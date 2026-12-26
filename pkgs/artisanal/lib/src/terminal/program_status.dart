@@ -615,8 +615,8 @@ final class ProgramStatusStore {
     String? kindName;
     String? progressName;
     String? app;
-    String? title;
-    String? msg;
+    String? titleRaw;
+    String? msgRaw;
     for (final rawPair in body.split(':')) {
       final pair = rawPair.trim();
       if (pair.isEmpty) continue;
@@ -627,15 +627,27 @@ final class ProgramStatusStore {
       }
       final key = pair.substring(0, equals).trim();
       final value = pair.substring(equals + 1).trim();
+      // Hard length limits are checked on the raw key/value before any
+      // charset-based pair skipping, and discard the whole report even
+      // when the value also contains disallowed bytes or is later
+      // overridden by a repeated key (spec: check every pair before
+      // touching any stored record).
+      if (key.length > ProgramStatusLimits.keyBytes) return;
+      if ((key == 'app' &&
+              utf8.encode(value).length > ProgramStatusLimits.appBytes) ||
+          (key == 'msg' &&
+              utf8.encode(value).length >
+                  ProgramStatusLimits.msgEncodedBytes) ||
+          (key == 'title' &&
+              utf8.encode(value).length >
+                  ProgramStatusLimits.titleEncodedBytes)) {
+        return;
+      }
       // A malformed id pair must not silently turn into the root record.
       if (key == 'id' && !_isValue(value)) return;
       if (key.isEmpty || !_isKey(key)) continue;
       if (!_isValue(value)) continue;
-      if (key.length > ProgramStatusLimits.keyBytes) return;
 
-      // Validate every pair, including repeated keys, before replacing the
-      // previous value so an earlier limit/base64 violation discards the whole
-      // report rather than being masked by a later valid pair.
       switch (key) {
         case 'state':
           stateName = value;
@@ -647,30 +659,40 @@ final class ProgramStatusStore {
         case 'progress':
           progressName = value;
         case 'app':
-          if (value.length > ProgramStatusLimits.appBytes) return;
           app = _isValidApp(value) ? value : null;
         case 'title':
-          final decoded = _decodeTextValue(
-            value,
-            encodedLimit: ProgramStatusLimits.titleEncodedBytes,
-            decodedLimit: ProgramStatusLimits.titleDecodedBytes,
-          );
-          if (decoded == null) return;
-          title = decoded;
+          titleRaw = value;
         case 'msg':
-          final decoded = _decodeTextValue(
-            value,
-            encodedLimit: ProgramStatusLimits.msgEncodedBytes,
-            decodedLimit: ProgramStatusLimits.msgDecodedBytes,
-          );
-          if (decoded == null) return;
-          msg = decoded;
+          msgRaw = value;
       }
     }
 
     if (stateName == null) return;
     final state = _stateFromWire(stateName);
     if (state == null) return;
+
+    // Base64/UTF-8/control-character validity applies to the final
+    // value of each repeated key: an earlier invalid pair that a later
+    // valid pair overrides does not discard the report (last wins),
+    // while the length limits above remain atomic per pair. Decoding
+    // runs before clear handling so a clear report carrying invalid
+    // base64 is discarded whole.
+    final title = titleRaw == null
+        ? null
+        : _decodeTextValue(
+            titleRaw,
+            encodedLimit: ProgramStatusLimits.titleEncodedBytes,
+            decodedLimit: ProgramStatusLimits.titleDecodedBytes,
+          );
+    if (titleRaw != null && title == null) return;
+    final msg = msgRaw == null
+        ? null
+        : _decodeTextValue(
+            msgRaw,
+            encodedLimit: ProgramStatusLimits.msgEncodedBytes,
+            decodedLimit: ProgramStatusLimits.msgDecodedBytes,
+          );
+    if (msgRaw != null && msg == null) return;
 
     ProgramStatusKind? kind;
     if (state == ProgramStatusState.blocked) {

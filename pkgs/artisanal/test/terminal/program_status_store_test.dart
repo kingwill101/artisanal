@@ -275,11 +275,10 @@ void main() {
         'state=done:msg=${_b64('ok')}:title=${'a' * 257}',
         // Invalid base64 on clear must not clear anything.
         'state=clear:msg=AAAAA',
-        // Repeated keys must not mask an earlier limit/base64/control failure.
+        // Repeated keys must not mask an earlier hard-limit failure:
+        // length limits are atomic per pair even when later overridden.
         'state=clear:app=${'a' * 33}:app=ok',
         'state=done:title=${'a' * 257}:title=ok',
-        'state=done:msg=AAAAA:msg=${_b64('ok')}',
-        'state=done:msg=${_b64('bad\nline')}:msg=${_b64('ok')}',
       ];
 
       for (final body in violations) {
@@ -291,6 +290,17 @@ void main() {
         );
         expect(store.length, 1, reason: body);
       }
+
+      // Decode validity applies to the final value of a repeated key
+      // (last wins): an earlier invalid-base64 or control-char pair that
+      // a later valid pair overrides does not discard the report. This
+      // matches the termstate conformance vectors (INT-3).
+      _report(store, 'state=done:msg=AAAAA:msg=${_b64('ok')}');
+      expect(store.root!.state, ProgramStatusState.done);
+      expect(store.root!.msg, 'ok');
+      _report(store, 'state=done:msg=${_b64('bad\nline')}:msg=${_b64('ok')}');
+      expect(store.root!.state, ProgramStatusState.done);
+      expect(store.root!.msg, 'ok');
 
       // Unknown keys with invalid characters are malformed pairs, not limit
       // violations; the report still applies.
