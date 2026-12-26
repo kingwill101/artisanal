@@ -9,6 +9,16 @@
   longer falls back to generic ANSI support; it now reports only terminals
   known to honor OSC 8 (see `LinkComponent.supportsOsc8`).
 
+- Added OSC 7501 Program Status Protocol support: validated `ProgramStatus`
+  reports and feature-detection `ProgramStatusSupport` helpers;
+  `ProgramStatusStore` parsing, hierarchy/clear, limits, OSC 133 `A` and
+  OSC 9;4 mapping (suppressed after reports until RIS); `Console`/`Terminal`/TUI
+  emitters; startup feature probing with `Program.programStatusSupport` and
+  `ProgramStatusSupportMsg`; opt-in automatic lifecycle reports
+  (`ProgramOptions.autoProgramStatus`/`withAutoProgramStatus`);
+  `ProgramStatusPresentation` and rate-limited `ProgramStatusNotifier`; and the
+  `program_status_demo` example. See `docs/program_status.md`.
+
 - Bound desktop-notification subprocesses, discard their output and resolve
   executable paths without spawning `which`. Treat notification text as data
   rather than command options or interpolated AppleScript. Add

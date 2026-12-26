@@ -1,5 +1,15 @@
 export 'terminal.dart'
     show
+        ProgramStatus,
+        ProgramStatusKind,
+        ProgramStatusLimits,
+        ProgramStatusRecord,
+        ProgramStatusState,
+        ProgramStatusStore,
+        ProgramStatusSupport,
+        ProgramStatusPresentation,
+        ProgramStatusStorePresentation,
+        ProgramStatusTerminalExtension,
         TerminalBackend,
         TerminalDimensions,
         BackendTerminal,
@@ -69,6 +79,7 @@ export 'msg.dart'
         PasteMsg,
         CustomMsg,
         CapabilityMsg,
+        ProgramStatusSupportMsg,
         TerminalVersionMsg,
         ModifyOtherKeysMsg,
         PrimaryDeviceAttributesMsg,
@@ -92,6 +103,8 @@ export 'msg.dart'
 export 'cmd.dart'
     show
         Cmd,
+        ProgramStatusChangeCmd,
+        ClearProgramStatusCmd,
         StreamCmd,
         EveryCmd,
         ParallelCmd,

@@ -84,6 +84,7 @@ export 'src/io/components.dart' show Components;
 export 'src/io/component_theme.dart'
     show ComponentTheme, componentThemeForName, componentThemePresetNames;
 export 'src/io/console.dart';
+export 'src/io/program_status_notifications.dart';
 export 'src/io/inline_animation.dart'
     show InlineAnimation, InlineAnimationResult;
 export 'src/io/output_theme.dart' show OutputTheme;
@@ -139,6 +140,16 @@ export 'src/terminal/socket_host.dart'
 // Terminal utilities
 export 'src/terminal/terminal.dart'
     show
+        ProgramStatus,
+        ProgramStatusKind,
+        ProgramStatusLimits,
+        ProgramStatusRecord,
+        ProgramStatusState,
+        ProgramStatusStore,
+        ProgramStatusSupport,
+        ProgramStatusPresentation,
+        ProgramStatusStorePresentation,
+        ProgramStatusTerminalExtension,
         Terminal,
         StdioTerminal,
         StringTerminal,

@@ -61,7 +61,8 @@ remain open after the terminal session ends.
 
 Use cooked PTY mode for interactive shells so control characters generate
 signals for foreground processes. `PseudoTerminalView` supports alternate
-screens, DEC and Kitty keyboard modes, cursor-position reports, and negotiated
+screens, DEC and Kitty keyboard modes, cursor-position reports, OSC 7501
+program status records and feature-detection replies, and negotiated
 SGR/urxvt mouse tracking. Primary-screen output has bounded scrollback with
 wheel navigation and an overlay scrollbar; when a child enables mouse tracking,
 wheel and pointer events are forwarded to it instead. When `ackProcessed: true`

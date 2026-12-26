@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' as io;
 
 import '../terminal/ansi.dart' show Ansi;
+import '../terminal/program_status.dart' show ProgramStatus;
 import '../tui/bubbles/components/base.dart';
 import '../tui/bubbles/components/table.dart';
 import '../tui/bubbles/components/tree.dart' show TreeComponent, TreeEnumerator;
@@ -364,6 +365,31 @@ class Console implements ConsolePromptHost {
   /// ```
   void setTerminalTitle(String title) {
     _outRaw(Ansi.setTitle(title));
+  }
+
+  /// Reports the program's current status to supporting terminals (OSC 7501).
+  ///
+  /// Writes the encoded [ProgramStatus] sequence directly to output. Like
+  /// [setTerminalTitle], this is a terminal control sequence and is emitted
+  /// regardless of verbosity; terminals that do not understand OSC 7501 ignore
+  /// it.
+  ///
+  /// Example:
+  /// ```dart
+  /// console.setProgramStatus(
+  ///   ProgramStatus(state: ProgramStatusState.working, app: 'deploy'),
+  /// );
+  /// ```
+  void setProgramStatus(ProgramStatus status) {
+    _outRaw(status.toOsc());
+  }
+
+  /// Clears a program status record on supporting terminals (OSC 7501).
+  ///
+  /// With no [id], every record on the terminal is removed. With [id], that
+  /// record and all of its descendants are removed.
+  void clearProgramStatus({String? id}) {
+    setProgramStatus(ProgramStatus.clear(id: id));
   }
 
   /// Displays items in a multi-column grid layout.
