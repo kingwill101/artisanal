@@ -253,8 +253,12 @@ final class VirtualTerminal {
             break;
           }
           final next = input.codeUnitAt(end) == 0x07 ? end + 1 : end + 2;
-          final reply = _programStatus.applyOsc(input.substring(i, next));
-          if (reply != null) _pendingResponses.write(reply);
+          final sequence = input.substring(i, next);
+          if (sequence.startsWith('\x1b]7501;') ||
+              sequence.startsWith('\x1b]133;A')) {
+            final reply = _programStatus.applyOsc(sequence);
+            if (reply != null) _pendingResponses.write(reply);
+          }
           i = next;
           continue;
         }

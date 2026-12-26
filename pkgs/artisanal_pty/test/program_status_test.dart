@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:artisanal/terminal.dart';
 import 'package:artisanal_pty/artisanal_pty.dart';
 import 'package:test/test.dart';
@@ -35,17 +37,82 @@ void main() {
 
   test('answers OSC 7501 feature queries and ignores reports', () {
     final terminal = VirtualTerminal();
+    const reply =
+        '\x1b]7501;?:states=idle,working,done,blocked,error:'
+        'kinds=permission,question,auth\x1b\\';
 
     terminal.writeText('\x1b]7501;?\x1b\\');
-    expect(terminal.takePendingResponses(), ProgramStatusSupport.all.toOsc());
+    expect(terminal.takePendingResponses(), reply);
     expect(terminal.takePendingResponses(), isEmpty);
 
+    terminal.writeText('\x1b]7501');
+    terminal.writeText(';?\x1b\\');
+    expect(terminal.takePendingResponses(), reply);
+
     terminal.writeText('\x1b]7501;?\x07');
-    expect(terminal.takePendingResponses(), ProgramStatusSupport.all.toOsc());
+    expect(terminal.takePendingResponses(), reply);
 
     terminal.writeText('\x1b]7501;state=working\x1b\\');
     expect(terminal.takePendingResponses(), isEmpty);
     expect(terminal.programStatus.root!.state, ProgramStatusState.working);
+  });
+
+  test('tracks root and child hierarchy with inheritance and clear', () {
+    final terminal = VirtualTerminal();
+    terminal.writeText('\x1b]7501;state=working:app=deploy\x1b\\');
+    terminal.writeText('\x1b]7501;state=done:id=api\x1b\\');
+    terminal.writeText(
+      '\x1b]7501;state=blocked:id=api/db:kind=permission:progress=40\x1b\\',
+    );
+
+    expect(terminal.programStatus.root!.state, ProgramStatusState.working);
+    expect(
+      terminal.programStatus.recordFor('api')!.state,
+      ProgramStatusState.done,
+    );
+    expect(terminal.programStatus.recordFor('api')!.effectiveApp, 'deploy');
+    final grandchild = terminal.programStatus.recordFor('api/db')!;
+    expect(grandchild.state, ProgramStatusState.blocked);
+    expect(grandchild.kind, ProgramStatusKind.permission);
+    expect(grandchild.progress, 40);
+    expect(grandchild.effectiveApp, 'deploy');
+    expect(terminal.programStatus.records.map((record) => record.id), [
+      null,
+      'api',
+      'api/db',
+    ]);
+
+    terminal.writeText(ProgramStatus.clear(id: 'api').toOsc());
+    expect(terminal.programStatus.recordFor('api'), isNull);
+    expect(terminal.programStatus.recordFor('api/db'), isNull);
+    expect(terminal.programStatus.root, isNotNull);
+
+    terminal.writeText(ProgramStatus.clear().toOsc());
+    expect(terminal.programStatus.isEmpty, isTrue);
+  });
+
+  test('skips non-7501 OSC sequences without records or replies', () {
+    final terminal = VirtualTerminal(width: 10, height: 1);
+
+    terminal.writeText('a\x1b]0;title\x07b\x1b]52;c;?\x07c');
+
+    expect(terminal.render(), startsWith('abc'));
+    expect(terminal.programStatus.isEmpty, isTrue);
+    expect(terminal.takePendingResponses(), isEmpty);
+  });
+
+  test('parses OSC 7501 split across write byte chunks', () {
+    final terminal = VirtualTerminal();
+
+    terminal.write(utf8.encode('\x1b]7501;state=working:id=bu'));
+    terminal.write(utf8.encode('ild\x1b'));
+    expect(terminal.programStatus.recordFor('build'), isNull);
+
+    terminal.write(utf8.encode('\\'));
+    expect(
+      terminal.programStatus.recordFor('build')?.state,
+      ProgramStatusState.working,
+    );
   });
 
   test('handles OSC 7501 sequences split across writes', () {
@@ -97,6 +164,10 @@ void main() {
 
     terminal.writeText('\x1b[2J');
     expect(terminal.programStatus.length, 2);
+    expect(
+      terminal.programStatus.recordFor('done-job')?.state,
+      ProgramStatusState.done,
+    );
 
     terminal.writeText('\x1bc'); // RIS full reset
     expect(terminal.programStatus.isEmpty, isTrue);
