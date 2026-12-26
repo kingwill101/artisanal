@@ -500,6 +500,16 @@ abstract final class Ansi {
   static const resetProgressBar = '\x1b]9;4;0;0\x07';
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // Program Status Protocol (OSC 7501)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /// Requests OSC 7501 Program Status Protocol feature detection.
+  ///
+  /// Supporting terminals respond with
+  /// `ESC ] 7501 ; ? : states=... : kinds=... ST`.
+  static const requestProgramStatusSupport = '\x1b]7501;?\x1b\\';
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // Kitty Keyboard Protocol
   // ─────────────────────────────────────────────────────────────────────────────
 

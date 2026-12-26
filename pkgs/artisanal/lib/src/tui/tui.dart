@@ -126,6 +126,7 @@ export 'markdown/markdown.dart';
 // Capability / startup probes
 export 'background_color_probe.dart';
 export 'emoji_width_probe.dart';
+export 'program_status_probe.dart';
 export 'startup_probe.dart';
 export 'uv_capability_probe.dart';
 

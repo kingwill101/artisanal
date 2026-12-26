@@ -1,5 +1,6 @@
 import '../style/color.dart';
 import '../style/accessibility.dart' show isDarkColorRgb;
+import '../terminal/program_status.dart' show ProgramStatusSupport;
 
 import 'package:ultraviolet/rendering.dart' show RenderMetrics;
 
@@ -641,6 +642,23 @@ class CapabilityMsg extends Msg {
 
   @override
   int get hashCode => content.hashCode;
+}
+
+/// Message sent when the terminal reports OSC 7501 feature support.
+///
+/// Emitted when a terminal replies to [ProgramStatusSupport.query] with an
+/// OSC 7501 feature-detection reply.
+final class ProgramStatusSupportMsg extends Msg {
+  /// Creates a program status support message.
+  const ProgramStatusSupportMsg(this.support);
+
+  /// The parsed feature support advertised by the terminal.
+  final ProgramStatusSupport support;
+
+  @override
+  String toString() =>
+      'ProgramStatusSupportMsg('
+      'states: ${support.states.length}, kinds: ${support.kinds.length})';
 }
 
 /// Message sent when the terminal version is reported.

@@ -1,6 +1,7 @@
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'link_support.dart';
 
 class LinkComponent extends DisplayComponent {
   const LinkComponent({
@@ -36,6 +37,21 @@ class LinkComponent extends DisplayComponent {
   }
 
   static bool get isSupported => false;
+
+  /// Browser variant of the OSC 8 support check; shares the pure
+  /// detector with the io variant so callers compile identically.
+  /// See `supportsOsc8Terminal` for the rules.
+  static bool supportsOsc8({
+    required String term,
+    required String termProgram,
+    bool hasWtSession = false,
+    String? conemuAnsi,
+  }) => supportsOsc8Terminal(
+    term: term,
+    termProgram: termProgram,
+    hasWtSession: hasWtSession,
+    conemuAnsi: conemuAnsi,
+  );
 }
 
 class LinkGroupComponent extends DisplayComponent {

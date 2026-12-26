@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'link_support.dart';
 
 class LinkComponent extends DisplayComponent {
   const LinkComponent({
@@ -37,22 +38,27 @@ class LinkComponent extends DisplayComponent {
     return linkText;
   }
 
-  static bool get isSupported {
-    final term = io.Platform.environment['TERM'] ?? '';
-    final termProgram = io.Platform.environment['TERM_PROGRAM'] ?? '';
-    final wtSession = io.Platform.environment['WT_SESSION'];
-    final conemu = io.Platform.environment['ConEmuANSI'];
+  static bool get isSupported => supportsOsc8(
+    term: io.Platform.environment['TERM'] ?? '',
+    termProgram: io.Platform.environment['TERM_PROGRAM'] ?? '',
+    hasWtSession: io.Platform.environment['WT_SESSION'] != null,
+    conemuAnsi: io.Platform.environment['ConEmuANSI'],
+  );
 
-    if (termProgram == 'iTerm.app') return true;
-    if (termProgram == 'vscode') return true;
-    if (termProgram == 'Hyper') return true;
-    if (termProgram == 'WezTerm') return true;
-    if (wtSession != null) return true;
-    if (conemu == 'ON') return true;
-    if (term.contains('xterm') || term.contains('256color')) return true;
-
-    return io.stdout.supportsAnsiEscapes;
-  }
+  /// Whether a terminal identified by [term]/[termProgram] is known to
+  /// honor OSC 8 hyperlinks. See `supportsOsc8Terminal` for the rules;
+  /// unknown terminals report `false`.
+  static bool supportsOsc8({
+    required String term,
+    required String termProgram,
+    bool hasWtSession = false,
+    String? conemuAnsi,
+  }) => supportsOsc8Terminal(
+    term: term,
+    termProgram: termProgram,
+    hasWtSession: hasWtSession,
+    conemuAnsi: conemuAnsi,
+  );
 }
 
 class LinkGroupComponent extends DisplayComponent {

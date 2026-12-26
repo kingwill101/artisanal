@@ -47,6 +47,7 @@ Most applications can stay at the TUI or widget layer.
 | Add inputs, lists, and reusable TEA components | [Interactive components](bubbles.md) |
 | Build a text editor, code editor, or prompt composer | [Editor core](editors/index.md) |
 | Render Markdown | [Markdown in the terminal](markdown.md) |
+| Report what a program is doing to the terminal | [Program status protocol (OSC 7501)](program_status.md) |
 | Draw charts or sequence diagrams | [Terminal charts](charting.md) |
 | Test a widget app | [Widget testing](testing.md) |
 | Export terminal or widget images | [Native terminal captures](capture.md) |

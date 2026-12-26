@@ -58,6 +58,73 @@ void main() {
       }
     });
 
+    group('one OSC 8 pair per rendered line (#20)', () {
+      int osc8Count(String rendered) =>
+          RegExp(r'\x1b\]8;;').allMatches(rendered).length;
+
+      test('underlined hyperlink emits a single pair, not one per glyph', () {
+        final rendered = Style()
+            .foreground(Colors.info)
+            .underline()
+            .hyperlink('https://example.com/releases/v1.0.0')
+            .render('v1.0.0');
+
+        // Exactly one open and one close around the complete label.
+        expect(osc8Count(rendered), 2);
+        expect(
+          rendered,
+          startsWith('\x1b]8;;https://example.com/releases/v1.0.0\x1b\\'),
+        );
+        expect(rendered, endsWith('\x1b]8;;\x1b\\'));
+        expect(Style.stripAnsi(rendered), equals('v1.0.0'));
+      });
+
+      test('unstyled hyperlink emits a single pair', () {
+        final rendered = Style()
+            .hyperlink('https://example.com')
+            .render('Hello');
+
+        expect(osc8Count(rendered), 2);
+        expect(Style.stripAnsi(rendered), equals('Hello'));
+      });
+
+      test('wrapped underlined hyperlink emits one pair per line', () {
+        final rendered = Style()
+            .underline()
+            .width(4)
+            .hyperlink('https://example.com')
+            .render('AAA BBB');
+        final lines = rendered.split('\n');
+
+        expect(lines.length, greaterThanOrEqualTo(2));
+        for (final line in lines) {
+          expect(osc8Count(line), 2, reason: 'line: $line');
+          expect(line, contains('\x1b]8;;https://example.com\x1b\\'));
+        }
+        // Wrapping must not change the label text: compare against the
+        // same underlined, width-constrained style without a hyperlink
+        // (an independent expected value, including alignment spaces).
+        final unlinked = Style.stripAnsi(
+          Style().underline().width(4).render('AAA BBB'),
+        );
+        expect(Style.stripAnsi(rendered), equals(unlinked));
+      });
+
+      test('multiline underlined hyperlink emits one pair per line', () {
+        final rendered = Style()
+            .underline()
+            .hyperlink('https://example.com')
+            .render('v1\nv2');
+
+        expect(osc8Count(rendered), 4);
+        // Each line carries its own pair, not two pairs on one line.
+        for (final line in rendered.split('\n')) {
+          expect(osc8Count(line), 2, reason: 'line: $line');
+        }
+        expect(Style.stripAnsi(rendered), equals('v1\nv2'));
+      });
+    });
+
     test('underlineStyle emits expected SGR sequences', () {
       final style = Style().underlineStyle(UnderlineStyle.dotted);
       final rendered = style.render('Hi');

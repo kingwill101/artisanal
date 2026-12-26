@@ -2,6 +2,9 @@
 
 ## 0.4.3
 
+- Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
+  backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
+
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
 
