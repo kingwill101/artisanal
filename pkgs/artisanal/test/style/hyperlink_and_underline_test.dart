@@ -117,6 +117,10 @@ void main() {
             .render('v1\nv2');
 
         expect(osc8Count(rendered), 4);
+        // Each line carries its own pair, not two pairs on one line.
+        for (final line in rendered.split('\n')) {
+          expect(osc8Count(line), 2, reason: 'line: $line');
+        }
         expect(Style.stripAnsi(rendered), equals('v1\nv2'));
       });
     });
