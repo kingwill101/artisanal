@@ -125,7 +125,11 @@ String _stepNarration(int index) => switch (index) {
 
 Future<void> main(List<String> args) async {
   final unsupported = args.where(
-    (arg) => arg != '--self-check' && arg != '--auto' && arg != '--help',
+    (arg) =>
+        arg != '--self-check' &&
+        arg != '--auto' &&
+        arg != '--manual' &&
+        arg != '--help',
   );
   if (unsupported.isNotEmpty) {
     stderr.writeln('Unknown argument: ${unsupported.first}');
@@ -143,7 +147,9 @@ Future<void> main(List<String> args) async {
   }
   try {
     exitCode = await _runInteractive(
-      autoPlayInitially: args.contains('--auto'),
+      // Steps advance automatically unless --manual is passed; any
+      // keypress also switches back to manual stepping.
+      autoPlayInitially: !args.contains('--manual'),
     );
   } catch (error, stack) {
     stderr.writeln('Demo failed: $error\n$stack');
@@ -160,7 +166,10 @@ void _printUsage() {
   stdout.writeln(
     '  --self-check  Run the scripted demo against ProgramStatusStore and print records',
   );
-  stdout.writeln('  --auto        Advance interactive steps automatically');
+  stdout.writeln(
+    '  --auto        Advance interactive steps automatically (default)',
+  );
+  stdout.writeln('  --manual      Advance steps only on keypress');
   stdout.writeln('  --help        Show this help');
   stdout.writeln('');
   stdout.writeln(
@@ -190,9 +199,24 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
   var autoPlay = autoPlayInitially;
   var inEscape = false;
 
-  void emit(ProgramStatus status) {
+  void emit(ProgramStatus status, {bool narrate = true}) {
     console.setProgramStatus(status);
-    stdout.writeln('  -> OSC 7501 ${_describe(status)}');
+    // OSC 7501 `title` is the record label; terminals are free to ignore
+    // it for their window/tab title (Rex names tabs after the program).
+    // Mirror root titles into the OSC 2 window title so the change is
+    // visible in Ghostty's title bar as well.
+    if (status.state == ProgramStatusState.clear && status.id == null) {
+      console.setTerminalTitle('OSC 7501 demo');
+    } else if (status.id == null && status.title != null) {
+      console.setTerminalTitle('${status.title} · ${status.state.name}');
+    }
+    if (narrate) {
+      stdout.writeln('  -> OSC 7501 ${_describe(status)}');
+    } else {
+      // Progress ticks rewrite one line instead of flooding scrollback.
+      stdout.write('\r\x1b[2K  -> OSC 7501 ${_describe(status)}');
+      stdout.flush();
+    }
   }
 
   void cancelTick() {
@@ -223,7 +247,7 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
   void scheduleAuto() {
     cancelAuto();
     if (!autoPlay || stepIndex == _steps.length - 1) return;
-    autoTimer = Timer(const Duration(seconds: 2), () {
+    autoTimer = Timer(const Duration(seconds: 4), () {
       if (!done.isCompleted && autoPlay) {
         enterStep(stepIndex + 1);
       }
@@ -243,7 +267,7 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
         tickTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
           if (done.isCompleted) return;
           progress = (progress + 10).clamp(0, 100);
-          emit(_workingStatus(progress));
+          emit(_workingStatus(progress), narrate: false);
           if (progress >= 100) progress = 0;
         });
       case 1:
@@ -326,6 +350,11 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
     stdout.writeln(
       'Controls: 1-7 jump, Enter/Space next, a auto-play, c clear, q/Ctrl-C quit. '
       'Exit leaves the current record; done survives process exit.',
+    );
+    stdout.writeln(
+      'Steps auto-advance every few seconds (any key switches to manual). '
+      'The window title is updated alongside each record (OSC 2), so title '
+      'changes are visible even where a terminal keeps its own tab naming.',
     );
     inputSub = input.listen(handleInput, onDone: quit, onError: (_) => quit());
     enterStep(0);
