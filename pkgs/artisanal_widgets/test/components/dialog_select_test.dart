@@ -25,6 +25,38 @@ void main() {
     tester.pump();
     expect(tester.find.text('Color mood'), isTrue);
   });
+  test('search scrolls to the selected result\'s rendered row past headers and descriptions', () async {
+    final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      DialogSelect<String>(
+        filterThreshold: 0.7,
+        items: [
+          for (var index = 0; index < 10; index++)
+            DialogSelectItem(
+              label: 'Color mode',
+              value: 'disabled$index',
+              description: 'Description $index',
+              category: 'Category $index',
+              isDisabled: true,
+            ),
+          const DialogSelectItem(
+            label: 'Color mood',
+            value: 'enabled',
+            description: 'Enabled description',
+            category: 'Match',
+          ),
+        ],
+      ),
+    );
+    tester.typeText('color mode');
+    tester.pump();
+    // Each disabled item renders a 2-row category header, a label row,
+    // and a description row, so the enabled result sits far below its
+    // item index. Scrolling by index alone leaves it off-screen.
+    expect(tester.find.text('Color mood'), isTrue);
+  });
+
   group('DialogSelectItem', () {
     test('searches additional terms exactly and fuzzily', () {
       const item = DialogSelectItem<String>(

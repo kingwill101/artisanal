@@ -386,7 +386,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     setState(() {
       _selectedIndex = next;
     });
-    _scrollSelectionIntoView(items.length);
+    _scrollSelectionIntoView();
     widget.onHighlightChanged?.call(items[next]);
   }
 
@@ -398,17 +398,45 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     widget.onSelect?.call(item);
   }
 
-  void _scrollSelectionIntoView(int itemCount) {
-    if (itemCount <= 0) return;
+  void _scrollSelectionIntoView() {
+    final items = _filteredItems;
+    if (items.isEmpty) return;
     final controller = _scroll;
     final viewportExtent = controller.viewportExtent;
     if (viewportExtent <= 0) return;
-    final selected = _selectedIndex.clamp(0, itemCount - 1);
+    final selected = _selectedIndex.clamp(0, items.length - 1);
+
+    // Rendered rows are not 1:1 with items: a category header takes two
+    // rows (blank padding row + text) and a description adds one row.
+    // Mirror the row construction in _buildItemRows so the selected
+    // item's rendered start and height drive scrolling, not its index.
+    var startRow = 0;
+    var selectedHeight = 1;
+    String? lastCategory;
+    for (var i = 0; i <= selected; i++) {
+      final item = items[i];
+      var height = 1; // Label row.
+      if (item.description != null) height++;
+      if (item.category != null && item.category != lastCategory) {
+        lastCategory = item.category;
+        height += 2; // Header padding row + header text row.
+      }
+      if (i == selected) {
+        selectedHeight = height;
+      } else {
+        startRow += height;
+      }
+    }
+
     final offset = controller.offset;
-    if (selected < offset) {
-      controller.jumpTo(selected);
-    } else if (selected >= offset + viewportExtent) {
-      controller.jumpTo(selected - viewportExtent + 1);
+    if (startRow < offset) {
+      controller.jumpTo(startRow);
+    } else if (startRow + selectedHeight > offset + viewportExtent) {
+      controller.jumpTo(
+        selectedHeight > viewportExtent
+            ? startRow
+            : startRow + selectedHeight - viewportExtent,
+      );
     }
   }
 
@@ -584,7 +612,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                       selectFirstMatch: widget.filterThreshold != null,
                     );
                   });
-                  _scrollSelectionIntoView(_filteredItems.length);
+                  _scrollSelectionIntoView();
                   _notifyHighlightChanged(previousSelection);
                 },
               ),
