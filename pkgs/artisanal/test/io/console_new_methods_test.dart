@@ -114,6 +114,49 @@ void main() {
     });
   });
 
+  // ── setProgramStatus ────────────────────────────────────────────────────
+
+  group('Console.setProgramStatus()', () {
+    test('writes the encoded OSC 7501 report', () {
+      final raw = StringBuffer();
+      final io = _makeConsole(rawOut: raw);
+      final status = ProgramStatus(
+        state: ProgramStatusState.working,
+        app: 'deploy',
+        progress: 40,
+        msg: 'Deploying',
+      );
+
+      io.setProgramStatus(status);
+
+      expect(raw.toString(), status.toOsc());
+    });
+
+    test('clearProgramStatus writes clear for root and id', () {
+      final raw = StringBuffer();
+      final io = _makeConsole(rawOut: raw);
+
+      io.clearProgramStatus();
+      io.clearProgramStatus(id: 'us-east');
+
+      expect(
+        raw.toString(),
+        '${ProgramStatus.clear().toOsc()}'
+        '${ProgramStatus.clear(id: 'us-east').toOsc()}',
+      );
+    });
+
+    test('emits terminal control sequences even in quiet mode', () {
+      final raw = StringBuffer();
+      final io = _makeConsole(rawOut: raw, quiet: true);
+      final status = ProgramStatus(state: ProgramStatusState.idle);
+
+      io.setProgramStatus(status);
+
+      expect(raw.toString(), status.toOsc());
+    });
+  });
+
   // ── grid ─────────────────────────────────────────────────────────────────
 
   group('Console.grid()', () {

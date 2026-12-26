@@ -10,6 +10,7 @@
 library;
 
 import '../terminal/keys.dart' as term;
+import '../terminal/program_status.dart' show ProgramStatusSupport;
 import '../tui/msg.dart';
 
 import 'package:ultraviolet/unicode.dart' as uni;
@@ -150,6 +151,11 @@ List<Msg> _eventToMsgs(uvev.Event ev) {
 
   if (ev is uvev.CapabilityEvent) {
     return [CapabilityMsg(ev.content)];
+  }
+
+  if (ev is uvev.UnknownOscEvent) {
+    final support = ProgramStatusSupport.parseReply(ev.value);
+    if (support != null) return [ProgramStatusSupportMsg(support)];
   }
 
   if (ev is uvev.KeyboardEnhancementsEvent) {

@@ -68,6 +68,7 @@ export 'status_section.dart';
 export 'subagent_row.dart';
 export 'prompt_stash_panel.dart';
 export 'diff_review_pane.dart';
+export 'program_status_bar.dart';
 export 'status_bar.dart';
 export 'status_line.dart';
 export 'replay_event_panel.dart';

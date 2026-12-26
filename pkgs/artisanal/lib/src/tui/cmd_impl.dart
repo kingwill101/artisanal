@@ -4,6 +4,7 @@ import 'dart:io' as io;
 
 import 'msg.dart';
 import '../terminal/ansi.dart' as term_ansi;
+import '../terminal/program_status.dart' show ProgramStatus;
 
 DateTime _defaultNowProvider() => DateTime.now();
 
@@ -293,6 +294,30 @@ class Cmd {
   static Cmd setWindowTitle(String title) {
     return Cmd(() async => SetWindowTitleMsg(title));
   }
+
+  /// A command that reports a program status change (OSC 7501).
+  ///
+  /// ```dart
+  /// return (model, Cmd.programStatusChange(
+  ///   ProgramStatus(state: ProgramStatusState.working, app: 'deploy'),
+  /// ));
+  /// ```
+  static Cmd programStatusChange(ProgramStatus status) =>
+      ProgramStatusChangeCmd(status);
+
+  /// A command that clears a program status record (OSC 7501).
+  ///
+  /// Omitting [id] clears every record on the terminal. Passing [id] clears that
+  /// record and its descendants.
+  static Cmd clearProgramStatus({String? id}) => ClearProgramStatusCmd(id: id);
+
+  /// Requests OSC 7501 Program Status Protocol feature detection.
+  ///
+  /// Supporting terminals reply with an OSC 7501 `?` report that
+  /// `ProgramStatusSupport.parseReply` can decode. To avoid waiting, programs
+  /// may send primary device attributes (`CSI c`) right after the query.
+  static Cmd requestProgramStatusSupport() =>
+      writeRaw(term_ansi.Ansi.requestProgramStatusSupport);
 
   /// Sets diagnostics overlay visibility without enabling collection or capture.
   ///
@@ -923,6 +948,28 @@ class Cmd {
       onError: onError,
       onDone: onDone,
     );
+  }
+}
+
+/// A command that reports a [ProgramStatus] change to the terminal (OSC 7501).
+final class ProgramStatusChangeCmd extends Cmd {
+  /// Creates a command for [status].
+  ProgramStatusChangeCmd(ProgramStatus status) : super(_encode(status));
+
+  static Future<Msg?> Function() _encode(ProgramStatus status) {
+    final sequence = status.toOsc();
+    return () async => WriteRawMsg(sequence);
+  }
+}
+
+/// A command that clears a program status record (OSC 7501).
+final class ClearProgramStatusCmd extends Cmd {
+  /// Creates a clear command for [id], or every record when omitted.
+  ClearProgramStatusCmd({String? id}) : super(_encode(id));
+
+  static Future<Msg?> Function() _encode(String? id) {
+    final sequence = ProgramStatus.clear(id: id).toOsc();
+    return () async => WriteRawMsg(sequence);
   }
 }
 

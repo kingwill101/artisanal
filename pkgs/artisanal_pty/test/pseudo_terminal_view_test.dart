@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:artisanal/runtime.dart' as runtime;
-import 'package:artisanal/terminal.dart' as terminal_keys show Key, KeyType;
+import 'package:artisanal/terminal.dart'
+    as terminal_keys
+    show Key, KeyType, ProgramStatusSupport;
 import 'package:artisanal_pty/widgets.dart';
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart';
@@ -31,6 +33,20 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(messages, contains(isA<runtime.QuitMsg>()));
+  });
+
+  test('answers OSC 7501 status queries through the PTY', () async {
+    final pty = _FakePseudoTerminal(syncOutput: true);
+    final tester = WidgetTester(screenWidth: 12, screenHeight: 3);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(PseudoTerminalView(pty: pty, quitOnExit: false));
+
+    pty.emit('\x1b]7501;?\x1b\\');
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    tester.pump();
+
+    expect(pty.input, [terminal_keys.ProgramStatusSupport.all.toOsc()]);
   });
 
   test('ignores queued output from a replaced PTY', () async {
