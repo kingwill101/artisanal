@@ -2248,7 +2248,7 @@ class Style {
     }
 
     if (!_useSpaceStyler) {
-      return _applyStylesToString(text);
+      return _wrapHyperlink(_applyStylesToString(text), text);
     }
 
     final buf = StringBuffer();
@@ -2262,7 +2262,32 @@ class Style {
       }
       i = nextIndex;
     }
-    return buf.toString();
+    return _wrapHyperlink(buf.toString(), text);
+  }
+
+  /// Wraps [styled] output in one OSC 8 pair per line.
+  ///
+  /// The hyperlink is deliberately kept out of the per-grapheme style
+  /// affixes: the space-styler path above styles grapheme by grapheme, so
+  /// embedding OSC 8 there emitted an open/close pair around every glyph
+  /// (#20), which many terminals do not treat as one clickable link.
+  /// [source] is the unstyled text [styled] was derived from; empty
+  /// source text gets no link sequences.
+  String _wrapHyperlink(String styled, String source) {
+    if (!_hasFlag2(_PropBits.hyperlink) || _hyperlinkUrl == null) {
+      return styled;
+    }
+    if (source.isEmpty || styled.isEmpty) return styled;
+    final params = _hyperlinkParams;
+    final open = params.isEmpty
+        ? '\x1b]8;;${_hyperlinkUrl!}\x1b\\'
+        : '\x1b]8;$params;${_hyperlinkUrl!}\x1b\\';
+    const close = '\x1b]8;;\x1b\\';
+    if (!styled.contains('\n')) return '$open$styled$close';
+    return styled
+        .split('\n')
+        .map((line) => line.isEmpty ? line : '$open$line$close')
+        .join('\n');
   }
 
   String _applyStylesToString(String text, {bool isSpace = false}) {
@@ -2378,15 +2403,9 @@ class Style {
       hasAnsi = true;
     }
 
-    if (_hasFlag2(_PropBits.hyperlink) && _hyperlinkUrl != null) {
-      final params = _hyperlinkParams;
-      final linkPrefix = params.isEmpty
-          ? '\x1b]8;;${_hyperlinkUrl!}\x1b\\'
-          : '\x1b]8;$params;${_hyperlinkUrl!}\x1b\\';
-      prefix.write(linkPrefix);
-      suffix.write('\x1b]8;;\x1b\\');
-      hasAnsi = true;
-    }
+    // Hyperlinks are not part of these affixes: they are wrapped once per
+    // line by _wrapHyperlink so grapheme-by-grapheme styling does not
+    // emit an OSC 8 pair per glyph (#20).
 
     // lipgloss v2 parity: use a full reset when any styling is applied.
     if (!hasAnsi) {

@@ -37,21 +37,38 @@ class LinkComponent extends DisplayComponent {
     return linkText;
   }
 
-  static bool get isSupported {
-    final term = io.Platform.environment['TERM'] ?? '';
-    final termProgram = io.Platform.environment['TERM_PROGRAM'] ?? '';
-    final wtSession = io.Platform.environment['WT_SESSION'];
-    final conemu = io.Platform.environment['ConEmuANSI'];
+  static bool get isSupported => supportsOsc8(
+    term: io.Platform.environment['TERM'] ?? '',
+    termProgram: io.Platform.environment['TERM_PROGRAM'] ?? '',
+    hasWtSession: io.Platform.environment['WT_SESSION'] != null,
+    conemuAnsi: io.Platform.environment['ConEmuANSI'],
+  );
 
+  /// Whether a terminal identified by [term]/[termProgram] is known to
+  /// honor OSC 8 hyperlinks.
+  ///
+  /// Generic ANSI support is not enough: `stdout.supportsAnsiEscapes`
+  /// only proves SGR/Cursor sequences work, so unknown terminals report
+  /// `false` rather than claiming clickable links they may not render
+  /// (#20). Callers that know their terminal can show the raw URL
+  /// alongside the label as a fallback.
+  static bool supportsOsc8({
+    required String term,
+    required String termProgram,
+    bool hasWtSession = false,
+    String? conemuAnsi,
+  }) {
     if (termProgram == 'iTerm.app') return true;
     if (termProgram == 'vscode') return true;
     if (termProgram == 'Hyper') return true;
     if (termProgram == 'WezTerm') return true;
-    if (wtSession != null) return true;
-    if (conemu == 'ON') return true;
+    if (termProgram == 'ghostty') return true;
+    if (hasWtSession) return true;
+    if (conemuAnsi == 'ON') return true;
     if (term.contains('xterm') || term.contains('256color')) return true;
-
-    return io.stdout.supportsAnsiEscapes;
+    if (term.contains('kitty') || term.contains('ghostty')) return true;
+    if (term == 'foot' || term == 'foot-extra') return true;
+    return false;
   }
 }
 
