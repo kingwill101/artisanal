@@ -7,6 +7,8 @@ export 'terminal.dart'
         ProgramStatusState,
         ProgramStatusStore,
         ProgramStatusSupport,
+        ProgramStatusPresentation,
+        ProgramStatusStorePresentation,
         ProgramStatusTerminalExtension,
         TerminalBackend,
         TerminalDimensions,

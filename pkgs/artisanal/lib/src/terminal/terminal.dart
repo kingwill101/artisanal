@@ -19,6 +19,8 @@ export 'program_status.dart'
         ProgramStatusStore,
         ProgramStatusSupport,
         ProgramStatusTerminalExtension;
+export 'program_status_presentation.dart'
+    show ProgramStatusPresentation, ProgramStatusStorePresentation;
 
 // Terminal graphics protocol encoders are owned by Ultraviolet.
 export 'package:ultraviolet/rendering.dart'

@@ -50,6 +50,7 @@ export 'sidebar.dart';
 export 'slider.dart';
 export 'spinner_indicator.dart';
 export 'split_view.dart';
+export 'program_status_bar.dart';
 export 'status_bar.dart';
 export 'status_line.dart';
 export 'step_indicator.dart';
