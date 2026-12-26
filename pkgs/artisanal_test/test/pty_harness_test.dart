@@ -29,6 +29,18 @@ void main() {
       }
     });
 
+    test('event byte buffers are defensive unmodifiable copies', () {
+      final source = <int>[1, 2, 3];
+      final output = PtyOutputEvent(elapsed: Duration.zero, bytes: source);
+      source[0] = 99;
+      expect(output.bytes, [1, 2, 3]);
+      expect(() => output.bytes[0] = 9, throwsUnsupportedError);
+
+      final input = PtyInputEvent(elapsed: Duration.zero, bytes: [4, 5]);
+      expect(input.bytes, [4, 5]);
+      expect(() => input.bytes[0] = 9, throwsUnsupportedError);
+    });
+
     test('matches output across arbitrary backend chunks', () async {
       final matchFuture = session.waitForText('Count: 1');
 
@@ -43,39 +55,45 @@ void main() {
       expect(session.outputText, 'Count: 1');
     });
 
-    test('records successful input, resize, output, and exit in order', () async {
-      await session.sendText('j');
-      await session.sendBytes(const <int>[0x03]);
-      await session.resize(columns: 40, rows: 12);
-      backend.emitText('done');
-      await backend.finish(0);
+    test(
+      'records successful input, resize, output, and exit in order',
+      () async {
+        await session.sendText('j');
+        await session.sendBytes(const <int>[0x03]);
+        await session.resize(columns: 40, rows: 12);
+        backend.emitText('done');
+        await backend.finish(0);
 
-      expect(await session.waitForExit(), 0);
-      final trace = await session.close(terminate: false);
+        expect(await session.waitForExit(), 0);
+        final trace = await session.close(terminate: false);
 
-      expect(
-        backend.writes,
-        <List<int>>[
+        expect(backend.writes, <List<int>>[
           utf8.encode('j'),
           const <int>[0x03],
-        ],
-      );
-      expect(backend.resizes, const <_Resize>[_Resize(40, 12)]);
-      expect(
-        trace.events.map((event) => event.type),
-        <String>['input', 'input', 'resize', 'output', 'exit'],
-      );
-      expect(trace.inputBytes, orderedEquals(<int>[0x6a, 0x03]));
-      expect(trace.outputText, 'done');
-    });
+        ]);
+        expect(backend.resizes, const <_Resize>[_Resize(40, 12)]);
+        expect(trace.events.map((event) => event.type), <String>[
+          'input',
+          'input',
+          'resize',
+          'output',
+          'exit',
+        ]);
+        expect(trace.inputBytes, orderedEquals(<int>[0x6a, 0x03]));
+        expect(trace.outputText, 'done');
+      },
+    );
 
-    test('fails immediately when output closes before a pattern appears', () async {
-      final wait = session.waitForText('never');
-      backend.emitText('partial');
-      await backend.finish(0);
+    test(
+      'fails immediately when output closes before a pattern appears',
+      () async {
+        final wait = session.waitForText('never');
+        backend.emitText('partial');
+        await backend.finish(0);
 
-      await expectLater(wait, throwsA(isA<PtyOutputClosedException>()));
-    });
+        await expectLater(wait, throwsA(isA<PtyOutputClosedException>()));
+      },
+    );
 
     test('reports timeout with a raw output snapshot', () async {
       backend.emitText('partial');
@@ -122,10 +140,7 @@ void main() {
             columns: 40,
             rows: 12,
           ),
-          const PtyExitEvent(
-            elapsed: Duration(microseconds: 40),
-            exitCode: 0,
-          ),
+          const PtyExitEvent(elapsed: Duration(microseconds: 40), exitCode: 0),
         ],
       );
 

@@ -65,6 +65,15 @@ void main() {
         print('captured output:\n${session.outputText}');
         rethrow;
       }
+      // A multibyte character split across writes must arrive intact:
+      // the adapter decodes writes incrementally instead of per chunk.
+      await session.sendBytes([0xC3]);
+      await session.sendBytes([0xA9, 0x0D, 0x0A]); // completes 'é' + CRLF
+      await session.waitForText(
+        'echo: é',
+        timeout: const Duration(seconds: 15),
+      );
+
       await session.resize(columns: 40, rows: 10);
       await session.sendText('quit\r\n');
 

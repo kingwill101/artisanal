@@ -57,9 +57,10 @@ sealed class PtyEvent {
 
 /// Raw bytes emitted by the PTY child.
 final class PtyOutputEvent extends PtyEvent {
-  /// Creates an output event, defensively copying [bytes].
+  /// Creates an output event, defensively copying [bytes] into an
+  /// unmodifiable view so consumers cannot rewrite captured history.
   PtyOutputEvent({required super.elapsed, required List<int> bytes})
-    : bytes = Uint8List.fromList(bytes);
+    : bytes = Uint8List.fromList(bytes).asUnmodifiableView();
 
   /// Output bytes in the order received from the backend.
   final Uint8List bytes;
@@ -76,9 +77,10 @@ final class PtyOutputEvent extends PtyEvent {
 
 /// Raw bytes successfully written to the PTY input side.
 final class PtyInputEvent extends PtyEvent {
-  /// Creates an input event, defensively copying [bytes].
+  /// Creates an input event, defensively copying [bytes] into an
+  /// unmodifiable view so consumers cannot rewrite captured history.
   PtyInputEvent({required super.elapsed, required List<int> bytes})
-    : bytes = Uint8List.fromList(bytes);
+    : bytes = Uint8List.fromList(bytes).asUnmodifiableView();
 
   /// Input bytes accepted by the backend.
   final Uint8List bytes;

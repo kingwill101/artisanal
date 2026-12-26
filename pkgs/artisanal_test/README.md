@@ -82,8 +82,9 @@ excluded so API keys, tokens, and other secrets cannot leak into CI artifacts.
 `Pty2Backend.spawn` is the native adapter, backed by `package:pty2` (the same
 stack `artisanal_pty` uses for embedded terminals) and usable directly as a
 `PtyHarness` factory. Because pty2 exposes decoded text rather than raw
-master-side bytes, chunks are re-encoded as UTF-8; see the adapter's doc
-comment for the fidelity caveats. A `portable_pty` adapter remains possible
+master-side bytes, output chunks are re-encoded as UTF-8 and writes go
+through an incremental UTF-8 decoder; see the adapter's doc comment for
+the fidelity caveats. A `portable_pty` adapter remains possible
 behind the same `PtyBackend` contract — its synchronous blocking read API
 needs an asynchronous read pump before it can accept writes and resize
 commands while output is idle.

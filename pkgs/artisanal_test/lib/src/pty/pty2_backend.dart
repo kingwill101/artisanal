@@ -21,12 +21,15 @@ import 'pty_spawn_request.dart';
 /// ```
 ///
 /// Fidelity notes: pty2 exposes decoded `String` output rather than raw
-/// master-side bytes, so chunks are re-encoded as UTF-8 here. Byte-exact
-/// protocols (invalid UTF-8, arbitrary binary) are preserved only up to
-/// that decode/re-encode round trip; ordinary terminal text and ANSI
-/// sequences pass through unchanged. Writes are decoded from UTF-8 the
-/// same way. Terminal modes are left to the child application, matching
-/// how interactive programs configure the PTY themselves.
+/// master-side bytes, so chunks are re-encoded as UTF-8 here; ordinary
+/// terminal text and ANSI sequences pass through unchanged. Writes go
+/// through an incremental UTF-8 decoder, so a multibyte character split
+/// across writes still arrives intact. Genuinely invalid UTF-8 (in
+/// either direction) cannot be preserved through pty2's `String` API
+/// and is replaced; byte-exact binary protocols need a byte-level
+/// [PtyBackend] instead. Terminal modes are left to the child
+/// application, matching how interactive programs configure the PTY
+/// themselves.
 ///
 /// Exit codes follow pty2: when the host process already reaped the
 /// child (waitpid `ECHILD`, observed under `dart test` on Unix), pty2
@@ -37,7 +40,10 @@ final class Pty2Backend implements PtyBackend {
   final pty2.PseudoTerminal _pty;
   final StreamController<Uint8List> _outputController =
       StreamController<Uint8List>();
+  final StreamController<List<int>> _writeController =
+      StreamController<List<int>>();
   StreamSubscription<String>? _outputSubscription;
+  StreamSubscription<String>? _writeSubscription;
   bool _closed = false;
 
   /// Spawns [request] under a native PTY.
@@ -58,6 +64,11 @@ final class Pty2Backend implements PtyBackend {
   }
 
   void _listen() {
+    // Incremental decoding buffers incomplete multibyte sequences
+    // across writes instead of replacing them per chunk.
+    _writeSubscription = _writeController.stream
+        .transform(utf8.decoder)
+        .listen(_pty.write);
     _outputSubscription = _pty.out.listen(
       (chunk) {
         if (!_outputController.isClosed) {
@@ -85,7 +96,8 @@ final class Pty2Backend implements PtyBackend {
 
   @override
   Future<void> write(Uint8List bytes) async {
-    _pty.write(utf8.decode(bytes, allowMalformed: true));
+    if (_closed) throw StateError('Pty2Backend is closed.');
+    _writeController.add(bytes);
   }
 
   @override
@@ -102,6 +114,9 @@ final class Pty2Backend implements PtyBackend {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    await _writeController.close();
+    await _writeSubscription?.cancel();
+    _writeSubscription = null;
     await _outputSubscription?.cancel();
     _outputSubscription = null;
     _pty.kill();
