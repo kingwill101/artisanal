@@ -1,6 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color;
+
+import '_component_foundation.dart';
+import 'frame.dart';
 
 /// A footer bar for inline prompt panels and dialog bottoms.
 ///
@@ -23,7 +24,6 @@ import 'package:artisanal/style.dart' show Color;
 ///   ],
 /// )
 
-// ignore_for_file: unused_shown_name
 /// ```
 class PromptFooterBar extends StatelessWidget {
   PromptFooterBar({

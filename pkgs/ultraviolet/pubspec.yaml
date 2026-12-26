@@ -1,17 +1,17 @@
 name: ultraviolet
 description: Core cell/buffer/style types for terminal rendering.
-version: 0.5.0
+version: 0.6.1
 repository: https://github.com/kingwill101/artisanal
 issue_tracker: https://github.com/kingwill101/artisanal/issues
 resolution: workspace
 
 environment:
-  sdk: ">=3.10.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
   characters: ^1.4.0
   image: ^4.7.1
-  meta: ^1.12.0
+  pure_ui: ^0.1.7
   web: ^1.1.1
 
 dev_dependencies:

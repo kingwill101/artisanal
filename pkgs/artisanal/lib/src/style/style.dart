@@ -32,8 +32,9 @@ import '../layout/layout.dart';
 import '../renderer/renderer.dart';
 import '../terminal/ansi.dart';
 import '../tui/trace.dart';
-import '../unicode/grapheme.dart' as uni;
-import '../uv/wrap.dart' as uv_wrap;
+
+import 'package:ultraviolet/unicode.dart' as uni;
+import 'package:ultraviolet/rendering.dart' as uv_wrap;
 
 const int _styleRenderTraceThresholdUs = 5000;
 
@@ -1685,6 +1686,7 @@ class Style {
     s._blink = _blink;
     s._foreground = _foreground;
     s._background = _background;
+    s._underlineColor = _underlineColor;
     s._borderForeground = _borderForeground;
     s._borderBackground = _borderBackground;
     s._borderTopForeground = _borderTopForeground;
@@ -2090,12 +2092,20 @@ class Style {
         ? Stopwatch()
         : null;
     sw?.start();
-    text = _applyConsoleTags(text);
+    // Most render calls contain already-styled or plain text. Avoid creating a
+    // ConsoleTagParser (and its default Style table) when no tag can exist.
+    if (text.contains('<')) {
+      text = _applyConsoleTags(text);
+    }
 
     // Potentially convert tabs to spaces
-    text = _maybeConvertTabs(text);
+    if (text.contains('\t')) {
+      text = _maybeConvertTabs(text);
+    }
     // carriage returns can cause strange behaviour when rendering.
-    text = text.replaceAll('\r\n', '\n');
+    if (text.contains('\r')) {
+      text = text.replaceAll('\r\n', '\n');
+    }
 
     // If this style has no active properties, return the string unchanged.
     // This matches lipgloss' early return when a style is effectively empty.

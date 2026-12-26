@@ -1,7 +1,21 @@
 import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/style.dart' as style;
+import 'package:artisanal/uv.dart' as uv;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
+
+import '../testing/loose_layout_host.dart';
+
+extension on WidgetTester {
+  Future<void> pumpLoose(Widget widget, {int? width, int? height}) {
+    return pumpWidget(
+      LooseLayoutHost(child: widget),
+      width: width,
+      height: height,
+    );
+  }
+}
 
 void main() {
   group('Text', () {
@@ -9,7 +23,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(Text('Hello World'));
+      await tester.pumpLoose(Text('Hello World'));
       expect(tester.find.text('Hello World'), isTrue);
     });
 
@@ -17,7 +31,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(Text(''));
+      await tester.pumpLoose(Text(''));
       expect(tester.view.trim(), isEmpty);
     });
 
@@ -26,18 +40,218 @@ void main() {
       addTearDown(() => tester.dispose());
 
       final style = Style().bold();
-      await tester.pumpWidget(Text('Bold Text', style: style));
+      await tester.pumpLoose(Text('Bold Text', style: style));
 
       expect(tester.find.text('Bold Text'), isTrue);
       final view = tester.view;
       expect(view, contains('['));
     });
 
+    test('applies immutable textStyle to text', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpLoose(
+        Text(
+          'Styled Text',
+          textStyle: const TextStyle(
+            color: Colors.green,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+
+      expect(tester.find.text('Styled Text'), isTrue);
+      expect(tester.view, contains('\x1b[1m'));
+    });
+
+    test('keeps TextStyle underline active across spaces', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 2);
+      addTearDown(tester.dispose);
+
+      await tester.pumpLoose(
+        Text(
+          'two words',
+          textStyle: const TextStyle(decoration: TextDecoration.underline),
+        ),
+      );
+
+      final screen = uv.ScreenBuffer(20, 2);
+      (uv.StyledString(
+        tester.view,
+      )..wrap = false).draw(screen, screen.bounds());
+      final interiorSpace = screen.cellAt(3, 0);
+      expect(interiorSpace?.content, ' ');
+      expect(interiorSpace?.style.underline, uv.UnderlineStyle.single);
+    });
+
+    test('preserves TextStyle underline color while rendering', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 2);
+      addTearDown(tester.dispose);
+
+      await tester.pumpLoose(
+        Text(
+          'colored underline',
+          textStyle: const TextStyle(
+            decoration: TextDecoration.underline,
+            decorationColor: Colors.red,
+          ),
+        ),
+      );
+
+      final screen = uv.ScreenBuffer(20, 2);
+      (uv.StyledString(
+        tester.view,
+      )..wrap = false).draw(screen, screen.bounds());
+      expect(
+        screen.cellAt(0, 0)?.style.underlineColor,
+        const uv.UvRgb(239, 68, 68),
+      );
+    });
+
+    test('preserves textStyle across soft-wrapped lines', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 6);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpLoose(
+        Container(
+          width: 10,
+          child: Text(
+            'styled text wraps',
+            textStyle: const TextStyle(
+              color: Colors.green,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.locateText('styled'), isNotNull);
+      expect(tester.locateText('text wraps'), isNotNull);
+      expect(
+        RegExp(r'38;2;34;197;94').allMatches(tester.view).length,
+        greaterThanOrEqualTo(2),
+      );
+    });
+
+    test('textStyle overlays text properties while preserving Style', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpLoose(
+        Text(
+          'Overlay',
+          style: Style().bold().italic().padding(0, 1),
+          textStyle: const TextStyle(fontWeight: FontWeight.normal),
+        ),
+      );
+
+      expect(tester.find.text('Overlay'), isTrue);
+      expect(tester.view, contains('\x1b[3m'));
+      expect(tester.view, isNot(contains('\x1b[1m')));
+    });
+
+    test('wraps content before resizing a Style border', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
+      addTearDown(tester.dispose);
+
+      await tester.pumpLoose(
+        Container(
+          width: 18,
+          child: Text(
+            'border follows wrapped content',
+            style: Style().padding(0, 1).border(style.Border.rounded),
+            textStyle: const TextStyle(color: Colors.green),
+          ),
+        ),
+      );
+
+      final lines = Style.stripAnsi(tester.view)
+          .split('\n')
+          .where((line) => line.contains(RegExp(r'[╭╮╰╯│]')))
+          .toList();
+      expect(lines, hasLength(5));
+      expect(lines.first, startsWith('╭'));
+      expect(lines.first, endsWith('╮'));
+      expect(lines.last, startsWith('╰'));
+      expect(lines.last, endsWith('╯'));
+      expect(lines.map(Layout.getWidth), everyElement(18));
+      for (final line in lines.skip(1).take(lines.length - 2)) {
+        expect(line, startsWith('│'));
+        expect(line, endsWith('│'));
+      }
+    });
+
+    test('wraps rich content before rebuilding its Style border', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
+      addTearDown(tester.dispose);
+
+      await tester.pumpLoose(
+        Container(
+          width: 18,
+          child: Text.rich(
+            TextSpan(
+              text: 'border follows ',
+              children: [
+                TextSpan(text: 'rich wrapped content', style: Style().bold()),
+              ],
+            ),
+            style: Style().padding(0, 1).border(style.Border.rounded),
+            textStyle: const TextStyle(color: Colors.green),
+          ),
+        ),
+      );
+
+      final lines = Style.stripAnsi(tester.view)
+          .split('\n')
+          .where((line) => line.contains(RegExp(r'[╭╮╰╯│]')))
+          .toList();
+      expect(lines, hasLength(5));
+      expect(lines.first, startsWith('╭'));
+      expect(lines.first, endsWith('╮'));
+      expect(lines.last, startsWith('╰'));
+      expect(lines.last, endsWith('╯'));
+      expect(lines.map(Layout.getWidth), everyElement(18));
+      for (final line in lines.skip(1).take(lines.length - 2)) {
+        expect(line, startsWith('│'));
+        expect(line, endsWith('│'));
+      }
+      expect(tester.view, contains('\x1b[1m'));
+    });
+
+    test('rebuilds a Style border when the terminal width changes', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
+      addTearDown(tester.dispose);
+
+      await tester.pumpLoose(
+        Text(
+          'border follows wrapped content across terminal resizes',
+          style: Style().padding(0, 1).border(style.Border.rounded),
+        ),
+      );
+
+      List<String> borderLines() =>
+          Style.stripAnsi(tester.view)
+              .split('\n')
+              .where((line) => line.contains(RegExp(r'[╭╮╰╯│]')))
+              .toList();
+
+      final wide = borderLines();
+      expect(wide.map(Layout.getWidth), everyElement(24));
+
+      tester.resize(18, 10);
+      final narrow = borderLines();
+      expect(narrow.map(Layout.getWidth), everyElement(18));
+      expect(narrow.length, greaterThan(wide.length));
+      expect(narrow.first, startsWith('╭'));
+      expect(narrow.last, startsWith('╰'));
+    });
+
     test('respects textAlign left', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(Text('Left', textAlign: TextAlign.left));
+      await tester.pumpLoose(Text('Left', textAlign: TextAlign.left));
       expect(tester.find.text('Left'), isTrue);
     });
 
@@ -45,7 +259,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Container(
           width: 20,
           child: Text('Center', textAlign: TextAlign.center),
@@ -58,7 +272,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Container(width: 20, child: Text('Right', textAlign: TextAlign.right)),
       );
       expect(tester.find.text('Right'), isTrue);
@@ -68,7 +282,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text('VeryLongTextThatMightNeedWrapping', softWrap: true),
       );
       expect(tester.find.text('VeryLongTextThatMightNeedWrapping'), isTrue);
@@ -78,7 +292,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(Text('VeryLongText', softWrap: false));
+      await tester.pumpLoose(Text('VeryLongText', softWrap: false));
       expect(tester.find.text('VeryLongText'), isTrue);
     });
 
@@ -86,7 +300,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Container(
           width: 10,
           child: Text(
@@ -103,7 +317,7 @@ void main() {
       addTearDown(() => tester.dispose());
 
       // Text with maxWidth: 10 and overflow ellipsis truncates to 10 columns
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text(
           'This is a very long text',
           overflow: TextOverflow.ellipsis,
@@ -121,7 +335,7 @@ void main() {
       addTearDown(() => tester.dispose());
 
       // Without maxWidth, ellipsis has no width constraint to truncate against
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text('Short text', overflow: TextOverflow.ellipsis),
       );
       // Text renders fully since there's no maxWidth
@@ -132,7 +346,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text.rich(
           TextSpan(
             text: 'Hello ',
@@ -151,7 +365,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text.rich(
           TextSpan(
             text: 'A',
@@ -167,11 +381,41 @@ void main() {
       expect(tester.find.text('ABC'), isTrue);
     });
 
+    test(
+      'inherits and explicitly disables nested TextSpan textStyle',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(() => tester.dispose());
+
+        await tester.pumpLoose(
+          Text.rich(
+            const TextSpan(
+              text: 'A',
+              textStyle: TextStyle(fontWeight: FontWeight.bold),
+              children: [
+                TextSpan(
+                  text: 'B',
+                  textStyle: TextStyle(
+                    fontWeight: FontWeight.normal,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.locateText('AB'), isNotNull);
+        expect(tester.view, contains('\x1b[1m'));
+        expect(tester.view, contains('\x1b[3m'));
+      },
+    );
+
     test('renders TextSpan with base style', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Text.rich(TextSpan(style: Style().italic(), text: 'Italic')),
       );
       expect(tester.find.text('Italic'), isTrue);
@@ -218,7 +462,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Column(children: [Text('Line 1'), Text('Line 2'), Text('Line 3')]),
       );
 
@@ -231,7 +475,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(Row(children: [Text('A'), Text('B'), Text('C')]));
+      await tester.pumpLoose(Row(children: [Text('A'), Text('B'), Text('C')]));
 
       expect(tester.find.text('A'), isTrue);
       expect(tester.find.text('B'), isTrue);
@@ -242,7 +486,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Container(
           padding: EdgeInsets.all(1),
           child: Text('Content', style: Style().foreground(Colors.red)),
@@ -256,7 +500,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await tester.pumpLoose(
         Container(width: 10, child: Text('Line1\nLine2\nLine3')),
       );
 

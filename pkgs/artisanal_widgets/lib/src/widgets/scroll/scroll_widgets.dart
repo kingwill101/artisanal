@@ -1,8 +1,12 @@
 library;
 
+export 'scroll_behavior.dart';
+
 import 'dart:math' as math;
 
-import 'package:artisanal/tui.dart'
+import 'scroll_behavior.dart';
+
+import 'package:artisanal/runtime.dart'
     show
         Cmd,
         Msg,
@@ -11,11 +15,14 @@ import 'package:artisanal/tui.dart'
         MouseAction,
         MouseButton,
         HitTestMouseMsg,
+        ScrollbarChars,
         TraceTag,
-        TuiTrace;
-import 'package:artisanal/bubbles.dart'
-    show ViewportModel, ViewportKeyMap, ScrollbarChars, ViewportScrollPane;
+        TuiTrace,
+        ViewportKeyMap,
+        ViewportModel,
+        ViewportScrollPane;
 import 'package:artisanal/style.dart' hide Padding;
+
 import '../core/element.dart'
     show
         elementOf,
@@ -32,8 +39,9 @@ import '../rendering/render_object.dart';
 import '../core/widget.dart';
 import '../theme/theme.dart' show hasDarkBackground;
 import '../theme/theme_scope.dart' show ThemeScope;
-import '../layout/layout.dart' show EdgeInsets, Padding;
+import '../layout/_layout_core.dart' show EdgeInsets, Padding;
 import '../selection/selection_text_utils.dart';
+
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/uv.dart'
     show Canvas, StyledString, suppressOverflowingTerminalGraphics;
@@ -44,6 +52,38 @@ void _traceScroll(String message) {
 }
 
 DateTime _defaultNowProvider() => DateTime.now();
+
+class _ScrollWheelHandler {
+  final _accumulator = ScrollWheelAccumulator();
+  ScrollController? _controller;
+
+  int delta(
+    BuildContext context,
+    MouseButton button,
+    ScrollController controller, {
+    required int fallback,
+    ScrollBehavior? behavior,
+    Duration? timestamp,
+  }) {
+    if (!identical(controller, _controller)) {
+      _accumulator.reset();
+      _controller = controller;
+    }
+    final policy = behavior ?? ScrollBehaviorScope.maybeOf(context);
+    if (policy == null && fallback <= 0) return 0;
+    return _accumulator.consume(
+      switch (button) {
+        MouseButton.wheelUp => -1,
+        MouseButton.wheelDown => 1,
+        _ => 0,
+      },
+      behavior: policy ?? ScrollBehavior(wheelStep: fallback.toDouble()),
+      offset: controller.offset,
+      maxOffset: controller.maxOffset,
+      timestamp: timestamp,
+    );
+  }
+}
 
 int _selectionAutoScrollDelta({
   required int localY,
@@ -98,7 +138,14 @@ abstract class ScrollController {
 /// render object calls [updateMetrics] after layout; the widget state calls
 /// [scrollBy] / [jumpTo] in response to user input.
 class WidgetScrollController implements ScrollController {
-  int _offset = 0;
+  /// Creates a controller with an optional initial content-row offset.
+  ///
+  /// The offset is clamped to the available range when the first layout
+  /// supplies viewport and content metrics.
+  WidgetScrollController({int initialOffset = 0})
+    : _offset = math.max(0, initialOffset);
+
+  int _offset;
   int _viewportExtent = 0;
   int _contentExtent = 0;
   final Set<void Function()> _listeners = <void Function()>{};
@@ -109,12 +156,8 @@ class WidgetScrollController implements ScrollController {
   bool _thumbDragActive = false;
 
   // Latest measured content extent while thumb drag is active.
-  // Shrinks are deferred until drag ends to avoid mid-drag remapping/clamping.
+  // Changes are deferred until drag ends to avoid mid-drag remapping/clamping.
   int? _deferredContentExtent;
-
-  // When true, _contentExtent can only grow (never shrink) in updateMetrics.
-  // Set after thumb drag release to prevent snap-back until user scrolls.
-  bool _contentFrozen = false;
 
   /// When true, scrolls to the bottom (maxOffset) on the next updateMetrics
   /// call that has non-zero content. Auto-cleared after the jump.
@@ -158,18 +201,15 @@ class WidgetScrollController implements ScrollController {
   bool get thumbDragActive => _thumbDragActive;
 
   /// Marks whether an attached scrollbar thumb drag is active.
+  ///
+  /// Content extent changes are deferred during the drag. Releasing applies
+  /// the latest measured extent and clamps the offset if the content shrank.
   void setThumbDragActive(bool active) {
     if (_thumbDragActive == active) return;
     _thumbDragActive = active;
     if (!active && _deferredContentExtent != null) {
-      assert(
-        _deferredContentExtent! >= _contentExtent,
-        'setThumbDragActive: deferred content extent $_deferredContentExtent '
-        '< current content extent $_contentExtent',
-      );
-      final target = math.max(_contentExtent, _deferredContentExtent!);
+      final target = _deferredContentExtent!;
       _deferredContentExtent = null;
-      _contentFrozen = true;
       if (target != _contentExtent) {
         final beforeContent = _contentExtent;
         final beforeOffset = _offset;
@@ -180,6 +220,9 @@ class WidgetScrollController implements ScrollController {
         }
 
         final clamped = _clampOffset();
+        // Clamping already notifies. Extent-only changes also need a repaint
+        // so the scrollbar and viewport agree immediately after release.
+        if (!clamped) _notifyListeners();
         _traceScroll(
           'widget_scroll.metrics.deferred '
           'content=$beforeContent->$_contentExtent '
@@ -250,31 +293,13 @@ class WidgetScrollController implements ScrollController {
     final prevOffset = _offset;
     final nextViewport = math.max(0, viewportExtent);
     final incomingContent = math.max(0, contentExtent);
-    assert(
-      !_thumbDragActive ||
-          _deferredContentExtent == null ||
-          _deferredContentExtent! >= incomingContent,
-      'updateMetrics: deferred content shrank during drag '
-      '($_deferredContentExtent -> $incomingContent)',
-    );
 
     _viewportExtent = nextViewport;
     if (_thumbDragActive) {
-      // Track the max content extent observed during drag so releasing at
-      // the bottom never snaps the offset upward even if measurements
-      // temporarily shrink the estimate.
-      _deferredContentExtent = math.max(
-        _deferredContentExtent ?? incomingContent,
-        incomingContent,
-      );
+      _deferredContentExtent = incomingContent;
     } else {
       _deferredContentExtent = null;
-      if (_contentFrozen) {
-        assert(incomingContent >= 0);
-        _contentExtent = math.max(_contentExtent, incomingContent);
-      } else {
-        _contentExtent = incomingContent;
-      }
+      _contentExtent = incomingContent;
     }
 
     final clamped = _clampOffset();
@@ -534,6 +559,7 @@ class Viewport extends StatefulWidget {
     this.showLineNumbers = false,
     this.mouseWheelEnabled = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.horizontalStep = 6,
     this.keyMap,
     this.style,
@@ -574,6 +600,9 @@ class Viewport extends StatefulWidget {
   /// Rows to scroll per wheel tick.
   final int mouseWheelDelta;
 
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
+
   /// Horizontal scroll amount for applicable keybindings.
   final int horizontalStep;
 
@@ -609,6 +638,7 @@ class Viewport extends StatefulWidget {
 }
 
 class _ViewportState extends State<Viewport> {
+  final _wheel = _ScrollWheelHandler();
   late ViewportController _controller;
   bool _controllerAttached = false;
 
@@ -685,6 +715,20 @@ class _ViewportState extends State<Viewport> {
 
   /// Handles a mouse event using local coordinates (from hit-testing or zone).
   Cmd? _handleLocalMouse(MouseMsg local) {
+    if (widget.mouseWheelEnabled &&
+        !(local.shift && !widget.softWrap && widget.horizontalStep > 0) &&
+        (local.button == MouseButton.wheelUp ||
+            local.button == MouseButton.wheelDown)) {
+      final delta = _wheel.delta(
+        context,
+        local.button,
+        _controller,
+        fallback: widget.mouseWheelDelta,
+        behavior: widget.scrollBehavior,
+      );
+      if (_controller.scrollBy(delta)) _markNeedsPaint();
+      return Cmd.none();
+    }
     if (widget.showScrollbar) {
       final pane = _controller.scrollPane(
         separator: widget.scrollbarSeparator,
@@ -793,6 +837,7 @@ class SingleChildScrollView extends StatefulWidget {
     this.controller,
     this.handleKeys = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.enableSelection = false,
     DateTime Function()? nowProvider,
     super.key,
@@ -815,6 +860,9 @@ class SingleChildScrollView extends StatefulWidget {
   /// Number of rows to scroll per mouse wheel tick.
   final int mouseWheelDelta;
 
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
+
   /// Whether in-app text selection is enabled.
   ///
   /// When true, click+drag inside the content area selects text.
@@ -829,6 +877,7 @@ class SingleChildScrollView extends StatefulWidget {
 }
 
 class _SingleChildScrollViewState extends State<SingleChildScrollView> {
+  final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
 
   ScrollController get _effectiveController =>
@@ -926,11 +975,13 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         y: msg.localY.toInt(),
       );
       if (_isWheelEvent(local)) {
-        final delta = switch (local.button) {
-          MouseButton.wheelUp => -widget.mouseWheelDelta,
-          MouseButton.wheelDown => widget.mouseWheelDelta,
-          _ => 0,
-        };
+        final delta = _wheel.delta(
+          context,
+          local.button,
+          _effectiveController,
+          fallback: widget.mouseWheelDelta,
+          behavior: widget.scrollBehavior,
+        );
         _traceScroll(
           'single_child_scroll.wheel '
           'id=${widget.id} local=(${local.x},${local.y}) '
@@ -1165,9 +1216,9 @@ class _SingleChildViewport extends SingleChildRenderObjectWidget {
 /// skips `offset` lines, and returns only `viewportHeight` lines.
 class RenderSingleChildViewport extends RenderBox {
   RenderSingleChildViewport({
-    required ScrollController controller,
+    required this._controller,
     required this.selectionHighlightStyle,
-  }) : _controller = controller;
+  });
 
   ScrollController _controller;
   Style selectionHighlightStyle;
@@ -1231,7 +1282,11 @@ class RenderSingleChildViewport extends RenderBox {
       minHeight: 0,
       maxHeight: double.infinity,
     );
-    child.layout(childConstraints);
+    // Scrolling changes the viewport slice, not the static document. Generic
+    // descendant changes still mark the child dirty and require fresh layout.
+    if (child.paintDirty || child.constraints != childConstraints) {
+      child.layout(childConstraints);
+    }
 
     // Invalidate paint cache if child constraints or size changed.
     if (_cachedChildConstraints != childConstraints ||
@@ -1241,11 +1296,17 @@ class RenderSingleChildViewport extends RenderBox {
       _cachedChildSize = child.size;
     }
 
-    // Our size is constrained to the parent.
+    // Our size is constrained to the parent. A viewport must never
+    // report an infinite size: with unbounded height we shrink-wrap to
+    // the content height (mirroring how unbounded width already resolves
+    // to the content width above), so ancestors never see Infinity.
+    final resolvedHeight = constraints.hasBoundedHeight
+        ? constraints.maxHeight
+        : (child.size.height.isFinite ? child.size.height : 0.0);
     size = constraints.constrain(
       Size(
         constraints.hasBoundedWidth ? constraints.maxWidth : child.size.width,
-        constraints.maxHeight,
+        resolvedHeight,
       ),
     );
 
@@ -1352,6 +1413,7 @@ class ScrollView extends StatefulWidget {
     this.controller,
     this.handleKeys = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.enableSelection = false,
     this.autoCopySelectionOnMouseUp = false,
     this.autoCopySelectionOnExit = false,
@@ -1371,6 +1433,9 @@ class ScrollView extends StatefulWidget {
 
   /// Number of rows scrolled per mouse wheel tick.
   final int mouseWheelDelta;
+
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
 
   /// Whether in-app text selection is enabled.
   ///
@@ -1396,6 +1461,7 @@ class ScrollView extends StatefulWidget {
 }
 
 class _ScrollViewState extends State<ScrollView> {
+  final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
   MouseMsg? _lastSelectionHitMouse;
 
@@ -1495,11 +1561,13 @@ class _ScrollViewState extends State<ScrollView> {
         y: msg.localY.toInt(),
       );
       if (_isWheelEvent(local)) {
-        final delta = switch (local.button) {
-          MouseButton.wheelUp => -widget.mouseWheelDelta,
-          MouseButton.wheelDown => widget.mouseWheelDelta,
-          _ => 0,
-        };
+        final delta = _wheel.delta(
+          context,
+          local.button,
+          _effectiveController,
+          fallback: widget.mouseWheelDelta,
+          behavior: widget.scrollBehavior,
+        );
         _traceScroll(
           'scroll_view.wheel '
           'id=${widget.id} local=(${local.x},${local.y}) '
@@ -1761,6 +1829,7 @@ class Scrollbar extends StatefulWidget {
     this.overlay = false,
     this.gap = 0,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.enableDrag = true,
     this.zoneId,
     super.key,
@@ -1853,6 +1922,9 @@ class Scrollbar extends StatefulWidget {
   /// Number of rows to scroll per mouse wheel tick.
   final int mouseWheelDelta;
 
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
+
   /// Whether dragging the thumb updates scroll offset.
   final bool enableDrag;
 
@@ -1892,6 +1964,7 @@ class ScrollbarGradient {
 }
 
 class _ScrollbarState extends State<Scrollbar> {
+  final _wheel = _ScrollWheelHandler();
   bool _dragging = false;
   int _dragOffset = 0;
   int? _dragOriginY;
@@ -2221,12 +2294,14 @@ class _ScrollbarState extends State<Scrollbar> {
       _setHovering(true);
     }
     if (_isWheelEvent(local)) {
-      final delta = switch (local.button) {
-        MouseButton.wheelUp => -widget.mouseWheelDelta,
-        MouseButton.wheelDown => widget.mouseWheelDelta,
-        _ => 0,
-      };
-      if (delta == 0) return null;
+      final delta = _wheel.delta(
+        context,
+        local.button,
+        widget.controller,
+        fallback: widget.mouseWheelDelta,
+        behavior: widget.scrollBehavior,
+      );
+      if (delta == 0) return Cmd.none();
       final before = widget.controller.offset;
       if (widget.controller.scrollBy(delta)) {
         _markNeedsPaintScrollOnly();
@@ -2484,6 +2559,17 @@ class RenderScrollbar extends RenderBox {
 
   @override
   void layout(BoxConstraints constraints) {
+    // Repeating the full-width/gutter-width measurement on every offset
+    // change reflows the document twice and invalidates its line cache.
+    // Keep the existing allocation, but still lay out wrappers above the
+    // viewport: some compute their paint output during layout.
+    if (paintOnlyDirty &&
+        this.constraints == constraints &&
+        children.isNotEmpty) {
+      final child = children.first;
+      child.layout(child.constraints);
+      return;
+    }
     super.layout(constraints);
     if (children.isNotEmpty) {
       final child = children.first;
@@ -2629,21 +2715,25 @@ class RenderScrollbar extends RenderBox {
     }
 
     final canvas = Canvas(stableW, stableH);
-    _drawStyledContent(canvas, content, 0, 0);
-    final barX = math.max(0, stableW - trackWidth);
-    final barOverwritesSpaces =
-        trackUsesBackground ||
-        thumbUsesBackground ||
-        (effectiveTrackGradient?.useBackground ?? false) ||
-        (effectiveThumbGradient?.useBackground ?? false);
-    _drawStyledContent(
-      canvas,
-      bar,
-      barX,
-      0,
-      treatSpacesAsTransparent: !barOverwritesSpaces,
-    );
-    return canvas.render();
+    try {
+      _drawStyledContent(canvas, content, 0, 0);
+      final barX = math.max(0, stableW - trackWidth);
+      final barOverwritesSpaces =
+          trackUsesBackground ||
+          thumbUsesBackground ||
+          (effectiveTrackGradient?.useBackground ?? false) ||
+          (effectiveThumbGradient?.useBackground ?? false);
+      _drawStyledContent(
+        canvas,
+        bar,
+        barX,
+        0,
+        treatSpacesAsTransparent: !barOverwritesSpaces,
+      );
+      return canvas.render();
+    } finally {
+      canvas.dispose();
+    }
   }
 }
 
@@ -2656,9 +2746,13 @@ String _composeScrollbarWithCanvas({
 }) {
   // Use a canvas when control sequences require real cell compositing.
   final canvas = Canvas(width, height);
-  _drawStyledContent(canvas, content, 0, 0);
-  _drawStyledContent(canvas, bar, barX, 0);
-  return canvas.render();
+  try {
+    _drawStyledContent(canvas, content, 0, 0);
+    _drawStyledContent(canvas, bar, barX, 0);
+    return canvas.render();
+  } finally {
+    canvas.dispose();
+  }
 }
 
 String _composeScrollbarBesideContent({
@@ -3053,22 +3147,26 @@ void _drawStyledContent(
   final styled = StyledString(content);
   final styledBounds = styled.bounds();
   final tempCanvas = Canvas(styledBounds.width, styledBounds.height);
-  styled.draw(tempCanvas, tempCanvas.bounds());
+  try {
+    styled.draw(tempCanvas, tempCanvas.bounds());
 
-  for (var y = 0; y < styledBounds.height; y++) {
-    for (var x = 0; x < styledBounds.width; x++) {
-      final destX = startX + x;
-      final destY = startY + y;
+    for (var y = 0; y < styledBounds.height; y++) {
+      for (var x = 0; x < styledBounds.width; x++) {
+        final destX = startX + x;
+        final destY = startY + y;
 
-      if (destX < 0 || destY < 0) continue;
-      if (destX >= canvas.width() || destY >= canvas.height()) continue;
+        if (destX < 0 || destY < 0) continue;
+        if (destX >= canvas.width() || destY >= canvas.height()) continue;
 
-      final srcCell = tempCanvas.cellAt(x, y);
-      if (srcCell == null || srcCell.isZero) continue;
-      if (treatSpacesAsTransparent && srcCell.isEmpty) continue;
+        final srcCell = tempCanvas.cellAt(x, y);
+        if (srcCell == null || srcCell.isZero) continue;
+        if (treatSpacesAsTransparent && srcCell.isEmpty) continue;
 
-      canvas.setCell(destX, destY, srcCell.clone());
+        canvas.setCellOwned(destX, destY, srcCell.clone());
+      }
     }
+  } finally {
+    tempCanvas.dispose();
   }
 }
 
@@ -3085,8 +3183,10 @@ void _drawStyledContent(
 /// - [ListView.separated] for generated separators between items
 typedef IndexedWidgetBuilder = Widget Function(BuildContext context, int index);
 
-typedef IndexedSeparatorBuilder =
-    Widget Function(BuildContext context, int index);
+typedef IndexedSeparatorBuilder = Widget Function(
+  BuildContext context,
+  int index,
+);
 
 class ListView extends StatefulWidget {
   /// Creates a list view that keeps child widgets mounted.
@@ -3097,6 +3197,7 @@ class ListView extends StatefulWidget {
     this.padding,
     this.handleKeys = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     super.key,
   }) : _children = children,
        itemBuilder = null,
@@ -3112,6 +3213,7 @@ class ListView extends StatefulWidget {
     this.padding,
     this.handleKeys = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     super.key,
   }) : assert(itemCount >= 0),
        _children = null,
@@ -3127,6 +3229,7 @@ class ListView extends StatefulWidget {
     this.padding,
     this.handleKeys = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     super.key,
   }) : assert(itemCount >= 0),
        _children = null;
@@ -3161,11 +3264,15 @@ class ListView extends StatefulWidget {
   /// Number of rows scrolled per mouse wheel tick.
   final int mouseWheelDelta;
 
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
+
   @override
   State createState() => _ListViewState();
 }
 
 class _ListViewState extends State<ListView> {
+  final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
 
   ScrollController get _effectiveController =>
@@ -3249,11 +3356,13 @@ class _ListViewState extends State<ListView> {
         y: msg.localY.toInt(),
       );
       if (_isWheelEvent(local)) {
-        final delta = switch (local.button) {
-          MouseButton.wheelUp => -widget.mouseWheelDelta,
-          MouseButton.wheelDown => widget.mouseWheelDelta,
-          _ => 0,
-        };
+        final delta = _wheel.delta(
+          context,
+          local.button,
+          _effectiveController,
+          fallback: widget.mouseWheelDelta,
+          behavior: widget.scrollBehavior,
+        );
         if (delta != 0) _scrollBy(delta);
         return Cmd.none();
       }
@@ -3685,6 +3794,7 @@ class VirtualListView extends StatefulWidget {
     this.handleKeys = true,
     this.mouseWheelEnabled = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.enableSelection = false,
     this.autoCopySelectionOnMouseUp = false,
     this.autoCopySelectionOnExit = false,
@@ -3713,6 +3823,7 @@ class VirtualListView extends StatefulWidget {
     this.handleKeys = true,
     this.mouseWheelEnabled = true,
     this.mouseWheelDelta = 3,
+    this.scrollBehavior,
     this.enableSelection = false,
     this.autoCopySelectionOnMouseUp = false,
     this.autoCopySelectionOnExit = false,
@@ -3771,6 +3882,9 @@ class VirtualListView extends StatefulWidget {
   /// Number of rows scrolled per mouse wheel tick.
   final int mouseWheelDelta;
 
+  /// Explicit wheel policy, taking precedence over the inherited scope.
+  final ScrollBehavior? scrollBehavior;
+
   /// Whether in-app text selection is enabled.
   final bool enableSelection;
 
@@ -3789,7 +3903,7 @@ class VirtualListView extends StatefulWidget {
   /// Optional mouse zone id override.
   final String? zoneId;
 
-  /// Logical clock used for wheel pulse dedupe and click sequencing.
+  /// Logical clock used for wheel acceleration and click sequencing.
   final DateTime Function() nowProvider;
 
   @override
@@ -3797,14 +3911,10 @@ class VirtualListView extends StatefulWidget {
 }
 
 class _VirtualListViewState extends State<VirtualListView> {
-  static const _wheelMinTickInterval = Duration(milliseconds: 6);
-
+  final _wheel = _ScrollWheelHandler();
   late ScrollController _controller;
   bool _controllerAttached = false;
   MouseMsg? _lastSelectionHitMouse;
-  double _wheelAccumulator = 0;
-  DateTime? _lastWheelEventAt;
-  int _lastWheelDirection = 0;
 
   String get _zoneId => widget.zoneId ?? 'listview-${widget.id}';
 
@@ -3863,44 +3973,6 @@ class _VirtualListViewState extends State<VirtualListView> {
       'max=${_controller.maxOffset} changed=$changed',
     );
     return changed;
-  }
-
-  Cmd? _applyWheelDelta(int delta) {
-    if (delta == 0) return null;
-
-    final direction = delta > 0 ? 1 : -1;
-    final beforeAccumulator = _wheelAccumulator;
-    final now = widget.nowProvider();
-    final last = _lastWheelEventAt;
-    final duplicatePulse =
-        last != null &&
-        now.difference(last) < _wheelMinTickInterval &&
-        _lastWheelDirection == direction;
-    _lastWheelEventAt = now;
-    _lastWheelDirection = direction;
-
-    if (beforeAccumulator != 0 && beforeAccumulator.sign != delta.sign) {
-      _traceScroll(
-        'virtual_list.wheel.flip '
-        'id=${widget.id} accumulator=$beforeAccumulator delta=$delta '
-        'offset=${_controller.offset} max=${_controller.maxOffset}',
-      );
-      _wheelAccumulator = 0;
-    }
-
-    _wheelAccumulator += delta;
-    final step = _wheelAccumulator.truncate();
-    _wheelAccumulator -= step;
-    final changed = step != 0 && _scrollBy(step);
-
-    _traceScroll(
-      'virtual_list.wheel.apply '
-      'id=${widget.id} delta=$delta step=$step '
-      'accumulator=$beforeAccumulator->$_wheelAccumulator '
-      'duplicate=$duplicatePulse changed=$changed '
-      'offset=${_controller.offset} max=${_controller.maxOffset}',
-    );
-    return null;
   }
 
   bool _handleKey(terminal_keys.Key key) {
@@ -3987,16 +4059,23 @@ class _VirtualListViewState extends State<VirtualListView> {
           y: msg.localY.toInt(),
         );
         if (_isWheelEvent(local)) {
-          final delta = local.button == MouseButton.wheelUp
-              ? -widget.mouseWheelDelta
-              : widget.mouseWheelDelta;
+          final delta = _wheel.delta(
+            context,
+            local.button,
+            _controller,
+            fallback: widget.mouseWheelDelta,
+            behavior: widget.scrollBehavior,
+            timestamp: Duration(
+              microseconds: widget.nowProvider().microsecondsSinceEpoch,
+            ),
+          );
           _traceScroll(
             'virtual_list.wheel.hit '
             'id=${widget.id} local=(${local.x},${local.y}) '
             'button=${local.button} delta=$delta '
             'offset=${_controller.offset} max=${_controller.maxOffset}',
           );
-          cmd = _applyWheelDelta(delta) ?? cmd;
+          if (delta != 0) _scrollBy(delta);
           return cmd ?? Cmd.none();
         }
       }
@@ -4381,7 +4460,6 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
   int _cachedVisibleItemCount = -1;
   int _cachedVisibleSeparatorBreaks = -1;
   bool _cachedVisibleVariableHeight = false;
-  int _measuredWarmupCount = 0;
 
   @override
   set childManager(LazyRenderObjectChildManager? manager) {
@@ -4397,6 +4475,27 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
 
   Set<int> get debugActiveChildIndices =>
       _childManager?.activeChildIndices ?? const <int>{};
+
+  /// Returns the content-space row of an already mounted item render object.
+  ///
+  /// Virtual items retain local offsets; their position in the list is applied
+  /// during painting and hit testing rather than stored in [RenderObject.offset].
+  /// Coordinate consumers such as shared text selection must include this row
+  /// when walking from an item into its viewport. Unmounted children return null
+  /// without materializing additional items.
+  int? contentOffsetForChild(RenderObject child) {
+    final indices =
+        _childManager?.activeChildIndices ??
+        Iterable<int>.generate(children.length);
+    for (final index in indices) {
+      if (!identical(_childAt(index), child)) continue;
+      if (!variableHeight) {
+        return index * (math.max(1, itemExtent) + _separatorBreaks(separator));
+      }
+      return _itemStartOffset(index);
+    }
+    return null;
+  }
 
   RenderObject _childAt(int index) {
     final manager = _childManager;
@@ -4466,24 +4565,26 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
     _strideTree.resize(0);
     _cachedItemCount = -1;
     _cachedSeparatorBreaks = -1;
-    _measuredWarmupCount = 0;
   }
-
-  static const int _warmupItemLimit = 500;
 
   void _preMeasureItems({
     required int itemCount,
     required int maxWidth,
     required int estimate,
     required int separatorBreaks,
+    required int viewportHeight,
   }) {
-    if (maxWidth <= 0) return;
-    final warmUntil = math.min(
-      _measuredWarmupCount + _warmupItemLimit,
+    if (maxWidth <= 0 || viewportHeight <= 0 || itemCount == 0) return;
+    final firstVisible = debugResolveOffsetForContentOffset(controller.offset)
+        .index;
+    final visibleItems = (viewportHeight + estimate - 1) ~/ estimate;
+    final start = firstVisible;
+    final end = math.min(
       itemCount,
+      firstVisible + visibleItems + cacheExtentItems,
     );
-    if (_measuredWarmupCount >= warmUntil) return;
-    for (var i = _measuredWarmupCount; i < warmUntil; i++) {
+    for (var i = start; i < end; i++) {
+      if (_measuredHeights.containsKey(i)) continue;
       final resolved = _resolveChildPaint(index: i, maxWidth: maxWidth);
       if (_measuredHeights[i] != resolved.measured) {
         _storeMeasuredHeight(
@@ -4495,7 +4596,6 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
         );
       }
     }
-    _measuredWarmupCount = warmUntil;
   }
 
   @override
@@ -4670,7 +4770,8 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
       );
     }
 
-    if (_cachedItemCount <= _smallListExactResolutionLimit) {
+    if (_childManager == null &&
+        _cachedItemCount <= _smallListExactResolutionLimit) {
       return _resolveOffsetForContentOffsetByMeasuring(
         contentOffset: targetOffset,
       );
@@ -4886,6 +4987,7 @@ class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
         maxWidth: maxWidth,
         estimate: estimate,
         separatorBreaks: separatorBreaks,
+        viewportHeight: viewportHeight ?? estimate,
       );
       final contentHeight = _estimatedContentHeight();
       final layoutHeight = viewportHeight ?? contentHeight;
@@ -5328,7 +5430,9 @@ int _separatorBreaks(String separator) {
   for (var i = 0; i < separator.length; i++) {
     if (separator.codeUnitAt(i) == 0x0A) count++;
   }
-  return count;
+  // Item extents already count their last row. The first newline joins that
+  // row to the next item's first row; only subsequent newlines add gap rows.
+  return math.max(0, count - 1);
 }
 
 String _sliceLines(String text, int startLine, int maxLines) {

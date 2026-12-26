@@ -1,7 +1,8 @@
-import 'package:artisanal/tui.dart' show Cmd;
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart' show Cmd;
 
-import 'package:artisanal/tui.dart';
+import '_component_foundation.dart';
+
+import 'package:artisanal/runtime.dart';
 
 /// A convenience widget that wraps [SingleChildScrollView] with optional
 /// sizing and an optional [Scrollbar].
@@ -12,7 +13,6 @@ import 'package:artisanal/tui.dart';
 ///
 /// You may supply an external [ScrollController] to programmatically
 
-// ignore_for_file: unused_shown_name
 /// control the scroll position or to share it with other widgets.
 class ScrollArea extends StatefulWidget {
   ScrollArea({

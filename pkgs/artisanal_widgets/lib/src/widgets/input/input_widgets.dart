@@ -1,6 +1,6 @@
 library;
 
-import 'package:artisanal/tui.dart'
+import 'package:artisanal/runtime.dart'
     show
         Cmd,
         Msg,
@@ -12,12 +12,13 @@ import 'package:artisanal/tui.dart'
         View,
         TuiTrace;
 import 'package:artisanal/style.dart' show Layout, Style;
+import 'package:listen/listen.dart' show ChangeNotifier, ValueListenable;
+
 import '../animation/animated_builder.dart' show ListenableBuilder;
-import '../animation/listenable.dart' show ChangeNotifier, ValueListenable;
 import '../focus/focus.dart' show FocusController, FocusScope;
 import '../core/framework.dart'
     show BuildContext, State, StatefulWidget, StatelessWidget;
-import '../layout/layout.dart' show Text, TextAlign, TextOverflow;
+import '../layout/_layout_core.dart' show Text, TextAlign, TextOverflow;
 import '../rendering/render_object.dart'
     show LeafRenderObjectWidget, RenderBox, RenderObject;
 import '../layout/geometry.dart' show BoxConstraints, Size;
@@ -25,7 +26,8 @@ import '../selection/selection.dart' show SelectableView, SelectionController;
 import '../theme/theme.dart' show Theme, currentTheme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../core/widget.dart';
-import 'package:artisanal/bubbles.dart'
+
+import 'package:artisanal/text_editing.dart'
     show
         EchoMode,
         TextCommandResult,
@@ -1381,6 +1383,8 @@ class _TextFieldState extends State<TextField> {
   String _lastValue = '';
   FocusController? _focusController;
   FocusController? _localController;
+  // Widget configurations get new IDs on rebuild; focus belongs to this state.
+  late final String _fallbackFocusId = widget.id;
   bool _focused = false;
   bool _mouseSelectionActive = false;
   MouseMsg? _lastHitMouseEvent;
@@ -1491,7 +1495,7 @@ class _TextFieldState extends State<TextField> {
     _syncFocusFromController();
   }
 
-  String get _focusId => widget.focusId ?? widget.id;
+  String get _focusId => widget.focusId ?? _fallbackFocusId;
 
   bool get _isFocused {
     final controller = _focusController;
@@ -1962,6 +1966,8 @@ class _TextAreaState extends State<TextArea> {
   String _lastValue = '';
   FocusController? _focusController;
   FocusController? _localController;
+  // Widget configurations get new IDs on rebuild; focus belongs to this state.
+  late final String _fallbackFocusId = widget.id;
   bool _focused = false;
   bool _mouseSelectionActive = false;
   MouseMsg? _lastHitMouseEvent;
@@ -2049,7 +2055,7 @@ class _TextAreaState extends State<TextArea> {
     _syncFocusFromController();
   }
 
-  String get _focusId => widget.focusId ?? widget.id;
+  String get _focusId => widget.focusId ?? _fallbackFocusId;
 
   bool get _isFocused {
     final controller = _focusController;

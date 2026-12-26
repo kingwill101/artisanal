@@ -50,6 +50,7 @@ export 'src/uv/cell.dart'
         UvRgb,
         Attr,
         UnderlineStyle;
+export 'src/uv/cell_paint.dart' show UvPaintPolicy, UvCellPaint;
 export 'src/uv/event.dart';
 export 'src/uv/mouse.dart' show MouseMode, MouseButton, Mouse;
 export 'src/uv/border.dart';
@@ -69,6 +70,7 @@ export 'src/uv/styled_string.dart'
         SgrParam;
 export 'src/uv/layer.dart' show Layer, Compositor, newLayer, LayerHit;
 export 'src/uv/canvas.dart' show Canvas;
+export 'src/uv/stroke.dart' show drawHorizontal, drawVertical, drawStroke;
 export 'src/uv/layout.dart';
 export 'src/uv/screen.dart';
 export 'src/uv/filters.dart'
@@ -103,15 +105,32 @@ export 'src/unicode/width.dart'
         emojiPresentationWidth,
         setEmojiPresentationWidth;
 export 'src/uv/halfblock_drawable.dart' show HalfBlockImageDrawable;
+
+/// Raw iTerm2 Image Protocol encoder.
+export 'src/uv/iterm2.dart' show ITerm2Image;
 export 'src/uv/iterm2_drawable.dart' show ITerm2ImageDrawable;
+
+/// Raw Kitty Graphics Protocol encoder.
+export 'src/uv/kitty.dart' show KittyImage;
 export 'src/uv/kitty_drawable.dart' show KittyImageDrawable;
+
+/// Raw Sixel Graphics encoder.
+export 'src/uv/sixel.dart' show SixelImage;
 export 'src/uv/sixel_drawable.dart' show SixelImageDrawable;
 export 'src/uv/terminal_graphics.dart';
-export 'src/uv/ansi_slice.dart' show cutAnsiByCells;
+export 'src/uv/ansi_slice.dart'
+    show cutAnsiByCells, clipAnsiByCells, truncateLeftAnsiByCells;
 export 'src/uv/key.dart';
 export 'src/uv/key_table.dart';
 export 'src/uv/ansi.dart' show UvAnsi;
 export 'src/ansi.dart' show Ansi;
+// Windows-only CONIN$ native reader; lets the TUI bypass Dart's stdin so
+// Ctrl+Z (0x1A) does not latch the stream into EOF when
+// ENABLE_VIRTUAL_TERMINAL_INPUT is active. Imported by the stdin stream
+// source on Windows.
+export 'src/uv/terminal_windows_native_stub.dart'
+    if (dart.library.io) 'src/uv/terminal_windows_native.dart'
+    show NativeWindowsInputStream, sharedWindowsInputStream;
 export 'src/uv/style_ops.dart';
 export 'src/uv/progress_bar.dart';
 export 'src/uv/wrap.dart';

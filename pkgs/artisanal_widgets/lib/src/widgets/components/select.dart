@@ -1,7 +1,10 @@
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart';
+
+import '_component_foundation.dart';
+import 'button.dart';
+
 import 'package:artisanal/style.dart' show Style;
-import 'package:artisanal/tui.dart' show Cmd;
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart' show Cmd;
 
 /// An option for use with [Select] or [DropdownButton].
 class SelectOption<T> {

@@ -1,6 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color, Border;
+
+import '_component_foundation.dart';
+import 'frame.dart';
 
 /// Signal level for a [DecisionCard].
 ///
@@ -8,7 +9,6 @@ import 'package:artisanal/style.dart' show Color, Border;
 /// - [green]: safe / proceed
 /// - [yellow]: caution / review
 
-// ignore_for_file: unused_shown_name
 /// - [red]: stop / alert
 enum DecisionSignal {
   green,

@@ -1,5 +1,7 @@
 import 'package:artisanal/style.dart' show Color, Border, Style;
-import 'package:artisanal/widgets.dart';
+
+import '_component_foundation.dart';
+import 'frame.dart';
 
 /// Action taken on a [PermissionDock].
 enum PermissionAction {
@@ -111,11 +113,12 @@ class PermissionDock extends StatelessWidget {
           Row(
             gap: 1,
             children: [
-              Text('permission', style: theme.labelSmall.copy()..foreground(accent)),
-              Text('·', style: detailStyle),
-              Expanded(
-                child: Text(title, style: titleStyle, softWrap: false),
+              Text(
+                'permission',
+                style: theme.labelSmall.copy()..foreground(accent),
               ),
+              Text('·', style: detailStyle),
+              Expanded(child: Text(title, style: titleStyle, softWrap: false)),
             ],
           ),
           if (detail != null && detail!.isNotEmpty)

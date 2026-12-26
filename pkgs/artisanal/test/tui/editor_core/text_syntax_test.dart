@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
@@ -214,30 +216,27 @@ void main() {
       expect(provider.calls.single.documentText, 'alpha\nbeta');
     });
 
-    test(
-      'default buildDocument can read composite documents through the text cache path',
-      () {
-        final provider = _DefaultBuildSyntaxProvider();
-        final document = TextDocument(
-          text: List<String>.generate(
-            300,
-            (index) => 'line-$index',
-            growable: false,
-          ).join('\n'),
-        );
+    test('default buildDocument can read composite documents through the text cache path', () {
+      final provider = _DefaultBuildSyntaxProvider();
+      final document = TextDocument(
+        text: List<String>.generate(
+          300,
+          (index) => 'line-$index',
+          growable: false,
+        ).join('\n'),
+      );
 
-        expect(document.debugHasTextCache, isFalse);
-        expect(document.debugHasMaterializedLineTextCache, isFalse);
+      expect(document.debugHasTextCache, isFalse);
+      expect(document.debugHasMaterializedLineTextCache, isFalse);
 
-        final result = provider.buildDocument(document);
+      final result = provider.buildDocument(document);
 
-        expect(result.decorations, isNotEmpty);
-        expect(document.debugHasTextCache, isTrue);
-        expect(document.debugHasMaterializedLineTextCache, isFalse);
-        expect(provider.calls, hasLength(1));
-        expect(provider.calls.single.documentText, isNotNull);
-      },
-    );
+      expect(result.decorations, isNotEmpty);
+      expect(document.debugHasTextCache, isTrue);
+      expect(document.debugHasMaterializedLineTextCache, isFalse);
+      expect(provider.calls, hasLength(1));
+      expect(provider.calls.single.documentText, isNotNull);
+    });
 
     test('syncDocument reuses snapshots for unchanged document copies', () {
       final provider = _RecordingSyntaxProvider();
@@ -379,6 +378,71 @@ void main() {
       expect(provider.calls.last.change, isNull);
     });
   });
+
+  group('AsyncTextSyntaxSession', () {
+    test('publishes only the newest completed request', () async {
+      final provider = _AsyncSyntaxProvider();
+      final session = AsyncTextSyntaxSession<int>(provider: provider);
+      final first = session.request(TextDocument(text: 'first'));
+      final second = session.request(TextDocument(text: 'second'));
+
+      provider.requests[1].complete(
+        const TextSyntaxBuildResult(
+          decorations: [
+            TextDecorationRange(startOffset: 0, endOffset: 6, styleKey: 'new'),
+          ],
+          state: 2,
+        ),
+      );
+      final accepted = await second;
+      provider.requests[0].complete(
+        const TextSyntaxBuildResult(
+          decorations: [
+            TextDecorationRange(
+              startOffset: 0,
+              endOffset: 5,
+              styleKey: 'stale',
+            ),
+          ],
+          state: 1,
+        ),
+      );
+
+      expect(await first, isNull);
+      expect(accepted?.text, 'second');
+      expect(session.snapshot?.decorations.single.styleKey, 'new');
+    });
+
+    test('cancel invalidates an outstanding request', () async {
+      final provider = _AsyncSyntaxProvider();
+      final session = AsyncTextSyntaxSession<int>(provider: provider);
+      final pending = session.request(TextDocument(text: 'pending'));
+
+      session.cancel();
+      provider.requests.single.complete(
+        const TextSyntaxBuildResult(decorations: [], state: 1),
+      );
+
+      expect(await pending, isNull);
+      expect(session.snapshot, isNull);
+    });
+  });
+}
+
+final class _AsyncSyntaxProvider implements AsyncTextSyntaxProvider<int> {
+  final List<Completer<TextSyntaxBuildResult<int>>> requests = [];
+
+  @override
+  Future<TextSyntaxBuildResult<int>> buildDocument(
+    TextDocument document, {
+    String? language,
+    TextSyntaxSnapshot<int>? previous,
+    TextDocumentChange? change,
+  }) {
+    final completer = Completer<TextSyntaxBuildResult<int>>();
+    requests.add(completer);
+    return completer.future;
+  }
 }
 
 final class _PatchingSyntaxProvider implements TextSyntaxProvider<int> {

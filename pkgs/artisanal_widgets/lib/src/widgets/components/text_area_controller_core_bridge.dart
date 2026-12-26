@@ -1,4 +1,4 @@
-import 'package:artisanal/bubbles.dart'
+import 'package:artisanal/text_editing.dart'
     show
         TextDocument,
         TextPosition,
@@ -6,7 +6,8 @@ import 'package:artisanal/bubbles.dart'
         TextLineStateSnapshot,
         TextCommandResult,
         TextLineCommandResult;
-import 'package:artisanal/widgets.dart' show TextAreaController;
+
+import '_component_foundation.dart';
 
 final class TextAreaControllerCoreBridge {
   TextAreaControllerCoreBridge(this._controller);

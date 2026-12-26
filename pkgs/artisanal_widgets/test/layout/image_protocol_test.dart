@@ -9,6 +9,17 @@ import 'package:artisanal_widgets/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 
+import '../testing/loose_layout_host.dart';
+
+Future<void> _pumpSmallRoot(
+  WidgetTester tester,
+  w.Widget child, {
+  w.ImageAutoMode? imageAutoMode,
+}) => tester.pumpWidget(
+  LooseLayoutHost(child: child),
+  imageAutoMode: imageAutoMode ?? w.ImageAutoMode.portableFallback,
+);
+
 Uint8List _encodeTestImage() {
   final image = img.Image(width: 4, height: 4);
   for (var y = 0; y < image.height; y++) {
@@ -268,7 +279,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -282,9 +294,10 @@ void main() {
     expect(tester.view, contains('C=1'));
     expect(tester.view, contains('\x1b_Ga=d,d=I,i='));
 
-    final ids = RegExp(
-      r'\x1b_Ga=(?:d|T)[^;\x1b]*i=(\d+)',
-    ).allMatches(tester.view).map((match) => match.group(1)).toSet();
+    final ids = RegExp(r'\x1b_Ga=(?:d|T)[^;\x1b]*i=(\d+)')
+        .allMatches(tester.view)
+        .map((match) => match.group(1))
+        .toSet();
     expect(ids, hasLength(1));
   });
 
@@ -293,7 +306,8 @@ void main() {
     addTearDown(() => tester.dispose());
 
     final bytes = _encodeTestImage();
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(bytes),
         width: 2,
@@ -307,7 +321,8 @@ void main() {
     final firstView = tester.view;
     expect(firstView, contains('c=2'));
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(bytes),
         width: 3,
@@ -326,7 +341,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Container(
         width: 8,
         height: 4,
@@ -350,7 +366,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await _pumpSmallRoot(
+        tester,
         w.Row(
           children: [
             w.Image(
@@ -395,7 +412,8 @@ void main() {
     addTearDown(() => tester.dispose());
 
     final bytes = _encodeTestImage();
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.ScrollArea(
         controller: controller,
         height: 6,
@@ -427,7 +445,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await _pumpSmallRoot(
+        tester,
         w.Row(
           children: [
             w.Image(
@@ -475,7 +494,8 @@ void main() {
       cellPixelWidth: 2,
       cellPixelHeight: 3,
       callback: () async {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           w.Image(
             image: w.MemoryImage(_encodeTestImage()),
             width: 4,
@@ -496,7 +516,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(
+      await _pumpSmallRoot(
+        tester,
         w.Image(
           image: w.MemoryImage(_encodeTestImage()),
           width: 4,
@@ -514,7 +535,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -531,7 +553,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -548,7 +571,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -565,7 +589,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -586,7 +611,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -606,7 +632,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,
@@ -625,7 +652,8 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    await tester.pumpWidget(
+    await _pumpSmallRoot(
+      tester,
       w.Image(
         image: w.MemoryImage(_encodeTestImage()),
         width: 2,

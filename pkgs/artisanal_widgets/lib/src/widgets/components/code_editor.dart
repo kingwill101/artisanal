@@ -1,4 +1,4 @@
-import 'package:artisanal/bubbles.dart'
+import 'package:artisanal/text_editing.dart'
     show
         CodeLanguageProfile,
         CursorModel,
@@ -23,7 +23,13 @@ import 'package:artisanal/bubbles.dart'
         textSyntaxChangeWindow,
         textSyntaxDecorationLayerKey,
         textSyntaxDecorationLayerPriority;
-import 'package:artisanal/artisanal.dart'
+
+import '_component_foundation.dart';
+import 'frame.dart';
+import 'scroll_area.dart';
+import 'text_editor.dart';
+
+import 'package:artisanal/markdown.dart'
     show
         AdaptiveChromaTheme,
         ChromaTheme,
@@ -32,8 +38,7 @@ import 'package:artisanal/artisanal.dart'
 import 'package:artisanal/style.dart' show Border, Style;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/tui.dart' show Cmd, KeyMsg, KeyBinding;
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, KeyBinding;
 
 import 'text_area_controller_core_bridge.dart'
     show TextAreaControllerCoreBridge;
@@ -76,6 +81,8 @@ class CodeEditor extends StatefulWidget {
     this.cursor,
     this.showHelpBar = true,
     this.helpExpanded = false,
+    this.showChrome = true,
+    this.showDiagnosticBanner = true,
     this.headerTrailing,
     this.footer,
     this.onChanged,
@@ -115,6 +122,13 @@ class CodeEditor extends StatefulWidget {
   final CursorModel? cursor;
   final bool showHelpBar;
   final bool helpExpanded;
+
+  /// Whether to render the embedded editor's title band and framed shell.
+  final bool showChrome;
+
+  /// Whether to render the embedded editor's active diagnostic banner.
+  final bool showDiagnosticBanner;
+
   final Widget? headerTrailing;
   final Widget? footer;
   final TextChangedCallback? onChanged;
@@ -603,6 +617,8 @@ class _CodeEditorState extends State<CodeEditor> {
           cursor: widget.cursor,
           showHelpBar: widget.showHelpBar,
           helpExpanded: widget.helpExpanded,
+          showChrome: widget.showChrome,
+          showDiagnosticBanner: widget.showDiagnosticBanner,
           headerTrailing: widget.headerTrailing,
           footer: widget.footer,
           onChanged: widget.onChanged,

@@ -25,8 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
@@ -39,6 +37,21 @@ jobs:
       - name: Analyze workspace
         run: flutter analyze
 
+      - name: Compile browser-safe public entrypoints
+        run: |
+          dart compile js pkgs/ultraviolet/tool/web_entrypoint_smoke.dart -o build/ultraviolet-web-entrypoint-smoke.js
+          dart compile js pkgs/artisanal/tool/web_entrypoints_smoke.dart -o build/artisanal-web-entrypoints-smoke.js
+          dart compile js pkgs/artisanal_pty/tool/web_entrypoints_smoke.dart -o build/artisanal-pty-web-entrypoints-smoke.js
+          dart compile js pkgs/artisanal_widgets/tool/web_entrypoints_smoke.dart -o build/artisanal-widgets-web-entrypoints-smoke.js
+
+      - name: Install shell completion validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zsh
+
+      - name: Validate shell completion compilation and protocol
+        run: bash tool/check_shell_completion.sh
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -50,12 +63,11 @@ jobs:
         package:
           - pkgs/ultraviolet
           - pkgs/artisanal
+          - pkgs/artisanal_pty
           - pkgs/artisanal_test
           - pkgs/artisanal_widgets
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
@@ -64,10 +76,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Precompile remote plugins
-        working-directory: pkgs/artisanal
-        run: dart run tool/precompile_remote_plugins.dart
 
       - name: Test Dart package ${{ matrix.package }}
         if: matrix.package != 'pkgs/artisanal_widgets' && matrix.package != 'pkgs/artisanal_test' && matrix.os != 'windows-latest'

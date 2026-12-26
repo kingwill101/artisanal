@@ -1,6 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color, Style;
+
+import '_component_foundation.dart';
+import 'frame.dart';
 
 /// A small widget that displays a keyboard shortcut key and its label.
 ///
@@ -10,7 +11,6 @@ import 'package:artisanal/style.dart' show Color, Style;
 /// KeyHint(keyLabel: 'esc', description: 'interrupt')
 /// KeyHint(keyLabel: 'ctrl+p', description: 'commands')
 
-// ignore_for_file: unused_shown_name
 /// ```
 class KeyHint extends StatelessWidget {
   KeyHint({

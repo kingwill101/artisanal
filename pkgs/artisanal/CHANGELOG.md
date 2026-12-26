@@ -1,9 +1,338 @@
 # Changelog
 
+## 0.6.3
+
+- Bound desktop-notification subprocesses, discard their output and resolve
+  executable paths without spawning `which`. Treat notification text as data
+  rather than command options or interpolated AppleScript. Add
+  `Console.notify(silent: true)` for independent notification/audio preferences;
+  providers without silent delivery are excluded when requested.
+
+- Add `Cmd.setDevToolsVisible` and `Cmd.requestDevToolsState`, with runtime-owned
+  `DevToolsStateMsg` capability/visibility responses and shortcut notifications.
+  Overlay visibility changes preserve diagnostics and do not enable capture.
+
+- Added terminal math rendering via `katex_dart`: inline Unicode
+  linearization, display cell-buffer layout, and Markdown delimiters
+  `\(…\)`, `\[…\]`, and `$$…$$`. Single `$` remains literal.
+- Display math covers fractions, roots, stretchy delimiters, sums/products/
+  integrals with limits, matrices, accents, and boxed expressions. Unclosed
+  math in Markdown renders as `…`.
+- Compact Unicode scripts (`x²`, `b²`) stay on one row; `$…$` is math unless
+  it looks like currency (`$5`).
+- Math is part of the shared markdown document (`createMarkdownDocument` /
+  `parseMarkdownNodes`). `markdownToAnsi`, `MarkdownText`, and the legacy
+  ANSI/Glamour renderers all pick it up without calling `renderMath`.
+
+## 0.6.2
+
+- Require Dart SDK 3.13.0 or newer.
+- Keep diagnostics keyboard-passive by default, with explicit
+  `ProgramDiagnosticsOptions.keyboardNavigation` opt-in for panel navigation.
+- Support pointer tab selection, title-bar dragging, and message/output wheel
+  scrolling without taking application keyboard focus. Honor the initial
+  corner and preserve dragged placement across toggles, tabs, and resizing.
+- Scope metrics-only accounting to actual render requests so skipped refreshes
+  cannot suppress subsequent application frames. Show idle/pending FPS states
+  explicitly in the diagnostics overlay.
+
+### Added
+
+- Added the reusable interactive `TreeModel`, `TreeItem`, and projected
+  `TreeRow` Bubble primitives with stable-ID expansion/selection state,
+  keyboard and mouse navigation, viewport scrolling, branch connectors, and a
+  standalone string renderer for non-widget TUI applications. Trees also own
+  renderer-independent horizontal panning state with `H`/`L` and shifted-arrow
+  bindings.
+
+### Fixed
+
+- Keep one trace file handle open for the active session, flush it on close,
+  and prevent teardown events from reopening a second trace file.
+- Scan ANSI controls directly when measuring styled text, avoiding regular
+  expression replacement work on render-time width cache misses.
+- Preserve preloaded image caches in nested quote renders, handle nonpositive
+  quote widths consistently, and scan opaque HTML closing tags without copying
+  the remaining source for each element.
+- Release transient renderer output and native-frame conversion cells on
+  disposal and error paths.
+- Corrected sequence diagram bounds and width fitting, preserving complete
+  participant/message labels through wrapping. Added actor symbols, directional
+  and bidirectional arrows, persistent activations, nested fragment regions,
+  validated branch contexts, and colored group/rect backgrounds.
+- Preserve Unicode grapheme widths in chart labels and report unsupported or
+  malformed Mermaid syntax instead of silently omitting diagram content.
+- Decode Markdown block-handler text once, so embedded-language handlers receive
+  real operators such as Mermaid arrows rather than HTML-escaped tokens.
+- Keep list continuation indentation independent of wrapping width and recognize
+  task checkboxes consistently in tight and loose list paragraphs.
+- Bounded nested GitHub disclosure segmentation and retained disclosures past
+  the interactive depth limit as literal source.
+- Preserved source order when fenced Markdown code appears inside list items,
+  keeping the preceding prose before the code and the following item after its
+  closing border while retaining code line widths and list indentation.
+- Isolated Markdown code-block backgrounds and attributes at physical
+  newlines, so code styling does not bleed into following rows or surrounding
+  content.
+- Fixed debug-overlay clipping through OSC 8 hyperlinks and wide graphemes by
+  reusing UV's exact-cell ANSI clipping and isolating pen state on both sides
+  of the opaque panel.
+- Kept GitHub disclosure extraction out of HTML comments and literal code.
+  Preserved Markdown indentation and hard breaks during display normalization,
+  and avoided a range error when a disclosure begins at the first character.
+- Kept raw HTML containers scoped across Markdown block boundaries, including
+  nested blockquotes and open/closed details. Preserved inline HTML whitespace,
+  literal code, and pre-parsed Markdown nodes through HTML normalization.
+- Constrained Markdown tables to the available width with ANSI-aware header
+  and cell wrapping, correct alignment, and quote/list indentation. Extremely
+  narrow tables use stacked labeled fields instead of clipping their contents.
+- Fixed nested blockquotes losing following list-item content when void or
+  custom elements declined child traversal. Quote containers now apply spaced
+  nesting prefixes to every child row and deduct their prefix width before
+  wrapping.
+- Fixed text decoration foreground styles being overwritten by the editor's
+  base text color during rendering, restoring visible editable syntax
+  highlighting and keeping configured decoration styles immutable.
+- Indexed text-decoration ranges by document offset and line decorations by
+  row, so viewport rendering only examines intersecting decorations instead of
+  scanning every document decoration for every visible line.
+
+## 0.6.1
+
+### Added
+
+- Added `DiffReviewBlocks`, a sparse code/thread display sequence with indexed
+  source-row and thread lookup, and `DiffLayout.anchorsAtRow` for hit testing.
+- Added `DiffReviewModel` and semantic TEA messages for source-key selection,
+  range navigation, side switching, thread expansion, and revision-scoped
+  updates. `DiffReviewDocument` indexes both source sides independently of
+  presentation; thread placement explicitly distinguishes attached, unmapped,
+  and outdated anchors without nearest-line fallback.
+- Added `GitDiffModel.layout`, an immutable `DiffLayout` snapshot with exact
+  source-key lookup. Rendering now emits source anchors in the same pass as
+  terminal rows, and viewport-only updates reuse the snapshot.
+
+### Fixed
+
+- `Cmd.openUrl` now runs the browser launcher without releasing the terminal,
+  keeping the alternate screen, input, and rendering active. `Cmd.exec` also
+  supports `releaseTerminal: false` for non-interactive background helpers.
+- Corrected split-view anchors after context lines that wrap differently in
+  the left and right panels.
+
+## 0.6.0
+
+### Added
+
+- Added shared command-palette items, scored matches, deterministic matching,
+  viewport windows, stable item IDs/payloads, editor command state, and a
+  scrolling TEA modal overlay (`CommandPaletteOverlay` +
+  `CommandPaletteComponent`). Widget and string-view hosts now share one
+  matcher, selection, and visible window.
+- Added FFI-free editor seams `text_language.dart` (`EditorLanguageAdapter` +
+  `EditorLanguageRegistry`) and `syntax_tree.dart` (`EditorSyntaxNode` /
+  `EditorSyntaxTree` / `SyntaxTreeProvider` DTOs) so Tree-sitter, LSP, or
+  custom language backends can plug in from their own packages without the
+  core bundling native dependencies.
+- Added `code_extensions.dart` as the opt-in home for builtin language
+  behavior; the minimal `editor_core.dart` barrel now exports only the
+  versatile core.
+- Added `codeShouldIncreaseIndentForAdapter` alongside the legacy
+  string-based indent helper.
+- Added prompt-composer helpers: tracked paste placeholders
+  (`text_placeholders.dart`), prompt normalization + external-editor
+  resolution (`prompt_content.dart`), and IDE selection ingestion
+  (`editor_selection.dart`), with a `prompt-composer` TUI example wiring all
+  four together (`TextAreaModel` + `Cmd.openEditor` + placeholders +
+  selection context).
+- Disabled kernel XOFF flow control (`stty -ixon`, state saved/restored)
+  while stdio raw mode owns the terminal, so `Ctrl+S`/`Ctrl+Q` reach TUI
+  apps as keys instead of freezing output.
+- Fixed shared `pgup`/`pgdown` key-binding aliases and prevented unmodified
+  special-key aliases from accidentally matching modified key events.
+- Added an editor-core boundary test (no `dart:io`/`dart:ffi`, no builtin
+  imports from core, builtins excluded from the minimal barrel).
+- Added advanced editing capabilities: bracket matching
+  (`text_brackets.dart`), regex find/replace with sessions
+  (`text_search.dart`), multi-selection sets (`text_selection_set.dart`),
+  atomic workspace edits with preview (`workspace_edits.dart`), snippets
+  with tabstop sessions (`text_snippets.dart`), and indent folding
+  (`text_folding.dart`).
+- Added portable editor commands and keymaps, completion and code-action
+  provider contracts, asynchronous syntax sessions, configurable work budgets,
+  and document snapshot persistence/recovery.
+- Added reusable UTF-8 byte/grapheme coordinate conversion and a
+  generation-safe `AsyncSyntaxTreeSession` for optional native or isolate-based
+  structural parser adapters.
+- Added an optional `tree_sitter_language_pack` example package demonstrating
+  native runtime ownership, asynchronous parsing, syntax-tree DTO conversion,
+  UTF-8 byte-to-grapheme span mapping, and live syntax decorations in an
+  editable `TextAreaModel` without adding FFI to editor core.
+- Expanded `TextAreaModel` with command dispatch, undo/redo, dirty revisions,
+  search and diagnostics navigation, completion acceptance, clipboard
+  transactions, and multi-cursor character, word, line, vertical, selection
+  extension, indent/outdent, and line move/duplicate/delete operations.
+- Enforced editor work budgets in search (truncated matches), decoration
+  layers, completion lists, and synchronous syntax scheduling.
+- Added `EditorRangeResolver`, `mapSelectionRanges`, and `mapSelectionEnds` so
+  motions and edits share selection-set transforms; routed textarea keys
+  through named commands (including argument-taking insert and undoable
+  transpose/word-case transforms), exposed line and selection transforms to
+  command palettes, added typed selection wrapping and Markdown line-transform
+  commands, added portable indent/cleanup/sort command options, and made
+  `TextView` skip folded lines without stranding cursors in hidden bodies.
+- Preserved each selection range's anchor and active edge independently, so
+  repeated backward extension, anchor crossing, edit mapping, and primary
+  cursor placement behave consistently for one or many selections.
+- Added fold-aware preferred-column vertical motion and retained a separate
+  column affinity for every active textarea cursor, restoring columns after
+  short lines and resetting the affinity after horizontal movement. Soft-wrap
+  mode follows projected visual rows and retains terminal-cell columns;
+  Home/End use visual-row boundaries while logical-line commands remain
+  separately dispatchable, and Page Up/Page Down move or extend selections by
+  viewport-sized visual-row pages. Shift+Ctrl+Home/End extends selections to
+  document boundaries through stable commands.
+- Added `MemoryEditorDocumentStore` plus a file-backed example store for
+  save/recovery workflows.
+- Added a full-screen alternate-buffer `advanced-editor` example with find
+  and replace, completion and code-action overlays, syntax sessions,
+  persistence/recovery, folding, snippets, and matching brackets.
+- Added inline media: typed chip elements (`text_inline_elements.dart`)
+  plus the attachment lifecycle (`media_attachments.dart`: preview
+  pipeline, viewer state, capability-gated affordances), pasted/dropped
+  path recognition (`media_paths.dart`, via `package:path`), a
+  `cursorOffset` getter on `TextAreaModel` for overlay hit-testing, and a
+  full-screen `media-composer` example wiring the chip → cursor preview →
+  modal viewer workflow (mime types via `package:mime`).
+- Chip elements track edits by position diff, never marker text: pasted
+  marker-looking text cannot hijack elements, typing inside a chip
+  destroys it, chips refuse nesting, and prompts cap at ten images.
+- Added a TEA-native modal popup (`renderModal` + `ModalChrome`, with box
+  chrome from the Style-driven `PanelComponent` and splicing via
+  ultraviolet's `cutAnsiByCells` slicer) and exported the image renderer
+  (`ImageProtocol`, `detectImageProtocol`, `renderImageToAnsi`) from the
+  markdown barrel; the `media-composer` viewer paints halfblock pixels
+  or terminal-native Kitty/iTerm2/Sixel images inside the modal, with a
+  manual protocol cycle (`ctrl+p`) and `esc`/`q` viewer close.
+- Added `FrameView`, `FrameArea`, and `FrameRenderable` for immediate-mode TEA
+  views that position Artisanal styled strings without exposing renderer cells.
+- Added pure horizontal and vertical `FrameLayout` splitting with fixed,
+  percentage, weighted-fill, gap, and inset constraints.
+- Added `FrameArea.inset` and `FrameArea.centered` geometry helpers for pane
+  content and overlays.
+- Added a responsive, core-only positioned-frame dashboard example covering
+  nested layouts, selection state, narrow stacking, and overlays.
+- Documented when TEA applications should return `String`, `View`, or
+  `FrameView`, including positioned layout and styling guidance.
+- Covered structured frame rendering through `Program` and both supported core
+  runtime entrypoints.
+- Added an opt-in, program-owned developer tools overlay for raw TUI and widget
+  applications. It supports a configurable `KeyBinding`, recent messages,
+  captured output, render metrics, hot-reload statuses, and a shared custom
+  metrics registry.
+- Added focused `charting.dart`, `git_diff.dart`, `layout.dart`,
+  `markdown.dart`, `runtime.dart`, `scoring.dart`, and `text_editing.dart`
+  entrypoints so reusable packages can import only the features they need.
+
+### Changed
+
+- Moved builtin language data out of core logic: `CodeLanguageProfile` now
+  implements `EditorLanguageAdapter`, and the colon-indent rule lives on the
+  Python/YAML adapters instead of a hardcoded branch in `code_edit_policy.dart`.
+  `resolveCodeLanguageProfile` keeps its signature as a registry-backed shim.
+- Split `editing.dart` / `viewing.dart` barrels into core-only exports;
+  `package:artisanal/editor_core.dart` and `package:artisanal/artisanal.dart`
+  re-export `code_extensions.dart` for backwards compatibility.
+- Kept terminal graphics commands outside DEC synchronized-update frames so
+  Kitty placements render correctly in Ghostty.
+- Simplified CLI GUI helpers behind shared presentation, prompt, and operation
+  services. `Console` and `Console.components` now use the same capability,
+  styling, spinner, progress, task, workflow, countdown, and prompt
+  implementations instead of delegating to each other or maintaining parallel
+  lifecycle code.
+- Implemented the `FrameLayout` facade with Ultraviolet rectangles, fixed and
+  percentage constraints, and stable largest-remainder allocation rather than
+  maintaining duplicate layout primitives.
+- Reserved the actual wrapped height of persistent log lines before painting a
+  structured frame.
+- Simplified and hardened hot-reload initialization: concurrent starts now
+  share one attempt, shutdown waits for watcher disposal, reassembly completes
+  before success is reported, and initialization no longer mutates the
+  process working directory. Entrypoints outside `bin`, `lib`, and `test` are
+  watched directly, including editor saves that replace the original file.
+- Delegated Kitty, iTerm2, and Sixel image protocol encoding to Ultraviolet,
+  removing three duplicated renderer implementations while preserving the
+  public terminal API.
+- Routed Ultraviolet integration through package-owned public entrypoints and
+  removed duplicated one-line renderer, Unicode, and color-profile forwarding
+  libraries.
+- Added a narrow, platform-safe `runtime.dart` entrypoint for reusable and
+  browser-capable consumers of the core TEA runtime.
+- Kept Markdown text rendering browser-compatible while retaining native image
+  downloading and SVG rasterization on `dart:io` platforms.
+- Reduced the published package archive by excluding repository-hosted demo
+  media.
+- Generalized the browser runner as `runBrowserProgram(Model)` and the shared
+  network-host lifecycle as `TerminalHostServer`.
+- Added elapsed timestamps and the documented script, capture, and tag metadata
+  to trace output. Reconfiguration now resets paths, headers, and tag filters;
+  test-controlled events use the injected clock, and `clear: true` replaces
+  existing output. Invalid structured fields and filesystem failures no longer
+  allow optional tracing to terminate the running application, and invalid
+  tag-only allow-lists now fail closed instead of enabling every category.
+  Multiline log content is encoded as one record and cannot forge structured
+  events consumed by replay tooling.
+- Changed DevTools message instrumentation to use independently paired
+  asynchronous timeline tasks, preserving valid timelines when several
+  messages are queued together. Dropped messages and shutdown now also clear
+  pending-message accounting.
+
+### Fixed
+
+- `Console.spin` now honors custom completion messages, and generated spinner
+  results use the task's completed elapsed time rather than a near-zero
+  precomputed duration.
+- Non-interactive tasks, spinners, and progress operations now avoid terminal
+  allocation, cursor control sequences, and unterminated output when
+  `clearOnDone` is enabled.
+- Non-interactive number prompts now validate configured defaults, and
+  multi-select prompts consistently ignore invalid default indices.
+- Retained the optional `InlineAnimation.renderConfig` constructor parameter
+  for backwards compatibility while deriving animation behavior from the
+  terminal.
+- Non-interactive task groups now report unrun operations as skipped after a
+  failure, matching the interactive task-group result.
+- Generated Zsh completion wrappers now forward the actual cursor position
+  instead of treating every completion request as if the cursor were at the
+  start of the command line.
+- Preserved underline colors when copying `Style` and kept a standalone
+  `TextStyle.decorationStyle` from enabling an otherwise unspecified underline.
+- Kept `TextStyle` underline and line-through decorations continuous across
+  interior spaces while preserving `Style`'s explicit whitespace controls.
+- Preserved ANSI styling and hyperlinks across `Layout.wrap()` continuation
+  lines and hard-wrapped overlong text to its requested cell width.
+
+### Removed
+
+- Removed the unused out-of-process remote plugin protocol, process host,
+  manifest and schema APIs, examples, and CI precompiler.
+- Removed the unused Forge2D dependency, physics helpers, documentation, and
+  physics demo page.
+- Removed the unused `chalkdart` dependency, unreachable web bootstrap code,
+  obsolete color-profile forwarding files, and the abandoned duplicate
+  documentation site.
+- Removed the dependency on `artisanal_widgets`, including the widget runner
+  APIs and the `widgets.dart` / `testing.dart` re-export entrypoints. Widget
+  applications now import those APIs from `package:artisanal_widgets`.
+
 ## 0.5.0
 
 ### Added
 
+- Added immutable, value-equal `TextStyle` declarations with Flutter-shaped
+  `FontWeight`, `FontStyle`, and `TextDecoration` values, `copyWith()`,
+  parent/child `merge()`, and `Style` composition through `applyTo()` and
+  `toStyle()`.
 - Added `ComponentTheme` presets and semantic style bundles for built-in
   console prompts and display components, configurable through `Console`.
 - Added the standalone `example/widget_catalog.dart` CLI for browsing every

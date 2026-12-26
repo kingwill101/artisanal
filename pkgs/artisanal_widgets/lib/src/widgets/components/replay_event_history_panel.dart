@@ -1,6 +1,8 @@
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart';
 
-import 'package:artisanal/tui.dart';
+import '_component_foundation.dart';
+import 'chip.dart';
+import 'panel.dart';
 
 enum ReplayEventHistoryFilter { all, renderCaptures, custom }
 

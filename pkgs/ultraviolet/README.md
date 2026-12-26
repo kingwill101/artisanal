@@ -1,6 +1,6 @@
 # Ultraviolet
 
-[![Dart SDK](https://img.shields.io/badge/Dart-3.10%2B-0175C2?logo=dart&logoColor=white)](https://dart.dev/)
+[![Dart SDK](https://img.shields.io/badge/Dart-3.13%2B-0175C2?logo=dart&logoColor=white)](https://dart.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 [![Package](https://img.shields.io/badge/package-ultraviolet-0A1F44)](./)
 
@@ -22,7 +22,11 @@ events, and terminal capability handling.
 
 ## Installation
 
-This package is currently configured as workspace/private (`publish_to: none`).
+From pub.dev:
+
+```sh
+dart pub add ultraviolet
+```
 
 Workspace usage:
 
@@ -129,6 +133,10 @@ task uv-demos   # compiles each example, then records all GIFs into assets/
 
 ![Draw demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/ultraviolet/assets/draw.gif)
 
+**Stroke and buffer composition** (`example/strokes.dart`):
+
+Demonstrates `drawHorizontal`, `drawVertical`, `drawStroke`, `Buffer.draw` with `clip`/`skipEmpty`, and `trimTrailing` rendering.
+
 ### Effects & shaders
 
 **Shader toy** (`example/terminal_shader_toy.dart`):
@@ -189,6 +197,10 @@ task uv-demos   # compiles each example, then records all GIFs into assets/
 
 ![Prepend line demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/ultraviolet/assets/prependline.gif)
 
+**Stroke and buffer composition** (`example/strokes.dart`):
+
+Demonstrates `drawHorizontal`, `drawVertical`, `drawStroke`, `Buffer.draw` with `clip`/`skipEmpty`, and `trimTrailing` rendering.
+
 ## Performance Tips
 
 - Prefer incremental updates over full-screen redraws.
@@ -206,14 +218,55 @@ task uv-demos   # compiles each example, then records all GIFs into assets/
   A single rendered glyph plus style/link metadata.
 - `UvStyle` / `UvColor`  
   Text attributes and color model for foreground/background styling.
+- `UvPaintPolicy`
+  Shared foreground/background, palette, reverse, faint, and conceal
+  resolution for native raster, web `CanvasTerminalRenderer`, and Flutter
+  painting. Set `foreground`, `background`, an optional 16- or 256-entry
+  `palette`, and `faintMix` once when those backends must agree.
 - `UvTerminalRenderer`  
   Diff-based renderer that minimizes terminal output between frames.
+- `KittyImage` / `ITerm2Image` / `SixelImage` — Raw protocol encoders exported
+  by `package:ultraviolet/rendering.dart`.
 - `Ansi` / `UvAnsi`  
   ANSI escape sequence helpers (`Ansi`) and UV renderer ANSI controls (`UvAnsi`).
 - `Event` types (`KeyEvent`, `MouseEvent`, `WindowSizeEvent`, etc.)  
   Typed input and terminal-state events from `terminal.events`.
 
 ## Small How-Tos
+
+For a narrower dependency surface, import the focused entrypoint matching the
+layer you use:
+
+```dart
+import 'package:ultraviolet/core.dart';      // cells, buffers, layout
+import 'package:ultraviolet/input.dart';     // events and decoding
+import 'package:ultraviolet/rendering.dart'; // diff renderer and effects
+import 'package:ultraviolet/terminal.dart';  // terminal lifecycle
+import 'package:ultraviolet/unicode.dart';   // graphemes and cell widths
+```
+
+Non-ANSI backends can share one color policy:
+
+```dart
+import 'package:ultraviolet/core.dart';
+import 'package:ultraviolet/web.dart';
+
+final policy = UvPaintPolicy(
+  foreground: const UvRgb(204, 204, 204),
+  background: const UvRgb(0, 0, 0),
+);
+final canvas = CanvasTerminalRenderer(paintPolicy: policy);
+```
+
+The native raster renderer exposes the equivalent values through
+`RasterRenderOptions`; Flutter accepts the policy directly. This aligns cell
+color/attribute resolution; it does not make glyph pixels identical. Font
+hinting, antialiasing, and the selected font can still differ.
+
+All five entrypoints are browser-safe. The umbrella
+`package:ultraviolet/ultraviolet.dart` remains available when an application
+needs APIs from several layers. `package:ultraviolet/uv.dart` exposes the
+complete low-level UV surface for compatibility consumers.
 
 Write ANSI sequences directly:
 

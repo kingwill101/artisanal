@@ -45,9 +45,11 @@ Most applications can stay at the TUI or widget layer.
 | Add subcommands and flags | [Commands and arguments](args.md) |
 | Style text, borders, and layouts | [Terminal styling](style.md) |
 | Add inputs, lists, and reusable TEA components | [Interactive components](bubbles.md) |
+| Build a text editor, code editor, or prompt composer | [Editor core](editors/index.md) |
 | Render Markdown | [Markdown in the terminal](markdown.md) |
 | Draw charts or sequence diagrams | [Terminal charts](charting.md) |
 | Test a widget app | [Widget testing](testing.md) |
+| Export terminal or widget images | [Native terminal captures](capture.md) |
 | Record or replay a TUI session | [Replay and tracing](replay.md) |
 | Show terminal images | [Terminal graphics](terminal_graphics.md) |
 | Understand how the packages fit together | [Architecture](architecture.md) |
@@ -60,13 +62,14 @@ Most applications can stay at the TUI or widget layer.
   libraries.
 - `ultraviolet` contains low-level buffers, rendering, input, and terminal
   graphics.
+- `artisanal_capture` captures terminal cells and exports native PNG images
+  or self-contained HTML previews.
 
 ## Advanced and experimental topics
 
+- [Editor core and language tooling](editors/index.md)
 - [Renderer backends](renderer.md)
 - [Terminal access](terminal.md)
 - [Color detection](colorprofile.md)
 - [Unicode width and graphemes](unicode.md)
-- [Remote UI plugins](plugins.md)
 - [Liquid templates](liquid.md) (experimental)
-- [Physics helpers](physics.md) (experimental)

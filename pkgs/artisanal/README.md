@@ -57,7 +57,7 @@ Or add it to `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  artisanal: ^0.5.0
+  artisanal: ^0.6.0
 ```
 
 For widget-only applications, depend on `artisanal_widgets` directly. Use
@@ -260,6 +260,13 @@ await runProgram(
 );
 ```
 
+The runtime can record a final native cell frame for diagnostics and capture
+consumers. `TerminalNativeFrame.toBuffer()` rebuilds a detached UV `Buffer`;
+use a native frame rather than `ProgramRenderSnapshot.toJson()` when cell
+styles, links, and attributes must survive. Snapshot JSON is diagnostic text
+and is not a lossless capture format. Native frame reconstruction rejects
+drawable payloads, which are not represented by the frame metadata.
+
 #### UV features
 
 - 2D cell buffer with styled cells
@@ -294,21 +301,27 @@ Choose the smallest public library that covers your use case:
 
 | Import | Purpose |
 |--------|---------|
-| `package:artisanal/artisanal.dart` | Umbrella API for CLI output, styling, charting, Markdown, app runners, hosts, plugins, and common terminal types |
+| `package:artisanal/artisanal.dart` | Umbrella API for CLI output, styling, charting, Markdown, hosts, and common terminal types |
 | `package:artisanal/args.dart` | Command runner utilities (`CommandRunner`, `Command`) |
 | `package:artisanal/bubbles.dart` | Reusable TEA widgets |
 | `package:artisanal/catalog.dart` | Public metadata registry for Bubbles and display components |
 | `package:artisanal/style.dart` | Styles, colors, borders, layout, and themes |
 | `package:artisanal/tui.dart` | TEA runtime (`Model`, `Msg`, `Cmd`, `Program`) plus replay and tracing |
+| `package:artisanal/runtime.dart` | Platform-safe TEA runtime for reusable and browser-capable packages |
 | `package:artisanal/terminal.dart` | Terminal abstraction, ANSI helpers, keys, backends, and bridges |
-| `package:artisanal/widgets.dart` | Convenience re-export of the widget framework |
-| `package:artisanal/testing.dart` | Widget testing helpers |
 | `package:artisanal/editor_core.dart` | Low-level text document, editor state, and viewport primitives |
+| `package:artisanal/text_editing.dart` | Focused cursor, text input, text area, and editor-core surface |
+| `package:artisanal/markdown.dart` | Markdown-to-ANSI renderer and options |
+| `package:artisanal/git_diff.dart` | Git diff model, styles, and review data types |
+| `package:artisanal/charting.dart` | Terminal chart painters and data primitives |
+| `package:artisanal/layout.dart` | String layout, wrapping, and responsive utilities |
+| `package:artisanal/scoring.dart` | Bayesian matching and conformal ranking utilities |
 | `package:artisanal/glamour.dart` | High-fidelity Markdown rendering |
 | `package:artisanal/uv.dart` | Compatibility re-export of Ultraviolet types |
 | `package:artisanal/compat.dart` | Backward-compatible API shims |
 
-Widget-first applications can import `package:artisanal_widgets/...` directly.
+Widget-first applications depend on and import `package:artisanal_widgets/...`
+directly; widget APIs are not re-exported from this core package.
 Renderer-level applications can import
 `package:ultraviolet/ultraviolet.dart` directly.
 
@@ -410,6 +423,78 @@ in [`example/.vhs/`](example/.vhs/README.md) with `task artisanal-demos`:
 **Sequence diagram** (`example/sequence_diagram_demo.dart`):
 
 ![Sequence diagram demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/sequence_diagram_demo.gif)
+
+**Styled tables** (`example/lipgloss_table.dart`):
+
+![Lip Gloss tables](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/lipgloss_table.gif)
+
+**Styled lists** (`example/lipgloss_list.dart`):
+
+![Lip Gloss lists](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/lipgloss_list.gif)
+
+**Styled trees** (`example/lipgloss_tree.dart`):
+
+![Lip Gloss trees](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/lipgloss_tree.gif)
+
+**Charting** (`example/charting_demo.dart`):
+
+![Charting demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/charting_demo.gif)
+
+**Markdown showcase** (`example/markdown_showcase.dart`):
+
+![Markdown showcase](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/markdown_showcase.gif)
+
+**Theme integration** (`example/theme_integration_demo.dart`):
+
+![Theme integration demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/theme_integration_demo.gif)
+
+**Compositor images** (`example/compositor_image_demo.dart`):
+
+![Compositor image demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/compositor_image_demo.gif)
+
+**Editor core** (`example/editor_core_demo.dart`):
+
+![Editor core demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/editor_core_demo.gif)
+
+**Fluent style API** (`example/fluent_style_example.dart`):
+
+![Fluent style demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/fluent_style_example.gif)
+
+**Kitty images** (`example/kitty_image_demo.dart`):
+
+![Kitty image demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/kitty_image_demo.gif)
+
+**Console tags** (`example/lipgloss_console_tags.dart`):
+
+![Console tags demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/lipgloss_console_tags.gif)
+
+**Lip Gloss layout** (`example/lipgloss_layout.dart`):
+
+![Lip Gloss layout demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/lipgloss_layout.gif)
+
+**Render recorder** (`example/render_recorder_demo.dart`):
+
+![Render recorder demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/render_recorder_demo.gif)
+
+**Scanner spinner** (`example/scanner_demo.dart`):
+
+![Scanner demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/scanner_demo.gif)
+
+**Inline animation** (`example/inline_animation_demo.dart`):
+
+![Inline animation demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/inline_animation_demo.gif)
+
+**DevTools counter** (`example/devtools_demo.dart`):
+
+![DevTools demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/devtools_demo.gif)
+
+**Multi search** (`example/multi_search_demo.dart`):
+
+![Multi search demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/multi_search_demo.gif)
+
+**Artisanal Nexus** (`example/uv_tui_demo.dart`):
+
+![Nexus demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal/assets/uv_tui_demo.gif)
 
 ### Static screenshots
 

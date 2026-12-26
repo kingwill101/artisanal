@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/tui.dart' show Cmd;
-import 'package:artisanal/widgets.dart';
+import '_component_foundation.dart';
 
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart' show Cmd;
+
+import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Style;
 
-
-// ignore_for_file: unused_shown_name
 /// Predefined fill/track character sets for [ProgressIndicator].
 enum ProgressStyle {
   /// Hash fill, dash track: `[####----]`

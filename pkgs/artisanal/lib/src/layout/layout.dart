@@ -29,16 +29,21 @@ library;
 
 import '../style/chars.dart';
 
-import 'dart:collection';
 import 'dart:math' as math;
 
 import '../terminal/ansi.dart';
 import '../style/properties.dart';
 import '../style/color.dart';
 import '../style/style.dart';
-import '../unicode/grapheme.dart' as uni;
-import '../unicode/width.dart' show runeWidth;
+
+import 'package:ultraviolet/unicode.dart' as uni;
+import 'package:ultraviolet/unicode.dart' show runeWidth;
+
 import '../tui/trace.dart';
+
+import 'package:ultraviolet/rendering.dart' as uv_wrap;
+
+import 'bounded_string_int_cache.dart';
 
 const int _layoutTraceThresholdUs = 1000;
 
@@ -221,12 +226,22 @@ class Layout {
   Layout._();
 
   static const int _maxCacheEntries = 4096;
-  static final LinkedHashMap<String, int> _visibleLengthCache =
-      LinkedHashMap<String, int>();
-  static final LinkedHashMap<String, int> _getWidthCache =
-      LinkedHashMap<String, int>();
-  static final LinkedHashMap<String, int> _getHeightCache =
-      LinkedHashMap<String, int>();
+  // Dart strings are UTF-16. Keep the key budget conservative so a cache
+  // cannot retain a large collection of otherwise short-lived frame strings.
+  static const int _maxCacheKeyBytes = 256 * 1024;
+  static final BoundedStringIntCache _visibleLengthCache =
+      BoundedStringIntCache(
+        maxEntries: _maxCacheEntries,
+        maxKeyBytes: _maxCacheKeyBytes,
+      );
+  static final BoundedStringIntCache _getWidthCache = BoundedStringIntCache(
+    maxEntries: _maxCacheEntries,
+    maxKeyBytes: _maxCacheKeyBytes,
+  );
+  static final BoundedStringIntCache _getHeightCache = BoundedStringIntCache(
+    maxEntries: _maxCacheEntries,
+    maxKeyBytes: _maxCacheKeyBytes,
+  );
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Per-frame counters for high-frequency operations
@@ -1048,44 +1063,17 @@ class Layout {
 
   /// Wraps text to a maximum width.
   ///
-  /// Simple word wrapping that breaks on spaces.
+  /// Wraps at spaces when possible and hard-breaks text that cannot otherwise
+  /// fit. ANSI style and hyperlink state are preserved on continuation lines.
   static String wrap(String text, int maxWidth) {
     if (maxWidth <= 0) return text;
-
-    final words = text.split(' ');
-    final lines = <String>[];
-    var currentLine = StringBuffer();
-    var currentWidth = 0;
-
-    for (final word in words) {
-      final wordWidth = visibleLength(word);
-
-      if (currentWidth == 0) {
-        // Start of line
-        currentLine.write(word);
-        currentWidth = wordWidth;
-      } else if (currentWidth + 1 + wordWidth <= maxWidth) {
-        // Word fits on current line
-        currentLine.write(' $word');
-        currentWidth += 1 + wordWidth;
-      } else {
-        // Start new line
-        lines.add(currentLine.toString());
-        currentLine = StringBuffer(word);
-        currentWidth = wordWidth;
-      }
-    }
-
-    if (currentLine.isNotEmpty) {
-      lines.add(currentLine.toString());
-    }
-
-    return lines.join('\n');
+    return uv_wrap.wrapAnsiPreserving(text, maxWidth);
   }
 
-  /// Wraps each line of text to a maximum width.
+  /// Wraps text to a maximum width while preserving ANSI state across both
+  /// inserted and existing line breaks.
   static String wrapLines(String content, int maxWidth) {
-    return content.split('\n').map((l) => wrap(l, maxWidth)).join('\n');
+    return wrap(content, maxWidth);
   }
 
   /// Stacks multiple blocks of text on top of each other.
@@ -1157,16 +1145,8 @@ class Layout {
     return result.join('');
   }
 
-  static void _cachePut(
-    LinkedHashMap<String, int> cache,
-    String key,
-    int value,
-  ) {
-    if (cache.length >= _maxCacheEntries) {
-      cache.remove(cache.keys.first);
-    }
-    cache[key] = value;
-  }
+  static void _cachePut(BoundedStringIntCache cache, String key, int value) =>
+      cache[key] = value;
 
   static int? _asciiVisibleLengthOrNull(String text) {
     var lineWidth = 0;

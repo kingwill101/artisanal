@@ -34,18 +34,21 @@ export 'src/widgets/layout/geometry.dart';
 export 'src/widgets/layout/layout.dart';
 export 'src/widgets/layout/keyboard_listener.dart';
 export 'src/widgets/layout/block_focus.dart';
-export 'src/widgets/plugins/slots.dart';
 export 'src/widgets/components/components_widgets.dart';
 export 'src/widgets/components/overlay.dart';
 export 'src/widgets/chords/chords.dart';
 export 'src/widgets/render_object.dart';
 export 'src/widgets/rendering/rendering.dart';
-export 'package:artisanal/tui.dart' show ZoneInBoundsMsg;
-export 'package:artisanal/tui.dart' show KeyBinding, KeyMap, Spinner, Spinners;
+
+export 'package:artisanal/runtime.dart' show ZoneInBoundsMsg;
+export 'package:artisanal/runtime.dart'
+    show KeyBinding, KeyMap, Spinner, Spinners;
+
 export 'src/widgets/input/input_widgets.dart';
 export 'src/widgets/input/text_decoration_binding.dart';
 export 'src/widgets/input/text_diagnostics_binding.dart';
 export 'src/widgets/input/text_diagnostics_source.dart';
 export 'src/widgets/scroll/scroll_widgets.dart';
 export 'src/widgets/animation/animations.dart';
+export 'src/widgets/animation/spinner_controller.dart';
 export 'src/widgets/navigation/navigation.dart';

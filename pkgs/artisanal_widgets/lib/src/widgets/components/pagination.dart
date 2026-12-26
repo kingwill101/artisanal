@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/widgets.dart';
+import '_component_foundation.dart';
+import 'button.dart';
 
 /// A page navigation control with prev/next buttons.
 ///

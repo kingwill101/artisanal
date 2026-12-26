@@ -1,6 +1,6 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color, Style;
+
+import '_component_foundation.dart';
 
 /// A text widget that renders as a clickable hyperlink using OSC 8 escape
 /// sequences in terminals that support them.
@@ -17,7 +17,6 @@ import 'package:artisanal/style.dart' show Color, Style;
 ///   showUrl: true, // renders: "Example Website (https://example.com)"
 /// )
 
-// ignore_for_file: unused_shown_name
 /// ```
 class HyperlinkText extends StatelessWidget {
   HyperlinkText({

@@ -1,6 +1,8 @@
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart';
+
+import '_component_foundation.dart';
+
 import 'package:artisanal/style.dart' show Color, Style;
-import 'package:artisanal/widgets.dart';
 
 /// An animated spinner indicator for loading states.
 ///
@@ -38,57 +40,30 @@ class SpinnerIndicator extends StatefulWidget {
 }
 
 class _SpinnerIndicatorState extends State<SpinnerIndicator> {
-  int _index = 0;
-  final Object _tickToken = Object();
-  late final String _tickCmdId = 'spinner:${identityHashCode(this)}';
-
-  @override
-  Cmd? handleInit() {
-    if (!widget.active || widget.frames.isEmpty) return null;
-    return every(
-      widget.interval,
-      (_) => _SpinnerTickMsg(_tickToken),
-      id: _tickCmdId,
-    );
-  }
+  late int _index;
 
   @override
   void initState() {
     super.initState();
-    if (widget.frames.isNotEmpty) {
-      _index = widget.startIndex % widget.frames.length;
-    }
+    _index = _initialIndex(widget);
   }
 
   @override
   Cmd? didUpdateWidget(covariant SpinnerIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.frames.isNotEmpty && _index >= widget.frames.length) {
-      _index = 0;
-    }
-    if (!widget.active || widget.frames.isEmpty) return null;
-    if (!oldWidget.active ||
-        oldWidget.frames.isEmpty ||
-        oldWidget.interval != widget.interval) {
-      return every(
-        widget.interval,
-        (_) => _SpinnerTickMsg(_tickToken),
-        id: _tickCmdId,
-      );
+    if (widget.startIndex != oldWidget.startIndex && widget.frames.isNotEmpty) {
+      _index = _initialIndex(widget);
+    } else if (widget.frames.isNotEmpty) {
+      _index %= widget.frames.length;
     }
     return null;
   }
 
-  @override
-  Cmd? handleUpdate(Msg msg) {
-    if (msg is _SpinnerTickMsg && identical(msg.token, _tickToken)) {
-      if (!widget.active || widget.frames.isEmpty) return null;
-      setState(() {
-        _index = (_index + 1) % widget.frames.length;
-      });
-      return null;
-    }
-    return null;
+  int _initialIndex(SpinnerIndicator widget) =>
+      widget.frames.isEmpty ? 0 : widget.startIndex % widget.frames.length;
+
+  void _rememberIndex(int index) {
+    _index = index;
   }
 
   @override
@@ -97,9 +72,98 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator> {
     final theme = ThemeScope.of(context);
     final style = copyStyle(widget.textStyle ?? theme.bodyMedium)
       ..foreground(widget.color ?? theme.primary);
-    final frame = widget.frames[_index % widget.frames.length];
-    return Text(frame, style: style);
+    if (!widget.active || MediaQuery.disableAnimationsOf(context)) {
+      return Text(widget.frames[_index], style: style);
+    }
+    return _AnimatedSpinnerIndicator(
+      frames: widget.frames,
+      interval: widget.interval,
+      startIndex: _index,
+      resetIndex: widget.startIndex,
+      style: style,
+      onIndexChanged: _rememberIndex,
+    );
   }
+}
+
+class _AnimatedSpinnerIndicator extends StatefulWidget {
+  _AnimatedSpinnerIndicator({
+    required this.frames,
+    required this.interval,
+    required this.startIndex,
+    required this.resetIndex,
+    required this.style,
+    required this.onIndexChanged,
+  });
+
+  final List<String> frames;
+  final Duration interval;
+  final int startIndex;
+  final int resetIndex;
+  final Style style;
+  final void Function(int index) onIndexChanged;
+
+  @override
+  State createState() => _AnimatedSpinnerIndicatorState();
+}
+
+class _AnimatedSpinnerIndicatorState extends State<_AnimatedSpinnerIndicator> {
+  late int _index;
+  Object _tickToken = Object();
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.startIndex % widget.frames.length;
+  }
+
+  Cmd _scheduleTick() {
+    final token = _tickToken;
+    return Cmd.tick(widget.interval, (_) => _SpinnerTickMsg(token));
+  }
+
+  @override
+  Cmd? handleInit() => _scheduleTick();
+
+  @override
+  Cmd? didUpdateWidget(covariant _AnimatedSpinnerIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.frames.isNotEmpty && _index >= widget.frames.length) {
+      _index = 0;
+    }
+    if (widget.resetIndex != oldWidget.resetIndex) {
+      _index = widget.startIndex % widget.frames.length;
+    }
+    if (oldWidget.interval != widget.interval ||
+        !_sameFrames(oldWidget.frames, widget.frames)) {
+      _tickToken = Object();
+      return _scheduleTick();
+    }
+    return null;
+  }
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is _SpinnerTickMsg && identical(msg.token, _tickToken)) {
+      _index = (_index + 1) % widget.frames.length;
+      widget.onIndexChanged(_index);
+      setState(() {});
+      return _scheduleTick();
+    }
+    return null;
+  }
+
+  static bool _sameFrames(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(widget.frames[_index % widget.frames.length], style: widget.style);
 }
 
 /// Flutter-style circular progress indicator.
@@ -148,5 +212,5 @@ class _SpinnerTickMsg extends Msg {
   final Object token;
 
   @override
-  bool get dropWhenInputQueued => true;
+  bool get dropWhenInputQueued => false;
 }

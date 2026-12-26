@@ -1,13 +1,13 @@
 /// High-level app shell for artisanal widgets.
 library;
 
-import 'package:artisanal/tui.dart' show View;
+import 'package:artisanal/runtime.dart' show View;
 
-import '../components/components_widgets.dart'
-    show DebugConsoleController, DebugConsoleHost, DebugOverlayPosition;
+import '../components/debug_console.dart'
+    show DebugConsoleController, DebugConsoleHost;
 import '../core/framework.dart' show BuildContext, StatelessWidget;
 import '../core/widget.dart';
-import '../layout/layout.dart' show ImageAutoMode;
+import '../layout/image.dart' show ImageAutoMode;
 import '../navigation/navigation.dart'
     show
         Navigator,
@@ -72,8 +72,6 @@ final class ArtisanalApp extends WidgetApp {
     super.handleFrameTick = false,
     super.enableRenderMetrics = true,
     super.enableRenderMetricsInjection = true,
-    super.debugOverlay = false,
-    super.debugOverlayPosition = DebugOverlayPosition.topRight,
     super.debugRebuilds = false,
   }) : assert(
          child != null ||

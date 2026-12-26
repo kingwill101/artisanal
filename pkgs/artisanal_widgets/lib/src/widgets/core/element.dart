@@ -6,7 +6,7 @@ import 'dart:collection';
 
 import 'package:meta/meta.dart' show experimental;
 
-import 'package:artisanal/tui.dart'
+import 'package:artisanal/runtime.dart'
     show
         BackgroundColorMsg,
         Cmd,
@@ -23,21 +23,19 @@ import 'package:artisanal/tui.dart'
         TuiTrace,
         View,
         KeyMsg;
+
 import 'framework.dart';
 import 'key.dart';
 import '../layout/geometry.dart' show BoxConstraints, HitTestResult;
 import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart'
     show RenderRow, RenderColumn, FlexParentData, RenderFlexFit;
-import '../layout/layout.dart'
-    show
-        Flexible,
-        Spacer,
-        FlexFit,
-        Positioned,
-        StackParentData,
-        RenderStack,
-        TUIErrorWidget;
+import '../layout/enums.dart' show FlexFit;
+import '../layout/error_widget.dart' show TUIErrorWidget;
+import '../layout/flexible.dart' show Flexible;
+import '../layout/positioned.dart' show Positioned;
+import '../layout/spacer.dart' show Spacer;
+import '../layout/stack.dart' show RenderStack, StackParentData;
 import '../theme/theme.dart' show updateThemeFromBackground;
 import 'widget.dart';
 import '../app/performance.dart';
@@ -64,6 +62,9 @@ bool _sameWidgetInstances(List<Widget> a, List<Widget> b) {
 
 /// Creates an element for a widget.
 Element createElement(Widget widget) {
+  if (widget is ElementFactory) {
+    return (widget as ElementFactory).createElement();
+  }
   if (widget is StatefulWidget) {
     return StatefulElement(widget);
   }
@@ -82,6 +83,11 @@ Element createElement(Widget widget) {
   return WidgetElement(widget);
 }
 
+/// A widget that supplies its own element implementation.
+abstract interface class ElementFactory {
+  Element createElement();
+}
+
 /// A mounted widget instance in the tree.
 abstract class Element {
   Element(this.widget) {
@@ -98,6 +104,11 @@ abstract class Element {
   BuildOwner? _owner;
   bool _dirty = false;
   bool _isRebuilding = false;
+  // Inherited elements retain their dependents so they can invalidate them
+  // when their value changes. Keep the reverse edge as well: without it,
+  // unmounted subtrees remain strongly reachable from every inherited
+  // provider they read (ThemeScope, FocusScope, etc.).
+  final Set<InheritedElement> _inheritedDependencies = <InheritedElement>{};
   int _subtreeFocusCacheEpoch = -1;
   bool _subtreeFocusCacheValue = false;
 
@@ -123,6 +134,18 @@ abstract class Element {
   /// Rebuilds this element if it is currently dirty.
   void rebuild() {
     if (!_dirty) return;
+    _rebuildWith(build);
+  }
+
+  /// Reconciles children during layout using the normal build error boundary.
+  void rebuildForLayout(List<Widget> Function() buildChildren) {
+    _rebuildWith(buildChildren);
+  }
+
+  void _rebuildWith(List<Widget> Function() buildChildren) {
+    if (_isRebuilding) {
+      throw StateError('Cannot recursively rebuild ${widget.runtimeType}.');
+    }
     _isRebuilding = true;
     try {
       _dirty = false;
@@ -131,7 +154,7 @@ abstract class Element {
       // increases with each frame.
       _owner?.didRebuild(this);
       try {
-        updateChildren(build());
+        updateChildren(buildChildren());
       } catch (error, stackTrace) {
         final details = stackTrace.toString().split('\n').take(6).join('\n');
         updateChildren([
@@ -501,6 +524,10 @@ abstract class Element {
     // Avoid retaining unmounted elements in the dirty set.
     _owner?.unscheduleBuildFor(this);
     _owner?.releaseMouse(this);
+    for (final inherited in _inheritedDependencies) {
+      inherited.unregisterDependent(this);
+    }
+    _inheritedDependencies.clear();
     for (final child in _children) {
       child.unmount();
     }
@@ -535,6 +562,18 @@ class BuildOwner {
   // Init commands from elements mounted after initial app startup.
   bool _captureMountInitCmds = false;
   final List<Cmd> _pendingMountInitCmds = <Cmd>[];
+
+  final List<Cmd> _pendingDeferredCmds = <Cmd>[];
+  void Function()? _onDeferredCommandQueued;
+
+  /// Wakes the host when a build is requested outside frame traversal.
+  void Function()? onBuildScheduled;
+
+  /// Notifies the runtime when a frame mounts children with init commands.
+  ///
+  /// The host should enqueue an event and drain commands afterward, not execute
+  /// effects from inside the layout/paint traversal.
+  void Function()? onMountInitDuringFrame;
 
   // --- Frame timing instrumentation ---
   final List<WidgetFrameTimingCallback> _frameTimingCallbacks = [];
@@ -577,7 +616,9 @@ class BuildOwner {
   /// Queues an init command produced by a newly mounted element.
   void queueMountInitCmd(Cmd? cmd) {
     if (!_captureMountInitCmds || cmd == null) return;
+    final wasEmpty = _pendingMountInitCmds.isEmpty;
     _pendingMountInitCmds.add(cmd);
+    if (wasEmpty && _inFrame) onMountInitDuringFrame?.call();
   }
 
   /// Drains queued mount-init commands.
@@ -591,6 +632,27 @@ class BuildOwner {
   /// Drops queued mount-init commands without returning them.
   void clearPendingMountInitCmds() {
     _pendingMountInitCmds.clear();
+  }
+
+  /// Queues a lifecycle command and wakes the app event loop to execute it.
+  void queueDeferredCommand(Cmd command) {
+    final wasEmpty = _pendingDeferredCmds.isEmpty;
+    _pendingDeferredCmds.add(command);
+    if (wasEmpty) _onDeferredCommandQueued?.call();
+  }
+
+  /// Drains lifecycle commands queued outside normal message dispatch.
+  Cmd? drainDeferredCommands() {
+    if (_pendingDeferredCmds.isEmpty) return null;
+    final drained = _pendingDeferredCmds.toList();
+    _pendingDeferredCmds.clear();
+    return _coalesceCommands(drained);
+  }
+
+  /// Installs the event-loop wake callback and wakes it for queued work.
+  void setDeferredCommandCallback(void Function()? callback) {
+    _onDeferredCommandQueued = callback;
+    if (callback != null && _pendingDeferredCmds.isNotEmpty) callback();
   }
 
   /// Recent widget frame timings (up to [_maxRecentTimings]).
@@ -634,7 +696,9 @@ class BuildOwner {
 
   /// Schedules [element] to rebuild in the next build scope.
   void scheduleBuildFor(Element element) {
+    final wasEmpty = _dirty.isEmpty;
     _dirty.add(element);
+    if (wasEmpty && !_inFrame) onBuildScheduled?.call();
   }
 
   /// Removes [element] from the dirty queue if present.
@@ -851,6 +915,24 @@ class InheritedElement extends Element {
   /// Registers [element] as dependent on this inherited widget.
   void registerDependent(Element element) {
     _dependents.add(element);
+    element._inheritedDependencies.add(this);
+  }
+
+  /// Removes [element] when it leaves the tree.
+  void unregisterDependent(Element element) {
+    _dependents.remove(element);
+  }
+
+  @override
+  void unmount() {
+    // Normally descendants remove themselves while unmounting. Clear both
+    // sides here as well so a provider removed before a consumer cannot leave
+    // a stale reverse edge (for example after an interrupted reconciliation).
+    for (final dependent in _dependents) {
+      dependent._inheritedDependencies.remove(this);
+    }
+    _dependents.clear();
+    super.unmount();
   }
 
   @override
@@ -905,6 +987,11 @@ class StatefulElement extends Element implements StateSetter {
   }
 
   final State state;
+
+  @override
+  void enqueueCommand(Cmd command) {
+    _owner?.queueDeferredCommand(command);
+  }
 
   /// Commands returned by [State.didUpdateWidget] that have not yet been
   /// drained by [dispatch].  This bridges the gap between the reconciliation
@@ -968,9 +1055,17 @@ class StatefulElement extends Element implements StateSetter {
 
   @override
   void unmount() {
-    state.dispose();
-    state.detach();
-    super.unmount();
+    // Descendants may still need controllers owned by this state while they
+    // detach listeners or clear decorations. Release them before their owner.
+    try {
+      super.unmount();
+    } finally {
+      try {
+        state.dispose();
+      } finally {
+        state.detach();
+      }
+    }
   }
 }
 
@@ -1027,6 +1122,12 @@ class RenderObjectElement extends Element {
 
   @override
   RenderObject get renderObject => _renderObject;
+
+  /// Reattaches concrete render children after layout-time reconciliation.
+  void syncRenderChildrenForLayout() {
+    _buildDescendants(degradationLevel: DegradationLevel.full);
+    _syncRenderChildren(degradationLevel: DegradationLevel.full);
+  }
 
   @override
   void update(Widget newWidget) {

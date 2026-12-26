@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.6.1
+
+- Added optional clipped `Buffer.draw` so out-of-bounds destinations write the
+  overlapping cells instead of no-opping. The default remains all-or-nothing.
+- Added `skipEmpty` to `Buffer.draw` so space cells can be skipped when
+  composing fragments.
+- Added `trimTrailing` to `Line.render`, `Buffer.render`, and `Canvas.render`.
+  Trailing empty cells stay omitted by default.
+- Added `drawHorizontal`, `drawVertical`, and `drawStroke` for generic
+  cell-buffer strokes with a caller-supplied glyph and style.
+
+## 0.6.0
+
+- Require Dart SDK 3.13.0 or newer.
+- Skip terminal-graphics parsing when measuring ordinary styled text bounds.
+- Expose `RenderMetrics.isIdle` for diagnostic displays without changing the
+  numeric FPS behavior for idle applications.
+- Compare canonical cell style identifiers while rendering buffer lines,
+  avoiding repeated style hashing and equality checks.
+- Skip building the tile-density map when packed dirty bits already show that
+  a frame is too dense for sparse tile traversal.
+- Allocate cell finalizer detach tokens lazily, avoiding two auxiliary objects
+  for cells without pooled graphemes or hyperlinks.
+- Reuse dirty-line metadata for touches already covered by a dirty span,
+  avoiding redundant allocations while preserving per-cell dirty bits.
+- Added `clipAnsiByCells` for exact-column overlay composition. Partial wide
+  glyphs and graphics payloads become styled spaces without snapping or moving
+  neighboring layers; existing whole-grapheme slicing behavior is unchanged.
+- Added the native-only `raster.dart` software UV renderer. It accepts
+  caller-supplied TrueType `glyf` fonts and produces `package:image` pixels;
+  no system font discovery or browser/Flutter engine is used. Blink is
+  deterministic (visible), unsupported glyphs and font variants are
+  diagnostics and fail in strict mode.
+- Added `UvPaintPolicy`, shared by native raster, web canvas, and Flutter
+  painting, so terminal defaults, palettes, reverse/faint/conceal, and
+  underline colors resolve consistently across non-ANSI backends.
+- Expanded hyperlink registry identities to 20-bit slots and 32-bit generations,
+  preventing frequent slot reuse from hitting the former 8-bit generation
+  limit. Arithmetic encoding preserves exact identities on native and web
+  targets; exhausted generations retire safely rather than aliasing stale IDs.
+- Release hyperlink URLs and parameters when the last cell reference is
+  released, retaining only identity bookkeeping in reusable registry slots.
+- Added explicit disposal for owned lines, buffers, canvases, and renderer
+  frame state. Resizing and compositing now release discarded cells promptly.
+  `setCellOwned` consumes its input on every path, including rejected or
+  unchanged writes; callers must not read a cell after transferring ownership.
+
+## 0.5.1
+
+### Changed
+
+- Made the raw Kitty, iTerm2, and Sixel image encoders available from the
+  public rendering entrypoints so protocol encoding has one package-owned
+  implementation. Raw Kitty encoding preserves normal cursor movement by
+  default, while retained drawables suppress it explicitly.
+- Added focused, browser-safe `core.dart`, `input.dart`, `rendering.dart`,
+  `terminal.dart`, and `unicode.dart` entrypoints for consumers that do not
+  need the full package surface.
+- Added `uv.dart` as the complete low-level UV surface used by compatibility
+  consumers.
+- Removed the unused direct `meta` dependency and excluded generated DevTools
+  profiler sessions from the published package archive.
+
+### Fixed
+
+- Taught the ANSI cell slicer device-control strings (Kitty APC, Sixel
+  DCS, plus PM/SOS, 7-bit and C1 forms): payloads tokenize whole with
+  display widths matching `Ansi.visibleLength` (Kitty transmit/put
+  occupies `c` columns, Sixel one), so cuts never split base64/sixel
+  data into visible-text garbage. Partially covered images are excluded
+  whole rather than fragmented.
+- Exported `truncateLeftAnsiByCells` alongside `cutAnsiByCells`.
+- Kept the main `ultraviolet.dart` entrypoint browser-compatible by loading
+  the Windows native console reader only on `dart:io` platforms.
+- Preserved SGR attributes, underline variants and colors (including explicit
+  color-space slots), and complete grapheme widths across ANSI-aware wrapped
+  lines; oversized graphemes now make progress at narrower wrap widths.
+- Prevented style-cache fingerprint collisions from leaking underline and
+  other decorations into later text with the same foreground color.
+- Prevented malformed OSC 8 hyperlinks containing control characters from
+  crashing cell-buffer rendering; unsafe links are now discarded.
+
 ## 0.5.0
 
 ### Added

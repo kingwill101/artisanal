@@ -15,14 +15,11 @@ export 'package:artisanal/uv.dart'
         WidthMethod,
         runeWidth,
         stringWidth;
-export 'package:artisanal/artisanal.dart'
-    show
-        ProgramOptions,
-        runWidgetApp,
-        serveWidgetApp,
-        Transport,
-        WidgetAppHostServer;
-export 'package:artisanal/tui.dart'
+export 'package:artisanal/terminal.dart' show TerminalHostServer;
+export 'package:artisanal/runtime.dart' show ProgramOptions;
+export 'package:artisanal_widgets/app.dart'
+    show runWidgetApp, serveWidgetApp, Transport, defaultWidgetProgramOptions;
+export 'package:artisanal/runtime.dart'
     show
         TuiRendererOptions,
         Model,
@@ -43,6 +40,7 @@ export 'package:artisanal_widgets/app.dart'
         WidgetApp;
 export 'package:artisanal_widgets/widgets.dart'
     show ImageAutoMode, Theme, ThemeMode;
+
 export 'src/terminal_painter.dart';
 export 'src/terminal_colors.dart';
 export 'src/app_shell.dart';

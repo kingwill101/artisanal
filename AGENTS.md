@@ -9,26 +9,29 @@ implementing a full-stack terminal toolkit: CLI I/O, terminal styling, a
 Bubble Tea-style TEA runtime, a Flutter-inspired widget framework, and a
 high-performance cell-buffer renderer. It is a faithful Dart port of Charm's
 Go libraries (Lip Gloss, Bubble Tea, Bubbles), plus renderer, markdown,
-charting, remote-plugin, and PTY-driven testing layers of its own.
+charting, and PTY-driven testing layers of its own.
 
-SDK: `>=3.10.0 <4.0.0`.
+SDK: `>=3.13.0 <4.0.0`.
 
 ## Packages and boundaries
 
 | Path | Package | Role |
 |---|---|---|
-| `pkgs/ultraviolet` | `ultraviolet` 0.5.x | Low-level renderer: cells, buffers, diff-based `UvTerminalRenderer`, typed input decoding, terminal capabilities, image protocols (Kitty/iTerm2/Sixel/half-block). |
-| `pkgs/artisanal` | `artisanal` 0.5.x | Core toolkit: `Console` I/O, `Style` system, TEA runtime (`Program`/`Model`/`Msg`/`Cmd`), Bubbles widgets, `CommandRunner`, markdown/glamour, charting, editor core, remote plugin protocol. |
+| `pkgs/ultraviolet` | `ultraviolet` 0.6.x | Low-level renderer: cells, buffers, diff-based `UvTerminalRenderer`, typed input decoding, terminal capabilities, image protocols (Kitty/iTerm2/Sixel/half-block). |
+| `pkgs/artisanal` | `artisanal` 0.6.x | Core toolkit: `Console` I/O, `Style` system, TEA runtime (`Program`/`Model`/`Msg`/`Cmd`), Bubbles widgets, `CommandRunner`, markdown/glamour, charting, and editor core. |
 | `pkgs/artisanal_test` | `artisanal_test` 0.1.x-dev | Backend-neutral PTY sessions, byte/event capture, output waits, and replayable JSONL traces for end-to-end terminal tests. |
-| `pkgs/artisanal_widgets` | `artisanal_widgets` 0.3.x | Flutter-inspired widget framework (`Widget`/`Element`/`State`, layout, gestures, scroll, navigation, components). Primary package for widget-first apps. |
+| `pkgs/artisanal_widgets` | `artisanal_widgets` 0.4.x | Flutter-inspired widget framework (`Widget`/`Element`/`State`, layout, gestures, scroll, navigation, components). Primary package for widget-first apps. |
 | `pkgs/flutter_artisanal` | `flutter_artisanal` 0.2.x | Flutter rendering, input bridge, and app shell for UV terminal buffers (Flutter package, `publish_to: none`). |
-| `pkgs/artisanal_widgets/example/...` | example packages | `github_cli`, `flutter_cli_port` — app-level consumers. |
+| `pkgs/artisanal_capture` | `artisanal_capture` 0.1.x | Reusable cell captures, native PNG exports, widget scenarios, and an Artisanal-based CLI. Raster rendering belongs to `ultraviolet`. |
+| `apps/github_cli` | `github_cli` | Standalone GitHub terminal dashboard; app-level consumer. |
+| `pkgs/artisanal_widgets/example/...` | example packages | `flutter_cli_port` — app-level consumer. |
 
 **Boundary rules** (see `docs/workspace_architecture.md`):
 - Keep renderer concerns (diff, sync output, frame behavior) in `ultraviolet`.
 - Keep PTY orchestration and trace concerns in `artisanal_test`; backend adapters
   should implement its small interface rather than leak into runtime packages.
-- Keep widget internals in `artisanal_widgets` — `artisanal` only re-exports it.
+- Keep widget APIs and internals in `artisanal_widgets`; `artisanal` must not
+  depend on or re-export the widget package.
 - Keep `artisanal` focused on stable primitives and integration, not
   app-specific logic.
 - Treat examples and app shells as consumers, not framework core.
@@ -79,16 +82,14 @@ tests (CI sets up Flutter stable).
 1. **analyze** job (ubuntu): `flutter pub get` + `flutter analyze` on the whole
    workspace.
 2. **test** job, matrix over OS (ubuntu, windows) × package
-   (`pkgs/ultraviolet`, `pkgs/artisanal`, `pkgs/artisanal_test`,
-   `pkgs/artisanal_widgets`):
-   - `dart run tool/precompile_remote_plugins.dart` (in `pkgs/artisanal`)
-     runs before the tests.
+   (`pkgs/ultraviolet`, `pkgs/artisanal`, `pkgs/artisanal_pty`,
+   `pkgs/artisanal_test`, `pkgs/artisanal_widgets`):
    - Dart packages on Ubuntu: `dart test pkgs/<pkg> -r compact`; the PTY
      harness targets `pkgs/artisanal_test/test` explicitly.
    - `artisanal_widgets`: `flutter test pkgs/artisanal_widgets -r compact`
-     (Ubuntu only — there is no Windows job for it).
-   - Dart packages on Windows use `--concurrency=1`; the PTY harness again
-     targets its explicit `test/` directory.
+     on Ubuntu and with `--concurrency=1` on Windows.
+   - Dart packages on Windows: `dart test pkgs/<pkg> --concurrency=1 -r compact`;
+     the PTY harness again targets its explicit `test/` directory.
 
 Changes must pass on both Ubuntu and Windows where the platform matrix
 applies; Windows differs in ANSI/wrap behavior and needs `--concurrency=1`.

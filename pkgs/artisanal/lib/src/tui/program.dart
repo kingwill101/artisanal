@@ -4,7 +4,8 @@ import 'dart:developer' as dev;
 
 import '../platform/platform.dart' as platform;
 
-import '../unicode/width.dart' as uni_width;
+import 'package:ultraviolet/unicode.dart' as uni_width;
+
 import 'cmd.dart';
 import 'degradation.dart';
 import 'devtools.dart';
@@ -25,10 +26,14 @@ import '../style/chars.dart';
 import '../style/color.dart' show Color;
 import 'background_color_probe.dart';
 import 'uv_capability_probe.dart';
-import '../uv/cursor.dart';
+
+import 'package:ultraviolet/terminal.dart';
+
 import '../uv/tui_adapter.dart' show UvTuiInputParser;
 import 'hot_reload_mixin.dart';
-import '../uv/event.dart' as uvev;
+import 'program_devtools.dart';
+
+import 'package:ultraviolet/input.dart' as uvev;
 
 /// The TUI program runtime.
 ///
@@ -311,6 +316,7 @@ class ProgramOptions {
     this.useUltravioletInputDecoder = true,
     this.startupProbes,
     this.hotReload,
+    this.diagnostics,
     this.captureOutput = false,
     this.cancelSignal,
     this.environment,
@@ -566,6 +572,9 @@ class ProgramOptions {
   /// This is automatically disabled in production (`dart.vm.product` is `true`).
   final bool? hotReload;
 
+  /// Enables the unified runtime diagnostics subsystem and in-app overlay.
+  final ProgramDiagnosticsOptions? diagnostics;
+
   /// Whether to capture `print()` output inside the program zone.
   ///
   /// When `true`, calls to `print()` from application code (and any
@@ -652,6 +661,7 @@ class ProgramOptions {
     bool? useUltravioletInputDecoder,
     bool? startupProbes,
     bool? hotReload,
+    ProgramDiagnosticsOptions? diagnostics,
     bool? captureOutput,
     Future<void>? cancelSignal,
     List<String>? environment,
@@ -696,6 +706,7 @@ class ProgramOptions {
           useUltravioletInputDecoder ?? this.useUltravioletInputDecoder,
       startupProbes: startupProbes ?? this.startupProbes,
       hotReload: hotReload ?? this.hotReload,
+      diagnostics: diagnostics ?? this.diagnostics,
       captureOutput: captureOutput ?? this.captureOutput,
       cancelSignal: cancelSignal ?? this.cancelSignal,
       environment: environment ?? this.environment,
@@ -913,8 +924,9 @@ class ProgramOptions {
 /// Hosts package the terminal/backend choice separately from the model and
 /// other runtime options so callers can reuse the same launch surface across
 /// local stdio, split-TTY, embedded, or future remote backends.
-typedef ProgramHostResolver =
-    ProgramHostBinding Function(ProgramOptions options);
+typedef ProgramHostResolver = ProgramHostBinding Function(
+  ProgramOptions options,
+);
 
 /// Resolved runtime configuration produced by a [ProgramHost].
 ///
@@ -1170,7 +1182,24 @@ class Program<M extends Model> with HotReloadMixin {
     TuiRenderer? renderer,
   }) : _options = binding.options,
        _terminal = binding.terminal,
-       _customRenderer = renderer;
+       _customRenderer = renderer {
+    final options = _options.diagnostics;
+    if (!const bool.fromEnvironment('dart.vm.product') &&
+        (options != null || _options.interceptor is ArtisanalDevTools)) {
+      _diagnostics = ProgramDiagnostics(
+        messageCapacity: options?.maxMessages ?? 500,
+      );
+      if (options != null) {
+        _programDevTools = ProgramDevToolsController(
+          options,
+          diagnostics: _diagnostics,
+        );
+      }
+      if (_options.interceptor case final ArtisanalDevTools devTools) {
+        devTools.attachDiagnostics(_diagnostics!);
+      }
+    }
+  }
 
   final M _initialModel;
   final ProgramOptions _options;
@@ -1183,6 +1212,10 @@ class Program<M extends Model> with HotReloadMixin {
   /// a renderer that bridges the UV screen buffer to an alternative output
   /// target such as an HTML5 canvas.
   final TuiRenderer? _customRenderer;
+  ProgramDevToolsController? _programDevTools;
+  ProgramDiagnostics? _diagnostics;
+  StreamSubscription<Map<String, String>>? _devToolsMetricsSubscription;
+  int _lastRenderedDevToolsRevision = -1;
 
   /// The current render-budget state.
   ///
@@ -1208,6 +1241,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// [scheduleRender] between event-loop ticks set this flag but only
   /// the first one schedules the microtask; [_flushRender] clears it.
   bool _needsRender = false;
+  bool _scheduledRenderIsMetricsOnly = false;
 
   /// The zone in which the program is running.
   ///
@@ -1436,15 +1470,28 @@ class Program<M extends Model> with HotReloadMixin {
       throw StateError('Program is already running');
     }
 
+    TuiTrace.startSession();
     _running = true;
     _cancelled = false;
     _cleanedUp = false;
+    _diagnostics?.reset();
+    final programDevTools = _programDevTools;
+    if (programDevTools != null) {
+      programDevTools.updateCustomMetrics(ProgramDiagnosticsMetrics.values);
+      _devToolsMetricsSubscription = ProgramDiagnosticsMetrics.changes.listen((
+        metrics,
+      ) {
+        programDevTools.updateCustomMetrics(metrics);
+        _scheduleRender(metricsOnly: true);
+      });
+    }
     _cleanupErrors.clear();
     _runCompleter = Completer<void>();
     _panic = null;
     _panicStackTrace = null;
 
-    if (_options.captureOutput) {
+    if (_options.captureOutput ||
+        (_options.diagnostics?.captureOutput ?? false)) {
       await runZoned(
         _runInner,
         zoneSpecification: ZoneSpecification(
@@ -1909,9 +1956,8 @@ class Program<M extends Model> with HotReloadMixin {
   void _startMetricsTimer() {
     if (_metricsTimer != null) return;
     if (_options.metricsInterval <= Duration.zero) return;
-    if (_model case RenderMetricsModel(
-      :final wantsRenderMetrics,
-    ) when !wantsRenderMetrics) {
+    if (_model case RenderMetricsModel(:final wantsRenderMetrics)
+        when !wantsRenderMetrics) {
       return;
     }
 
@@ -1931,9 +1977,8 @@ class Program<M extends Model> with HotReloadMixin {
   void _startFrameTickTimer() {
     if (_frameTickTimer != null) return;
     if (!_options.frameTick) return;
-    if (_model case FrameTickModel(
-      :final wantsFrameTicks,
-    ) when !wantsFrameTicks) {
+    if (_model case FrameTickModel(:final wantsFrameTicks)
+        when !wantsFrameTicks) {
       return;
     }
 
@@ -2905,8 +2950,35 @@ class Program<M extends Model> with HotReloadMixin {
   void _processMessage(Msg msg, {bool deferRender = false}) {
     if (_model == null) return;
 
+    final devTools = _programDevTools;
+    if (msg is SetDevToolsVisibleMsg || msg is RequestDevToolsStateMsg) {
+      if (msg is SetDevToolsVisibleMsg &&
+          (devTools?.setVisible(msg.visible) ?? false)) {
+        scheduleRender();
+      }
+      send(
+        DevToolsStateMsg(
+          isCommandResponse: true,
+          available: devTools != null,
+          visible: devTools?.visible ?? false,
+        ),
+      );
+      return;
+    }
+    final wasVisible = devTools?.visible;
+    final consumed = devTools?.handle(msg) ?? false;
+    if (devTools != null && wasVisible != devTools.visible) {
+      send(DevToolsStateMsg(available: true, visible: devTools.visible));
+    }
+    if (consumed) {
+      scheduleRender();
+      return;
+    }
+
     final interceptor = _options.interceptor;
-    final processSw = interceptor == null ? null : (Stopwatch()..start());
+    final processSw = interceptor == null && _diagnostics == null
+        ? null
+        : (Stopwatch()..start());
 
     if (TuiTrace.captureDispatchEnabled && msg is KeyMsg) {
       final now = _now();
@@ -3054,13 +3126,8 @@ class Program<M extends Model> with HotReloadMixin {
       // render metrics). Keep timers in sync with current model flags.
       _syncModelOptionalTimers();
 
-      // Re-render
-      // Mark metrics-only frames so the renderer doesn't count them toward
-      // FPS.  The metrics timer fires every ~1s which would otherwise produce
-      // a steady 1.0 FPS when idle.
-      if (msg is RenderMetricsMsg) {
-        _renderer?.metrics?.metricsOnlyFrame = true;
-      }
+      // Re-render. Keep bookkeeping classification with the pending request,
+      // not on the renderer: this request may be deferred or skipped.
       final startupProbeActive = _startupProbes?.hasActiveProbe ?? false;
       if (deferRender || startupProbeActive || _backendShutdownRequested) {
         if (TuiTrace.captureDispatchEnabled && msg is KeyMsg) {
@@ -3077,7 +3144,7 @@ class Program<M extends Model> with HotReloadMixin {
           );
         }
       } else {
-        scheduleRender();
+        _scheduleRender(metricsOnly: msg is RenderMetricsMsg);
       }
 
       // Execute command
@@ -3094,7 +3161,9 @@ class Program<M extends Model> with HotReloadMixin {
       span.end();
       if (processSw != null) {
         processSw.stop();
-        interceptor!.onProcessed(msg, processSw.elapsed);
+        _diagnostics?.recordMessage(msg, processSw.elapsed);
+        _programDevTools?.diagnosticsChanged();
+        interceptor?.onProcessed(msg, processSw.elapsed);
       }
     }
   }
@@ -3226,6 +3295,7 @@ class Program<M extends Model> with HotReloadMixin {
         :final onComplete,
         :final workingDirectory,
         :final environment,
+        :final releaseTerminal,
       ):
         _executeExternalProcess(
           executable,
@@ -3233,6 +3303,7 @@ class Program<M extends Model> with HotReloadMixin {
           onComplete,
           workingDirectory: workingDirectory,
           environment: environment,
+          releaseTerminal: releaseTerminal,
         );
         return true;
 
@@ -3250,19 +3321,23 @@ class Program<M extends Model> with HotReloadMixin {
     }
   }
 
-  /// Executes an external process, blocking until it completes.
+  /// Executes an external process asynchronously.
   ///
-  /// The terminal is released before the process starts and restored after
-  /// it finishes. The [onComplete] callback receives the process result.
+  /// Unless [releaseTerminal] is false, releases the terminal before starting
+  /// and restores it afterward. Background helpers leave the runtime active.
+  /// The [onComplete] callback receives the process result.
   Future<void> _executeExternalProcess(
     String executable,
     List<String> arguments,
     Msg Function(ExecResult result) onComplete, {
     String? workingDirectory,
     Map<String, String>? environment,
+    bool releaseTerminal = true,
   }) async {
-    final releaseGeneration = ++_terminalReleaseGeneration;
-    await _releaseTerminal();
+    final releaseGeneration = releaseTerminal
+        ? ++_terminalReleaseGeneration
+        : _terminalReleaseGeneration;
+    if (releaseTerminal) await _releaseTerminal();
 
     ExecResult result;
     try {
@@ -3285,6 +3360,10 @@ class Program<M extends Model> with HotReloadMixin {
       result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
     }
 
+    if (!releaseTerminal) {
+      if (_running) send(onComplete(result));
+      return;
+    }
     if (!_canRestoreReleasedTerminal(releaseGeneration)) return;
     _restoreTerminal();
     final restoreSizeChanged = _dispatchRestoreSizeIfChanged();
@@ -3772,7 +3851,7 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   /// Renders the current view.
-  void _render() {
+  void _render({bool metricsOnly = false}) {
     if (_model == null || _renderer == null) return;
     if (_terminalReleased) return;
     // Skip rendering during initialization phase to avoid visual flash
@@ -3822,7 +3901,9 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
     final degradationLevel = _renderBudgetController.level;
-    final effectiveView = _applyRenderDegradation(view, degradationLevel);
+    var effectiveView = _applyRenderDegradation(view, degradationLevel);
+    final devToolsRevision = _programDevTools?.revision ?? -1;
+    effectiveView = _programDevTools?.compose(effectiveView) ?? effectiveView;
     viewSw?.stop();
     if (renderId != null && viewSw != null) {
       _trace(
@@ -3836,6 +3917,7 @@ class Program<M extends Model> with HotReloadMixin {
     // and diffing for no-op frames (e.g. RenderMetricsMsg with overlay off).
     if (!sizeChangedSinceLastRender &&
         identical(view, _lastRenderedView) &&
+        devToolsRevision == _lastRenderedDevToolsRevision &&
         degradationLevel == _lastRenderedDegradationLevel) {
       if (renderId != null) {
         _trace('render#$renderId skip (identical view)', tag: TraceTag.render);
@@ -3843,6 +3925,7 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
     _lastRenderedView = view;
+    _lastRenderedDevToolsRevision = devToolsRevision;
     _lastRenderedDegradationLevel = degradationLevel;
     if (termSize != null) {
       _lastRenderWidth = termSize.width;
@@ -3867,67 +3950,75 @@ class Program<M extends Model> with HotReloadMixin {
         break;
     }
 
-    final renderSw = Stopwatch()..start();
-    _renderer!.render(effectiveView);
-    _renderGeneration += 1;
-    renderSw.stop();
-    final nativeFrame = shouldCaptureNativeFrames
-        ? switch (_renderer) {
-            NativeFrameInspectableRenderer inspector =>
-              inspector.captureNativeFrame(),
-            _ => null,
-          }
-        : null;
-    final nativeDelta = shouldCaptureNativeFrames
-        ? switch (_renderer) {
-            NativeFrameInspectableRenderer inspector =>
-              inspector.captureNativeDelta(),
-            _ => null,
-          }
-        : null;
-    final nativeCellDelta = shouldCaptureNativeFrames
-        ? switch (_renderer) {
-            NativeFrameInspectableRenderer inspector =>
-              inspector.captureNativeCellDelta(),
-            _ => null,
-          }
-        : null;
-    final nativeSpanDelta = nativeCellDelta?.spanDeltas;
-    TuiEvidence.logRenderFrame(
-      view: effectiveView,
-      renderGeneration: _renderGeneration,
-      degradationLevel: degradationLevel.name,
-      renderDurationUs: renderSw.elapsedMicroseconds,
-      width: _lastRenderWidth,
-      height: _lastRenderHeight,
-      nativeSpanDelta: nativeSpanDelta,
-    );
-    _options.interceptor?.onRendered(
-      renderGeneration: _renderGeneration,
-      view: effectiveView,
-      degradationLevel: degradationLevel,
-      renderDuration: renderSw.elapsed,
-      width: _lastRenderWidth,
-      height: _lastRenderHeight,
-      nativeFrame: nativeFrame,
-      nativeDelta: nativeDelta,
-      nativeCellDelta: nativeCellDelta,
-      nativeSpanDelta: nativeSpanDelta,
-    );
-    final changed = _renderBudgetController.recordFrame(renderSw.elapsed);
-    if (changed) {
-      send(RenderBudgetMsg(_renderBudgetController.state));
-      _scheduleDegradationRepaint();
+    final frameMetrics = _renderer!.metrics;
+    frameMetrics?.metricsOnlyFrame = metricsOnly;
+    try {
+      final renderSw = Stopwatch()..start();
+      _renderer!.render(effectiveView);
+      _renderGeneration += 1;
+      renderSw.stop();
+      final nativeFrame = shouldCaptureNativeFrames
+          ? switch (_renderer) {
+              NativeFrameInspectableRenderer inspector =>
+                inspector.captureNativeFrame(),
+              _ => null,
+            }
+          : null;
+      final nativeDelta = shouldCaptureNativeFrames
+          ? switch (_renderer) {
+              NativeFrameInspectableRenderer inspector =>
+                inspector.captureNativeDelta(),
+              _ => null,
+            }
+          : null;
+      final nativeCellDelta = shouldCaptureNativeFrames
+          ? switch (_renderer) {
+              NativeFrameInspectableRenderer inspector =>
+                inspector.captureNativeCellDelta(),
+              _ => null,
+            }
+          : null;
+      final nativeSpanDelta = nativeCellDelta?.spanDeltas;
+      TuiEvidence.logRenderFrame(
+        view: effectiveView,
+        renderGeneration: _renderGeneration,
+        degradationLevel: degradationLevel.name,
+        renderDurationUs: renderSw.elapsedMicroseconds,
+        width: _lastRenderWidth,
+        height: _lastRenderHeight,
+        nativeSpanDelta: nativeSpanDelta,
+      );
+      _options.interceptor?.onRendered(
+        renderGeneration: _renderGeneration,
+        view: effectiveView,
+        degradationLevel: degradationLevel,
+        renderDuration: renderSw.elapsed,
+        width: _lastRenderWidth,
+        height: _lastRenderHeight,
+        nativeFrame: nativeFrame,
+        nativeDelta: nativeDelta,
+        nativeCellDelta: nativeCellDelta,
+        nativeSpanDelta: nativeSpanDelta,
+      );
+      final changed = _renderBudgetController.recordFrame(renderSw.elapsed);
+      if (changed) {
+        send(RenderBudgetMsg(_renderBudgetController.state));
+        _scheduleDegradationRepaint();
+      }
+      if (renderId != null) {
+        _trace('render#$renderId paint ${renderSw.elapsedMicroseconds}us');
+      }
+      // Emit per-frame Layout operation counters before flushing.
+      Layout.emitFrameCounters();
+      // Ensure the underlying sink paints promptly. Some terminals (and Dart IO
+      // implementations) may buffer output until an explicit flush, and the UV
+      // renderer in particular emits bytes through an intermediate writer.
+      unawaited(_renderer!.flush());
+    } finally {
+      // endFrame normally resets this, but renderer admission/limiting can
+      // return without a frame. Never let that suppress the next real render.
+      frameMetrics?.metricsOnlyFrame = false;
     }
-    if (renderId != null) {
-      _trace('render#$renderId paint ${renderSw.elapsedMicroseconds}us');
-    }
-    // Emit per-frame Layout operation counters before flushing.
-    Layout.emitFrameCounters();
-    // Ensure the underlying sink paints promptly. Some terminals (and Dart IO
-    // implementations) may buffer output until an explicit flush, and the UV
-    // renderer in particular emits bytes through an intermediate writer.
-    unawaited(_renderer!.flush());
   }
 
   /// Schedules a render to occur at the end of the current microtask turn.
@@ -3940,9 +4031,17 @@ class Program<M extends Model> with HotReloadMixin {
   ///
   /// For startup paths and explicit repaint requests that must render
   /// synchronously, call [_render] or [_forceRender] directly instead.
-  void scheduleRender() {
-    if (_needsRender) return;
+  void scheduleRender() => _scheduleRender();
+
+  void _scheduleRender({bool metricsOnly = false}) {
+    if (_needsRender) {
+      // Any real update in a coalesced batch makes this a real frame,
+      // irrespective of whether the metrics refresh arrived first or last.
+      _scheduledRenderIsMetricsOnly &= metricsOnly;
+      return;
+    }
     _needsRender = true;
+    _scheduledRenderIsMetricsOnly = metricsOnly;
     scheduleMicrotask(_flushRender);
   }
 
@@ -3953,10 +4052,12 @@ class Program<M extends Model> with HotReloadMixin {
   /// callback) schedules a fresh microtask rather than being swallowed.
   void _flushRender() {
     if (!_needsRender) return;
+    final metricsOnly = _scheduledRenderIsMetricsOnly;
     _needsRender = false;
+    _scheduledRenderIsMetricsOnly = false;
     if (_model == null || _renderer == null) return;
     if (!_running || _backendShutdownRequested) return;
-    _render();
+    _render(metricsOnly: metricsOnly);
   }
 
   /// Applies metadata from a [View] object to the terminal state.
@@ -4054,6 +4155,8 @@ class Program<M extends Model> with HotReloadMixin {
     // Cancel any pending coalesced render – we are about to render
     // synchronously so the scheduled microtask would be redundant.
     _needsRender = false;
+    _scheduledRenderIsMetricsOnly = false;
+    _renderer!.metrics?.metricsOnlyFrame = false;
 
     // Clear the renderer's cached view to force a full redraw without
     // performing immediate terminal I/O. Calling clear() here can delete
@@ -4061,7 +4164,9 @@ class Program<M extends Model> with HotReloadMixin {
     _renderer!.invalidate();
     final view = _model!.view();
     final degradationLevel = _renderBudgetController.level;
-    final effectiveView = _applyRenderDegradation(view, degradationLevel);
+    var effectiveView = _applyRenderDegradation(view, degradationLevel);
+    effectiveView = _programDevTools?.compose(effectiveView) ?? effectiveView;
+    _lastRenderedDevToolsRevision = _programDevTools?.revision ?? -1;
 
     if (effectiveView is View) {
       _lastView = effectiveView;
@@ -4233,13 +4338,7 @@ class Program<M extends Model> with HotReloadMixin {
     if (opt == false) return false;
     if (opt == true) return true;
 
-    // Auto-detect: only proceed if the VM service is reachable.
-    try {
-      final info = await dev.Service.getInfo();
-      return info.serverUri != null;
-    } catch (_) {
-      return false;
-    }
+    return canInitializeHotReload();
   }
 
   /// Reassembles the application after a hot reload.
@@ -4533,8 +4632,10 @@ class Program<M extends Model> with HotReloadMixin {
     trySync(() => TuiTrace.close());
     trySync(() => _options.interceptor?.onStop());
 
-    // Stop hot reload
-    trySync(() => stopHotReload());
+    // Stop hot reload and wait for its watcher/VM connection to close.
+    await tryAsync(stopHotReload);
+    await tryAsync(() async => _devToolsMetricsSubscription?.cancel());
+    _devToolsMetricsSubscription = null;
 
     // Final terminal cleanup
     trySync(() => _terminal?.dispose());

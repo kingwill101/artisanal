@@ -1,11 +1,11 @@
-// ignore_for_file: unused_shown_name
 /// WidgetApp integrates widgets with the TUI program loop.
 library;
 
+import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as dev;
 
-import 'package:artisanal/tui.dart'
+import 'package:artisanal/runtime.dart'
     show
         BackgroundColorMsg,
         CapabilityMsg,
@@ -20,6 +20,7 @@ import 'package:artisanal/tui.dart'
         FrameTickModel,
         FrameTickMsg,
         HitTestMouseMsg,
+        InterruptMsg,
         KeyMsg,
         Model,
         ModeReportMsg,
@@ -33,15 +34,14 @@ import 'package:artisanal/tui.dart'
         RenderMetrics,
         RenderMetricsModel,
         RenderMetricsMsg,
-        SecondaryDeviceAttributesMsg,
         TerminalVersionMsg,
         TraceTag,
         StreamCmd,
         TuiTrace,
         View,
         WindowPixelSizeMsg,
-        WindowSizeMsg;
-import 'package:artisanal/bubbles.dart' show DebugOverlayModel;
+        WindowSizeMsg,
+        ProgramDiagnosticsMetrics;
 import 'package:artisanal/uv.dart'
     show
         PrimaryDeviceAttributesEvent,
@@ -50,26 +50,25 @@ import 'package:artisanal/uv.dart'
 import 'package:artisanal/style.dart'
     show AdaptiveColor, Color, Colors, CompleteAdaptiveColor, Style;
 import 'package:artisanal/terminal.dart' show KeyType;
+
 import '../core/element.dart'
     show BuildOwner, Element, ElementTree, HitTestElementEntry, StatefulElement;
 import '../core/framework.dart'
     show BuildContext, State, StatefulWidget, StatelessWidget;
 import '../focus/focus.dart' show FocusScope;
 import '../layout/geometry.dart' show BoxConstraints, Size;
-import '../layout/layout.dart'
-    show Column, Expanded, ImageAutoMode, Text, withImageAutoConfiguration;
+import '../layout/column.dart' show Column;
+import '../layout/expanded.dart' show Expanded;
+import '../layout/image.dart' show ImageAutoMode, withImageAutoConfiguration;
+import '../layout/text.dart' show Text;
 import '../scroll/scroll_widgets.dart' show SingleChildScrollView;
 import '../core/key.dart';
 import '../media/media_query.dart' show MediaQuery, MediaQueryData;
 import '../core/widget.dart';
 import '../core/accessibility.dart';
-import '../components/components_widgets.dart'
-    show
-        Button,
-        CmdCallback,
-        DebugOverlay,
-        DebugOverlayPosition,
-        PerformanceOverlay;
+import '../components/button.dart' show Button;
+import '../components/component_style.dart' show CmdCallback;
+import '../components/debug_overlay.dart' show DebugOverlay, PerformanceOverlay;
 import '../theme/theme.dart' show hasDarkBackground, setHasDarkBackground;
 import 'performance.dart';
 import 'render_metrics_provider.dart';
@@ -78,22 +77,13 @@ const int _widgetRenderTraceThresholdUs = 5000;
 
 /// Runs a widget tree using an element hierarchy.
 ///
-/// ## Built-in Debug Overlay
-///
-/// Set [debugOverlay] to `true` to enable a built-in [DebugOverlay] that
-/// shows FPS, frame counts, and timing data. The overlay can be toggled at
-/// runtime by pressing **F12**. The [debugOverlayPosition] parameter
-/// controls where the overlay appears (defaults to [DebugOverlayPosition.topRight]).
-///
-/// The F12 toggle works even when [debugOverlay] starts as `false` — pressing
-/// F12 will enable it on the fly.
 class WidgetApp
     implements Model, FrameTickModel, RenderMetricsModel, ReassemblableModel {
   WidgetApp(
     this.root, {
     this.backgroundColor,
     this.backgroundColorBuilder,
-    ImageAutoMode imageAutoMode = ImageAutoMode.environment,
+    this._imageAutoMode = ImageAutoMode.environment,
     TerminalCapabilities? initialImageCapabilities,
     int? initialImageCellPixelWidth,
     int? initialImageCellPixelHeight,
@@ -102,16 +92,12 @@ class WidgetApp
     this.handleFrameTick = false,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
-    this.debugOverlay = false,
-    this.debugOverlayPosition = .topRight,
     bool debugRebuilds = false,
   }) : _mediaQueryData = MediaQueryData.zero,
        _sessionImageCapabilities =
            initialImageCapabilities ?? TerminalCapabilities(),
        _sessionImageCellPixelWidth = initialImageCellPixelWidth,
        _sessionImageCellPixelHeight = initialImageCellPixelHeight,
-       _imageAutoMode = imageAutoMode,
-       _debugOverlayEnabled = debugOverlay,
        _metricsHolder = RenderMetricsHolder() {
     _tree = ElementTree(
       _MediaQueryHost(
@@ -122,18 +108,12 @@ class WidgetApp
       ),
       owner: BuildOwner(debugRebuilds: debugRebuilds),
     );
-
-    _runtimeDebugOverlay = DebugOverlayModel.initial(
-      enabled: debugOverlay,
-      rendererLabel: 'UV',
-    );
-    _runtimeDebugOverlay = _positionRuntimeOverlay(_runtimeDebugOverlay);
   }
 
   Widget root;
 
-  Object? _lastError;
   Widget? _savedRootBeforeError;
+  bool _fatalRenderFailure = false;
 
   /// Optional terminal background color.
   ///
@@ -185,16 +165,8 @@ class WidgetApp
   /// anywhere via [RenderMetricsInjector.instance].
   final bool enableRenderMetricsInjection;
 
-  /// Whether the built-in debug overlay is initially enabled.
-  ///
-  /// When `true`, the root widget is wrapped in a [DebugOverlay] that shows
-  /// FPS and frame timing data. Press **F12** at runtime to toggle.
-  final bool debugOverlay;
-
-  /// Where the debug overlay is positioned on screen.
-  final DebugOverlayPosition debugOverlayPosition;
-
   late final ElementTree _tree;
+  bool _disposed = false;
   static const Key _mediaQueryKey = ValueKey<String>('_media_query_host');
   MediaQueryData _mediaQueryData;
   String? _cachedView;
@@ -206,18 +178,6 @@ class WidgetApp
   Color? _cachedBackgroundColor;
   DegradationLevel _degradationLevel = DegradationLevel.full;
   bool _dirty = true;
-
-  /// Current state of the debug overlay (mutable, toggled by F12).
-  bool _debugOverlayEnabled;
-
-  /// Runtime-composed debug overlay (split-dashboard style).
-  late DebugOverlayModel _runtimeDebugOverlay;
-
-  /// Whether overlay composition must be refreshed even if base tree is cached.
-  bool _overlayDirty = false;
-
-  /// Whether the debug overlay is currently visible.
-  bool get debugOverlayEnabled => _debugOverlayEnabled;
 
   /// Mutable holder written to by WidgetApp, read by [RenderMetricsProvider].
   final RenderMetricsHolder _metricsHolder;
@@ -239,8 +199,27 @@ class WidgetApp
   static const int _maxPendingKeySamples = 512;
   static const int _maxKeyRenderSamples = 240;
 
+  /// Releases the mounted widget tree and all resources owned by this app.
+  ///
+  /// [WidgetApp] owns its element tree, even though the [Program] runtime
+  /// deliberately has no knowledge of widget lifecycle. This method is safe
+  /// to call more than once, which lets app-specific runners and test
+  /// harnesses use the same teardown path.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _tree.unmount();
+    _cachedView = null;
+    _cachedViewObject = null;
+    _cachedBackgroundColor = null;
+    _savedRootBeforeError = null;
+    _lastMouseMotionTargets.clear();
+    _latestRenderMetrics = null;
+    _dirty = false;
+  }
+
   @override
-  bool get wantsFrameTicks => handleFrameTick || _debugOverlayEnabled;
+  bool get wantsFrameTicks => handleFrameTick;
 
   @override
   bool get wantsRenderMetrics => enableRenderMetrics;
@@ -284,6 +263,68 @@ class WidgetApp
         ),
       );
     }
+
+    // Layout-aware and lazy children can mount after update() has returned.
+    // Forward their pending initialization through the normal command loop.
+    final mountSignals = StreamController<void>();
+    void notifyMount() => mountSignals.add(null);
+    mountSignals.onListen = () {
+      _tree.owner.onMountInitDuringFrame = notifyMount;
+    };
+    mountSignals.onCancel = () {
+      if (identical(_tree.owner.onMountInitDuringFrame, notifyMount)) {
+        _tree.owner.onMountInitDuringFrame = null;
+      }
+      unawaited(mountSignals.close());
+    };
+    cmds.add(
+      Cmd.listen<void>(
+        mountSignals.stream,
+        onData: (_) => const _MountInitReadyMsg(),
+      ),
+    );
+
+    final deferredCommandSignals = StreamController<void>();
+    void notifyDeferredCommand() => deferredCommandSignals.add(null);
+    deferredCommandSignals.onListen = () {
+      _tree.owner.setDeferredCommandCallback(notifyDeferredCommand);
+    };
+    deferredCommandSignals.onCancel = () {
+      _tree.owner.setDeferredCommandCallback(null);
+      unawaited(deferredCommandSignals.close());
+    };
+    cmds.add(
+      Cmd.listen<void>(
+        deferredCommandSignals.stream,
+        onData: (_) => const _DeferredCommandReadyMsg(),
+      ),
+    );
+
+    final buildSignals = StreamController<void>();
+    var buildSignalPending = false;
+    void notifyBuild() {
+      if (buildSignalPending) return;
+      buildSignalPending = true;
+      buildSignals.add(null);
+    }
+
+    buildSignals.onListen = () {
+      _tree.owner.onBuildScheduled = notifyBuild;
+      if (_tree.hasDirty) notifyBuild();
+    };
+    buildSignals.onCancel = () {
+      _tree.owner.onBuildScheduled = null;
+      unawaited(buildSignals.close());
+    };
+    cmds.add(
+      Cmd.listen<void>(
+        buildSignals.stream,
+        onData: (_) {
+          buildSignalPending = false;
+          return const _BuildReadyMsg();
+        },
+      ),
+    );
 
     final initCmd = _tree.collectHandleInit();
     if (initCmd != null) cmds.add(initCmd);
@@ -381,29 +422,36 @@ class WidgetApp
       TuiTrace.log('widget_app.update start ${msg.runtimeType}');
     }
 
+    if (_fatalRenderFailure) {
+      if (msg is InterruptMsg ||
+          (msg is KeyMsg &&
+              msg.key.type == KeyType.runes &&
+              msg.key.runes.length == 1 &&
+              msg.key.runes.single == 0x03)) {
+        return (this, Cmd.quit());
+      }
+      return (this, null);
+    }
+
     if (msg is KeyMsg) {
       _recordKeyTimestamp();
     }
 
     try {
+      if (msg is _BuildReadyMsg) {
+        _dirty = _dirty || _tree.hasDirty || _tree.hasPaintDirty;
+        return (this, null);
+      }
+      if (msg is _MountInitReadyMsg) {
+        return (this, _tree.owner.drainMountInitCmds());
+      }
+      if (msg is _DeferredCommandReadyMsg) {
+        return (this, _tree.owner.drainDeferredCommands());
+      }
       if (msg is FrameTickMsg) {
-        if (_debugOverlayEnabled) {
-          _overlayDirty = true;
-        }
         if (!handleFrameTick) {
           return (this, null);
         }
-      }
-
-      // --- F12 toggles the built-in debug overlay ---
-      if (msg is KeyMsg && msg.key.type == KeyType.f12) {
-        _debugOverlayEnabled = !_debugOverlayEnabled;
-        _runtimeDebugOverlay = _runtimeDebugOverlay.setEnabled(
-          _debugOverlayEnabled,
-        );
-        _runtimeDebugOverlay = _positionRuntimeOverlay(_runtimeDebugOverlay);
-        _overlayDirty = true;
-        return (this, null);
       }
 
       if (msg is _RenderMetricsInjectionMsg) {
@@ -446,14 +494,6 @@ class WidgetApp
             child: _currentRoot(),
           ),
         );
-        _runtimeDebugOverlay = _runtimeDebugOverlay.copyWith(
-          terminalWidth: msg.width,
-          terminalHeight: msg.height,
-        );
-        _runtimeDebugOverlay = _positionRuntimeOverlay(_runtimeDebugOverlay);
-        if (_debugOverlayEnabled) {
-          _overlayDirty = true;
-        }
         _dirty = true;
         return (this, _coalesceCommands(cmds));
       }
@@ -486,9 +526,6 @@ class WidgetApp
       }
 
       if (msg is MouseMsg) {
-        if (_debugOverlayEnabled) {
-          _overlayDirty = true;
-        }
         if (msg.action != MouseAction.motion) {
           _lastMouseMotionTargets.removeWhere(
             (element) => !element.state.mounted,
@@ -700,21 +737,28 @@ class WidgetApp
   }
 
   void _showErrorScreen(Object error, StackTrace stackTrace) {
-    if (_lastError != null) return;
-    _savedRootBeforeError = _currentRoot();
-    _lastError = error;
+    _savedRootBeforeError ??= _currentRoot();
+    _cachedView = null;
+    _cachedViewObject = null;
     _tree.update(
-      _ErrorScreen(
-        error: error.toString(),
-        stackTrace: stackTrace.toString(),
-        onDismiss: _clearError,
+      _MediaQueryHost(
+        key: _mediaQueryKey,
+        data: _mediaQueryData,
+        metricsHolder: _metricsHolder,
+        child: _ErrorScreen(
+          error: error.toString(),
+          stackTrace: stackTrace.toString(),
+          onDismiss: _clearError,
+        ),
       ),
     );
     _dirty = true;
   }
 
   Cmd? _clearError() {
-    _lastError = null;
+    _fatalRenderFailure = false;
+    _cachedView = null;
+    _cachedViewObject = null;
     if (_savedRootBeforeError != null) {
       _tree.update(
         _MediaQueryHost(
@@ -730,8 +774,65 @@ class WidgetApp
     return null;
   }
 
+  String _renderWithErrorBoundary() {
+    try {
+      return _renderTree();
+    } catch (error, stackTrace) {
+      try {
+        // Always replace the details, including while the error screen is
+        // already visible. A second exception must not be silently dropped.
+        _showErrorScreen(error, stackTrace);
+      } catch (errorScreenUpdateError, errorScreenUpdateStack) {
+        return _fatalRenderFallback(
+          error,
+          stackTrace,
+          secondaryError: errorScreenUpdateError,
+          secondaryStackTrace: errorScreenUpdateStack,
+        );
+      }
+
+      try {
+        return _renderTree();
+      } catch (secondaryError, secondaryStackTrace) {
+        return _fatalRenderFallback(
+          error,
+          stackTrace,
+          secondaryError: secondaryError,
+          secondaryStackTrace: secondaryStackTrace,
+        );
+      }
+    }
+  }
+
+  String _renderTree() {
+    return withImageAutoConfiguration(
+      mode: imageAutoMode,
+      capabilities: _sessionImageCapabilities,
+      cellPixelWidth: _sessionImageCellPixelWidth,
+      cellPixelHeight: _sessionImageCellPixelHeight,
+      callback: _tree.render,
+    );
+  }
+
+  String _fatalRenderFallback(
+    Object error,
+    StackTrace stackTrace, {
+    Object? secondaryError,
+    StackTrace? secondaryStackTrace,
+  }) {
+    _fatalRenderFailure = true;
+    final secondary = secondaryError == null
+        ? ''
+        : '\n\nError screen also failed\n$secondaryError'
+              '\n$secondaryStackTrace';
+    return 'Fatal render failure (restart required)\n'
+        'Press Ctrl+C to exit.\n'
+        'Unhandled exception\n$error\n$stackTrace$secondary';
+  }
+
   @override
   Object view() {
+    if (_disposed) return '';
     final preRenderBackgroundColor = _resolveTerminalBackgroundColor(
       backgroundColorBuilder?.call() ?? backgroundColor,
     );
@@ -747,7 +848,6 @@ class WidgetApp
     if (!_dirty &&
         !_tree.hasDirty &&
         !backgroundChanged &&
-        !_overlayDirty &&
         _cachedViewObject != null &&
         !_tree.hasPaintDirty) {
       if (TuiTrace.captureDispatchEnabled) {
@@ -762,13 +862,7 @@ class WidgetApp
     } else {
       final Stopwatch? sw = TuiTrace.enabled ? Stopwatch() : null;
       sw?.start();
-      baseContent = withImageAutoConfiguration(
-        mode: imageAutoMode,
-        capabilities: _sessionImageCapabilities,
-        cellPixelWidth: _sessionImageCellPixelWidth,
-        cellPixelHeight: _sessionImageCellPixelHeight,
-        callback: _tree.render,
-      );
+      baseContent = _renderWithErrorBoundary();
       sw?.stop();
       if (sw != null &&
           sw.elapsedMicroseconds >= _widgetRenderTraceThresholdUs) {
@@ -779,32 +873,29 @@ class WidgetApp
       }
 
       _cachedView = baseContent;
+      // A fatal fallback is deliberately cached: there is no widget tree left
+      // capable of handling Dismiss/Copy, and retrying each frame would spin.
+      // The normal (structured) error screen remains dismissible and is
+      // cached only after it renders successfully.
       _dirty = false;
     }
 
     _recordAndPublishKeyRenderLatency();
 
-    var composedContent = baseContent;
-    if (_debugOverlayEnabled) {
-      composedContent = _runtimeDebugOverlay.compose(baseContent);
-    }
-
     final resolvedBackgroundColor = _resolveTerminalBackgroundColor(
       backgroundColorBuilder?.call() ?? backgroundColor,
     );
     _cachedBackgroundColor = resolvedBackgroundColor;
-    _overlayDirty = false;
-
     if (resolvedBackgroundColor != null) {
       final viewObj = View(
-        content: composedContent,
+        content: baseContent,
         backgroundColor: resolvedBackgroundColor,
       );
       _cachedViewObject = viewObj;
       return viewObj;
     }
-    _cachedViewObject = composedContent;
-    return composedContent;
+    _cachedViewObject = baseContent;
+    return baseContent;
   }
 
   /// Invalidates all cached state so the next [view] call fully rebuilds
@@ -821,7 +912,6 @@ class WidgetApp
     _cachedView = null;
     _cachedViewObject = null;
     _dirty = true;
-    _overlayDirty = _debugOverlayEnabled;
     _markElementTreeDirty(_tree.root);
   }
 
@@ -923,13 +1013,7 @@ class WidgetApp
     );
     if (!changed) return;
 
-    _runtimeDebugOverlay = _runtimeDebugOverlay.copyWith(
-      customMetrics: _metricsHolder.customMetrics,
-    );
-    if (_debugOverlayEnabled) {
-      _runtimeDebugOverlay = _positionRuntimeOverlay(_runtimeDebugOverlay);
-      _overlayDirty = true;
-    }
+    ProgramDiagnosticsMetrics.setMetrics(_metricsHolder.customMetrics);
   }
 
   int _percentileMicros(List<int> samplesUs, double percentile) {
@@ -950,14 +1034,7 @@ class WidgetApp
     if (!changed) return;
 
     _latestRenderMetrics = _metricsHolder.metrics;
-    _runtimeDebugOverlay = _runtimeDebugOverlay.copyWith(
-      metrics: _latestRenderMetrics,
-      customMetrics: _metricsHolder.customMetrics,
-    );
-    if (_debugOverlayEnabled) {
-      _runtimeDebugOverlay = _positionRuntimeOverlay(_runtimeDebugOverlay);
-      _overlayDirty = true;
-    }
+    ProgramDiagnosticsMetrics.setMetrics(_metricsHolder.customMetrics);
 
     // Legacy/manual overlays rendered inside the widget tree still need
     // a tree update to repaint with the new holder value.
@@ -981,32 +1058,6 @@ class WidgetApp
       return widget.child;
     }
     return widget;
-  }
-
-  DebugOverlayModel _positionRuntimeOverlay(DebugOverlayModel overlay) {
-    final width = _mediaQueryData.size.width.toInt();
-    final height = _mediaQueryData.size.height.toInt();
-    if (width <= 0 || height <= 0) return overlay;
-
-    final panelWidth = overlay.panelWidth;
-    final panelHeight = overlay.panelHeight;
-    final maxX = (width - panelWidth).clamp(0, width);
-    final maxY = (height - panelHeight).clamp(0, height);
-
-    final (x, y) = switch (debugOverlayPosition) {
-      DebugOverlayPosition.topLeft => (0, 0),
-      DebugOverlayPosition.topRight => (maxX, 0),
-      DebugOverlayPosition.bottomLeft => (0, maxY),
-      DebugOverlayPosition.bottomRight => (maxX, maxY),
-    };
-
-    return overlay.copyWith(
-      terminalWidth: width,
-      terminalHeight: height,
-      panelX: x,
-      panelY: y,
-      dragging: false,
-    );
   }
 }
 
@@ -1038,8 +1089,8 @@ class _ErrorScreen extends StatefulWidget {
   _ErrorScreen({
     required this.error,
     required this.stackTrace,
-    required CmdCallback onDismiss,
-  }) : _onDismiss = onDismiss;
+    required this._onDismiss,
+  });
 
   final String error;
   final String stackTrace;
@@ -1093,4 +1144,16 @@ final class _RenderMetricsInjectionMsg extends Msg {
   const _RenderMetricsInjectionMsg(this.injection);
 
   final RenderMetricsInjection injection;
+}
+
+final class _MountInitReadyMsg extends Msg {
+  const _MountInitReadyMsg();
+}
+
+final class _DeferredCommandReadyMsg extends Msg {
+  const _DeferredCommandReadyMsg();
+}
+
+final class _BuildReadyMsg extends Msg {
+  const _BuildReadyMsg();
 }

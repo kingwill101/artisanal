@@ -10,13 +10,14 @@ import 'terminal_native_frame.dart';
 import 'terminal_render_inspector.dart';
 import 'trace.dart';
 import 'view.dart';
-import '../uv/ansi.dart' show UvAnsi;
-import '../uv/buffer.dart' as uv_buffer;
-import '../uv/styled_string.dart' as uv_styled;
-import '../uv/terminal_graphics.dart' as uv_graphics;
-import '../uv/terminal_renderer.dart' as uv_term;
 
-export '../uv/terminal_renderer.dart' show RenderMetrics;
+import 'package:ultraviolet/rendering.dart' show UvAnsi;
+import 'package:ultraviolet/core.dart' as uv_buffer;
+import 'package:ultraviolet/core.dart' as uv_styled;
+import 'package:ultraviolet/rendering.dart' as uv_graphics;
+import 'package:ultraviolet/rendering.dart' as uv_term;
+
+export 'package:ultraviolet/rendering.dart' show RenderMetrics;
 
 /// Abstract renderer interface for TUI output.
 ///
@@ -81,6 +82,36 @@ abstract interface class NativeFrameInspectableRenderer {
 
   /// Captures the renderer's most recent changed-cell delta, if available.
   TerminalNativeCellDeltaFrame? captureNativeCellDelta();
+}
+
+final class _UvFrame implements Frame {
+  _UvFrame(uv_buffer.Screen screen, uv_buffer.Rectangle area)
+    : _screen = screen,
+      area = FrameArea(area.minX, area.minY, area.width, area.height);
+
+  final uv_buffer.Screen _screen;
+
+  @override
+  final FrameArea area;
+
+  @override
+  void write(String content, {FrameArea? target, bool wrap = true}) {
+    if (content.isEmpty) return;
+    final clipped = area.intersect(target ?? area);
+    if (clipped.isEmpty) return;
+    final styled = uv_styled.newStyledString(content)..wrap = wrap;
+    styled.draw(
+      _screen,
+      uv_buffer.rect(clipped.x, clipped.y, clipped.width, clipped.height),
+    );
+  }
+
+  @override
+  void render(FrameRenderable renderable, FrameArea target) {
+    final clipped = area.intersect(target);
+    if (clipped.isEmpty) return;
+    renderable.render(this, clipped);
+  }
 }
 
 /// Options for configuring a [TuiRenderer].
@@ -179,8 +210,8 @@ class FullScreenTuiRenderer implements TuiRenderer {
   /// Creates a fullscreen renderer targeting the given [terminal].
   FullScreenTuiRenderer({
     required this.terminal,
-    TuiRendererOptions options = const TuiRendererOptions(),
-  }) : _options = options;
+    this._options = const TuiRendererOptions(),
+  });
 
   /// The terminal to render to.
   final TuiTerminal terminal;
@@ -469,11 +500,11 @@ class InlineTuiRenderer implements TuiRenderer {
   /// Creates an inline renderer targeting the given [terminal].
   InlineTuiRenderer({
     required this.terminal,
-    TuiRendererOptions options = const TuiRendererOptions(
+    this._options = const TuiRendererOptions(
       altScreen: false,
       hideCursor: false,
     ),
-  }) : _options = options;
+  });
 
   /// The terminal to render to.
   final TuiTerminal terminal;
@@ -709,15 +740,19 @@ class BufferedTuiRenderer implements TuiRenderer {
 
   @override
   void dispose() {
+    // Buffered output is transient; retaining it would allow a later flush
+    // after reinitialization to emit a frame from the previous lifecycle.
+    _pendingView = null;
+    _dirty = false;
     inner.dispose();
   }
 }
 
 /// Ultraviolet-inspired renderer backed by a cell buffer + diffing updates.
 ///
-/// This renderer keeps `Model.view(): String` as the public API, but internally
-/// parses ANSI-styled strings into a cell buffer and diffs frames to emit
-/// minimal terminal updates.
+/// String and [View] output is parsed into a cell buffer. [FrameView] output
+/// uses the same styled-string parser for each explicitly positioned region.
+/// Both paths use the same Ultraviolet buffer diff and terminal output.
 ///
 /// In full-screen mode this writes UV output directly to the terminal. In
 /// inline mode it captures UV output first, rewrites absolute row-addressing
@@ -733,9 +768,9 @@ class UltravioletTuiRenderer
   /// terminal movement capabilities (tab stops and backspace support).
   UltravioletTuiRenderer({
     required this.terminal,
-    TuiRendererOptions options = const TuiRendererOptions(),
+    this._options = const TuiRendererOptions(),
     this.movementCapsOverride,
-  }) : _options = options;
+  });
 
   /// The terminal to render to.
   final TuiTerminal terminal;
@@ -749,7 +784,7 @@ class UltravioletTuiRenderer
 
   bool _initialized = false;
   bool _dirty = false;
-  String _pendingView = '';
+  Object _pendingView = '';
 
   final List<String> _printLines = <String>[];
   static const int _maxPrintLines = 2000;
@@ -1022,6 +1057,9 @@ class UltravioletTuiRenderer
     _inlineTerminalHeight = isBounded ? h : null;
     final renderWidth = geometry?.width ?? w;
     final renderHeight = geometry?.height ?? h;
+    // A renderer can be reinitialized after dispose(). Do not retain the
+    // previous frame's cells across that lifecycle boundary.
+    _screen?.dispose();
     _screen = uv_buffer.ScreenBuffer(renderWidth, renderHeight);
 
     final envMap = environment;
@@ -1165,6 +1203,7 @@ class UltravioletTuiRenderer
       View v => v.content,
       _ => view.toString(),
     };
+    final pendingView = view is FrameView ? view : _composeView(content);
     final (width: terminalWidth, height: terminalHeight) = terminal.size;
     final geometry = _options.isBounded ? _viewportGeometry() : null;
     final targetWidth = geometry?.width ?? terminalWidth;
@@ -1182,13 +1221,14 @@ class UltravioletTuiRenderer
       // Only skip if the view hasn't changed; otherwise we must render or the
       // terminal can get stuck with stale overlay content.
       if (_frameStopwatch.elapsed < _options.frameTime &&
-          content == _pendingView &&
+          (identical(pendingView, _pendingView) ||
+              pendingView == _pendingView) &&
           !sizeChanged) {
         return;
       }
     }
 
-    _pendingView = _composeView(content);
+    _pendingView = pendingView;
     _dirty = true;
     // Reset and start the stopwatch for next frame timing
     _frameStopwatch.reset();
@@ -1338,22 +1378,56 @@ class UltravioletTuiRenderer
     }
 
     final isBounded = _options.isBounded;
-    final graphicsFrame = uv_graphics.TerminalGraphicsFrame.scan(_pendingView);
+    final pendingView = _pendingView;
+    final textContent = switch (pendingView) {
+      String content => content,
+      FrameView _ => '',
+      View view => view.content,
+      _ => pendingView.toString(),
+    };
+    final graphicsFrame = uv_graphics.TerminalGraphicsFrame.scan(textContent);
     final forceInlineFullRedraw = isBounded && _inlineNeedsFullClear;
 
-    // Phase 1: ANSI parse → StyledString
+    // Phase 1: ANSI parse → StyledString, or prepare a direct frame.
     final Stopwatch? parseSw = tracing ? (Stopwatch()..start()) : null;
-    final ss = uv_styled.newStyledString(
-      _options.ansiCompress ? compressAnsi(_pendingView) : _pendingView,
-    )..wrap = !isBounded;
+    final ss = pendingView is FrameView
+        ? null
+        : (uv_styled.newStyledString(
+            _options.ansiCompress ? compressAnsi(textContent) : textContent,
+          )..wrap = !isBounded);
     parseSw?.stop();
 
     // Phase 2: Draw styled string into screen buffer
     final Stopwatch? drawSw = tracing ? (Stopwatch()..start()) : null;
-    if (forceInlineFullRedraw) {
+    if (forceInlineFullRedraw || pendingView is FrameView) {
       scr.clear();
     }
-    ss.draw(scr, scr.bounds());
+    if (pendingView case FrameView frameView) {
+      var frameArea = scr.bounds();
+      if (_printLines.isNotEmpty &&
+          !(_options.isInline && _options.uiAnchor == UiAnchor.bottom)) {
+        final logText = _printLines.join('\n');
+        final wrappedLogText = isBounded
+            ? logText
+            : uv_graphics.wrapAnsiPreserving(logText, frameArea.width);
+        final logs = uv_styled.newStyledString(wrappedLogText)
+          ..wrap = !isBounded;
+        logs.draw(scr, frameArea);
+        final logHeight = wrappedLogText
+            .split('\n')
+            .length
+            .clamp(0, frameArea.height);
+        frameArea = uv_buffer.rect(
+          frameArea.minX,
+          frameArea.minY + logHeight,
+          frameArea.width,
+          frameArea.height - logHeight,
+        );
+      }
+      frameView.paint(_UvFrame(scr, frameArea));
+    } else {
+      ss!.draw(scr, scr.bounds());
+    }
     drawSw?.stop();
     if (_captureNativeFrames) {
       _captureCurrentNativeFrame(scr);
@@ -1377,13 +1451,15 @@ class UltravioletTuiRenderer
     if (isBounded) {
       _flushInline();
     } else {
-      // Wrap the flush in Synchronized Update markers (DEC mode 2026) so the
-      // terminal buffers all changes and paints them atomically.  This prevents
-      // visible flashes when scroll optimization emits DL/IL before the
-      // replacement content arrives.  Terminals that don't support mode 2026
-      // silently ignore these sequences.
+      // Wrap text-only flushes in Synchronized Update markers (DEC mode 2026)
+      // so the terminal paints them atomically. Kitty and other terminal
+      // graphics commands must remain outside mode 2026: Ghostty accepts the
+      // payload while synchronized output is active but does not display the
+      // resulting placement when the update ends.
+      final synchronize = !uv_graphics.mayContainTerminalGraphics(textContent);
       _fullscreenCapture.clear();
-      final frame = StringBuffer()..write(UvAnsi.beginSynchronizedUpdate);
+      final frame = StringBuffer();
+      if (synchronize) frame.write(UvAnsi.beginSynchronizedUpdate);
       for (final sequence in graphicsFrame.deletionSequencesSince(
         _lastGraphicsFrame,
       )) {
@@ -1407,9 +1483,8 @@ class UltravioletTuiRenderer
           },
         );
       }
-      frame
-        ..write(_fullscreenCapture)
-        ..write(UvAnsi.endSynchronizedUpdate);
+      frame.write(_fullscreenCapture);
+      if (synchronize) frame.write(UvAnsi.endSynchronizedUpdate);
       terminal.write(frame.toString());
     }
     writeSw?.stop();
@@ -1626,6 +1701,21 @@ class UltravioletTuiRenderer
 
   @override
   void dispose() {
+    // Release transient frame storage. Logical print history is different:
+    // both log queues are bounded by _maxPrintLines and survive same-instance
+    // terminal release/restore so user-visible logs are not lost.
+    _pendingView = '';
+    _dirty = false;
+    _inlineCapture.clear();
+    _fullscreenCapture.clear();
+    _inlineSink = null;
+    _inlineNeedsFullClear = false;
+    // The inline log history is persistent across renderer teardown. A
+    // dispose clears the visible region, so a same-instance reinitialization
+    // (used by terminal release/restore) must replay that history on its first
+    // frame rather than treating it as already present.
+    _inlineNeedsLogReplay =
+        _options.isInline && _options.uiAnchor == UiAnchor.bottom;
     if (!_initialized) return;
 
     final isInline = _options.isInline;
@@ -1649,6 +1739,14 @@ class UltravioletTuiRenderer
     if (!isBounded && _options.altScreen) {
       terminal.exitAltScreen();
     }
+    _renderer?.dispose();
+    _renderer = null;
+    _screen?.dispose();
+    _screen = null;
+    _nativeFrameCache = null;
+    _nativeDeltaCache = null;
+    _nativeCellDeltaCache = null;
+    _previousNativeFrameForCellDelta = null;
     _initialized = false;
   }
 
@@ -1745,8 +1843,8 @@ class SimpleTuiRenderer implements TuiRenderer {
   /// Creates a simple renderer targeting the given [terminal].
   SimpleTuiRenderer({
     required this.terminal,
-    TuiRendererOptions options = const TuiRendererOptions(),
-  }) : _options = options;
+    this._options = const TuiRendererOptions(),
+  });
 
   /// The terminal to render to.
   final TuiTerminal terminal;

@@ -1,8 +1,8 @@
 import 'package:artisanal/artisanal.dart' as hosts;
-import 'package:artisanal/artisanal.dart' as plugins;
+import 'package:artisanal/bubbles.dart' as bubbles;
+import 'package:artisanal/terminal.dart' as terminal;
 import 'package:artisanal/tui.dart' as runtime;
-import 'package:artisanal/artisanal.dart' as testing;
-import 'package:artisanal/widgets.dart' as widgets;
+import 'package:artisanal/uv.dart' as uv;
 import 'package:test/test.dart';
 
 class _DemoModel implements runtime.Model {
@@ -16,19 +16,6 @@ class _DemoModel implements runtime.Model {
 
   @override
   String view() => 'demo';
-}
-
-class _DemoKeyMap extends widgets.KeyMap {
-  _DemoKeyMap() {
-    shortHelp = [help, quit];
-    fullHelp = [
-      [help],
-      [quit],
-    ];
-  }
-
-  final help = widgets.KeyBinding.withHelp(['?'], '?', 'help');
-  final quit = widgets.KeyBinding.withHelp(['ctrl+c'], 'ctrl+c', 'quit');
 }
 
 void main() {
@@ -52,6 +39,17 @@ void main() {
     expect(runtime.SuspendMsg, isA<Type>());
     expect(runtime.ZoneInBoundsMsg, isA<Type>());
     expect(runtime.TuiTrace.log, isA<Function>());
+    expect(runtime.CommandPaletteItem, isA<Type>());
+    expect(runtime.CommandPaletteController, isA<Type>());
+    expect(runtime.matchCommandPaletteItems, isA<Function>());
+    expect(runtime.renderCommandPaletteBody, isA<Function>());
+    expect(
+      runtime.FrameLayout.vertical(const runtime.FrameArea(0, 0, 10, 4), const [
+        runtime.FrameLength(1),
+        runtime.FrameFill(),
+      ]),
+      const [runtime.FrameArea(0, 0, 10, 1), runtime.FrameArea(0, 1, 10, 3)],
+    );
   });
 
   test('stable hosts entrypoint exposes backend and host helpers', () {
@@ -59,11 +57,22 @@ void main() {
     final backend = hosts.EmbeddedTerminalBackend(output: (_) {});
     final host = hosts.ProgramHost.bridge(bridge);
     const message = hosts.TerminalBridgeMessage.output('hi');
+    const animationResult = hosts.InlineAnimationResult<int>(
+      value: 1,
+      duration: Duration(milliseconds: 10),
+    );
+    // ignore: deprecated_member_use_from_same_package
+    final animation = hosts.InlineAnimation(
+      terminal: hosts.StringTerminal(),
+      renderConfig: const bubbles.RenderConfig(),
+    );
 
     expect(bridge, isA<hosts.TerminalBridge>());
     expect(backend, isA<hosts.TerminalBackend>());
     expect(host, isA<hosts.ProgramHost>());
     expect(message.type, hosts.TerminalBridgeMessageType.output);
+    expect(animationResult.success, isTrue);
+    expect(animation, isA<hosts.InlineAnimation>());
     expect(hosts.BrowserTerminalHostServer.defaultPageHtml, isA<Function>());
     expect(
       hosts.SocketTerminalHostServer.resizeControlSequence,
@@ -71,56 +80,26 @@ void main() {
     );
   });
 
-  test(
-    'stable plugins entrypoint exposes the remote plugin protocol surface',
-    () async {
-      const validator = plugins.RemotePluginProtocolValidator();
-      const message = plugins.RemotePluginBlurInput(surfaceId: 'sidebar');
+  test('stable UV entrypoint exposes effects primitives', () {
+    final filter = uv.ColorMatrixFilter.tint(const uv.UvRgb(255, 0, 0));
+    final color = filter.matrix.transformColor(const uv.UvRgb(0, 0, 255));
 
-      final errors = await validator.validateMessage(message);
-
-      expect(plugins.remotePluginProtocolVersion, isNotEmpty);
-      expect(
-        plugins.RemotePluginProtocolSchemas.schemaForType(
-          plugins.RemotePluginMessageType.hostInputBlur,
-        ),
-        isA<plugins.Schema>(),
-      );
-      expect(plugins.RemotePluginJsonChannel, isA<Type>());
-      expect(plugins.RemotePluginGuestSession, isA<Type>());
-      expect(plugins.RemotePluginSession, isA<Type>());
-      expect(plugins.RemotePluginProcess, isA<Type>());
-      expect(plugins.RemotePluginSurfaceStore, isA<Type>());
-      expect(plugins.RemotePluginJsonTransport.encodeLine, isA<Function>());
-      expect(errors, isEmpty);
-    },
-  );
-
-  test('stable widget re-export entrypoints stay available from artisanal', () {
-    final shell = widgets.ArtisanalApp(
-      title: 'Demo',
-      home: widgets.Text('hello'),
-    );
-    final textField = widgets.TextField(
-      controller: widgets.TextEditingController(text: 'hello'),
-    );
-    final tester = testing.WidgetTester();
-
-    expect(shell, isA<widgets.ArtisanalApp>());
-    expect(textField, isA<widgets.TextField>());
-    expect(tester, isA<testing.WidgetTester>());
+    expect(color, const uv.UvRgb(128, 0, 128));
+    expect(uv.TerminalRenderer, isA<Type>());
+    expect(uv.cutAnsiByCells('hello', 1, 4), 'ell');
+    expect(uv.truncateLeftAnsiByCells('hello', 2), 'llo');
+    expect(uv.parsePrimaryDevAttrs, isA<Function>());
+    expect(uv.parseTermcap, isA<Function>());
+    expect(uv.Win32ControlKeyState, isA<Type>());
+    expect(uv.parseWin32InputKeyEvent, isA<Function>());
+    expect(uv.BufferFilter, isA<Type>());
+    expect(uv.BufferRenderSink, isA<Type>());
+    expect(uv.ScanlineFilter, isA<Type>());
   });
 
-  test('stable widgets entrypoint exposes the high-level widget surface', () {
-    final keyMap = _DemoKeyMap();
-    final shell = widgets.ArtisanalApp(
-      title: 'Demo',
-      home: widgets.HelpView(keyMap: keyMap),
-    );
-
-    expect(shell, isA<widgets.ArtisanalApp>());
-    expect(keyMap, isA<widgets.KeyMap>());
-    expect(keyMap.shortHelp, hasLength(2));
-    expect(widgets.ZoneInBoundsMsg, isA<Type>());
+  test('stable terminal entrypoint exposes image protocol encoders', () {
+    expect(terminal.KittyImage, isA<Type>());
+    expect(terminal.ITerm2Image, isA<Type>());
+    expect(terminal.SixelImage, isA<Type>());
   });
 }

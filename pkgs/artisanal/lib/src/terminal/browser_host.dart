@@ -1,22 +1,23 @@
 import 'dart:async';
 import 'dart:io' as io;
 
-import '../run/transport.dart' show WidgetAppHostServer;
 import '../style/accessibility.dart' show isDarkColorRgb;
 import '../tui/model.dart';
 import '../tui/program.dart';
 import '../tui/program_host_io.dart' show webSocketHost;
+import 'host_server.dart' show TerminalHostServer;
 
 /// Session handler invoked for each accepted browser websocket connection.
-typedef BrowserTerminalSessionHandler =
-    Future<void> Function(io.WebSocket socket);
+typedef BrowserTerminalSessionHandler = Future<void> Function(
+  io.WebSocket socket,
+);
 
 /// Reusable browser host server for remote TUI sessions.
 ///
 /// This helper serves a default xterm.js client page and upgrades websocket
 /// connections for terminal sessions. Use [bind] for custom session handling
 /// or [serveProgram] to host a [Model] directly.
-final class BrowserTerminalHostServer implements WidgetAppHostServer {
+final class BrowserTerminalHostServer implements TerminalHostServer {
   BrowserTerminalHostServer._({
     required this.server,
     required this.pagePath,

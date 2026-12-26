@@ -18,7 +18,7 @@
 ///
 /// ```dart
 /// import 'package:artisanal_widgets/widgets.dart' as w;
-/// import 'package:artisanal/tui.dart' as tui;
+/// import 'package:artisanal/runtime.dart' as tui;
 /// import 'package:artisanal_widgets/testing.dart';
 ///
 /// void main() {
@@ -38,7 +38,7 @@ import 'dart:async';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/terminal.dart' show Terminal, RawModeGuard;
 import 'package:artisanal/style.dart' show ColorProfile, Layout;
-import 'package:artisanal/tui.dart'
+import 'package:artisanal/runtime.dart'
     show
         Msg,
         KeyMsg,
@@ -49,16 +49,25 @@ import 'package:artisanal/tui.dart'
         WindowSizeMsg,
         RepaintMsg,
         Program,
+        ProgramInterceptor,
+        ProgramDiagnosticsOptions,
+        ProgramDiagnosticsPosition,
         ProgramOptions,
+        DegradationLevel,
+        TerminalNativeFrame,
+        TerminalNativeDeltaFrame,
+        TerminalNativeCellDeltaFrame,
+        TerminalNativeSpanDelta,
         ZoneInfo;
 import 'package:artisanal_widgets/src/widgets/components/debug_overlay.dart';
+
 import '../app/widget_app.dart';
 import '../animation/animation_tick.dart';
 import '../components/components_widgets.dart' show DebugOverlayPosition;
 import '../core/widget.dart';
 import '../core/key.dart' show Key;
 import '../core/element.dart' show HitTestElementEntry, Element;
-import '../layout/layout.dart' show ImageAutoMode;
+import '../layout/_layout_core.dart' show ImageAutoMode;
 import '../rendering/render_object.dart' show RenderObject;
 import 'manual_clock.dart';
 
@@ -116,6 +125,24 @@ class _TestTerminal implements Terminal {
 
   /// All content written via [write]/[writeln].
   String get allOutput => _writes.join();
+
+  /// Number of terminal writes captured so far.
+  int get writeCount => _writes.length;
+
+  /// Joins only writes at or after [offset], without copying earlier history.
+  String outputSinceWrite(int offset) {
+    final output = StringBuffer();
+    for (var i = offset.clamp(0, _writes.length); i < _writes.length; i++) {
+      output.write(_writes[i]);
+    }
+    return output.toString();
+  }
+
+  /// Drops captured terminal output.
+  void clearOutput() {
+    _writes.clear();
+    _lastWrittenView = null;
+  }
 
   // -- State tracking -------------------------------------------------------
   bool _raw = false;
@@ -351,6 +378,34 @@ final class WidgetTestFrame {
   List<String> get lines => view.split('\n').map(Layout.stripAnsi).toList();
 }
 
+/// Retains only the most recent native renderer frame for capture adapters.
+///
+/// Unlike [ProgramRenderRecorder], this deliberately does not retain render
+/// snapshots or deltas. Native frames are opt-in and can be large, so a
+/// tester needs one bounded result rather than a render history.
+final class _LatestNativeFrameInterceptor extends ProgramInterceptor {
+  TerminalNativeFrame? latestFrame;
+
+  @override
+  bool get wantsNativeFrames => true;
+
+  @override
+  void onRendered({
+    required int renderGeneration,
+    required Object view,
+    required DegradationLevel degradationLevel,
+    required Duration renderDuration,
+    int? width,
+    int? height,
+    TerminalNativeFrame? nativeFrame,
+    TerminalNativeDeltaFrame? nativeDelta,
+    TerminalNativeCellDeltaFrame? nativeCellDelta,
+    List<TerminalNativeSpanDelta>? nativeSpanDelta,
+  }) {
+    latestFrame = nativeFrame;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // WidgetTester
 // ---------------------------------------------------------------------------
@@ -370,6 +425,9 @@ class WidgetTester {
   WidgetTester({
     this.screenWidth = 80,
     this.screenHeight = 24,
+    this.enableRenderer = false,
+    this.enableNativeFrameCapture = false,
+    this.altScreen = false,
     bool enableZones = false,
   }) {
     // Legacy no-op retained for source compatibility.
@@ -382,15 +440,44 @@ class WidgetTester {
   /// Screen height used for [WindowSizeMsg] and MediaQueryData.
   int screenHeight;
 
+  /// Whether [Program] uses the production UV renderer.
+  ///
+  /// This is opt-in because the default tester intentionally disables terminal
+  /// rendering for fast, deterministic widget assertions. When enabled,
+  /// [rendererOutput] exposes raw ANSI writes. Enable [enableNativeFrameCapture]
+  /// as well to read final rendered cell metadata through [latestNativeFrame].
+  final bool enableRenderer;
+
+  /// Whether the production renderer records its final native cell frame.
+  ///
+  /// This is opt-in because copying every cell is more expensive than the
+  /// normal view-only test path. It has no effect unless [enableRenderer] is
+  /// also enabled.
+  final bool enableNativeFrameCapture;
+
+  /// Whether the production renderer targets the terminal's alternate screen.
+  ///
+  /// This is useful for captures of full-screen applications: inline mode
+  /// intentionally clips output to the rows available below the cursor.
+  /// Defaults to `false` to preserve the lightweight inline tester behavior.
+  final bool altScreen;
+
   _TestTerminal? _terminal;
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
   String _lastView = '';
+  String _lastRendererOutput = '';
+  int _rendererWriteOffset = 0;
   int _pumpCount = 0;
   bool _recordFrames = false;
   int _frameSequence = 0;
   final List<WidgetTestFrame> _recordedFrames = <WidgetTestFrame>[];
+  _LatestNativeFrameInterceptor? _nativeFrameInterceptor;
+
+  /// The latest final UV frame, when native capture was enabled.
+  TerminalNativeFrame? get latestNativeFrame =>
+      _nativeFrameInterceptor?.latestFrame;
 
   /// The underlying [WidgetApp], or `null` if [pumpWidget] hasn't been called.
   WidgetApp? get app => _app;
@@ -406,6 +493,26 @@ class WidgetTester {
   String get terminalOutput {
     _ensureRunning();
     return _terminal!.allOutput;
+  }
+
+  /// All raw ANSI output emitted by the production renderer.
+  ///
+  /// This may include renderer setup and cursor-management sequences in
+  /// addition to frame content.
+  String get rendererOutput {
+    _ensureRunning();
+    return enableRenderer ? _terminal!.allOutput : '';
+  }
+
+  /// Raw renderer output emitted since the most recent view synchronization.
+  String get lastRendererOutput => enableRenderer ? _lastRendererOutput : '';
+
+  /// Clears the accumulated raw renderer output.
+  void clearRendererOutput() {
+    _ensureRunning();
+    _terminal!.clearOutput();
+    _lastRendererOutput = '';
+    _rendererWriteOffset = 0;
   }
 
   /// Number of times [pump] has been called (including the implicit pump
@@ -463,52 +570,85 @@ class WidgetTester {
     int? height,
   }) async {
     final start = DateTime.now();
+    // A tester has one active Program at a time. Dispose the previous one
+    // before replacing its terminal and model so that its event loop cannot
+    // continue writing into resources owned by the new mount.
+    if (_program != null || _app != null) {
+      await dispose();
+    }
     if (width != null) screenWidth = width;
     if (height != null) screenHeight = height;
+    // Renderer output offsets belong to a terminal instance. A remount gets
+    // a fresh terminal, so carrying either value over would hide the new
+    // mount's output (or expose stale output as its latest frame).
+    _lastRendererOutput = '';
+    _rendererWriteOffset = 0;
     print('tester.pumpWidget.start');
 
     _app = WidgetApp(
       widget,
       scanZones: scanZones,
       useHitTesting: useHitTesting,
-      debugOverlay: debugOverlay,
       imageAutoMode: imageAutoMode,
-      debugOverlayPosition:
-          debugOverlayPosition ?? DebugOverlayPosition.topRight,
     );
 
-    _terminal = _TestTerminal(
-      terminalWidth: screenWidth,
-      terminalHeight: screenHeight,
-    );
+    try {
+      _terminal = _TestTerminal(
+        terminalWidth: screenWidth,
+        terminalHeight: screenHeight,
+      );
 
-    _program = Program<WidgetApp>(
-      _app!,
-      options: const ProgramOptions(
-        altScreen: false,
-        hideCursor: false,
-        mouse: true,
-        disableRenderer: true,
-        signalHandlers: false,
-        catchPanics: false,
-      ),
-      terminal: _terminal!,
-    );
+      _program = Program<WidgetApp>(
+        _app!,
+        options: ProgramOptions(
+          altScreen: altScreen,
+          hideCursor: false,
+          mouse: true,
+          disableRenderer: !enableRenderer,
+          useUltravioletRenderer: enableRenderer,
+          startupProbes: false,
+          signalHandlers: false,
+          catchPanics: false,
+          interceptor: enableNativeFrameCapture
+              ? (_nativeFrameInterceptor = _LatestNativeFrameInterceptor())
+              : null,
+          diagnostics: ProgramDiagnosticsOptions(
+            initiallyVisible: debugOverlay,
+            position: switch (debugOverlayPosition ??
+                DebugOverlayPosition.topRight) {
+              DebugOverlayPosition.topLeft =>
+                ProgramDiagnosticsPosition.topLeft,
+              DebugOverlayPosition.topRight =>
+                ProgramDiagnosticsPosition.topRight,
+              DebugOverlayPosition.bottomLeft =>
+                ProgramDiagnosticsPosition.bottomLeft,
+              DebugOverlayPosition.bottomRight =>
+                ProgramDiagnosticsPosition.bottomRight,
+            },
+          ),
+        ),
+        terminal: _terminal!,
+      );
 
-    // Start the program.  run() is a long-lived future that resolves when
-    // the program quits; we keep it around for cleanup.
-    _runFuture = _program!.run();
-    print('program.run started after ${DateTime.now().difference(start)}');
+      // Start the program.  run() is a long-lived future that resolves when
+      // the program quits; we keep it around for cleanup.
+      _runFuture = _program!.run();
+      print('program.run started after ${DateTime.now().difference(start)}');
 
-    // Give the async initialisation (_setup + _initialize) a chance to
-    // complete.  With the mock terminal this resolves almost immediately.
-    await _yieldToEventLoop();
-    print('yield complete after ${DateTime.now().difference(start)}');
+      // Give the async initialisation (_setup + _initialize) a chance to
+      // complete.  With the mock terminal this resolves almost immediately.
+      await _yieldToEventLoop();
+      print('yield complete after ${DateTime.now().difference(start)}');
 
-    // Capture the initial view.
-    _syncView(trigger: 'pumpWidget');
-    print('syncView complete after ${DateTime.now().difference(start)}');
-    _pumpCount++;
+      // Capture the initial view.
+      _syncView(trigger: 'pumpWidget');
+      print('syncView complete after ${DateTime.now().difference(start)}');
+      _pumpCount++;
+    } catch (_) {
+      // A failed startup must not strand the partially mounted tree.
+      await dispose();
+      rethrow;
+    }
   }
 
   /// Triggers a render cycle — rebuilds dirty elements and captures the
@@ -555,9 +695,13 @@ class WidgetTester {
         // Swallow errors during cleanup (e.g. ProgramCancelledError).
       }
     }
+    // Program has no ownership coupling to arbitrary Models. WidgetTester
+    // owns this WidgetApp, so it must explicitly tear down the element tree.
+    _app?.dispose();
     _program = null;
     _app = null;
     _terminal = null;
+    _nativeFrameInterceptor = null;
     _runFuture = null;
   }
 
@@ -913,6 +1057,11 @@ class WidgetTester {
     final model = _program?.currentModel;
     if (model != null) {
       _lastView = model.view().toString();
+      final terminal = _terminal;
+      if (enableRenderer && terminal != null) {
+        _lastRendererOutput = terminal.outputSinceWrite(_rendererWriteOffset);
+        _rendererWriteOffset = terminal.writeCount;
+      }
       if (_recordFrames) {
         _recordFrame(trigger: trigger);
       }

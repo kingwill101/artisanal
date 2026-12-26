@@ -1,9 +1,8 @@
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart';
 
-import 'package:artisanal/tui.dart';
+import '_component_foundation.dart';
+
 import 'package:artisanal/style.dart' show Color, Layout;
-
-// ignore_for_file: unused_shown_name
 
 @Deprecated(
   'Use DialogRoute via Navigator.of(context).showDialog() instead. '
@@ -160,7 +159,7 @@ class _FrozenBackdrop extends SingleChildRenderObjectWidget {
 }
 
 class _RenderFrozenBackdrop extends RenderBox {
-  _RenderFrozenBackdrop({required bool frozen}) : _frozen = frozen;
+  _RenderFrozenBackdrop({required this._frozen});
 
   bool _frozen;
   String? _snapshotPaint;

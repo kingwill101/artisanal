@@ -95,21 +95,26 @@ final class TuiTrace {
   static DateTime Function()? _testNowProvider;
   static bool _testOverride = false;
   static String? _path;
-  static io.File? _file;
+  static io.RandomAccessFile? _output;
   static bool _headerWritten = false;
   static bool? _captureEnabled;
   static Set<TraceTag>? _enabledTags;
   static bool _resolved = false;
+  static bool _closed = false;
+  static bool _clearOnOpen = false;
+  static final Stopwatch _traceClock = Stopwatch();
   static final Map<String, TraceTag> _traceTagByName = <String, TraceTag>{
     for (final tag in TraceTag.values) tag.name: tag,
   };
 
   static bool get enabled {
+    if (_closed) return false;
     if (!_resolved) _resolve();
     return _path != null;
   }
 
   static bool get captureEnabled {
+    if (_closed) return false;
     if (!_resolved) _resolve();
     return _captureEnabled ?? false;
   }
@@ -132,7 +137,9 @@ final class TuiTrace {
     _testCaptureEnabled = captureEnabled ? true : null;
     _testTagsRaw = tagsRaw;
     _testNowProvider = nowProvider;
-    _resolved = false;
+    _closed = false;
+    _resetResolvedState();
+    _clearOnOpen = clear;
   }
 
   static void clearTestOverrides() {
@@ -143,7 +150,9 @@ final class TuiTrace {
     _testCaptureEnabled = null;
     _testTagsRaw = null;
     _testNowProvider = null;
-    _resolved = false;
+    _closed = false;
+    _resetResolvedState();
+    _clearOnOpen = false;
   }
 
   static bool isTagEnabled(TraceTag tag) {
@@ -181,12 +190,23 @@ final class TuiTrace {
     if (!enabled || !isTagEnabled(tag)) return;
     final payload = <String, Object?>{
       'v': _eventSchemaVersion,
-      'ts': DateTime.now().microsecondsSinceEpoch,
+      'ts': (_testNowProvider != null ? _testNowProvider!() : DateTime.now())
+          .microsecondsSinceEpoch,
       'tag': tag.name,
       'type': type,
       if (fields.isNotEmpty) 'fields': fields,
     };
-    _writeRaw('$_eventMarker${jsonEncode(payload)}');
+    try {
+      _writeRaw(
+        '[${tag.name}] $_eventMarker${jsonEncode(payload)}',
+        structuredEvent: true,
+      );
+    } on JsonUnsupportedObjectError catch (error) {
+      _writeRaw(
+        '[general] trace event dropped: type=$type '
+        'reason=${error.runtimeType}',
+      );
+    }
   }
 
   static void logTrace(String line) {
@@ -200,6 +220,13 @@ final class TuiTrace {
     final markerIndex = trimmed.indexOf(_eventMarker);
     if (markerIndex == -1) return null;
     final prefix = trimmed.substring(0, markerIndex).trimRight();
+    // Accept an unprefixed event or the tracer's elapsed-time prefix. Do not
+    // scan arbitrary log messages for an embedded marker: message content is
+    // untrusted and must not be able to forge replayable trace events.
+    if (prefix.isNotEmpty &&
+        !RegExp(r'^\[\+\d+us\](?: \[[a-zA-Z]+\])?$').hasMatch(prefix)) {
+      return null;
+    }
     final json = trimmed.substring(markerIndex + _eventMarker.length);
     try {
       final decoded = jsonDecode(json);
@@ -240,8 +267,41 @@ final class TuiTrace {
   static TraceEventRecord? tryParseEventLine(String line) =>
       parseEventLine(line);
 
+  /// Opens tracing for a new program run after an earlier session was closed.
+  ///
+  /// Calling this while a trace is active has no effect.
+  static void startSession() {
+    if (!_closed) return;
+    _closed = false;
+  }
+
   static void close() {
-    _file = null;
+    _resetResolvedState();
+    _closed = true;
+  }
+
+  static void _resetResolvedState() {
+    final output = _output;
+    if (output != null) {
+      try {
+        output.flushSync();
+      } on io.FileSystemException {
+        // Tracing cleanup must not interfere with application shutdown.
+      }
+      try {
+        output.closeSync();
+      } on io.FileSystemException {
+        // The handle may already have been closed after an earlier failure.
+      }
+    }
+    _path = null;
+    _output = null;
+    _headerWritten = false;
+    _captureEnabled = null;
+    _enabledTags = null;
+    _traceClock
+      ..stop()
+      ..reset();
     _resolved = false;
   }
 
@@ -289,27 +349,59 @@ final class TuiTrace {
       final tag = _traceTagByName[trimmed];
       if (tag != null) tags.add(tag);
     }
-    _enabledTags = tags.isNotEmpty ? tags : null;
+    // A configured allow-list containing no recognized tags means "none",
+    // not "all". This makes typos fail closed instead of unexpectedly enabling
+    // every high-volume trace category.
+    _enabledTags = tags;
     return _enabledTags;
   }
 
-  static io.File _openFile() {
+  static io.RandomAccessFile _openFile() {
     final file = io.File(_path!);
     if (!file.parent.existsSync()) file.parent.createSync(recursive: true);
-    _file = file;
-    return file;
-  }
-
-  static void _writeRaw(String message) {
-    final file = _file ?? _openFile();
-    if (!_headerWritten) {
-      _writeHeaderSync(file);
-      _headerWritten = true;
+    if (_clearOnOpen && file.existsSync()) {
+      file.deleteSync();
     }
-    file.writeAsStringSync('$message\n', mode: io.FileMode.append);
+    _clearOnOpen = false;
+    _traceClock
+      ..reset()
+      ..start();
+    return _output = file.openSync(mode: io.FileMode.append);
   }
 
-  static void _writeHeaderSync(io.File file) {
+  static void _writeRaw(String message, {bool structuredEvent = false}) {
+    try {
+      final output = _output ?? _openFile();
+      if (!_headerWritten) {
+        _writeHeaderSync(output);
+        _headerWritten = true;
+      }
+      final singleLineMessage = message
+          .replaceAll('\r', r'\r')
+          .replaceAll('\n', r'\n')
+          .replaceAll(
+            _eventMarker,
+            structuredEvent ? _eventMarker : '@event\\x20',
+          );
+      output.writeStringSync(
+        '[+${_traceClock.elapsedMicroseconds}us] $singleLineMessage\n',
+      );
+    } on io.FileSystemException {
+      // Tracing is diagnostic and must never terminate the application. Disable
+      // it for the rest of this configuration after an output failure so hot
+      // paths do not repeatedly attempt the same failing filesystem operation.
+      _path = null;
+      try {
+        _output?.closeSync();
+      } on io.FileSystemException {
+        // Ignore cleanup failures after disabling tracing.
+      }
+      _output = null;
+      _traceClock.stop();
+    }
+  }
+
+  static void _writeHeaderSync(io.RandomAccessFile output) {
     final now = _testNowProvider != null ? _testNowProvider!() : DateTime.now();
     final buffer = StringBuffer();
     final header = <String>[
@@ -317,13 +409,23 @@ final class TuiTrace {
       '# pid: ${io.pid}',
       '# cwd: ${io.Directory.current.path}',
       '# executable: ${io.Platform.executable}',
+      '# script: ${io.Platform.script}',
       '# os: ${io.Platform.operatingSystem} ${io.Platform.operatingSystemVersion}',
       '# dart: ${io.Platform.version}',
+      '# capture: ${captureEnabled ? 'enabled' : 'disabled'}',
+      '# tags: ${_describeEnabledTags()}',
     ];
     for (final line in header) {
       buffer.writeln(line);
     }
-    file.writeAsStringSync(buffer.toString(), mode: io.FileMode.append);
+    output.writeStringSync(buffer.toString());
+  }
+
+  static String _describeEnabledTags() {
+    final tags = _resolveEnabledTags();
+    if (tags == null) return 'all';
+    if (tags.isEmpty) return 'none';
+    return tags.map((tag) => tag.name).join(',');
   }
 
   static String _generateDateBasedPath() {

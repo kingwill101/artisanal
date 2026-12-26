@@ -5,6 +5,7 @@
 library;
 
 import 'package:image/image.dart' as img;
+
 import 'cell.dart';
 import 'drawable.dart';
 import 'geometry.dart';
@@ -84,6 +85,7 @@ final class KittyImageDrawable implements Drawable {
       columns: cols,
       rows: rws,
       quiet: quiet,
+      suppressCursorMovement: true,
     );
     final sequence = clearBeforeDraw
         ? '${deleteSequence()}$imageSequence'

@@ -1,7 +1,9 @@
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/widgets.dart';
 
-import 'package:artisanal/tui.dart';
+import '_component_foundation.dart';
+import 'modal.dart';
+
+import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color;
 
 /// Manages a stack of modal dialogs.
@@ -22,7 +24,6 @@ import 'package:artisanal/style.dart' show Color;
 /// // Close the top dialog
 /// DialogStack.of(context).pop();
 
-// ignore_for_file: unused_shown_name
 /// ```
 @Deprecated(
   'Use DialogRoute via Navigator.of(context).showDialog() instead. '

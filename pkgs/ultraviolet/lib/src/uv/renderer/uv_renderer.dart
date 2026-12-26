@@ -63,9 +63,11 @@ final class RenderMetrics {
   /// Duration after the last real frame beyond which FPS is reported as 0.
   static const _idleTimeout = Duration(seconds: 2);
 
-  /// Whether there has been any real (non-metrics-only) rendering activity
-  /// within the idle timeout window.
-  bool get _isIdle {
+  /// Whether real (non-metrics-only) rendering is idle.
+  ///
+  /// Returns true before the first frame and after two seconds without a
+  /// real frame. Diagnostic refreshes do not end this idle state.
+  bool get isIdle {
     final lastFrame = _lastFrameElapsedMicros;
     if (lastFrame == null) return true;
     return _clock.elapsedMicroseconds - lastFrame > _idleTimeout.inMicroseconds;
@@ -123,7 +125,7 @@ final class RenderMetrics {
   /// Returns 0.0 when the application is idle (no real frames within the
   /// timeout window).
   double get currentFps {
-    if (_isIdle) return 0.0;
+    if (isIdle) return 0.0;
     final ft = lastFrameTime;
     if (ft.inMicroseconds == 0) return 0.0;
     return 1000000.0 / ft.inMicroseconds;
@@ -133,7 +135,7 @@ final class RenderMetrics {
   /// Returns 0.0 when the application is idle (no real frames within the
   /// timeout window).
   double get averageFps {
-    if (_isIdle) return 0.0;
+    if (isIdle) return 0.0;
     final avg = averageFrameTime;
     if (avg.inMicroseconds == 0) return 0.0;
     return 1000000.0 / avg.inMicroseconds;
@@ -381,6 +383,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
   Buffer? _lastRenderedInput;
   List<bool> _sixelRows = const <bool>[];
   bool _curbufContainsSixel = false;
+  bool _disposed = false;
   final Cell _emptyCell = Cell.emptyCell();
   _StyleTransitionCache? _styleTransitionCache;
   String _lastFlushedOutput = '';
@@ -875,6 +878,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
   /// is separate from [resize], which intentionally preserves the previous
   /// surface for normal renderer parity.
   void resetForResize(int width, int height) {
+    _curbuf?.dispose();
     _curbuf = Buffer.create(width, height);
     _lastRenderedInput = null;
     _sixelRows = List<bool>.filled(height, false);
@@ -888,6 +892,32 @@ final class UvTerminalRenderer extends TerminalRenderer {
     _newhash = const [];
     _hashtab = const [];
     _oldnum = const [];
+  }
+
+  /// Releases the renderer-owned previous-frame buffer and transient state.
+  ///
+  /// The buffer passed to [render] is borrowed and is never disposed.
+  /// Repeated calls are safe.
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _curbuf?.dispose();
+    _curbuf = null;
+    _lastRenderedInput = null;
+    _tabs = null;
+    _oldhash = const [];
+    _newhash = const [];
+    _hashtab = const [];
+    _oldnum = const [];
+    _arena.clear();
+    _sixelRows = const <bool>[];
+    _alwaysUpdateCells.clear();
+    _deferredRetainedGraphics.clear();
+    _deferredDisplayPayloads.clear();
+    _styleTransitionCache = null;
+    _buf.clear();
+    _lastFlushedOutput = '';
   }
 
   /// Returns the current cursor position as `(x, y)`.
@@ -1005,6 +1035,9 @@ final class UvTerminalRenderer extends TerminalRenderer {
   /// [metrics].
   @override
   void render(Buffer newbuf) {
+    if (_disposed) {
+      throw StateError('Cannot render with a disposed renderer');
+    }
     metrics.beginFrame();
     _arena.reset();
     _deferredRetainedGraphics.clear();
@@ -1221,17 +1254,17 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
     // Fast path: compare pre-computed style IDs instead of full style objects.
     if (_profile == cp.Profile.trueColor) {
-      if (cell.styleId != _cur.styleId) {
+      if (cell.styleId != _cur.styleId || cell.style != _cur.style) {
         final newStyle = cell.style;
         final oldStyle = _cur.style;
         if (!_writeSimpleRgbTransitionDirect(oldStyle, newStyle)) {
           final oldStyleId = _cur.styleId;
           final newStyleId = cell.styleId;
           final cache = _styleTransitionCache ??= _StyleTransitionCache();
-          var seq = cache.get(oldStyleId, newStyleId);
+          var seq = cache.get(oldStyleId, newStyleId, oldStyle, newStyle);
           if (seq == null) {
             seq = style_ops.styleTransitionSgr(oldStyle, newStyle);
-            cache.put(oldStyleId, newStyleId, seq);
+            cache.put(oldStyleId, newStyleId, oldStyle, newStyle, seq);
           }
           _buf.write(seq);
         }
@@ -1635,6 +1668,14 @@ final class UvTerminalRenderer extends TerminalRenderer {
     if (newbuf.width() < 32 || nonEmpty < 8) return null;
     if (touchedLines < 4) return null;
     final maxY = nonEmpty < newbuf.height() ? nonEmpty : newbuf.height();
+    final totalCells = newbuf.width() * maxY;
+    if (totalCells <= 0) return null;
+    // Building the summed-area table costs one visit per cell. Avoid that
+    // scan when the packed dirty rows already prove the frame is too dense
+    // for tile traversal to help.
+    if (_hasAtLeastDirtyCells(newbuf, maxY, (totalCells + 3) ~/ 4)) {
+      return null;
+    }
     final density = DirtyDensityMap.fromBuffer(
       newbuf,
       scratch: _arena.acquireInt32List(
@@ -1642,11 +1683,35 @@ final class UvTerminalRenderer extends TerminalRenderer {
       ),
     );
     final dirtyCells = density.count(rect(0, 0, newbuf.width(), maxY));
-    final totalCells = newbuf.width() * maxY;
-    if (dirtyCells <= 0 || totalCells <= 0) return null;
+    if (dirtyCells <= 0) return null;
     // Tile traversal only helps when the dirty surface is sparse.
     if (dirtyCells * 4 >= totalCells) return null;
     return density;
+  }
+
+  bool _hasAtLeastDirtyCells(Buffer buffer, int maxY, int threshold) {
+    var count = 0;
+    final rowCount = maxY < buffer.dirtyBits.length
+        ? maxY
+        : buffer.dirtyBits.length;
+    for (var y = 0; y < rowCount; y++) {
+      if (y < buffer.dirtyRows.length && !buffer.dirtyRows[y]) continue;
+      for (final word in buffer.dirtyBits[y]) {
+        count += _countBits32(word);
+        if (count >= threshold) return true;
+      }
+    }
+    return false;
+  }
+
+  int _countBits32(int bits) {
+    var value = bits & 0xffffffff;
+    value -= (value >> 1) & 0x55555555;
+    value = (value & 0x33333333) + ((value >> 2) & 0x33333333);
+    value = (value + (value >> 4)) & 0x0f0f0f0f;
+    value += value >> 8;
+    value += value >> 16;
+    return value & 0x3f;
   }
 
   void _transformDirtyTiles(
@@ -2442,6 +2507,19 @@ final class _FrameArena {
     _int32Index = 0;
   }
 
+  /// Releases all frame backing stores.
+  ///
+  /// Unlike [reset], this drops the lists themselves so a long-lived
+  /// renderer does not retain the largest frame it has ever rendered.
+  /// Clearing an already-cleared arena is safe.
+  void clear() {
+    _boolLists.clear();
+    _stringBuffers.clear();
+    _hashTables.clear();
+    _int32Lists.clear();
+    reset();
+  }
+
   List<bool> acquireBoolList(int length) {
     if (_boolIndex >= _boolLists.length) {
       _boolLists.add(List<bool>.filled(length, false));
@@ -2845,11 +2923,14 @@ String debugDirectRelativeMoveSeq(
       final shouldScroll =
           (s._flags & _Flag.fullscreen) == 0 && ty > s._scrollHeight;
       if (shouldScroll || n < yseq.length) {
-        yseq = List.filled(n, '\n').join();
+        // A lone LF keeps the column only when the tty's output processing is
+        // off (raw mode). Cooked consoles, Windows among them, expand LF to
+        // CR+LF and reset the column. Emitting CR+LF explicitly and planning
+        // the rest of the move from column 0 lands identically under either
+        // reading.
+        yseq = List.filled(n, '\r\n').join();
         scrollHeight = ty;
-        if ((s._flags & _Flag.mapNewline) != 0) {
-          fx = 0;
-        }
+        fx = 0;
       }
     } else {
       final n = fy - ty;
@@ -3030,20 +3111,40 @@ String debugDirectRelativeMoveSeq(
 
 final class _StyleTransitionCache {
   static const _maxEntries = 16384;
-  final Map<int, Map<int, String>> _rows = <int, Map<int, String>>{};
+  final Map<int, Map<int, _StyleTransitionEntry>> _rows =
+      <int, Map<int, _StyleTransitionEntry>>{};
   int _entries = 0;
 
-  String? get(int from, int to) {
-    return _rows[from]?[to];
+  String? get(int from, int to, UvStyle fromStyle, UvStyle toStyle) {
+    final entry = _rows[from]?[to];
+    if (entry == null ||
+        entry.fromStyle != fromStyle ||
+        entry.toStyle != toStyle) {
+      return null;
+    }
+    return entry.sequence;
   }
 
-  void put(int from, int to, String sequence) {
+  void put(
+    int from,
+    int to,
+    UvStyle fromStyle,
+    UvStyle toStyle,
+    String sequence,
+  ) {
     if (_entries >= _maxEntries) return;
-    final row = _rows.putIfAbsent(from, () => <int, String>{});
-    if (row.containsKey(to)) return;
-    row[to] = sequence;
-    _entries++;
+    final row = _rows.putIfAbsent(from, () => <int, _StyleTransitionEntry>{});
+    if (!row.containsKey(to)) _entries++;
+    row[to] = _StyleTransitionEntry(fromStyle, toStyle, sequence);
   }
+}
+
+final class _StyleTransitionEntry {
+  const _StyleTransitionEntry(this.fromStyle, this.toStyle, this.sequence);
+
+  final UvStyle fromStyle;
+  final UvStyle toStyle;
+  final String sequence;
 }
 
 final class _DeferredRetainedGraphic {

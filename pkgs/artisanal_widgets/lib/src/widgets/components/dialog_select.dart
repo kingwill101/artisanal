@@ -1,15 +1,19 @@
 import 'dart:async';
 
-import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/widgets.dart';
+import '_component_foundation.dart';
+import '../navigation/animation_style.dart';
+import '../navigation/navigator.dart';
+import 'frame.dart' as widget_frame;
+import 'fuzzy_search.dart';
 
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/terminal.dart' as terminal_keys;
+
+import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color;
 
 /// A single item in a [DialogSelect] list.
 ///
 
-// ignore_for_file: unused_shown_name
 /// Generic over [T] so callers can attach a typed value to each item.
 class DialogSelectItem<T> {
   const DialogSelectItem({
@@ -21,6 +25,7 @@ class DialogSelectItem<T> {
     this.isCurrent = false,
     this.isDisabled = false,
     this.background,
+    this.searchTerms = const [],
   });
 
   /// Primary display text for the item.
@@ -48,6 +53,26 @@ class DialogSelectItem<T> {
 
   /// Optional per-item background color override.
   final Color? background;
+
+  /// Extra words included in exact and fuzzy search without changing the label.
+  final List<String> searchTerms;
+
+  /// Returns a fuzzy relevance score across the item's searchable text.
+  double searchScore(String query) => FuzzySearch.score(
+    query,
+    [label, description ?? '', category ?? '', ...searchTerms].join(' '),
+  );
+
+  /// Whether a non-fuzzy query appears in the item's searchable text.
+  bool matchesQuery(String query) {
+    final normalizedQuery = query.toLowerCase();
+    return [
+      label,
+      description ?? '',
+      category ?? '',
+      ...searchTerms,
+    ].any((term) => term.toLowerCase().contains(normalizedQuery));
+  }
 }
 
 /// A generic searchable, grouped selection list dialog.
@@ -57,7 +82,7 @@ class DialogSelectItem<T> {
 ///
 /// Features:
 /// - Title bar with `esc` dismiss hint
-/// - Search input with fuzzy text filtering
+/// - Search input with optional threshold-based fuzzy ranking
 /// - Grouped items with section headers
 /// - Keyboard nav: up/down, pgup/pgdn, home/end, enter, esc
 /// - Mouse hover + click
@@ -103,9 +128,11 @@ class DialogSelect<T> extends StatefulWidget {
     void Function(DialogSelectItem<R> item)? onSelect,
     int? width,
     int? height,
+    double? filterThreshold,
     List<({String key, String description})> keybinds = const [],
     Widget Function(int filteredCount, int totalCount)? trailing,
     void Function(DialogSelectItem<R> item)? onHighlightChanged,
+    void Function()? onHighlightCleared,
     Widget Function(String searchQuery)? emptyBuilder,
     bool barrierDismissible = true,
     Color? barrierColor,
@@ -131,9 +158,11 @@ class DialogSelect<T> extends StatefulWidget {
             : null,
         width: width,
         height: height,
+        filterThreshold: filterThreshold,
         keybinds: keybinds,
         trailing: trailing,
         onHighlightChanged: onHighlightChanged,
+        onHighlightCleared: onHighlightCleared,
         emptyBuilder: emptyBuilder,
       ),
     );
@@ -147,12 +176,18 @@ class DialogSelect<T> extends StatefulWidget {
     this.onDismiss,
     this.width,
     this.height,
+    double? filterThreshold,
     this.keybinds = const [],
     this.trailing,
     this.onHighlightChanged,
+    this.onHighlightCleared,
     this.emptyBuilder,
     super.key,
-  });
+  }) : filterThreshold = filterThreshold {
+    assert(
+      filterThreshold == null || (filterThreshold >= 0 && filterThreshold <= 1),
+    );
+  }
 
   /// Items to display and filter.
   final List<DialogSelectItem<T>> items;
@@ -175,16 +210,24 @@ class DialogSelect<T> extends StatefulWidget {
   /// Height of the dialog in rows. Defaults to theme or 22.
   final int? height;
 
+  /// Minimum fuzzy relevance score for a result to match a non-empty query.
+  ///
+  /// When omitted, the list retains case-insensitive substring filtering.
+  /// Values must be between `0` and `1`.
+  final double? filterThreshold;
+
   /// Additional keybind hints shown in the footer.
   final List<({String key, String description})> keybinds;
 
   /// Optional trailing widget shown at the bottom (e.g., item count).
   final Widget Function(int filteredCount, int totalCount)? trailing;
 
-  /// Called when the highlighted (selected) item changes due to keyboard
-  /// navigation or mouse hover. Useful for live-preview scenarios like
-  /// theme switching.
+  /// Called when keyboard navigation, mouse hover, or search changes the
+  /// highlighted item. Useful for live-preview scenarios like theme switching.
   final void Function(DialogSelectItem<T> item)? onHighlightChanged;
+
+  /// Called when filtering removes every result and clears the highlight.
+  final void Function()? onHighlightCleared;
 
   /// Custom builder for the empty state (when no items match the search).
   /// Receives the current search query. If null, a default "No matches" text
@@ -216,7 +259,8 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   @override
   Cmd? didUpdateWidget(covariant DialogSelect<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.items, widget.items)) {
+    if (!identical(oldWidget.items, widget.items) ||
+        oldWidget.filterThreshold != widget.filterThreshold) {
       _recomputeFilteredItems(preserveSelection: true);
     }
     return null;
@@ -230,7 +274,10 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
 
   // ── Filtering ──────────────────────────────────────────────────────────────
 
-  void _recomputeFilteredItems({required bool preserveSelection}) {
+  void _recomputeFilteredItems({
+    required bool preserveSelection,
+    bool selectFirstMatch = false,
+  }) {
     final previousItems = _filteredItems;
     final previousSelection =
         preserveSelection &&
@@ -239,17 +286,13 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         ? previousItems[_selectedIndex]
         : null;
 
-    final nextItems = () {
-      if (_searchQuery.isEmpty) return widget.items;
-      final q = _searchQuery.toLowerCase();
-      return widget.items
-          .where((item) {
-            return item.label.toLowerCase().contains(q) ||
-                (item.description?.toLowerCase().contains(q) ?? false) ||
-                (item.category?.toLowerCase().contains(q) ?? false);
-          })
-          .toList(growable: false);
-    }();
+    final nextItems = _searchQuery.trim().isEmpty
+        ? widget.items
+        : widget.filterThreshold == null
+        ? widget.items
+              .where((item) => item.matchesQuery(_searchQuery))
+              .toList(growable: false)
+        : _filterFuzzyItems(widget.filterThreshold!);
 
     var nextIndex = 0;
     if (nextItems.isNotEmpty) {
@@ -265,16 +308,62 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
             );
           }
         }
+      } else if (selectFirstMatch) {
+        final firstEnabledIndex = nextItems.indexWhere(
+          (item) => !item.isDisabled,
+        );
+        nextIndex = firstEnabledIndex < 0 ? 0 : firstEnabledIndex;
       } else {
         nextIndex = _indexOfCurrent(nextItems);
       }
       if (nextIndex < 0) {
-        nextIndex = _selectedIndex.clamp(0, nextItems.length - 1);
+        nextIndex = selectFirstMatch
+            ? 0
+            : _selectedIndex.clamp(0, nextItems.length - 1);
       }
     }
 
     _filteredItems = nextItems;
     _selectedIndex = nextIndex;
+  }
+
+  List<DialogSelectItem<T>> _filterFuzzyItems(double threshold) {
+    final rankedItems =
+        <({int index, double score, DialogSelectItem<T> item})>[];
+    for (final (index, item) in widget.items.indexed) {
+      final score = item.searchScore(_searchQuery);
+      if (score >= threshold) {
+        rankedItems.add((index: index, score: score, item: item));
+      }
+    }
+    rankedItems.sort((left, right) {
+      final scoreOrder = right.score.compareTo(left.score);
+      return scoreOrder == 0 ? left.index.compareTo(right.index) : scoreOrder;
+    });
+    return rankedItems.map((entry) => entry.item).toList(growable: false);
+  }
+
+  DialogSelectItem<T>? get _selectedItem =>
+      _selectedIndex >= 0 && _selectedIndex < _filteredItems.length
+      ? _filteredItems[_selectedIndex]
+      : null;
+
+  void _notifyHighlightChanged(DialogSelectItem<T>? previous) {
+    final current = _selectedItem;
+    if (_sameSelection(previous, current)) return;
+    if (current == null) {
+      widget.onHighlightCleared?.call();
+    } else {
+      widget.onHighlightChanged?.call(current);
+    }
+  }
+
+  bool _sameSelection(DialogSelectItem<T>? left, DialogSelectItem<T>? right) {
+    if (identical(left, right)) return true;
+    if (left == null || right == null) return false;
+    final leftValue = left.value;
+    final rightValue = right.value;
+    return leftValue != null && rightValue != null && leftValue == rightValue;
   }
 
   int _indexOfCurrent(List<DialogSelectItem<T>> items) {
@@ -297,7 +386,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     setState(() {
       _selectedIndex = next;
     });
-    _scrollSelectionIntoView(items.length);
+    _scrollSelectionIntoView();
     widget.onHighlightChanged?.call(items[next]);
   }
 
@@ -309,17 +398,45 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     widget.onSelect?.call(item);
   }
 
-  void _scrollSelectionIntoView(int itemCount) {
-    if (itemCount <= 0) return;
+  void _scrollSelectionIntoView() {
+    final items = _filteredItems;
+    if (items.isEmpty) return;
     final controller = _scroll;
     final viewportExtent = controller.viewportExtent;
     if (viewportExtent <= 0) return;
-    final selected = _selectedIndex.clamp(0, itemCount - 1);
+    final selected = _selectedIndex.clamp(0, items.length - 1);
+
+    // Rendered rows are not 1:1 with items: a category header takes two
+    // rows (blank padding row + text) and a description adds one row.
+    // Mirror the row construction in _buildItemRows so the selected
+    // item's rendered start and height drive scrolling, not its index.
+    var startRow = 0;
+    var selectedHeight = 1;
+    String? lastCategory;
+    for (var i = 0; i <= selected; i++) {
+      final item = items[i];
+      var height = 1; // Label row.
+      if (item.description != null) height++;
+      if (item.category != null && item.category != lastCategory) {
+        lastCategory = item.category;
+        height += 2; // Header padding row + header text row.
+      }
+      if (i == selected) {
+        selectedHeight = height;
+      } else {
+        startRow += height;
+      }
+    }
+
     final offset = controller.offset;
-    if (selected < offset) {
-      controller.jumpTo(selected);
-    } else if (selected >= offset + viewportExtent) {
-      controller.jumpTo(selected - viewportExtent + 1);
+    if (startRow < offset) {
+      controller.jumpTo(startRow);
+    } else if (startRow + selectedHeight > offset + viewportExtent) {
+      controller.jumpTo(
+        selectedHeight > viewportExtent
+            ? startRow
+            : startRow + selectedHeight - viewportExtent,
+      );
     }
   }
 
@@ -390,7 +507,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     return SizedBox(
       width: w,
       height: h,
-      child: Frame(
+      child: widget_frame.Frame(
         background: dialogBg,
         foreground: dialogFg,
         child: Column(
@@ -469,7 +586,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   Widget _buildSearchInput(Theme theme, Color searchBg) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Frame(
+      child: widget_frame.Frame(
         background: searchBg,
         padding: const EdgeInsets.symmetric(horizontal: 1),
         child: Row(
@@ -487,10 +604,16 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                 placeholder: widget.searchHint ?? 'Search',
                 autofocus: true,
                 onChanged: (value) {
+                  final previousSelection = _selectedItem;
                   setState(() {
                     _searchQuery = value;
-                    _recomputeFilteredItems(preserveSelection: false);
+                    _recomputeFilteredItems(
+                      preserveSelection: false,
+                      selectFirstMatch: widget.filterThreshold != null,
+                    );
                   });
+                  _scrollSelectionIntoView();
+                  _notifyHighlightChanged(previousSelection);
                 },
               ),
             ),
@@ -554,7 +677,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         );
 
       final index = i;
-      Widget row = Frame(
+      Widget row = widget_frame.Frame(
         background: bg,
         padding: const EdgeInsets.symmetric(horizontal: 1),
         child: Column(

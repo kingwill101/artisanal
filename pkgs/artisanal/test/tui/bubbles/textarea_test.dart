@@ -45,6 +45,31 @@ void main() {
         final textarea = TextAreaModel(showLineNumbers: false);
         expect(textarea.showLineNumbers, isFalse);
       });
+
+      test('can reserve a stable minimum line-number gutter', () {
+        final textarea =
+            TextAreaModel(
+                showLineNumbers: true,
+                minimumLineNumberDigits: 3,
+                width: 30,
+              )
+              ..setText('one\ntwo\nthree', recordHistory: false)
+              ..setCursor(0, 0);
+
+        final before = Layout.stripAnsi(
+          textarea.view().toString().split('\n').first,
+        );
+        textarea.setText(
+          List<String>.generate(10, (index) => 'line ${index + 1}').join('\n'),
+          recordHistory: false,
+        );
+        textarea.setCursor(0, 0);
+        final after = Layout.stripAnsi(
+          textarea.view().toString().split('\n').first,
+        );
+
+        expect(before.indexOf('one'), after.indexOf('line 1'));
+      });
     });
 
     group('Value', () {
@@ -549,44 +574,41 @@ void main() {
         },
       );
 
-      test(
-        'selection or line case transforms update the selected block or current line',
-        () {
-          final textarea = TextAreaModel();
-          textarea.setText('alpha beta\ngamma delta');
-          textarea.setCursor(0, 3);
+      test('selection or line case transforms update the selected block or current line', () {
+        final textarea = TextAreaModel();
+        textarea.setText('alpha beta\ngamma delta');
+        textarea.setCursor(0, 3);
 
-          expect(textarea.uppercaseSelectionOrLine(), isTrue);
-          expect(textarea.value, 'ALPHA BETA\ngamma delta');
-          expect(textarea.line, 0);
-          expect(textarea.column, 3);
+        expect(textarea.uppercaseSelectionOrLine(), isTrue);
+        expect(textarea.value, 'ALPHA BETA\ngamma delta');
+        expect(textarea.line, 0);
+        expect(textarea.column, 3);
 
-          textarea.setSelection(
-            baseLine: 1,
-            baseColumn: 0,
-            extentLine: 1,
-            extentColumn: 11,
-          );
-          expect(textarea.lowercaseSelectionOrLine(), isFalse);
+        textarea.setSelection(
+          baseLine: 1,
+          baseColumn: 0,
+          extentLine: 1,
+          extentColumn: 11,
+        );
+        expect(textarea.lowercaseSelectionOrLine(), isFalse);
 
-          textarea.setText('alpha beta\nGAMMA DELTA');
-          textarea.setSelection(
-            baseLine: 1,
-            baseColumn: 0,
-            extentLine: 1,
-            extentColumn: 11,
-          );
-          expect(textarea.lowercaseSelectionOrLine(), isTrue);
-          expect(textarea.value, 'alpha beta\ngamma delta');
-          expect(textarea.selectionBase, (line: 1, column: 0));
-          expect(textarea.selectionExtent, (line: 1, column: 11));
+        textarea.setText('alpha beta\nGAMMA DELTA');
+        textarea.setSelection(
+          baseLine: 1,
+          baseColumn: 0,
+          extentLine: 1,
+          extentColumn: 11,
+        );
+        expect(textarea.lowercaseSelectionOrLine(), isTrue);
+        expect(textarea.value, 'alpha beta\ngamma delta');
+        expect(textarea.selectionBase, (line: 1, column: 0));
+        expect(textarea.selectionExtent, (line: 1, column: 11));
 
-          expect(textarea.capitalizeSelectionOrLine(), isTrue);
-          expect(textarea.value, 'alpha beta\nGamma Delta');
-          expect(textarea.selectionBase, (line: 1, column: 0));
-          expect(textarea.selectionExtent, (line: 1, column: 11));
-        },
-      );
+        expect(textarea.capitalizeSelectionOrLine(), isTrue);
+        expect(textarea.value, 'alpha beta\nGamma Delta');
+        expect(textarea.selectionBase, (line: 1, column: 0));
+        expect(textarea.selectionExtent, (line: 1, column: 11));
+      });
 
       test('sortSelectedLines sorts the selected block or entire buffer', () {
         final textarea = TextAreaModel();
@@ -776,35 +798,32 @@ void main() {
         expect(textarea.selectionExtent, (line: 1, column: 4));
       });
 
-      test(
-        'unwrapSelection removes matching delimiters and preserves the selection',
-        () {
-          final textarea = TextAreaModel();
-          textarea.setText('alpha (beta)');
-          textarea.setSelection(
-            baseLine: 0,
-            baseColumn: 7,
-            extentLine: 0,
-            extentColumn: 11,
-          );
+      test('unwrapSelection removes matching delimiters and preserves the selection', () {
+        final textarea = TextAreaModel();
+        textarea.setText('alpha (beta)');
+        textarea.setSelection(
+          baseLine: 0,
+          baseColumn: 7,
+          extentLine: 0,
+          extentColumn: 11,
+        );
 
-          expect(textarea.unwrapSelection(), isTrue);
-          expect(textarea.value, 'alpha beta');
-          expect(textarea.selectionBase, (line: 0, column: 6));
-          expect(textarea.selectionExtent, (line: 0, column: 10));
-          expect(textarea.line, 0);
-          expect(textarea.column, 10);
+        expect(textarea.unwrapSelection(), isTrue);
+        expect(textarea.value, 'alpha beta');
+        expect(textarea.selectionBase, (line: 0, column: 6));
+        expect(textarea.selectionExtent, (line: 0, column: 10));
+        expect(textarea.line, 0);
+        expect(textarea.column, 10);
 
-          textarea.setText('alpha beta');
-          textarea.setSelection(
-            baseLine: 0,
-            baseColumn: 6,
-            extentLine: 0,
-            extentColumn: 10,
-          );
-          expect(textarea.unwrapSelection(), isFalse);
-        },
-      );
+        textarea.setText('alpha beta');
+        textarea.setSelection(
+          baseLine: 0,
+          baseColumn: 6,
+          extentLine: 0,
+          extentColumn: 10,
+        );
+        expect(textarea.unwrapSelection(), isFalse);
+      });
 
       test('deleteLines removes the current line or selected block', () {
         final textarea = TextAreaModel();
@@ -1197,6 +1216,104 @@ void main() {
         final view = textarea.view() as String;
         expect(view, contains('\x1b[4m'));
         expect(view, contains('\x1b[48;5;1m'));
+      });
+
+      test(
+        'decoration foreground overrides text without mutating its style',
+        () {
+          final syntaxStyle = Style().foreground(const AnsiColor(13));
+          final textarea = TextAreaModel(
+            prompt: '',
+            showLineNumbers: false,
+            width: 16,
+            height: 2,
+            styles: TextAreaStyles(
+              focused: TextAreaStyleState(
+                text: Style().foreground(const AnsiColor(7)),
+                decorationStyles: <String, Style>{
+                  'syntax.keyword': syntaxStyle,
+                },
+              ),
+              blurred: TextAreaStyleState(
+                text: Style().foreground(const AnsiColor(7)),
+                decorationStyles: <String, Style>{
+                  'syntax.keyword': syntaxStyle,
+                },
+              ),
+              cursor: TextAreaCursorStyle(
+                color: const AnsiColor(7),
+                blink: false,
+              ),
+            ),
+          );
+          textarea.value = 'final value';
+          textarea.setDecorationLayer('syntax', const [
+            TextDecorationRange(
+              startOffset: 0,
+              endOffset: 5,
+              styleKey: 'syntax.keyword',
+            ),
+          ]);
+
+          final firstView = textarea.view() as String;
+          final secondView = textarea.view() as String;
+
+          expect(firstView, contains('\x1b[38;5;13m'));
+          expect(firstView, contains('\x1b[38;5;7m'));
+          expect(secondView, contains('\x1b[38;5;13m'));
+          expect(syntaxStyle.foregroundColor, const AnsiColor(13));
+        },
+      );
+
+      test('indexed decorations preserve multiline ranges and paint order', () {
+        final baseStyle = Style().foreground(const AnsiColor(7));
+        final syntaxStyle = Style().foreground(const AnsiColor(13));
+        final overrideStyle = Style().foreground(const AnsiColor(10));
+        final styleState = TextAreaStyleState(
+          text: baseStyle,
+          decorationStyles: <String, Style>{
+            'syntax': syntaxStyle,
+            'override': overrideStyle,
+          },
+        );
+        final textarea = TextAreaModel(
+          prompt: '',
+          showLineNumbers: false,
+          width: 16,
+          height: 4,
+          styles: TextAreaStyles(
+            focused: styleState,
+            blurred: styleState,
+            cursor: TextAreaCursorStyle(
+              color: const AnsiColor(7),
+              blink: false,
+            ),
+          ),
+        );
+        textarea.value = 'abc\ndef\nghi';
+        textarea
+          ..setDecorationLayer('syntax', const [
+            TextDecorationRange(
+              startOffset: 1,
+              endOffset: 9,
+              styleKey: 'syntax',
+            ),
+          ])
+          ..setDecorationLayer('override', const [
+            TextDecorationRange(
+              startOffset: 5,
+              endOffset: 6,
+              styleKey: 'override',
+            ),
+          ], priority: 1);
+
+        final view = textarea.view() as String;
+
+        expect(view, contains('\x1b[38;5;13mb'));
+        expect(view, contains('\x1b[38;5;13md'));
+        expect(view, contains('\x1b[38;5;10me'));
+        expect(view, contains('\x1b[38;5;13mg'));
+        expect(view, contains('\x1b[38;5;7mh'));
       });
 
       test(

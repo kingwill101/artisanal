@@ -7,7 +7,7 @@ library;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 
 import '../animation/animation_controller.dart' show AnimationController;
 import '../animation/animation_mixin.dart' show AnimationMixin;
@@ -17,7 +17,7 @@ import '../components/overlay.dart' show OverlayEntry;
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/widget.dart';
 import '../focus/focus.dart' show FocusScope;
-import '../layout/layout.dart';
+import '../layout/_layout_core.dart';
 import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'animation_style.dart' show AnimationStyle;
@@ -232,14 +232,13 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
   @override
   Widget build(BuildContext context) {
     final effectiveOpacity = _controller.value.clamp(0.0, 1.0);
-    final theme = ThemeScope.of(context);
 
     // -- Barrier layer --
     Widget barrier = GestureDetector(
       onTap: widget.barrierDismissible ? _dismiss : null,
       child: Opacity(
         opacity: effectiveOpacity,
-        child: Container(color: widget.barrierColor ?? theme.background),
+        child: Container(color: widget.barrierColor),
       ),
     );
 

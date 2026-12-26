@@ -1,12 +1,11 @@
 library;
 
-import 'package:artisanal/bubbles.dart'
+import 'package:artisanal/text_editing.dart'
     show
         TextPatternDiagnosticRule,
         TextPositionDiagnosticRange,
         textPatternDiagnostics;
-
-import '../animation/listenable.dart' show ChangeNotifier, ValueListenable;
+import 'package:listen/listen.dart' show ChangeNotifier, ValueListenable;
 
 /// Builds positional diagnostics from plain text.
 typedef TextPositionDiagnosticsBuilder =
@@ -20,11 +19,10 @@ typedef TextPositionDiagnosticsBuilder =
 final class TextPositionDiagnosticsSource extends ChangeNotifier
     implements ValueListenable<Iterable<TextPositionDiagnosticRange>> {
   TextPositionDiagnosticsSource({
-    required ValueListenable<String> text,
-    required TextPositionDiagnosticsBuilder buildDiagnostics,
+    required this._text,
+    required this._buildDiagnostics,
     bool syncImmediately = true,
-  }) : _text = text,
-       _buildDiagnostics = buildDiagnostics {
+  }) {
     _text.addListener(_handleTextChanged);
     if (syncImmediately) {
       sync(force: true);

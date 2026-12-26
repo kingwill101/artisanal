@@ -6,7 +6,7 @@
 /// {@category Widgets}
 library;
 
-export 'package:artisanal/bubbles.dart'
+export 'package:artisanal/git_diff.dart'
     show
         DiffCommentAnchor,
         DiffCommentLineHighlight,
@@ -25,6 +25,7 @@ export 'code_editor.dart' show CodeEditor;
 export 'markdown_editor.dart' show MarkdownEditor;
 
 export 'frame.dart';
+export 'fuzzy_search.dart';
 export 'button.dart';
 export 'badge.dart';
 export 'chip.dart';
@@ -42,6 +43,7 @@ export 'checkbox.dart';
 export 'radio.dart';
 export 'switch.dart';
 export 'select.dart';
+export 'settings_list.dart';
 export 'popup_menu.dart';
 export 'list_item.dart';
 export 'breadcrumbs.dart';
@@ -55,6 +57,7 @@ export 'fade_modal_barrier.dart';
 export 'debug_overlay.dart';
 export 'debug_console.dart';
 export 'git_diff.dart';
+export 'diff_review_viewport.dart';
 export 'key_hint.dart';
 export 'help_view.dart';
 export 'which_key.dart';

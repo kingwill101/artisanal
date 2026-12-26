@@ -1,8 +1,13 @@
 import 'package:artisanal_widgets/artisanal_widgets.dart';
-import 'package:artisanal/style.dart';
+import 'package:artisanal/style.dart' show AnsiColor, Style;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/terminal.dart' as terminal show Key;
 import 'package:test/test.dart';
+
+import '../testing/loose_layout_host.dart';
+
+Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
+    tester.pumpWidget(Align(alignment: Alignment.topLeft, child: child));
 
 RegExp _highlightedTextPattern({
   required int foreground,
@@ -55,7 +60,9 @@ Widget _buildScrollable({
   if (wrapInScrollbar) {
     child = Scrollbar(controller: controller, child: child);
   }
-  return Container(width: width, height: height, child: child);
+  return LooseLayoutHost(
+    child: Container(width: width, height: height, child: child),
+  );
 }
 
 Widget _buildVirtualScrollable({
@@ -66,59 +73,66 @@ Widget _buildVirtualScrollable({
   DateTime Function()? nowProvider,
 }) {
   final lines = List.generate(lineCount, (i) => Text('Line $i'));
-  return Container(
-    width: width,
-    height: height,
-    child: VirtualListView(
-      controller: controller,
-      enableSelection: true,
-      nowProvider: nowProvider,
-      children: lines,
+  return LooseLayoutHost(
+    child: Container(
+      width: width,
+      height: height,
+      child: VirtualListView(
+        controller: controller,
+        enableSelection: true,
+        nowProvider: nowProvider,
+        children: lines,
+      ),
     ),
   );
 }
 
 void main() {
   group('ScrollView selection', () {
-    test('press+drag selects text and highlighting appears in output', () async {
-      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
-      final ctrl = WidgetScrollController();
-      try {
-        await tester.pumpWidget(
-          _buildScrollable(controller: ctrl, useScrollView: true),
-        );
+    test(
+      'press+drag selects text and highlighting appears in output',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+        final ctrl = WidgetScrollController();
+        try {
+          await _pumpSmallRoot(
+            tester,
+            _buildScrollable(controller: ctrl, useScrollView: true),
+          );
 
-        // Verify "Line 0" is visible.
-        expect(tester.find.text('Line 0'), isTrue);
+          // Verify "Line 0" is visible.
+          expect(tester.find.text('Line 0'), isTrue);
 
-        // Mouse down at start of "Line 0" (column 0, row 0).
-        tester.mouseDown(0, 0);
-        // Drag to end of "Line 0" (column 5, row 0).
-        tester.mouseMove(5, 0);
-        // Release.
-        tester.mouseUp(5, 0);
+          // Mouse down at start of "Line 0" (column 0, row 0).
+          tester.mouseDown(0, 0);
+          // Drag to end of "Line 0" (column 5, row 0).
+          tester.mouseMove(5, 0);
+          // Release.
+          tester.mouseUp(5, 0);
 
-        // Selection should be active.
-        expect(ctrl.hasSelection, isTrue);
-        expect(ctrl.selectionStart, equals((x: 0, y: 0)));
-        expect(ctrl.selectionEnd, equals((x: 5, y: 0)));
+          // Selection should be active.
+          expect(ctrl.hasSelection, isTrue);
+          expect(ctrl.selectionStart, equals((x: 0, y: 0)));
+          expect(ctrl.selectionEnd, equals((x: 5, y: 0)));
 
-        // Output should contain ANSI escape codes for selection highlighting.
-        // The selection style uses AnsiColor(7) background / AnsiColor(0) foreground.
-        final output = tester.view;
-        // Selection highlighting replaces normal text with styled text.
-        // We can verify by checking that the output contains ANSI codes.
-        expect(output.contains('\x1b['), isTrue);
-      } finally {
-        await tester.dispose();
-      }
-    });
+          // Output should contain ANSI escape codes for selection highlighting.
+          // The selection style uses AnsiColor(7) background / AnsiColor(0) foreground.
+          final output = tester.view;
+          // Selection highlighting replaces normal text with styled text.
+          // We can verify by checking that the output contains ANSI codes.
+          expect(output.contains('\x1b['), isTrue);
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
 
     test('click clears previous selection', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -145,7 +159,8 @@ void main() {
       final clock = ManualClock(initialTime: DateTime.utc(2026, 1, 1, 12));
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(
             controller: ctrl,
             useScrollView: true,
@@ -173,7 +188,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -194,7 +210,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -216,7 +233,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true, height: 6),
         );
 
@@ -238,7 +256,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true, height: 6),
         );
 
@@ -262,7 +281,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -293,7 +313,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -352,7 +373,8 @@ void main() {
       final clock = ManualClock(initialTime: DateTime.utc(2026, 1, 1, 12));
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(
             controller: ctrl,
             useScrollView: false,
@@ -377,7 +399,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: false),
         );
 
@@ -397,7 +420,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: false),
         );
 
@@ -439,7 +463,8 @@ void main() {
       );
 
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           ThemeScope(
             theme: theme,
             child: _buildScrollable(controller: ctrl, useScrollView: false),
@@ -462,7 +487,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(
             controller: ctrl,
             wrapInScrollbar: true,
@@ -484,7 +510,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: false),
         );
 
@@ -507,7 +534,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, height: 6, useScrollView: false),
         );
 
@@ -590,7 +618,8 @@ void main() {
       final ctrl = WidgetScrollController();
       try {
         final lines = List.generate(5, (i) => Text('ABCDEFGHIJ'));
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 40,
             height: 5,
@@ -625,7 +654,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -650,7 +680,8 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       final ctrl = WidgetScrollController();
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           _buildScrollable(controller: ctrl, useScrollView: true),
         );
 
@@ -672,7 +703,8 @@ void main() {
       final ctrl = WidgetScrollController();
       try {
         // Default: enableSelection = false.
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 40,
             height: 10,
@@ -705,7 +737,8 @@ void main() {
         final clock = ManualClock(initialTime: DateTime.utc(2026, 1, 1, 12));
         final ctrl = WidgetScrollController();
         try {
-          await tester.pumpWidget(
+          await _pumpSmallRoot(
+            tester,
             _buildVirtualScrollable(
               controller: ctrl,
               nowProvider: () => clock.now,
@@ -743,7 +776,8 @@ void main() {
       );
 
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           ThemeScope(
             theme: theme,
             child: _buildVirtualScrollable(controller: ctrl),

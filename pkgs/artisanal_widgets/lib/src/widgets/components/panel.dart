@@ -1,6 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color, Border, Style;
+
+import '_component_foundation.dart';
+import 'frame.dart';
 
 /// A panel with an optional title bar and action buttons.
 ///
@@ -14,7 +15,6 @@ import 'package:artisanal/style.dart' show Color, Border, Style;
 ///   child: Column(children: [Toggle('Auto-save'), Toggle('Dark mode')]),
 /// )
 
-// ignore_for_file: unused_shown_name
 /// ```
 class PanelBox extends StatelessWidget {
   PanelBox({

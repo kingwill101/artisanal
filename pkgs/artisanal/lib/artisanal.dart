@@ -35,15 +35,19 @@
 /// - `package:artisanal/terminal.dart`: Unified terminal abstraction and ANSI handling.
 /// - `package:artisanal/uv.dart`: Compatibility re-export for UV cell-buffer types.
 /// - `package:artisanal/compat.dart`: Backward-compatible shims for prior APIs.
-/// - `package:artisanal/widgets.dart`: Stable re-export of the widget framework.
 /// - `package:artisanal/editor_core.dart`: Stable low-level text document,
 ///   state, and viewport primitives for editor integrations.
+/// - `package:artisanal/runtime.dart`: Platform-safe core TEA runtime.
+/// - `package:artisanal/text_editing.dart`: Focused text input and editor models.
+/// - `package:artisanal/markdown.dart`: Focused Markdown-to-ANSI rendering.
+/// - `package:artisanal/git_diff.dart`: Focused diff model and review types.
+/// - `package:artisanal/charting.dart`, `layout.dart`, and `scoring.dart`:
+///   focused rendering and utility libraries.
 /// - `package:artisanal/glamour.dart`: Glamour-style Markdown rendering.
 /// - `package:ultraviolet/ultraviolet.dart`: Low-level cell-buffer rendering engine.
 ///
-/// Charting, Liquify adapters, Markdown, physics, scoring, web helpers,
-/// widget testing, and the remote plugin protocol are exported directly from
-/// this library (`package:artisanal/artisanal.dart`).
+/// Charting, Liquify adapters, Markdown, scoring, and web helpers are exported
+/// directly from this library (`package:artisanal/artisanal.dart`).
 ///
 /// {@template artisanal_io_overview}
 /// The [Console] class is the primary entry point for high-level CLI output.
@@ -65,21 +69,6 @@
 library;
 
 import 'src/io/console.dart' show Console;
-
-// Convenience re-exports for app shell types used by entrypoints
-export 'package:artisanal_widgets/app.dart'
-    show
-        ArtisanalApp,
-        ReloadController,
-        ReloadFileWatcher,
-        ReloadHost,
-        ReloadMode,
-        ReloadWidgetBuilder,
-        WidgetApp;
-// Widget testing
-export 'package:artisanal_widgets/testing.dart';
-export 'package:artisanal_widgets/widgets.dart' show ImageAutoMode;
-export 'package:forge2d/forge2d.dart' show Joint, RevoluteJoint, DistanceJoint;
 
 // Args Aliases
 export 'args.dart' show Command, CommandRunner;
@@ -105,11 +94,6 @@ export 'src/layout/layout.dart'
     show Layout, WhitespaceOptions, LayoutBreakpoint, ResponsiveBreakpoints;
 // Liquify adapters
 export 'src/liquid/liquid.dart';
-// Physics
-export 'src/physics/physics.dart';
-// Remote plugin protocol
-export 'src/plugins/plugins_impl.dart'
-    if (dart.library.html) 'src/plugins/plugins_stub.dart';
 // Renderer
 export 'src/renderer/renderer.dart'
     show
@@ -119,9 +103,6 @@ export 'src/renderer/renderer.dart'
         NullRenderer,
         defaultRenderer,
         resetDefaultRenderer;
-export 'src/run/run_app.dart';
-// App entrypoints (platform-conditional: IO terminal, web canvas, or stub)
-export 'src/run/transport.dart';
 // Scoring
 export 'src/scoring/scoring.dart';
 export 'src/style/color.dart'
@@ -134,6 +115,7 @@ export 'src/style/color.dart'
         Colors,
         ColorProfile;
 export 'src/style/style.dart';
+export 'src/style/text_style.dart';
 export 'src/style/theme.dart';
 // Style - Verbosity
 export 'src/style/verbosity.dart' show Verbosity;
@@ -175,8 +157,11 @@ export 'src/terminal/terminal.dart'
         BackendTerminal,
         EmbeddedTerminalBackend,
         TerminalBridge;
+export 'src/terminal/host_server.dart' show TerminalHostServer;
 // Stable low-level editor primitives
+// (core adapters/motions/modal) plus opt-in code extensions for back-compat.
 export 'src/tui/editor_core/editor_core.dart';
+export 'src/tui/editor_core/code_extensions.dart';
 // Markdown rendering
 export 'src/tui/markdown/ansi_renderer.dart';
 export 'src/tui/markdown/github_comment.dart';

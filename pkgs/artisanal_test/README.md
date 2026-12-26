@@ -79,8 +79,9 @@ excluded so API keys, tokens, and other secrets cannot leak into CI artifacts.
 
 ## Planned backends
 
-The first native adapter should target `portable_pty` and retain exact bytes.
-Its current synchronous blocking read API needs an asynchronous read pump or a
+The first native adapter should retain exact bytes. Candidates: `pty2` (already
+used by `artisanal_pty` for local processes) or `portable_pty`, whose
+synchronous blocking read API needs an asynchronous read pump or a
 non-blocking polling primitive before it can safely accept writes and resize
 commands while output is idle. Keeping that concern behind `PtyBackend` lets us
 add the adapter without redesigning scenarios or traces.

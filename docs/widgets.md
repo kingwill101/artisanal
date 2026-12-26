@@ -12,7 +12,6 @@ If you prefer a smaller `Model` → `update` → `view` loop, start with the
 ## Quick start
 
 ```dart
-import 'package:artisanal/artisanal.dart' show runWidgetApp;
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 
@@ -42,16 +41,19 @@ void main() async {
 }
 ```
 
+For sizing, flex allocation, and root-widget behavior, see
+[Predictable widget layout](widget_layout.md).
+
 ## Where to import from
 
 Most widget apps use `package:artisanal_widgets/app.dart` for the app shell,
-`package:artisanal_widgets/widgets.dart` for widgets, and `runWidgetApp` from
-`package:artisanal/artisanal.dart` to start the app. Focused libraries are also
+runner, and hosting APIs, plus `package:artisanal_widgets/widgets.dart` for
+widgets. Focused libraries are also
 available for [charting](#chart-widgets), [editors](#input-widgets),
 [selection](#selection-widgets), and [testing](#widget-testing).
 
-The umbrella package re-exports the main widget and testing APIs as
-`package:artisanal/widgets.dart` and `package:artisanal/testing.dart`.
+The core `artisanal` package does not re-export widget APIs; this keeps the
+package dependency graph one-way.
 
 ---
 
@@ -113,7 +115,7 @@ runProgram(
 For the common fullscreen widget case, use the higher-level runner:
 
 ```dart
-import 'package:artisanal/artisanal.dart' show runWidgetApp;
+import 'package:artisanal_widgets/app.dart' show runWidgetApp;
 
 await runWidgetApp(WidgetApp(MyRoot()));
 
@@ -144,7 +146,7 @@ await runWidgetApp(
 The same runner layer can also target browser and raw-socket hosts:
 
 ```dart
-import 'package:artisanal/artisanal.dart' show Transport, serveWidgetApp;
+import 'package:artisanal_widgets/app.dart' show Transport, serveWidgetApp;
 
 final browserHost = await serveWidgetApp(
   transport: Transport.browser,
@@ -195,6 +197,11 @@ await runWidgetApp(
 
 Set `scanZones: true` when you want automatic zone scanning at the root.
 Use `debugRebuilds: true` to log dirty element rebuilds.
+
+For one diagnostics overlay shared with raw `artisanal` programs, configure
+`ProgramOptions.diagnostics` on the program host. Existing
+`RenderMetricsInjector` custom metrics are forwarded to that universal overlay
+as well as the widget-local metrics provider.
 
 `WidgetApp` runs collected widget/state `handleInit()` commands via
 `ParallelCmd`, which ensures runtime-managed commands (for example
@@ -263,7 +270,7 @@ await runWatchedArtisanalApp(
 
 To expose the same reload flow through the browser host, use
 `serveWatchedArtisanalAppInBrowser(...)`. See
-[`pkgs/artisanal_widgets/example/browser_host/main.dart`](../pkgs/artisanal_widgets/example/browser_host/main.dart)
+[`pkgs/artisanal_widgets/example/browser_host/main.dart`](https://github.com/kingwill101/artisanal/blob/artisanal/pkgs/artisanal_widgets/example/browser_host/main.dart)
 for a complete example.
 
 The watched browser/socket host wrappers also expose `close(force: true)` when
@@ -357,15 +364,20 @@ await runWidgetApp(
 
 #### Debug Overlay
 
-Set `debugOverlay: true` on `ArtisanalApp` (or `WidgetApp`) to show an
-always-on HUD that displays FPS, frame timing, and any custom metrics
-injected via `RenderMetricsInjector`. Press **F12** at runtime to toggle.
+Widget hosts use Artisanal's program-owned diagnostics overlay. It displays
+FPS, frame timing, runtime messages, captured output, hot-reload activity, and
+custom metrics injected via `RenderMetricsInjector`. Press **F12** at runtime
+to toggle.
 
 ```dart
-ArtisanalApp(
-  debugOverlay: true,
-  debugOverlayPosition: DebugOverlayPosition.topRight,
-  home: MyApp(),
+runWidgetApp(
+  ArtisanalApp(home: MyApp()),
+  options: ProgramOptions(
+    diagnostics: ProgramDiagnosticsOptions(
+      initiallyVisible: true,
+      position: ProgramDiagnosticsPosition.topRight,
+    ),
+  ),
 )
 ```
 
@@ -375,8 +387,9 @@ ArtisanalApp(
 |-----------|---------|-------------|
 | `enableRenderMetrics` | `true` | Subscribe to `RenderMetricsMsg` from TUI runtime |
 | `enableRenderMetricsInjection` | `true` | Listen to `RenderMetricsInjector` stream |
-| `debugOverlay` | `false` | Show runtime debug overlay on startup |
-| `debugOverlayPosition` | `topRight` | Where the overlay appears |
+The former `WidgetApp.debugOverlay` and `debugOverlayPosition` options were
+removed. Configure `ProgramDiagnosticsOptions` so raw TUI and widget apps use
+the same diagnostics session and presentation.
 
 ### Build Owner and Dirty Elements
 
@@ -526,6 +539,14 @@ class MyWidget extends Widget {
 ```
 
 > **Important:** Override `handleInit()`, not `init()`. The base `init()` handles child initialization and background color detection.
+
+### Scheduling from lifecycle callbacks
+
+`State.schedule(Cmd)` queues a command for the normal runtime loop when a
+lifecycle callback such as `didChangeDependencies()` cannot return one. The
+command runs after reconciliation, rather than starting an effect inside the
+widget-tree update. Use it for effects caused by inherited policy changes; use
+`handleInit()` or `handleUpdate()` when those callbacks can return the command.
 
 ### Update (`update` / `handleUpdate`)
 
@@ -816,17 +837,80 @@ A widget for styled text:
 ```dart
 Text('Hello, World!')
 Text('Error!', style: Style().foreground(theme.error))
+Text(
+  'Ready',
+  style: Style().padding(0, 1),
+  textStyle: const TextStyle(
+    color: Colors.green,
+    fontWeight: FontWeight.bold,
+  ),
+)
 Text.rich(
-  TextSpan(text: 'Success', style: theme.bodyLarge),
+  TextSpan(
+    text: 'Status: ',
+    textStyle: const TextStyle(fontWeight: FontWeight.dim),
+    children: [
+      TextSpan(
+        text: 'Success',
+        textStyle: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+    ],
+  ),
 )
 ```
+
+`Style` remains the complete Artisanal style, including layout and block
+properties. The optional immutable `textStyle` is applied afterward, so it
+can override only text properties while preserving padding, borders, sizing,
+and alignment from `style`. Nested `TextSpan` values inherit both layers;
+nullable `TextStyle` properties inherit, while `normal` and `none` explicitly
+disable inherited presentation.
+
+When `softWrap` is enabled, `Text` measures the `Style` box model against its
+layout constraint, wraps the content inside the available border and padding,
+then rebuilds the block around the resulting lines. Borders therefore remain
+rectangular and resize with wrapped text instead of being wrapped themselves.
 
 **Properties:**
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `data` | `String` | Text content |
-| `style` | `Style?` | Optional style to apply |
+| `style` | `Style?` | Optional complete Artisanal style |
+| `textStyle` | `TextStyle?` | Optional immutable text-only overlay |
+
+`SelectableText` and `SelectableRichText` accept the same `textStyle`
+overlay, including nested `TextSpan` inheritance.
+
+Run the complete showcase to see immutable updates, `Style` composition,
+nested inheritance and resets, selectable spans, decorations, and ASCII-art
+fonts together:
+
+```sh
+dart run pkgs/artisanal_widgets/example/text_style/main.dart
+```
+
+### ASCII text and selectable fonts
+
+`AsciiText` renders each input character as a multi-line terminal glyph. Pick
+one of the built-in ASCII-art fonts or implement `AsciiFont` for custom glyphs:
+
+```dart
+AsciiText(
+  data: 'ARTISANAL',
+  font: AsciiFont.banner,
+)
+
+StyledAsciiText(
+  data: 'READY',
+  font: AsciiFont.slim,
+  style: Style().foreground(Colors.green),
+)
+```
+
+The built-in choices are `standard`, `banner`, `block`, and `slim`. These
+fonts expand text across terminal cells; the terminal host still controls the
+actual monospace typeface and cell size.
 
 ### Icon
 
@@ -1695,11 +1779,51 @@ highlighting through a dedicated decoration layer.
 
 ## Scroll Widgets
 
+### Shared wheel policy
+
+Wrap an application or subtree to share fractional speed and optional adaptive
+acceleration without replacing its scroll controllers:
+
+```dart
+ScrollBehaviorScope(
+  behavior: const ScrollBehavior(
+    wheelStep: 0.25,
+    acceleration: ScrollAcceleration.adaptive,
+  ),
+  child: app,
+)
+```
+
+`Viewport`, `SingleChildScrollView`, `ScrollView`, `ListView`,
+`VirtualListView`, `Scrollbar`, `GitDiffViewer`, and `DiffReviewViewport`
+consume the scope. Their optional `scrollBehavior` overrides the scope.
+Without either, their existing wheel defaults remain unchanged.
+Shift-wheel retains horizontal navigation in non-wrapping viewports and Git diff
+viewers; it does not consume the vertical policy's fractional accumulator.
+Wrapped content continues to scroll vertically using the configured policy.
+
+Fractions accumulate per mounted surface, so four unaccelerated quarter-row
+pulses move one row. Nested surfaces consume their own pulses even when no full
+row has accumulated. Direction changes, external position changes, changed
+policies and viewport bounds discard stale movement. Adaptive acceleration ramps
+from 1x to 4x in half-step increments for pulses less than 200ms apart; idle gaps
+reset acceleration but preserve fractions for slow input.
+
+Live policy changes preserve scroll positions and controllers. Wheel scrolling
+during text selection follows the enclosing viewport's policy while retaining
+the selection anchor. Keyboard navigation, scrollbar dragging and selection edge
+autoscroll keep their independent semantics. Custom scroll surfaces can use
+`ScrollWheelAccumulator` with an injected timestamp for deterministic testing.
+
 Scroll controllers:
 
 - `WidgetScrollController` for widget-native scrolling (recommended)
 - `ListViewController` for list-style offset/extent tracking
 - `ViewportController` for viewport-model backed content
+
+`WidgetScrollController(initialOffset: row)` can restore or position content
+before its first layout. The requested offset is clamped once viewport and
+content extents are known.
 
 ### ScrollView
 
@@ -2065,7 +2189,9 @@ Implemented component widgets and companion types include:
 - **Buttons/actions:** `Button`, `ElevatedButton`, `FilledButton`,
   `TextButton`, `OutlinedButton`, `IconButton`, `KeyHint`, `HelpView`,
   `DebugConsole`, `Wizard`, `WizardFormStep`, `FilePicker`, `CommandPalette`,
-  `CommandPaletteItem`
+  `CommandPaletteItem`, `CommandPaletteMatch`, `CommandPaletteController`,
+  `DialogSelect`, `DialogSelectItem`, `SettingsList`, `SettingsListItem`,
+  `SettingsListResult`
 - **Surfaces/feedback:** `Frame`, `Card`, `PanelBox`, `AccentPanel`,
   `StatusBar`, `AlertBox`, `Toast`, `Badge`
 - **Navigation/layout components:** `Tabs`, `TabItem`, `Tooltip`, `Modal`,
@@ -2082,6 +2208,53 @@ Implemented component widgets and companion types include:
   `Switch`
 - **Overlay/debug helpers:** `Overlay`, `OverlayEntry`, `FadeModalBarrier`,
   `DebugOverlay`, `PerformanceOverlay`, `GitDiffViewer`, `GitDiffController`
+
+### Controlled disclosure
+
+`ExpansionTile` accepts an optional controlled `expanded` value. When set,
+`onExpansionChanged` reports the requested value without optimistically
+changing the panel. Update `expanded` after accepting the request; rejected
+requests leave the current disclosure visible. Omit it for local toggle state
+seeded by `initiallyExpanded`. Switching back to local control retains the last
+controlled value.
+
+The callback may return a command for asynchronous persistence. The parent owns
+loading/error feedback and rebuilds the tile with its accepted value; the tile
+does not infer success from the callback completing. Disabled tiles still render
+the controlled state but do not emit toggle requests.
+
+### Controlled settings list
+
+`SettingsList<T>` provides grouped searchable rows with keyboard and pointer
+navigation for settings backed by an application-owned source of truth. Give
+each `SettingsListItem<T>` a stable typed ID, accepted value, category, search
+terms, and optional disabled explanation. By default, search matches all words
+across the row's searchable text, and selection follows the row ID when the host
+filters or replaces the list. Set `filterThreshold` to opt into fuzzy relevance
+ranking; exact matching remains the default.
+By default, left/right stay with search-caret navigation until the row list is
+focused with Tab. Set `adjustWhileSearching` when the host intentionally routes
+left/right to the selected setting while filtering.
+
+Use `onAdjust` for enum cycling or bounded numeric edits. Left/right requests
+the corresponding direction; Enter requests an increase by default. Set
+`canDecrease` and `canIncrease` from the accepted value so endpoint edits are
+disabled. Use `SettingsListActivation.action` and `onActivate` for navigation
+or other actions. Requests can be asynchronous; the list serializes edits,
+shows a pending state, and displays a returned rejection message without
+changing the presented value. Persistence, authorization, and accepted values
+remain with the host.
+
+### Searchable selection dialog
+
+`DialogSelect<T>` and `DialogSelectItem<T>` provide a grouped searchable picker
+for choices such as models and themes. Add `searchTerms` without changing the
+visible label. By default, filtering uses case-insensitive substring matches;
+set `filterThreshold` from `0` to `1` to filter and rank fuzzy matches.
+`onHighlightChanged` reports keyboard, pointer-hover, and query-driven changes
+to the highlighted item. `onHighlightCleared` reports when a query has no
+results, allowing a host to restore a live preview. Selection and persistence
+remain host-owned.
 
 ### Button
 
@@ -2213,101 +2386,6 @@ SplitView(first: leftPane, second: rightPane)
 Sidebar(sidebar: nav, child: content)
 ScrollArea(height: 6, showScrollbar: true, child: longContent)
 ```
-
----
-
-## Widget Slot Registry
-
-The widget slot registry provides a typed, ordered plugin system for in-process
-widget contributions. Applications define named slots; independent modules
-register widget builders for those slots; a `SlotBuilder` widget resolves and
-renders all registered contributions at the right point in the UI.
-
-This enables plugin-style extensibility without hard-coding every contributor
-into the host widget tree.
-
-### SlotRegistry
-
-`SlotRegistry<TSlot, TData>` holds a mutable list of typed contributions.
-Create one per plugin extension point and share it through `SlotScope`:
-
-```dart
-// Define a typed slot key
-enum DashboardSlot { sidebar, toolbar, statusBar }
-
-// Create a registry (typically app-level singleton)
-final registry = SlotRegistry<DashboardSlot, DashboardData>();
-
-// Register a contribution (returns a disposer)
-final dispose = registry.register(
-  pluginId: 'my_plugin',
-  slot: DashboardSlot.sidebar,
-  builder: (context, data) => MyPluginSidebarWidget(data: data),
-  order: 10, // lower = rendered first
-);
-
-// Later, unregister
-dispose();
-```
-
-### SlotScope and SlotBuilder
-
-Expose the registry to the widget tree with `SlotScope`, then render a slot
-with `SlotBuilder`:
-
-```dart
-SlotScope<DashboardSlot, DashboardData>(
-  registry: registry,
-  child: Column(children: [
-    // Render all sidebar contributions stacked
-    SlotBuilder<DashboardSlot, DashboardData>(
-      slot: DashboardSlot.sidebar,
-      data: currentDashboardData,
-      mode: SlotBuildMode.column,  // or SlotBuildMode.first for highest priority only
-      fallback: Text('No sidebar plugins registered'),
-    ),
-  ]),
-)
-```
-
-### Declarative Plugin Registration
-
-Use `SlotPlugin` and `SlotPluginMount` to register contributions
-declaratively from anywhere in the widget tree:
-
-```dart
-final myPlugin = SlotPlugin<DashboardSlot, DashboardData>(
-  pluginId: 'analytics_plugin',
-  slots: {
-    DashboardSlot.toolbar: SlotPluginContribution(
-      builder: (context, data) => AnalyticsToolbarButton(data: data),
-      order: 5,
-    ),
-  },
-);
-
-// Mount it from a subtree (auto-unregisters on unmount)
-SlotPluginMount<DashboardSlot, DashboardData>(
-  plugin: myPlugin,
-  child: MySubtree(),
-)
-```
-
-### Mixed Local and Remote Slots
-
-`SlotRegion` combines local `SlotRegistry` contributions with remote plugin
-surfaces from the out-of-process plugin system. Local content renders first;
-remote surfaces are positioned using their declared coordinates:
-
-```dart
-SlotRegion<DashboardSlot, DashboardData>(
-  slot: DashboardSlot.sidebar,
-  data: currentDashboardData,
-  remoteEntries: resolveRemotePluginSlotEntries(workspace.surfaces, 'sidebar'),
-)
-```
-
-For remote plugin surfaces, see [plugins.md](plugins.md).
 
 ---
 
@@ -2445,6 +2523,13 @@ final mq = MediaQuery.of(context);
 Text('Terminal size: ${mq.width}x${mq.height}');
 ```
 
+`MediaQueryData.disableAnimations` carries a reduced-motion request through the
+widget tree. `MotionScope` combines an app preference with any ancestor request;
+it can reduce motion but cannot override an ancestor's accessibility policy.
+Widgets can use `MediaQuery.disableAnimationsOf(context)` to switch decorative
+motion off while keeping the underlying status visible. `SpinnerIndicator`
+does this automatically and resumes its timer if the scope later allows motion.
+
 ### NetworkImage
 
 `NetworkImage` is an `ImageProvider` that fetches images over HTTP(S) with
@@ -2476,6 +2561,25 @@ Image(
 
 Responses are deduplicated and cached in an in-process `LruCache` keyed by
 `(url, headers, maximumBytes, decodeFrame, allowedContentTypes, blockedContentTypes)`.
+
+`FileImage` and `MemoryImage` also accept `maximumBytes`:
+
+```dart
+final file = FileImage('preview.png', maximumBytes: 8 * 1024 * 1024, decodeFrame: 0);
+final memory = MemoryImage(bytes, maximumBytes: 8 * 1024 * 1024, decodeFrame: 0);
+```
+
+All three providers throw `ImageByteLimitException` before decoding when a
+declared or received source exceeds its budget. The exception exposes
+`maximumBytes` and `observedBytes`, without including paths or URLs. Negative
+budgets are invalid; null leaves encoded size unrestricted. File loading with a
+budget streams and rejects before buffering the entire oversized file. Memory
+loading cannot undo the caller's allocation of the supplied bytes.
+
+Changing a budget changes provider identity, and network cache entries from a
+larger budget cannot bypass a stricter one. These are **encoded-byte limits**,
+not bounds on decoded pixels, animation frames or compressed metadata. Applications
+handling untrusted previews still need a separate decoder-allocation policy.
 
 ---
 
@@ -2521,12 +2625,11 @@ class _PulseLabelState extends State<PulseLabel> with AnimationMixin {
 
 ## Widget Testing
 
-Artisanal ships a dedicated testing infrastructure for widget apps. Import
-`package:artisanal/testing.dart` or `package:artisanal_widgets/testing.dart`
-to access the harness.
+Artisanal Widgets ships dedicated testing infrastructure. Import
+`package:artisanal_widgets/testing.dart` to access the harness.
 
 ```dart
-import 'package:artisanal/testing.dart';
+import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -3171,4 +3274,3 @@ Alignment.bottomRight
 - [uv.md](uv.md) - UV renderer
 - [animation.md](animation.md) - Animation timeline and tween system
 - [testing.md](testing.md) - Widget testing infrastructure
-- [plugins.md](plugins.md) - Remote plugin surfaces and slot registry

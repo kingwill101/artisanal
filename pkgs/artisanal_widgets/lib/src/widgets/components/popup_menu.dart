@@ -1,13 +1,16 @@
 import 'package:artisanal_widgets/src/widgets/core/element.dart';
+
+import '_component_foundation.dart';
+import 'button.dart';
+import 'frame.dart' as widget_frame;
+
 import 'dart:math' as math;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/widgets.dart';
 
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Border, Style;
 
-// ignore_for_file: unused_shown_name
 /// Base class for entries used in [PopupMenuButton].
 abstract class PopupMenuEntry<T> extends StatelessWidget {
   PopupMenuEntry({super.key});
@@ -445,7 +448,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
   Widget _buildMenuFrame(BuildContext context) {
     final theme = ThemeScope.of(context);
-    return Frame(
+    return widget_frame.Frame(
       border: widget.menuBorder,
       borderColor: widget.menuBorderColor ?? theme.border,
       background: widget.menuBackground ?? theme.surface,

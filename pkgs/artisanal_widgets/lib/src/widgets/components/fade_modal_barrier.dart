@@ -1,8 +1,23 @@
-import 'package:artisanal/tui.dart' show Cmd;
-import 'package:artisanal/widgets.dart';
-
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal/style.dart' show Color;
+
+import '../animation/animation_controller.dart' show AnimationController;
+import '../animation/animation_mixin.dart' show AnimationMixin;
+import '../core/framework.dart' show BuildContext, State, StatefulWidget;
+import '../core/widget.dart' show Widget;
+import '../layout/_layout_core.dart'
+    show
+        Container,
+        GestureDetector,
+        IgnorePointer,
+        Opacity,
+        Positioned,
+        SizedBox,
+        Stack,
+        StackFit,
+        Tint;
+import '../theme/theme_scope.dart' show ThemeScope;
+import 'component_style.dart' show CmdCallback;
 
 /// A modal barrier that fades in/out with an animated opacity.
 ///
@@ -25,7 +40,6 @@ import 'package:artisanal/style.dart' show Color;
 ///   child: myContent,
 /// )
 
-// ignore_for_file: unused_shown_name
 /// ```
 @Deprecated(
   'Use DialogRoute via Navigator.of(context).showDialog() instead. '

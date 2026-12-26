@@ -4,7 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/tui.dart' show MouseButton;
+import 'package:artisanal/runtime.dart' show MouseButton;
 
 import 'widget_tester.dart';
 
@@ -165,8 +165,8 @@ final class WidgetStormProfile {
     this.specialKeys = _defaultStormSpecialKeys,
     this.pasteSamples = _defaultPasteSamples,
     this.captureFrames = false,
-    List<WidgetStormStep>? customSteps,
-  }) : _customSteps = customSteps;
+    this._customSteps,
+  });
 
   /// Rapid keyboard input at an impossible typing rate.
   factory WidgetStormProfile.keyboardStorm({

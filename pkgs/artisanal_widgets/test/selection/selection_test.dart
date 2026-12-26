@@ -335,29 +335,26 @@ void main() {
       );
     });
 
-    test(
-      'rich text line selection preserves span styling outside explicit overrides',
-      () {
-        final selectionStyle = Style()
-          ..background(const AnsiColor(160))
-          ..foreground(const AnsiColor(231));
-        final line =
-            '${Style().foreground(const AnsiColor(45)).render('alpha ')}'
-            '${Style().foreground(const AnsiColor(208)).render('beta')}';
-        final output = applySelectionHighlighting(
-          [line],
-          offset: 0,
-          selectionStart: (x: 0, y: 0),
-          selectionEnd: (x: 10, y: 0),
-          highlightStyle: selectionStyle,
-        ).single;
+    test('rich text line selection preserves span styling outside explicit overrides', () {
+      final selectionStyle = Style()
+        ..background(const AnsiColor(160))
+        ..foreground(const AnsiColor(231));
+      final line =
+          '${Style().foreground(const AnsiColor(45)).render('alpha ')}'
+          '${Style().foreground(const AnsiColor(208)).render('beta')}';
+      final output = applySelectionHighlighting(
+        [line],
+        offset: 0,
+        selectionStart: (x: 0, y: 0),
+        selectionEnd: (x: 10, y: 0),
+        highlightStyle: selectionStyle,
+      ).single;
 
-        expect(output, contains('38;5;45'));
-        expect(output, contains('38;5;208'));
-        expect(output, contains('48;5;160m'));
-        expect(output, isNot(contains('38;5;231')));
-      },
-    );
+      expect(output, contains('38;5;45'));
+      expect(output, contains('38;5;208'));
+      expect(output, contains('48;5;160m'));
+      expect(output, isNot(contains('38;5;231')));
+    });
 
     test('markdown line selection preserves inline markdown styling', () {
       final selectionStyle = Style()
@@ -515,6 +512,53 @@ void main() {
       }
     });
 
+    test('SelectableText applies a textStyle overlay', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      try {
+        await tester.pumpWidget(
+          SelectableText(
+            'Hello',
+            style: Style().bold(),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.normal,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        );
+
+        expect(tester.view, contains('\x1b[3m'));
+        expect(tester.view, isNot(contains('\x1b[1m')));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test('SelectableRichText inherits TextSpan textStyle', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      try {
+        await tester.pumpWidget(
+          SelectableRichText(
+            textStyle: const TextStyle(fontWeight: FontWeight.dim),
+            text: const TextSpan(
+              text: 'A',
+              children: [
+                TextSpan(
+                  text: 'B',
+                  textStyle: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.locateText('AB'), isNotNull);
+        expect(tester.view, contains('\x1b[2m'));
+        expect(tester.view, contains('\x1b[1m'));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
     test('SelectableView participates in selection', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       final ctrl = SelectionController();
@@ -552,6 +596,21 @@ void main() {
         await tester.dispose();
       }
     });
+
+    test(
+      'SelectableMarkdownText renders display math as selectable text',
+      () async {
+        final tester = WidgetTester(screenWidth: 50, screenHeight: 8);
+        try {
+          await tester.pumpWidget(
+            SelectableMarkdownText(data: r'see \(x^2\)', maxWidth: 40),
+          );
+          expect(tester.find.text('x'), isTrue);
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
 
     test('Text.selectable() adapts plain text widgets', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
@@ -1215,8 +1274,9 @@ void main() {
 
         // The shared controller should have a selection.
         expect(selCtrl.hasSelection, isTrue);
-        expect(selCtrl.selectionStart!.y, equals(0));
-        expect(selCtrl.selectionEnd!.y, equals(0));
+        expect(selCtrl.selectionStart!.y, equals(15));
+        expect(selCtrl.selectionEnd!.y, equals(15));
+        expect(selCtrl.getSelectedRegisteredText(), 'Item');
       } finally {
         await tester.dispose();
       }

@@ -11,8 +11,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:artisanal/artisanal.dart' show AnsiRendererOptions;
-import 'package:artisanal/tui.dart'
+import 'package:artisanal/markdown.dart' show AnsiRendererOptions;
+import 'package:artisanal/runtime.dart'
     show
         Cmd,
         Msg,
@@ -22,9 +22,17 @@ import 'package:artisanal/tui.dart'
         MouseButton,
         HitTestMouseMsg,
         View;
-import 'package:artisanal_widgets/src/widgets/selection/selection_text_utils.dart';
-import 'package:artisanal_widgets/src/widgets/widgets.dart';
+
+import '../core/element.dart';
+import '../core/framework.dart';
+import '../core/widget.dart';
+import '../layout/_layout_core.dart';
+import '../layout/markdown_text.dart';
+import '../rendering/render_object.dart';
+import '../scroll/scroll_widgets.dart';
+import 'selection_text_utils.dart';
 import '../style.dart';
+import '../theme/theme_scope.dart';
 part 'selectable_markdown_text.dart';
 part 'selectable_rich_text.dart';
 part 'selectable_text.dart';
@@ -32,3 +40,11 @@ part 'selectable_view.dart';
 part 'selection_adapters.dart';
 part 'selection_area.dart';
 part 'selection_controller.dart';
+
+int? _selectionLayoutWidth(BoxConstraints constraints, int? requestedWidth) {
+  if (!constraints.hasBoundedWidth) return requestedWidth;
+  final available = math.max(1, constraints.maxWidth.floor());
+  return requestedWidth == null
+      ? available
+      : math.min(available, math.max(1, requestedWidth));
+}

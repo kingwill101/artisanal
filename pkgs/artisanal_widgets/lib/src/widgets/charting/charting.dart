@@ -14,7 +14,7 @@ import 'package:meta/meta.dart' show experimental;
 
 import 'dart:math' as math;
 
-import 'package:artisanal/artisanal.dart'
+import 'package:artisanal/charting.dart'
     show
         ChartPainter,
         ChartLegendEntry,
@@ -37,7 +37,8 @@ import 'package:artisanal/artisanal.dart'
         SequenceDiagramTheme;
 import 'package:artisanal/uv.dart' show Canvas, Cell, Rectangle, UvStyle, rect;
 
-import '../animation/listenable.dart';
+import 'package:listen/listen.dart';
+
 import '../core/framework.dart' show BuildContext, StatefulWidget, State;
 import '../core/widget.dart';
 import '../rendering/render_object.dart';

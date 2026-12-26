@@ -2,8 +2,14 @@ library;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart' as tui;
+import 'package:artisanal/uv.dart';
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
+
+import '../testing/loose_layout_host.dart';
+
+Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
+    tester.pumpWidget(LooseLayoutHost(child: child));
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -134,7 +140,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -160,7 +167,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -188,7 +196,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -215,7 +224,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 30,
             height: 5,
@@ -236,7 +246,8 @@ void main() {
         ctrl.setViewportHeight(3);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 3,
@@ -276,7 +287,8 @@ void main() {
         ctrl.setViewportHeight(3);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 24,
             height: 3,
@@ -312,6 +324,56 @@ void main() {
     });
 
     test(
+      'releases hyperlink refs from scrollbar composition canvases',
+      () async {
+        final source = Canvas(10, 1);
+        StyledString(Style().hyperlink('https://scroll.example').render('Link'))
+            .draw(source, source.bounds());
+        final probe = Cell(link: source.cellAt(0, 0)!.link);
+        source.dispose();
+        final linkId = probe.linkId!;
+        final baseline = debugLinkRefCount(linkId);
+        try {
+          for (final overlay in [false, true]) {
+            final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+            try {
+              final ctrl = ListViewController();
+              ctrl.setViewportHeight(3);
+              ctrl.setContentHeight(20);
+              await _pumpSmallRoot(
+                tester,
+                Container(
+                  width: 24,
+                  height: 3,
+                  child: Scrollbar(
+                    controller: ctrl,
+                    overlay: overlay,
+                    gap: 1,
+                    thumbChar: '#',
+                    trackChar: '.',
+                    child: Text(
+                      'Link',
+                      style: Style().hyperlink('https://scroll.example'),
+                    ),
+                  ),
+                ),
+              );
+
+              // Scrollbar composition returns rendered text; temporary cells
+              // must already be released before the tester is disposed.
+              expect(debugLinkRefCount(linkId), equals(baseline));
+            } finally {
+              await tester.dispose();
+              expect(debugLinkRefCount(linkId), equals(baseline));
+            }
+          }
+        } finally {
+          probe.dispose();
+        }
+      },
+    );
+
+    test(
       'Kitty graphics controls keep non-overlay scrollbar visible',
       () async {
         final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
@@ -321,7 +383,8 @@ void main() {
           ctrl.setContentHeight(20);
           const kittyImage = '\x1b_Ga=T,c=4,r=1,C=1,q=2,m=0;AAAA\x1b\\';
 
-          await tester.pumpWidget(
+          await _pumpSmallRoot(
+            tester,
             Container(
               width: 24,
               height: 3,
@@ -360,7 +423,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -385,7 +449,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -418,7 +483,8 @@ void main() {
         ctrl.setViewportHeight(8);
         ctrl.setContentHeight(40);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 8,
@@ -448,7 +514,8 @@ void main() {
         ctrl.setViewportHeight(8);
         ctrl.setContentHeight(80);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 8,
@@ -491,7 +558,8 @@ void main() {
         ctrl.setViewportHeight(10);
         ctrl.setContentHeight(5);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -526,7 +594,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -565,7 +634,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -605,7 +675,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(100);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -644,7 +715,8 @@ void main() {
         ctrl.setViewportHeight(10);
         ctrl.setContentHeight(40);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 10,
@@ -675,7 +747,8 @@ void main() {
         ctrl.setViewportHeight(10);
         ctrl.setContentHeight(40);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 10,
@@ -713,7 +786,8 @@ void main() {
         ctrl.configure(width: 15, height: 5);
         ctrl.setContent(_lines(20));
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -743,7 +817,8 @@ void main() {
         ctrl.configure(width: 15, height: 5);
         ctrl.setContent(_lines(50));
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -787,7 +862,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -812,7 +888,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 25,
             height: 5,
@@ -840,7 +917,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(20);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 30,
             height: 5,
@@ -939,7 +1017,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(100);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -974,7 +1053,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(100);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 24,
             height: 5,
@@ -1083,7 +1163,8 @@ void main() {
         ctrl.configure(width: 15, height: 5);
         ctrl.setContent(_lines(50));
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -1125,7 +1206,8 @@ void main() {
         ctrl.setViewportHeight(5);
         ctrl.setContentHeight(100);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -1148,8 +1230,7 @@ void main() {
         expect(
           viewAfter != viewBefore,
           isTrue,
-          reason:
-              'Scrollbar should repaint when controller scrollBy called externally',
+          reason: 'Scrollbar should repaint when controller scrollBy called externally',
         );
       } finally {
         await tester.dispose();
@@ -1164,7 +1245,8 @@ void main() {
 
       final tester = WidgetTester(screenWidth: 30, screenHeight: 10);
       try {
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -1193,7 +1275,8 @@ void main() {
         ctrl2.setViewportHeight(5);
         ctrl2.setContentHeight(100);
 
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -1209,7 +1292,8 @@ void main() {
         final viewWithCtrl1 = tester.view;
 
         // Swap to ctrl2
-        await tester.pumpWidget(
+        await _pumpSmallRoot(
+          tester,
           Container(
             width: 20,
             height: 5,
@@ -1240,6 +1324,46 @@ void main() {
         await tester.dispose();
       }
     });
+  });
+  // ---------------------------------------------------------------------------
+  // Viewport sizing — unbounded height must shrink-wrap, never Infinity
+  // ---------------------------------------------------------------------------
+  group('Viewport unbounded height', () {
+    test(
+      'scroll view in unbounded column renders content (no infinite size)',
+      () async {
+        // Regression test: the scrollbar demo (Scrollbar > ScrollView > Column
+        // with no explicit height) used to panic with
+        // "Unsupported operation: Infinity or NaN toInt" because
+        // RenderSingleChildViewport reported constraints.maxHeight verbatim.
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+        try {
+          final ctrl = WidgetScrollController();
+          await _pumpSmallRoot(
+            tester,
+            Column(
+              children: [
+                Text('Header'),
+                Scrollbar(
+                  controller: ctrl,
+                  child: ScrollView(
+                    controller: ctrl,
+                    child: Column(
+                      children: List.generate(5, (i) => Text('Row $i')),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          expect(tester.find.text('Header'), isTrue);
+          expect(tester.find.text('Row 0'), isTrue);
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
   });
 }
 

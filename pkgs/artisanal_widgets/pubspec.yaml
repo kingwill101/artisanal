@@ -1,6 +1,6 @@
 name: artisanal_widgets
 description: Widget system for composable TUI components, built on top of the artisanal terminal toolkit.
-version: 0.3.0
+version: 0.4.3
 repository: https://github.com/kingwill101/artisanal
 issue_tracker: https://github.com/kingwill101/artisanal/issues
 funding:
@@ -13,14 +13,16 @@ topics:
 resolution: workspace
 
 environment:
-  sdk: ">=3.10.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
-  artisanal: ^0.5.0
+  artisanal: ^0.6.2
   image: ^4.7.1
+  listen: ^1.0.1
   meta: ^1.12.0
 
 dev_dependencies:
   lints: ^6.0.0
   path: ^1.9.1
   test: ^1.28.0
+  vm_service: ^15.0.2

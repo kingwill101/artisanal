@@ -2,6 +2,9 @@ import 'package:artisanal/src/tui/bubbles/debug_overlay.dart';
 import 'package:artisanal/src/tui/devtools.dart' show DevToolsMessageEntry;
 import 'package:artisanal/src/tui/model.dart' show OutputLogEntry;
 import 'package:artisanal/src/tui/msg.dart' show OutputSource;
+import 'package:artisanal/style.dart' show Style;
+import 'package:ultraviolet/core.dart' as uv;
+import 'package:ultraviolet/rendering.dart' show RenderMetrics;
 
 import 'package:test/test.dart';
 
@@ -11,13 +14,12 @@ void main() {
   // =========================================================================
 
   group('DebugOverlayMode', () {
-    test('has four values', () {
-      expect(DebugOverlayMode.values, hasLength(4));
+    test('has three tab values', () {
+      expect(DebugOverlayMode.values, hasLength(3));
       expect(DebugOverlayMode.values.map((e) => e.name), [
         'metrics',
         'messages',
         'output',
-        'all',
       ]);
     });
   });
@@ -63,14 +65,14 @@ void main() {
       ];
 
       final updated = overlay.copyWith(
-        mode: DebugOverlayMode.all,
+        mode: DebugOverlayMode.output,
         messageEntries: entries,
         outputEntries: outputs,
         maxDisplayMessages: 5,
         maxDisplayOutput: 3,
       );
 
-      expect(updated.mode, DebugOverlayMode.all);
+      expect(updated.mode, DebugOverlayMode.output);
       expect(updated.messageEntries, same(entries));
       expect(updated.outputEntries, same(outputs));
       expect(updated.maxDisplayMessages, 5);
@@ -82,7 +84,7 @@ void main() {
     // -----------------------------------------------------------------------
 
     group('cycleMode', () {
-      test('cycles through all modes', () {
+      test('cycles through each tab', () {
         var m = overlay;
         expect(m.mode, DebugOverlayMode.metrics);
 
@@ -93,19 +95,16 @@ void main() {
         expect(m.mode, DebugOverlayMode.output);
 
         m = m.cycleMode();
-        expect(m.mode, DebugOverlayMode.all);
-
-        m = m.cycleMode();
         expect(m.mode, DebugOverlayMode.metrics);
       });
 
-      test('resets panel position on cycle', () {
+      test('preserves panel position on cycle', () {
         final positioned = overlay.copyWith(panelX: 10, panelY: 5);
         expect(positioned.panelX, 10);
 
         final cycled = positioned.cycleMode();
-        expect(cycled.panelX, isNull);
-        expect(cycled.panelY, isNull);
+        expect(cycled.panelX, 10);
+        expect(cycled.panelY, 5);
       });
     });
 
@@ -114,6 +113,49 @@ void main() {
     // -----------------------------------------------------------------------
 
     group('panel() metrics mode', () {
+      test('shows pending before metrics arrive', () {
+        expect(
+          Style.stripAnsi(overlay.copyWith(enabled: true).panel()),
+          contains('FPS: pending'),
+        );
+      });
+
+      test(
+        'cached panel reflects idle state without overlay interaction',
+        () async {
+          final metrics = RenderMetrics();
+          final model = overlay.copyWith(enabled: true, metrics: metrics);
+          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+
+          metrics.beginFrame();
+          metrics.endFrame();
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          metrics.beginFrame();
+          metrics.endFrame();
+          expect(metrics.averageFps, greaterThan(0));
+          expect(Style.stripAnsi(model.panel()), isNot(contains('FPS: idle')));
+          final frames = metrics.frameCount;
+
+          await Future<void>.delayed(const Duration(milliseconds: 2100));
+          expect(metrics.isIdle, isTrue);
+          expect(metrics.averageFps, 0);
+          expect(metrics.frameCount, frames);
+          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+
+          metrics.metricsOnlyFrame = true;
+          metrics.beginFrame();
+          metrics.endFrame();
+          expect(metrics.isIdle, isTrue);
+          expect(metrics.frameCount, frames);
+          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+
+          metrics.beginFrame();
+          metrics.endFrame();
+          expect(metrics.isIdle, isFalse);
+          expect(Style.stripAnsi(model.panel()), isNot(contains('FPS: idle')));
+        },
+      );
+
       test('renders metrics panel (default mode)', () {
         final m = overlay.copyWith(enabled: true);
         final rendered = m.panel();
@@ -277,43 +319,6 @@ void main() {
     // panel() rendering — all mode
     // -----------------------------------------------------------------------
 
-    group('panel() all mode', () {
-      test('renders all three sections with headers', () {
-        final msgEntries = [
-          DevToolsMessageEntry(
-            timestamp: DateTime.utc(2025, 6, 15),
-            messageType: 'QuitMsg',
-            summary: 'quit',
-            processingTime: Duration.zero,
-          ),
-        ];
-        final outEntries = [
-          OutputLogEntry(
-            line: 'captured line',
-            source: OutputSource.stdout,
-            timestamp: DateTime.utc(2025, 6, 15),
-          ),
-        ];
-        final m = overlay.copyWith(
-          enabled: true,
-          mode: DebugOverlayMode.all,
-          messageEntries: msgEntries,
-          outputEntries: outEntries,
-        );
-        final rendered = m.panel();
-        // Section headers in "all" mode.
-        expect(rendered, contains('Metrics'));
-        expect(rendered, contains('Messages'));
-        expect(rendered, contains('Output'));
-        // Panel title should be "Debug".
-        expect(rendered, contains('Debug'));
-        // Content from each section.
-        expect(rendered, contains('FPS:'));
-        expect(rendered, contains('quit'));
-        expect(rendered, contains('captured line'));
-      });
-    });
-
     // -----------------------------------------------------------------------
     // Truncation
     // -----------------------------------------------------------------------
@@ -431,6 +436,46 @@ void main() {
         expect(overlay.compose(base), base);
       });
 
+      test('composes OSC 8 links and wide cells at the clip edge', () {
+        final m = overlay.copyWith(
+          enabled: true,
+          terminalWidth: 24,
+          terminalHeight: 4,
+          panelWidth: 12,
+          panelX: 8,
+          panelY: 0,
+        );
+        // Exercise both OSC 8 terminators. The link is deliberately styled
+        // and contains a wide grapheme so every boundary is cell-based.
+        const stLink =
+            '\x1b]8;;https://example.test\x1b\\\x1b[31mAAAAAAA界BCdefghijklmnop'
+            '\x1b[0m\x1b]8;;\x1b\\';
+        const belLink =
+            '\x1b]8;;https://example.test\x07\x1b[32mabcdefghijklmnopqrstuvwx'
+            '\x1b[0m\x1b]8;;\x07';
+        final composed = m.compose('$stLink\n$belLink');
+
+        // Every OSC introducer must remain an escape sequence after the
+        // overlay's prefix/suffix cuts; none of its payload may become text.
+        final withoutLinks = composed.replaceAll(
+          RegExp(r'\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)'),
+          '',
+        );
+        expect(withoutLinks, isNot(contains(']8;;')));
+        // The clipped panel must not extend beyond the requested screen.
+        for (final line in composed.split('\n')) {
+          expect(Style.visibleLength(line), lessThanOrEqualTo(24));
+        }
+        final screen = uv.ScreenBuffer(24, 4);
+        uv.StyledString(composed).draw(screen, screen.bounds());
+        expect(
+          screen.cellAt(7, 0)!.content,
+          ' ',
+          reason:
+              'A wide glyph cut by the panel edge must not straddle layers.',
+        );
+      });
+
       test('overlays panel when enabled', () {
         final m = overlay.copyWith(enabled: true);
         const base = 'line1\nline2';
@@ -439,6 +484,48 @@ void main() {
         expect(composed, contains('╭'));
         expect(composed, contains('╰'));
       });
+
+      test(
+        'keeps panel pen isolated and restores styled or default suffix cells',
+        () {
+          final m = overlay.copyWith(
+            enabled: true,
+            terminalWidth: 60,
+            terminalHeight: 20,
+            panelWidth: 24,
+            panelX: 8,
+            panelY: 0,
+          );
+          for (final terminator in <String?>[null, '\x07', '\x1b\\']) {
+            final text = 'a' * 60;
+            final line = terminator == null
+                ? text
+                : '\x1b]8;;https://base.test$terminator\x1b[31m$text'
+                      '\x1b[0m\x1b]8;;$terminator';
+            final base = List.filled(20, line).join('\n');
+            final expected = uv.ScreenBuffer(60, 20);
+            uv.StyledString(base).draw(expected, expected.bounds());
+            final actual = uv.ScreenBuffer(60, 20);
+            uv.StyledString(m.compose(base)).draw(actual, actual.bounds());
+            for (var row = 0; row < m.panel().split('\n').length; row++) {
+              expect(actual.cellAt(59, row)!.content, 'a');
+              expect(
+                actual.cellAt(59, row)!.style,
+                expected.cellAt(59, row)!.style,
+              );
+              expect(
+                actual.cellAt(59, row)!.link,
+                expected.cellAt(59, row)!.link,
+              );
+              expect(
+                actual.cellAt(10, row)!.link.isZero,
+                isTrue,
+                reason: 'Underlying links must not leak into the opaque panel.',
+              );
+            }
+          }
+        },
+      );
     });
 
     // -----------------------------------------------------------------------

@@ -9,7 +9,7 @@
 /// animations automatically, without requiring manual controller management.
 library;
 
-import 'package:artisanal/tui.dart' show Cmd;
+import 'package:artisanal/runtime.dart' show Cmd;
 
 import '../core/framework.dart' show StatefulWidget, State;
 import 'animation_controller.dart';
@@ -156,12 +156,11 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
 }
 
 /// Callback type for visiting tweens in [AnimatedWidgetBaseState.forEachTween].
-typedef TweenVisitor =
-    Tween<dynamic>? Function(
-      Tween<dynamic>? tween,
-      dynamic targetValue,
-      TweenConstructor constructor,
-    );
+typedef TweenVisitor = Tween<dynamic>? Function(
+  Tween<dynamic>? tween,
+  dynamic targetValue,
+  TweenConstructor constructor,
+);
 
 /// Callback type for constructing a new [Tween] from a target value.
 typedef TweenConstructor = Tween<dynamic> Function(dynamic value);

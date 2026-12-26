@@ -1,9 +1,12 @@
 import 'dart:async';
 
-import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/widgets.dart';
+import '_component_foundation.dart';
+import '../navigation/navigator.dart';
+import 'frame.dart' as widget_frame;
 
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/terminal.dart' as terminal_keys;
+
+import 'package:artisanal/runtime.dart';
 
 /// A dialog with a text input field.
 ///
@@ -130,7 +133,7 @@ class _DialogPromptState extends State<DialogPrompt> {
 
     return SizedBox(
       width: w,
-      child: Frame(
+      child: widget_frame.Frame(
         background: bg,
         padding: const EdgeInsets.only(left: 2, right: 2, top: 1, bottom: 1),
         child: Column(
@@ -151,7 +154,7 @@ class _DialogPromptState extends State<DialogPrompt> {
             // Description
             if (widget.description != null) widget.description!,
             // Text input
-            Frame(
+            widget_frame.Frame(
               background: searchBg,
               padding: const EdgeInsets.symmetric(horizontal: 1),
               child: TextField(

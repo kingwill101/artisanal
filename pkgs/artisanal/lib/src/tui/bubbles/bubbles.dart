@@ -17,6 +17,7 @@
 /// - [TextAreaModel] - Multi-line text editing
 /// - [TableModel] - Interactive tables
 /// - [ListModel] - Filterable list selection
+/// - [TreeModel] - Expandable hierarchical selection and viewport state
 /// - [TimerModel] - Countdown timer
 /// - [StopwatchModel] - Stopwatch/elapsed time
 /// - [FilePickerModel] - File/directory browser and selection
@@ -64,3 +65,4 @@ export 'debug_overlay.dart';
 export 'navigation.dart';
 export 'git_diff.dart';
 export '../editor_core/editor_core.dart';
+export '../editor_core/code_extensions.dart';

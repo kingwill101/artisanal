@@ -24,42 +24,44 @@ apps can mix widget screens with lower-level runtime features when needed.
 
 ## How output reaches the terminal
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           Application Layer                             │
-│  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐                │
-│  │    Console    │  │    Program    │  │ CommandRunner │                │
-│  │  (High-level  │  │   (TUI Elm    │  │   (CLI with   │                │
-│  │     I/O)      │  │ Architecture) │  │  subcommands) │                │
-│  └───────┬───────┘  └───────┬───────┘  └───────────────┘                │
-│          │                  │                                           │
-├──────────┼──────────────────┼───────────────────────────────────────────┤
-│          │    Presentation Layer                                        │
-│  ┌───────▼───────┐  ┌───────▼───────┐  ┌───────────────┐                │
-│  │     Style     │  │    Widgets    │  │    Bubbles    │                │
-│  │  (Lip Gloss   │  │ (Declarative  │  │  (Reusable    │                │
-│  │   styling)    │  │   layouts)    │  │  components)  │                │
-│  └───────┬───────┘  └───────┬───────┘  └───────────────┘                │
-│          │                  │                                           │
-├──────────┼──────────────────┼───────────────────────────────────────────┤
-│          │  Rendering Layer │                                           │
-│          ▼                  ▼                                           │
-│  ┌─────────────────────────────────────┐                                │
-│  │           UV (Ultraviolet)          │                                │
-│  │      Cell-based terminal renderer   │                                │
-│  │  ┌─────────┐ ┌─────────┐ ┌───────┐  │                                │
-│  │  │ Canvas  │ │ Buffer  │ │ Layer │  │                                │
-│  │  └─────────┘ └─────────┘ └───────┘  │                                │
-│  └───────────────────┬─────────────────┘                                │
-│                      │                                                  │
-├──────────────────────┼──────────────────────────────────────────────────┤
-│                      │    Terminal Layer                                │
-│  ┌───────────────────▼─────────────────┐  ┌───────────────┐             │
-│  │        Terminal Abstraction         │  │  Color Profile│             │
-│  │   (Raw mode, ANSI, Input parsing)   │  │   Detection   │             │
-│  └─────────────────────────────────────┘  └───────────────┘             │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph application["Application layer"]
+        console["Console: high-level I/O"]
+        program["Program: TUI Elm Architecture"]
+        runner["CommandRunner: CLI with subcommands"]
+    end
+
+    subgraph presentation["Presentation layer"]
+        styling["Style: Lip Gloss styling"]
+        widgets["Widgets: declarative layouts"]
+        bubbles["Bubbles: reusable components"]
+    end
+
+    subgraph rendering["Rendering layer"]
+        ultraviolet["Ultraviolet cell renderer"]
+        canvas["Canvas"]
+        buffer["Buffer"]
+        layer["Layer"]
+        ultraviolet --- canvas
+        ultraviolet --- buffer
+        ultraviolet --- layer
+    end
+
+    subgraph terminal["Terminal layer"]
+        terminalApi["Terminal abstraction: raw mode, ANSI, and input parsing"]
+        colorProfile["Color profile detection"]
+    end
+
+    console --> styling
+    program --> widgets
+    program --> bubbles
+    runner --> console
+    styling --> ultraviolet
+    widgets --> ultraviolet
+    bubbles --> ultraviolet
+    ultraviolet --> terminalApi
+    colorProfile --> ultraviolet
 ```
 
 ## Core Systems
@@ -240,7 +242,7 @@ import 'package:artisanal/args.dart';
 // Terminal abstraction
 import 'package:artisanal/terminal.dart';
 
-// Umbrella API: Console, Markdown, charting, plugins, Liquid, and physics
+// Umbrella API: Console, Markdown, charting, and Liquid
 import 'package:artisanal/artisanal.dart';
 
 // Focused high-fidelity Markdown renderer
@@ -253,26 +255,33 @@ import 'package:artisanal/glamour.dart';
 - **Markdown**: Lightweight ANSI renderer for inline docs.
 - **Glamour**: High-fidelity Markdown renderer with themes.
 - **Liquid**: Templating adapters for UI blocks (experimental).
-- **Physics**: Forge2D helpers for demos (experimental).
 
 ## Data Flow
 
 ### Console (High-level I/O)
 
-```
-User Code → Console → Style.render() → Terminal → stdout
+```mermaid
+flowchart LR
+    user["User code"] --> console["Console"]
+    console --> styling["Style.render()"]
+    styling --> terminal["Terminal"]
+    terminal --> stdout["stdout"]
 ```
 
 ### TUI (Interactive)
 
-```
-stdin → KeyParser → Msg → Model.update() → Model → Model.view() → Renderer → stdout
-                            ↓
-                           Cmd
-                            ↓
-                     Async Operation
-                            ↓
-                           Msg (loops back)
+```mermaid
+flowchart LR
+    stdin["stdin"] --> parser["KeyParser"]
+    parser --> message["Msg"]
+    message --> update["Model.update()"]
+    update --> model["Model"]
+    model --> view["Model.view()"]
+    view --> renderer["Renderer"]
+    renderer --> stdout["stdout"]
+    update --> command["Cmd"]
+    command --> operation["Async operation"]
+    operation --> message
 ```
 
 ### UV Rendering
@@ -280,17 +289,24 @@ stdin → KeyParser → Msg → Model.update() → Model → Model.view() → Re
 There are two separate rendering paths depending on which programming model is in use:
 
 **TEA model path** (bare `Model`, no widget tree):
-```
-Model.view() → String/View → UvTerminalRenderer → diff → stdout
+```mermaid
+flowchart LR
+    view["Model.view()"] --> value["String or View"]
+    value --> renderer["UvTerminalRenderer"]
+    renderer --> diff["Cell diff"]
+    diff --> stdout["stdout"]
 ```
 
 **Widget system path** (`WidgetApp` wraps a widget tree):
-```
-WidgetApp.view()
-  └── ElementTree.render()
-        └── RenderObject tree → Canvas → Buffer
-                                              ↓
-                                        UvTerminalRenderer → diff → stdout
+```mermaid
+flowchart TB
+    view["WidgetApp.view()"] --> elements["ElementTree.render()"]
+    elements --> renderObjects["RenderObject tree"]
+    renderObjects --> canvas["Canvas"]
+    canvas --> buffer["Buffer"]
+    buffer --> renderer["UvTerminalRenderer"]
+    renderer --> diff["Cell diff"]
+    diff --> stdout["stdout"]
 ```
 
 In both cases the `Program` runtime calls `model.view()` — the difference is that `WidgetApp.view()` triggers a full element-tree traversal before producing a string.
@@ -327,25 +343,28 @@ pkgs/artisanal/lib/
 ├── artisanal.dart      # Main entry point
 ├── style.dart          # Style system exports
 ├── tui.dart            # TUI framework exports
+├── runtime.dart        # Platform-safe core TUI runtime
 ├── bubbles.dart        # Bubble components exports
 ├── compat.dart         # Compatibility helpers
 ├── editor_core.dart    # Low-level editor primitives
+├── text_editing.dart   # Focused editor and text-input models
+├── markdown.dart       # Focused Markdown-to-ANSI renderer
+├── git_diff.dart       # Focused Git diff model and data types
+├── charting.dart       # Focused chart painters and data types
+├── layout.dart         # Focused string layout utilities
+├── scoring.dart        # Focused matching and ranking utilities
 ├── glamour.dart        # Focused high-fidelity Markdown renderer
 ├── args.dart           # CLI argument parser exports
 ├── terminal.dart       # Terminal abstraction exports
-├── testing.dart        # Widget testing re-export
 ├── uv.dart             # UV compatibility re-export
-├── widgets.dart        # Widget framework re-export
+├── web.dart            # Browser program runner
 └── src/
     ├── charting/       # Charting renderers
-    ├── plugins/        # Remote plugin protocol and surfaces
-    ├── run/            # App and hosted runner support
+    ├── web/            # Browser renderer/runner support
     ├── style/          # Lip Gloss-inspired styling
     ├── tui/            # Bubble Tea-inspired TUI
     │   └── bubbles/    # Pre-built TEA components
     │
-    │   # Widget system lives in a separate package:
-    │   # pkgs/artisanal_widgets/lib/src/widgets/
     ├── uv/             # Ultraviolet cell renderer
     ├── io/             # Console I/O utilities
     ├── terminal/       # Terminal abstraction
@@ -356,12 +375,18 @@ pkgs/artisanal/lib/
     ├── runner/         # Command runner
     ├── tui/markdown/   # Markdown to ANSI
     ├── glamour/        # Glamour renderer
-    ├── liquid/         # Liquid adapters
-    └── physics/        # Forge2D helpers
+    └── liquid/         # Liquid adapters
 ```
 
-Standalone UV users should import `package:ultraviolet/ultraviolet.dart` directly;
-`package:artisanal/uv.dart` is retained as a compatibility shim.
+Widget shells, runners, and testing utilities live under
+`pkgs/artisanal_widgets/lib/`. Artisanal Widgets depends on this core package;
+core does not re-export the widget package.
+
+Standalone UV users can import the focused `package:ultraviolet/core.dart`,
+`input.dart`, `rendering.dart`, `terminal.dart`, or `unicode.dart` entrypoint,
+or use `package:ultraviolet/ultraviolet.dart` for the umbrella surface.
+`package:ultraviolet/uv.dart` is the complete low-level compatibility surface;
+`package:artisanal/uv.dart` delegates to it.
 
 ## Related Documentation
 

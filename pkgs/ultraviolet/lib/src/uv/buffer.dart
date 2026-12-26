@@ -179,11 +179,28 @@ final class Line {
   /// wide-cell placeholder cells.
   /// Creates a line from [cells] without applying wide-cell semantics.
   factory Line.fromCells(List<Cell> cells) {
-    return Line._(cells.map((c) => c.clone()).toList(growable: false));
+    // Lines own their cloned cells and must remain resizable/disposable.
+    // A fixed-length list would make dispose() and any enclosing Buffer
+    // resize fail when they clear the row.
+    return Line._(cells.map((c) => c.clone()).toList());
   }
 
   final List<Cell> _cells;
+  bool _disposed = false;
   int? _renderHash;
+
+  /// Releases all cells owned by this line.
+  ///
+  /// Disposal is idempotent. A disposed line must not be used again.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    for (final cell in _cells) {
+      cell.dispose();
+    }
+    _cells.clear();
+    _renderHash = null;
+  }
 
   /// The number of cells in this line.
   int get length => _cells.length;
@@ -250,7 +267,8 @@ final class Line {
   /// Sets the cell at [x], taking ownership of [cell] if provided.
   ///
   /// Callers should use this only when they know [cell] is a freshly created
-  /// instance that will not be reused elsewhere.
+  /// instance that will not be reused elsewhere. Ownership is consumed even
+  /// when [x] is outside this line.
   void setOwned(int x, Cell? cell) =>
       _setInternal(x, cell, takeOwnership: true);
 
@@ -261,16 +279,21 @@ final class Line {
     const maxCellWidth = 5;
 
     final lineWidth = _cells.length;
-    if (x < 0 || x >= lineWidth) return;
+    if (x < 0 || x >= lineWidth) {
+      if (takeOwnership) cell?.dispose();
+      return;
+    }
 
     // Wide-cell overwrite clearing (port of `buffer.go:Line.Set`).
     final prev = at(x);
     if (prev != null) {
       final pw = prev.width;
       if (pw > 1) {
+        final template = prev.cloneEmpty();
         for (var j = 0; j < pw && x + j < lineWidth; j++) {
-          replace(x + j, prev.cloneEmpty());
+          replace(x + j, template.clone());
         }
+        template.dispose();
       } else if (pw == 0) {
         // Placeholder overwrite: scan left for the wide cell origin.
         for (var j = 1; j < maxCellWidth && x - j >= 0; j++) {
@@ -278,9 +301,11 @@ final class Line {
           if (wide == null) continue;
           final ww = wide.width;
           if (ww > 1 && j < ww) {
+            final template = wide.cloneEmpty();
             for (var k = 0; k < ww && x - j + k < lineWidth; k++) {
-              replace(x - j + k, wide.cloneEmpty());
+              replace(x - j + k, template.clone());
             }
+            template.dispose();
             break;
           }
         }
@@ -292,6 +317,9 @@ final class Line {
       return;
     }
 
+    final overflowTemplate = x + cell.width > lineWidth
+        ? cell.cloneEmpty()
+        : null;
     if (takeOwnership) {
       replace(x, cell);
     } else {
@@ -301,8 +329,9 @@ final class Line {
 
     if (x + cw > lineWidth) {
       for (var i = 0; i < cw && x + i < lineWidth; i++) {
-        replace(x + i, cell.cloneEmpty());
+        replace(x + i, overflowTemplate!.clone());
       }
+      overflowTemplate!.dispose();
       return;
     }
 
@@ -339,12 +368,12 @@ final class Line {
     return out.toString();
   }
 
-  /// Renders the line to a styled string (including SGR and OSC 8 sequences),
-  /// trimming trailing spaces.
+  /// Renders the line to a styled string (including SGR and OSC 8 sequences).
   ///
-  String render() {
+  /// Trailing empty cells are omitted unless [trimTrailing] is `false`.
+  String render({bool trimTrailing = true}) {
     final out = StringBuffer();
-    _renderLine(out, this);
+    _renderLine(out, this, trimTrailing: trimTrailing);
     return out.toString();
   }
 }
@@ -378,7 +407,7 @@ final class Buffer {
   /// Upstream tests construct expected buffers directly (without triggering
   /// overwrite logic), so this helper lets Dart parity tests do the same.
   factory Buffer.fromCells(List<List<Cell>> cellLines) {
-    final lines = cellLines.map(Line.fromCells).toList(growable: false);
+    final lines = cellLines.map(Line.fromCells).toList();
     return Buffer._(lines, tracksDirty: true);
   }
 
@@ -390,6 +419,26 @@ final class Buffer {
   List<Uint32List> dirtyBits;
   final List<Rectangle> _scissorStack = <Rectangle>[];
   final List<double> _opacityStack = <double>[1];
+  bool _disposed = false;
+
+  /// Releases all rows and cells owned by this buffer.
+  ///
+  /// Disposal is idempotent. A disposed buffer must not be used again.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    for (final line in lines) {
+      line.dispose();
+    }
+    lines.clear();
+    touched = <LineData?>[];
+    dirtyRows = <bool>[];
+    dirtyBits = <Uint32List>[];
+    _scissorStack.clear();
+    _opacityStack
+      ..clear()
+      ..add(1);
+  }
 
   /// The buffer width in cells.
   int width() => lines.isEmpty ? 0 : lines[0].length;
@@ -457,16 +506,29 @@ final class Buffer {
   void setCell(int x, int y, Cell? cell) =>
       _setCell(x, y, cell, takeOwnership: false);
 
-  /// Sets the cell at ([x], [y]) and may take ownership of [cell].
+  /// Sets the cell at ([x], [y]) and consumes ownership of [cell].
+  ///
+  /// The cell is disposed when the write is rejected because it is out of
+  /// bounds, outside the active scissor, or equal to the existing cell.
+  /// Call [setCell] when the cell is borrowed or may be reused.
   void setCellOwned(int x, int y, Cell? cell) =>
       _setCell(x, y, cell, takeOwnership: true);
 
   void _setCell(int x, int y, Cell? cell, {required bool takeOwnership}) {
-    if (y < 0 || y >= lines.length) return;
+    if (y < 0 || y >= lines.length) {
+      if (takeOwnership) cell?.dispose();
+      return;
+    }
     final line = lines[y];
-    if (x < 0 || x >= line.length) return;
+    if (x < 0 || x >= line.length) {
+      if (takeOwnership) cell?.dispose();
+      return;
+    }
     final rawNext = cell ?? Cell.emptyCell();
-    if (_isOutsideScissor(x, y, rawNext.width)) return;
+    if (_isOutsideScissor(x, y, rawNext.width)) {
+      if (takeOwnership || cell == null) rawNext.dispose();
+      return;
+    }
 
     final current = line._cells[x];
     final opacity = _opacityStack.isEmpty ? 1.0 : _opacityStack.last;
@@ -476,13 +538,25 @@ final class Buffer {
       opacityNext = rawNext;
     } else {
       opacityNext = _applyOpacity(rawNext);
+      if (takeOwnership || cell == null) rawNext.dispose();
       ownsNext = true;
     }
 
     final next = _hasTranslucentOverlay(opacityNext.style)
         ? _compositeCell(current, opacityNext)
         : opacityNext;
-    if (current == next) return;
+    if (!identical(next, opacityNext)) {
+      // Compositing returns a newly owned clone.
+      opacityNext.dispose();
+    }
+    if (current == next) {
+      if (identical(next, rawNext) && (takeOwnership || cell == null)) {
+        next.dispose();
+      } else if (!identical(next, rawNext)) {
+        next.dispose();
+      }
+      return;
+    }
 
     final w = next.width > 0 ? next.width : 1;
     touchLine(x, y, w);
@@ -498,6 +572,9 @@ final class Buffer {
   /// Resizes the buffer to [width] × [height], preserving content where possible.
   void resize(int width, int height) {
     if (width < 0 || height <= 0) {
+      for (final line in lines) {
+        line.dispose();
+      }
       lines.clear();
       touched = <LineData?>[];
       dirtyRows = <bool>[];
@@ -514,17 +591,22 @@ final class Buffer {
         lines.add(Line.filled(width));
       }
     } else if (height < oldHeight) {
+      for (var i = height; i < oldHeight; i++) {
+        lines[i].dispose();
+      }
       lines.removeRange(height, oldHeight);
     }
 
     // Resize width (rebuild lines to keep wide-placeholder invariants simple).
     if (width != oldWidth && lines.isNotEmpty) {
       for (var y = 0; y < lines.length; y++) {
+        final oldLine = lines[y];
         final newLine = Line.filled(width);
         final copyWidth = width < oldWidth ? width : oldWidth;
         for (var x = 0; x < copyWidth; x++) {
-          newLine.replaceWithClone(x, lines[y].cells[x]);
+          newLine.replaceWithClone(x, oldLine.cells[x]);
         }
+        oldLine.dispose();
         lines[y] = newLine;
       }
     }
@@ -738,10 +820,12 @@ final class Buffer {
 
   /// Renders buffer content to a string.
   ///
-  String render() {
+  /// Trailing empty cells on each line are omitted unless [trimTrailing] is
+  /// `false`.
+  String render({bool trimTrailing = true}) {
     final out = StringBuffer();
     for (var i = 0; i < lines.length; i++) {
-      _renderLine(out, lines[i]);
+      _renderLine(out, lines[i], trimTrailing: trimTrailing);
       if (i < lines.length - 1) out.write('\n');
     }
     return out.toString();
@@ -780,6 +864,23 @@ final class Buffer {
     final last = x + width;
     dirtyRows[y] = true;
     _markDirtyBits(y, first, last);
+    if (ch != null &&
+        ch.firstCell != -1 &&
+        ch.lastCell != -1 &&
+        first >= ch.firstCell &&
+        last <= ch.lastCell) {
+      var isCovered = ch.overflowed;
+      if (!isCovered) {
+        for (var i = 0; i < ch.spans.length; i++) {
+          final span = ch.spans[i];
+          if (first >= span.start && last <= span.end) {
+            isCovered = true;
+            break;
+          }
+        }
+      }
+      if (isCovered) return;
+    }
     if (ch == null) {
       touched[y] = LineData._tracked(
         firstCell: first,
@@ -983,21 +1084,30 @@ final class Buffer {
 
   /// Draws this buffer onto [screen] at the specified [area].
   ///
-  void draw(Screen screen, Rectangle area) {
+  /// [area] is the destination rectangle whose origin maps to this buffer's
+  /// `(0, 0)`. When [clip] is `false` (the default), the draw is a no-op unless
+  /// [area] lies entirely inside [screen] bounds. When [clip] is `true`, only
+  /// the intersection with the destination is written.
+  ///
+  /// When [skipEmpty] is `true`, space cells are not copied, so a fragment can
+  /// be composed without wiping glyphs already in the destination.
+  void draw(
+    Screen screen,
+    Rectangle area, {
+    bool clip = false,
+    bool skipEmpty = false,
+  }) {
     if (area.isEmpty) return;
     final bounds = screen.bounds();
-    if (area.minX < bounds.minX ||
-        area.minY < bounds.minY ||
-        area.maxX > bounds.maxX ||
-        area.maxY > bounds.maxY) {
-      return;
-    }
+    final dest = clip ? area.intersect(bounds) : area;
+    if (dest.isEmpty) return;
+    if (!clip && !bounds.containsRect(area)) return;
 
-    for (var y = area.minY; y < area.maxY; y++) {
-      var x = area.minX;
-      while (x < area.maxX) {
+    for (var y = dest.minY; y < dest.maxY; y++) {
+      var x = dest.minX;
+      while (x < dest.maxX) {
         final c = cellAt(x - area.minX, y - area.minY);
-        if (c == null || c.isZero) {
+        if (c == null || c.isZero || (skipEmpty && c.isEmpty)) {
           x++;
           continue;
         }
@@ -1142,8 +1252,9 @@ int _bitMask(int from, int to) {
   return mask;
 }
 
-void _renderLine(StringSink out, Line line) {
+void _renderLine(StringSink out, Line line, {bool trimTrailing = true}) {
   var pen = const UvStyle();
+  var penStyleId = 0;
   var link = const Link();
   final pending = StringBuffer();
 
@@ -1151,9 +1262,10 @@ void _renderLine(StringSink out, Line line) {
     if (c.isZero) continue;
 
     if (c.isEmpty) {
-      if (!pen.isZero) {
+      if (penStyleId != 0) {
         out.write(UvAnsi.resetStyle);
         pen = const UvStyle();
+        penStyleId = 0;
       }
       if (!link.isZero) {
         out.write(UvAnsi.resetHyperlink());
@@ -1168,13 +1280,16 @@ void _renderLine(StringSink out, Line line) {
       pending.clear();
     }
 
-    if (c.style.isZero && !pen.isZero) {
+    final cellStyleId = c.styleId;
+    if (cellStyleId == 0 && penStyleId != 0) {
       out.write(UvAnsi.resetStyle);
       pen = const UvStyle();
+      penStyleId = 0;
     }
-    if (c.style != pen) {
-      out.write(style_ops.styleDiff(pen, c.style));
+    if (cellStyleId != penStyleId) {
+      out.write(_cachedLineStyleDiff(penStyleId, pen, cellStyleId, c.style));
       pen = c.style;
+      penStyleId = cellStyleId;
     }
 
     if (c.link != link && link.url.isNotEmpty) {
@@ -1189,12 +1304,35 @@ void _renderLine(StringSink out, Line line) {
     out.write(c.content);
   }
 
+  if (!trimTrailing && pending.isNotEmpty) {
+    out.write(pending.toString());
+  }
+
   if (link.url.isNotEmpty) {
     out.write(UvAnsi.resetHyperlink());
   }
-  if (!pen.isZero) {
+  if (penStyleId != 0) {
     out.write(UvAnsi.resetStyle);
   }
+}
+
+const _lineStyleDiffCacheMax = 256;
+final Map<int, Map<int, String>> _lineStyleDiffCache =
+    <int, Map<int, String>>{};
+var _lineStyleDiffCacheEntries = 0;
+
+String _cachedLineStyleDiff(int fromId, UvStyle from, int toId, UvStyle to) {
+  final cached = _lineStyleDiffCache[fromId]?[toId];
+  if (cached != null) return cached;
+
+  final diff = style_ops.styleDiff(from, to);
+  if (_lineStyleDiffCacheEntries >= _lineStyleDiffCacheMax) {
+    _lineStyleDiffCache.clear();
+    _lineStyleDiffCacheEntries = 0;
+  }
+  (_lineStyleDiffCache[fromId] ??= <int, String>{})[toId] = diff;
+  _lineStyleDiffCacheEntries++;
+  return diff;
 }
 
 /// A screen buffer that implements `Screen` operations and carries a width
@@ -1217,6 +1355,11 @@ final class ScreenBuffer
 
   WidthMethod method;
   final Buffer buffer;
+
+  /// Releases the cells owned by this screen buffer.
+  ///
+  /// Disposal is idempotent. A disposed screen buffer must not be used again.
+  void dispose() => buffer.dispose();
 
   int width() => buffer.width();
   int height() => buffer.height();
@@ -1258,7 +1401,12 @@ final class ScreenBuffer
   WidthMethod widthMethod() => method;
 
   @override
-  void draw(Screen screen, Rectangle area) => buffer.draw(screen, area);
+  void draw(
+    Screen screen,
+    Rectangle area, {
+    bool clip = false,
+    bool skipEmpty = false,
+  }) => buffer.draw(screen, area, clip: clip, skipEmpty: skipEmpty);
 }
 
 /// Parses a string and returns its bounds (width/height) using a width method.
@@ -1278,6 +1426,8 @@ Rectangle styledStringBounds(String text, WidthMethod method) {
 int _visibleStringWidth(String line, WidthMethod method) {
   final stripped = term_ansi.Ansi.stripAnsi(line);
   final expanded = term_ansi.Ansi.expandTabs(stripped);
-  return method.stringWidth(expanded) +
-      terminal_graphics.terminalGraphicsCellWidth(line);
+  final graphicsWidth = terminal_graphics.mayContainTerminalGraphics(line)
+      ? terminal_graphics.terminalGraphicsCellWidth(line)
+      : 0;
+  return method.stringWidth(expanded) + graphicsWidth;
 }

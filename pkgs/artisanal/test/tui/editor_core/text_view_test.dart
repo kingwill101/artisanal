@@ -823,6 +823,66 @@ void main() {
       expect(lines[1].hasCursor, isTrue);
     });
 
+    test('invalidates cached visual lines after document edits', () {
+      final document = TextDocument(text: 'abcd');
+      final state = EditorState(line: 0, column: 0);
+      final view = TextView(width: 2, height: 4, softWrap: true);
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'ab',
+        'cd',
+      ]);
+
+      document.replaceText('abcdef');
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'ab',
+        'cd',
+        'ef',
+      ]);
+    });
+
+    test('invalidates cached visual lines after width changes', () {
+      final document = TextDocument(text: 'abcdef');
+      final state = EditorState(line: 0, column: 0);
+      final view = TextView(width: 3, height: 4, softWrap: true);
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'abc',
+        'def',
+      ]);
+
+      view.width = 2;
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'ab',
+        'cd',
+        'ef',
+      ]);
+    });
+
+    test('invalidates cached visual lines after fold changes', () {
+      final document = TextDocument(text: 'header\n  inner\nnext');
+      final folds = FoldState(
+        ranges: const [FoldRange(startLine: 0, endLine: 1)],
+      );
+      final state = EditorState(line: 0, column: 0);
+      final view = TextView(width: 20, height: 4, softWrap: true, folds: folds);
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'header',
+        '  inner',
+        'next',
+      ]);
+
+      folds.toggle(0);
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'header',
+        'next',
+      ]);
+    });
+
     test('hit testing maps visual rows back to logical coordinates', () {
       final document = TextDocument(text: 'abcdef');
       final state = EditorState(line: 0, column: 0);
@@ -877,6 +937,35 @@ void main() {
 
       final lines = view.buildViewportLines(document, state);
       expect(lines.map((line) => line.text).toList(), ['b', 'c']);
+    });
+
+    test('skips lines hidden by collapsed folds', () {
+      final document = TextDocument(text: 'header\n  inner\n  more\nnext');
+      final folds = FoldState(
+        ranges: const [FoldRange(startLine: 0, endLine: 2)],
+      )..toggle(0);
+      final view = TextView(width: 20, height: 8, softWrap: true, folds: folds);
+      final state = EditorState(line: 0, column: 0);
+
+      expect(view.buildLines(document, state).map((line) => line.text), [
+        'header',
+        'next',
+      ]);
+      expect(view.buildLines(document, state).last.logicalLine, 3);
+    });
+
+    test('projects a cursor on a hidden line onto the fold header', () {
+      final document = TextDocument(text: 'header\n  inner\nnext');
+      final folds = FoldState(
+        ranges: const [FoldRange(startLine: 0, endLine: 1)],
+      )..collapseAll();
+      final view = TextView(width: 20, height: 8, softWrap: true, folds: folds);
+      final state = EditorState(line: 1, column: 4);
+
+      final cursor = view.resolveCursorVisualPosition(document, state);
+      expect(cursor?.visualRow, 0);
+      expect(cursor?.column, 0);
+      expect(cursor?.displayColumn, 0);
     });
 
     test('ensureCursorVisible updates the viewport start row', () {
@@ -1838,12 +1927,10 @@ void main() {
     test('deletes words and line segments from offset-state wrappers', () {
       bool isWord(String grapheme) => grapheme != ' ';
 
-      final deleteWord = TextOffsetStateSnapshot.collapsed(
-        cursorOffset: 10,
-      ).deleteWordBackwardCommand('alpha beta'.split(''), isWord: isWord);
-      final deleteLineEnd = TextOffsetStateSnapshot.collapsed(
-        cursorOffset: 5,
-      ).deleteToLineEndCommand('alpha beta'.split(''), lineEndOffset: 10);
+      final deleteWord = TextOffsetStateSnapshot.collapsed(cursorOffset: 10)
+          .deleteWordBackwardCommand('alpha beta'.split(''), isWord: isWord);
+      final deleteLineEnd = TextOffsetStateSnapshot.collapsed(cursorOffset: 5)
+          .deleteToLineEndCommand('alpha beta'.split(''), lineEndOffset: 10);
 
       expect(deleteWord.graphemes.join(), 'alpha ');
       expect(deleteWord.cursorOffset, 6);
@@ -2077,22 +2164,20 @@ void main() {
       'inserts indented newlines and replaces closing-brace spacer text',
       () {
         final preservedIndent =
-            TextOffsetStateSnapshot.collapsed(
-              cursorOffset: 7,
-            ).insertIndentedNewlineCommand(
-              '  alpha'.split(''),
-              baseIndent: const [' ', ' '],
-            );
+            TextOffsetStateSnapshot.collapsed(cursorOffset: 7)
+                .insertIndentedNewlineCommand(
+                  '  alpha'.split(''),
+                  baseIndent: const [' ', ' '],
+                );
         final blockIndented =
-            TextOffsetStateSnapshot.collapsed(
-              cursorOffset: 12,
-            ).insertIndentedNewlineCommand(
-              'if (ready) {   }'.split(''),
-              baseIndent: const <String>[],
-              additionalIndent: const [' ', ' '],
-              trailingSuffix: const ['\n'],
-              trailingSuffixReplaceCount: 3,
-            );
+            TextOffsetStateSnapshot.collapsed(cursorOffset: 12)
+                .insertIndentedNewlineCommand(
+                  'if (ready) {   }'.split(''),
+                  baseIndent: const <String>[],
+                  additionalIndent: const [' ', ' '],
+                  trailingSuffix: const ['\n'],
+                  trailingSuffixReplaceCount: 3,
+                );
 
         expect(preservedIndent.graphemes.join(), '  alpha\n  ');
         expect(preservedIndent.cursorOffset, 10);

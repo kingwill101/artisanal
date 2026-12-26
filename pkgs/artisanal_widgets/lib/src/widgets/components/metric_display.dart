@@ -1,9 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Color, Style;
 
+import '_component_foundation.dart';
 
-// ignore_for_file: unused_shown_name
 /// Trend direction for a [MetricDisplay].
 enum MetricTrend {
   /// Value is increasing (shown with ▲).

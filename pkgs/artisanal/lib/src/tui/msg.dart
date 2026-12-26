@@ -1,6 +1,8 @@
 import '../style/color.dart';
 import '../style/accessibility.dart' show isDarkColorRgb;
-import '../uv/terminal_renderer.dart' show RenderMetrics;
+
+import 'package:ultraviolet/rendering.dart' show RenderMetrics;
+
 import 'degradation.dart' show RenderBudgetState;
 import 'key.dart';
 
@@ -46,6 +48,42 @@ abstract class Msg {
   /// ticks or metrics samples where processing every queued instance is less
   /// important than keeping interactive input responsive.
   bool get dropWhenInputQueued => false;
+}
+
+/// Requests an idempotent change to diagnostics overlay visibility.
+///
+/// The runtime replies with [DevToolsStateMsg], including when unavailable.
+/// This does not enable diagnostics or change output capture.
+class SetDevToolsVisibleMsg extends Msg {
+  const SetDevToolsVisibleMsg(this.visible);
+
+  /// Requested overlay visibility.
+  final bool visible;
+}
+
+/// Requests the current diagnostics overlay capability and visibility.
+class RequestDevToolsStateMsg extends Msg {
+  const RequestDevToolsStateMsg();
+}
+
+/// Runtime-owned diagnostics state, returned for requests and visibility changes.
+///
+/// Visibility is independent of diagnostic collection and output capture.
+class DevToolsStateMsg extends Msg {
+  const DevToolsStateMsg({
+    required this.available,
+    required this.visible,
+    this.isCommandResponse = false,
+  }) : assert(available || !visible);
+
+  /// Whether this Program was configured with an overlay.
+  final bool available;
+
+  /// Whether the overlay is currently visible.
+  final bool visible;
+
+  /// Whether this reports an explicit set/query command rather than a shortcut.
+  final bool isCommandResponse;
 }
 
 /// Message sent when a key is pressed.

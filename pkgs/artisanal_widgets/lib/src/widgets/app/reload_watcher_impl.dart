@@ -10,12 +10,10 @@ final class ReloadFileWatcher {
     required this.debounce,
     required this.recursive,
     required this.ignoreHidden,
-    required Set<String> extensions,
+    required this._extensions,
     required List<String> roots,
-    required List<StreamSubscription<FileSystemEvent>> subscriptions,
-  }) : _extensions = extensions,
-       roots = List<String>.unmodifiable(roots),
-       _subscriptions = subscriptions;
+    required this._subscriptions,
+  }) : roots = List<String>.unmodifiable(roots);
 
   static Future<ReloadFileWatcher> watch({
     required ReloadController controller,
@@ -70,6 +68,10 @@ final class ReloadFileWatcher {
       );
     }
 
+    // Directory.watch installs its native watcher asynchronously on some
+    // platforms. Yield once so callers can safely create a file immediately
+    // after awaiting watch() without racing watcher initialization.
+    await Future<void>.delayed(Duration.zero);
     return watcher;
   }
 

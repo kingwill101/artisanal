@@ -1,30 +1,19 @@
-// ignore_for_file: unused_shown_name
 import 'dart:collection';
 import 'dart:math' as math;
+
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal/tui.dart'
-    show
-        Cmd,
-        Msg,
-        KeyType,
-        KeyMsg,
-        MouseMsg,
-        MouseAction,
-        MouseButton,
-        HitTestMouseMsg,
-        View,
-        TuiTrace,
-        TraceTag;
-import 'package:artisanal/artisanal.dart'
-    show MarkdownRenderer, markdownToAnsi, AnsiRendererOptions;
+import 'package:artisanal/runtime.dart'
+    show Cmd, Msg, MouseAction, MouseButton, HitTestMouseMsg;
+import 'package:artisanal/markdown.dart'
+    show AnsiRendererOptions, MarkdownRenderer;
+
 import 'geometry.dart';
 import '../core/element.dart' show elementOf;
-import '../core/framework.dart'
-    show BuildContext, StatelessWidget, StatefulWidget, State;
+import '../core/framework.dart' show BuildContext, StatefulWidget, State;
 import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart';
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground, currentTheme;
+import '../theme/theme.dart' show hasDarkBackground;
 
 typedef MarkdownLinkTapCallback = Cmd? Function(String url);
 
@@ -36,7 +25,8 @@ final class _MarkdownLinkOpenedMsg extends Msg {
 ///
 /// Uses the `markdownToAnsi` renderer from the artisanal core package, which
 /// supports headings, bold, italic, code blocks, blockquotes, lists, tables,
-/// horizontal rules, hyperlinks, and syntax highlighting.
+/// horizontal rules, hyperlinks, syntax highlighting, and LaTeX math
+/// (`\(…\)`, `\[…\]`, `$$…$$`, `$…$`).
 ///
 /// ```dart
 /// MarkdownText(
@@ -195,9 +185,8 @@ class MarkdownText extends StatefulWidget {
       hasDarkBackground: hasDarkBackground,
       textStyle: textStyle ?? baseOptions.textStyle,
     );
-    var content = MarkdownRenderer(
-      options: effectiveOptions,
-    ).renderToAnsi(data);
+    var content = MarkdownRenderer(options: effectiveOptions)
+        .renderToAnsi(data);
 
     if (!softWrap && maxWidth != null) {
       content = Layout.truncateLines(content, maxWidth);
@@ -394,6 +383,7 @@ class _MarkdownTextRenderObjectWidget extends LeafRenderObjectWidget {
       maxWidth: maxWidth,
       hasDarkBackground: hasDarkBackground,
     );
+    rt.markDescendantNeedsPaint();
   }
 
   @override
@@ -414,19 +404,13 @@ class _MarkdownTextRenderObjectWidget extends LeafRenderObjectWidget {
 
 class _RenderMarkdownText extends RenderText {
   _RenderMarkdownText({
-    required String data,
-    required AnsiRendererOptions? options,
-    required Style? textStyle,
-    required bool softWrapMarkdown,
-    required int? maxWidth,
-    required bool hasDarkBackground,
-  }) : _data = data,
-       _options = options,
-       _textStyle = textStyle,
-       _softWrapMarkdown = softWrapMarkdown,
-       _maxWidth = maxWidth,
-       _hasDarkBackground = hasDarkBackground,
-       super(text: '', softWrap: false);
+    required this._data,
+    required this._options,
+    required this._textStyle,
+    required this._softWrapMarkdown,
+    required this._maxWidth,
+    required this._hasDarkBackground,
+  }) : super(text: '', softWrap: false);
 
   String _data;
   AnsiRendererOptions? _options;
@@ -445,6 +429,14 @@ class _RenderMarkdownText extends RenderText {
     required int? maxWidth,
     required bool hasDarkBackground,
   }) {
+    if (data != _data ||
+        options != _options ||
+        textStyle != _textStyle ||
+        softWrapMarkdown != _softWrapMarkdown ||
+        maxWidth != _maxWidth ||
+        hasDarkBackground != _hasDarkBackground) {
+      _lastRenderKey = null;
+    }
     _data = data;
     _options = options;
     _textStyle = textStyle;
@@ -488,6 +480,13 @@ class _RenderMarkdownText extends RenderText {
     // context and break list indentation.
     softWrap = false;
     super.layout(constraints);
+  }
+
+  @override
+  String paint() {
+    // Display math is a cell grid. Hard-clipping those lines at the pane
+    // width drops radicals and scripts; let the parent clip visually.
+    return text;
   }
 
   String? linkAt(int x, int y) {

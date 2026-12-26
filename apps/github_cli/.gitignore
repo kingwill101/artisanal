@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+*.exe
+record.cast
+traces/*.log
+web/*.wasm

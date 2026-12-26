@@ -1,8 +1,7 @@
 import 'dart:convert';
 
-import 'package:artisanal/src/terminal/kitty.dart';
-import 'package:artisanal/src/terminal/sixel.dart';
-import 'package:artisanal/src/terminal/iterm2.dart';
+import 'package:artisanal/terminal.dart'
+    show ITerm2Image, KittyImage, SixelImage;
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 
@@ -129,6 +128,16 @@ void main() {
         expect(result, contains('q=2'));
       });
 
+      test('preserves normal cursor movement by default', () {
+        final image = _solidImage(2, 2);
+
+        expect(KittyImage.encode(image), isNot(contains('C=1')));
+        expect(
+          KittyImage.encode(image, suppressCursorMovement: true),
+          contains('C=1'),
+        );
+      });
+
       test('omits quiet parameter when quiet=0', () {
         final image = _solidImage(2, 2);
         final result = KittyImage.encode(image, quiet: 0);
@@ -246,9 +255,8 @@ void main() {
 
         // Extract the base64 payload from the single-chunk sequence.
         // Format: \x1b_G...;BASE64_DATA\x1b\\
-        final payloadMatch = RegExp(
-          r';([A-Za-z0-9+/=]+)\x1b\\',
-        ).firstMatch(result);
+        final payloadMatch = RegExp(r';([A-Za-z0-9+/=]+)\x1b\\')
+            .firstMatch(result);
         expect(
           payloadMatch,
           isNotNull,

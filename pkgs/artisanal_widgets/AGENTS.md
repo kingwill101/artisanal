@@ -6,17 +6,17 @@ Guidance for AI agents and contributors working in `pkgs/artisanal_widgets`.
 
 `artisanal_widgets` is the widget framework of the Artisanal workspace: a
 Flutter-inspired composable widget system for terminal UIs, built on top of
-`artisanal`. This is the **primary package for widget-first apps**; the
-`package:artisanal/...` widget entrypoints are umbrella convenience re-exports
-and should not grow new widget code — keep it here.
+`artisanal`. This is the **primary package for widget-first apps**. Widget
+entrypoints and implementations are owned here; core `artisanal` does not
+depend on or re-export them.
 
 Rendering flows through the element tree into UV buffers:
 `Widget` → `Element` tree → `RenderObject` tree → `Canvas`/`Buffer` →
 `UvTerminalRenderer` → diffed terminal output. `WidgetApp` is itself a
 `Model`, so widget apps run on the same `Program` runtime as plain TEA apps.
 
-Part of a Dart workspace (`resolution: workspace`). SDK: `>=3.10.0 <4.0.0`.
-Version 0.3.0. Depends on `artisanal ^0.5.0`, `image`, `meta`. This package
+Part of a Dart workspace (`resolution: workspace`). SDK: `>=3.13.0 <4.0.0`.
+Version 0.4.0. Depends on `artisanal ^0.6.0`, `image`, `meta`. This package
 has its own `analysis_options.yaml` (`package:lints/recommended.yaml`).
 
 ## Commands
@@ -33,9 +33,9 @@ dart run example/main.dart   # run an example (most are interactive)
 ```
 
 CI (`.github/workflows/ci.yaml`) runs `flutter test pkgs/artisanal_widgets
--r compact` from the repo root on Ubuntu (this is the only package treated as
-a Flutter package; there is no Windows job for it). `flutter analyze` runs at
-the repo root.
+-r compact` from the repo root on Ubuntu and with `--concurrency=1` on
+Windows. This is the only package treated as a Flutter package. `flutter
+analyze` runs at the repo root.
 
 ## Layout
 
@@ -71,14 +71,14 @@ lib/src/widgets/
   navigation/      # Navigator-style routing
   selection/       # shared text-selection surfaces
   charting/        # chart widgets and models
-  focus/ media/ plugins/ chords/ composer/
+  focus/ media/ chords/ composer/
   testing/         # widget_tester, widget_testing, widget_fuzzer,
                    # widget_gauntlet, widget_storm, flicker_analyzer, manual_clock
 test/              # mirrors lib structure (components/, input/, focus/, scroll/,
                    # theme/, gestures/, animation/, navigation/, selection/,
                    # charting/, app/, layout/, core/, perf/, example/)
-example/           # ~70 standalone demos, incl. opencode/, widget_features/,
-                   # uv_effects/, inline_build_monitor/, github_cli/
+example/           # standalone demos, incl. widget_features/,
+                   # uv_effects/, inline_build_monitor/
 tool/              # ANSI dump helpers for debugging output
 ```
 
@@ -110,7 +110,7 @@ tool/              # ANSI dump helpers for debugging output
   selects environment vs session-capability image rendering.
 - **App shells**: `ArtisanalApp` (title + home), `WidgetApp`, reload support
   (`ReloadController`, `ReloadFileWatcher`). Entry: `runWidgetApp(...)` from
-  `package:artisanal/artisanal.dart`. `runWidgetApp` defaults to
+  `package:artisanal_widgets/app.dart`. `runWidgetApp` defaults to
   `MouseMode.allMotion` for hover support — plain `runProgram` needs it set
   explicitly.
 - **Commands**: commands combining runtime-managed commands (`EveryCmd`,
@@ -131,7 +131,7 @@ tool/              # ANSI dump helpers for debugging output
   `charting.dart`, `selection.dart`, `testing.dart`). `artisanal_widgets.dart`
   is the legacy broad surface — prefer stable entrypoints in new code and
   tests. Internal code uses relative imports within `lib/src/widgets`.
-- **API stability**: 0.3.0, depended on by `artisanal` (re-exports). Keep the
+- **API stability**: 0.4.0, built on `artisanal` core. Keep the
   stable entrypoints compiling (`test/stable_entrypoints_test.dart` covers
   them). Prefer additive changes; document changes in `CHANGELOG.md`.
 - **Widget style**: follow the Flutter naming conventions already in use
@@ -155,8 +155,8 @@ tool/              # ANSI dump helpers for debugging output
   need a TTY; quit with `q` / `ctrl+c`.
 - `print()` from app code corrupts a full-screen TUI — use
   `ProgramOptions.withCaptureOutput()` or `Cmd.println`.
-- Do not add new widget implementations to `package:artisanal`; they belong in
-  this package (artisanal only re-exports).
+- Do not add widget implementations or entrypoints to `package:artisanal`;
+  they belong in this package.
 - Terminal image decoding runs off the main TUI isolate; keep image-heavy
   paths from stalling render.
 - Scrollbar/selection/hover behavior has many edge-case regression tests

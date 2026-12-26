@@ -1,9 +1,254 @@
 # Changelog
 
+## 0.4.3
+
+- Repaint asynchronous state and listenable changes without waiting for input
+  or enabling periodic frame ticks.
+
+- Clear completed repeat state on stop, keep enabled fuzzy search results in
+  view, and honor explicit spinner frame resets after parent rebuilds.
+
+- Add reusable fuzzy relevance scoring and optional threshold-based ranked
+  filtering to `SettingsList` and `DialogSelect`, while preserving exact
+  matching by default. `DialogSelect` reports query-driven highlight changes
+  and provides a separate clear event when no results remain, for live previews.
+
+- Add a composable reduced-motion policy to `MediaQueryData` and `MotionScope`;
+  `SpinnerIndicator` displays a stable busy frame and stops its tick loop while
+  motion is disabled, then resumes when the policy is lifted.
+- Propagate reduced-motion policy through `AnimationMixin` to registered
+  controllers, completing one-shot transitions and suspending/resuming repeating
+  animations from their frozen value and direction.
+- Add `State.schedule(Cmd)` for safely queueing runtime effects from lifecycle
+  callbacks after widget-tree reconciliation.
+- Stop `SpinnerIndicator`'s tick chain when deactivated or unmounted, and restart
+  from one fresh tick chain when reactivated.
+- Add a searchable `SettingsList` with typed stable row IDs, grouped settings,
+  bounded directional edits, action rows, async-save serialization, and
+  host-owned accepted values. Saving feedback stays on the row with the pending
+  request; hosts can route adjustment keys while search retains focus.
+- Preserve Shift-wheel horizontal navigation in non-wrapping viewports and
+  Git diff viewers when a scroll policy is installed.
+
+- Add optional `maximumBytes` budgets to `FileImage` and `MemoryImage`, include
+  budgets in provider identity, and report `ImageByteLimitException` consistently
+  across file, memory and network sources. File budgets use streaming reads.
+  These encoded-byte limits do not bound decoded pixel/frame allocations.
+
+- Add controlled `ExpansionTile.expanded` state. Toggle requests leave the
+  accepted value unchanged until the parent updates it.
+
+- Add inherited `ScrollBehaviorScope`, per-widget wheel-policy overrides and
+  bounded fractional accumulation with optional adaptive acceleration across
+  scroll views, lists, scrollbars and diff surfaces. Selection wheel dragging
+  shares the viewport policy; keyboard and edge-autoscroll behavior is unchanged.
+- Allow `WidgetScrollController` to start at a requested content-row offset,
+  clamped when its first layout reports viewport and content extents.
+
+- Fix automatic parent-width wrapping and resize reflow for selectable plain
+  text, Markdown, and view content without requiring a caller-supplied width.
+- Allow selectable text to discover its enclosing scroll viewport, accept wheel
+  scrolling during a drag, and continue edge scrolling until release.
+- Drive stationary edge scrolling through runtime messages so selection and
+  rendered output advance without additional pointer input or frame ticks.
+- Add plain-text `onSelectionChanged` and `onSelectionEnd` callbacks to
+  selectable widgets, their adapters, and `SelectionArea`. Standalone selection
+  now consistently notifies external controller listeners.
+- Fix shared drag-selection coordinates for virtual-list items, including
+  scrolled and cross-item selections with selection-completion callbacks.
+
+## 0.4.2
+
+- Require Dart SDK 3.13.0 or newer.
+
+### Added
+
+- Added `BoxConstraints.enforce` to compose child size requests within
+  authoritative parent bounds without inverted constraint intervals.
+- Added opt-in production UV renderer capture to `WidgetTester` via
+  `enableRenderer: true`, exposing raw ANSI output through `rendererOutput`.
+  Use `altScreen: true` for full-viewport capture instead of inline rendering.
+  The default renderer-disabled test behavior is unchanged.
+- Added opt-in `enableNativeFrameCapture` and `latestNativeFrame` for structured
+  final UV cell snapshots. `artisanal_capture` uses this through
+  `WidgetCaptureMode.renderedFrame`; drawable payloads are not represented.
+- Added a model-backed interactive `TreeView.model` surface for Artisanal's
+  shared `TreeModel`, including focus-aware keyboard navigation, pointer
+  expansion and activation, custom row builders, bounded scrolling, and
+  scrollbars. The original `TreeView(nodes: ...)` API remains compatible.
+- Added `ResizableSplitView`, a reusable horizontal or vertical split with a
+  pointer-draggable separator and minimum pane extents.
+- Added controlled extents and zero-width/zero-height hidden separators to
+  `ResizableSplitView`, allowing panes such as integrated terminals to retain
+  mounted state while being resized or collapsed.
+
+### Changed
+
+- `Stack` now reuses clean child layout and paint output during subtree-only
+  repaints, reducing work for scrollbars and other frequently updated overlays.
+- Stream eligible full-size styled container content directly into its target
+  canvas, avoiding a temporary cell grid and copy. Reusable background and
+  gradient fill templates now update destination cells without cloning.
+- Added idempotent `WidgetApp.dispose()` teardown for mounted element trees.
+  `WidgetTester` and `runWidgetApp` now explicitly release widget state and
+  inherited dependencies without coupling the core `Program` model contract
+  to arbitrary model disposal.
+- `LayoutBuilder` now builds from incoming parent layout constraints rather than
+  `MediaQuery` viewport dimensions. Use `MediaQuery` directly for viewport-based
+  decisions; unbounded parent axes remain unbounded.
+- `Stack` now rejects unsupported `Overflow.visible` instead of silently clipping.
+  Use an ancestor `Overlay` for content outside a component's bounds.
+- Explicit `Container`, `SizedBox`, and flex extents now respect parent minimum
+  and maximum constraints before laying out children. A small application-root
+  widget should use an `Align`/`Center` host to loosen the viewport's minimums.
+- `ConstrainedBox` maximum bounds now limit a child's natural size rather than
+  forcing it to fill the maximum. Use minimum or tight constraints for expansion.
+- Added `showChrome` to `TextEditor` and `CodeEditor` so workbenches that
+  already provide tabs and status bars can use an unboxed editor surface.
+- Added `showDiagnosticBanner` so unchromed editors retain reusable diagnostic
+  feedback by default while application workbenches can provide their own.
+- Updated OpenCode theme selected-row colors to retain readable text contrast
+  instead of using the active border color as a row background.
+
+### Fixed
+
+- Reuse document layout and the allocated scrollbar gutter during offset-only
+  scrolling, avoiding repeated width reflow while preserving paint-wrapper
+  updates, resize handling, and content invalidation.
+- Prevent layout-example failures on unbounded constraints, provide a narrow-pane
+  hint for effect scenes, and bound the vertical split-view showcase inside its
+  scrollable page. Add startup, keyboard, and resize smoke coverage for examples.
+- Preserve layout-built child state across inherited-data updates and initialize
+  children mounted during a frame through the normal runtime command loop.
+- Align offsets and painting with measured child allocations, resolve explicit
+  bounds before child layout, and retain mounted geometry in legacy `view()`.
+- Resolve Stack sizes before positioned stretches, preserve signed negative
+  insets, and implement `StackFit.passthrough` constraint forwarding.
+- Allocate all available integer cells among tight flex children deterministically,
+  reserving loose children's share caps. Reuse measured child sizes for offsets
+  and paint instead of independently redistributing space in each phase.
+- Resolve container dimensions before deflating padding, borders, and margins;
+  clamp excessive margin painting to the allocated outer box.
+- Keep offstage navigator entries invisible and excluded from pointer hit testing
+  even under tight viewport constraints, while preserving their mounted state.
+- Count list separators by additional rendered rows: a single newline joins
+  items without adding a phantom row to content extents and hit-test offsets.
+- Dispose the previous `WidgetTester` program before remounting and reset
+  terminal capture offsets for the new mount.
+- Preserve the caller's `ThemeScope` when opening dialogs through
+  `NavigatorState.showDialog`, and keep the default modal barrier transparent
+  as documented instead of painting over the application.
+- Catch render failures in the diagnostic error screen, preserving Copy and
+  Dismiss/retry behavior. If recovery fails too, report both errors in a bounded
+  fallback with a handled Ctrl+C quit path.
+- Unregister inherited-widget dependents on unmount, preventing providers from
+  retaining removed modal/input subtrees or re-dirtying them on later updates.
+- Dispose temporary container, stack, and scrollbar composition canvases,
+  releasing owned cell references without waiting for garbage collection.
+
+## 0.4.1
+
+### Added
+
+- Added `DiffReviewController` and `DiffReviewViewport` over the core TEA review
+  model, with one composed code/comment scroll extent, lazy expanded thread
+  widgets, sparse height indexing, source-anchored selection, and shared
+  split-panel geometry. Measured thread size changes preserve the visible
+  content anchor. The legacy `GitDiffViewer` remains available unchanged.
+- Added `DiffReviewController.firstVisibleSource` for source lookup in composed
+  viewport coordinates without treating comment rows as diff rows.
+
+### Fixed
+
+- Size `DiffReviewViewport` from actual parent layout constraints, keeping
+  wrapping, scroll metrics, and source hit testing aligned in nested panes.
+- Keep implicit `TextField` and `TextArea` focus IDs stable across parent
+  rebuilds, preserving autofocus and keyboard input in newly opened modals.
+- Preserve terminal graphics escape sequences when clipping rich diff-review
+  cards. Avatar payloads no longer become visible text or consume neighboring
+  author text and diff output.
+- Keep scrollbar content geometry stable while dragging, then apply the latest
+  measured extent on release. Growing inline comments no longer trigger a drag
+  assertion, and collapsing comments after release can shrink the scroll extent.
+  Extent-only changes on release now notify listeners even without an offset change.
+
+## 0.4.0
+
+### Added
+
+- Added `example/text_style`, a runnable catalog covering immutable updates,
+  `Style` composition, span inheritance and resets, selectable text,
+  decorations, and the separate ASCII-art font model.
+
+### Changed
+
+- Moved command-palette item and scored-match primitives plus deterministic
+  matching, selection, and visible-window calculation into `artisanal`; the
+  widget keeps compatibility aliases, mouse/focus/theme chrome, and
+  delegates ranking plus scrolling to the shared controller.
+- Forwarded `RenderMetricsInjector` custom entries to Artisanal's universal
+  program developer tools overlay while preserving the existing widget-local
+  metrics stream.
+- Removed `WidgetApp`'s separate built-in metrics overlay and F12 handler.
+  Widget hosts now enable program diagnostics by default; configure visibility,
+  position, and shortcuts with `ProgramDiagnosticsOptions`.
+- Routed framework internals through Artisanal's narrow runtime entrypoint so
+  widget app imports do not load unrelated native Markdown dependencies.
+- Kept both `app.dart` and the complete `widgets.dart` public surface
+  JavaScript-compilable, including Markdown text rendering with browser image
+  placeholders.
+- Reduced the published package archive by excluding repository-hosted demo
+  media and generated GitHub CLI web artifacts.
+- Moved `runWidgetApp`, `serveWidgetApp`, `Transport`, and widget-oriented
+  program defaults into the package-owned `app.dart` entrypoint.
+- Moved the lower-level chart-painter grid demo into this package because its
+  application shell uses the widget framework.
+- Switched the observer primitives (`Listenable`, `ValueListenable`,
+  `ChangeNotifier`, `ValueNotifier`, `VoidCallback`) to `package:listen`
+  (`listen: ^1.0.1`). `src/widgets/animation/listenable.dart` is now a
+  scoped compatibility re-export of those types; new code should import
+  `package:listen/listen.dart` directly. Public API via
+  `package:artisanal_widgets/widgets.dart` keeps the same names.
+- Aligned `ChangeNotifier` semantics with `package:listen`/Flutter: `hasListeners`
+  and `notifyListeners` are `@protected` (`notifyListeners` remains
+  `@visibleForTesting`). Subclasses calling them internally are unaffected;
+  only direct external callers must route through a subclass wrapper.
+  Listener exceptions route through `Listenable.onError`, and `dispose()`
+  during notification is rejected by `package:listen` (asserts in debug).
+
+### Removed
+
+- Removed the unused slot registry, plugin mounting, mixed slot region, and
+  remote plugin surface widget APIs and examples.
+
+### Fixed
+
+- Fixed a startup panic (`Unsupported operation: Infinity or NaN toInt`)
+  when a scroll viewport had unbounded height: `RenderSingleChildViewport`
+  now shrink-wraps to its content height instead of reporting an infinite
+  size, and the `scrollbar` example bounds its `Scrollbar` with an explicit
+  height like the `scroll` example does.
+- Fixed a reentrant-publish crash (`Bad state: Cannot fire new event`) in
+  `RenderMetricsInjector`: publishes made from inside dispatch (e.g. the
+  metrics listener synchronously triggering another render) are deferred
+  one microtask instead of throwing.
+- Ensured `ReloadFileWatcher.watch` waits for native watcher installation before
+  returning, so immediate file changes are not missed.
+- Preserved `TextStyle` decoration colors through text rendering copies.
+- Preserved `TextStyle` presentation across soft-wrapped continuation lines
+  and made plain and rich `Text` wrap content before resizing `Style` borders
+  and padding.
+- Made the text-style ASCII-font comparison compact and responsive.
+- Kept dividers as single-row structural elements when their requested width
+  exceeds the available layout width.
+
 ## 0.3.0
 
 ### Added
 
+- Added optional immutable `textStyle` overlays to `Text`, `TextSpan`,
+  `SelectableText`, and `SelectableRichText`, with nested inheritance and
+  explicit attribute disabling while retaining the complete `Style` API.
 - Added `MonthlyCalendar` with selected, today, adjacent-month, and marker
   styling.
 - Added `Shadow` presets and `CellFilter` for applying UV buffer effects to a

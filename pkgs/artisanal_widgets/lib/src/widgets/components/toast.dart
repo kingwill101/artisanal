@@ -1,7 +1,7 @@
-import 'package:artisanal/widgets.dart';
-
 import 'package:artisanal/style.dart' show Border;
-// ignore_for_file: unused_shown_name
+
+import '_component_foundation.dart';
+import 'alert.dart';
 
 class Toast extends StatelessWidget {
   Toast({

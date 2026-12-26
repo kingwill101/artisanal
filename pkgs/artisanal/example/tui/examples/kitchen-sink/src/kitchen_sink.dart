@@ -75,13 +75,15 @@ import 'package:artisanal/bubbles.dart'
         UndoManager,
         UndoableCommand;
 import 'package:artisanal/bubbles.dart' as bubbles;
+
 import 'dart:io' as io;
 import 'dart:math' as math;
+
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 import 'package:artisanal/uv.dart' as uv;
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal/src/unicode/grapheme.dart' as uni;
+import 'package:ultraviolet/unicode.dart' as uni;
 import 'package:image/image.dart' as img;
 
 part 'kitchen_sink_core.dart';

@@ -1,7 +1,9 @@
-import 'package:artisanal/tui.dart';
+import 'package:artisanal/runtime.dart';
+
+import '_component_foundation.dart';
+
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/tui.dart' show Cmd, KeyMsg;
-import 'package:artisanal/widgets.dart';
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 
 class Switch extends StatefulWidget {
   Switch({

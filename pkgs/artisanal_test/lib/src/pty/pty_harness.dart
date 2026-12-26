@@ -24,8 +24,7 @@ final class PtyHarness {
 
 /// A live PTY interaction with byte capture and deterministic event ordering.
 final class PtySession {
-  PtySession._({required this.request, required PtyBackend backend})
-    : _backend = backend;
+  PtySession._({required this.request, required this._backend});
 
   static PtySession _attach({
     required PtySpawnRequest request,
@@ -100,11 +99,7 @@ final class PtySession {
     _validateTerminalSize(columns: columns, rows: rows);
     await _backend.resize(columns: columns, rows: rows);
     _record(
-      PtyResizeEvent(
-        elapsed: _clock.elapsed,
-        columns: columns,
-        rows: rows,
-      ),
+      PtyResizeEvent(elapsed: _clock.elapsed, columns: columns, rows: rows),
     );
   }
 
@@ -156,10 +151,7 @@ final class PtySession {
 
       if (_outputDone) {
         completer.completeError(
-          PtyOutputClosedException(
-            pattern: needle,
-            output: _output,
-          ),
+          PtyOutputClosedException(pattern: needle, output: _output),
         );
       }
     }
