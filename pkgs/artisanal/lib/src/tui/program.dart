@@ -318,6 +318,8 @@ class ProgramOptions {
     this.useUltravioletRenderer = true,
     this.useUltravioletInputDecoder = true,
     this.startupProbes,
+    this.autoProgramStatus = false,
+    this.programStatusApp,
     this.hotReload,
     this.diagnostics,
     this.captureOutput = false,
@@ -561,6 +563,16 @@ class ProgramOptions {
   /// primary screen.
   final bool? startupProbes;
 
+  /// Whether [Program] emits an OSC 7501 lifecycle report on exit.
+  ///
+  /// Defaults to `false`; explicit `Cmd.programStatusChange`/`clearProgramStatus`
+  /// commands remain the primary path. When enabled, normal exit reports
+  /// `done`, cancellation reports `idle`, and caught failures report `error`.
+  final bool autoProgramStatus;
+
+  /// Optional stable `app` value included in automatic lifecycle reports.
+  final String? programStatusApp;
+
   /// Whether to enable hot reload when running with `--enable-vm-service`.
   ///
   /// When `null` (the default), hot reload is auto-detected: the runtime
@@ -663,6 +675,8 @@ class ProgramOptions {
     bool? useUltravioletRenderer,
     bool? useUltravioletInputDecoder,
     bool? startupProbes,
+    bool? autoProgramStatus,
+    String? programStatusApp,
     bool? hotReload,
     ProgramDiagnosticsOptions? diagnostics,
     bool? captureOutput,
@@ -708,6 +722,8 @@ class ProgramOptions {
       useUltravioletInputDecoder:
           useUltravioletInputDecoder ?? this.useUltravioletInputDecoder,
       startupProbes: startupProbes ?? this.startupProbes,
+      autoProgramStatus: autoProgramStatus ?? this.autoProgramStatus,
+      programStatusApp: programStatusApp ?? this.programStatusApp,
       hotReload: hotReload ?? this.hotReload,
       diagnostics: diagnostics ?? this.diagnostics,
       captureOutput: captureOutput ?? this.captureOutput,
@@ -784,6 +800,17 @@ class ProgramOptions {
   ProgramOptions withoutStartupProbeOverride() =>
       _copyClearingNullable(startupProbes: null);
 
+  /// Creates options that automatically report OSC 7501 lifecycle states.
+  ///
+  /// [app] is optional and validated when the report is emitted. Calling with
+  /// no [app] clears any previously configured app id.
+  ProgramOptions withAutoProgramStatus({String? app}) =>
+      _copyClearingNullable(autoProgramStatus: true, programStatusApp: app);
+
+  /// Creates options with automatic OSC 7501 lifecycle reporting disabled.
+  ProgramOptions withoutAutoProgramStatus() =>
+      _copyClearingNullable(autoProgramStatus: false, programStatusApp: null);
+
   /// Creates options with custom input stream.
   ProgramOptions withInput(Stream<List<int>> input) => copyWith(input: input);
 
@@ -859,6 +886,8 @@ class ProgramOptions {
     Object? input = _retainValue,
     Object? output = _retainValue,
     Object? startupProbes = _retainValue,
+    Object? autoProgramStatus = _retainValue,
+    Object? programStatusApp = _retainValue,
     Object? cancelSignal = _retainValue,
     Object? movementCapsOverride = _retainValue,
   }) {
@@ -906,6 +935,12 @@ class ProgramOptions {
       startupProbes: identical(startupProbes, _retainValue)
           ? this.startupProbes
           : startupProbes as bool?,
+      autoProgramStatus: identical(autoProgramStatus, _retainValue)
+          ? this.autoProgramStatus
+          : autoProgramStatus as bool,
+      programStatusApp: identical(programStatusApp, _retainValue)
+          ? this.programStatusApp
+          : programStatusApp as String?,
       cancelSignal: identical(cancelSignal, _retainValue)
           ? this.cancelSignal
           : cancelSignal as Future<void>?,
@@ -1296,6 +1331,7 @@ class Program<M extends Model> with HotReloadMixin {
   StartupProbeRunner? _startupProbes;
   StartupProbeContext? _startupProbeContext;
   ProgramStatusSupport? _programStatusSupport;
+  bool _runFailed = false;
 
   /// Stream subscription for input.
   StreamSubscription<List<int>>? _inputSubscription;
@@ -1482,6 +1518,7 @@ class Program<M extends Model> with HotReloadMixin {
     TuiTrace.startSession();
     _running = true;
     _cancelled = false;
+    _runFailed = false;
     _cleanedUp = false;
     _diagnostics?.reset();
     final programDevTools = _programDevTools;
@@ -1561,6 +1598,9 @@ class Program<M extends Model> with HotReloadMixin {
       _setupCancelListener();
       await _initialize();
       await _runCompleter!.future;
+    } catch (_) {
+      _runFailed = true;
+      rethrow;
     } finally {
       await _cleanup();
       _running = false;
@@ -4538,6 +4578,28 @@ class Program<M extends Model> with HotReloadMixin {
     _forceRender();
   }
 
+  void _emitAutoProgramStatus() {
+    if (!_options.autoProgramStatus) return;
+    final terminal = _terminal;
+    if (terminal == null || !terminal.supportsAnsi || !terminal.isTerminal) {
+      return;
+    }
+    final state = _panic != null || _runFailed || _killed
+        ? ProgramStatusState.error
+        : _cancelled
+        ? ProgramStatusState.idle
+        : ProgramStatusState.done;
+    final app = _options.programStatusApp;
+    ProgramStatus build(String? app) => ProgramStatus(state: state, app: app);
+    ProgramStatus status;
+    try {
+      status = build(app);
+    } on ArgumentError {
+      status = build(null);
+    }
+    terminal.write(status.toOsc());
+  }
+
   /// Cleans up resources and restores terminal state.
   ///
   /// This method is designed to be robust and always restore the terminal,
@@ -4637,6 +4699,8 @@ class Program<M extends Model> with HotReloadMixin {
     trySync(() {
       _disableAppliedTerminalModes();
     });
+
+    trySync(_emitAutoProgramStatus);
 
     // Flush all buffered escape sequences (alt-screen exit, cursor restore,
     // mouse disable) to stdout before disposing the terminal. Without this,
