@@ -2,12 +2,12 @@
 
 ## Unreleased
 
+## 0.6.3
+
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,
   which left labels unclickable in some terminals. Hyperlinks now emit one
   OSC 8 pair around each rendered line.
-
-## 0.6.3
 
 - Bound desktop-notification subprocesses, discard their output and resolve
   executable paths without spawning `which`. Treat notification text as data
