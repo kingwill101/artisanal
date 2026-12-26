@@ -213,8 +213,13 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
     if (narrate) {
       stdout.writeln('  -> OSC 7501 ${_describe(status)}');
     } else {
-      // Progress ticks rewrite one line instead of flooding scrollback.
-      stdout.write('\r\x1b[2K  -> OSC 7501 ${_describe(status)}');
+      // Progress ticks rewrite one short line in place instead of
+      // flooding scrollback or wrapping mid-description at narrow widths.
+      final progress = status.progress;
+      stdout.write(
+        '\r\x1b[2K  -> ${status.state.name}'
+        '${progress == null ? '' : ' $progress%'}\x1b[0K',
+      );
       stdout.flush();
     }
   }
@@ -325,7 +330,10 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
         if (stepIndex < _steps.length - 1) {
           enterStep(stepIndex + 1);
         } else {
-          stdout.writeln('Already at the done end state; press q to exit.');
+          stdout.write(
+            '\r\x1b[2KAlready at the done end state; press q to exit.',
+          );
+          stdout.flush();
         }
         continue;
       }
@@ -343,8 +351,18 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
   }
 
   try {
-    input.echoMode = false;
-    input.lineMode = false;
+    // Some PTYs (nested/Rex panes) reject mode changes after stdin has
+    // reached EOF; never let terminal-mode bookkeeping kill the demo.
+    try {
+      input.echoMode = false;
+    } on StdinException {
+      // Leave terminal modes untouched and continue.
+    }
+    try {
+      input.lineMode = false;
+    } on StdinException {
+      // As above.
+    }
     stdout.writeln('OSC 7501 Program Status demo');
     stdout.writeln(_knownConsumers);
     stdout.writeln(
@@ -368,8 +386,19 @@ Future<int> _runInteractive({required bool autoPlayInitially}) async {
     cancelTick();
     cancelAuto();
     await inputSub?.cancel();
-    input.echoMode = previousEcho;
-    input.lineMode = previousLine;
+    // Restoring modes can fail with EBADF when the PTY stdin is already
+    // gone (observed in Rex panes on exit); exiting cleanly matters more
+    // than restoring a terminal that no longer exists.
+    try {
+      input.echoMode = previousEcho;
+    } on StdinException {
+      // Terminal already gone.
+    }
+    try {
+      input.lineMode = previousLine;
+    } on StdinException {
+      // As above.
+    }
   }
 }
 
