@@ -31,6 +31,11 @@ final class PtySession {
     required PtyBackend backend,
   }) {
     final session = PtySession._(request: request, backend: backend);
+    // If the backend exit future fails before any caller awaits
+    // waitForExit(), an unobserved completer error would be reported as
+    // an uncaught asynchronous error. Install an internal observer up
+    // front; later waitForExit() awaiters still receive the failure.
+    session._exitCompleter.future.ignore();
     session._outputSubscription = backend.output.listen(
       session._handleOutput,
       onError: session._handleOutputError,
@@ -54,6 +59,7 @@ final class PtySession {
   final Completer<int> _exitCompleter = Completer<int>();
 
   late final StreamSubscription<Uint8List> _outputSubscription;
+  final Set<Future<void>> _pendingOperations = <Future<void>>{};
   Future<PtyTrace>? _closeFuture;
   Object? _outputError;
   StackTrace? _outputErrorStack;
@@ -83,18 +89,33 @@ final class PtySession {
   PtyTrace get trace => PtyTrace(request: request, events: _capturedEvents);
 
   /// Writes [bytes] and records them after the backend accepts the write.
-  Future<void> sendBytes(List<int> bytes) async {
+  Future<void> sendBytes(List<int> bytes) => _trackOperation(_sendBytes(bytes));
+
+  Future<void> _sendBytes(List<int> bytes) async {
     _ensureInteractive();
     final copy = Uint8List.fromList(bytes);
     await _backend.write(copy);
     _record(PtyInputEvent(elapsed: _clock.elapsed, bytes: copy));
   }
 
+  /// Tracks an in-flight backend operation (including its event-recording
+  /// continuation) so [close] can settle it before finalizing the trace.
+  Future<void> _trackOperation(Future<void> operation) {
+    _pendingOperations.add(operation);
+    operation.then<void>((_) {}, onError: (_, _) {}).whenComplete(() {
+      _pendingOperations.remove(operation);
+    });
+    return operation;
+  }
+
   /// UTF-8 encodes [text], writes it, and records the exact encoded bytes.
   Future<void> sendText(String text) => sendBytes(utf8.encode(text));
 
   /// Resizes the PTY and records the successful size change.
-  Future<void> resize({required int columns, required int rows}) async {
+  Future<void> resize({required int columns, required int rows}) =>
+      _trackOperation(_resize(columns: columns, rows: rows));
+
+  Future<void> _resize({required int columns, required int rows}) async {
     _ensureInteractive();
     _validateTerminalSize(columns: columns, rows: rows);
     await _backend.resize(columns: columns, rows: rows);
@@ -216,7 +237,9 @@ final class PtySession {
   }
 
   /// Requests child termination without closing the session immediately.
-  Future<void> kill() async {
+  Future<void> kill() => _trackOperation(_kill());
+
+  Future<void> _kill() async {
     _ensureInteractive();
     await _backend.kill();
   }
@@ -280,14 +303,32 @@ final class PtySession {
     }
 
     await _outputSubscription.cancel();
+
+    // Settle operations that passed _ensureInteractive() before closing
+    // began but whose backend futures complete afterwards, so a
+    // successful write/resize is never missing from the final trace.
+    // Failures are captured like other cleanup errors.
+    if (_pendingOperations.isNotEmpty) {
+      try {
+        await Future.wait(_pendingOperations.toList());
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStackTrace ??= stackTrace;
+      }
+    }
+
     _outputDone = true;
     if (!_stateController.isClosed) {
       _stateController.add(null);
     }
     _clock.stop();
     _closed = true;
-    await _stateController.close();
-    await _eventController.close();
+    // Do not await these closes: a paused public events/state listener
+    // would otherwise deadlock session cleanup until it resumes or
+    // cancels. Owned resources (backend, subscriptions, clock) above
+    // are all awaited; only consumer-paced delivery is detached.
+    unawaited(_stateController.close());
+    unawaited(_eventController.close());
 
     if (firstError != null) {
       Error.throwWithStackTrace(firstError, firstStackTrace!);

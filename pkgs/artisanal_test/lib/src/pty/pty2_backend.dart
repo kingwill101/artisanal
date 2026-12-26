@@ -67,7 +67,7 @@ final class Pty2Backend implements PtyBackend {
     // Incremental decoding buffers incomplete multibyte sequences
     // across writes instead of replacing them per chunk.
     _writeSubscription = _writeController.stream
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(_pty.write);
     _outputSubscription = _pty.out.listen(
       (chunk) {
@@ -120,8 +120,11 @@ final class Pty2Backend implements PtyBackend {
     await _outputSubscription?.cancel();
     _outputSubscription = null;
     _pty.kill();
+    // Do not await: this controller is single-subscription, so its
+    // close future never completes when nobody subscribed to output
+    // (a public spawn() caller may close without ever listening).
     if (!_outputController.isClosed) {
-      await _outputController.close();
+      unawaited(_outputController.close());
     }
   }
 }

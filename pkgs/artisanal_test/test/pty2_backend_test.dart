@@ -74,6 +74,14 @@ void main() {
         timeout: const Duration(seconds: 15),
       );
 
+      // Invalid UTF-8 input is replaced, not thrown as an uncaught
+      // asynchronous error from the decoder stream.
+      await session.sendBytes([0xFF, 0x0D, 0x0A]);
+      await session.waitForText(
+        'echo: \uFFFD',
+        timeout: const Duration(seconds: 15),
+      );
+
       await session.resize(columns: 40, rows: 10);
       await session.sendText('quit\r\n');
 
@@ -98,4 +106,19 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
+
+  test('close completes without an output subscriber', () async {
+    // A caller may use the backend directly from spawn() and close it
+    // without ever listening to output; close must not depend on a
+    // consumer draining the output controller.
+    final backend = await Pty2Backend.spawn(
+      PtySpawnRequest(
+        executable: Platform.resolvedExecutable,
+        arguments: [_fixturePath()],
+        columns: 80,
+        rows: 24,
+      ),
+    );
+    await backend.close().timeout(const Duration(seconds: 10));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

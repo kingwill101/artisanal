@@ -41,6 +41,47 @@ void main() {
       expect(() => input.bytes[0] = 9, throwsUnsupportedError);
     });
 
+    test(
+      'close settles in-flight writes before finalizing the trace',
+      () async {
+        final gate = Completer<void>();
+        backend.writeGate = gate;
+        final sending = session.sendText('x');
+        await Future<void>.delayed(Duration.zero);
+
+        final closing = session.close(terminate: false);
+        gate.complete();
+        await sending;
+
+        final trace = await closing.timeout(const Duration(seconds: 5));
+        expect(trace.events.whereType<PtyInputEvent>(), hasLength(1));
+      },
+    );
+
+    test('close does not wait for paused event consumers', () async {
+      final subscription = session.events.listen((_) {});
+      addTearDown(subscription.cancel);
+      subscription.pause();
+
+      final trace = await session
+          .close(terminate: false)
+          .timeout(const Duration(seconds: 5));
+      expect(trace.request.executable, 'fixture');
+      subscription.resume();
+      await subscription.cancel();
+    });
+
+    test('exit failures are preserved for later waitForExit', () async {
+      final failure = StateError('exit boom');
+      backend.failExit(failure);
+      // Give the failure a chance to surface as unhandled if the session
+      // did not install an internal observer at attach time.
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      await expectLater(session.waitForExit(), throwsA(same(failure)));
+    });
+
     test('matches output across arbitrary backend chunks', () async {
       final matchFuture = session.waitForText('Count: 1');
 
@@ -175,6 +216,9 @@ final class _FakePtyBackend implements PtyBackend {
   final List<List<int>> writes = <List<int>>[];
   final List<_Resize> resizes = <_Resize>[];
 
+  /// When set, [write] waits for this completer before recording.
+  Completer<void>? writeGate;
+
   bool _outputClosed = false;
   bool _closed = false;
 
@@ -188,6 +232,12 @@ final class _FakePtyBackend implements PtyBackend {
     _outputController.add(Uint8List.fromList(utf8.encode(text)));
   }
 
+  void failExit(Object error) {
+    if (!_exitCompleter.isCompleted) {
+      _exitCompleter.completeError(error);
+    }
+  }
+
   Future<void> finish(int exitCode) async {
     if (!_exitCompleter.isCompleted) {
       _exitCompleter.complete(exitCode);
@@ -198,6 +248,7 @@ final class _FakePtyBackend implements PtyBackend {
   @override
   Future<void> write(Uint8List bytes) async {
     _ensureOpen();
+    await writeGate?.future;
     writes.add(List<int>.unmodifiable(bytes));
   }
 
