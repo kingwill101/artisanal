@@ -90,6 +90,7 @@ class _PseudoTerminalViewState extends State<PseudoTerminalView> {
             widget.pty.ackProcessed();
           }
         case _PtyExitEvent():
+          _terminal.dropTransientProgramStatuses();
           if (widget.quitOnExit) return runtime.Cmd.quit();
       }
     }

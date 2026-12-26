@@ -29,10 +29,11 @@ validation. Sequence boundary scanning and feature-reply extraction reuse the
 existing ANSI parser (`Ansi.consumeEscapeSequence`) from `ultraviolet`; no new
 ANSI scanner is introduced.
 
-`artisanal_pty` is intentionally untouched. Its `VirtualTerminal` is an
-embedding-specific emulator; the reusable record store is usable by any
-emulator host that already parses OSC sequences and can later be wired into
-`VirtualTerminal` without duplicating protocol logic.
+`artisanal_pty`'s `VirtualTerminal` is a thin adapter over that store: it
+forwards parsed OSC sequences to `ProgramStatusStore.applyOsc`, writes the
+returned feature reply back through `takePendingResponses()`, and applies the
+lifecycle hooks. No protocol grammar, limit, or record logic lives in the PTY
+package.
 
 ## Program side (`package:artisanal/terminal.dart`)
 
@@ -108,11 +109,12 @@ print(record?.effectiveApp);
   sequence 4096 bytes, key 16, msg 2732/2048, title 256/192, app 32, id 128/32
   per segment/8 levels, and uses 256-record LRU eviction. A limit violation,
   invalid base64/UTF-8, or decoded control character discards the whole report.
-  Malformed pairs are skipped, unknown keys are ignored, repeated keys are
+  malformed pairs are skipped, unknown keys are ignored, repeated keys are
   last-wins, and unrecognized/missing states or invalid ids ignore the report
-  without falling back to the root record. Base64 decoding uses
-  `base64.normalize` so optional padding and strict validation share the SDK
-  codec.
+  without falling back to the root record. Every pair is validated before a
+  repeated key is replaced so an earlier violation cannot be masked. Base64
+  decoding uses `base64.normalize` so optional padding and strict validation
+  share the SDK codec.
 - Records replace completely on each report. `state=clear` removes the
   addressed record and descendants; root clear removes every record.
   Missing `app` inherits from the nearest ancestor, exposed as
@@ -122,7 +124,13 @@ print(record?.effectiveApp);
   removes every record for RIS (`ESC c`); DECSTR (`CSI ! p`) and alternate
   screen switches should leave the store untouched; `dropTransient()` removes
   `working` and `blocked` records for process exit and shell prompts (OSC 133
-  `A`), keeping `done`, `error`, and `idle`.
+  `A`), keeping `done`, `error`, and `idle`. `applyOsc` recognizes OSC 133 `A`
+  directly and drops transient records.
+- `VirtualTerminal` exposes the store as `programStatus`, routes all OSC
+  sequences through `applyOsc`, answers feature-detection queries via
+  `takePendingResponses()`, clears records on RIS (`ESC c`), and exposes
+  `dropTransientProgramStatuses()`. `PseudoTerminalView` calls that method when
+  its child PTY exits.
 
 ## Limits and security
 
@@ -157,13 +165,13 @@ requires. The feature reply contains no report data.
 - `pkgs/artisanal/test/io/console_new_methods_test.dart`: `Console` emission.
 - `pkgs/artisanal/test/tui/program_status_cmd_test.dart`: command classes,
   `Cmd` helpers, and end-to-end `Program` emission through `StringTerminal`.
+- `pkgs/artisanal_pty/test/program_status_test.dart`: `VirtualTerminal`
+  integration (records, feature replies, split sequences, lifecycle, RIS).
+- `pkgs/artisanal_pty/test/pseudo_terminal_view_test.dart`: PTY feature query
+  reply wiring.
 
 ## Out of scope / follow-ups
 
-- **Emulator wiring**: `artisanal_pty`'s `VirtualTerminal` is unchanged. A
-  follow-up can feed its parsed OSC bodies to `ProgramStatusStore.applyOsc`,
-  write the returned feature reply through `takePendingResponses()`, and call
-  `clear()`/`dropTransient()` on RIS, OSC 133 `A`, and PTY exit.
 - **OSC 9;4 mapping**: not implemented. A terminal may map OSC 9;4 progress to
   the root record and must stop doing so after the first OSC 7501 report until
   RIS.
