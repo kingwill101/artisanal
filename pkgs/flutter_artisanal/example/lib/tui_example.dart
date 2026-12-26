@@ -1,5 +1,5 @@
 import 'package:artisanal/style.dart' as uv;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_artisanal/flutter_artisanal.dart' as uv;
 
 class CounterModel implements uv.Model {
