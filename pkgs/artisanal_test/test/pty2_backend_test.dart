@@ -47,12 +47,22 @@ void main() {
         }
       });
 
-      await session.waitForText('ready', timeout: const Duration(seconds: 15));
-      await session.sendText('hello\n');
-      await session.waitForText(
-        'echo: hello',
-        timeout: const Duration(seconds: 15),
-      );
+      try {
+        await session.waitForText(
+          'ready',
+          timeout: const Duration(seconds: 15),
+        );
+        await session.sendText('hello\n');
+        await session.waitForText(
+          'echo: hello',
+          timeout: const Duration(seconds: 15),
+        );
+      } on PtyTimeoutException {
+        // Surface what the child actually emitted (e.g. platform-specific
+        // startup errors) instead of only the timeout summary.
+        print('captured output:\n${session.outputText}');
+        rethrow;
+      }
       await session.resize(columns: 40, rows: 10);
       await session.sendText('quit\n');
 
