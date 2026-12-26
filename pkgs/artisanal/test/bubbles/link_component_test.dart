@@ -41,6 +41,19 @@ void main() {
         LinkComponent.supportsOsc8(term: 'linux', termProgram: ''),
         isFalse,
       );
+      // TERM values naming ANSI color capability are not OSC 8 evidence.
+      for (final term in [
+        'xterm',
+        'xterm-256color',
+        'screen-256color',
+        'rxvt-256color',
+      ]) {
+        expect(
+          LinkComponent.supportsOsc8(term: term, termProgram: ''),
+          isFalse,
+          reason: term,
+        );
+      }
     });
   });
 }

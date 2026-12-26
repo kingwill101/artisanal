@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'link_support.dart';
 
 class LinkComponent extends DisplayComponent {
   const LinkComponent({
@@ -45,31 +46,19 @@ class LinkComponent extends DisplayComponent {
   );
 
   /// Whether a terminal identified by [term]/[termProgram] is known to
-  /// honor OSC 8 hyperlinks.
-  ///
-  /// Generic ANSI support is not enough: `stdout.supportsAnsiEscapes`
-  /// only proves SGR/Cursor sequences work, so unknown terminals report
-  /// `false` rather than claiming clickable links they may not render
-  /// (#20). Callers that know their terminal can show the raw URL
-  /// alongside the label as a fallback.
+  /// honor OSC 8 hyperlinks. See `supportsOsc8Terminal` for the rules;
+  /// unknown terminals report `false`.
   static bool supportsOsc8({
     required String term,
     required String termProgram,
     bool hasWtSession = false,
     String? conemuAnsi,
-  }) {
-    if (termProgram == 'iTerm.app') return true;
-    if (termProgram == 'vscode') return true;
-    if (termProgram == 'Hyper') return true;
-    if (termProgram == 'WezTerm') return true;
-    if (termProgram == 'ghostty') return true;
-    if (hasWtSession) return true;
-    if (conemuAnsi == 'ON') return true;
-    if (term.contains('xterm') || term.contains('256color')) return true;
-    if (term.contains('kitty') || term.contains('ghostty')) return true;
-    if (term == 'foot' || term == 'foot-extra') return true;
-    return false;
-  }
+  }) => supportsOsc8Terminal(
+    term: term,
+    termProgram: termProgram,
+    hasWtSession: hasWtSession,
+    conemuAnsi: conemuAnsi,
+  );
 }
 
 class LinkGroupComponent extends DisplayComponent {

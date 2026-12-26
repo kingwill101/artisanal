@@ -101,9 +101,13 @@ void main() {
           expect(osc8Count(line), 2, reason: 'line: $line');
           expect(line, contains('\x1b]8;;https://example.com\x1b\\'));
         }
-        expect(Style.stripAnsi(rendered).split('\n'), [
-          for (final line in lines) Style.stripAnsi(line),
-        ]);
+        // Wrapping must not change the label text: compare against the
+        // same underlined, width-constrained style without a hyperlink
+        // (an independent expected value, including alignment spaces).
+        final unlinked = Style.stripAnsi(
+          Style().underline().width(4).render('AAA BBB'),
+        );
+        expect(Style.stripAnsi(rendered), equals(unlinked));
       });
 
       test('multiline underlined hyperlink emits one pair per line', () {
