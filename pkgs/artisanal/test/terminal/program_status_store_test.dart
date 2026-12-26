@@ -414,12 +414,16 @@ void main() {
       expect(store.recordFor('error-job'), isNotNull);
     });
 
-    test('applyOsc drops transient records on OSC 133 A', () {
+    test('applyOsc drops transient records on OSC 133 A only', () {
       final store = _store();
       _report(store, 'state=working:app=deploy');
       _report(store, 'state=blocked:id=blocked-job:kind=question');
       _report(store, 'state=done:id=done-job');
       _report(store, 'state=error:id=error-job');
+
+      expect(store.applyOsc('\x1b]133;D;0\x07'), isNull);
+      expect(store.root, isNotNull);
+      expect(store.recordFor('blocked-job'), isNotNull);
 
       expect(store.applyOsc('\x1b]133;A\x1b\\'), isNull);
       expect(store.root, isNull);
@@ -442,6 +446,83 @@ void main() {
       expect(store.isEmpty, isTrue);
       expect(store.records, isEmpty);
       expect(store.clear(), isFalse);
+    });
+  });
+
+  group('OSC 9;4 progress mapping', () {
+    test('maps ConPTY states into the root record', () {
+      final store = _store();
+
+      expect(store.applyProgress('\x1b]9;4;4;50\x1b\\'), isTrue);
+      expect(store.root!.state, ProgramStatusState.working);
+      expect(store.root!.progress, 50);
+      expect(store.root!.kind, isNull);
+
+      expect(store.applyProgress('\x1b]9;4;1\x07'), isTrue);
+      expect(store.root!.state, ProgramStatusState.working);
+      expect(store.root!.progress, isNull);
+
+      expect(store.applyProgress('\x1b]9;4;2\x07'), isTrue);
+      expect(store.root!.state, ProgramStatusState.error);
+
+      expect(store.applyProgress('\x1b]9;4;3\x07'), isTrue);
+      expect(store.root!.state, ProgramStatusState.done);
+    });
+
+    test('applyOsc routes OSC 9;4 and validates state and percent', () {
+      final store = _store();
+
+      expect(store.applyOsc('\x1b]9;4;4;40\x1b\\'), isNull);
+      expect(store.root!.state, ProgramStatusState.working);
+      expect(store.root!.progress, 40);
+
+      for (final invalid in [
+        '\x1b]9;4;5;40\x1b\\',
+        '\x1b]9;4;4\x1b\\',
+        '\x1b]9;4;4;101\x1b\\',
+        '\x1b]9;4;4;-1\x1b\\',
+        '\x1b]9;4;4;40;1\x1b\\',
+        '\x1b]9;4;x;40\x1b\\',
+        '\x1b]9;4;4;40',
+      ]) {
+        expect(store.applyProgress(invalid), isFalse, reason: invalid);
+      }
+      expect(store.root!.progress, 40);
+    });
+
+    test('remove only clears a progress-derived root record', () {
+      final store = _store();
+      expect(store.applyProgress('\x1b]9;4;4;30\x07'), isTrue);
+      expect(store.root, isNotNull);
+      expect(store.applyProgress('\x1b]9;4;0\x07'), isTrue);
+      expect(store.root, isNull);
+
+      _report(store, 'state=done:app=deploy');
+      expect(store.applyOsc('\x1b]9;4;0\x07'), isNull);
+      expect(store.root!.state, ProgramStatusState.done);
+      expect(store.root!.app, 'deploy');
+    });
+
+    test('real OSC 7501 reports suppress mapping until RIS', () {
+      final store = _store();
+
+      expect(store.applyProgress('\x1b]9;4;4;20\x07'), isTrue);
+      expect(store.applyOsc('\x1b]7501;?\x1b\\'), isNotNull);
+      expect(store.applyProgress('\x1b]9;4;4;90\x07'), isTrue);
+      expect(store.root!.progress, 90);
+
+      _report(store, 'state=blocked:kind=permission:app=deploy');
+      expect(store.applyProgress('\x1b]9;4;3\x07'), isFalse);
+      expect(store.root!.state, ProgramStatusState.blocked);
+      expect(store.root!.kind, ProgramStatusKind.permission);
+
+      _report(store, 'state=clear');
+      expect(store.applyProgress('\x1b]9;4;4;10\x07'), isFalse);
+
+      store.clear();
+      expect(store.applyProgress('\x1b]9;4;4;10\x07'), isTrue);
+      expect(store.root!.state, ProgramStatusState.working);
+      expect(store.root!.progress, 10);
     });
   });
 

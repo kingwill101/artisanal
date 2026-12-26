@@ -254,7 +254,9 @@ final class VirtualTerminal {
           }
           final next = input.codeUnitAt(end) == 0x07 ? end + 1 : end + 2;
           final sequence = input.substring(i, next);
-          if (sequence.startsWith('\x1b]7501;') ||
+          if (sequence.startsWith('\x1b]9;4;')) {
+            _programStatus.applyProgress(sequence);
+          } else if (sequence.startsWith('\x1b]7501;') ||
               sequence.startsWith('\x1b]133;A')) {
             final reply = _programStatus.applyOsc(sequence);
             if (reply != null) _pendingResponses.write(reply);

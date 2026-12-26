@@ -413,6 +413,8 @@ final class ProgramStatusStore {
 
   final Map<String?, _StoredProgramStatus> _records =
       <String?, _StoredProgramStatus>{};
+  bool _progressMappingSuppressed = false;
+  bool _rootFromProgress = false;
 
   /// Number of stored records.
   int get length => _records.length;
@@ -471,9 +473,11 @@ final class ProgramStatusStore {
 
   /// Removes every record, as required by a full terminal reset (`RIS`).
   bool clear() {
-    if (_records.isEmpty) return false;
+    final changed = _records.isNotEmpty;
     _records.clear();
-    return true;
+    _progressMappingSuppressed = false;
+    _rootFromProgress = false;
+    return changed;
   }
 
   /// Drops `working` and `blocked` records.
@@ -487,6 +491,7 @@ final class ProgramStatusStore {
           record.state == ProgramStatusState.working ||
           record.state == ProgramStatusState.blocked,
     );
+    if (!_records.containsKey(null)) _rootFromProgress = false;
     return _records.length != before;
   }
 
@@ -511,6 +516,10 @@ final class ProgramStatusStore {
       dropTransient();
       return null;
     }
+    if (body.startsWith('9;4;')) {
+      applyProgress(sequence);
+      return null;
+    }
     if (!body.startsWith('7501;')) return null;
     final sequenceBytes = utf8.encode(sequence).length;
     if (sequenceBytes > ProgramStatusLimits.sequenceBytes) return null;
@@ -518,6 +527,71 @@ final class ProgramStatusStore {
     if (payload.trim() == '?') return ProgramStatusSupport.all.toOsc();
     applyReportBody(payload, sequenceByteLength: sequenceBytes);
     return null;
+  }
+
+  /// Maps an `OSC 9;4` progress sequence to the root record.
+  ///
+  /// Accepts `0` (remove), `1` (indeterminate busy), `2` (error), `3` (done),
+  /// and `4;percent` (working with `0`-`100`). Mapping is ignored after any
+  /// OSC 7501 report until [clear] (RIS), and `0` only removes a root record
+  /// created by this mapping.
+  bool applyProgress(String sequence) {
+    if (_progressMappingSuppressed || sequence.isEmpty) return false;
+    final end = uv.Ansi.consumeEscapeSequence(sequence, 0);
+    if (end != sequence.length) return false;
+    final isSt = sequence.endsWith('\x1b\\');
+    final isBel = sequence.endsWith('\x07');
+    if (!isSt && !isBel) return false;
+    if (!sequence.startsWith('\x1b]9;4;')) return false;
+    if (utf8.encode(sequence).length > ProgramStatusLimits.sequenceBytes) {
+      return false;
+    }
+    final bodyEnd = sequence.length - (isSt ? 2 : 1);
+    final parts = sequence.substring(6, bodyEnd).split(';');
+    if (parts.isEmpty || parts.length > 2) return false;
+    final statusCode = _parseUnsigned(parts[0]);
+    if (statusCode == null || statusCode > 4) return false;
+    final percent = parts.length == 2 ? _parseUnsigned(parts[1]) : null;
+    if (parts.length == 2 && (percent == null || percent > 100)) return false;
+
+    switch (statusCode) {
+      case 0:
+        if (!_rootFromProgress || !_records.containsKey(null)) return false;
+        _records.remove(null);
+        _rootFromProgress = false;
+        return true;
+      case 1:
+        return _storeProgressRoot(ProgramStatusState.working);
+      case 2:
+        return _storeProgressRoot(ProgramStatusState.error);
+      case 3:
+        return _storeProgressRoot(ProgramStatusState.done);
+      case 4:
+        if (percent == null) return false;
+        return _storeProgressRoot(
+          ProgramStatusState.working,
+          progress: percent,
+        );
+      default:
+        return false;
+    }
+  }
+
+  bool _storeProgressRoot(ProgramStatusState state, {int? progress}) {
+    final existed = _records.remove(null) != null;
+    if (!existed && _records.length >= maxRecords) {
+      _records.remove(_records.keys.first);
+    }
+    _records[null] = _StoredProgramStatus(
+      state: state,
+      kind: null,
+      progress: progress,
+      app: null,
+      title: null,
+      msg: null,
+    );
+    _rootFromProgress = true;
+    return true;
   }
 
   /// Applies one OSC 7501 report body.
@@ -534,6 +608,7 @@ final class ProgramStatusStore {
   /// ignores the report.
   void applyReportBody(String body, {required int sequenceByteLength}) {
     if (sequenceByteLength > ProgramStatusLimits.sequenceBytes) return;
+    _progressMappingSuppressed = true;
 
     String? stateName;
     String? id;
@@ -611,6 +686,7 @@ final class ProgramStatusStore {
     if (state == ProgramStatusState.clear) {
       if (id == null) {
         _records.clear();
+        _rootFromProgress = false;
       } else {
         _records.removeWhere(
           (key, _) => key == id || (key != null && key.startsWith('$id/')),
@@ -632,6 +708,7 @@ final class ProgramStatusStore {
       _records.remove(_records.keys.first);
     }
     _records[id] = stored;
+    if (id == null) _rootFromProgress = false;
   }
 }
 
@@ -678,6 +755,11 @@ int? _parseProgress(String? value) {
   final parsed = int.tryParse(value);
   if (parsed == null || parsed > 100) return null;
   return parsed;
+}
+
+int? _parseUnsigned(String value) {
+  if (!_digitsPattern.hasMatch(value)) return null;
+  return int.tryParse(value);
 }
 
 bool _isKey(String key) => _keyPattern.hasMatch(key);

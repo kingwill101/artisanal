@@ -135,6 +135,10 @@ void main() {
     terminal.writeText('\x1b]7501;state=done:id=done-job\x1b\\');
     terminal.writeText('\x1b]7501;state=error:id=error-job\x1b\\');
 
+    terminal.writeText('\x1b]133;D;0\x07');
+    expect(terminal.programStatus.root, isNotNull);
+    expect(terminal.programStatus.recordFor('blocked-job'), isNotNull);
+
     terminal.writeText('\x1b]133;A\x1b\\');
 
     expect(terminal.programStatus.root, isNull);
@@ -147,6 +151,30 @@ void main() {
     terminal.dropTransientProgramStatuses();
     expect(terminal.programStatus.recordFor('exit-job'), isNull);
     expect(terminal.programStatus.recordFor('done-job'), isNotNull);
+  });
+
+  test('maps OSC 9;4 into root and suppresses after real reports', () {
+    final terminal = VirtualTerminal();
+
+    terminal.writeText('\x1b]9;4;4;40\x07');
+    expect(terminal.programStatus.root!.state, ProgramStatusState.working);
+    expect(terminal.programStatus.root!.progress, 40);
+
+    terminal.writeText('\x1b]9;4;0\x07');
+    expect(terminal.programStatus.isEmpty, isTrue);
+
+    terminal.writeText('\x1b]9;4;2\x07');
+    expect(terminal.programStatus.root!.state, ProgramStatusState.error);
+
+    terminal.writeText('\x1b]7501;state=blocked:kind=permission\x1b\\');
+    terminal.writeText('\x1b]9;4;4;80\x07');
+    expect(terminal.programStatus.root!.state, ProgramStatusState.blocked);
+    expect(terminal.programStatus.root!.progress, isNull);
+
+    terminal.writeText('\x1bc');
+    terminal.writeText('\x1b]9;4;4;15\x07');
+    expect(terminal.programStatus.root!.state, ProgramStatusState.working);
+    expect(terminal.programStatus.root!.progress, 15);
   });
 
   test('RIS clears records; DECSTR and screen changes retain them', () {
