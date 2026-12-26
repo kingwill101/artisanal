@@ -52,7 +52,9 @@ void main() {
           'ready',
           timeout: const Duration(seconds: 15),
         );
-        await session.sendText('hello\n');
+        // CRLF: ConPTY only submits the line on CR (Enter); Unix PTYs
+        // translate CR to NL via ICRNL, so this works on both.
+        await session.sendText('hello\r\n');
         await session.waitForText(
           'echo: hello',
           timeout: const Duration(seconds: 15),
@@ -64,7 +66,7 @@ void main() {
         rethrow;
       }
       await session.resize(columns: 40, rows: 10);
-      await session.sendText('quit\n');
+      await session.sendText('quit\r\n');
 
       final exitCode = await session.waitForExit(
         timeout: const Duration(seconds: 15),
