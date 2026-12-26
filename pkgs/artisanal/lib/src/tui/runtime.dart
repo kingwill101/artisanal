@@ -77,6 +77,7 @@ export 'msg.dart'
         PasteMsg,
         CustomMsg,
         CapabilityMsg,
+        ProgramStatusSupportMsg,
         TerminalVersionMsg,
         ModifyOtherKeysMsg,
         PrimaryDeviceAttributesMsg,

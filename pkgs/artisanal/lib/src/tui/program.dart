@@ -25,6 +25,7 @@ import '../layout/layout.dart' show Layout;
 import '../style/chars.dart';
 import '../style/color.dart' show Color;
 import 'background_color_probe.dart';
+import 'program_status_probe.dart';
 import 'uv_capability_probe.dart';
 
 import 'package:ultraviolet/terminal.dart';
@@ -1294,6 +1295,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   StartupProbeRunner? _startupProbes;
   StartupProbeContext? _startupProbeContext;
+  ProgramStatusSupport? _programStatusSupport;
 
   /// Stream subscription for input.
   StreamSubscription<List<int>>? _inputSubscription;
@@ -1444,6 +1446,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// normally swallowed to ensure terminal restoration always completes,
   /// but they are collected here for inspection.
   List<Object> get cleanupErrors => List.unmodifiable(_cleanupErrors);
+
+  /// OSC 7501 support detected by startup probing or feature replies.
+  ///
+  /// `null` when probes were skipped, unsupported, or no reply arrived.
+  ProgramStatusSupport? get programStatusSupport => _programStatusSupport;
 
   /// Returns the current model (for testing).
   M? get currentModel => _model;
@@ -2642,7 +2649,8 @@ class Program<M extends Model> with HotReloadMixin {
     if (term == null) return;
     if (!_shouldRunStartupProbes(term)) return;
 
-    final probes = <StartupProbe>[UvCapabilityProbe()];
+    final programStatusProbe = ProgramStatusProbe();
+    final probes = <StartupProbe>[programStatusProbe, UvCapabilityProbe()];
 
     // Avoid messing with normal terminal output in inline mode. Users can
     // always override via UV_EMOJI_WIDTH/EMOJI_WIDTH if needed.
@@ -2658,8 +2666,6 @@ class Program<M extends Model> with HotReloadMixin {
       }
     }
 
-    if (probes.isEmpty) return;
-
     final ctx = StartupProbeContext(terminal: term);
     _startupProbeContext = ctx;
 
@@ -2668,6 +2674,11 @@ class Program<M extends Model> with HotReloadMixin {
     final runner = StartupProbeRunner(probes);
     _startupProbes = runner;
     await runner.runAll(ctx);
+    if (programStatusProbe.support case final support?) {
+      _programStatusSupport = support;
+    } else if (programStatusProbe.wasUnsupported) {
+      _programStatusSupport = null;
+    }
   }
 
   bool _shouldRunStartupProbes(TuiTerminal term) {
@@ -2951,6 +2962,9 @@ class Program<M extends Model> with HotReloadMixin {
   /// Processes a message through the model.
   void _processMessage(Msg msg, {bool deferRender = false}) {
     if (_model == null) return;
+    if (msg is ProgramStatusSupportMsg) {
+      _programStatusSupport = msg.support;
+    }
 
     final devTools = _programDevTools;
     if (msg is SetDevToolsVisibleMsg || msg is RequestDevToolsStateMsg) {
