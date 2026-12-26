@@ -2,6 +2,13 @@
 
 ## 0.6.3
 
+- Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
+  every glyph when combined with underline/strikethrough grapheme styling,
+  which left labels unclickable in some terminals. Hyperlinks now emit one
+  OSC 8 pair around each rendered line. `LinkComponent.isSupported` no
+  longer falls back to generic ANSI support; it now reports only terminals
+  known to honor OSC 8 (see `LinkComponent.supportsOsc8`).
+
 - Added OSC 7501 Program Status Protocol support: validated `ProgramStatus`
   reports and feature-detection `ProgramStatusSupport` helpers;
   `ProgramStatusStore` parsing, hierarchy/clear, limits, OSC 133 `A` and
