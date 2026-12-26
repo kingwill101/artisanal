@@ -275,6 +275,11 @@ void main() {
         'state=done:msg=${_b64('ok')}:title=${'a' * 257}',
         // Invalid base64 on clear must not clear anything.
         'state=clear:msg=AAAAA',
+        // Repeated keys must not mask an earlier limit/base64/control failure.
+        'state=clear:app=${'a' * 33}:app=ok',
+        'state=done:title=${'a' * 257}:title=ok',
+        'state=done:msg=AAAAA:msg=${_b64('ok')}',
+        'state=done:msg=${_b64('bad\nline')}:msg=${_b64('ok')}',
       ];
 
       for (final body in violations) {
@@ -407,6 +412,25 @@ void main() {
       expect(store.recordFor('idle-job'), isNotNull);
       expect(store.recordFor('done-job'), isNotNull);
       expect(store.recordFor('error-job'), isNotNull);
+    });
+
+    test('applyOsc drops transient records on OSC 133 A', () {
+      final store = _store();
+      _report(store, 'state=working:app=deploy');
+      _report(store, 'state=blocked:id=blocked-job:kind=question');
+      _report(store, 'state=done:id=done-job');
+      _report(store, 'state=error:id=error-job');
+
+      expect(store.applyOsc('\x1b]133;A\x1b\\'), isNull);
+      expect(store.root, isNull);
+      expect(store.recordFor('blocked-job'), isNull);
+      expect(store.recordFor('done-job'), isNotNull);
+      expect(store.recordFor('error-job'), isNotNull);
+
+      _report(store, 'state=working:id=worker');
+      expect(store.applyOsc('\x1b]133;A;aid=1\x07'), isNull);
+      expect(store.recordFor('worker'), isNull);
+      expect(store.recordFor('done-job'), isNotNull);
     });
 
     test('clear removes every record for full reset', () {

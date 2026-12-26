@@ -5,7 +5,8 @@
 - Added OSC 7501 Program Status Protocol support: validated `ProgramStatus`
   reports with protocol grammar/limit enforcement, feature-detection
   `ProgramStatusSupport` query/reply helpers, terminal-side parsing and
-  record tracking (`ProgramStatusStore`, `ProgramStatusRecord`),
+  record tracking (`ProgramStatusStore`, `ProgramStatusRecord`, including
+  OSC 133 `A` transient drops and feature replies),
   `Console.setProgramStatus` / `clearProgramStatus`, a `Terminal` emitter
   extension, and TUI commands (`Cmd.programStatusChange`,
   `Cmd.clearProgramStatus`, `ProgramStatusChangeCmd`,

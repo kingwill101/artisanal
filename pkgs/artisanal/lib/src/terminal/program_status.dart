@@ -490,11 +490,13 @@ final class ProgramStatusStore {
     return _records.length != before;
   }
 
-  /// Applies one complete OSC 7501 sequence.
+  /// Applies one complete OSC sequence related to program status.
   ///
-  /// Uses the existing ultraviolet ANSI parser to validate the sequence
-  /// boundaries. Returns the feature-detection reply sequence when [sequence]
-  /// is a query, or `null` otherwise.
+  /// Handles OSC 7501 reports/queries and the OSC 133 `A` shell prompt marker
+  /// (which drops transient `working`/`blocked` records). Uses the existing
+  /// ultraviolet ANSI parser to validate sequence boundaries. Returns the
+  /// feature-detection reply sequence for an OSC 7501 query, or `null`
+  /// otherwise.
   String? applyOsc(String sequence) {
     if (sequence.isEmpty) return null;
     final end = uv.Ansi.consumeEscapeSequence(sequence, 0);
@@ -502,10 +504,17 @@ final class ProgramStatusStore {
     final isSt = sequence.endsWith('\x1b\\');
     final isBel = sequence.endsWith('\x07');
     if (!isSt && !isBel) return null;
-    if (!sequence.startsWith('\x1b]7501;')) return null;
+    if (!sequence.startsWith('\x1b]')) return null;
+    final bodyEnd = sequence.length - (isSt ? 2 : 1);
+    final body = sequence.substring(2, bodyEnd);
+    if (body == '133;A' || body.startsWith('133;A;')) {
+      dropTransient();
+      return null;
+    }
+    if (!body.startsWith('7501;')) return null;
     final sequenceBytes = utf8.encode(sequence).length;
     if (sequenceBytes > ProgramStatusLimits.sequenceBytes) return null;
-    final payload = sequence.substring(7, sequence.length - (isSt ? 2 : 1));
+    final payload = body.substring(5);
     if (payload.trim() == '?') return ProgramStatusSupport.all.toOsc();
     applyReportBody(payload, sequenceByteLength: sequenceBytes);
     return null;
@@ -518,91 +527,85 @@ final class ProgramStatusStore {
   /// `BEL`) and is checked against the 4096-byte limit.
   ///
   /// The whole report is discarded if it violates any limit, contains invalid
-  /// base64/UTF-8, or decodes to a control character. Malformed pairs and
-  /// unknown keys are skipped, repeated keys use the last value, and an absent
-  /// or unrecognized `state` ignores the report.
+  /// base64/UTF-8, or decodes to a control character. Every pair is validated
+  /// before replacing a repeated key, so an earlier violation cannot be masked
+  /// by a later duplicate. Malformed pairs and unknown keys are skipped,
+  /// repeated keys use the last value, and an absent or unrecognized `state`
+  /// ignores the report.
   void applyReportBody(String body, {required int sequenceByteLength}) {
     if (sequenceByteLength > ProgramStatusLimits.sequenceBytes) return;
 
-    final pairs = <String, String>{};
-    var malformedId = false;
+    String? stateName;
+    String? id;
+    String? kindName;
+    String? progressName;
+    String? app;
+    String? title;
+    String? msg;
     for (final rawPair in body.split(':')) {
       final pair = rawPair.trim();
       if (pair.isEmpty) continue;
       final equals = pair.indexOf('=');
       if (equals <= 0) {
-        if (pair == 'id') malformedId = true;
+        if (pair == 'id') return;
         continue;
       }
       final key = pair.substring(0, equals).trim();
       final value = pair.substring(equals + 1).trim();
       // A malformed id pair must not silently turn into the root record.
-      if (key == 'id' && !_isValue(value)) {
-        malformedId = true;
-        continue;
-      }
+      if (key == 'id' && !_isValue(value)) return;
       if (key.isEmpty || !_isKey(key)) continue;
       if (!_isValue(value)) continue;
       if (key.length > ProgramStatusLimits.keyBytes) return;
-      pairs[key] = value;
+
+      // Validate every pair, including repeated keys, before replacing the
+      // previous value so an earlier limit/base64 violation discards the whole
+      // report rather than being masked by a later valid pair.
+      switch (key) {
+        case 'state':
+          stateName = value;
+        case 'id':
+          if (!_isValidId(value)) return;
+          id = value;
+        case 'kind':
+          kindName = value;
+        case 'progress':
+          progressName = value;
+        case 'app':
+          if (value.length > ProgramStatusLimits.appBytes) return;
+          app = _isValidApp(value) ? value : null;
+        case 'title':
+          final decoded = _decodeTextValue(
+            value,
+            encodedLimit: ProgramStatusLimits.titleEncodedBytes,
+            decodedLimit: ProgramStatusLimits.titleDecodedBytes,
+          );
+          if (decoded == null) return;
+          title = decoded;
+        case 'msg':
+          final decoded = _decodeTextValue(
+            value,
+            encodedLimit: ProgramStatusLimits.msgEncodedBytes,
+            decodedLimit: ProgramStatusLimits.msgDecodedBytes,
+          );
+          if (decoded == null) return;
+          msg = decoded;
+      }
     }
 
-    final stateName = pairs['state'];
     if (stateName == null) return;
     final state = _stateFromWire(stateName);
     if (state == null) return;
 
-    final rawId = pairs['id'];
-    if (rawId != null) {
-      if (!_isValidId(rawId)) return;
-    } else if (malformedId) {
-      return;
-    }
-    final id = rawId;
-
-    String? title;
-    if (pairs.containsKey('title')) {
-      final raw = pairs['title']!;
-      if (raw.length > ProgramStatusLimits.titleEncodedBytes) return;
-      final bytes = _decodeBase64(raw);
-      if (bytes == null ||
-          bytes.length > ProgramStatusLimits.titleDecodedBytes) {
-        return;
-      }
-      final decoded = _decodeText(bytes);
-      if (decoded == null) return;
-      title = decoded;
-    }
-
-    String? msg;
-    if (pairs.containsKey('msg')) {
-      final raw = pairs['msg']!;
-      if (raw.length > ProgramStatusLimits.msgEncodedBytes) return;
-      final bytes = _decodeBase64(raw);
-      if (bytes == null || bytes.length > ProgramStatusLimits.msgDecodedBytes) {
-        return;
-      }
-      final decoded = _decodeText(bytes);
-      if (decoded == null) return;
-      msg = decoded;
-    }
-
-    String? app;
-    if (pairs.containsKey('app')) {
-      final raw = pairs['app']!;
-      if (raw.length > ProgramStatusLimits.appBytes) return;
-      if (_isValidApp(raw)) app = raw;
-    }
-
     ProgramStatusKind? kind;
     if (state == ProgramStatusState.blocked) {
-      kind = _kindFromWire(pairs['kind']);
+      kind = _kindFromWire(kindName);
     }
 
     int? progress;
     if (state == ProgramStatusState.working ||
         state == ProgramStatusState.blocked) {
-      progress = _parseProgress(pairs['progress']);
+      progress = _parseProgress(progressName);
     }
 
     if (state == ProgramStatusState.clear) {
@@ -720,6 +723,17 @@ List<int>? _decodeBase64(String value) {
   } on FormatException {
     return null;
   }
+}
+
+String? _decodeTextValue(
+  String raw, {
+  required int encodedLimit,
+  required int decodedLimit,
+}) {
+  if (raw.length > encodedLimit) return null;
+  final bytes = _decodeBase64(raw);
+  if (bytes == null || bytes.length > decodedLimit) return null;
+  return _decodeText(bytes);
 }
 
 String? _decodeText(List<int> bytes) {
