@@ -61,6 +61,8 @@ import 'package:ultraviolet/input.dart' as uvev;
 // Re-export control messages for convenience
 export 'cmd.dart'
     show
+        ProgramStatusChangeCmd,
+        ClearProgramStatusCmd,
         SetWindowTitleMsg,
         ClearScreenMsg,
         EnterAltScreenMsg,
@@ -4754,6 +4756,11 @@ bool _isTerminalReportRequest(String data) {
     }
     if (remaining.startsWith(Ansi.requestModifyOtherKeys)) {
       remaining = remaining.substring(Ansi.requestModifyOtherKeys.length);
+      matchedAny = true;
+      continue;
+    }
+    if (remaining.startsWith(Ansi.requestProgramStatusSupport)) {
+      remaining = remaining.substring(Ansi.requestProgramStatusSupport.length);
       matchedAny = true;
       continue;
     }

@@ -2,6 +2,16 @@
 
 ## 0.6.3
 
+- Added OSC 7501 Program Status Protocol support: validated `ProgramStatus`
+  reports with protocol grammar/limit enforcement, feature-detection
+  `ProgramStatusSupport` query/reply helpers, terminal-side parsing and
+  record tracking (`ProgramStatusStore`, `ProgramStatusRecord`),
+  `Console.setProgramStatus` / `clearProgramStatus`, a `Terminal` emitter
+  extension, and TUI commands (`Cmd.programStatusChange`,
+  `Cmd.clearProgramStatus`, `ProgramStatusChangeCmd`,
+  `ClearProgramStatusCmd`, `Cmd.requestProgramStatusSupport`). See
+  `docs/program_status.md`.
+
 - Bound desktop-notification subprocesses, discard their output and resolve
   executable paths without spawning `which`. Treat notification text as data
   rather than command options or interpolated AppleScript. Add

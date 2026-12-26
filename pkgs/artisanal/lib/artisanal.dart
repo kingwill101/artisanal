@@ -139,6 +139,14 @@ export 'src/terminal/socket_host.dart'
 // Terminal utilities
 export 'src/terminal/terminal.dart'
     show
+        ProgramStatus,
+        ProgramStatusKind,
+        ProgramStatusLimits,
+        ProgramStatusRecord,
+        ProgramStatusState,
+        ProgramStatusStore,
+        ProgramStatusSupport,
+        ProgramStatusTerminalExtension,
         Terminal,
         StdioTerminal,
         StringTerminal,

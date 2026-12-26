@@ -153,6 +153,7 @@ void main() {
 ## Where to go next
 
 - [docs_index.md](docs_index.md) - Full documentation index
+- [program_status.md](program_status.md) - OSC 7501 program status reports
 - [renderer.md](renderer.md)
 - [uv.md](uv.md)
 - [tui.md](tui.md)

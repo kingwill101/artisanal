@@ -8,6 +8,18 @@ library;
 // ANSI escape sequences
 export 'ansi.dart' show Ansi;
 
+// OSC 7501 Program Status Protocol
+export 'program_status.dart'
+    show
+        ProgramStatus,
+        ProgramStatusKind,
+        ProgramStatusLimits,
+        ProgramStatusRecord,
+        ProgramStatusState,
+        ProgramStatusStore,
+        ProgramStatusSupport,
+        ProgramStatusTerminalExtension;
+
 // Terminal graphics protocol encoders are owned by Ultraviolet.
 export 'package:ultraviolet/rendering.dart'
     show KittyImage, ITerm2Image, SixelImage;
