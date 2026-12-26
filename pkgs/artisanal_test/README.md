@@ -77,14 +77,16 @@ excluded so API keys, tokens, and other secrets cannot leak into CI artifacts.
 {"type":"resize","elapsedMicros":9102,"columns":40,"rows":12}
 ```
 
-## Planned backends
+## Backends
 
-The first native adapter should retain exact bytes. Candidates: `pty2` (already
-used by `artisanal_pty` for local processes) or `portable_pty`, whose
-synchronous blocking read API needs an asynchronous read pump or a
-non-blocking polling primitive before it can safely accept writes and resize
-commands while output is idle. Keeping that concern behind `PtyBackend` lets us
-add the adapter without redesigning scenarios or traces.
+`Pty2Backend.spawn` is the native adapter, backed by `package:pty2` (the same
+stack `artisanal_pty` uses for embedded terminals) and usable directly as a
+`PtyHarness` factory. Because pty2 exposes decoded text rather than raw
+master-side bytes, chunks are re-encoded as UTF-8; see the adapter's doc
+comment for the fidelity caveats. A `portable_pty` adapter remains possible
+behind the same `PtyBackend` contract — its synchronous blocking read API
+needs an asynchronous read pump before it can accept writes and resize
+commands while output is idle.
 
 The next layer after native spawning is a virtual-terminal driver that consumes
 `PtyOutputEvent` bytes and exposes semantic screen assertions.

@@ -1,0 +1,6 @@
+tags:
+  native-pty:
+    description: >-
+      Tests that spawn a real child process under a native PTY. Excluded
+      from ordinary runs with --exclude-tags native-pty when a sandbox or
+      platform has no usable PTY support.
