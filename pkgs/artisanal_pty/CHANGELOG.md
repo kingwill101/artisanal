@@ -2,10 +2,11 @@
 
 ## 0.1.1
 
-- Wire OSC 7501 program status tracking into `VirtualTerminal`: forward OSC
-  sequences to `ProgramStatusStore`, answer feature-detection queries through
-  `takePendingResponses()`, clear records on RIS, drop transient records on
-  OSC 133 `A` and PTY exit, and expose records through `programStatus`.
+- Wire OSC 7501 program status tracking into `VirtualTerminal`: forward
+  OSC 7501/133 `A`/9;4 sequences to `ProgramStatusStore`, answer
+  feature-detection queries through `takePendingResponses()`, clear records on
+  RIS, drop transient records on OSC 133 `A` and PTY exit, and expose records
+  through `programStatus`.
 - Require Dart SDK 3.13.0 or newer.
 - Normalize bare line feeds from raw PTY output so shell output starts at
   column zero instead of drifting across the terminal.
