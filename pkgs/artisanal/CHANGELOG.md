@@ -1,7 +1,5 @@
 # Changelog
 
-## Unreleased
-
 ## 0.6.3
 
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
