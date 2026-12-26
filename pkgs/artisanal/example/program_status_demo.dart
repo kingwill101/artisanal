@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/tui.dart';
 
 const _app = 'program-status-demo';
 
@@ -124,6 +125,7 @@ String _stepNarration(int index) => switch (index) {
 };
 
 Future<void> main(List<String> args) async {
+  final console = Console();
   final unsupported = args.where(
     (arg) =>
         arg != '--self-check' &&
@@ -132,277 +134,245 @@ Future<void> main(List<String> args) async {
         arg != '--help',
   );
   if (unsupported.isNotEmpty) {
-    stderr.writeln('Unknown argument: ${unsupported.first}');
-    _printUsage();
+    console.writeErr('Unknown argument: ${unsupported.first}');
+    _printUsage(console);
     exitCode = 64;
     return;
   }
   if (args.contains('--help')) {
-    _printUsage();
+    _printUsage(console);
     return;
   }
   if (args.contains('--self-check')) {
-    exitCode = _runSelfCheck() ? 0 : 1;
+    exitCode = _runSelfCheck(console) ? 0 : 1;
     return;
   }
   try {
     exitCode = await _runInteractive(
+      console: console,
       // Steps advance automatically unless --manual is passed; any
       // keypress also switches back to manual stepping.
       autoPlayInitially: !args.contains('--manual'),
     );
   } catch (error, stack) {
-    stderr.writeln('Demo failed: $error\n$stack');
+    console.writeErr('Demo failed: $error\n$stack');
     exitCode = 1;
   }
 }
 
-void _printUsage() {
-  stdout.writeln(
+void _printUsage(Console console) {
+  console.writeln(
     'Usage: dart run pkgs/artisanal/example/program_status_demo.dart [options]',
   );
-  stdout.writeln('');
-  stdout.writeln('Options:');
-  stdout.writeln(
+  console.writeln('');
+  console.writeln('Options:');
+  console.writeln(
     '  --self-check  Run the scripted demo against ProgramStatusStore and print records',
   );
-  stdout.writeln(
+  console.writeln(
     '  --auto        Advance interactive steps automatically (default)',
   );
-  stdout.writeln('  --manual      Advance steps only on keypress');
-  stdout.writeln('  --help        Show this help');
-  stdout.writeln('');
-  stdout.writeln(
+  console.writeln('  --manual      Advance steps only on keypress');
+  console.writeln('  --help        Show this help');
+  console.writeln('');
+  console.writeln(
     'Interactive keys: 1-7 jump to a step, Enter/Space next, a auto-play, c clear, q/Ctrl-C quit.',
   );
-  stdout.writeln(_knownConsumers);
+  console.writeln(_knownConsumers);
 }
 
-Future<int> _runInteractive({required bool autoPlayInitially}) async {
-  final input = stdin;
-  if (!input.hasTerminal) {
-    stderr.writeln(
+Future<int> _runInteractive({
+  required Console console,
+  required bool autoPlayInitially,
+}) async {
+  if (!stdin.hasTerminal) {
+    console.writeErr(
       'Interactive mode needs a TTY. Run with --self-check for a headless run.',
     );
     return 64;
   }
+  await runProgram(
+    _DemoModel(autoPlay: autoPlayInitially),
+    options: const ProgramOptions(),
+  );
+  console.writeln('');
+  console.writeln(
+    'Exiting without clearing; done/error records remain visible in Ghostty/Rex.',
+  );
+  return 0;
+}
 
-  final console = Console();
-  final previousEcho = input.echoMode;
-  final previousLine = input.lineMode;
-  final done = Completer<void>();
-  StreamSubscription<List<int>>? inputSub;
-  Timer? tickTimer;
-  Timer? autoTimer;
-  var stepIndex = 0;
-  var progress = 0;
-  var autoPlay = autoPlayInitially;
-  var inEscape = false;
+/// One heartbeat of the demo's progress/auto-advance clock.
+final class _DemoTickMsg extends Msg {
+  const _DemoTickMsg();
+}
 
-  void emit(ProgramStatus status, {bool narrate = true}) {
-    console.setProgramStatus(status);
-    // OSC 7501 `title` is the record label; terminals are free to ignore
-    // it for their window/tab title (Rex names tabs after the program).
-    // Mirror root titles into the OSC 2 window title so the change is
-    // visible in Ghostty's title bar as well.
-    if (status.state == ProgramStatusState.clear && status.id == null) {
-      console.setTerminalTitle('OSC 7501 demo');
-    } else if (status.id == null && status.title != null) {
-      console.setTerminalTitle('${status.title} · ${status.state.name}');
-    }
-    if (narrate) {
-      stdout.writeln('  -> OSC 7501 ${_describe(status)}');
-    } else {
-      // Progress ticks rewrite one short line in place instead of
-      // flooding scrollback or wrapping mid-description at narrow widths.
-      final progress = status.progress;
-      stdout.write(
-        '\r\x1b[2K  -> ${status.state.name}'
-        '${progress == null ? '' : ' $progress%'}\x1b[0K',
+/// TEA model for the interactive demo.
+///
+/// The [Program] runtime owns the terminal entirely: key input arrives
+/// as [KeyMsg]s, redraws happen through [view], progress ticks are a
+/// chained [Cmd.tick], and every status/title change goes out as a
+/// command — no direct stdout or escape-sequence writing.
+final class _DemoModel implements Model {
+  const _DemoModel({
+    this.step = 0,
+    this.progress = 0,
+    this.autoPlay = true,
+    this.ticksInStep = 0,
+  });
+
+  final int step;
+  final int progress;
+  final bool autoPlay;
+  final int ticksInStep;
+
+  static const _tickInterval = Duration(milliseconds: 250);
+  static const _autoAdvanceTicks = 16; // 4 seconds per step.
+
+  Cmd _tick() => Cmd.tick(_tickInterval, (_) => const _DemoTickMsg());
+
+  List<ProgramStatus> _statusesFor(int index, int progressValue) =>
+      switch (index) {
+        0 => [_workingStatus(progressValue)],
+        1 => [_blockedPermissionStatus()],
+        2 => [_blockedAuthStatus()],
+        3 => [_rootDeployStatus(), _usEastStatus(), _euWestStatus()],
+        4 => [
+          ProgramStatus.clear(id: 'us-east'),
+          ProgramStatus.clear(id: 'eu-west'),
+          _errorStatus(),
+        ],
+        5 => [ProgramStatus.clear()],
+        _ => [
+          ProgramStatus.clear(id: 'us-east'),
+          ProgramStatus.clear(id: 'eu-west'),
+          _doneStatus(),
+        ],
+      };
+
+  /// Commands emitted when entering [step]: the status reports for the
+  /// step plus a window-title sync (OSC 2) from the root record's title.
+  Cmd _stepCmds() {
+    final statuses = _statusesFor(step, progress);
+    final root = statuses.lastWhere(
+      (status) => status.id == null,
+      orElse: () => statuses.last,
+    );
+    final title = root.state == ProgramStatusState.clear
+        ? 'OSC 7501 demo'
+        : '${root.title} · ${root.state.name}';
+    return Cmd.batch([
+      for (final status in statuses) Cmd.programStatusChange(status),
+      Cmd.setWindowTitle(title),
+    ]);
+  }
+
+  (Model, Cmd?) _enterStep(int index, {required bool autoPlay}) {
+    final model = _DemoModel(
+      step: index.clamp(0, _steps.length - 1),
+      autoPlay: autoPlay,
+    );
+    return (model, model._stepCmds());
+  }
+
+  /// The next tick to schedule, plus a working-progress report while the
+  /// demo is on the ticking step.
+  Cmd _nextTick(int progressValue) {
+    final tick = _tick();
+    if (step != 0) return tick;
+    return Cmd.batch([
+      tick,
+      Cmd.programStatusChange(_workingStatus(progressValue)),
+    ]);
+  }
+
+  @override
+  Cmd? init() => Cmd.batch([_tick(), _stepCmds()]);
+
+  @override
+  (Model, Cmd?) update(Msg msg) {
+    if (msg is _DemoTickMsg) {
+      final nextProgress = step == 0
+          ? (progress >= 100 ? 10 : progress + 10)
+          : progress;
+      final ticks = ticksInStep + 1;
+      if (autoPlay && step < _steps.length - 1 && ticks >= _autoAdvanceTicks) {
+        return _enterStep(step + 1, autoPlay: true);
+      }
+      final model = _DemoModel(
+        step: step,
+        progress: nextProgress,
+        autoPlay: autoPlay,
+        ticksInStep: ticks,
       );
-      stdout.flush();
-    }
-  }
-
-  void cancelTick() {
-    tickTimer?.cancel();
-    tickTimer = null;
-  }
-
-  void cancelAuto() {
-    autoTimer?.cancel();
-    autoTimer = null;
-  }
-
-  void quit() {
-    if (done.isCompleted) return;
-    cancelTick();
-    cancelAuto();
-    done.complete();
-  }
-
-  void printHeader(int index) {
-    stdout.writeln('');
-    stdout.writeln('=== Step ${index + 1}/7: ${_steps[index]} ===');
-    stdout.writeln(_stepNarration(index));
-  }
-
-  late final void Function(int index) enterStep;
-
-  void scheduleAuto() {
-    cancelAuto();
-    if (!autoPlay || stepIndex == _steps.length - 1) return;
-    autoTimer = Timer(const Duration(seconds: 4), () {
-      if (!done.isCompleted && autoPlay) {
-        enterStep(stepIndex + 1);
-      }
-    });
-  }
-
-  enterStep = (int index) {
-    cancelTick();
-    cancelAuto();
-    stepIndex = index.clamp(0, _steps.length - 1);
-    printHeader(stepIndex);
-
-    switch (stepIndex) {
-      case 0:
-        progress = 0;
-        emit(_workingStatus(progress));
-        tickTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
-          if (done.isCompleted) return;
-          progress = (progress + 10).clamp(0, 100);
-          emit(_workingStatus(progress), narrate: false);
-          if (progress >= 100) progress = 0;
-        });
-      case 1:
-        emit(_blockedPermissionStatus());
-      case 2:
-        emit(_blockedAuthStatus());
-      case 3:
-        emit(_rootDeployStatus());
-        emit(_usEastStatus());
-        emit(_euWestStatus());
-      case 4:
-        emit(ProgramStatus.clear(id: 'us-east'));
-        emit(ProgramStatus.clear(id: 'eu-west'));
-        emit(_errorStatus());
-      case 5:
-        emit(ProgramStatus.clear());
-      case 6:
-        emit(ProgramStatus.clear(id: 'us-east'));
-        emit(ProgramStatus.clear(id: 'eu-west'));
-        emit(_doneStatus());
-        cancelAuto();
-        autoPlay = false;
+      return (model, model._nextTick(nextProgress));
     }
 
-    if (stepIndex == _steps.length - 1) {
-      stdout.writeln(
-        'Demo reached the done end state; press q to exit (done is left visible).',
-      );
-    } else {
-      scheduleAuto();
-    }
-  };
-
-  void handleInput(List<int> bytes) {
-    for (final byte in bytes) {
-      if (inEscape) {
-        if (byte >= 0x40 && byte <= 0x7e) inEscape = false;
-        continue;
+    if (msg is KeyMsg) {
+      final key = msg.key;
+      if (key.ctrl && key.runes.contains(0x63)) {
+        return (this, Cmd.quit());
       }
-      if (byte == 0x1b) {
-        inEscape = true;
-        continue;
+      if (key.type == KeyType.enter || key.type == KeyType.space) {
+        if (step >= _steps.length - 1) return (this, null);
+        return _enterStep(step + 1, autoPlay: false);
       }
-      if (byte == 0x03 || byte == 0x71 || byte == 0x51) {
-        quit();
-        return;
-      }
-      if (byte >= 0x31 && byte <= 0x37) {
-        autoPlay = false;
-        enterStep(byte - 0x31);
-        continue;
-      }
-      if (byte == 0x0d || byte == 0x0a || byte == 0x20) {
-        autoPlay = false;
-        if (stepIndex < _steps.length - 1) {
-          enterStep(stepIndex + 1);
-        } else {
-          stdout.write(
-            '\r\x1b[2KAlready at the done end state; press q to exit.',
-          );
-          stdout.flush();
+      if (key.type == KeyType.runes && key.runes.length == 1) {
+        final ch = key.runes.first;
+        if (ch == 0x71 || ch == 0x51) return (this, Cmd.quit()); // q / Q
+        if (ch >= 0x31 && ch <= 0x37) {
+          return _enterStep(ch - 0x31, autoPlay: false); // 1-7
         }
-        continue;
-      }
-      if (byte == 0x63 || byte == 0x43) {
-        autoPlay = false;
-        enterStep(5);
-        continue;
-      }
-      if (byte == 0x61 || byte == 0x41) {
-        autoPlay = !autoPlay;
-        stdout.writeln(autoPlay ? 'Auto-play on.' : 'Auto-play off.');
-        scheduleAuto();
+        if (ch == 0x61 || ch == 0x41) {
+          // a / A: toggle auto-play.
+          return (
+            _DemoModel(
+              step: step,
+              progress: progress,
+              autoPlay: !autoPlay,
+              ticksInStep: 0,
+            ),
+            null,
+          );
+        }
+        if (ch == 0x63 || ch == 0x43) {
+          return _enterStep(5, autoPlay: false); // c / C: clear step
+        }
       }
     }
+
+    return (this, null);
   }
 
-  try {
-    // Some PTYs (nested/Rex panes) reject mode changes after stdin has
-    // reached EOF; never let terminal-mode bookkeeping kill the demo.
-    try {
-      input.echoMode = false;
-    } on StdinException {
-      // Leave terminal modes untouched and continue.
+  @override
+  String view() {
+    final current = _statusesFor(step, progress).map(_describe).join('\n  -> ');
+    final lines = <String>[
+      'OSC 7501 Program Status demo',
+      _knownConsumers,
+      '',
+      '=== Step ${step + 1}/7: ${_steps[step]} ===',
+      _stepNarration(step),
+      '  -> OSC 7501 $current',
+    ];
+    if (step == _steps.length - 1) {
+      lines.add('Demo reached the done end state; press q to exit.');
     }
-    try {
-      input.lineMode = false;
-    } on StdinException {
-      // As above.
-    }
-    stdout.writeln('OSC 7501 Program Status demo');
-    stdout.writeln(_knownConsumers);
-    stdout.writeln(
-      'Controls: 1-7 jump, Enter/Space next, a auto-play, c clear, q/Ctrl-C quit. '
-      'Exit leaves the current record; done survives process exit.',
+    lines.add('');
+    lines.add(
+      autoPlay
+          ? 'Auto-play on (steps advance every few seconds; any key switches to manual).'
+          : 'Manual: Enter/Space next, 1-7 jump, a auto-play, c clear, q quit.',
     );
-    stdout.writeln(
-      'Steps auto-advance every few seconds (any key switches to manual). '
-      'The window title is updated alongside each record (OSC 2), so title '
-      'changes are visible even where a terminal keeps its own tab naming.',
+    lines.add(
+      'Window title is updated alongside each record (OSC 2); exit leaves '
+      'the current record — done survives process exit.',
     );
-    inputSub = input.listen(handleInput, onDone: quit, onError: (_) => quit());
-    enterStep(0);
-    await done.future;
-    stdout.writeln('');
-    stdout.writeln(
-      'Exiting without clearing; done/error records remain visible in Ghostty/Rex.',
-    );
-    return 0;
-  } finally {
-    cancelTick();
-    cancelAuto();
-    await inputSub?.cancel();
-    // Restoring modes can fail with EBADF when the PTY stdin is already
-    // gone (observed in Rex panes on exit); exiting cleanly matters more
-    // than restoring a terminal that no longer exists.
-    try {
-      input.echoMode = previousEcho;
-    } on StdinException {
-      // Terminal already gone.
-    }
-    try {
-      input.lineMode = previousLine;
-    } on StdinException {
-      // As above.
-    }
+    return lines.join('\n');
   }
 }
 
-bool _runSelfCheck() {
+bool _runSelfCheck(Console console) {
   final store = ProgramStatusStore();
   final emitted = <ProgramStatus>[];
   var ok = true;
@@ -415,18 +385,18 @@ bool _runSelfCheck() {
   void expectCheck(bool condition, String message) {
     if (!condition) {
       ok = false;
-      stderr.writeln('SELF-CHECK FAILED: $message');
+      console.writeErr('SELF-CHECK FAILED: $message');
     }
   }
 
   void printSection(String title) {
-    stdout.writeln('');
-    stdout.writeln('[$title]');
-    _printRecords(store.records);
+    console.writeln('');
+    console.writeln('[$title]');
+    _printRecords(console, store.records);
   }
 
-  stdout.writeln('OSC 7501 self-check (no terminal required)');
-  stdout.writeln(_knownConsumers);
+  console.writeln('OSC 7501 self-check (no terminal required)');
+  console.writeln(_knownConsumers);
 
   for (final value in [25, 50, 75, 100]) {
     emit(_workingStatus(value));
@@ -498,27 +468,27 @@ bool _runSelfCheck() {
     'root should be done with app=$_app',
   );
 
-  stdout.writeln('');
-  stdout.writeln(
+  console.writeln('');
+  console.writeln(
     'Self-check ${ok ? 'PASSED' : 'FAILED'}: parsed ${emitted.length} OSC 7501 '
     'reports into ProgramStatusStore; final record is done.',
   );
   return ok;
 }
 
-void _printRecords(List<ProgramStatusRecord> records) {
+void _printRecords(Console console, List<ProgramStatusRecord> records) {
   if (records.isEmpty) {
-    stdout.writeln('  (no records)');
+    console.writeln('  (no records)');
     return;
   }
-  stdout.writeln(
+  console.writeln(
     '  id | state | kind | progress | app | effectiveApp | title | msg',
   );
-  stdout.writeln(
+  console.writeln(
     '  ---+-------+------+----------+-----+--------------+-------+----',
   );
   for (final record in records) {
-    stdout.writeln(
+    console.writeln(
       '  ${record.id ?? '(root)'} | ${record.state.name} | '
       '${record.kind?.name ?? '-'} | ${record.progress ?? '-'} | '
       '${record.app ?? '-'} | ${record.effectiveApp ?? '-'} | '
