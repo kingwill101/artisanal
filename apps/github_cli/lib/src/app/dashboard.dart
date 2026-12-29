@@ -38,14 +38,21 @@ const _tabRouteNames = <String>[
 String _routeForTab(int tabIndex) =>
     _tabRouteNames[tabIndex.clamp(0, _tabRouteNames.length - 1)];
 
-/// Tab index for a route name (`/issues`, `/issues/7`, `/pulls/9/comments`), or null.
-int? _tabIndexForRouteName(String? name) {
-  if (name == null) return null;
-  for (var i = 0; i < _tabRouteNames.length; i++) {
-    final route = _tabRouteNames[i];
-    if (name == route || name.startsWith('$route/')) return i;
-  }
-  return null;
+/// Arguments carried by item routes (`/pulls/9/comments`): the tab,
+/// item number, and whether the conversation pane should open.
+final class _GithubItemRouteArgs {
+  const _GithubItemRouteArgs({
+    required this.tabIndex,
+    required this.number,
+    required this.openComments,
+  });
+
+  final int tabIndex;
+  final int number;
+  final bool openComments;
+
+  String get routeName =>
+      '${_routeForTab(tabIndex)}/$number${openComments ? '/comments' : ''}';
 }
 
 /// Keeps queue tab state and the Navigator route stack in sync:
@@ -60,9 +67,8 @@ final class _DashboardRouteObserver extends w.NavigatorObserver {
       _state._onRouteStackChanged();
 
   @override
-  @override
   void didPop(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) {
-    _state._onItemRoutePopped(route.settings.name);
+    _state._onItemRoutePopped(route);
     _state._onRouteStackChanged();
   }
 
@@ -205,7 +211,6 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     };
     _initialTabIndex = widget.owner == null ? 2 : 0;
     _queue = GithubQueueNotifier(tabIndex: _initialTabIndex);
-    _seedPendingSelectionFromInitialRoute();
     _detail = GithubDetailNotifier();
 
     _dataCoordinator = GithubDashboardDataCoordinator(
@@ -224,9 +229,19 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       detail: _detail,
       detailScrollController: _detailScrollController,
       setLayoutMode: (mode) => _navigation.setLayoutMode(mode),
-      onItemRoutePush: (routeName, prevTabIndex, prevNumber) =>
-          _pushItemRouteIfNeeded(
-            routeName,
+      onItemRoutePush:
+          ({
+            required tabIndex,
+            required number,
+            required openComments,
+            required prevTabIndex,
+            required prevNumber,
+          }) => _pushItemRoute(
+            args: _GithubItemRouteArgs(
+              tabIndex: tabIndex,
+              number: number,
+              openComments: openComments,
+            ),
             prevTabIndex: prevTabIndex,
             prevNumber: prevNumber,
           ),
@@ -365,45 +380,82 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     int tabIndex,
     int? number,
     bool openComments,
-    String? routeName,
+    bool pushItemRoute,
   })?
   _pendingSelection;
 
-  void _seedPendingSelectionFromInitialRoute() {
-    final route = widget.initialRoute;
-    if (route == null) return;
-    final tab = _tabIndexForRouteName(route);
-    if (tab == null) return;
-    _queue.switchTab(tab);
+  int? _tabIndexOfRoute(w.Route<dynamic>? route) {
+    if (route == null) return null;
+    final args = route.settings.arguments;
+    if (args is _GithubItemRouteArgs) return args.tabIndex;
+    final name = route.settings.name;
+    if (name == '/') return _initialTabIndex;
+    final index = _tabRouteNames.indexOf(name ?? '');
+    return index < 0 ? null : index;
+  }
+
+  /// Deep-link initial stack: [tab route, item route] for item links,
+  /// seeding the pending selection from the matched pattern params.
+  List<w.Route<dynamic>> _generateInitialRoutes(String name) {
+    final exactTab = _tabRouteNames.indexOf(name);
+    if (exactTab >= 0) {
+      _queue.switchTab(exactTab);
+      return [
+        w.PageRoute<void>(
+          builder: _buildTabRoute,
+          settings: w.RouteSettings(name: name),
+        ),
+      ];
+    }
     for (final (pattern, openComments) in const [
       ('/issues/:number/comments', true),
       ('/pulls/:number/comments', true),
       ('/issues/:number', false),
       ('/pulls/:number', false),
     ]) {
-      final params = w.RouteSettings.matchPattern(pattern, route);
+      final params = w.RouteSettings.matchPattern(pattern, name);
       final number = params == null ? null : int.tryParse(params['number']!);
       if (number != null) {
+        final tab = pattern.startsWith('/pulls') ? 2 : 1;
+        _queue.switchTab(tab);
         _pendingSelection = (
           repository: widget.repository,
           owner: widget.owner,
           tabIndex: tab,
           number: number,
           openComments: openComments,
-          routeName: null,
+          pushItemRoute: false,
         );
-        return;
+        return [
+          w.PageRoute<void>(
+            builder: _buildTabRoute,
+            settings: w.RouteSettings(name: _routeForTab(tab)),
+          ),
+          w.PageRoute<void>(
+            builder: _buildTabRoute,
+            settings: w.RouteSettings(
+              name: name,
+              arguments: _GithubItemRouteArgs(
+                tabIndex: tab,
+                number: number,
+                openComments: openComments,
+              ),
+            ),
+          ),
+        ];
       }
     }
+    return [
+      w.PageRoute<void>(
+        builder: _buildTabRoute,
+        settings: w.RouteSettings(name: name),
+      ),
+    ];
   }
 
   void _onRouteStackChanged() {
     if (_syncingRouteTab) return;
-    final routes = _dialogs.navigatorState?.routes;
-    final topName = routes?.lastOrNull?.settings.name;
-    final tab =
-        _tabIndexForRouteName(topName) ??
-        (topName == '/' ? _initialTabIndex : null);
+    final tab = _tabIndexOfRoute(_dialogs.navigatorState?.routes.lastOrNull);
     if (tab == null || tab == _queue.tabIndex) return;
     _queue.switchTab(tab);
     if (!_data.hasLoadedTab(tab, overviewFilter: _queue.overviewFilter)) {
@@ -421,12 +473,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (_syncingRouteTab) return;
     final navigator = _dialogs.navigatorState;
     if (navigator == null) return;
-    final topName = navigator.routes.lastOrNull?.settings.name;
+    final topRoute = navigator.routes.lastOrNull;
+    final topName = topRoute?.settings.name;
     if (topName != null && topName.startsWith('/github-dialog/')) return;
-    final topTab =
-        _tabIndexForRouteName(topName) ??
-        (topName == '/' ? _initialTabIndex : null);
-    if (topTab == _queue.tabIndex) return;
+    if (_tabIndexOfRoute(topRoute) == _queue.tabIndex) return;
     _pendingTabSync = true;
   }
 
@@ -435,12 +485,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     _pendingTabSync = false;
     final navigator = _dialogs.navigatorState;
     if (navigator == null) return;
-    final topName = navigator.routes.lastOrNull?.settings.name;
+    final topRoute = navigator.routes.lastOrNull;
+    final topName = topRoute?.settings.name;
     if (topName != null && topName.startsWith('/github-dialog/')) return;
-    final topTab =
-        _tabIndexForRouteName(topName) ??
-        (topName == '/' ? _initialTabIndex : null);
-    if (topTab == _queue.tabIndex) return;
+    if (_tabIndexOfRoute(topRoute) == _queue.tabIndex) return;
     final desired = _routeForTab(_queue.tabIndex);
     _syncingRouteTab = true;
     try {
@@ -461,7 +509,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (topName != null && topName.startsWith('/github-dialog/')) {
       return false;
     }
-    return _tabIndexForRouteName(topName) != null || topName == '/';
+    return _tabIndexOfRoute(routes.last) != null;
   }
 
   /// Selections to restore when an item route pops (link jumps).
@@ -469,28 +517,21 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   final List<({int tabIndex, int? number})> _linkBackStack =
       <({int tabIndex, int? number})>[];
 
-  void _pushItemRouteIfNeeded(
-    String routeName, {
+  void _pushItemRoute({
+    required _GithubItemRouteArgs args,
     required int prevTabIndex,
     required int? prevNumber,
   }) {
+    final routeName = args.routeName;
     final topName = _dialogs.navigatorState?.routes.lastOrNull?.settings.name;
     if (topName == routeName) return;
     _linkBackStack.add((tabIndex: prevTabIndex, number: prevNumber));
-    _dialogs.pushNamedRoute(routeName);
+    _dialogs.pushNamedRoute(routeName, arguments: args);
   }
 
-  void _onItemRoutePopped(String? routeName) {
-    if (_syncingRouteTab || routeName == null || _linkBackStack.isEmpty) {
-      return;
-    }
-    final tab = _tabIndexForRouteName(routeName);
-    final segments = routeName.split('/').where((s) => s.isNotEmpty).toList();
-    final isItemRoute =
-        tab != null &&
-        segments.length >= 2 &&
-        int.tryParse(segments[1]) != null;
-    if (!isItemRoute) return;
+  void _onItemRoutePopped(w.Route<dynamic> route) {
+    if (_syncingRouteTab || _linkBackStack.isEmpty) return;
+    if (route.settings.arguments is! _GithubItemRouteArgs) return;
     final prev = _linkBackStack.removeLast();
     if (prev.tabIndex != _queue.tabIndex) _queue.switchTab(prev.tabIndex);
     final number = prev.number;
@@ -512,17 +553,20 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       int tabIndex,
       int? number,
       bool openComments,
-      String? routeName,
+      bool pushItemRoute,
     })
     pending,
   ) {
     final prevTabIndex = _queue.tabIndex;
     final prevNumber = _queue.selectedItem?.number;
     final tabCmd = _navigation.switchTab(pending.tabIndex);
-    final routeName = pending.routeName;
-    if (routeName != null) {
-      _pushItemRouteIfNeeded(
-        routeName,
+    if (pending.pushItemRoute && pending.number != null) {
+      _pushItemRoute(
+        args: _GithubItemRouteArgs(
+          tabIndex: pending.tabIndex,
+          number: pending.number!,
+          openComments: pending.openComments,
+        ),
         prevTabIndex: prevTabIndex,
         prevNumber: prevNumber,
       );
@@ -552,7 +596,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       tabIndex: entry.tabIndex,
       number: entry.number,
       openComments: false,
-      routeName: null,
+      pushItemRoute: false,
     );
     return _dataCoordinator.loadDashboard(clearDashboard: true);
   }
@@ -585,7 +629,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         tabIndex: isPullRequest ? 2 : 1,
         number: number,
         openComments: true,
-        routeName: '${_routeForTab(isPullRequest ? 2 : 1)}/$number/comments',
+        pushItemRoute: true,
       );
       _data.setTarget(repository: repository, owner: null);
       return _dataCoordinator.loadDashboard(clearDashboard: true);
@@ -627,8 +671,12 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     final prevTabIndex = _queue.tabIndex;
     final prevNumber = _queue.selectedItem?.number;
     final tabCmd = _navigation.switchTab(isPullRequest ? 2 : 1);
-    _pushItemRouteIfNeeded(
-      '${_routeForTab(isPullRequest ? 2 : 1)}/$number/comments',
+    _pushItemRoute(
+      args: _GithubItemRouteArgs(
+        tabIndex: isPullRequest ? 2 : 1,
+        number: number,
+        openComments: true,
+      ),
       prevTabIndex: prevTabIndex,
       prevNumber: prevNumber,
     );
@@ -993,6 +1041,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         popBehavior: const w.PopBehavior(escapeEnabled: false),
         initialRoute: widget.initialRoute ?? _routeForTab(_initialTabIndex),
         observers: [_routeObserver],
+        onGenerateInitialRoutes: _generateInitialRoutes,
         routes: {
           '/': _buildTabRoute,
           for (final routeName in _tabRouteNames) routeName: _buildTabRoute,

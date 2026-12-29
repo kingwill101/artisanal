@@ -55,8 +55,8 @@ final class GithubDialogNavigator {
   w.NavigatorState? get navigatorState => _navigator;
 
   /// Pushes a named route from the host's route table (tab/item routes).
-  void pushNamedRoute(String name) {
-    _navigator?.pushNamed<void>(name);
+  void pushNamedRoute(String name, {Object? arguments}) {
+    _navigator?.pushNamed<void>(name, arguments: arguments);
   }
 
   /// Pushes a full-page route (used to open the dashboard from the

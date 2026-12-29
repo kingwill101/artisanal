@@ -22,7 +22,13 @@ final class GithubDashboardDetailLoader {
 
   /// Called after a fetched linked item is selected/opened so the host
   /// can push its item route (with the pre-jump selection for Back).
-  final void Function(String routeName, int tabIndex, int? prevNumber)?
+  final void Function({
+    required int tabIndex,
+    required int number,
+    required bool openComments,
+    required int prevTabIndex,
+    required int? prevNumber,
+  })?
   onItemRoutePush;
 
   final GithubDashboardClient Function() client;
@@ -196,9 +202,11 @@ final class GithubDashboardDetailLoader {
       if (index >= 0) queue.moveToSettled(index);
       final result = openSelectedComments();
       onItemRoutePush?.call(
-        '${isPull ? '/pulls' : '/issues'}/$number/comments',
-        prevTabIndex,
-        prevNumber,
+        tabIndex: isPull ? 2 : 1,
+        number: number,
+        openComments: true,
+        prevTabIndex: prevTabIndex,
+        prevNumber: prevNumber,
       );
       return result;
     }

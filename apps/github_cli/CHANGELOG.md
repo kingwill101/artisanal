@@ -16,6 +16,12 @@
   tab+selection; popping the item route with Escape restores it
   (previously selection stayed on the linked item). Fetched-item
   jumps push their route via a loader callback.
+- Route handling now uses typed arguments instead of name parsing:
+  item routes carry `_GithubItemRouteArgs(tab, number, openComments)`
+  in `RouteSettings.arguments`, tab derivation reads arguments/exact
+  table names only, deep-link seeding happens in
+  `onGenerateInitialRoutes` via `RouteSettings.matchPattern`, and
+  item-route pops restore selection by argument type.
 - Item routes now use the Navigator's pattern matching
   (`/pulls/:number/comments` etc. in the routes table, replacing the
   manual `onGenerateRoute` parse; deep-link seeding uses
