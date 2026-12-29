@@ -2,6 +2,11 @@
 
 ## 0.6.3
 
+- Heatmaps reserve the x-label row in the plotted area and draw
+  one label per column centered on its cells (truncated to cell
+  width), instead of running labels together across the full width
+  on top of the data.
+
 - Fixed `drawAxisLabels` at narrow widths: x labels allocate
   non-overlapping intervals (truncated with ANSI escapes stripped
   before writing into cells) so endpoint clamping can't overwrite
