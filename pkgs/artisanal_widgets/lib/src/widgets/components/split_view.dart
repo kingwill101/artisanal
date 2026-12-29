@@ -1,3 +1,7 @@
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
+import 'package:artisanal/style.dart' show blendColor;
+import 'package:artisanal/terminal.dart' as terminal_keys;
+
 import '_component_foundation.dart';
 
 /// A two-pane view that arranges children along an axis.
@@ -75,7 +79,9 @@ class SplitView extends StatelessWidget {
 ///
 /// The first pane starts at [initialFirstExtent] cells and is constrained by
 /// [minFirstExtent] and [minSecondExtent]. Dragging [separator] resizes the
-/// panes without requiring either child to own layout state.
+/// panes without requiring either child to own layout state. The separator
+/// is also focusable: arrow keys resize by one cell (Shift: five), Home/End
+/// jump to the minimum/maximum extent.
 ///
 /// This widget is intentionally separate from [SplitView]: use [SplitView]
 /// for proportional, non-interactive layouts and [ResizableSplitView] when
@@ -92,6 +98,9 @@ class ResizableSplitView extends StatefulWidget {
     this.separatorExtent = 1,
     this.separator,
     this.onChanged,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   }) : assert(initialFirstExtent >= 0),
        assert(minFirstExtent >= 0),
@@ -134,12 +143,58 @@ class ResizableSplitView extends StatefulWidget {
   /// Called after dragging changes the first pane's extent.
   final void Function(int extent)? onChanged;
 
+  /// Whether the separator requests keyboard focus on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across separators.
+  final FocusController? focusController;
+
   @override
   State<ResizableSplitView> createState() => _ResizableSplitViewState();
 }
 
 class _ResizableSplitViewState extends State<ResizableSplitView> {
   int? _firstExtent;
+  int _lastAvailable = 0;
+  bool _separatorFocused = false;
+
+  void _setSeparatorFocused(bool value) {
+    if (_separatorFocused == value) return;
+    setState(() => _separatorFocused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    if (widget.separatorExtent == 0) return null;
+    final key = msg.key;
+    final step = key.shift ? 5 : 1;
+    final horizontal = widget.axis == Axis.horizontal;
+    final forward = horizontal
+        ? terminal_keys.KeyType.right
+        : terminal_keys.KeyType.down;
+    final backward = horizontal
+        ? terminal_keys.KeyType.left
+        : terminal_keys.KeyType.up;
+    if (key.type == forward) {
+      _resizeBy(step, _lastAvailable);
+      return Cmd.none();
+    }
+    if (key.type == backward) {
+      _resizeBy(-step, _lastAvailable);
+      return Cmd.none();
+    }
+    if (key.type == terminal_keys.KeyType.home) {
+      _resizeBy(-(1 << 20), _lastAvailable);
+      return Cmd.none();
+    }
+    if (key.type == terminal_keys.KeyType.end) {
+      _resizeBy(1 << 20, _lastAvailable);
+      return Cmd.none();
+    }
+    return null;
+  }
 
   int _clampExtent(int extent, int available) {
     final maximum =
@@ -175,30 +230,47 @@ class _ResizableSplitViewState extends State<ResizableSplitView> {
             : widget.initialFirstExtent +
                   widget.separatorExtent +
                   widget.minSecondExtent;
+        _lastAvailable = available;
         final firstExtent = _clampExtent(
           widget.firstExtent ?? _firstExtent ?? widget.initialFirstExtent,
           available,
         );
+        Widget separatorContent = SizedBox(
+          width: widget.axis == Axis.horizontal ? widget.separatorExtent : null,
+          height: widget.axis == Axis.vertical ? widget.separatorExtent : null,
+          child:
+              widget.separator ??
+              Text(widget.axis == Axis.horizontal ? '│' : '─'),
+        );
+        if (_separatorFocused) {
+          final theme = ThemeScope.of(context);
+          separatorContent = Container(
+            color: blendColor(
+              theme.surface,
+              theme.onSurface,
+              0.18,
+              hasDarkBackground: hasDarkBackground,
+            ),
+            child: separatorContent,
+          );
+        }
         final separator = widget.separatorExtent == 0
             ? SizedBox.shrink()
-            : GestureDetector(
-                onDragUpdate: (details) {
-                  final delta = widget.axis == Axis.horizontal
-                      ? details.delta.dx.round()
-                      : details.delta.dy.round();
-                  _resizeBy(delta, available);
-                  return null;
-                },
-                child: SizedBox(
-                  width: widget.axis == Axis.horizontal
-                      ? widget.separatorExtent
-                      : null,
-                  height: widget.axis == Axis.vertical
-                      ? widget.separatorExtent
-                      : null,
-                  child:
-                      widget.separator ??
-                      Text(widget.axis == Axis.horizontal ? '│' : '─'),
+            : Focusable(
+                controller: widget.focusController ?? FocusScope.of(context),
+                focusId: widget.focusId,
+                autofocus: widget.autofocus,
+                onKey: _handleKey,
+                onFocusChange: _setSeparatorFocused,
+                child: GestureDetector(
+                  onDragUpdate: (details) {
+                    final delta = widget.axis == Axis.horizontal
+                        ? details.delta.dx.round()
+                        : details.delta.dy.round();
+                    _resizeBy(delta, available);
+                    return null;
+                  },
+                  child: separatorContent,
                 ),
               );
 

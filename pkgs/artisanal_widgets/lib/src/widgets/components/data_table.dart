@@ -1,3 +1,4 @@
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Color, Style;
 
 import '_component_foundation.dart';
@@ -113,6 +114,32 @@ class DataTable extends StatelessWidget {
       return parts.join();
     }
 
+    // Shrink columns proportionally (floor of 1 cell each) when the
+    // natural content width exceeds the available constraint, so the
+    // table fits narrow panes instead of painting past the edge.
+    void fitWidths(int available) {
+      if (colCount == 0) return;
+      final overhead = (hasOuterBorder ? 4 : 0) + 3 * (colCount - 1);
+      final budget = available - overhead;
+      if (budget < colCount) return;
+      var total = widths.fold<int>(0, (a, b) => a + b);
+      if (total <= budget) return;
+      for (var i = 0; i < colCount; i++) {
+        final scaled = widths[i] * budget ~/ total;
+        widths[i] = scaled < 1 ? 1 : scaled;
+      }
+      total = widths.fold<int>(0, (a, b) => a + b);
+      var i = 0;
+      while (total > budget && i < colCount * 4) {
+        final idx = i % colCount;
+        if (widths[idx] > 1) {
+          widths[idx]--;
+          total--;
+        }
+        i++;
+      }
+    }
+
     // Build a content row (header or data).
     Widget buildRow(List<DataTableCell> values, Style textStyle) {
       final cells = <Widget>[];
@@ -127,7 +154,10 @@ class DataTable extends StatelessWidget {
             : const DataTableCell('');
         final span = cell.columnSpan.clamp(1, colCount - column);
         final width = _spannedWidth(widths, column, span);
-        final value = _align(cell.value, width, cell.textAlign);
+        final truncated = cell.value.length > width
+            ? Layout.truncate(cell.value, width)
+            : cell.value;
+        final value = _align(truncated, width, cell.textAlign);
         cells.add(Text(value, style: cell.style ?? textStyle));
         column += span;
         cellIndex++;
@@ -141,55 +171,68 @@ class DataTable extends StatelessWidget {
       return Row(gap: 0, children: cells);
     }
 
-    final children = <Widget>[];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        fitWidths(available);
+        final children = <Widget>[];
 
-    // Top border (only for styles with outer borders).
-    if (hasOuterBorder) {
-      children.add(
-        Text(
-          buildHRule(chars.h, chars.topCross!, chars.topLeft, chars.topRight),
-          style: bStyle,
-        ),
-      );
-    }
+        // Top border (only for styles with outer borders).
+        if (hasOuterBorder) {
+          children.add(
+            Text(
+              buildHRule(
+                chars.h,
+                chars.topCross!,
+                chars.topLeft,
+                chars.topRight,
+              ),
+              style: bStyle,
+            ),
+          );
+        }
 
-    // Header row.
-    children.add(buildRow(_headerCells, hStyle));
+        // Header row.
+        children.add(buildRow(_headerCells, hStyle));
 
-    // Header separator.
-    children.add(
-      Text(
-        buildHRule(
-          chars.h,
-          chars.cross,
-          hasOuterBorder ? chars.leftCross : null,
-          hasOuterBorder ? chars.rightCross : null,
-        ),
-        style: bStyle,
-      ),
-    );
-
-    // Data rows.
-    for (final row in _cellRows) {
-      children.add(buildRow(row, cStyle));
-    }
-
-    // Bottom border (only for styles with outer borders).
-    if (hasOuterBorder) {
-      children.add(
-        Text(
-          buildHRule(
-            chars.h,
-            chars.bottomCross!,
-            chars.bottomLeft,
-            chars.bottomRight,
+        // Header separator.
+        children.add(
+          Text(
+            buildHRule(
+              chars.h,
+              chars.cross,
+              hasOuterBorder ? chars.leftCross : null,
+              hasOuterBorder ? chars.rightCross : null,
+            ),
+            style: bStyle,
           ),
-          style: bStyle,
-        ),
-      );
-    }
+        );
 
-    return Column(gap: 0, children: children);
+        // Data rows.
+        for (final row in _cellRows) {
+          children.add(buildRow(row, cStyle));
+        }
+
+        // Bottom border (only for styles with outer borders).
+        if (hasOuterBorder) {
+          children.add(
+            Text(
+              buildHRule(
+                chars.h,
+                chars.bottomCross!,
+                chars.bottomLeft,
+                chars.bottomRight,
+              ),
+              style: bStyle,
+            ),
+          );
+        }
+
+        return Column(gap: 0, children: children);
+      },
+    );
   }
 
   _TableBorderChars _borderChars() {

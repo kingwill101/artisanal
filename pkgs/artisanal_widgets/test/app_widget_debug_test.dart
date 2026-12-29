@@ -218,6 +218,8 @@ void main() {
       final navPlain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
       expect(navPlain, contains('Acti…'));
       expect(navPlain, contains('feature…'));
+      expect(tester.find.text('Resizable A'), isTrue);
+      expect(tester.find.text('alpha-service'), isTrue);
       // Overlays: the tall popup menu opens and reports the selection.
       tester.tap(tester.find.textLocation('Overlays'));
       expect(tester.find.text('Regions'), isTrue);
@@ -239,9 +241,13 @@ void main() {
       );
       expect(backY, greaterThanOrEqualTo(0));
       tester.tapAt(backLines[backY].indexOf('Layout') + 1, backY);
-      tester.sendSpecialKey(KeyType.pageDown);
+      for (var i = 0; i < 4 && !tester.find.text('Disabled section'); i++) {
+        tester.sendSpecialKey(KeyType.pageDown);
+      }
       expect(tester.find.text('Disabled section'), isTrue);
-      tester.sendSpecialKey(KeyType.pageDown);
+      for (var i = 0; i < 4 && !tester.find.text('main.dart'); i++) {
+        tester.sendSpecialKey(KeyType.pageDown);
+      }
       expect(tester.find.text('main.dart'), isTrue);
     });
 

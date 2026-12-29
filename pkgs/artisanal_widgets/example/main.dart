@@ -1054,6 +1054,14 @@ class _AppWidgetState extends tui.State<AppWidget> {
               return null;
             },
           ),
+          tui.Text('DataTable fits narrow widths:', style: theme.labelSmall),
+          tui.DataTable(
+            columns: const ['Name', 'Owner', 'Status'],
+            rows: const [
+              ['alpha-service', 'platform', 'healthy'],
+              ['beta-worker', 'jobs', 'degraded'],
+            ],
+          ),
         ],
       ),
     );
@@ -1209,6 +1217,15 @@ class _AppWidgetState extends tui.State<AppWidget> {
             width: 32,
             showScrollbar: true,
             child: scrollContent,
+          ),
+          tui.Text(
+            'Resizable (drag, or Tab to the separator + arrows):',
+            style: theme.labelSmall,
+          ),
+          tui.ResizableSplitView(
+            initialFirstExtent: 12,
+            first: tui.Text('Resizable A', style: theme.labelSmall),
+            second: tui.Text('pane B', style: theme.labelSmall),
           ),
         ],
       ),

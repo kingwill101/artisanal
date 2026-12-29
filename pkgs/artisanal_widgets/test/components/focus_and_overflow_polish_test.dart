@@ -518,6 +518,57 @@ void main() {
       expect(frame, contains('message that should wrap or clamp'));
     });
 
+    test('DataTable shrinks columns to fit narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 32, screenHeight: 12);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        DataTable(
+          columns: const ['Name', 'Description', 'Status'],
+          rows: const [
+            ['alpha-service', 'Primary backend deployment', 'healthy'],
+            ['beta-worker', 'Background job processor', 'degraded'],
+          ],
+        ),
+      );
+      final plain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      for (final line in plain.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(32), reason: line);
+      }
+      expect(plain, contains('…'));
+      expect(plain, contains('alpha-'));
+    });
+
+    test('ResizableSplitView separator resizes with the keyboard', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        ResizableSplitView(
+          initialFirstExtent: 10,
+          autofocus: true,
+          onChanged: changes.add,
+          first: Text('First pane'),
+          second: Text('Second pane'),
+        ),
+      );
+      expect(tester.locateText('│')!.x, 10);
+
+      tester.sendSpecialKey(KeyType.right);
+      tester.sendSpecialKey(KeyType.right);
+      tester.sendSpecialKey(KeyType.right);
+      expect(changes, [11, 12, 13]);
+      expect(tester.locateText('│')!.x, 13);
+
+      tester.sendMsg(KeyMsg(const Key(KeyType.right, shift: true)));
+      expect(changes.last, 18);
+
+      tester.sendSpecialKey(KeyType.left);
+      expect(changes.last, 17);
+
+      tester.sendSpecialKey(KeyType.home);
+      expect(changes.last, 8);
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

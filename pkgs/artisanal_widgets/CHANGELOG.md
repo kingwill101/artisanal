@@ -64,6 +64,13 @@
 - Add `WidgetTester.mouseWheel(x, y, delta)` for scripted wheel pulses
   (signed like scrollbars, with shift/ctrl/alt modifiers), so wheel
   scrolling — including over popup menus — is directly testable.
+- Fit `DataTable` columns to the available width: shrink columns
+  proportionally and ellipsize cell text instead of painting past the
+  edge of narrow panes. Make the `ResizableSplitView` separator
+  keyboard-adjustable (focus it, then arrows resize by one cell, Shift
+  by five, Home/End jump to the extremes; additive
+  `autofocus`/`focusId`/`focusController`). The gallery gains
+  `DataTable` and `ResizableSplitView` demos.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
