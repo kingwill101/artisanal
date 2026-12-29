@@ -718,6 +718,36 @@ void main() {
       expect(opens, 2);
     });
 
+    test(
+      'TextField refreshes completion when suggestion selection moves',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(
+          TextField(autofocus: true, suggestions: const ['alpha', 'alpine']),
+        );
+        tester.typeText('a');
+        expect(plain(tester.view), contains('lpha'));
+
+        tester.sendSpecialKey(KeyType.down);
+        expect(plain(tester.view), contains('lpine'));
+        expect(plain(tester.view), isNot(contains('lpha')));
+      },
+    );
+
+    test('TextField completes for a prefilled value without typing', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        TextField(
+          controller: TextFieldController()..text = 'a',
+          autofocus: true,
+          suggestions: const ['alpha', 'alpine'],
+        ),
+      );
+      expect(plain(tester.view), contains('alpha'));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

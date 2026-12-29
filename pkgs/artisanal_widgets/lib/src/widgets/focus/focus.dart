@@ -485,6 +485,19 @@ class _FocusableState extends State<Focusable> {
     if (oldWidget.focusId != widget.focusId) {
       _syncFocus();
     }
+    if (oldWidget.enabled != widget.enabled) {
+      // Registration follows enablement so Tab traversal skips disabled
+      // nodes instead of stranding focus on them.
+      if (widget.enabled) {
+        _controller?.register(_focusId, parentId: _parentId);
+      } else {
+        if (_controller?.focusedId == _focusId) {
+          _controller?.clearFocus();
+        }
+        _controller?.unregister(_focusId);
+      }
+      _syncFocus();
+    }
     return null;
   }
 
@@ -501,7 +514,9 @@ class _FocusableState extends State<Focusable> {
     final parentScope = context.findAncestorStateOfType<_FocusScopeState>();
     _parentId = parentFocusable?._focusId ?? parentScope?._focusId;
 
-    _controller?.register(_focusId, parentId: _parentId);
+    if (widget.enabled) {
+      _controller?.register(_focusId, parentId: _parentId);
+    }
 
     _syncFocus();
   }
@@ -532,6 +547,13 @@ class _FocusableState extends State<Focusable> {
   @override
   void dispose() {
     _controller?.removeListener(_handleControllerChange);
+    if (_focused) {
+      // Notify the owner so retained focus styling clears when this
+      // Focusable leaves the tree (wrapper removed or subtree unmounted)
+      // instead of leaving a stale focused appearance behind.
+      widget.onFocusChange?.call(false);
+      widget.onBlur?.call();
+    }
     _controller?.unregister(_focusId);
     super.dispose();
   }

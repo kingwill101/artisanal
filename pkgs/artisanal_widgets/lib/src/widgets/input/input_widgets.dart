@@ -12,6 +12,7 @@ import 'package:artisanal/runtime.dart'
         View,
         TuiTrace;
 import 'package:artisanal/style.dart' show Layout, Style;
+import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:listen/listen.dart' show ChangeNotifier, ValueListenable;
 
 import '../animation/animated_builder.dart' show ListenableBuilder;
@@ -1544,8 +1545,17 @@ class _TextFieldState extends State<TextField> {
       model.echoCharacter = widget.echoCharacter!;
     }
     if (widget.charLimit != null) model.charLimit = widget.charLimit!;
-    if (widget.showSuggestions != null) {
-      model.showSuggestions = widget.showSuggestions!;
+    // Effective flag first: the suggestions setter runs matching
+    // immediately, so it must see the final visibility (prefilled
+    // values complete without needing a keystroke first). Passing
+    // suggestions implies showing them unless explicitly opted out;
+    // hiding clears cached matches so stale completions neither render
+    // nor accept via Tab.
+    final effectiveShowSuggestions =
+        widget.showSuggestions ?? widget.suggestions != null;
+    model.showSuggestions = effectiveShowSuggestions;
+    if (!effectiveShowSuggestions) {
+      model.suggestions = const [];
     }
     if (widget.collapseLargePaste != null) {
       model.collapseLargePaste = widget.collapseLargePaste!;
@@ -1559,11 +1569,8 @@ class _TextFieldState extends State<TextField> {
     if (widget.useVirtualCursor != null) {
       model.useVirtualCursor = widget.useVirtualCursor!;
     }
-    if (widget.suggestions != null) {
+    if (widget.suggestions != null && effectiveShowSuggestions) {
       model.suggestions = widget.suggestions!;
-      // Passing suggestions implies showing them; the core model
-      // defaults to hidden, so enable unless explicitly opted out.
-      if (widget.showSuggestions == null) model.showSuggestions = true;
     }
     if (widget.styles != null) {
       model.styles = widget.styles!;
@@ -1601,6 +1608,7 @@ class _TextFieldState extends State<TextField> {
     final beforeFocused = _model.focused;
     final beforeSelStart = _model.selectionStart;
     final beforeSelEnd = _model.selectionEnd;
+    final beforeSuggestionIndex = _model.currentSuggestionIndex;
     final cmd = _controller.update(msg);
 
     _ensureStaticCursor();
@@ -1617,6 +1625,7 @@ class _TextFieldState extends State<TextField> {
         beforeFocused != _model.focused ||
         beforeSelStart != _model.selectionStart ||
         beforeSelEnd != _model.selectionEnd ||
+        beforeSuggestionIndex != _model.currentSuggestionIndex ||
         (focusCmd != null);
     if (changed) {
       setState(() {});
@@ -1638,6 +1647,7 @@ class _TextFieldState extends State<TextField> {
     final beforeSelStart = _model.selectionStart;
     final beforeSelEnd = _model.selectionEnd;
     final beforeFocused = _model.focused;
+    final beforeSuggestionIndex = _model.currentSuggestionIndex;
 
     final cmd = _applyUpdate(msg);
     if (cmd != null) return cmd;
@@ -1647,13 +1657,26 @@ class _TextFieldState extends State<TextField> {
         beforePos != _model.position ||
         beforeSelStart != _model.selectionStart ||
         beforeSelEnd != _model.selectionEnd ||
-        beforeFocused != _model.focused;
+        beforeFocused != _model.focused ||
+        beforeSuggestionIndex != _model.currentSuggestionIndex;
 
     // Key events use one-winner bubbling in Element.dispatch. If the focused
     // text model handled a key but produced no command, return Cmd.none() so
     // the event is still considered consumed and does not traverse the rest
     // of large sibling subtrees (which is expensive while typing).
     if (handledByModel) {
+      return Cmd.none();
+    }
+
+    // The field registers with the shared controller but builds no
+    // Focusable, so give unconsumed Tab the same traversal fallback
+    // (Tab acceptance of a completion is handled above and wins).
+    if (msg.key.type == KeyType.tab) {
+      if (msg.key.shift) {
+        _focusController?.previous();
+      } else {
+        _focusController?.next();
+      }
       return Cmd.none();
     }
 
