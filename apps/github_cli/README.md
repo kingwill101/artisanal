@@ -25,6 +25,17 @@ dart run bin/github_cli.dart owner/repo
 The dashboard requires an interactive terminal. It also accepts an owner or
 organization instead of a repository; use `--help` for available options.
 
+## Web build
+
+Serve `web/` (compiled with `dart compile js web/main.dart`) and open it in a
+browser. Sign-in is a pasted fine-grained PAT stored in `localStorage`
+(`?token=…` in the URL also works and is remembered). A GitHub device-flow
+OAuth handshake cannot run from the browser (no CORS headers on the
+device/code endpoint, and no registered OAuth client for this demo), so a
+PAT is the supported web credential. The gh-CLI and HTTP clients now expose
+the same feature surface; the one exception is workflow job logs, which the
+HTTP client cannot fetch (the REST endpoint returns a zip archive).
+
 ## Development
 
 From the repository root:

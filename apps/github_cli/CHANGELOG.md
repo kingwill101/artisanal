@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Web sign-in: `?token=` is remembered in localStorage, and visiting
+  without a token now shows a paste-a-PAT prompt instead of a dead-end
+  error (device-flow OAuth is not viable from the browser). Verified with
+  `dart compile js`.
 - Search scopes and saved searches: the search prompt cycles scope with
   `ctrl+o` (target → owner → all GitHub, honored by paging too) and lists
   recent queries (auto-recorded on submit, persisted, ↑↓ to pick with an
