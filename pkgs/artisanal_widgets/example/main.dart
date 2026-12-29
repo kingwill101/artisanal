@@ -94,9 +94,11 @@ class AppWidget extends tui.StatefulWidget {
 }
 
 class _AppWidgetState extends tui.State<AppWidget> {
+  static const _tabs = ['Layout', 'Theme', 'Stack', 'Components'];
   int _counter = 0;
   int _selectedTab = 0;
   int? _hoveredTab;
+  final _bodyScroll = tui.WidgetScrollController();
 
   final ClickCounter _clickCounter = ClickCounter(
     key: tui.ValueKey<String>('click-counter'),
@@ -127,6 +129,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
   int _componentSection = 0;
   int _page = 1;
   bool _accordionExpanded = true;
+  bool _paletteOpen = false;
   bool _modalOpen = false;
   bool _drawerOpen = false;
   double _progressValue = 0.35;
@@ -145,6 +148,72 @@ class _AppWidgetState extends tui.State<AppWidget> {
     tui.SelectOption(label: 'Alpha', value: 'Alpha'),
     tui.SelectOption(label: 'Beta', value: 'Beta'),
     tui.SelectOption(label: 'Gamma', value: 'Gamma'),
+  ];
+
+  static const List<tui.CommandPaletteItem> _paletteItems = [
+    tui.CommandPaletteItem(
+      id: 'nav.layout',
+      label: 'Go to Layout tab',
+      shortcut: '1',
+      group: 'Navigate',
+      tags: ['tab', 'layout', 'row', 'column'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'nav.theme',
+      label: 'Go to Theme tab',
+      shortcut: '2',
+      group: 'Navigate',
+      tags: ['tab', 'theme', 'colors'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'nav.stack',
+      label: 'Go to Stack tab',
+      shortcut: '3',
+      group: 'Navigate',
+      tags: ['tab', 'stack', 'positioned'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'nav.components',
+      label: 'Go to Components tab',
+      shortcut: '4',
+      group: 'Navigate',
+      tags: ['tab', 'components', 'widgets'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'theme.next',
+      label: 'Next theme palette',
+      shortcut: ']',
+      group: 'Theme',
+      tags: ['palette', 'preset', 'color', 'dark', 'light'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'theme.prev',
+      label: 'Previous theme palette',
+      shortcut: '[',
+      group: 'Theme',
+      tags: ['palette', 'preset', 'color', 'dark', 'light'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'counter.increment',
+      label: 'Increment counter',
+      shortcut: '+',
+      group: 'Demo',
+      tags: ['counter', 'plus', 'add'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'counter.decrement',
+      label: 'Decrement counter',
+      shortcut: '-',
+      group: 'Demo',
+      tags: ['counter', 'minus', 'subtract'],
+    ),
+    tui.CommandPaletteItem(
+      id: 'app.quit',
+      label: 'Quit',
+      shortcut: 'q',
+      group: 'Demo',
+      tags: ['exit', 'close', 'quit'],
+    ),
   ];
 
   tui.Theme get theme => demo_theme.resolveEditorDemoTheme(_themePresetName);
@@ -200,28 +269,47 @@ class _AppWidgetState extends tui.State<AppWidget> {
     );
     final media = tui.MediaQuery.of(context);
     final width = media.size.width.round();
-    media.size.height.round();
+    final compact = media.size.height < 32;
 
     return tui.ThemeScope(
       theme: theme,
-      child: tui.Column(
-        gap: 1,
-        children: [
-          _buildHeader(width),
-          _buildTabs(),
-          _buildBody(width),
-          tui.Divider(width: width > 0 ? width : 72),
-          _buildFooter(),
-        ],
+      child: tui.CommandPalette(
+        open: _paletteOpen,
+        title: 'Commands',
+        hint: 'Type to search...',
+        items: _paletteItems,
+        onDismiss: () {
+          setState(() => _paletteOpen = false);
+          return null;
+        },
+        onSelect: _runPaletteCommand,
+        child: tui.Column(
+          gap: compact ? 0 : 1,
+          children: [
+            _buildHeader(width, compact),
+            _buildTabs(width, compact),
+            tui.Expanded(
+              child: tui.SingleChildScrollView(
+                controller: _bodyScroll,
+                child: _buildBody(width),
+              ),
+            ),
+            tui.Divider(width: width > 0 ? width : 72),
+            _buildFooter(width),
+          ],
+        ),
       ),
     );
   }
 
-  tui.Widget _buildHeader(int width) {
+  tui.Widget _buildHeader(int width, bool compact) {
     return tui.SizedBox(
       width: width > 0 ? width : null,
       child: tui.Frame(
-        padding: const tui.EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+        padding: tui.EdgeInsets.symmetric(
+          horizontal: 2,
+          vertical: compact ? 0 : 1,
+        ),
         background: theme.surface,
         child: tui.Row(
           mainAxisSize: tui.MainAxisSize.max,
@@ -231,16 +319,20 @@ class _AppWidgetState extends tui.State<AppWidget> {
               gap: 1,
               children: [
                 tui.Icon(tui.Icons.star, color: theme.warning),
-                tui.Text('Widget + Zone Demo', style: theme.titleLarge),
+                tui.Text(
+                  width < 40 ? 'Widget demo' : 'Widget + Zone Demo',
+                  style: theme.titleLarge,
+                ),
               ],
             ),
             tui.Row(
               gap: 2,
               children: [
-                tui.Text(
-                  'Preset: ${demo_theme.editorDemoThemeLabel(_themePresetName)}',
-                  style: theme.labelSmall,
-                ),
+                if (width >= 64)
+                  tui.Text(
+                    'Preset: ${demo_theme.editorDemoThemeLabel(_themePresetName)}',
+                    style: theme.labelSmall,
+                  ),
                 tui.Text('Counter: $_counter', style: theme.bodyMedium),
               ],
             ),
@@ -250,19 +342,31 @@ class _AppWidgetState extends tui.State<AppWidget> {
     );
   }
 
-  tui.Widget _buildTabs() {
+  tui.Widget _buildTabs(int width, bool compact) {
+    final gap = width >= 48 ? 2 : 1;
+    final labelWidth = _tabs.fold<int>(
+      0,
+      (sum, label) => sum + Style.visibleLength(label),
+    );
+    final remaining = width - labelWidth - gap * (_tabs.length - 1);
+    final padding = tui.EdgeInsets.symmetric(
+      horizontal: (remaining ~/ (_tabs.length * 2)).clamp(0, 2),
+      vertical: compact ? 0 : 1,
+    );
     return tui.Row(
-      gap: 2,
+      gap: gap,
       children: [
-        _tab(0, 'Layout'),
-        _tab(1, 'Theme'),
-        _tab(2, 'Stack'),
-        _tab(3, 'Components'),
+        for (final (index, label) in _tabs.indexed) _tab(index, label, padding),
       ],
     );
   }
 
-  tui.Widget _tab(int index, String label) {
+  void _selectTab(int index) {
+    _bodyScroll.jumpTo(0);
+    setState(() => _selectedTab = index);
+  }
+
+  tui.Widget _tab(int index, String label, tui.EdgeInsets padding) {
     final isSelected = _selectedTab == index;
     final isHovered = _hoveredTab == index;
     // Trace which tab is selected during build
@@ -284,7 +388,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
       key: tui.ValueKey<int>(index),
       onTap: () {
         _trace('tab.onTap index=$index _selectedTab(before)=$_selectedTab');
-        setState(() => _selectedTab = index);
+        _selectTab(index);
         _trace('tab.onTap _selectedTab(after)=$_selectedTab');
         return null;
       },
@@ -299,7 +403,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
         return null;
       },
       child: tui.Container(
-        padding: const tui.EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
+        padding: padding,
         color: bg,
         child: tui.Text(label, style: style),
       ),
@@ -309,7 +413,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
   tui.Widget _buildBody(int width) {
     final isWide = width >= 96;
     final contentPanel = tui.Frame(
-      padding: const tui.EdgeInsets.all(1),
+      padding: width < 38 ? tui.EdgeInsets.zero : const tui.EdgeInsets.all(1),
       background: theme.surface,
       child: _contentForTab(width),
     );
@@ -330,7 +434,9 @@ class _AppWidgetState extends tui.State<AppWidget> {
     return tui.SizedBox(
       width: width > 0 ? width : null,
       child: tui.Frame(
-        padding: const tui.EdgeInsets.symmetric(horizontal: 1),
+        padding: width < 38
+            ? tui.EdgeInsets.zero
+            : const tui.EdgeInsets.symmetric(horizontal: 1),
         child: bodyLayout,
       ),
     );
@@ -516,8 +622,10 @@ class _AppWidgetState extends tui.State<AppWidget> {
 
     final header = tui.Tabs(
       tabs: _componentTabs,
+      gap: width < 38 ? 0 : 1,
       index: _componentSection,
       onChanged: (index) {
+        _bodyScroll.jumpTo(0);
         setState(() => _componentSection = index);
         return null;
       },
@@ -751,6 +859,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
             focusController: _editorFocus,
             focusId: 'editor-body',
             height: 5,
+            showHelpBar: false,
             placeholder: 'Write a few lines...',
             onChanged: (value) {
               setState(() => _editorBody = value);
@@ -1112,21 +1221,28 @@ class _AppWidgetState extends tui.State<AppWidget> {
     );
   }
 
-  tui.Widget _buildFooter() {
+  tui.Widget _buildFooter(int width) {
+    if (width < 80) {
+      return tui.Text(
+        '1-4: tabs  ctrl+p cmds  q: quit',
+        style: theme.labelSmall,
+      );
+    }
     return tui.Row(
-      gap: 3,
+      gap: 2,
       children: [
         tui.Text('1-4: tabs', style: theme.labelSmall),
-        tui.Text('+/-: counter', style: theme.labelSmall),
+        tui.Text('↑↓ scroll', style: theme.labelSmall),
+        tui.Text('ctrl+p: commands', style: theme.labelSmall),
         tui.TextButton(
-          child: tui.Text('Palette prev'),
+          child: tui.Text('Theme prev'),
           onPressed: () {
             _cycleThemePreset(forward: false);
             return null;
           },
         ),
         tui.TextButton(
-          child: tui.Text('Palette next'),
+          child: tui.Text('Theme next'),
           onPressed: () {
             _cycleThemePreset(forward: true);
             return null;
@@ -1135,6 +1251,31 @@ class _AppWidgetState extends tui.State<AppWidget> {
         tui.Text('q: quit', style: theme.labelSmall),
       ],
     );
+  }
+
+  runtime.Cmd? _runPaletteCommand(tui.CommandPaletteItem item) {
+    setState(() => _paletteOpen = false);
+    switch (item.id) {
+      case 'nav.layout':
+        _selectTab(0);
+      case 'nav.theme':
+        _selectTab(1);
+      case 'nav.stack':
+        _selectTab(2);
+      case 'nav.components':
+        _selectTab(3);
+      case 'theme.next':
+        _cycleThemePreset(forward: true);
+      case 'theme.prev':
+        _cycleThemePreset(forward: false);
+      case 'counter.increment':
+        setState(() => _counter++);
+      case 'counter.decrement':
+        setState(() => _counter--);
+      case 'app.quit':
+        return runtime.Cmd.quit();
+    }
+    return null;
   }
 
   void _cycleThemePreset({required bool forward}) {
@@ -1153,6 +1294,15 @@ class _AppWidgetState extends tui.State<AppWidget> {
       _trace(
         'handleUpdate KeyMsg char=${key.char} type=${key.type} _counter=$_counter _selectedTab=$_selectedTab mounted=$mounted',
       );
+
+      // The palette owns the keyboard while open (search typing,
+      // arrows, enter/esc); gallery shortcuts must not fire underneath it.
+      if (_paletteOpen) return null;
+
+      if (key.ctrl && key.char == 'p') {
+        setState(() => _paletteOpen = true);
+        return null;
+      }
 
       if (key.char == 'q' || key.char == 'Q') {
         return runtime.Cmd.quit();
@@ -1176,22 +1326,8 @@ class _AppWidgetState extends tui.State<AppWidget> {
         _cycleThemePreset(forward: true);
       }
 
-      if (key.char == '1') {
-        setState(() => _selectedTab = 0);
-        _trace('handleUpdate tab -> 0');
-      }
-      if (key.char == '2') {
-        setState(() => _selectedTab = 1);
-        _trace('handleUpdate tab -> 1');
-      }
-      if (key.char == '3') {
-        setState(() => _selectedTab = 2);
-        _trace('handleUpdate tab -> 2');
-      }
-      if (key.char == '4') {
-        setState(() => _selectedTab = 3);
-        _trace('handleUpdate tab -> 3');
-      }
+      final tab = int.tryParse(key.char ?? '');
+      if (tab != null && tab >= 1 && tab <= _tabs.length) _selectTab(tab - 1);
     }
 
     if (msg is tui.ZoneInBoundsMsg) {

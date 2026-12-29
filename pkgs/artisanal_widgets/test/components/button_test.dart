@@ -1,3 +1,4 @@
+import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/tui.dart' show Cmd;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
@@ -373,6 +374,87 @@ void main() {
   });
 
   group('Button integration', () {
+    test('focus follows child buttons without moving their labels', () async {
+      final tester = WidgetTester(
+        screenWidth: 60,
+        screenHeight: 4,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      final pressed = <String>[];
+      Cmd? press(String id) {
+        pressed.add(id);
+        return null;
+      }
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Row(
+            gap: 1,
+            children: [
+              FilledButton(
+                focusId: 'save',
+                onPressed: () => press('save'),
+                child: Text('Save'),
+              ),
+              TextButton(
+                focusId: 'cancel',
+                onPressed: () => press('cancel'),
+                child: Text('Cancel'),
+              ),
+              OutlinedButton(
+                focusId: 'more',
+                onPressed: () => press('more'),
+                child: Text('More'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final idle = tester.latestNativeFrame!.plainText;
+      for (final (id, label) in [('save', 'Save'), ('cancel', 'Cancel'), ('more', 'More')]) {
+        focus.next();
+        tester.pump();
+        final frame = tester.latestNativeFrame!.plainText;
+        expect(frame.indexOf(label), idle.indexOf(label));
+        expect(frame, contains(RegExp('▌ *$label *▐')));
+        expect('▌'.allMatches(frame), hasLength(1));
+        tester.sendSpecialKey(KeyType.enter);
+        expect(pressed.last, id);
+      }
+      focus.clearFocus();
+      tester.pump();
+      expect(tester.latestNativeFrame!.plainText, idle);
+    });
+
+    test('unpadded child buttons show focus without taking extra cells', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        Row(children: [
+          TextButton(
+            focusController: focus,
+            focusId: 'ok',
+            padding: EdgeInsets.zero,
+            onPressed: () => null,
+            child: Text('OK'),
+          ),
+          Text('Next'),
+        ]),
+      );
+      final idle = tester.view;
+      final next = tester.locateText('Next');
+      focus.requestFocus('ok');
+      tester.pump();
+      expect(tester.view, isNot(idle));
+      expect(tester.locateText('Next'), next);
+    });
+
     test('Button in Column', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

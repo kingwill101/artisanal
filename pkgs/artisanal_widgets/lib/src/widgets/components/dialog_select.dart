@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '_component_foundation.dart';
+import '_picker_scroll_controller.dart';
 import '../navigation/animation_style.dart';
 import '../navigation/navigator.dart';
 import 'frame.dart' as widget_frame;
@@ -243,10 +244,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   String _searchQuery = '';
   late TextEditingController _searchController;
   late List<DialogSelectItem<T>> _filteredItems;
-  WidgetScrollController? _scrollController;
-
-  WidgetScrollController get _scroll =>
-      _scrollController ??= WidgetScrollController();
+  final _scroll = PickerScrollController();
 
   @override
   void initState() {
@@ -325,6 +323,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
 
     _filteredItems = nextItems;
     _selectedIndex = nextIndex;
+    _scroll.revealSelection();
   }
 
   List<DialogSelectItem<T>> _filterFuzzyItems(double threshold) {
@@ -386,7 +385,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     setState(() {
       _selectedIndex = next;
     });
-    _scrollSelectionIntoView();
+    _scroll.revealSelection();
     widget.onHighlightChanged?.call(items[next]);
   }
 
@@ -396,48 +395,6 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     final item = items[_selectedIndex];
     if (item.isDisabled) return;
     widget.onSelect?.call(item);
-  }
-
-  void _scrollSelectionIntoView() {
-    final items = _filteredItems;
-    if (items.isEmpty) return;
-    final controller = _scroll;
-    final viewportExtent = controller.viewportExtent;
-    if (viewportExtent <= 0) return;
-    final selected = _selectedIndex.clamp(0, items.length - 1);
-
-    // Rendered rows are not 1:1 with items: a category header takes two
-    // rows (blank padding row + text) and a description adds one row.
-    // Mirror the row construction in _buildItemRows so the selected
-    // item's rendered start and height drive scrolling, not its index.
-    var startRow = 0;
-    var selectedHeight = 1;
-    String? lastCategory;
-    for (var i = 0; i <= selected; i++) {
-      final item = items[i];
-      var height = 1; // Label row.
-      if (item.description != null) height++;
-      if (item.category != null && item.category != lastCategory) {
-        lastCategory = item.category;
-        height += 2; // Header padding row + header text row.
-      }
-      if (i == selected) {
-        selectedHeight = height;
-      } else {
-        startRow += height;
-      }
-    }
-
-    final offset = controller.offset;
-    if (startRow < offset) {
-      controller.jumpTo(startRow);
-    } else if (startRow + selectedHeight > offset + viewportExtent) {
-      controller.jumpTo(
-        selectedHeight > viewportExtent
-            ? startRow
-            : startRow + selectedHeight - viewportExtent,
-      );
-    }
   }
 
   // ── Keyboard ───────────────────────────────────────────────────────────────
@@ -503,6 +460,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     final h = widget.height ?? dTheme?.maxHeight ?? cpTheme?.maxHeight ?? 22;
 
     final items = _filteredItems;
+    if (items.isEmpty) _scroll.selectedRow = null;
 
     return SizedBox(
       width: w,
@@ -612,7 +570,6 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                       selectFirstMatch: widget.filterThreshold != null,
                     );
                   });
-                  _scrollSelectionIntoView();
                   _notifyHighlightChanged(previousSelection);
                 },
               ),
@@ -667,8 +624,8 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
               : theme.listRowMutedForeground,
         );
 
-      // Marker for current item
-      final marker = item.isCurrent ? '●' : ' ';
+      // Keep the current value distinct from a pending keyboard choice.
+      final marker = item.isCurrent ? '●' : isSelected ? '›' : ' ';
       final markerStyle = copyStyle(theme.bodySmall)
         ..foreground(
           isSelected
@@ -726,6 +683,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         ),
       );
 
+      if (isSelected) _scroll.selectedRow = row;
       rows.add(row);
     }
 

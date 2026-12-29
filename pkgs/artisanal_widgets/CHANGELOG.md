@@ -3,7 +3,14 @@
 ## 0.4.3
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
-  backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
+  backed by `ProgramStatusStore` or `ProgramStatusPresentation`. Preserve
+  complete percentages in narrow panes and measure status text in cells.
+
+- Keep `DialogSelect` and `SettingsList` selections visible on open, after
+  filtering, and when wrapped descriptions reflow on resize. Settings hints
+  reflect keyboard focus and adjustment bounds.
+- Show focus on the button frame even for custom children, without shifting
+  nearby controls. Keep the widget gallery's controls visible while scrolling.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.

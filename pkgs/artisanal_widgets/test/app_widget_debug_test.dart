@@ -14,6 +14,7 @@
 library;
 
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/tui.dart' show Key, KeyMsg;
 import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
@@ -26,6 +27,36 @@ w.Widget _exampleOverlayRoot() =>
 
 void main() {
   group('AppWidget tab click regression', () {
+    test('gallery keeps controls visible while paging and resizing', () async {
+      final tester = WidgetTester(
+        screenWidth: 80,
+        screenHeight: 24,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_exampleOverlayRoot());
+
+      String frame() => tester.latestNativeFrame!.plainText;
+      expect(frame(), contains('1-4: tabs'));
+      expect(frame(), contains('q: quit'));
+      tester.sendSpecialKey(KeyType.pageDown);
+      expect(frame(), contains('Spacing uses gap + padding'));
+      expect(frame(), contains('q: quit'));
+
+      for (final (width, height) in [(40, 12), (32, 10)]) {
+        tester.resize(width, height);
+        expect(frame(), contains('Counter: 0'));
+        expect(frame(), contains('Components'));
+        expect(frame(), contains('q: quit'));
+        tester.tap(tester.find.textLocation('Components'));
+        expect(frame(), contains('Overlays'));
+        tester.sendKey('1');
+        expect(frame(), contains('Row + Column'));
+      }
+    });
+
     test('clicking Theme tab shows theme content', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
@@ -121,9 +152,43 @@ void main() {
 
       expect(tester.view, contains('Preset: Adaptive core'));
 
-      tester.tap(tester.find.textLocation('Palette next'));
+      tester.tap(tester.find.textLocation('Theme next'));
 
       expect(tester.view, contains('Preset: Dark core'));
+    });
+
+    test('ctrl+p opens the command palette and runs commands', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(AppWidget(), width: 120, height: 40);
+
+      expect(tester.find.text('Go to Components tab'), isFalse);
+
+      tester.sendMsg(
+        KeyMsg(const Key(KeyType.runes, runes: <int>[0x70], ctrl: true)),
+      );
+      expect(tester.find.text('Commands'), isTrue);
+      expect(tester.find.text('Go to Components tab'), isTrue);
+      expect(tester.find.text('Next theme palette'), isTrue);
+
+      // Typing 'q' in the search must not quit the demo underneath.
+      tester.typeText('components');
+      tester.sendSpecialKey(KeyType.enter);
+
+      expect(tester.find.text('Buttons + Badges'), isTrue);
+      expect(tester.find.text('Commands'), isFalse);
+
+      // Reopen, type a query containing q, then dismiss with escape.
+      tester.sendMsg(
+        KeyMsg(const Key(KeyType.runes, runes: <int>[0x70], ctrl: true)),
+      );
+      tester.typeText('q');
+      expect(tester.find.text('Commands'), isTrue);
+
+      tester.sendSpecialKey(KeyType.escape);
+      expect(tester.find.text('Commands'), isFalse);
+      expect(tester.find.text('Buttons + Badges'), isTrue);
     });
 
     test('components forms section shows text editors panel', () async {
@@ -138,14 +203,18 @@ void main() {
       tester.tap(tester.find.textLocation('Forms'));
 
       expect(tester.find.text('Text Editors'), isTrue);
+      // The editors span several pages of the gallery's scrollable body.
+      tester.sendSpecialKey(KeyType.pageDown);
       expect(tester.find.text('Build the widget showcase'), isTrue);
       expect(tester.find.text('Refine hosted runners'), isTrue);
+      expect(tester.view, contains('3~'));
+      tester.sendSpecialKey(KeyType.pageDown);
       expect(tester.view, contains('host_runner.dart'));
       expect(tester.view, contains('bootHostedApp'));
+      expect(tester.view, contains('5!'));
+      tester.sendSpecialKey(KeyType.pageDown);
       expect(tester.view, contains('release_notes.md'));
       expect(tester.view, contains('Preview · markdown'));
-      expect(tester.view, contains('3~'));
-      expect(tester.view, contains('5!'));
       expect(tester.view, contains('7i'));
     });
 
@@ -167,6 +236,8 @@ void main() {
 
       codeEditor.controller!.selectDiagnosticAtLine(4);
       tester.pump();
+      tester.sendSpecialKey(KeyType.pageDown);
+      tester.sendSpecialKey(KeyType.pageDown);
 
       expect(tester.view, contains('error [showcase/FIX001]'));
       expect(tester.view, contains('Replace'));

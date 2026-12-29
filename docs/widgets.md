@@ -2234,7 +2234,8 @@ filters or replaces the list. Set `filterThreshold` to opt into fuzzy relevance
 ranking; exact matching remains the default.
 By default, left/right stay with search-caret navigation until the row list is
 focused with Tab. Set `adjustWhileSearching` when the host intentionally routes
-left/right to the selected setting while filtering.
+left/right to the selected setting while filtering. The footer shows the
+available actions for the current focus and adjustment bounds.
 
 Use `onAdjust` for enum cycling or bounded numeric edits. Left/right requests
 the corresponding direction; Enter requests an increase by default. Set
@@ -2255,6 +2256,11 @@ set `filterThreshold` from `0` to `1` to filter and rank fuzzy matches.
 to the highlighted item. `onHighlightCleared` reports when a query has no
 results, allowing a host to restore a live preview. Selection and persistence
 remain host-owned.
+
+Both pickers scroll the selected row into view on open, keyboard navigation,
+filtering, and resize. If the description is taller than the viewport, the
+label stays visible. In `DialogSelect`, `●` marks the current value and `›`
+marks a different highlighted choice.
 
 ### Button
 
@@ -2277,6 +2283,10 @@ Button(
 | `size` | `ButtonSize` | small/medium/large |
 | `enabled` | `bool` | Whether button accepts input |
 | `onPressed` | `Cmd? Function()?` | Called on activation |
+
+Focus uses the button's existing side borders or horizontal padding, so a
+custom `child` keeps its own styling and position. A button with no space for
+side markers uses a background highlight instead.
 
 ### Badge
 

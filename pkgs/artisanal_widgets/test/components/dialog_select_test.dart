@@ -1,9 +1,111 @@
 import 'package:artisanal/terminal.dart' show KeyType;
+import 'package:artisanal/tui.dart' show MouseAction, MouseButton, MouseMsg;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('opening a picker reveals the current item Enter will select', () async {
+    final tester = WidgetTester(
+      screenWidth: 80,
+      screenHeight: 24,
+      enableRenderer: true,
+      enableNativeFrameCapture: true,
+      altScreen: true,
+    );
+    addTearDown(tester.dispose);
+    late BuildContext home;
+    await tester.pumpWidget(
+      Navigator(home: Builder(builder: (context) {
+        home = context;
+        return Text('Home');
+      })),
+    );
+
+    final selection = DialogSelect.show<int>(
+      home,
+      items: [
+        for (var i = 0; i < 10; i++)
+          DialogSelectItem(
+            label: 'Region $i',
+            value: i,
+            category: 'Cluster ${i ~/ 2}',
+            description: 'Deployment target',
+            isCurrent: i == 8,
+          ),
+      ],
+    );
+    tester.pump();
+    expect(tester.latestNativeFrame!.plainText, contains('● Region 8'));
+    tester.sendSpecialKey(KeyType.enter);
+    expect((await selection)?.value, 8);
+  });
+
+  test('wrapped rows and headers do not obscure keyboard selection', () async {
+    final tester = WidgetTester(
+      screenWidth: 40,
+      screenHeight: 12,
+      enableRenderer: true,
+      enableNativeFrameCapture: true,
+      altScreen: true,
+    );
+    addTearDown(tester.dispose);
+    int? selected;
+    await tester.pumpWidget(
+      DialogSelect<int>(
+        items: [
+          for (var i = 0; i < 6; i++)
+            DialogSelectItem(
+              label: 'Region $i',
+              value: i,
+              category: 'Cluster ${i ~/ 2}',
+              description: 'Deploy the current build to production',
+            ),
+        ],
+        onSelect: (item) => selected = item.value,
+      ),
+    );
+    tester.sendSpecialKey(KeyType.down);
+    tester.sendSpecialKey(KeyType.down);
+    expect(tester.latestNativeFrame!.plainText, contains('› Region 2'));
+    tester.sendSpecialKey(KeyType.enter);
+    expect(selected, 2);
+    tester.resize(32, 10);
+    expect(tester.latestNativeFrame!.plainText, contains('› Region 2'));
+    tester.sendSpecialKey(KeyType.home);
+    expect(tester.latestNativeFrame!.plainText, contains('› Region 0'));
+    tester.typeText('Region 5');
+    expect(tester.latestNativeFrame!.plainText, contains('› Region 5'));
+    tester.sendSpecialKey(KeyType.enter);
+    expect(selected, 5);
+  });
+
+  test('wheel scrolling is not undone on repaint', () async {
+    final tester = WidgetTester(screenWidth: 40, screenHeight: 12);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      DialogSelect<int>(
+        items: [
+          for (var i = 0; i < 10; i++)
+            DialogSelectItem(label: 'Option $i', value: i),
+        ],
+      ),
+    );
+    final first = tester.locateText('Option 0')!;
+    tester.sendMsg(
+      MouseMsg(
+        action: MouseAction.press,
+        button: MouseButton.wheelDown,
+        x: first.x,
+        y: first.y,
+      ),
+    );
+    tester.pump();
+    expect(tester.find.text('Option 0'), isFalse);
+    tester.sendSpecialKey(KeyType.home);
+    expect(tester.find.text('Option 0'), isTrue);
+  });
+
   test('search scrolls past disabled matches to the enabled result', () async {
     final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
     addTearDown(tester.dispose);

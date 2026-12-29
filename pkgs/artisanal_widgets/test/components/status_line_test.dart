@@ -20,6 +20,11 @@ void main() {
       expect(item.displayWidth, equals(7));
     });
 
+    test('item widths count display cells rather than UTF-16 units', () {
+      expect(const StatusItem.text('中文').displayWidth, 4);
+      expect(const StatusItem.keyHint('F1', '帮助').displayWidth, 7);
+    });
+
     test('progress item renders percentage', () {
       expect(StatusItem.progress(50, 100).renderToString(), equals('50%'));
       expect(StatusItem.progress(100, 100).renderToString(), equals('100%'));
