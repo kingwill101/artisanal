@@ -1214,8 +1214,10 @@ void main() {
     test('TextEditor search match stays visible with bar open', () async {
       final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
       addTearDown(tester.dispose);
-      final lines = [for (var i = 0; i < 29; i++) 'filler $i']
-        ..add('final needleunique line');
+      final lines = [
+        for (var i = 0; i < 29; i++) 'filler $i',
+        'final needleunique line',
+      ];
       final controller = TextAreaController(text: lines.join('\n'));
       await tester.pumpWidget(
         TextEditor(
