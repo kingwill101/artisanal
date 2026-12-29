@@ -1287,6 +1287,32 @@ void main() {
       expect(plainView, isNot(contains('Save Everyth')));
     });
 
+    test('CommandPalette label wins over a long description', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 14);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        CommandPalette(
+          open: true,
+          width: 72,
+          child: Text('behind'),
+          items: const [
+            CommandPaletteItem(
+              label: 'Search PRs & Issues',
+              description:
+                  'Search across open PRs and issues with a free-text query.',
+              shortcut: '/',
+            ),
+          ],
+        ),
+      );
+      final plainView = plain(tester.view);
+      // The label renders in full; the description ellipsizes into
+      // the remaining space instead of starving the label to a stub.
+      expect(plainView, contains('Search PRs & Issues'));
+      expect(plainView, isNot(contains('with a free-text query.')));
+      expect(plainView, contains('with...'));
+    });
+
     test('DialogPrompt submits typed input at narrow widths', () async {
       final tester = WidgetTester(screenWidth: 28, screenHeight: 12);
       addTearDown(tester.dispose);

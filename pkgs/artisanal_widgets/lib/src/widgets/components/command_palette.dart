@@ -321,37 +321,31 @@ class _CommandPaletteState extends State<CommandPalette> {
           ? selectedShortcutStyle
           : shortcutStyle;
 
-      // Budget the label against the palette width minus row padding
-      // and the fixed-width trailing columns, ellipsizing instead of
-      // clipping mid-word at narrow widths.
+      // Allocate the row label-first: the label is the primary scan
+      // target, so it gets its natural width (ellipsized only when
+      // the row itself cannot hold it) and the description takes
+      // whatever remains, ellipsizing — or hiding when fewer than
+      // four cells remain — instead of starving the label to a stub
+      // like "Sea" while a long description renders in full.
+      // Row padding (3+3) + list container padding (1+1) + frame border.
+      final innerWidth = paletteWidth.toInt() - 8 - (bdr == null ? 0 : 2);
       final shortcutWidth = item.shortcut == null
           ? 0
           : Layout.visibleLength(item.shortcut!) + 2;
-      final descriptionWidth =
-          (item.description == null || item.description!.isEmpty)
-          ? 0
-          : Layout.visibleLength(item.description!) + 1;
-      // Row padding (3+3) + list container padding (1+1) + frame border.
-      final labelAvailable =
-          paletteWidth.toInt() -
-          8 -
-          (bdr == null ? 0 : 2) -
-          shortcutWidth -
-          descriptionWidth;
-      final labelMaxWidth = labelAvailable > 3 ? labelAvailable : null;
-      // The description gets whatever the (possibly ellipsized) label
-      // leaves behind, ellipsizing itself instead of painting the
-      // shortcut off the edge.
-      final labelShownWidth = labelAvailable > 0
-          ? math.min(Layout.visibleLength(item.label), labelAvailable)
-          : Layout.visibleLength(item.label);
-      final descBudget =
-          paletteWidth.toInt() -
-          8 -
-          (bdr == null ? 0 : 2) -
-          labelShownWidth -
-          shortcutWidth -
-          1;
+      final hasDescription =
+          item.description != null && item.description!.isNotEmpty;
+      final descriptionWidth = hasDescription
+          ? Layout.visibleLength(item.description!) + 1
+          : 0;
+      final labelNatural = Layout.visibleLength(item.label);
+      final labelMaxAvailable = innerWidth - shortcutWidth;
+      final labelBudget = math.max(
+        0,
+        math.min(labelNatural, labelMaxAvailable),
+      );
+      final labelMaxWidth = labelBudget > 3 ? labelBudget : null;
+      final descBudget = labelMaxAvailable - labelBudget - 1;
+      final showDescription = hasDescription && descBudget >= 4;
 
       Widget row = Row(
         children: [
@@ -364,7 +358,7 @@ class _CommandPaletteState extends State<CommandPalette> {
               maxWidth: labelMaxWidth,
             ),
           ),
-          if (item.description != null && item.description!.isNotEmpty)
+          if (showDescription)
             SizedBox(
               // Explicit bound (not Flexible, which would reserve half
               // the row even for a one-character description).

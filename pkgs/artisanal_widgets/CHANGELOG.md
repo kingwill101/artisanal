@@ -153,7 +153,10 @@
 - Ellipsize `CommandPalette` item labels against the palette width
   (accounting for row/list padding, frame border, and the trailing
   description/shortcut columns) instead of clipping them mid-word at
-  narrow widths.
+  narrow widths. The label is allocated first and the description
+  takes the remainder (ellipsized, or hidden when fewer than four
+  cells remain), so a long description can no longer starve the
+  label to a stub.
 - Overlay the `TextEditor` find/goto bars on the bottom of the editor
   instead of extending its height, so at full-screen sizes the bar and
   its match status stay on-screen instead of rendering below the fold.
