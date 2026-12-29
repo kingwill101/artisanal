@@ -2,6 +2,16 @@
 
 ## 0.4.3
 
+- `PromptFooterBar` hints now allocate greedily: early hints
+  render whole at natural width, the first overflowing hint
+  ellipsizes, and later hints drop — instead of proportional
+  flex shrinking every hint to fragments (or dropping nearly
+  all of them) at moderate widths. `StatusBar` likewise drops
+  `KeyHint` items that overflow whole instead of clipping them
+  mid-hint, and reserves measurable leading/trailing widths.
+  Row/Column layout snapshots its children so layout-time
+  rebuilds cannot corrupt flex allocation.
+
 - `NavigatorObserver.didReplace` now fires on `pushReplacement`
   (a single replace event instead of remove + push). `PanelBox`
   titles ellipsize within the header instead of clipping

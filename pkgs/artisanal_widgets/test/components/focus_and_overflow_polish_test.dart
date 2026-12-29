@@ -2035,6 +2035,49 @@ void main() {
     expect(view, contains('[Y]'));
     expect(view, isNot(contains('A very long pan')));
   });
+  test('PromptFooterBar keeps early hints whole at moderate widths', () async {
+    final tester = WidgetTester(screenWidth: 60, screenHeight: 6);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      PromptFooterBar(
+        hints: [
+          (key: '↑↓/j/k', description: 'move'),
+          (key: 'pg/ctrl+d/u', description: 'page'),
+          (key: 'n', description: 'more'),
+          (key: 'enter', description: 'focus/run'),
+          (key: 'p', description: 'palette'),
+          (key: 'q', description: 'quit'),
+        ],
+      ),
+    );
+    final view = plain(tester.view);
+    expect(view, contains('enter focus/run'));
+    expect(
+      view,
+      isNot(contains('palette')),
+      reason: 'later hints drop whole instead of fragmenting',
+    );
+  });
+
+  test('LayoutBuilder children render inside Row and Column', () async {
+    final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+    addTearDown(tester.dispose);
+    Widget lb(String label) => LayoutBuilder(
+      builder: (context, c) => Text('LB-$label', softWrap: false),
+    );
+    await tester.pumpWidget(
+      Column(
+        children: [
+          lb('a'),
+          Row(children: [lb('b'), lb('c')]),
+        ],
+      ),
+    );
+    final view = plain(tester.view);
+    expect(view, contains('LB-a'));
+    expect(view, contains('LB-b'));
+    expect(view, contains('LB-c'));
+  });
 }
 
 class _SelectHost extends StatefulWidget {

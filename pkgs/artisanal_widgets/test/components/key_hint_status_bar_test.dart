@@ -84,6 +84,35 @@ void main() {
       expect(tester.find.text('palette'), isTrue);
     });
 
+    test('drops KeyHints that overflow instead of clipping them', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: StatusBar(
+            gap: 1,
+            items: [
+              KeyHint(keyLabel: '↑↓/j/k', description: 'move'),
+              KeyHint(keyLabel: 'enter', description: 'focus/run'),
+              KeyHint(keyLabel: 'q', description: 'quit'),
+            ],
+            trailing: Text('notice text here'),
+          ),
+        ),
+      );
+      final view = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '');
+      expect(view, contains('move'));
+      expect(view, contains('notice text here'));
+      expect(
+        view,
+        isNot(contains('focus/run')),
+        reason: 'overflowing hints drop whole instead of clipping',
+      );
+      expect(view, isNot(contains('qui')));
+    });
+
     test('renders leading widget', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

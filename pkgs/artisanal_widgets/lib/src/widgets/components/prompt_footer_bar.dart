@@ -70,28 +70,54 @@ class PromptFooterBar extends StatelessWidget {
         children: [
           // Left: action buttons
           Row(gap: 1, children: actions),
-          // Right: keyboard hints (shrink/ellipsize before actions do)
+          // Right: keyboard hints. Greedy allocation: hints render
+          // at natural width in order until the budget runs out;
+          // the first overflowing hint ellipsizes its description
+          // and the rest drop. (Proportional flex shrinking made
+          // every hint a fragment at moderate widths.)
           Flexible(
-            child: Row(
-              gap: 2,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                for (final hint in hints)
-                  Flexible(
-                    // Proportional to natural width: hints that fit
-                    // together render at full size instead of each
-                    // being capped at an equal share.
-                    flex:
-                        Layout.visibleLength(hint.key) +
-                        1 +
-                        Layout.visibleLength(hint.description),
-                    child: _FooterHint(
-                      keyLabel: hint.key,
-                      description: hint.description,
-                      foreground: hintFg,
-                    ),
-                  ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final avail = constraints.maxWidth.isFinite
+                    ? constraints.maxWidth.toInt()
+                    : 1 << 30;
+                final hintWidgets = <Widget>[];
+                var used = 0;
+                for (final hint in hints) {
+                  final keyW = Layout.visibleLength(hint.key);
+                  final descW = Layout.visibleLength(hint.description);
+                  final gap = hintWidgets.isEmpty ? 0 : 2;
+                  final remaining = avail - used - gap;
+                  final natural = keyW + 1 + descW;
+                  if (natural <= remaining) {
+                    hintWidgets.add(
+                      _FooterHint(
+                        keyLabel: hint.key,
+                        description: hint.description,
+                        foreground: hintFg,
+                      ),
+                    );
+                    used += gap + natural;
+                  } else if (remaining >= keyW + 1 + 4) {
+                    hintWidgets.add(
+                      _FooterHint(
+                        keyLabel: hint.key,
+                        description: hint.description,
+                        foreground: hintFg,
+                        descBudget: remaining - keyW - 1,
+                      ),
+                    );
+                    break;
+                  } else {
+                    break;
+                  }
+                }
+                return Row(
+                  gap: 2,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: hintWidgets,
+                );
+              },
             ),
           ),
         ],
@@ -109,11 +135,15 @@ class _FooterHint extends StatelessWidget {
     required this.keyLabel,
     required this.description,
     this.foreground,
+    this.descBudget,
   });
 
   final String keyLabel;
   final String description;
   final Color? foreground;
+
+  /// Cell budget for [description]; null renders it at natural width.
+  final int? descBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -123,36 +153,18 @@ class _FooterHint extends StatelessWidget {
     final keyStyle = copyStyle(theme.labelSmall)..foreground(fg);
     final descStyle = copyStyle(theme.bodySmall)..foreground(fg);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth.toInt()
-            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
-        final descBudget = width - Layout.visibleLength(keyLabel) - 1;
-        // Drop the hint entirely when it cannot show its key plus a
-        // minimal description instead of clipping the key mid-label.
-        // A description that already fits renders unchanged even
-        // under the minimal truncation budget (e.g. 'Q yes' at five
-        // cells) — the budget only gates ellipsizing.
-        if (descBudget < 4 && Layout.visibleLength(description) > descBudget) {
-          return SizedBox.shrink();
-        }
-        return Row(
-          gap: 1,
-          children: [
-            Text(keyLabel, style: keyStyle),
-            Flexible(
-              child: Text(
-                description,
-                style: descStyle,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                maxWidth: descBudget > 3 ? descBudget : null,
-              ),
-            ),
-          ],
-        );
-      },
+    return Row(
+      gap: 1,
+      children: [
+        Text(keyLabel, style: keyStyle),
+        Text(
+          description,
+          style: descStyle,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          maxWidth: descBudget != null && descBudget! > 3 ? descBudget : null,
+        ),
+      ],
     );
   }
 }
