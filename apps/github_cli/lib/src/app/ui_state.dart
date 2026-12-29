@@ -7,6 +7,10 @@ final class GithubDashboardUiState {
   GithubDashboardLayoutMode layoutMode = GithubDashboardLayoutMode.split;
   int themeIndex = 0;
 
+  /// Whether the diff view shows the files sidebar (toggle with `F`;
+  /// auto-hidden on narrow detail panes regardless).
+  bool showDiffFiles = true;
+
   /// Invoked after [themeIndex] changes (for persistence).
   void Function(int themeIndex)? onThemeIndexChanged;
 

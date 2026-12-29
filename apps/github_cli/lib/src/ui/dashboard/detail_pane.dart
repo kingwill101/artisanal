@@ -57,6 +57,7 @@ w.Widget githubDetailPane({
   required tui.Cmd? Function(int index) onTabChanged,
   required int height,
   required int width,
+  bool showDiffFiles = true,
   tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   if (selectedItem == null) {
@@ -102,6 +103,7 @@ w.Widget githubDetailPane({
           viewMode: diffViewMode,
           diffReviewSession: diffReviewSession,
           onDiffFileSelected: onDiffFileSelected,
+          showFiles: showDiffFiles,
           height: detailBodyHeight,
           width: width,
         )
@@ -847,9 +849,13 @@ w.Widget _inlineDiff({
   tui.Cmd? Function(int index)? onDiffFileSelected,
   required int height,
   required int width,
+  bool showFiles = true,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   final targetWidth = width.clamp(40, 180).toInt();
+  // The files sidebar is only useful when the pane is wide enough for
+  // distinguishable rows; below that the diff takes the full width.
+  final showSidebar = showFiles && diffFiles.isNotEmpty && targetWidth >= 100;
   if (loading && diff.isEmpty) {
     return w.Expanded(
       child: w.Text('Loading PR files from GitHub...', style: hint),
@@ -872,9 +878,9 @@ w.Widget _inlineDiff({
   final selectedFile = diffFiles.isEmpty
       ? null
       : diffFiles[diffFileIndex.clamp(0, diffFiles.length - 1)];
-  final rightWidth = diffFiles.isEmpty
-      ? targetWidth
-      : (targetWidth - _diffFileListWidth(targetWidth) - 2).clamp(40, 180);
+  final rightWidth = showSidebar
+      ? (targetWidth - _diffFileListWidth(targetWidth) - 2).clamp(40, 180)
+      : targetWidth;
   return w.Expanded(
     child: w.Column(
       crossAxisAlignment: w.CrossAxisAlignment.stretch,
@@ -886,13 +892,15 @@ w.Widget _inlineDiff({
           files: diffFiles,
           selectedIndex: diffFileIndex,
           viewMode: viewMode,
+          showFiles: showSidebar,
         ),
         if (loading) w.Text('Loading more PR files...', style: hint),
         w.Expanded(
-          child: diffFiles.isEmpty
+          child: !showSidebar
               ? _selectedFileDiff(
                   theme: theme,
                   diff: diff,
+                  selectedFile: selectedFile,
                   width: rightWidth,
                   height: viewportHeight,
                   viewMode: viewMode,
@@ -942,6 +950,7 @@ w.Widget _diffHeader({
   required List<GithubPullRequestDiffFile> files,
   required int selectedIndex,
   required w.DiffViewMode viewMode,
+  required bool showFiles,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   final addStyle = theme.bodySmall.copy()
@@ -977,7 +986,8 @@ w.Widget _diffHeader({
       ],
       w.Spacer(),
       w.Text(
-        '${_diffViewModeLabel(viewMode)} · [/] files · s layout',
+        '${_diffViewModeLabel(viewMode)} · [/] files · s layout · '
+        'F ${showFiles ? 'hide' : 'show'} files',
         style: hint,
       ),
     ],
@@ -1024,7 +1034,7 @@ final class _DiffFileSidebar extends w.StatefulWidget {
 }
 
 final class _DiffFileSidebarState extends w.State<_DiffFileSidebar> {
-  static const _rowHeight = 2;
+  static const _rowHeight = 3;
   static const _wheelRows = _rowHeight * 3;
 
   final _controller = w.WidgetScrollController();
@@ -1137,7 +1147,15 @@ w.Widget _diffFileRow({
     );
   final statusStyle = theme.bodySmall.copy()
     ..foreground(selected ? theme.listRowSelectedMutedForeground : theme.muted);
-  final title = _ellipsizePath(file.filename, (width - 2).clamp(8, 80));
+  final rowWidth = (width - 2).clamp(8, 80);
+  final slash = file.filename.lastIndexOf('/');
+  final basename = slash < 0
+      ? file.filename
+      : file.filename.substring(slash + 1);
+  final title = _ellipsizePath(basename, rowWidth);
+  final parent = slash > 0
+      ? _ellipsizeParent(file.filename.substring(0, slash), rowWidth)
+      : '';
   final child = w.Container(
     color: bg,
     padding: const w.EdgeInsets.symmetric(horizontal: 1),
@@ -1145,6 +1163,8 @@ w.Widget _diffFileRow({
       w.TextSpan(
         children: [
           w.TextSpan(text: title, style: titleStyle),
+          const w.TextSpan(text: '\n'),
+          w.TextSpan(text: parent.isEmpty ? ' ' : parent, style: metaStyle),
           const w.TextSpan(text: '\n'),
           w.TextSpan(text: '+${file.additions}', style: addStyle),
           const w.TextSpan(text: ' '),
@@ -1230,9 +1250,8 @@ GithubCommentItem _reviewCommentToItem(GithubPullRequestReviewComment c) {
 }
 
 int _diffFileListWidth(int width) {
-  if (width < 90) return 24;
-  if (width < 130) return 32;
-  return 42;
+  if (width < 140) return 30;
+  return 38;
 }
 
 String _fileCountLabel(GithubDisplayItem item) {
@@ -1266,6 +1285,25 @@ String _fileStateLabel(GithubPullRequestDiffFile file) {
   if (file.isBinary) return 'binary';
   if (file.status.isEmpty) return 'modified';
   return file.status;
+}
+
+/// Tail-ellipsizes a directory path, keeping the last segments that
+/// fit (`pkg/fe_analyzer_shared/lib/src/scanner` → `…/lib/src/scanner`)
+/// so sibling directories stay distinguishable in narrow sidebars.
+String _ellipsizeParent(String parent, int maxWidth) {
+  if (maxWidth <= 0) return '';
+  if (parent.length <= maxWidth) return parent;
+  if (maxWidth <= 1) return '…';
+  var tail = parent;
+  while (tail.length > maxWidth - 1) {
+    final next = tail.indexOf('/');
+    if (next < 0) break;
+    tail = tail.substring(next + 1);
+  }
+  if (tail.length > maxWidth - 1) {
+    return '…${tail.substring(tail.length - (maxWidth - 1))}';
+  }
+  return '…/$tail';
 }
 
 String _ellipsizePath(String value, int maxWidth) {

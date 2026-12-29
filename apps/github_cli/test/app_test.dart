@@ -728,6 +728,45 @@ void main() {
     expect(tester.view, contains('ellipsize'));
   });
 
+  test('diff sidebar collapses narrow and toggles with F', () async {
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diffFiles: const [
+        GithubPullRequestDiffFile(
+          filename: 'lib/main.dart',
+          additions: 1,
+          patch: "@@ -1,3 +1,4 @@\n void main() {\n"
+              "+  print('new terminal dashboard');\n}\n",
+        ),
+      ],
+    );
+
+    final wide = WidgetTester(screenWidth: 170, screenHeight: 40);
+    addTearDown(() => wide.dispose());
+    await wide.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+    await _pumpUntil(wide, () => wide.view.contains('Add gh tui'));
+    wide.sendKey('d');
+    await _pumpUntil(wide, () => wide.view.contains('modified'));
+    wide.sendKey('F');
+    await _pumpUntil(wide, () => !wide.view.contains('modified'));
+    await wide.dispose();
+
+    final narrow = WidgetTester(screenWidth: 100, screenHeight: 34);
+    addTearDown(() => narrow.dispose());
+    await narrow.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+    await _pumpUntil(narrow, () => narrow.view.contains('Add gh tui'));
+    narrow.sendKey('d');
+    await _pumpUntil(
+      narrow,
+      () => narrow.view.contains("print('new terminal dashboard')"),
+    );
+    expect(narrow.view, isNot(contains('modified')));
+  });
+
   test('tapping a commit opens its detail patch', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());

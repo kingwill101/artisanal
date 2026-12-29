@@ -345,6 +345,10 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   tui.Cmd? _handleDiffKey(tui.KeyMsg msg) {
     final key = msg.key;
+    if (key.isChar('F')) {
+      setState(() => _uiState.showDiffFiles = !_uiState.showDiffFiles);
+      return tui.Cmd.none();
+    }
     if (key.isChar('X')) {
       final rootId = _diffReview.threadRootAtAnchor();
       if (rootId == null) {
@@ -682,6 +686,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           onCommitTap: _actions.openCommitDetail,
           diffReviewComments: _detail.diffReviewComments,
           diffViewMode: _uiState.diffViewMode,
+          showDiffFiles: _uiState.showDiffFiles,
           diffReviewSession: _diffReview,
           onDiffFileSelected: _selectDiffFile,
           mergeInfoItem: null,

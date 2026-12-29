@@ -470,6 +470,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     GithubDashboardShortcut? shortcut,
   ) {
     final key = msg.key;
+    if (key.isChar('F')) {
+      setState(() => _uiState.showDiffFiles = !_uiState.showDiffFiles);
+      return tui.Cmd.none();
+    }
     if (key.isChar('X')) {
       final rootId = _diffReview.threadRootAtAnchor();
       if (rootId == null) {

@@ -452,6 +452,7 @@ final class _DetailRegion extends w.StatelessWidget {
           diffError: detail.diffError,
           diffReviewComments: detail.diffReviewComments,
           diffViewMode: uiState.diffViewMode,
+          showDiffFiles: uiState.showDiffFiles,
           diffReviewSession: diffReviewSession,
           onCommitTap: onCommitTap,
           onDiffFileSelected: onDiffFileSelected,

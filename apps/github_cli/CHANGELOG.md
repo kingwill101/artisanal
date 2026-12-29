@@ -12,6 +12,11 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Responsive diff layout: the files sidebar auto-hides below 100-col
+  detail panes (diff takes full width), toggles with `F` in both views,
+  uses wider tiers (30/38), and file rows now show basename first with
+  the parent path tail-ellipsized on its own dim line so sibling files
+  stay distinguishable.
 - Clickable footer hints: dashboard and PR-view key hints now carry the
   new `KeyHint.onTap` callback and trigger their keyboard actions on
   mouse click (palette, refresh, theme, focus, diff, search, quit, …).
