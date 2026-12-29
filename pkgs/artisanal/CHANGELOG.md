@@ -2,6 +2,12 @@
 
 ## 0.6.3
 
+- List filter highlighting no longer applies match indices to the
+  generated truncation ellipsis, and heatmap x-labels are placed
+  from fractional column centers so adjacent labels cannot
+  overwrite each other at widths where cells divide evenly.
+
+
 - Core bubbles narrow-width fixes: the list `DefaultItemDelegate`
   truncates items to the list width (and the status line clips to
   width), table cells pad by display width so wide characters

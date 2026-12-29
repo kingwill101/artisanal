@@ -268,6 +268,24 @@ void main() {
       expect(lines.last, isNot(contains('Monday')));
     });
 
+    test('heatmap labels round from fractional centers', () {
+      final canvas = Canvas(15, 3);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 15, maxY: 3);
+      drawHeatmap(
+        canvas,
+        area,
+        [
+          [0.1, 0.5, 0.9],
+        ],
+        xLabels: ['AAAAA', 'BBBBB', 'CCCCC'],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      expect(lines.last, contains('AAAAABBBBBCCCCC'));
+    });
+
     test('draws Y labels along the left', () {
       final canvas = Canvas(30, 5);
       final area = Rectangle(minX: 0, minY: 0, maxX: 30, maxY: 5);

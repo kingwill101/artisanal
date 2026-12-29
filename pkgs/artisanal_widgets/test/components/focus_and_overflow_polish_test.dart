@@ -1880,6 +1880,145 @@ void main() {
       expect(plain, contains('TreeViewNode.value must be provided'));
     });
   });
+  test('PromptFooterBar renders a short hint that exactly fits', () async {
+    final tester = WidgetTester(screenWidth: 5, screenHeight: 3);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      PromptFooterBar(
+        padding: EdgeInsets.zero,
+        hints: [(key: 'Q', description: 'yes')],
+      ),
+    );
+    expect(plain(tester.view), contains('Q yes'));
+  });
+
+  test('Tab stays in the focused sibling controller', () async {
+    final tester = WidgetTester(screenWidth: 30, screenHeight: 8);
+    addTearDown(tester.dispose);
+    final a = FocusController();
+    final b = FocusController();
+    await tester.pumpWidget(
+      Column(
+        children: [
+          Focusable(
+            focusId: 'a1',
+            controller: a,
+            autofocus: true,
+            child: Text('A1'),
+          ),
+          Focusable(focusId: 'a2', controller: a, child: Text('A2')),
+          Focusable(focusId: 'b1', controller: b, child: Text('B1')),
+          Focusable(focusId: 'b2', controller: b, child: Text('B2')),
+        ],
+      ),
+    );
+    expect(a.focusedId, 'a1');
+    tester.sendSpecialKey(KeyType.tab);
+    expect(a.focusedId, 'a2', reason: 'focused sibling keeps Tab');
+    expect(b.focusedId, isNull, reason: 'idle controller must not steal Tab');
+  });
+
+  test('removing a focused Button leaves no pending builds', () async {
+    final tester = WidgetTester(screenWidth: 30, screenHeight: 8);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      FocusScope(
+        child: Button(label: 'Go', autofocus: true, onPressed: () => null),
+      ),
+    );
+    await tester.pumpWidget(FocusScope(child: Text('Gone')));
+    expect(
+      tester.hasPendingBuilds,
+      isFalse,
+      reason: 'teardown must not strand a dirty registration',
+    );
+  });
+
+  test('DialogStack callback pop is not doubled by the fallback', () async {
+    final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+    addTearDown(tester.dispose);
+    var cancelled = 0;
+    await tester.pumpWidget(
+      DialogStack(
+        child: Builder(
+          builder: (context) => Focusable(
+            focusId: 'pusher',
+            autofocus: true,
+            onKey: (msg) {
+              if (msg.key.type == KeyType.enter) {
+                final stack = DialogStack.of(context);
+                stack.push(Text('DialogA'));
+                stack.push(
+                  Builder(
+                    builder: (ctx) => DialogConfirm(
+                      title: 'DialogB',
+                      onConfirm: () => null,
+                      onCancel: () {
+                        cancelled++;
+                        DialogStack.of(ctx).pop();
+                        return null;
+                      },
+                    ),
+                  ),
+                );
+                return Cmd.none();
+              }
+              return null;
+            },
+            child: Text('PressEnter'),
+          ),
+        ),
+      ),
+    );
+    tester.sendSpecialKey(KeyType.enter);
+    expect(plain(tester.view), contains('DialogB'));
+    tester.sendSpecialKey(KeyType.escape);
+    expect(cancelled, 1);
+    expect(plain(tester.view), isNot(contains('DialogB')));
+    expect(
+      plain(tester.view),
+      contains('DialogA'),
+      reason: 'one Escape removes only the top dialog',
+    );
+  });
+
+  test('Modal Escape never reaches the frozen background', () async {
+    final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+    addTearDown(tester.dispose);
+    var bgKeys = 0;
+    await tester.pumpWidget(
+      Modal(
+        open: true,
+        dialog: Text('DLG'),
+        onDismiss: () => null,
+        child: KeyboardListener(
+          onKey: (msg) {
+            bgKeys++;
+            return Cmd.none();
+          },
+          child: Text('BG'),
+        ),
+      ),
+    );
+    tester.sendSpecialKey(KeyType.escape);
+    expect(bgKeys, 0, reason: 'background is shielded while modal open');
+    expect(plain(tester.view), contains('DLG'));
+  });
+
+  test('nested Drawers: Escape dismisses only the visible drawer', () async {
+    final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+    addTearDown(tester.dispose);
+    _NestedDrawerHost.reset();
+    await tester.pumpWidget(_NestedDrawerHost());
+    expect(plain(tester.view), contains('OUTER-PANEL'));
+    tester.sendSpecialKey(KeyType.escape);
+    expect(_NestedDrawerHost.outerDismissed, 1);
+    expect(
+      _NestedDrawerHost.innerDismissed,
+      0,
+      reason: 'covered drawer must not be dismissed first',
+    );
+  });
 }
 
 class _SelectHost extends StatefulWidget {
@@ -2057,6 +2196,48 @@ class _AccordionHostState extends State<_AccordionHost> {
         return null;
       },
       child: Text('Body text'),
+    );
+  }
+}
+
+/// Two nested open drawers for Escape-dispatch regression tests.
+class _NestedDrawerHost extends StatefulWidget {
+  static int outerDismissed = 0;
+  static int innerDismissed = 0;
+
+  static void reset() {
+    outerDismissed = 0;
+    innerDismissed = 0;
+  }
+
+  @override
+  State<_NestedDrawerHost> createState() => _NestedDrawerHostState();
+}
+
+class _NestedDrawerHostState extends State<_NestedDrawerHost> {
+  bool _outerOpen = true;
+  bool _innerOpen = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      open: _outerOpen,
+      drawer: Text('OUTER-PANEL'),
+      onDismiss: () {
+        _NestedDrawerHost.outerDismissed++;
+        setState(() => _outerOpen = false);
+        return null;
+      },
+      child: Drawer(
+        open: _innerOpen,
+        drawer: Text('INNER-PANEL'),
+        onDismiss: () {
+          _NestedDrawerHost.innerDismissed++;
+          setState(() => _innerOpen = false);
+          return null;
+        },
+        child: Text('content'),
+      ),
     );
   }
 }

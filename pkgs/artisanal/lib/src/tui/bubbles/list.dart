@@ -90,13 +90,21 @@ class DefaultItemDelegate implements ItemDelegate {
     final plain = avail < 1
         ? ''
         : Layout.stripAnsi(Layout.truncate(value, avail));
+    // Match indices refer to source characters; a generated
+    // ellipsis suffix is not a source character and must never
+    // be highlighted.
+    final wasTruncated = avail >= 1 && Layout.visibleLength(value) > avail;
+    final sourceLength =
+        wasTruncated && plain.endsWith(EllipsisChars.horizontal)
+        ? plain.length - 1
+        : plain.length;
 
     String styledValue;
     if (matches != null && matches.isNotEmpty) {
       // Highlight matched characters
       final buffer = StringBuffer();
       for (var i = 0; i < plain.length; i++) {
-        if (matches.contains(i)) {
+        if (i < sourceLength && matches.contains(i)) {
           buffer.write(matchedStyle.render(plain[i]));
         } else {
           buffer.write(plain[i]);

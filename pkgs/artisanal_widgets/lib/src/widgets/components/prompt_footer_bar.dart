@@ -131,7 +131,12 @@ class _FooterHint extends StatelessWidget {
         final descBudget = width - Layout.visibleLength(keyLabel) - 1;
         // Drop the hint entirely when it cannot show its key plus a
         // minimal description instead of clipping the key mid-label.
-        if (descBudget < 4) return SizedBox.shrink();
+        // A description that already fits renders unchanged even
+        // under the minimal truncation budget (e.g. 'Q yes' at five
+        // cells) — the budget only gates ellipsizing.
+        if (descBudget < 4 && Layout.visibleLength(description) > descBudget) {
+          return SizedBox.shrink();
+        }
         return Row(
           gap: 1,
           children: [

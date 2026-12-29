@@ -532,6 +532,12 @@ abstract class Element {
       child.unmount();
     }
     _children.clear();
+    // Descendant teardown callbacks (e.g. focus-loss notifications)
+    // may have called setState on this element while it unmounts,
+    // re-registering it dirty after the unschedule above. The
+    // element is going away, so drop any final registration rather
+    // than stranding a detached entry in the dirty queue.
+    _owner?.unscheduleBuildFor(this);
     parent = null;
   }
 
@@ -1064,6 +1070,7 @@ class StatefulElement extends Element implements StateSetter {
         state.dispose();
       } finally {
         state.detach();
+        _owner?.unscheduleBuildFor(this);
       }
     }
   }

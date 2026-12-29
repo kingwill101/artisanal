@@ -19,7 +19,26 @@ typedef FocusChangedCallback = void Function(bool focused);
 
 /// Controls which focusable widget is currently focused.
 class FocusController {
-  String? _focusedId;
+  /// Controllers currently holding focus, across all trees in this
+  /// isolate. Tab recovery consults it so an idle controller that
+  /// dispatch visits before a focused sibling subtree cannot steal
+  /// Tab from the focused control, which consumes Tab when
+  /// dispatch reaches it.
+  static int _controllersWithFocus = 0;
+
+  String? _focusedIdValue;
+
+  String? get _focusedId => _focusedIdValue;
+
+  set _focusedId(String? value) {
+    if (_focusedIdValue == null && value != null) {
+      _controllersWithFocus++;
+    } else if (_focusedIdValue != null && value == null) {
+      _controllersWithFocus--;
+    }
+    _focusedIdValue = value;
+  }
+
   final Set<FocusListener> _listeners = <FocusListener>{};
   final Map<String, String?> _parents = {};
   final List<String> _focusableIds = [];
@@ -216,6 +235,10 @@ class FocusController {
   /// idle scope never steals Tab from a focused control elsewhere.
   bool recoverTabTraversal({required bool backwards}) {
     if (_focusedId != null) return false;
+    // Focus held elsewhere wins: the focused control consumes Tab
+    // when dispatch reaches it, so recovery here would steal the
+    // key and strand traversal inside this idle controller.
+    if (_controllersWithFocus > 0) return false;
     if (_getVisibleCandidates().isEmpty) return false;
     if (backwards) {
       previous();

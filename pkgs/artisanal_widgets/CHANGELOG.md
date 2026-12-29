@@ -2,6 +2,19 @@
 
 ## 0.4.3
 
+- Escape dispatch hardening: `DialogStack` pops via a guard around
+  the dialog subtree (a dialog callback that already popped the
+  stack is not popped twice, and Escape no longer falls through
+  the modal blocker into the frozen background), `Drawer` dismisses
+  via a guard around its panel so nested/covered drawers cannot
+  steal Escape from the visible one, and `Modal`'s input blocker
+  consumes Escape to keep the background shielded. Tab recovery no
+  longer steals Tab from a focused control in a sibling controller
+  (recovery requires that no controller holds focus), removing a
+  focused control no longer strands a dirty registration in the
+  build queue, and `PromptFooterBar` renders short hints that
+  already fit instead of dropping them under the truncation budget.
+
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`. Preserve
   complete percentages in narrow panes and measure status text in cells.

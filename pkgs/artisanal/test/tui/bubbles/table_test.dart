@@ -447,6 +447,6 @@ void main() {
     final rowOk = Layout.visibleLength(
       lines[1].substring(0, lines[1].indexOf('OK')),
     );
-    expect(rowOk, greaterThanOrEqualTo(headerStatus - 1));
+    expect(rowOk, equals(headerStatus));
   });
 }

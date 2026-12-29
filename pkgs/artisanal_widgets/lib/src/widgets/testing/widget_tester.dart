@@ -544,6 +544,12 @@ class WidgetTester {
     return _app!.debugElementsWhere(predicate);
   }
 
+  /// Whether the tree still has pending build work scheduled.
+  bool get hasPendingBuilds {
+    _ensureRunning();
+    return _app!.debugHasPendingBuilds();
+  }
+
   /// Returns all mounted elements in depth-first order.
   List<Element> get elements {
     _ensureRunning();

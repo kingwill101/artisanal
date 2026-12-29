@@ -81,8 +81,8 @@ void drawHeatmap(
     for (var i = 0; i < xLabels.length && i < gridWidth; i++) {
       final label = Layout.stripAnsi(Layout.truncate(xLabels[i], slot));
       final w = Layout.visibleLength(label);
-      final center = ((i + 0.5) * cellW).round();
-      final x = (area.minX + center - w ~/ 2).clamp(
+      final center = (i + 0.5) * cellW;
+      final x = (area.minX + (center - w / 2).round()).clamp(
         area.minX,
         area.maxX - w < area.minX ? area.minX : area.maxX - w,
       );

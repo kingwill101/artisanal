@@ -122,4 +122,21 @@ void main() {
     }
     expect(plain, contains('Item number 0 with a …'));
   });
+  test('truncation ellipsis is not match-highlighted', () {
+    var list = ListModel(items: [StringItem('abcdef')]);
+    list.setSize(5, 6);
+    KeyMsg rune(String r) => KeyMsg(Key(KeyType.runes, runes: r.codeUnits));
+    var (updated, _) = list.update(rune('/'));
+    list = updated;
+    (updated, _) = list.update(rune('c'));
+    list = updated;
+    final view = list.view();
+    final plain = view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    expect(plain, contains('ab\u2026'));
+    expect(
+      view,
+      isNot(contains('\x1b[4m')),
+      reason: 'the generated ellipsis is not a matched source char',
+    );
+  });
 }

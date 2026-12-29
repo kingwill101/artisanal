@@ -941,6 +941,9 @@ class WidgetApp
     return _tree.hitTestAt(x, y);
   }
 
+  /// Whether the tree has pending build work (test assertions).
+  bool debugHasPendingBuilds() => _tree.hasDirty;
+
   /// Returns all mounted elements in depth-first order.
   ///
   /// Intended for test/debug tooling.

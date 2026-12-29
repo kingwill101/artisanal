@@ -57,20 +57,6 @@ class Drawer extends StatefulWidget {
 
 class _DrawerState extends State<Drawer> {
   @override
-  Cmd? handleUpdate(Msg msg) {
-    // Post-child: nested content (e.g. a TextEditor search bar) gets
-    // first claim on Escape; only an unconsumed Escape dismisses.
-    if (widget.open &&
-        widget.dismissible &&
-        widget.onDismiss != null &&
-        msg is KeyMsg &&
-        msg.key.type == KeyType.escape) {
-      return widget.onDismiss!() ?? Cmd.none();
-    }
-    return null;
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (!widget.open) return widget.child;
     final theme = ThemeScope.of(context);
@@ -100,7 +86,15 @@ class _DrawerState extends State<Drawer> {
             : (MediaQuery.maybeOf(context)?.size.width.toInt() ??
                   widget.width + 1);
         final effectiveWidth = math.min(widget.width, math.max(1, availW - 1));
-        final panel = SizedBox(width: effectiveWidth, child: widget.drawer);
+        // The Escape guard wraps only the panel subtree: nested
+        // panel content gets first claim, an unconsumed Escape
+        // dismisses this drawer, and covered drawers in the
+        // background branch are never reached.
+        final panel = _DrawerEscapeGuard(
+          enabled: widget.dismissible && widget.onDismiss != null,
+          onDismiss: widget.onDismiss,
+          child: SizedBox(width: effectiveWidth, child: widget.drawer),
+        );
         final positioned = widget.side == SidebarSide.left
             ? Positioned(
                 left: 0,
@@ -134,4 +128,37 @@ class _DrawerState extends State<Drawer> {
       },
     );
   }
+}
+
+/// Post-child Escape fallback for a drawer panel.
+///
+/// Runs after the panel subtree declines Escape, before dispatch
+/// reaches the dismiss layer or the covered background, so one
+/// Escape dismisses only the visible drawer.
+class _DrawerEscapeGuard extends StatefulWidget {
+  _DrawerEscapeGuard({
+    required this.enabled,
+    required this.onDismiss,
+    required this.child,
+  });
+
+  final bool enabled;
+  final CmdCallback? onDismiss;
+  final Widget child;
+
+  @override
+  State createState() => _DrawerEscapeGuardState();
+}
+
+class _DrawerEscapeGuardState extends State<_DrawerEscapeGuard> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (widget.enabled && msg is KeyMsg && msg.key.type == KeyType.escape) {
+      return widget.onDismiss?.call() ?? Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
