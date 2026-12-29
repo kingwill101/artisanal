@@ -26,12 +26,59 @@ import 'shortcut.dart';
 import 'theme.dart';
 import 'ui_state.dart';
 
+/// Navigator route name per dashboard tab index.
+const _tabRouteNames = <String>[
+  '/overview',
+  '/issues',
+  '/pulls',
+  '/actions',
+  '/inbox',
+];
+
+String _routeForTab(int tabIndex) =>
+    _tabRouteNames[tabIndex.clamp(0, _tabRouteNames.length - 1)];
+
+/// Tab index for a route name (`/issues`, `/issues/7`, `/pulls/9/comments`), or null.
+int? _tabIndexForRouteName(String? name) {
+  if (name == null) return null;
+  for (var i = 0; i < _tabRouteNames.length; i++) {
+    final route = _tabRouteNames[i];
+    if (name == route || name.startsWith('$route/')) return i;
+  }
+  return null;
+}
+
+/// Keeps queue tab state and the Navigator route stack in sync:
+/// tab switches push/pop routes; route pops (Escape) switch tabs back.
+final class _DashboardRouteObserver extends w.NavigatorObserver {
+  _DashboardRouteObserver(this._state);
+
+  final _GithubCliDashboardState _state;
+
+  @override
+  void didPush(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) =>
+      _state._onRouteStackChanged();
+
+  @override
+  void didPop(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) =>
+      _state._onRouteStackChanged();
+
+  @override
+  void didRemove(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) =>
+      _state._onRouteStackChanged();
+
+  @override
+  void didReplace({w.Route<dynamic>? newRoute, w.Route<dynamic>? oldRoute}) =>
+      _state._onRouteStackChanged();
+}
+
 final class GithubCliDashboard extends w.StatefulWidget {
   GithubCliDashboard({
     required this.client,
     this.repository,
     this.owner,
     this.limit = 20,
+    this.initialRoute,
     this.onQuitRequested,
     super.key,
   });
@@ -44,6 +91,12 @@ final class GithubCliDashboard extends w.StatefulWidget {
   /// When set (dashboard pushed as a page from the PR view), quit pops
   /// back to the caller instead of exiting the program.
   final tui.Cmd? Function()? onQuitRequested;
+
+  /// Deep-link route such as `/pulls/9/comments`; also the Navigator's
+  /// initial route. Tab routes are `/overview`, `/issues`, `/pulls`,
+  /// `/actions`, `/inbox`, optionally followed by `/{number}` and
+  /// `/comments`.
+  final String? initialRoute;
 
   @override
   w.State<GithubCliDashboard> createState() => _GithubCliDashboardState();
@@ -62,6 +115,12 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   late final GithubDashboardCommandItems _commandItems;
 
   final _dialogs = GithubDialogNavigator();
+  late final _DashboardRouteObserver _routeObserver = _DashboardRouteObserver(
+    this,
+  );
+  late final int _initialTabIndex;
+  bool _syncingRouteTab = false;
+  bool _pendingTabLoad = false;
   final _detailScrollController = w.WidgetScrollController();
   final _queueScrollController = w.WidgetScrollController();
   final _diffReview = GithubDiffReviewSession();
@@ -141,7 +200,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       }
       _lastTarget = (repository: repository, owner: owner);
     };
-    _queue = GithubQueueNotifier(tabIndex: widget.owner == null ? 2 : 0);
+    _initialTabIndex = widget.owner == null ? 2 : 0;
+    _queue = GithubQueueNotifier(tabIndex: _initialTabIndex);
+    _seedPendingSelectionFromInitialRoute();
     _detail = GithubDetailNotifier();
 
     _dataCoordinator = GithubDashboardDataCoordinator(
@@ -265,6 +326,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
+    _applyPendingTabSync();
     var cmd = _handleUpdateInner(msg);
     final pending = _pendingSelection;
     if (pending != null &&
@@ -278,7 +340,13 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         cmd = cmd == null ? openCmd : tui.ParallelCmd([cmd, openCmd]);
       }
     }
+    if (_pendingTabLoad) {
+      _pendingTabLoad = false;
+      final loadCmd = _dataCoordinator.loadCurrentPage(replace: true);
+      cmd = cmd == null ? loadCmd : tui.ParallelCmd([cmd, loadCmd]);
+    }
     _syncDialogs();
+    _syncTabRoute();
     return cmd;
   }
 
@@ -288,8 +356,101 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     int tabIndex,
     int? number,
     bool openComments,
+    String? routeName,
   })?
   _pendingSelection;
+
+  void _seedPendingSelectionFromInitialRoute() {
+    final route = widget.initialRoute;
+    if (route == null) return;
+    final tab = _tabIndexForRouteName(route);
+    if (tab == null) return;
+    _queue.switchTab(tab);
+    final segments = route.split('/').where((s) => s.isNotEmpty).toList();
+    final number = segments.length > 1 ? int.tryParse(segments[1]) : null;
+    if (number != null) {
+      _pendingSelection = (
+        repository: widget.repository,
+        owner: widget.owner,
+        tabIndex: tab,
+        number: number,
+        openComments: segments.length > 2 && segments[2] == 'comments',
+        routeName: null,
+      );
+    }
+  }
+
+  void _onRouteStackChanged() {
+    if (_syncingRouteTab) return;
+    final routes = _dialogs.navigatorState?.routes;
+    final topName = routes?.lastOrNull?.settings.name;
+    final tab =
+        _tabIndexForRouteName(topName) ??
+        (topName == '/' ? _initialTabIndex : null);
+    if (tab == null || tab == _queue.tabIndex) return;
+    _queue.switchTab(tab);
+    if (!_data.hasLoadedTab(tab, overviewFilter: _queue.overviewFilter)) {
+      _pendingTabLoad = true;
+    }
+  }
+
+  bool _pendingTabSync = false;
+
+  /// Queues a route-stack sync to run at the start of the next message.
+  /// Pushing/popping routes mid-gesture (e.g. during a tab tap's
+  /// press/release) swaps the tree under the release point and can
+  /// re-fire the tab underneath it, so sync must be deferred.
+  void _syncTabRoute() {
+    if (_syncingRouteTab) return;
+    final navigator = _dialogs.navigatorState;
+    if (navigator == null) return;
+    final topName = navigator.routes.lastOrNull?.settings.name;
+    if (topName != null && topName.startsWith('/github-dialog/')) return;
+    final topTab =
+        _tabIndexForRouteName(topName) ??
+        (topName == '/' ? _initialTabIndex : null);
+    if (topTab == _queue.tabIndex) return;
+    _pendingTabSync = true;
+  }
+
+  void _applyPendingTabSync() {
+    if (!_pendingTabSync || _syncingRouteTab) return;
+    _pendingTabSync = false;
+    final navigator = _dialogs.navigatorState;
+    if (navigator == null) return;
+    final topName = navigator.routes.lastOrNull?.settings.name;
+    if (topName != null && topName.startsWith('/github-dialog/')) return;
+    final topTab =
+        _tabIndexForRouteName(topName) ??
+        (topName == '/' ? _initialTabIndex : null);
+    if (topTab == _queue.tabIndex) return;
+    final desired = _routeForTab(_queue.tabIndex);
+    _syncingRouteTab = true;
+    try {
+      if (navigator.routes.any((route) => route.settings.name == desired)) {
+        navigator.popUntil((route) => route.settings.name == desired);
+      } else {
+        navigator.pushNamed<void>(desired);
+      }
+    } finally {
+      _syncingRouteTab = false;
+    }
+  }
+
+  bool get _canPopTabRoute {
+    final routes = _dialogs.navigatorState?.routes;
+    if (routes == null || routes.length < 2) return false;
+    final topName = routes.last.settings.name;
+    if (topName != null && topName.startsWith('/github-dialog/')) {
+      return false;
+    }
+    return _tabIndexForRouteName(topName) != null || topName == '/';
+  }
+
+  void _pushItemRouteIfNeeded(String routeName) {
+    final topName = _dialogs.navigatorState?.routes.lastOrNull?.settings.name;
+    if (topName != routeName) _dialogs.pushNamedRoute(routeName);
+  }
 
   ({String? repository, String? owner})? _lastTarget;
   bool _restoringHistory = false;
@@ -301,6 +462,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       int tabIndex,
       int? number,
       bool openComments,
+      String? routeName,
     })
     pending,
   ) {
@@ -312,6 +474,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       );
       if (index >= 0) _queue.moveToSettled(index);
     }
+    final routeName = pending.routeName;
+    if (routeName != null) _pushItemRouteIfNeeded(routeName);
     if (!pending.openComments) return tabCmd;
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
@@ -330,6 +494,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       tabIndex: entry.tabIndex,
       number: entry.number,
       openComments: false,
+      routeName: null,
     );
     return _dataCoordinator.loadDashboard(clearDashboard: true);
   }
@@ -362,6 +527,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         tabIndex: isPullRequest ? 2 : 1,
         number: number,
         openComments: true,
+        routeName: '${_routeForTab(isPullRequest ? 2 : 1)}/$number/comments',
       );
       _data.setTarget(repository: repository, owner: null);
       return _dataCoordinator.loadDashboard(clearDashboard: true);
@@ -402,6 +568,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     }
     final tabCmd = _navigation.switchTab(isPullRequest ? 2 : 1);
     _queue.moveToSettled(index);
+    _pushItemRouteIfNeeded(
+      '${_routeForTab(isPullRequest ? 2 : 1)}/$number/comments',
+    );
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
 
@@ -532,6 +701,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (_detailLoader.diffTabActive) {
       final command = _handleDiffInteractionKey(msg, shortcut);
       if (command != null) return command;
+    }
+    if (msg.key.type == tui.KeyType.escape && _canPopTabRoute) {
+      _dialogs.popTop();
+      return tui.Cmd.none();
     }
     if (msg.key.type == tui.KeyType.escape &&
         _uiState.navigationHistory.isNotEmpty) {
@@ -756,32 +929,47 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       child: w.Navigator(
         key: const w.ValueKey('github-dashboard-navigator'),
         popBehavior: const w.PopBehavior(escapeEnabled: false),
-        initialRoute: '/',
+        initialRoute: widget.initialRoute ?? _routeForTab(_initialTabIndex),
+        observers: [_routeObserver],
         routes: {
-          '/': (ctx) {
-            _dialogs.attach(w.Navigator.of(ctx));
-            return GithubDashboardContent(
-              footerActions: _footerActions(),
-              onMarkdownLinkTap: _handleMarkdownLink,
-              onCommitTap: _actions.openCommitDetail,
-              queue: _queue,
-              data: _data,
-              detail: _detail,
-              uiState: _uiState,
-              commandItems: _commandItems,
-              detailScrollController: _detailScrollController,
-              queueScrollController: _queueScrollController,
-              diffReviewSession: _diffReview,
-              onDiffFileSelected: _selectDiffFile,
-              onCloseCommandPalette: _navigation.closeCommandPalette,
-              onDetailTabChanged: _detailLoader.changeDetailTab,
-              onTabChanged: _navigation.switchTab,
-              onOverviewFilterChanged: _navigation.switchOverviewFilter,
-              onItemSelected: _navigation.selectItem,
-            );
-          },
+          '/': _buildTabRoute,
+          for (final routeName in _tabRouteNames) routeName: _buildTabRoute,
+        },
+        onGenerateRoute: (settings) {
+          if (_tabIndexForRouteName(settings.name) == null) return null;
+          return w.PageRoute<void>(
+            builder: (_) => _buildHomeContent(),
+            settings: settings,
+          );
         },
       ),
+    );
+  }
+
+  w.Widget _buildTabRoute(w.BuildContext context) {
+    _dialogs.attach(w.Navigator.of(context));
+    return _buildHomeContent();
+  }
+
+  w.Widget _buildHomeContent() {
+    return GithubDashboardContent(
+      footerActions: _footerActions(),
+      onMarkdownLinkTap: _handleMarkdownLink,
+      onCommitTap: _actions.openCommitDetail,
+      queue: _queue,
+      data: _data,
+      detail: _detail,
+      uiState: _uiState,
+      commandItems: _commandItems,
+      detailScrollController: _detailScrollController,
+      queueScrollController: _queueScrollController,
+      diffReviewSession: _diffReview,
+      onDiffFileSelected: _selectDiffFile,
+      onCloseCommandPalette: _navigation.closeCommandPalette,
+      onDetailTabChanged: _detailLoader.changeDetailTab,
+      onTabChanged: _navigation.switchTab,
+      onOverviewFilterChanged: _navigation.switchOverviewFilter,
+      onItemSelected: _navigation.selectItem,
     );
   }
 }

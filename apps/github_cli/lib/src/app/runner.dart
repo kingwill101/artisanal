@@ -95,6 +95,7 @@ Future<void> runGithubCli(
       repository: config.repository,
       owner: config.owner,
       limit: config.limit,
+      initialRoute: config.initialRoute,
     ),
   );
 

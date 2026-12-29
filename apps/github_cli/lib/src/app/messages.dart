@@ -227,7 +227,11 @@ final class GithubLinkedItemLoadedMsg extends tui.Msg {
 }
 
 final class GithubLinkedItemFailedMsg extends tui.Msg {
-  const GithubLinkedItemFailedMsg(this.message, this.number, this.isPullRequest);
+  const GithubLinkedItemFailedMsg(
+    this.message,
+    this.number,
+    this.isPullRequest,
+  );
 
   final String message;
   final int number;

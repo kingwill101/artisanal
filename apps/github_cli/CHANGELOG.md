@@ -12,6 +12,13 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Tabs are Navigator routes: `/overview|issues|pulls|actions|inbox`
+  reflect tab state (observer-synced both ways, deferred to the next
+  message so mid-gesture pushes can't swap the tree under a tap
+  release), item deep-links push `/pulls/{n}/comments`-style routes,
+  and Escape pops the route stack before repo-history Back. CLI
+  targets accept route suffixes (`owner/repo/pulls/9/comments`, also
+  full github.com URLs) via `GithubCliConfig.initialRoute`.
 - Navigation history / Back: repository switches (link jumps, repo
   prompt, overview picks) push the previous target+tab+selection onto
   a capped back-stack in ui state; Escape (after focused/search/diff

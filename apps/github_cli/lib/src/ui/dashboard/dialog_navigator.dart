@@ -52,6 +52,13 @@ final class GithubDialogNavigator {
   /// Captures the navigator from the home route builder.
   void attach(w.NavigatorState navigator) => _navigator = navigator;
 
+  w.NavigatorState? get navigatorState => _navigator;
+
+  /// Pushes a named route from the host's route table (tab/item routes).
+  void pushNamedRoute(String name) {
+    _navigator?.pushNamed<void>(name);
+  }
+
   /// Pushes a full-page route (used to open the dashboard from the
   /// single-PR view).
   void pushPage(w.Widget page) {

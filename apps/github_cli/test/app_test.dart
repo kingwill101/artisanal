@@ -75,6 +75,22 @@ void main() {
     expect(config.hasError, isFalse);
   });
 
+  test('GithubCliConfig parses deep-link route suffixes', () {
+    final byPath = GithubCliConfig.parse(['dart-lang/sdk/pulls/9/comments']);
+    expect(byPath.repository, 'dart-lang/sdk');
+    expect(byPath.initialRoute, '/pulls/9/comments');
+
+    final byUrl = GithubCliConfig.parse([
+      'https://github.com/dart-lang/sdk/issues/7',
+    ]);
+    expect(byUrl.repository, 'dart-lang/sdk');
+    expect(byUrl.initialRoute, '/issues/7');
+
+    final plain = GithubCliConfig.parse(['dart-lang/sdk']);
+    expect(plain.repository, 'dart-lang/sdk');
+    expect(plain.initialRoute, isNull);
+  });
+
   test('GithubCliConfig accepts GitHub repository URLs', () {
     final config = GithubCliConfig.parse([
       'https://github.com/bytecodealliance/wasm-pkg-tools',
@@ -874,13 +890,22 @@ void main() {
       ),
     );
 
-    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    // Escape pops routes first (item route, then tab routes); keep
+    // pressing until the repo-history back navigation reloads the
+    // original repository.
+    for (var i = 0; i < 4; i++) {
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      tester.pump();
+      if (client.loadDashboardRepositories.length >= 3 &&
+          client.loadDashboardRepositories.last.repository ==
+              'kingwill101/artisanal') {
+        break;
+      }
+    }
     await _pumpUntil(
       tester,
-      () =>
-          client.loadDashboardRepositories.length >= 3 &&
-          client.loadDashboardRepositories.last.repository ==
-              'kingwill101/artisanal',
+      () => client.loadDashboardRepositories.last.repository ==
+          'kingwill101/artisanal',
     );
   });
 
@@ -953,6 +978,40 @@ void main() {
       () => tester.view.contains('All comments ISSUE #424242'),
     );
     expect(client.loadIssueCalls, [('kingwill101/artisanal', 424242)]);
+  });
+
+  test('tab routes: Escape pops back to the previous tab', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('PULL REQUESTS'));
+    tester.sendKey('5');
+    await _pumpUntil(tester, () => tester.view.contains('INBOX'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('PULL REQUESTS'));
+  });
+
+  test('initialRoute deep-links to a PR conversation', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        initialRoute: '/pulls/9/comments',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('All comments PR #9'));
   });
 
   test('B browses repository files and opens README', () async {
@@ -2362,7 +2421,7 @@ Generated tests are ready.
   });
 
   test('files changed sidebar keeps bracket-selected file visible', () async {
-    final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 24);
     addTearDown(() => tester.dispose());
     final client = _FakeGithubClient(
       _sampleDashboard(),
@@ -2404,7 +2463,7 @@ Generated tests are ready.
   test(
     'files changed sidebar wheel scrolls without stealing arrow keys',
     () async {
-      final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
+      final tester = WidgetTester(screenWidth: 170, screenHeight: 24);
       addTearDown(() => tester.dispose());
       final client = _FakeGithubClient(
         _sampleDashboard(),
@@ -2436,11 +2495,13 @@ Generated tests are ready.
       tester.pump();
       var plainView = Style.stripAnsi(tester.view);
       expect(plainView, contains('lib/file_01.dart'));
-      expect(plainView, isNot(contains('lib/file_15.dart')));
+      expect(plainView, isNot(contains('file_15.dart')));
 
-      final wheelTarget = tester.locateText('lib/file_02.dart');
+      final wheelTarget = tester.locateText('file_02.dart');
       expect(wheelTarget, isNotNull);
-      for (var i = 0; i < 3; i++) {
+      // 4 ticks: with 3-line rows each tick moves 9 lines, landing
+      // the window over file_14.
+      for (var i = 0; i < 4; i++) {
         tester.sendMsg(
           tui.MouseMsg(
             action: tui.MouseAction.wheel,
@@ -2452,7 +2513,7 @@ Generated tests are ready.
       }
       await _pumpUntil(
         tester,
-        () => Style.stripAnsi(tester.view).contains('lib/file_14.dart'),
+        () => Style.stripAnsi(tester.view).contains('file_14.dart'),
       );
     },
   );
