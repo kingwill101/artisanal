@@ -10,6 +10,8 @@ import '../models/diff_comment_target.dart';
 import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/dialog_navigator.dart';
+import '../ui/dialogs/help_dialog.dart' show githubDashboardShortcutHelpRows;
+import 'persistence.dart';
 import 'command_items.dart';
 import 'dashboard_content.dart';
 import 'data_coordinator.dart';
@@ -19,6 +21,7 @@ import 'layout_mode.dart';
 import 'messages.dart';
 import 'navigation_coordinator.dart';
 import 'shortcut.dart';
+import 'theme.dart';
 import 'ui_state.dart';
 
 final class GithubCliDashboard extends w.StatefulWidget {
@@ -71,11 +74,39 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   void initState() {
     super.initState();
     _queueScrollController.addListener(_onQueueScroll);
+    final saved = GithubCliPersistence.load();
+    _uiState = GithubDashboardUiState();
+    if (saved?.themeIndex != null) {
+      _uiState.themeIndex = saved!.themeIndex! % githubDashboardThemes.length;
+    }
+    _uiState.onThemeIndexChanged = (index) => GithubCliPersistence.save(
+      GithubCliSavedState(
+        themeIndex: index,
+        repository: _data.repository,
+        owner: _data.owner,
+      ),
+    );
     _data = GithubDataNotifier()
-      ..setTarget(repository: widget.repository, owner: widget.owner);
+      ..setTarget(
+        repository:
+            widget.repository ??
+            (widget.owner == null ? saved?.repository : null),
+        owner:
+            widget.owner ?? (widget.repository == null ? saved?.owner : null),
+      );
+    // Assign after the initial setTarget so merely launching the
+    // dashboard does not rewrite the saved state.
+    _data.onTargetChanged = (repository, owner) {
+      GithubCliPersistence.save(
+        GithubCliSavedState(
+          themeIndex: _uiState.themeIndex,
+          repository: repository,
+          owner: owner,
+        ),
+      );
+    };
     _queue = GithubQueueNotifier(tabIndex: widget.owner == null ? 2 : 0);
     _detail = GithubDetailNotifier();
-    _uiState = GithubDashboardUiState();
 
     _dataCoordinator = GithubDashboardDataCoordinator(
       client: () => widget.client,
@@ -197,6 +228,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: true,
+        helpRows: githubDashboardShortcutHelpRows,
         onSelectRepository: _openRepositoryFromOverview,
         onDialogsChanged: _syncDialogs,
       ),
@@ -231,6 +263,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (_uiState.commandPaletteOpen) return null;
     if (_detail.repoPromptOpen ||
         _detail.searchOpen ||
+        _detail.helpOpen ||
         _detail.repositoryListOpen) {
       return null;
     }
@@ -314,6 +347,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         _navigation.toggleFocusedView(),
       GithubDashboardShortcut.cycleTheme => _navigation.cycleTheme(),
       GithubDashboardShortcut.search => _detailLoader.openSearch(),
+      GithubDashboardShortcut.help => _detailLoader.openHelp(),
       null => null,
     };
   }

@@ -17,6 +17,7 @@ final class GithubPullRequestItem {
     required this.checks,
     this.repository = '',
     this.authorAvatarUrl = '',
+    this.assignees = const <String>[],
     this.headRefOid = '',
     this.labelDetails = const <GithubRepositoryLabel>[],
     this.additions = 0,
@@ -32,6 +33,7 @@ final class GithubPullRequestItem {
   final String repository;
   final String author;
   final String authorAvatarUrl;
+  final List<String> assignees;
   final String headRefOid;
   final List<String> labels;
   final List<GithubRepositoryLabel> labelDetails;
@@ -55,6 +57,7 @@ final class GithubPullRequestItem {
       repository: ghString(ghMap(json['repository'])['nameWithOwner']),
       author: ghString(ghMap(json['author'])['login'], fallback: 'unknown'),
       authorAvatarUrl: ghString(ghMap(json['author'])['avatarUrl']),
+      assignees: ghNames(json['assignees']),
       headRefOid: ghString(json['headRefOid']),
       labels: labelDetails.isEmpty
           ? ghNames(json['labels'])

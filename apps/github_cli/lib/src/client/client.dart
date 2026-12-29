@@ -188,6 +188,7 @@ query RepoPullRequests($owner: String!, $name: String!, $first: Int!, $after: St
         body
         url
         author { login avatarUrl }
+        assignees(first: 20) { nodes { login } }
         headRefOid
         additions
         deletions
@@ -223,6 +224,7 @@ query PullRequest($owner: String!, $name: String!, $number: Int!) {
       body
       url
       author { login avatarUrl }
+      assignees(first: 20) { nodes { login } }
       headRefOid
       additions
       deletions

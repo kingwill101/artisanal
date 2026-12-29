@@ -19,6 +19,7 @@ final class GithubDisplayItem {
     required this.footer,
     this.repository = '',
     this.authorAvatarUrl = '',
+    this.assignees = const <String>[],
     this.labels = const <String>[],
     this.labelDetails = const <GithubRepositoryLabel>[],
     this.commentCount = 0,
@@ -46,6 +47,7 @@ final class GithubDisplayItem {
       repository: issue.repository.isEmpty ? repository : issue.repository,
       author: issue.author,
       authorAvatarUrl: issue.authorAvatarUrl,
+      assignees: issue.assignees,
       status: issue.labels.isEmpty ? 'unlabeled' : issue.labels.first,
       updatedAt: issue.updatedAt,
       footer: [
@@ -77,6 +79,7 @@ final class GithubDisplayItem {
           : pullRequest.repository,
       author: pullRequest.author,
       authorAvatarUrl: pullRequest.authorAvatarUrl,
+      assignees: pullRequest.assignees,
       status: pullRequest.checks.label,
       updatedAt: pullRequest.updatedAt,
       footer:
@@ -128,6 +131,7 @@ final class GithubDisplayItem {
   final String repository;
   final String author;
   final String authorAvatarUrl;
+  final List<String> assignees;
   final String status;
   final DateTime? updatedAt;
   final String footer;

@@ -130,19 +130,25 @@ final class GithubDataNotifier extends ChangeNotifier {
     );
   }
 
+  /// Invoked after the target changes (for persistence).
+  void Function(String? repository, String? owner)? onTargetChanged;
+
   void setRepository(String? repository) {
     _repository = repository;
     _owner = null;
+    onTargetChanged?.call(_repository, _owner);
   }
 
   void setOwner(String? owner) {
     _owner = owner;
     _repository = null;
+    onTargetChanged?.call(_repository, _owner);
   }
 
   void setTarget({String? repository, String? owner}) {
     _repository = repository;
     _owner = owner;
+    onTargetChanged?.call(_repository, _owner);
   }
 
   void startLoading({bool clearDashboard = false}) {

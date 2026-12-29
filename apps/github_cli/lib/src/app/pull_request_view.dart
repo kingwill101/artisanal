@@ -10,6 +10,9 @@ import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/detail_pane.dart';
 import '../ui/dashboard/dialog_navigator.dart';
+import '../ui/dashboard/footer.dart';
+import '../ui/dialogs/help_dialog.dart' show githubPullRequestShortcutHelpRows;
+import 'persistence.dart';
 import '../utils/pull_request_input.dart';
 import 'action_coordinator.dart';
 import 'command_items.dart';
@@ -59,6 +62,17 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     _detail = GithubDetailNotifier();
     _uiState = GithubDashboardUiState()
       ..layoutMode = GithubDashboardLayoutMode.focused;
+    final savedTheme = GithubCliPersistence.load()?.themeIndex;
+    if (savedTheme != null) {
+      _uiState.themeIndex = savedTheme % githubDashboardThemes.length;
+    }
+    _uiState.onThemeIndexChanged = (index) => GithubCliPersistence.save(
+      GithubCliSavedState(
+        themeIndex: index,
+        repository: _data.repository,
+        owner: _data.owner,
+      ),
+    );
     _detailLoader = GithubDashboardDetailLoader(
       client: () => widget.client,
       data: _data,
@@ -142,6 +156,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: false,
+        helpRows: githubPullRequestShortcutHelpRows,
         onSelectRepository: (_) => tui.Cmd.none(),
         onDialogsChanged: _syncDialogs,
       ),
@@ -192,6 +207,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     }
     if (key.isChar('/') && !key.shift) {
       return _detailLoader.openSearch();
+    }
+    if (key.isChar('?')) {
+      return _detailLoader.openHelp();
     }
     if (_detailLoader.diffTabActive) {
       final command = _handleDiffKey(msg);
@@ -390,6 +408,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _detail.mergeInfoItem != null ||
       _detail.repositoryLabelsItem != null ||
       _detail.actionPrompt != null ||
+      _detail.helpOpen ||
       _detail.repoPromptOpen;
 
   int get _pageStep {
@@ -439,6 +458,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _uiState.themeIndex =
           (_uiState.themeIndex + 1) % githubDashboardThemes.length;
     });
+    _uiState.onThemeIndexChanged?.call(_uiState.themeIndex);
     _detail.applyNotice('Theme: ${_uiState.themeChoice.label}');
     return tui.Cmd.none();
   }
@@ -622,42 +642,30 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   w.Widget _footer(w.Theme theme, String themeName) {
     final noticeStyle = theme.bodySmall.copy()..foreground(theme.muted);
 
-    w.Widget hint(String key, String description) => w.KeyHint(
-      keyLabel: key,
-      description: description,
-      keyForeground: theme.warning,
-      descriptionForeground: theme.muted,
-    );
-
     return w.ListenableBuilder(
       listenable: _detail,
       builder: (context, _) {
         final diffActive = _detailLoader.diffTabActive;
-        return w.StatusBar(
-          gap: 1,
-          items: [
-            hint('↑↓/j/k', 'scroll'),
-            hint('tab/←→', 'tabs'),
-            if (diffActive) hint('c', 'conversation'),
-            if (!diffActive) hint('c/v/d', 'conversation/reviews/diff'),
-            if (diffActive) hint('enter/a', 'comment'),
-            if (diffActive) hint('v', 'range'),
-            if (diffActive) hint('s', 'layout'),
-            hint('m/l/x', 'merge/labels'),
-            hint('o', 'open'),
-            hint('p', 'palette'),
-            hint('r', 'refresh'),
-            hint('q', 'quit'),
-            hint('t', themeName),
+        return githubKeyHintBar(
+          theme,
+          noticeStyle: noticeStyle,
+          notice: _detail.notice,
+          hints: [
+            ('↑↓/j/k', 'scroll'),
+            ('tab/←→', 'tabs'),
+            if (diffActive) ('c', 'conversation'),
+            if (!diffActive) ('c/v/d', 'conversation/reviews/diff'),
+            if (diffActive) ('enter/a', 'comment'),
+            if (diffActive) ('v', 'range'),
+            if (diffActive) ('s', 'layout'),
+            ('m/l/x', 'merge/labels'),
+            ('o', 'open'),
+            ('p', 'palette'),
+            ('r', 'refresh'),
+            ('?', 'help'),
+            ('q', 'quit'),
+            ('t', themeName),
           ],
-          trailing: _detail.notice == null
-              ? null
-              : w.Text(
-                  _detail.notice!,
-                  style: noticeStyle,
-                  overflow: w.TextOverflow.ellipsis,
-                  maxWidth: 48,
-                ),
         );
       },
     );

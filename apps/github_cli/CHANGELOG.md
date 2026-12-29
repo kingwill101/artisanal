@@ -12,6 +12,11 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Quick-win UX pass: fix duplicated "updated updated" in detail headers,
+  drop trailing footer hints by width budget instead of clipping (notice
+  keeps reserved space), show PR assignees (fetched via GraphQL/`gh` JSON),
+  add a `?` keyboard-shortcut help dialog, and persist theme + last target
+  to `~/.config/github_cli/state.json` (native only).
 - Migrate dialogs from the deprecated `Modal` overlay to
   `Navigator`/`DialogRoute`: both views now host a `Navigator` and sync the
   notifier-driven dialog fields to pushed routes (`dialog_navigator.dart`),

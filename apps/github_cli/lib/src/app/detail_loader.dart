@@ -470,6 +470,16 @@ final class GithubDashboardDetailLoader {
     return tui.Cmd.none();
   }
 
+  tui.Cmd openHelp() {
+    detail.openHelp();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeHelp() {
+    detail.closeHelp();
+    return tui.Cmd.none();
+  }
+
   tui.Cmd submitSearch(String query) {
     detail.closeSearch();
     final trimmed = query.trim();

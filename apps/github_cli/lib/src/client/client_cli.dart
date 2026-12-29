@@ -813,6 +813,7 @@ const _overviewPullRequestFields = <String>[
   'body',
   'url',
   'author',
+  'assignees',
   'labels',
   'commentsCount',
   'updatedAt',

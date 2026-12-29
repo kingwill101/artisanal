@@ -11,6 +11,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:github_cli/src/app/app_io.dart';
 import 'package:github_cli/src/app/messages.dart' as messages;
 import 'package:github_cli/src/app/theme.dart';
+import 'package:github_cli/src/app/persistence.dart';
 import 'package:github_cli/src/client/fields.dart';
 import 'package:github_cli/src/ui/markdown/body.dart';
 import 'package:image/image.dart' as img;
@@ -50,6 +51,9 @@ Uint8List _encodeAvatarImage() {
 }
 
 void main() {
+  // Tests must never read/write the developer's real config dir.
+  GithubCliPersistence.enabled = false;
+
   test('GithubCliConfig defaults to the authenticated user overview', () {
     final config = GithubCliConfig.parse([]);
 
@@ -648,6 +652,27 @@ void main() {
     expect(tester.view, contains('Open @me'));
     expect(tester.view, contains('Cycle theme'));
     expect(tester.view, contains('Focus'));
+  });
+
+  test('? opens keyboard shortcut help and esc closes it', () async {
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('command palette'));
+    expect(tester.view, contains('load next page'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
   });
 
   test('t cycles dashboard themes', () async {

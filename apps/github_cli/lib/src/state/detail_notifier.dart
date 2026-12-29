@@ -426,12 +426,26 @@ final class GithubDetailNotifier extends ChangeNotifier {
   }
 
   bool _searchOpen = false;
+  bool _helpOpen = false;
   bool _repoPromptOpen = false;
   bool _repositoryListOpen = false;
   String? _repoPromptError;
   String? _notice;
 
   bool get searchOpen => _searchOpen;
+
+  bool get helpOpen => _helpOpen;
+
+  void openHelp() {
+    _helpOpen = true;
+    notifyListeners();
+  }
+
+  void closeHelp() {
+    if (!_helpOpen) return;
+    _helpOpen = false;
+    notifyListeners();
+  }
 
   void openSearch() {
     _searchOpen = true;

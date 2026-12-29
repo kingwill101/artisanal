@@ -127,6 +127,7 @@ final class GithubDashboardNavigationCoordinator {
       uiState.themeIndex =
           (uiState.themeIndex + 1) % githubDashboardThemes.length;
     });
+    uiState.onThemeIndexChanged?.call(uiState.themeIndex);
     detail.applyNotice('Theme: ${uiState.themeChoice.label}');
     return tui.Cmd.none();
   }

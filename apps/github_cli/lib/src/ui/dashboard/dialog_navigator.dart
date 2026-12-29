@@ -5,6 +5,7 @@ import '../../app/action_coordinator.dart';
 import '../../app/detail_loader.dart';
 import '../../state/notifiers.dart';
 import '../dialogs/action_prompt_dialog.dart';
+import '../dialogs/help_dialog.dart';
 import '../dialogs/item_detail_dialog.dart';
 import '../dialogs/labels_dialog.dart';
 import '../dialogs/merge_dialog.dart';
@@ -103,6 +104,7 @@ List<GithubDialogRoute> githubDashboardDialogs({
   required GithubDashboardDetailLoader detailLoader,
   required GithubDashboardActionCoordinator actions,
   required bool includeRepositoryDialogs,
+  required List<(String key, String description)> helpRows,
   required tui.Cmd? Function(String repository) onSelectRepository,
   required void Function() onDialogsChanged,
 }) {
@@ -237,6 +239,18 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => detailLoader.closeSearch(),
+    ));
+  }
+  if (detail.helpOpen) {
+    routes.add((
+      id: 'help',
+      builder: (context) => listen((context) {
+        return GithubHelpDialog(
+          rows: helpRows,
+          onClose: wrapClose(detailLoader.closeHelp),
+        );
+      }),
+      onRouteClosed: () => detailLoader.closeHelp(),
     ));
   }
   if (includeRepositoryDialogs && detail.repositoryListOpen) {

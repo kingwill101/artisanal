@@ -241,7 +241,8 @@ w.Widget _inlineBody(
             author: item.author,
             avatarUrl: item.authorAvatarUrl,
             metadata:
-                '${item.author} / updated ${relativeGithubTime(item.updatedAt)}',
+                '${item.author} / ${relativeGithubTime(item.updatedAt)}'
+                '${item.assignees.isEmpty ? '' : ' · assigned ${item.assignees.join(', ')}'}',
             fallbackMarkdown: '_No description provided._',
             rawText: item.body,
           ),

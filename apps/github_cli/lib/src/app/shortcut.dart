@@ -30,6 +30,7 @@ enum GithubDashboardShortcut {
   toggleFocusedView,
   cycleTheme,
   search,
+  help,
 }
 
 GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
@@ -104,6 +105,9 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   }
   if (key.isChar('/') && !key.shift) {
     return GithubDashboardShortcut.search;
+  }
+  if (key.isChar('?')) {
+    return GithubDashboardShortcut.help;
   }
   if (key.type == tui.KeyType.enter) {
     return GithubDashboardShortcut.viewDetails;
