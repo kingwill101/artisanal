@@ -93,14 +93,12 @@ final class _GithubRunLogsDialogState extends w.State<GithubRunLogsDialog> {
                       child: w.VirtualListView.builder(
                         controller: _scrollController,
                         variableHeight: true,
-                        estimatedItemExtent: 1,
+                        estimatedItemExtent: 2,
                         itemCount: lines.length,
                         itemBuilder: (context, index) => w.Text(
                           lines[index].isEmpty ? ' ' : lines[index],
                           style: monoStyle,
-                          softWrap: false,
-                          overflow: w.TextOverflow.ellipsis,
-                          maxWidth: 96,
+                          softWrap: true,
                         ),
                       ),
                     ),

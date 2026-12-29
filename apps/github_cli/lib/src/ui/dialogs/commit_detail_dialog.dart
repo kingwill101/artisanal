@@ -126,14 +126,12 @@ final class _GithubCommitDetailDialogState
                   child: w.VirtualListView.builder(
                     controller: _scrollController,
                     variableHeight: true,
-                    estimatedItemExtent: 1,
+                    estimatedItemExtent: 2,
                     itemCount: patchLines.length,
                     itemBuilder: (context, index) => w.Text(
                       patchLines[index].isEmpty ? ' ' : patchLines[index],
                       style: theme.bodySmall,
-                      softWrap: false,
-                      overflow: w.TextOverflow.ellipsis,
-                      maxWidth: 100,
+                      softWrap: true,
                     ),
                   ),
                 ),
