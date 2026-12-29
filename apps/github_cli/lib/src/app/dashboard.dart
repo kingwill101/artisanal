@@ -841,14 +841,22 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _detail.repositoryLabelsItem != null ||
       _detail.actionPrompt != null;
 
+  /// `?` help stays reachable from inline panes (comments/merge),
+  /// but not while typing a comment or in the labels dialog, where
+  /// `?` is input/the dialog's own close key.
+  bool get _helpThroughDetailGate =>
+      _detail.actionPrompt == null && _detail.repositoryLabelsItem == null;
+
   /// Scoped help rows for the current context, from the hub binding
   /// catalogs (base + whichever conditional surfaces are active).
   List<(String key, String description)> _scopedHelpRows() =>
+      // Conditional groups first: they are the contextual shortcuts
+      // for the current pane and must not fall below the fold.
       githubHelpRowsFromBindings([
-        ...githubDashboardBindings,
+        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
         if (_uiState.layoutMode.isFocused) ...githubFocusedShortcutBindings,
         if (_detailLoader.runTabActive) ...githubRunShortcutBindings,
-        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
+        ...githubDashboardBindings,
       ]);
 
   tui.Cmd? _handleUpdateInner(tui.Msg msg) {
@@ -960,7 +968,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           : _dataCoordinator.loadCurrentPage(replace: false);
     }
 
-    if (_detailPaneOpen) {
+    if (_detailPaneOpen &&
+        !(shortcut == GithubDashboardShortcut.help && _helpThroughDetailGate)) {
       return null;
     }
 
@@ -1085,7 +1094,11 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (msg.id == GithubDashboardShortcut.loadNextPage.name) {
       return _dispatchShortcut(GithubDashboardShortcut.loadNextPage, synthetic);
     }
-    if (_detailPaneOpen) return null;
+    if (_detailPaneOpen &&
+        !(msg.id == GithubDashboardShortcut.help.name &&
+            _helpThroughDetailGate)) {
+      return null;
+    }
     if (msg.id.startsWith('focus')) return _dispatchFocusedAction(msg.id);
     if (msg.id.startsWith('diff')) return _handleDiffAction(msg.id);
     switch (msg.id) {

@@ -318,6 +318,11 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   tui.Cmd? _handleKey(tui.KeyMsg msg) {
     final key = msg.key;
+    // Help stays reachable while inline panes (comments/merge) are
+    // open; true modals/inputs are covered by _prBlockingShortcuts.
+    if (key.isChar('?') && !_prBlockingShortcuts) {
+      return _detailLoader.openHelp();
+    }
     if (_modalOpen) return null;
     if (msg.key.type == tui.KeyType.escape && _queue.isSearchActive) {
       _queue.clearSearch();
@@ -325,9 +330,6 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     }
     if (key.isChar('/') && !key.shift) {
       return _detailLoader.openSearch();
-    }
-    if (key.isChar('?')) {
-      return _detailLoader.openHelp();
     }
     if (_detailLoader.diffTabActive) {
       final command = _handleDiffKey(msg);
@@ -412,9 +414,10 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   /// Scoped help rows for the current context (PR catalog + diff
   /// surface while the diff tab is active).
   List<(String key, String description)> _scopedHelpRows() =>
+      // Diff group first (contextual), then the PR base bindings.
       githubHelpRowsFromBindings([
-        ...githubPullRequestShortcutBindings,
         if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
+        ...githubPullRequestShortcutBindings,
       ]);
 
   /// Hub action dispatch for the PR view, mirroring [_handleKey].

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `?` now shows contextual help from inline panes: help is exempt
+  from the detail-pane gate (except while typing a comment or in
+  the labels dialog), in both the dashboard and PR view, and
+  contextual groups (diff/focused/run) are listed first so they
+  stay above the dialog fold.
 - Keyboard shortcuts now run on artisanal's `KeymapHub`:
   conditional surfaces for the dashboard base, focused layout,
   run tab, diff tab, and the single-PR view (modal dialogs empty

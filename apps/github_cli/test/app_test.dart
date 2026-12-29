@@ -1482,6 +1482,101 @@ void main() {
     expect(tester.view, contains('conversation / comments'));
   });
 
+  test('? shows contextual help from the comments pane', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #7'),
+    );
+
+    // Hub path: '?' must reach help even with the comments pane open.
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: '?'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    tester.sendMsg(action!);
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— View —'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+
+    // Raw path: same contextual help.
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('conversation / comments'));
+  });
+
+  test('? shows diff-scoped help in the dashboard diff tab', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard(), diff: _sampleDiff);
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('3');
+    tester.sendKey('d');
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Diff —'));
+    expect(tester.view, contains('toggle diff files sidebar'));
+  });
+
+  test('? shows contextual help in the PR view (comments and diff)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: _FakeGithubClient(
+          _sampleDashboard('dart-lang/sdk'),
+          diff: _sampleDiff,
+        ),
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+
+    // Comments auto-open on load; '?' must still show help.
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— View —'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+
+    tester.sendKey('d');
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Diff —'));
+    expect(tester.view, contains('toggle diff files sidebar'));
+  });
+
   test('hub PR surface dispatch opens the diff', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
     addTearDown(() => tester.dispose());
