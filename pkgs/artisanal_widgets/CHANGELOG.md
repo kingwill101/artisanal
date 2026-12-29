@@ -71,6 +71,16 @@
   by five, Home/End jump to the extremes; additive
   `autofocus`/`focusId`/`focusController`). The gallery gains
   `DataTable` and `ResizableSplitView` demos.
+- Consume arrow keys that change `Slider`/`RangeSlider`/`Select`
+  values (and split-view drag deltas) so enclosing scroll views don't
+  also scroll; `Checkbox`/`Radio`/`Switch` gain a `registerFocus`
+  opt-out so list-tile variants expose a single Tab stop owned by the
+  tile. `DataTable` fitting now copies pristine measured widths per
+  layout pass and truncates/pads by terminal cells. `PopupMenuButton`
+  no longer applies a stale scroll offset when the menu fits, resets
+  its offset on close, and rebuilds the floating menu when appearance
+  properties change. `Tooltip` wrap width accounts for custom
+  padding.
 - Make `SubagentRow` keyboard-openable: the row is now focusable
   (Enter/Space opens it, title underlines on focus) with additive
   `autofocus`/`focusId`/`focusController`.

@@ -149,7 +149,9 @@ void main() {
     });
 
     test('popup menu scrolled near the bottom', () async {
-      final tester = _tester(80, 24);
+      // Short terminal so the menu is height-capped and must scroll:
+      // a taller screen would fit every row and prove nothing.
+      final tester = _tester(80, 12);
       addTearDown(tester.dispose);
       await _expectGolden('popup_menu_scrolled', tester, () async {
         await tester.pumpWidget(
@@ -168,9 +170,12 @@ void main() {
           ),
         );
         tester.tap(tester.find.textLocation('Menu'));
-        for (var i = 0; i < 12; i++) {
+        for (var i = 0; i < 14; i++) {
           tester.sendSpecialKey(KeyType.down);
         }
+        final frame = tester.latestNativeFrame!.plainText;
+        expect(frame, contains('Item 14'));
+        expect(frame, isNot(contains('Item 0')));
       });
     });
 

@@ -192,13 +192,15 @@ class _TooltipState extends State<Tooltip> {
     final labelStyle = copyStyle(widget.textStyle ?? theme.bodySmall)
       ..foreground(widget.foreground ?? theme.onSurface);
     // Wrap long messages to the viewport instead of truncating them
-    // mid-sentence: reserve 4 cells for the border (2) and the default
-    // horizontal padding (2).
+    // mid-sentence: reserve the border (2) and the effective horizontal
+    // padding (custom padding included) from the viewport width.
     final viewportWidth = MediaQuery.of(context).size.width.round();
+    final pad = widget.padding;
+    final padH = ((pad?.left ?? 1) + (pad?.right ?? 1)).round();
     final textWidth = viewportWidth > 0
         ? math.min(
             Layout.visibleLength(widget.message),
-            math.max(1, viewportWidth - 4),
+            math.max(1, viewportWidth - 2 - padH),
           )
         : Layout.visibleLength(widget.message);
     return widget_frame.Frame(

@@ -284,7 +284,11 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     if (localX < 0 || localX >= menuWidth) return null;
     if (localY < 1 || localY >= menuHeight - 1) return null;
 
-    var rowOffset = localY - 1 + _scrollController.offset;
+    // Only apply the scroll offset when the menu is actually scrolling;
+    // a stale offset from a previous (taller) menu must not shift rows
+    // when the content now fits in a plain Column.
+    final scrolling = menuHeight - _borderRows < _menuContentHeight();
+    var rowOffset = localY - 1 + (scrolling ? _scrollController.offset : 0);
     for (var i = 0; i < widget.items.length; i++) {
       final entry = widget.items[i];
       final height = entry is PopupMenuDivider<T> ? entry.height : 1;
@@ -373,7 +377,18 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
     if (_usingFloatingOverlay) {
       final trigger = _triggerGeometry();
-      var geometryChanged = itemsChanged;
+      // Appearance properties are read by the floating frame builder,
+      // which only rebuilds when marked dirty: include them here.
+      var geometryChanged =
+          itemsChanged ||
+          oldWidget.menuMaxHeight != widget.menuMaxHeight ||
+          oldWidget.menuBackground != widget.menuBackground ||
+          oldWidget.menuBorder != widget.menuBorder ||
+          oldWidget.menuBorderColor != widget.menuBorderColor ||
+          oldWidget.itemPadding != widget.itemPadding ||
+          oldWidget.menuForeground != widget.menuForeground ||
+          oldWidget.menuSelectedBackground != widget.menuSelectedBackground ||
+          oldWidget.menuSelectedForeground != widget.menuSelectedForeground;
       if (trigger != null) {
         final left = trigger.x;
         final top = trigger.y + trigger.height;
@@ -404,6 +419,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
   Cmd? _closeMenu({bool canceled = false}) {
     if (!_open) return null;
+    _scrollController.jumpTo(0);
     _removeFloatingEntry();
     setState(() {
       _open = false;

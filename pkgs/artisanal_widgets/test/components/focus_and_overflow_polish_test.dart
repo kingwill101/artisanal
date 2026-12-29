@@ -748,6 +748,113 @@ void main() {
       expect(plain(tester.view), contains('alpha'));
     });
 
+    test(
+      'Slider arrows change the value without scrolling ancestors',
+      () async {
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+        addTearDown(tester.dispose);
+        final scroll = WidgetScrollController();
+        await tester.pumpWidget(
+          SingleChildScrollView(
+            controller: scroll,
+            handleKeys: true,
+            child: Column(
+              children: [
+                for (var i = 0; i < 8; i++) Text('Filler line $i'),
+                _SliderHost(),
+              ],
+            ),
+          ),
+        );
+        // Autofocused in the host; a tap would also set the value by
+        // position, which is not what this test is about.
+        tester.sendSpecialKey(KeyType.right);
+        tester.sendSpecialKey(KeyType.right);
+        expect(tester.view, isNot(contains('Slider: 50%')));
+        expect(scroll.offset, 0);
+      },
+    );
+
+    test('Tab skips disabled focusables', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Focusable(focusId: 'a', child: Text('A')),
+              Focusable(focusId: 'b', enabled: false, child: Text('B')),
+              Focusable(focusId: 'c', child: Text('C')),
+            ],
+          ),
+        ),
+      );
+      focus.requestFocus('a');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'c');
+      tester.sendMsg(KeyMsg(const Key(KeyType.tab, shift: true)));
+      expect(focus.focusedId, 'a');
+    });
+
+    test('removing a focused Focusable clears the owner flag', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        _FocusFlagHost(focus: focus, showFocusable: true),
+      );
+      focus.requestFocus('flag');
+      tester.pump();
+      expect(tester.find.text('FOCUSED'), isTrue);
+
+      await tester.pumpWidget(
+        _FocusFlagHost(focus: focus, showFocusable: false),
+      );
+      expect(tester.find.text('blurred'), isTrue);
+    });
+
+    test('CheckboxListTile registers a single Tab stop', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: CheckboxListTile(
+            value: false,
+            title: 'Email alerts',
+            onChanged: (_) => null,
+          ),
+        ),
+      );
+      focus.next();
+      final first = focus.focusedId;
+      expect(first, isNotNull);
+      focus.next();
+      expect(focus.focusedId, first, reason: 'only one focus stop registered');
+    });
+
+    test('DataTable truncates by display width', () async {
+      final tester = WidgetTester(screenWidth: 32, screenHeight: 12);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        DataTable(
+          columns: const ['Name', 'Status'],
+          rows: const [
+            ['中文版本发布说明文档更新日志', '未发布状态更新中'],
+          ],
+        ),
+      );
+      final plainText = plain(tester.view);
+      for (final line in plainText.split('\n')) {
+        expect(Layout.visibleLength(line), lessThanOrEqualTo(32), reason: line);
+      }
+      expect(plainText, contains('…'));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
@@ -784,6 +891,63 @@ class _SelectHostState extends State<_SelectHost> {
         setState(() => _value = value);
         return null;
       },
+    );
+  }
+}
+
+class _SliderHost extends StatefulWidget {
+  @override
+  State createState() => _SliderHostState();
+}
+
+class _SliderHostState extends State<_SliderHost> {
+  double _value = 0.5;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Slider(
+          value: _value,
+          label: 'Volume',
+          autofocus: true,
+          onChanged: (value) {
+            setState(() => _value = value);
+            return null;
+          },
+        ),
+        Text('Slider: ${(_value * 100).round()}%'),
+      ],
+    );
+  }
+}
+
+class _FocusFlagHost extends StatefulWidget {
+  _FocusFlagHost({required this.focus, required this.showFocusable});
+
+  final FocusController focus;
+  final bool showFocusable;
+
+  @override
+  State createState() => _FocusFlagHostState();
+}
+
+class _FocusFlagHostState extends State<_FocusFlagHost> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(_focused ? 'FOCUSED' : 'blurred'),
+        if (widget.showFocusable)
+          Focusable(
+            focusId: 'flag',
+            controller: widget.focus,
+            onFocusChange: (value) => setState(() => _focused = value),
+            child: Text('target'),
+          ),
+      ],
     );
   }
 }

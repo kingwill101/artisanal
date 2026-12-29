@@ -16,6 +16,7 @@ class Radio<T> extends StatefulWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.registerFocus = true,
     super.key,
   });
 
@@ -27,6 +28,11 @@ class Radio<T> extends StatefulWidget {
   final bool autofocus;
   final String? focusId;
   final FocusController? focusController;
+
+  /// Whether to register a keyboard focus stop. Set false when an
+  /// enclosing widget (e.g. a ListTile) owns focus and activation
+  /// for this control to avoid duplicate Tab stops.
+  final bool registerFocus;
 
   @override
   State createState() => _RadioState<T>();
@@ -106,14 +112,16 @@ class _RadioState<T> extends State<Radio<T>> {
         },
         child: result,
       );
-      result = Focusable(
-        controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
-        autofocus: widget.autofocus,
-        onKey: _handleKey,
-        onFocusChange: _setFocused,
-        child: result,
-      );
+      if (widget.registerFocus) {
+        result = Focusable(
+          controller: widget.focusController ?? FocusScope.of(context),
+          focusId: widget.focusId,
+          autofocus: widget.autofocus,
+          onKey: _handleKey,
+          onFocusChange: _setFocused,
+          child: result,
+        );
+      }
     }
 
     if (!_enabled) {

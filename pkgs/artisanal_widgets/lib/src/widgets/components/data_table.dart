@@ -87,7 +87,7 @@ class DataTable extends StatelessWidget {
 
     // Calculate column widths.
     final colCount = columns.length;
-    final widths = List<int>.filled(colCount, 0);
+    var widths = List<int>.filled(colCount, 0);
     _measureCells(_headerCells, widths);
     for (final row in _cellRows) {
       _measureCells(row, widths);
@@ -96,6 +96,10 @@ class DataTable extends StatelessWidget {
     for (final row in _cellRows) {
       _expandWidthsForSpans(row, widths);
     }
+    // Pristine measurements: each layout pass copies these before
+    // fitting, so a constraints-only relayout at a wider size regains
+    // the natural widths instead of keeping an earlier shrink.
+    final naturalWidths = List<int>.from(widths);
 
     final chars = _borderChars();
     final hasOuterBorder = chars.topLeft != null;
@@ -154,10 +158,11 @@ class DataTable extends StatelessWidget {
             : const DataTableCell('');
         final span = cell.columnSpan.clamp(1, colCount - column);
         final width = _spannedWidth(widths, column, span);
-        final truncated = cell.value.length > width
-            ? Layout.truncate(cell.value, width)
-            : cell.value;
-        final value = _align(truncated, width, cell.textAlign);
+        final value = _align(
+          Layout.truncate(cell.value, width),
+          width,
+          cell.textAlign,
+        );
         cells.add(Text(value, style: cell.style ?? textStyle));
         column += span;
         cellIndex++;
@@ -176,6 +181,7 @@ class DataTable extends StatelessWidget {
         final available = constraints.maxWidth.isFinite
             ? constraints.maxWidth.round()
             : 1 << 20;
+        widths = List<int>.from(naturalWidths);
         fitWidths(available);
         final children = <Widget>[];
 
@@ -277,8 +283,9 @@ class DataTable extends StatelessWidget {
     var column = 0;
     for (final cell in cells) {
       if (column >= widths.length) break;
-      if (cell.columnSpan == 1 && cell.value.length > widths[column]) {
-        widths[column] = cell.value.length;
+      final cellWidth = Layout.visibleLength(cell.value);
+      if (cell.columnSpan == 1 && cellWidth > widths[column]) {
+        widths[column] = cellWidth;
       }
       column += cell.columnSpan;
     }
@@ -293,7 +300,7 @@ class DataTable extends StatelessWidget {
       if (column >= widths.length) break;
       final span = cell.columnSpan.clamp(1, widths.length - column);
       final available = _spannedWidth(widths, column, span);
-      final deficit = cell.value.length - available;
+      final deficit = Layout.visibleLength(cell.value) - available;
       if (deficit > 0) {
         widths[column + span - 1] += deficit;
       }
@@ -312,13 +319,15 @@ class DataTable extends StatelessWidget {
   }
 
   static String _align(String value, int width, TextAlign alignment) {
-    final remaining = width - value.length;
+    // Padding is computed in terminal cells, not code units, so wide
+    // characters and truncation resets keep separators aligned.
+    final remaining = width - Layout.visibleLength(value);
     if (remaining <= 0) return value;
     return switch (alignment) {
       TextAlign.right => '${' ' * remaining}$value',
       TextAlign.center =>
         '${' ' * (remaining ~/ 2)}$value${' ' * (remaining - remaining ~/ 2)}',
-      TextAlign.left || TextAlign.justify => value.padRight(width),
+      TextAlign.left || TextAlign.justify => '$value${' ' * remaining}',
     };
   }
 }

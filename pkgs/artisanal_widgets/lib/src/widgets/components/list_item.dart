@@ -257,6 +257,7 @@ class CheckboxListTile extends StatelessWidget {
       value: value,
       onChanged: interactive ? onChanged : null,
       enabled: enabled,
+      registerFocus: false,
     );
 
     return ListTile(
@@ -315,6 +316,7 @@ class SwitchListTile extends StatelessWidget {
       value: value,
       onChanged: interactive ? onChanged : null,
       enabled: enabled,
+      registerFocus: false,
     );
 
     return ListTile(
@@ -377,6 +379,7 @@ class RadioListTile<T> extends StatelessWidget {
       groupValue: groupValue,
       onChanged: interactive ? onChanged : null,
       enabled: enabled,
+      registerFocus: false,
     );
 
     return ListTile(
