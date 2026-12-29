@@ -8,9 +8,13 @@
 - Add the Dart SDK SIMD issue as an offline app-level Markdown/F12 regression
   bench. Commented-out disclosures stay hidden, and enabling the debug overlay
   over linked tables no longer exposes OSC 8 payload text.
-- Refresh dialogs and footers to current widget APIs: replace the deprecated
-  `Modal` overlay with a local `Stack`/`Tint`/`FocusScope` host (input-blocked,
-  dimmed background; `Navigator`/`DialogRoute` migration remains a follow-up),
-  rebuild both key-hint footers on `StatusBar`/`KeyHint`, and make work-queue
-  row ellipsizing cell-aware via `Layout.truncate`/`visibleLength` instead of
-  UTF-16 `substring` counting.
+- Refresh dialogs and footers to current widget APIs: rebuild both key-hint
+  footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
+  cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
+  `substring` counting.
+- Migrate dialogs from the deprecated `Modal` overlay to
+  `Navigator`/`DialogRoute`: both views now host a `Navigator` and sync the
+  notifier-driven dialog fields to pushed routes (`dialog_navigator.dart`),
+  deleting the old modal stack. Dialog-route Escape dismissal completes on
+  the next tick, and Tab is intercepted in both views so the Navigator's
+  `FocusScope` Tab-recovery cannot steal tab cycling.

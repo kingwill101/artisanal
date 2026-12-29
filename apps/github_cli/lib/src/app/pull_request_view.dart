@@ -9,7 +9,7 @@ import '../models/dashboard_data.dart';
 import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/detail_pane.dart';
-import '../ui/dashboard/modal_stack.dart';
+import '../ui/dashboard/dialog_navigator.dart';
 import '../utils/pull_request_input.dart';
 import 'action_coordinator.dart';
 import 'command_items.dart';
@@ -35,6 +35,7 @@ final class GithubPullRequestView extends w.StatefulWidget {
 }
 
 final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
+  final _dialogs = GithubDialogNavigator();
   final _scrollController = w.WidgetScrollController();
 
   late final GithubDataNotifier _data;
@@ -102,6 +103,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   @override
   void dispose() {
+    _dialogs.dispose();
     _queue.dispose();
     _data.dispose();
     _detail.dispose();
@@ -112,7 +114,42 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   tui.Cmd? handleInit() => _reload(notify: false);
 
   @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    // Tab cycles detail tabs. Intercept pre-order so the Navigator's
+    // FocusScope Tab-recovery (post-order) cannot consume Tab to focus
+    // the first focusable control instead. The modal/palette gates in
+    // _handleKey return null there, letting dialogs keep Tab.
+    if (msg is tui.KeyMsg &&
+        msg.key.type == tui.KeyType.tab &&
+        !_uiState.commandPaletteOpen) {
+      return _handleKey(msg);
+    }
+    return null;
+  }
+
+  @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
+    final cmd = _handleUpdateInner(msg);
+    _syncDialogs();
+    return cmd;
+  }
+
+  void _syncDialogs() {
+    _dialogs.reconcile(
+      githubDashboardDialogs(
+        detail: _detail,
+        data: _data,
+        detailLoader: _detailLoader,
+        actions: _actions,
+        includeRepositoryDialogs: false,
+        onSelectRepository: (_) => tui.Cmd.none(),
+        onDialogsChanged: _syncDialogs,
+      ),
+      theme: _uiState.themeChoice.theme(),
+    );
+  }
+
+  tui.Cmd? _handleUpdateInner(tui.Msg msg) {
     if (msg is GithubPullRequestLoadedMsg) {
       final dashboard = _dashboardFor(msg.pullRequest);
       setState(() {
@@ -426,96 +463,58 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     final themeChoice = _uiState.themeChoice;
     return w.ThemeScope(
       theme: themeChoice.theme(),
-      child: w.ListenableBuilder(
-        listenable: _detail,
-        builder: (context, child) {
-          return wrapGithubDashboardModals(
-            child: child!,
-            detailItem: _detail.detailItem,
-            diffItem: null,
-            diff: '',
-            diffLoading: false,
-            diffError: null,
-            runDetailItem: null,
-            runDetail: null,
-            runDetailLoading: false,
-            runDetailError: null,
-            commentsItem: null,
-            comments: _detail.comments,
-            commentsLoading: _detail.commentsLoading,
-            commentsError: _detail.commentsError,
-            mergeInfoItem: _detail.mergeInfoItem,
-            mergeInfo: _detail.mergeInfo,
-            mergeInfoLoading: _detail.mergeInfoLoading,
-            mergeInfoError: _detail.mergeInfoError,
-            repositoryLabelsItem: _detail.repositoryLabelsItem,
-            repositoryLabels: _detail.repositoryLabels,
-            repositoryLabelsLoading: _detail.repositoryLabelsLoading,
-            repositoryLabelsError: _detail.repositoryLabelsError,
-            actionPrompt: _detail.actionPrompt,
-            actionPromptError: _detail.actionPromptError,
-            actionRunning: _detail.actionRunning,
-            repoPromptOpen: false,
-            searchOpen: _detail.searchOpen,
-            repositoryListOpen: false,
-            dashboard: _data.dashboard,
-            repositories: const [],
-            repoPromptError: null,
-            onCloseDetail: _detailLoader.closeDetail,
-            onCloseDiff: _detailLoader.closeDiff,
-            onCloseRunDetail: _detailLoader.closeRunDetail,
-            onCloseComments: _detailLoader.closeComments,
-            onCloseMergeInfo: _detailLoader.closeMergeInfo,
-            onSubmitMergeAction: _actions.submitMergeAction,
-            onCloseRepositoryLabels: _detailLoader.closeRepositoryLabels,
-            onToggleRepositoryLabel: _actions.toggleRepositoryLabel,
-            onCloseActionPrompt: _actions.closeActionPrompt,
-            onSubmitActionPrompt: _actions.submitActionPrompt,
-            onCloseRepositoryPrompt: () => tui.Cmd.none(),
-            onSubmitRepository: (_) => tui.Cmd.none(),
-            onCloseRepositoryList: () => tui.Cmd.none(),
-            onSelectRepository: (_) => tui.Cmd.none(),
-            onCloseSearch: _detailLoader.closeSearch,
-            onSubmitSearch: _detailLoader.submitSearch,
-          );
+      child: w.Navigator(
+        key: const w.ValueKey('github-pr-navigator'),
+        popBehavior: const w.PopBehavior(escapeEnabled: false),
+        initialRoute: '/',
+        routes: {
+          '/': (ctx) {
+            _dialogs.attach(w.Navigator.of(ctx));
+            return w.CommandPalette(
+              open: _uiState.commandPaletteOpen,
+              title: 'GitHub command center',
+              hint: 'comments, review, diff, actions...',
+              width: 72,
+              maxHeight: 24,
+              items: _uiState.commandPaletteOpen
+                  ? _commandItems.build()
+                  : const <w.CommandPaletteItem>[],
+              onDismiss: _closeCommandPalette,
+              child: w.Builder(
+                builder: (context) {
+                  final theme = w.ThemeScope.of(context);
+                  final size =
+                      w.MediaQuery.maybeOf(context)?.size ??
+                      const w.Size(100, 30);
+                  final width = size.width.toInt().clamp(60, 240);
+                  final height = size.height.toInt().clamp(18, 80);
+                  return w.Container(
+                    padding: const w.EdgeInsets.all(1),
+                    color: theme.background,
+                    child: w.Column(
+                      crossAxisAlignment: w.CrossAxisAlignment.stretch,
+                      children: [
+                        w.Expanded(
+                          child: _body(
+                            theme,
+                            width: width - 2,
+                            height: height - 4,
+                          ),
+                        ),
+                        w.Divider(
+                          width: width - 2,
+                          style: theme.bodySmall.copy()
+                            ..foreground(theme.border),
+                        ),
+                        _footer(theme, themeChoice.label),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         },
-        child: w.CommandPalette(
-          open: _uiState.commandPaletteOpen,
-          title: 'GitHub command center',
-          hint: 'comments, review, diff, actions...',
-          width: 72,
-          maxHeight: 24,
-          items: _uiState.commandPaletteOpen
-              ? _commandItems.build()
-              : const <w.CommandPaletteItem>[],
-          onDismiss: _closeCommandPalette,
-          child: w.Builder(
-            builder: (context) {
-              final theme = w.ThemeScope.of(context);
-              final size =
-                  w.MediaQuery.maybeOf(context)?.size ?? const w.Size(100, 30);
-              final width = size.width.toInt().clamp(60, 240);
-              final height = size.height.toInt().clamp(18, 80);
-              return w.Container(
-                padding: const w.EdgeInsets.all(1),
-                color: theme.background,
-                child: w.Column(
-                  crossAxisAlignment: w.CrossAxisAlignment.stretch,
-                  children: [
-                    w.Expanded(
-                      child: _body(theme, width: width - 2, height: height - 4),
-                    ),
-                    w.Divider(
-                      width: width - 2,
-                      style: theme.bodySmall.copy()..foreground(theme.border),
-                    ),
-                    _footer(theme, themeChoice.label),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
       ),
     );
   }

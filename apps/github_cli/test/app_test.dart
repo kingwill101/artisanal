@@ -1654,6 +1654,9 @@ Generated tests are ready.
       await _pumpUntil(tester, () => tester.view.contains('Squash and merge'));
       expect(tester.view, contains('Squash and merge'));
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      // DialogRoute dismissal completes on the next tick; wait for the
+      // route to pop before sending the next shortcut.
+      await _pumpUntil(tester, () => !tester.view.contains('Merge  #9'));
 
       tester.sendKey('l');
       await _pumpUntil(tester, () => tester.view.contains('Labels  PR #9'));

@@ -9,7 +9,7 @@ import '../models/action_prompt.dart';
 import '../models/diff_comment_target.dart';
 import '../models/display_item.dart';
 import '../state/notifiers.dart';
-import '../ui/dashboard/modal_stack.dart';
+import '../ui/dashboard/dialog_navigator.dart';
 import 'command_items.dart';
 import 'dashboard_content.dart';
 import 'data_coordinator.dart';
@@ -51,6 +51,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   late final GithubDashboardNavigationCoordinator _navigation;
   late final GithubDashboardCommandItems _commandItems;
 
+  final _dialogs = GithubDialogNavigator();
   final _detailScrollController = w.WidgetScrollController();
   final _queueScrollController = w.WidgetScrollController();
   final _diffReview = GithubDiffReviewSession();
@@ -142,6 +143,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   void dispose() {
+    _dialogs.dispose();
     _queueScrollController.removeListener(_onQueueScroll);
     _queueScrollEvents.close();
     _navigation.dispose();
@@ -169,7 +171,40 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   ]);
 
   @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    // Tab cycles dashboard tabs. Intercept pre-order so the Navigator's
+    // FocusScope Tab-recovery (post-order) cannot consume Tab to focus
+    // the first focusable control instead. Dialog/palette gates inside
+    // _handleKey return null there, letting dialogs keep Tab.
+    if (msg is tui.KeyMsg && msg.key.type == tui.KeyType.tab) {
+      return _handleKey(msg);
+    }
+    return null;
+  }
+
+  @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
+    final cmd = _handleUpdateInner(msg);
+    _syncDialogs();
+    return cmd;
+  }
+
+  void _syncDialogs() {
+    _dialogs.reconcile(
+      githubDashboardDialogs(
+        detail: _detail,
+        data: _data,
+        detailLoader: _detailLoader,
+        actions: _actions,
+        includeRepositoryDialogs: true,
+        onSelectRepository: _openRepositoryFromOverview,
+        onDialogsChanged: _syncDialogs,
+      ),
+      theme: _uiState.themeChoice.theme(),
+    );
+  }
+
+  tui.Cmd? _handleUpdateInner(tui.Msg msg) {
     if (msg is GithubQueueEndReachedMsg) {
       if (!_atQueueEnd || !_queue.canLoadCurrentPage) {
         return null;
@@ -400,73 +435,31 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
     return w.ThemeScope(
       theme: themeChoice.theme(),
-      child: w.ListenableBuilder(
-        listenable: _detail,
-        builder: (ctx, child) => wrapGithubDashboardModals(
-          child: child!,
-          detailItem: _detail.detailItem,
-          diffItem: null,
-          diff: '',
-          diffLoading: false,
-          diffError: null,
-          runDetailItem: null,
-          runDetail: null,
-          runDetailLoading: false,
-          runDetailError: null,
-          commentsItem: null,
-          comments: _detail.comments,
-          commentsLoading: _detail.commentsLoading,
-          commentsError: _detail.commentsError,
-          mergeInfoItem: _detail.mergeInfoItem,
-          mergeInfo: _detail.mergeInfo,
-          mergeInfoLoading: _detail.mergeInfoLoading,
-          mergeInfoError: _detail.mergeInfoError,
-          repositoryLabelsItem: _detail.repositoryLabelsItem,
-          repositoryLabels: _detail.repositoryLabels,
-          repositoryLabelsLoading: _detail.repositoryLabelsLoading,
-          repositoryLabelsError: _detail.repositoryLabelsError,
-          actionPrompt: _detail.actionPrompt,
-          actionPromptError: _detail.actionPromptError,
-          actionRunning: _detail.actionRunning,
-          repoPromptOpen: _detail.repoPromptOpen,
-          searchOpen: _detail.searchOpen,
-          repositoryListOpen: _detail.repositoryListOpen,
-          dashboard: _data.dashboard,
-          repositories: _data.dashboard?.repositories ?? const [],
-          repoPromptError: _detail.repoPromptError,
-          onCloseDetail: _detailLoader.closeDetail,
-          onCloseDiff: _detailLoader.closeDiff,
-          onCloseRunDetail: _detailLoader.closeRunDetail,
-          onCloseComments: _detailLoader.closeComments,
-          onCloseMergeInfo: _detailLoader.closeMergeInfo,
-          onSubmitMergeAction: _actions.submitMergeAction,
-          onCloseRepositoryLabels: _detailLoader.closeRepositoryLabels,
-          onToggleRepositoryLabel: _actions.toggleRepositoryLabel,
-          onCloseActionPrompt: _actions.closeActionPrompt,
-          onSubmitActionPrompt: _actions.submitActionPrompt,
-          onCloseRepositoryPrompt: _actions.closeRepositoryPrompt,
-          onSubmitRepository: _actions.submitRepository,
-          onCloseSearch: _detailLoader.closeSearch,
-          onSubmitSearch: _detailLoader.submitSearch,
-          onCloseRepositoryList: _actions.closeRepositoryList,
-          onSelectRepository: _openRepositoryFromOverview,
-        ),
-        child: GithubDashboardContent(
-          queue: _queue,
-          data: _data,
-          detail: _detail,
-          uiState: _uiState,
-          commandItems: _commandItems,
-          detailScrollController: _detailScrollController,
-          queueScrollController: _queueScrollController,
-          diffReviewSession: _diffReview,
-          onDiffFileSelected: _selectDiffFile,
-          onCloseCommandPalette: _navigation.closeCommandPalette,
-          onDetailTabChanged: _detailLoader.changeDetailTab,
-          onTabChanged: _navigation.switchTab,
-          onOverviewFilterChanged: _navigation.switchOverviewFilter,
-          onItemSelected: _navigation.selectItem,
-        ),
+      child: w.Navigator(
+        key: const w.ValueKey('github-dashboard-navigator'),
+        popBehavior: const w.PopBehavior(escapeEnabled: false),
+        initialRoute: '/',
+        routes: {
+          '/': (ctx) {
+            _dialogs.attach(w.Navigator.of(ctx));
+            return GithubDashboardContent(
+              queue: _queue,
+              data: _data,
+              detail: _detail,
+              uiState: _uiState,
+              commandItems: _commandItems,
+              detailScrollController: _detailScrollController,
+              queueScrollController: _queueScrollController,
+              diffReviewSession: _diffReview,
+              onDiffFileSelected: _selectDiffFile,
+              onCloseCommandPalette: _navigation.closeCommandPalette,
+              onDetailTabChanged: _detailLoader.changeDetailTab,
+              onTabChanged: _navigation.switchTab,
+              onOverviewFilterChanged: _navigation.switchOverviewFilter,
+              onItemSelected: _navigation.selectItem,
+            );
+          },
+        },
       ),
     );
   }
