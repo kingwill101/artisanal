@@ -1,6 +1,7 @@
 import 'package:args/args.dart' show ArgParser, ArgParserException, ArgResults;
 import 'package:artisanal/tui.dart'
     show ReplayHarnessConfig, ReplayFlagsArgParser;
+import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../utils/repository_input.dart';
 import 'compile_time_flags.dart';
@@ -172,11 +173,17 @@ String? _initialRouteFromArg(String arg) {
       break;
     }
   }
-  final parts = path.split('/').where((s) => s.isNotEmpty).toList();
-  if (parts.length >= 4 &&
-      (parts[2] == 'pulls' || parts[2] == 'issues') &&
-      int.tryParse(parts[3]) != null) {
-    return '/${parts.sublist(2).join('/')}';
+  for (final (pattern, kind, openComments) in const [
+    ('/:owner/:repo/pulls/:number/comments', 'pulls', true),
+    ('/:owner/:repo/issues/:number/comments', 'issues', true),
+    ('/:owner/:repo/pulls/:number', 'pulls', false),
+    ('/:owner/:repo/issues/:number', 'issues', false),
+  ]) {
+    final params = w.RouteSettings.matchPattern(pattern, '/$path');
+    final number = params == null ? null : int.tryParse(params['number']!);
+    if (number != null) {
+      return '/$kind/$number${openComments ? '/comments' : ''}';
+    }
   }
   return null;
 }

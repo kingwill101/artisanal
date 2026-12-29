@@ -407,16 +407,15 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ),
       ];
     }
-    for (final (pattern, openComments) in const [
-      ('/issues/:number/comments', true),
-      ('/pulls/:number/comments', true),
-      ('/issues/:number', false),
-      ('/pulls/:number', false),
+    for (final (pattern, tab, openComments) in const [
+      ('/issues/:number/comments', 1, true),
+      ('/pulls/:number/comments', 2, true),
+      ('/issues/:number', 1, false),
+      ('/pulls/:number', 2, false),
     ]) {
       final params = w.RouteSettings.matchPattern(pattern, name);
       final number = params == null ? null : int.tryParse(params['number']!);
       if (number != null) {
-        final tab = pattern.startsWith('/pulls') ? 2 : 1;
         _queue.switchTab(tab);
         _pendingSelection = (
           repository: widget.repository,
@@ -474,8 +473,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     final navigator = _dialogs.navigatorState;
     if (navigator == null) return;
     final topRoute = navigator.routes.lastOrNull;
-    final topName = topRoute?.settings.name;
-    if (topName != null && topName.startsWith('/github-dialog/')) return;
+    if (topRoute is w.DialogRoute) return;
     if (_tabIndexOfRoute(topRoute) == _queue.tabIndex) return;
     _pendingTabSync = true;
   }
@@ -486,14 +484,17 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     final navigator = _dialogs.navigatorState;
     if (navigator == null) return;
     final topRoute = navigator.routes.lastOrNull;
-    final topName = topRoute?.settings.name;
-    if (topName != null && topName.startsWith('/github-dialog/')) return;
+    if (topRoute is w.DialogRoute) return;
     if (_tabIndexOfRoute(topRoute) == _queue.tabIndex) return;
     final desired = _routeForTab(_queue.tabIndex);
     _syncingRouteTab = true;
     try {
-      if (navigator.routes.any((route) => route.settings.name == desired)) {
-        navigator.popUntil((route) => route.settings.name == desired);
+      if (navigator.routes.any(
+        (route) => _tabIndexOfRoute(route) == _queue.tabIndex,
+      )) {
+        navigator.popUntil(
+          (route) => _tabIndexOfRoute(route) == _queue.tabIndex,
+        );
       } else {
         navigator.pushNamed<void>(desired);
       }
@@ -505,10 +506,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   bool get _canPopTabRoute {
     final routes = _dialogs.navigatorState?.routes;
     if (routes == null || routes.length < 2) return false;
-    final topName = routes.last.settings.name;
-    if (topName != null && topName.startsWith('/github-dialog/')) {
-      return false;
-    }
+    if (routes.last is w.DialogRoute) return false;
     return _tabIndexOfRoute(routes.last) != null;
   }
 
