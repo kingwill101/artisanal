@@ -315,12 +315,51 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     return Cmd.none();
   }
 
+  /// Value comparison for cache invalidation: hosts recreate the item
+  /// list (and item objects) on every rebuild, so identity checks would
+  /// miss constantly and defeat the row caches.
+  bool _itemsEqual(List<PopupMenuEntry<T>> a, List<PopupMenuEntry<T>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (identical(x, y)) continue;
+      if (x.runtimeType != y.runtimeType || x.enabled != y.enabled) {
+        return false;
+      }
+      if (x is PopupMenuDivider<T> && y is PopupMenuDivider<T>) {
+        if (x.height != y.height) return false;
+      } else if (x is PopupMenuItem<T> && y is PopupMenuItem<T>) {
+        if (x.value != y.value) return false;
+        if (x is CheckedPopupMenuItem<T> &&
+            y is CheckedPopupMenuItem<T> &&
+            x.checked != y.checked) {
+          return false;
+        }
+        final xLabel = _menuItemLabel(x);
+        final yLabel = _menuItemLabel(y);
+        if (xLabel != yLabel) return false;
+        if (xLabel == null && !identical(x.child, y.child)) return false;
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
   Cmd? didUpdateWidget(covariant PopupMenuButton<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _renderedTextLineCache.clear();
-    _menuRowWidgetCache.clear();
-    _cachedMenuRowWidth = null;
+    // Only invalidate when the entries actually changed. Clearing on
+    // every rebuild (e.g. every mouse-motion hover in the host) not only
+    // defeats the caches below, it also kept the floating entry
+    // perpetually dirty, forcing full-tree relayouts per motion event.
+    final itemsChanged = !_itemsEqual(oldWidget.items, widget.items);
+    if (itemsChanged) {
+      _renderedTextLineCache.clear();
+      _menuRowWidgetCache.clear();
+      _cachedMenuRowWidth = null;
+    }
 
     if (oldWidget.initialValue != widget.initialValue) {
       _currentValue = widget.initialValue;
@@ -334,11 +373,16 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
     if (_usingFloatingOverlay) {
       final trigger = _triggerGeometry();
+      var geometryChanged = itemsChanged;
       if (trigger != null) {
-        _menuLeft = trigger.x;
-        _menuTop = trigger.y + trigger.height;
+        final left = trigger.x;
+        final top = trigger.y + trigger.height;
+        geometryChanged =
+            geometryChanged || left != _menuLeft || top != _menuTop;
+        _menuLeft = left;
+        _menuTop = top;
       }
-      _markFloatingEntryNeedsBuild();
+      if (geometryChanged) _markFloatingEntryNeedsBuild();
     }
 
     return null;
@@ -535,10 +579,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       if (entry is PopupMenuDivider<T>) {
         final dividerKey = (
           'divider',
-          entry,
+          i,
           width,
           theme.border,
-          bodySmall,
           hasDarkBackground,
         );
         final cachedDivider = _menuRowWidgetCache[dividerKey];
@@ -582,9 +625,10 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
           ? 'x'
           : ' ';
       final lineLabel = _menuItemLabel(entry);
+      // Value-based key: hosts recreate item objects and style objects
+      // on every rebuild, so identity-based keys never hit the cache.
       final rowKey = (
         'row',
-        entry,
         i,
         width,
         selected,
@@ -593,8 +637,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
         selectedBg,
         selectedFg,
         normalFg,
-        bodyMedium,
-        labelSmall,
+        entry.enabled,
+        checkmark,
+        lineLabel,
         hasDarkBackground,
       );
       final cachedRow = _menuRowWidgetCache[rowKey];
@@ -612,8 +657,6 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
                 marker: selected ? '>' : ' ',
                 checkmark: checkmark,
                 styleKey: (
-                  bodyMedium,
-                  labelSmall,
                   foreground,
                   selected,
                   entry.enabled,
@@ -678,7 +721,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     required Style textStyle,
     required Style markerStyle,
   }) {
-    final cacheKey = (entry, label, marker, checkmark, styleKey);
+    final cacheKey = (label, marker, checkmark, styleKey);
     final cached = _renderedTextLineCache[cacheKey];
     if (cached != null) return cached;
 

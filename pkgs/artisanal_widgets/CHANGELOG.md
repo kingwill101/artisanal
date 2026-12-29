@@ -33,6 +33,12 @@
   `Accordion` headers and disabled breadcrumb items so they no longer
   render identically to enabled ones.
 
+- Fix `PopupMenuButton` hover lag in floating mode: stop clearing the
+  row/line caches and marking the floating entry dirty on every host
+  rebuild (mouse motion in `MouseMode.allMotion` made every motion event
+  pay a full menu rebuild plus geometry walk). Caches now key on item
+  values and invalidate only when entries actually change; measured
+  floating hover cost dropped from ~46ms to ~0.6ms per motion event.
 - Add default Tab traversal: when a focused widget does not consume Tab
   itself, Tab moves focus to the next focusable (Shift+Tab: previous)
   within its `FocusController`, respecting traps. Components that treat
