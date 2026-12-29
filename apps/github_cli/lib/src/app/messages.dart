@@ -217,6 +217,23 @@ final class GithubReleasesFailedMsg extends tui.Msg {
   final String message;
 }
 
+/// An item fetched by number for a markdown link jump (exactly one of
+/// [issue]/[pullRequest] is set).
+final class GithubLinkedItemLoadedMsg extends tui.Msg {
+  const GithubLinkedItemLoadedMsg({this.issue, this.pullRequest});
+
+  final GithubIssueItem? issue;
+  final GithubPullRequestItem? pullRequest;
+}
+
+final class GithubLinkedItemFailedMsg extends tui.Msg {
+  const GithubLinkedItemFailedMsg(this.message, this.number, this.isPullRequest);
+
+  final String message;
+  final int number;
+  final bool isPullRequest;
+}
+
 final class GithubRunLogsLoadedMsg extends tui.Msg {
   const GithubRunLogsLoadedMsg(this.text);
 

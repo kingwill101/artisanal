@@ -370,11 +370,35 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ? dashboard.pullRequests.indexWhere((item) => item.number == number)
         : dashboard.issues.indexWhere((item) => item.number == number);
     if (index < 0) {
-      _detail.applyNotice(
-        '${isPullRequest ? 'PR' : 'Issue'} #$number is not in the loaded '
-        'list — try search (/).',
-      );
-      return tui.Cmd.none();
+      // Not in any loaded page: fetch it directly by number and open
+      // it when the loaded message arrives (loader prepends+selects).
+      final linkedRepository = repository;
+      final linkedNumber = number;
+      final linkedIsPull = isPullRequest;
+      return tui.Cmd(() async {
+        try {
+          if (linkedIsPull) {
+            return GithubLinkedItemLoadedMsg(
+              pullRequest: await widget.client.loadPullRequest(
+                repository: linkedRepository,
+                number: linkedNumber,
+              ),
+            );
+          }
+          return GithubLinkedItemLoadedMsg(
+            issue: await widget.client.loadIssue(
+              repository: linkedRepository,
+              number: linkedNumber,
+            ),
+          );
+        } catch (error) {
+          return GithubLinkedItemFailedMsg(
+            error.toString(),
+            linkedNumber,
+            linkedIsPull,
+          );
+        }
+      });
     }
     final tabCmd = _navigation.switchTab(isPullRequest ? 2 : 1);
     _queue.moveToSettled(index);

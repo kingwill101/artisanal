@@ -52,7 +52,9 @@ final class GithubDashboardDetailLoader {
         msg is GithubRunDetailLoadedMsg ||
         msg is GithubRunDetailFailedMsg ||
         msg is GithubSearchLoadedMsg ||
-        msg is GithubSearchFailedMsg;
+        msg is GithubSearchFailedMsg ||
+        msg is GithubLinkedItemLoadedMsg ||
+        msg is GithubLinkedItemFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -166,6 +168,31 @@ final class GithubDashboardDetailLoader {
     }
     if (msg is GithubSearchFailedMsg) {
       queue.applySearchError(msg.query, msg.message);
+      return null;
+    }
+    if (msg is GithubLinkedItemLoadedMsg) {
+      final isPull = msg.pullRequest != null;
+      final number = isPull ? msg.pullRequest!.number : msg.issue!.number;
+      if (isPull) {
+        data.applyLinkedPullRequest(msg.pullRequest!);
+      } else {
+        data.applyLinkedIssue(msg.issue!);
+      }
+      // The queue caches its own dashboard reference; re-point it at
+      // the updated data before selecting (same sync as page loads).
+      queue.batchApply(dashboard: () => data.dashboard);
+      queue.switchTab(isPull ? 2 : 1);
+      final index = queue.visibleItems.indexWhere(
+        (item) => item.number == number,
+      );
+      if (index >= 0) queue.moveToSettled(index);
+      return openSelectedComments();
+    }
+    if (msg is GithubLinkedItemFailedMsg) {
+      detail.applyNotice(
+        'Could not open linked ${msg.isPullRequest ? 'PR' : 'issue'} '
+        '#${msg.number}: ${msg.message}',
+      );
       return null;
     }
     return null;

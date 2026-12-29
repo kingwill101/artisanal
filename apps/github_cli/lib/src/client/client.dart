@@ -198,6 +198,13 @@ abstract interface class GithubDashboardClient {
   Future<List<GithubRelease>> loadReleases({required String repository}) =>
       throw UnimplementedError();
 
+  /// Loads one issue by number (linked items may not be in any loaded
+  /// page).
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) => throw UnimplementedError();
+
   /// Creates an issue and returns the created item.
   Future<GithubIssueItem> createIssue({
     required String repository,

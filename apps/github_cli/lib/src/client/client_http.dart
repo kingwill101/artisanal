@@ -629,6 +629,15 @@ final class GithubHttpClient
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    final json = ghMap(await _get('/repos/$repository/issues/$number'));
+    return GithubIssueItem.fromJson(_issueToGhStyle(json, repository));
+  }
+
+  @override
   Future<List<GithubRepoEntry>> loadRepoContents({
     required String repository,
     String path = '',

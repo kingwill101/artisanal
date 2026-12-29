@@ -516,6 +516,28 @@ final class GhCliClient
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    final json = ghMap(
+      await _runJson([
+        'issue',
+        'view',
+        '$number',
+        '--repo',
+        repository,
+        '--json',
+        ghIssueFields.join(','),
+      ]),
+    );
+    return GithubIssueItem.fromJson({
+      ...json,
+      'repository': <String, Object?>{'nameWithOwner': repository},
+    });
+  }
+
+  @override
   Future<List<GithubRepoEntry>> loadRepoContents({
     required String repository,
     String path = '',

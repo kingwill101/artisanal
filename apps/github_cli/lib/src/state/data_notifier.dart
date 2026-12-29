@@ -202,6 +202,28 @@ final class GithubDataNotifier extends ChangeNotifier {
     );
   }
 
+  /// Prepends a directly-fetched issue (markdown link jump) so the
+  /// queue can select it; no-op when already loaded.
+  void applyLinkedIssue(GithubIssueItem item) {
+    final dashboard = _dashboard;
+    if (dashboard == null) return;
+    if (dashboard.issues.any((issue) => issue.number == item.number)) return;
+    _dashboard = dashboard.copyWith(issues: [item, ...dashboard.issues]);
+    notifyListeners();
+  }
+
+  /// Prepends a directly-fetched PR (markdown link jump); no-op when
+  /// already loaded.
+  void applyLinkedPullRequest(GithubPullRequestItem item) {
+    final dashboard = _dashboard;
+    if (dashboard == null) return;
+    if (dashboard.pullRequests.any((pr) => pr.number == item.number)) return;
+    _dashboard = dashboard.copyWith(
+      pullRequests: [item, ...dashboard.pullRequests],
+    );
+    notifyListeners();
+  }
+
   /// Invoked after the target changes (for persistence).
   void Function(String? repository, String? owner)? onTargetChanged;
 

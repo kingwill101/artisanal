@@ -922,6 +922,39 @@ void main() {
     );
   });
 
+  test('link to an unloaded issue fetches and opens it', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body:
+              'Related: https://github.com/kingwill101/artisanal/issues/424242',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('424242'));
+
+    tester.tap(tester.find.textLocation('424242'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #424242'),
+    );
+    expect(client.loadIssueCalls, [('kingwill101/artisanal', 424242)]);
+  });
+
   test('B browses repository files and opens README', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());
@@ -3315,6 +3348,14 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<GithubPullRequestItem> loadPullRequest({
     required String repository,
     required int number,
@@ -3648,6 +3689,7 @@ final class _FakeGithubClient
   var pullRequestLoads = 0;
   final loadDashboardRepositories = <({String? repository, String? owner})>[];
   final loadPullRequestNumbers = <int>[];
+  final loadIssueCalls = <(String repository, int number)>[];
   var commentLoads = 0;
   final addedComments = <_RecordedComment>[];
   final addedReviewComments = <_RecordedReviewComment>[];
@@ -3698,6 +3740,26 @@ final class _FakeGithubClient
       items: dashboard.pullRequests.take(first).toList(growable: false),
       totalCount: dashboard.pullRequests.length,
       hasNextPage: false,
+    );
+  }
+
+  @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    loadIssueCalls.add((repository, number));
+    return GithubIssueItem(
+      number: number,
+      title: 'Linked issue #$number',
+      body: 'Linked issue body.',
+      url: 'https://github.com/$repository/issues/$number',
+      author: 'octo',
+      labels: const [],
+      assignees: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      repository: repository,
     );
   }
 
@@ -4264,6 +4326,14 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<GithubPullRequestItem> loadPullRequest({
     required String repository,
     required int number,
@@ -4612,6 +4682,14 @@ final class _FlakyGithubClient implements GithubDashboardClient {
       totalCount: dashboard.pullRequests.length,
       hasNextPage: false,
     );
+  }
+
+  @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
   }
 
   @override
