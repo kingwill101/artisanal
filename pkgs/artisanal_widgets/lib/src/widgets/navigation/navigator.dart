@@ -11,12 +11,13 @@ import 'package:artisanal/style.dart' hide Padding, Align;
 
 import '../components/overlay.dart';
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
-import '../core/key.dart' show Key, UniqueKey;
+import '../core/key.dart' show Key, UniqueKey, ValueKey;
 import '../core/widget.dart';
 import '../focus/focus.dart' show FocusScope;
 import '../layout/_layout_core.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'navigator_observer.dart';
+import 'page.dart' show Page;
 import 'pop_behavior.dart';
 import 'route.dart';
 import 'route_settings.dart';
@@ -57,6 +58,13 @@ import 'animation_style.dart' show AnimationStyle;
 ///   builder: (context) => DetailScreen(),
 /// ));
 /// ```
+/// Called when a page is removed from a declarative [Navigator]
+/// (its route leaves the stack without `pop()` being the driver,
+/// e.g. the page list shrank on rebuild, or its route was popped /
+/// replaced / removed imperatively). Mirrors Flutter's
+/// `DidRemovePageCallback`.
+typedef DidRemovePageCallback = void Function(Page<dynamic> page);
+
 class Navigator extends StatefulWidget {
   /// Creates a navigator.
   ///
@@ -69,10 +77,22 @@ class Navigator extends StatefulWidget {
     this.onGenerateRoute,
     this.onUnknownRoute,
     this.onGenerateInitialRoutes,
+    this.pages,
+    this.onPopPage,
+    this.onDidRemovePage,
     this.popBehavior = const PopBehavior(),
     this.observers = const [],
     super.key,
-  });
+  }) : assert(
+         pages == null ||
+             (home == null &&
+                 routes == null &&
+                 onGenerateRoute == null &&
+                 onUnknownRoute == null &&
+                 onGenerateInitialRoutes == null),
+         'Navigator.pages cannot be combined with home, routes, '
+         'onGenerateRoute, onUnknownRoute, or onGenerateInitialRoutes.',
+       );
 
   /// The widget for the default route of the navigator.
   ///
@@ -107,6 +127,30 @@ class Navigator extends StatefulWidget {
   /// When provided, it takes precedence over the default incremental
   /// segment stack built from [initialRoute].
   final OnGenerateInitialRoutes? onGenerateInitialRoutes;
+
+  /// The declarative page stack (Navigator 2.0 style), bottom-first.
+  ///
+  /// When provided, the route stack is derived from this list: each
+  /// [Page] gets a route via `Page.createRoute` (cached by page key),
+  /// and rebuilds reconcile the stack — new pages are pushed,
+  /// vanished pages removed (with [onDidRemovePage] notified), and
+  /// retained pages keep their routes and State. Cannot be combined
+  /// with [home]/[routes]/[onGenerateRoute]/[onUnknownRoute]/
+  /// [onGenerateInitialRoutes].
+  final List<Page<dynamic>>? pages;
+
+  /// Consulted before a declarative page's route is popped by
+  /// [NavigatorState.pop] (including Escape via pop behavior).
+  ///
+  /// Return `true` to allow the pop (the delegate is expected to
+  /// drop the page from [pages] on the next rebuild), `false` to
+  /// veto it (the route stays). When null, pops are allowed.
+  /// Mirrors Flutter's `onPopPage`.
+  final bool Function(Route<dynamic> route, dynamic result)? onPopPage;
+
+  /// Called when a declarative page leaves the stack (see
+  /// [DidRemovePageCallback]). Mirrors Flutter's `onDidRemovePage`.
+  final DidRemovePageCallback? onDidRemovePage;
 
   /// Configuration for keyboard-triggered pop behavior.
   final PopBehavior popBehavior;
@@ -153,6 +197,12 @@ class NavigatorState extends State<Navigator> {
   final Map<Route<dynamic>, Completer<dynamic>> _routeCompleters = {};
   final Map<OverlayEntry, Key> _entryKeys = {};
 
+  // Declarative (pages) bookkeeping: route -> current page instance,
+  // effective page key -> route, and the effective keys in stack order.
+  final Map<Route<dynamic>, Page<dynamic>> _routePages = {};
+  final Map<Key, Route<dynamic>> _pageRoutes = {};
+  final List<Key> _pageKeys = [];
+
   @override
   void initState() {
     super.initState();
@@ -171,6 +221,9 @@ class NavigatorState extends State<Navigator> {
     }
     _routes.clear();
     _entryKeys.clear();
+    _routePages.clear();
+    _pageRoutes.clear();
+    _pageKeys.clear();
     // Complete any pending futures with null.
     for (final completer in _routeCompleters.values) {
       if (!completer.isCompleted) {
@@ -185,8 +238,136 @@ class NavigatorState extends State<Navigator> {
     super.dispose();
   }
 
+  @override
+  Cmd? didUpdateWidget(Navigator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    assert(
+      oldWidget.pages == null || widget.pages != null,
+      'Navigator.pages cannot switch from non-null to null '
+      '(declarative-to-imperative); keep pages non-null or rebuild '
+      'the Navigator with a new key.',
+    );
+    if (widget.pages != null) _reconcilePages(widget.pages!);
+    return null;
+  }
+
+  Key _effectivePageKey(Page<dynamic> page, int index) =>
+      page.key ?? ValueKey<String>('${page.runtimeType}:${page.name}:$index');
+
+  void _installInitialPages() {
+    final pages = widget.pages!;
+    for (var i = 0; i < pages.length; i++) {
+      final route = pages[i].createRoute(context);
+      route.completer ??= Completer<dynamic>();
+      _routeCompleters[route] = route.completer!;
+      _installRoute(route);
+      final key = _effectivePageKey(pages[i], i);
+      _pageRoutes[key] = route;
+      _routePages[route] = pages[i];
+      _pageKeys.add(key);
+    }
+  }
+
+  /// Reconciles the route stack with a new declarative page list:
+  /// creates routes for new pages, removes routes for vanished
+  /// pages, and reorders retained page routes to match the list.
+  /// Imperative (non-page) routes keep their slots.
+  void _reconcilePages(List<Page<dynamic>> newPages) {
+    final newKeys = [
+      for (var i = 0; i < newPages.length; i++)
+        _effectivePageKey(newPages[i], i),
+    ];
+    assert(() {
+      final seen = <Key>{};
+      for (final key in newKeys) {
+        assert(seen.add(key), 'Duplicate page key in Navigator.pages: $key');
+      }
+      return true;
+    }());
+
+    final desired = <Route<dynamic>>[];
+    final added = <Route<dynamic>>[];
+    for (var i = 0; i < newPages.length; i++) {
+      final key = newKeys[i];
+      var route = _pageRoutes[key];
+      if (route == null) {
+        route = newPages[i].createRoute(context);
+        route.completer ??= Completer<dynamic>();
+        _routeCompleters[route] = route.completer!;
+        _installRoute(route);
+        _pageRoutes[key] = route;
+        added.add(route);
+      }
+      _routePages[route] = newPages[i];
+      desired.add(route);
+    }
+
+    final newKeySet = newKeys.toSet();
+    for (final key in _pageKeys.where((k) => !newKeySet.contains(k)).toList()) {
+      final route = _pageRoutes[key];
+      if (route == null) continue;
+      _removeRouteObject(route, markDirty: false);
+      _notifyPageRemoved(route);
+    }
+    _pageKeys
+      ..clear()
+      ..addAll(newKeys);
+
+    _reorderDeclarativeRoutes(desired);
+
+    for (final route in added) {
+      final index = _routes.indexOf(route);
+      final previousRoute = index > 0 ? _routes[index - 1] : null;
+      for (final observer in widget.observers) {
+        observer.didPush(route, previousRoute);
+      }
+    }
+  }
+
+  /// Places [desired] page routes into the slots previously occupied
+  /// by page routes (in order), keeping imperative routes in place;
+  /// leftover desired routes (new pages beyond the old count) go on
+  /// top.
+  void _reorderDeclarativeRoutes(List<Route<dynamic>> desired) {
+    var next = 0;
+    final result = <Route<dynamic>>[];
+    for (final route in _routes) {
+      if (_routePages.containsKey(route)) {
+        if (next < desired.length) result.add(desired[next++]);
+      } else {
+        result.add(route);
+      }
+    }
+    while (next < desired.length) {
+      result.add(desired[next++]);
+    }
+    _routes
+      ..clear()
+      ..addAll(result);
+  }
+
+  /// Stops tracking [route] as a page route and notifies
+  /// `onDidRemovePage`. No-op for imperative routes.
+  void _notifyPageRemoved(Route<dynamic> route) {
+    final page = _routePages.remove(route);
+    if (page == null) return;
+    Key? foundKey;
+    _pageRoutes.removeWhere((key, value) {
+      if (identical(value, route)) {
+        foundKey = key;
+        return true;
+      }
+      return false;
+    });
+    if (foundKey != null) _pageKeys.remove(foundKey);
+    widget.onDidRemovePage?.call(page);
+  }
+
   void _initializeRoutes() {
-    if (widget.onGenerateInitialRoutes != null && widget.initialRoute != null) {
+    if (widget.pages != null) {
+      _installInitialPages();
+    } else if (widget.onGenerateInitialRoutes != null &&
+        widget.initialRoute != null) {
       for (final route in widget.onGenerateInitialRoutes!(
         widget.initialRoute!,
       )) {
@@ -388,6 +569,13 @@ class NavigatorState extends State<Navigator> {
     if (_routes.isEmpty) return;
 
     final route = _routes.last;
+
+    // Declarative pages: consult onPopPage before popping; a false
+    // return vetoes the pop (the delegate keeps the page).
+    final onPopPage = widget.onPopPage;
+    if (onPopPage != null && _routePages.containsKey(route)) {
+      if (!onPopPage(route, result)) return;
+    }
     final previousRoute = _routes.length > 1
         ? _routes[_routes.length - 2]
         : null;
@@ -411,6 +599,7 @@ class NavigatorState extends State<Navigator> {
     for (final observer in widget.observers) {
       observer.didPop(route, previousRoute);
     }
+    _notifyPageRemoved(route);
   }
 
   /// Whether the navigator can pop the current route.
@@ -434,7 +623,10 @@ class NavigatorState extends State<Navigator> {
   /// The route for which [predicate] returns `true` is NOT popped.
   void popUntil(bool Function(Route<dynamic>) predicate) {
     while (_routes.isNotEmpty && !predicate(_routes.last)) {
+      final lengthBefore = _routes.length;
       pop();
+      // A vetoed pop (onPopPage false) must not spin forever.
+      if (_routes.length == lengthBefore) break;
     }
   }
 
@@ -508,7 +700,20 @@ class NavigatorState extends State<Navigator> {
 
   Route<dynamic>? _removeRouteAt(int index) {
     if (index < 0 || index >= _routes.length) return null;
-    final route = _routes.removeAt(index);
+    final route = _removeRouteObject(_routes[index]);
+    if (route != null) _notifyPageRemoved(route);
+    return route;
+  }
+
+  /// Removes [route] from wherever it sits on the stack, completing
+  /// its future with null and notifying observers (`didRemove`).
+  Route<dynamic>? _removeRouteObject(
+    Route<dynamic> route, {
+    bool markDirty = true,
+  }) {
+    final index = _routes.indexOf(route);
+    if (index < 0) return null;
+    _routes.removeAt(index);
     final previousRoute = index > 0 ? _routes[index - 1] : null;
     for (final entry in route.overlayEntries) {
       _entryKeys.remove(entry);
@@ -518,7 +723,7 @@ class NavigatorState extends State<Navigator> {
     if (completer != null && !completer.isCompleted) {
       completer.complete(null);
     }
-    setState(() {});
+    if (markDirty) setState(() {});
     for (final observer in widget.observers) {
       observer.didRemove(route, previousRoute);
     }
@@ -595,6 +800,7 @@ class NavigatorState extends State<Navigator> {
         observer.didRemove(route, previousRoute);
       }
     }
+    _notifyPageRemoved(route);
     return route;
   }
 

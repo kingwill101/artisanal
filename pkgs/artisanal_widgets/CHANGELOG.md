@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Navigator 2.0 (declarative routing) parity: `Navigator.pages` with
+  `Page` objects (`createRoute` cached by page key; rebuilds
+  reconcile push/remove/reorder while retaining routes and State),
+  `onPopPage` pop veto, and `onDidRemovePage`; new `Router<T>`
+  widget wiring `RouterDelegate<T>` + `RouteInformationParser<T>` +
+  `RouteInformationProvider` (with `MemoryRouteInformationProvider`
+  and `RouteInformation`); and `BackButtonDispatcher` /
+  `RootBackButtonDispatcher` / `ChildBackButtonDispatcher` priority
+  stack — when a dispatcher is provided to `Router`, Escape routes
+  through it to `delegate.popRoute()` instead of the navigator's
+  pop behavior. Concrete page type: `TerminalPage` (the
+  `MaterialPage` analog, with optional entrance animation).
+  Restoration (`Page.restorationId`) is carried but not yet honored.
+
 - Navigator Flutter-parity additions: pattern routes capture path
   parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
   read via the new `Route.of(context)` accessor backed by a route

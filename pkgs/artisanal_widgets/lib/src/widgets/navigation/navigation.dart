@@ -1,7 +1,11 @@
 export 'animation_style.dart';
+export 'back_button_dispatcher.dart';
 export 'dialog_route.dart';
 export 'navigator.dart';
 export 'navigator_observer.dart';
+export 'page.dart';
 export 'pop_behavior.dart';
 export 'route.dart';
+export 'route_information.dart';
 export 'route_settings.dart';
+export 'router.dart';

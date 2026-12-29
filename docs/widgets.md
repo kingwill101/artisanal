@@ -2440,6 +2440,37 @@ Navigator(
 Navigator.of(context).push(PageRoute(builder: (_) => DetailsScreen()));
 ```
 
+### Declarative routing (Navigator 2.0 style)
+
+For URL/location-driven navigation, the same `Navigator` accepts a
+declarative page list, and `Router` wires it to route information:
+
+- `Page` objects (`TerminalPage` is the ready-made one) with
+  `createRoute`, identity by `key`, plus `name`/`arguments`
+- `Navigator(pages: [...])` — rebuilds reconcile the stack (push,
+  remove, reorder) while retaining routes and State for same-key
+  pages; `onPopPage` can veto an imperative pop and
+  `onDidRemovePage` notifies when a page leaves the stack
+- `Router<T>` with a `RouterDelegate<T>` (owning the configuration
+  and building the `Navigator`), a `RouteInformationParser<T>`
+  (location `Uri` <-> configuration), and a
+  `RouteInformationProvider` ancestor
+  (`MemoryRouteInformationProvider` for in-memory locations)
+- `BackButtonDispatcher` — when passed to `Router`, Escape is
+  offered through the dispatcher priority stack to
+  `delegate.popRoute()` instead of the navigator's pop behavior
+
+```dart
+MemoryRouteInformationProvider(
+  initialRouteInformation: RouteInformation(uri: Uri.parse('/')),
+  child: Router<AppConfig>(
+    routerDelegate: delegate,
+    routeInformationParser: parser,
+    backButtonDispatcher: RootBackButtonDispatcher(),
+  ),
+)
+```
+
 ---
 
 ## Selection Widgets
