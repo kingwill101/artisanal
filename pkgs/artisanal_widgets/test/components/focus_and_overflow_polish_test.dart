@@ -975,6 +975,46 @@ void main() {
       expect(tester.view, contains('Ln 30, Col 1'));
     });
 
+    test('CommandPalette ellipsizes long labels at narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 32, screenHeight: 14);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        CommandPalette(
+          open: true,
+          child: Text('behind'),
+          items: const [
+            CommandPaletteItem(label: 'Open File', shortcut: 'ctrl+o'),
+            CommandPaletteItem(label: 'Save Everything', shortcut: 'ctrl+s'),
+            CommandPaletteItem(label: 'Find Next Match', shortcut: 'ctrl+f'),
+          ],
+        ),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('Open File'));
+      expect(plainView, contains('Save Ever...'));
+      expect(plainView, contains('ctrl+s'));
+      expect(plainView, isNot(contains('Save Everyth')));
+    });
+
+    test('DialogPrompt submits typed input at narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 28, screenHeight: 12);
+      addTearDown(tester.dispose);
+      String? submitted;
+      await tester.pumpWidget(
+        DialogPrompt(
+          title: 'Rename file',
+          placeholder: 'new name',
+          onSubmit: (value) {
+            submitted = value;
+          },
+        ),
+      );
+      tester.typeText('hello');
+      tester.sendSpecialKey(KeyType.enter);
+      expect(submitted, 'hello');
+      expect(plain(tester.view), contains('Rename file'));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

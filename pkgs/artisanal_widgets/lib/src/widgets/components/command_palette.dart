@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:artisanal/style.dart' show Layout;
+
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
@@ -319,9 +321,36 @@ class _CommandPaletteState extends State<CommandPalette> {
           ? selectedShortcutStyle
           : shortcutStyle;
 
+      // Budget the label against the palette width minus row padding
+      // and the fixed-width trailing columns, ellipsizing instead of
+      // clipping mid-word at narrow widths.
+      final shortcutWidth = item.shortcut == null
+          ? 0
+          : Layout.visibleLength(item.shortcut!) + 2;
+      final descriptionWidth =
+          (item.description == null || item.description!.isEmpty)
+          ? 0
+          : Layout.visibleLength(item.description!) + 1;
+      // Row padding (3+3) + list container padding (1+1) + frame border.
+      final labelAvailable =
+          paletteWidth.toInt() -
+          8 -
+          (bdr == null ? 0 : 2) -
+          shortcutWidth -
+          descriptionWidth;
+      final labelMaxWidth = labelAvailable > 3 ? labelAvailable : null;
+
       Widget row = Row(
         children: [
-          Expanded(child: Text(item.label, style: itemStyle, softWrap: false)),
+          Expanded(
+            child: Text(
+              item.label,
+              style: itemStyle,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              maxWidth: labelMaxWidth,
+            ),
+          ),
           if (item.description != null && item.description!.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 1),

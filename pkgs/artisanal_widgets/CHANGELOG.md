@@ -86,6 +86,10 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- Ellipsize `CommandPalette` item labels against the palette width
+  (accounting for row/list padding, frame border, and the trailing
+  description/shortcut columns) instead of clipping them mid-word at
+  narrow widths.
 - Overlay the `TextEditor` find/goto bars on the bottom of the editor
   instead of extending its height, so at full-screen sizes the bar and
   its match status stay on-screen instead of rendering below the fold.
