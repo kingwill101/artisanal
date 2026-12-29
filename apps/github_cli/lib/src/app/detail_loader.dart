@@ -2,10 +2,9 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../client/client.dart';
+import '../models/dashboard_data.dart';
 import '../models/display_item.dart';
 import '../models/item_kind.dart';
-import '../models/review_comment.dart';
-import '../models/pull_request_diff.dart';
 import '../state/notifiers.dart';
 import 'layout_mode.dart';
 import 'messages.dart';
@@ -551,13 +550,38 @@ final class GithubDashboardDetailLoader {
     return tui.Cmd.none();
   }
 
-  tui.Cmd submitSearch(String query) {
+  GithubSearchScopeMode _searchScopeMode = GithubSearchScopeMode.target;
+
+  GithubDashboardScope _scopeForMode(
+    GithubSearchScopeMode mode,
+    GithubDashboardData dashboard,
+  ) {
+    final resolved = dashboard.resolvedScope;
+    return switch (mode) {
+      GithubSearchScopeMode.target => resolved,
+      GithubSearchScopeMode.owner => switch (resolved.kind) {
+        GithubDashboardScopeKind.repository =>
+          GithubDashboardScope.organization(
+            resolved.repository!.split('/').first,
+          ),
+        GithubDashboardScopeKind.user ||
+        GithubDashboardScopeKind.organization => resolved,
+      },
+      GithubSearchScopeMode.global => const GithubDashboardScope.user('@me'),
+    };
+  }
+
+  tui.Cmd submitSearch(
+    String query, {
+    GithubSearchScopeMode mode = GithubSearchScopeMode.target,
+  }) {
     detail.closeSearch();
     final trimmed = query.trim();
     if (trimmed.isEmpty) return tui.Cmd.none();
     final dashboard = data.dashboard;
     if (dashboard == null) return tui.Cmd.none();
-    final scope = dashboard.resolvedScope;
+    _searchScopeMode = mode;
+    final scope = _scopeForMode(mode, dashboard);
     queue.openSearch(trimmed);
     detailScrollController.jumpTo(0);
     return tui.Cmd(() async {
@@ -580,7 +604,7 @@ final class GithubDashboardDetailLoader {
     if (trimmed == null || trimmed.isEmpty) return tui.Cmd.none();
     final dashboard = data.dashboard;
     if (dashboard == null) return tui.Cmd.none();
-    final scope = dashboard.resolvedScope;
+    final scope = _scopeForMode(_searchScopeMode, dashboard);
     if (!queue.searchHasMore || queue.searchPageLoading) return tui.Cmd.none();
     queue.startSearchNextPage();
     return tui.Cmd(() async {

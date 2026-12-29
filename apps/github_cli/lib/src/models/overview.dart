@@ -5,6 +5,17 @@ enum GithubDashboardScopeKind { repository, user, organization }
 
 enum GithubOverviewFilter { assigned, mentioned, authored, reviewRequested }
 
+/// Search scope choices in the search prompt, cycled with ctrl+o.
+enum GithubSearchScopeMode { target, owner, global }
+
+extension GithubSearchScopeModeLabels on GithubSearchScopeMode {
+  String get label => switch (this) {
+    GithubSearchScopeMode.target => 'target',
+    GithubSearchScopeMode.owner => 'owner',
+    GithubSearchScopeMode.global => 'all GitHub',
+  };
+}
+
 extension GithubOverviewFilterLabels on GithubOverviewFilter {
   String get label => switch (this) {
     GithubOverviewFilter.assigned => 'assigned',

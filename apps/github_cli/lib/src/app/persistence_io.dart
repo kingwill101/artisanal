@@ -23,6 +23,10 @@ abstract final class GithubCliPersistence {
         themeIndex: (decoded['themeIndex'] as num?)?.toInt(),
         repository: decoded['repository'] as String?,
         owner: decoded['owner'] as String?,
+        savedSearches: [
+          for (final entry in (decoded['savedSearches'] as List?) ?? const [])
+            if (entry is String && entry.isNotEmpty) entry,
+        ],
       );
     } catch (_) {
       return null;
@@ -40,6 +44,8 @@ abstract final class GithubCliPersistence {
           if (state.themeIndex != null) 'themeIndex': state.themeIndex,
           if (state.repository != null) 'repository': state.repository,
           if (state.owner != null) 'owner': state.owner,
+          if (state.savedSearches.isNotEmpty)
+            'savedSearches': state.savedSearches,
         }),
       );
     } catch (_) {

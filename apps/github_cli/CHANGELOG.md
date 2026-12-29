@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Search scopes and saved searches: the search prompt cycles scope with
+  `ctrl+o` (target → owner → all GitHub, honored by paging too) and lists
+  recent queries (auto-recorded on submit, persisted, ↑↓ to pick with an
+  empty query).
 - Repository browser and code search: `B` opens a directory browser
   (default branch, contents API) with a plain-text file viewer; `S`
   searches code via REST `search/code` and opens hits in the browser.

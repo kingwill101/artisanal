@@ -695,6 +695,39 @@ void main() {
     );
   });
 
+  test('search ctrl+o cycles scope and records the query', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('/');
+    await _pumpUntil(tester, () => tester.view.contains('Search PRs & Issues'));
+    tester.typeText('ellipsize');
+    tester.sendMsg(
+      const tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: [0x6f], ctrl: true)),
+    );
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.searchScopes.isNotEmpty);
+    expect(
+      client.searchScopes.single.kind,
+      GithubDashboardScopeKind.organization,
+    );
+    expect(client.searchScopes.single.owner, 'kingwill101');
+
+    // Reopening search shows the query in recent searches. (Escape
+    // clears the active search first; '/' toggles it off when active.)
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    tester.sendKey('/');
+    await _pumpUntil(tester, () => tester.view.contains('Recent searches'));
+    expect(tester.view, contains('ellipsize'));
+  });
+
   test('B browses repository files and opens README', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());
@@ -3784,6 +3817,8 @@ final class _FakeGithubClient
     ];
   }
 
+  final searchScopes = <GithubDashboardScope>[];
+
   @override
   Future<({GithubOverviewBucket bucket, bool hasMore})> searchIssuesAndPrs({
     required GithubDashboardScope scope,
@@ -3791,6 +3826,7 @@ final class _FakeGithubClient
     required int limit,
     required int page,
   }) async {
+    searchScopes.add(scope);
     return (
       bucket: GithubOverviewBucket(issues: const [], pullRequests: const []),
       hasMore: false,

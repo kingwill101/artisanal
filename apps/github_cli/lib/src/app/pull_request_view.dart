@@ -90,15 +90,26 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     _detail = GithubDetailNotifier();
     _uiState = GithubDashboardUiState()
       ..layoutMode = GithubDashboardLayoutMode.focused;
-    final savedTheme = GithubCliPersistence.load()?.themeIndex;
+    final saved = GithubCliPersistence.load();
+    final savedTheme = saved?.themeIndex;
     if (savedTheme != null) {
       _uiState.themeIndex = savedTheme % githubDashboardThemes.length;
     }
+    _uiState.savedSearches.addAll(saved?.savedSearches ?? const <String>[]);
     _uiState.onThemeIndexChanged = (index) => GithubCliPersistence.save(
       GithubCliSavedState(
         themeIndex: index,
         repository: _data.repository,
         owner: _data.owner,
+        savedSearches: _uiState.savedSearches,
+      ),
+    );
+    _uiState.onSavedSearchesChanged = () => GithubCliPersistence.save(
+      GithubCliSavedState(
+        themeIndex: _uiState.themeIndex,
+        repository: _data.repository,
+        owner: _data.owner,
+        savedSearches: _uiState.savedSearches,
       ),
     );
     _detailLoader = GithubDashboardDetailLoader(
@@ -193,6 +204,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         actions: _actions,
         includeRepositoryDialogs: false,
         helpRows: githubPullRequestShortcutHelpRows,
+        savedSearches: _uiState.savedSearches,
+        onSearchSubmitted: _uiState.recordSavedSearch,
         onSelectRepository: (_) => tui.Cmd.none(),
         onDialogsChanged: _syncDialogs,
       ),

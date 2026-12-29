@@ -9,6 +9,24 @@ final class GithubDashboardUiState {
 
   /// Invoked after [themeIndex] changes (for persistence).
   void Function(int themeIndex)? onThemeIndexChanged;
+
+  /// Recent search queries, most recent first (max 10).
+  final List<String> savedSearches = <String>[];
+
+  /// Invoked after [savedSearches] changes (for persistence).
+  void Function()? onSavedSearchesChanged;
+
+  void recordSavedSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    savedSearches.remove(trimmed);
+    savedSearches.insert(0, trimmed);
+    if (savedSearches.length > 10) {
+      savedSearches.removeRange(10, savedSearches.length);
+    }
+    onSavedSearchesChanged?.call();
+  }
+
   w.DiffViewMode diffViewMode = w.DiffViewMode.unified;
   bool commandPaletteOpen = false;
 

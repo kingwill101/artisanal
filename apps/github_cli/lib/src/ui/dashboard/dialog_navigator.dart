@@ -112,6 +112,8 @@ List<GithubDialogRoute> githubDashboardDialogs({
   required GithubDashboardActionCoordinator actions,
   required bool includeRepositoryDialogs,
   required List<(String key, String description)> helpRows,
+  required List<String> savedSearches,
+  required void Function(String query) onSearchSubmitted,
   required tui.Cmd? Function(String repository) onSelectRepository,
   required void Function() onDialogsChanged,
 }) {
@@ -241,7 +243,14 @@ List<GithubDialogRoute> githubDashboardDialogs({
       id: 'search',
       builder: (context) => listen((context) {
         return GithubSearchPrompt(
-          onSubmit: wrapSubmit(detailLoader.submitSearch),
+          scopeLabel: data.dashboard?.resolvedScope.label ?? '',
+          savedSearches: savedSearches,
+          onSubmit: (query, mode) {
+            onSearchSubmitted(query);
+            final cmd = detailLoader.submitSearch(query, mode: mode);
+            onDialogsChanged();
+            return cmd;
+          },
           onCancel: wrapClose(detailLoader.closeSearch),
         );
       }),

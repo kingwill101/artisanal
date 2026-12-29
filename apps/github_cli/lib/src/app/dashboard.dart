@@ -84,6 +84,16 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         themeIndex: index,
         repository: _data.repository,
         owner: _data.owner,
+        savedSearches: _uiState.savedSearches,
+      ),
+    );
+    _uiState.savedSearches.addAll(saved?.savedSearches ?? const <String>[]);
+    _uiState.onSavedSearchesChanged = () => GithubCliPersistence.save(
+      GithubCliSavedState(
+        themeIndex: _uiState.themeIndex,
+        repository: _data.repository,
+        owner: _data.owner,
+        savedSearches: _uiState.savedSearches,
       ),
     );
     _data = GithubDataNotifier()
@@ -102,6 +112,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           themeIndex: _uiState.themeIndex,
           repository: repository,
           owner: owner,
+          savedSearches: _uiState.savedSearches,
         ),
       );
     };
@@ -237,6 +248,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         actions: _actions,
         includeRepositoryDialogs: true,
         helpRows: githubDashboardShortcutHelpRows,
+        savedSearches: _uiState.savedSearches,
+        onSearchSubmitted: _uiState.recordSavedSearch,
         onSelectRepository: _openRepositoryFromOverview,
         onDialogsChanged: _syncDialogs,
       ),
