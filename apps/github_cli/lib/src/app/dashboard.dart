@@ -560,24 +560,43 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     final prevTabIndex = _queue.tabIndex;
     final prevNumber = _queue.selectedItem?.number;
     final tabCmd = _navigation.switchTab(pending.tabIndex);
-    if (pending.pushItemRoute && pending.number != null) {
+    final number = pending.number;
+    final index = number == null
+        ? -1
+        : _queue.visibleItems.indexWhere((item) => item.number == number);
+    if (number != null && index < 0 && pending.openComments) {
+      // Linked item is not in the freshly loaded page (typical for a
+      // cross-repo jump to an older issue/PR): fetch it by number; the
+      // loader prepends, selects, opens, and pushes its route when the
+      // loaded message arrives. Never open comments for the wrong item.
+      final repository =
+          _data.dashboard?.repository.nameWithOwner ??
+          pending.repository ??
+          widget.repository;
+      if (repository != null) {
+        return tui.ParallelCmd([
+          tabCmd,
+          _fetchLinkedItemCmd(
+            repository: repository,
+            number: number,
+            isPullRequest: pending.tabIndex == 2,
+          ),
+        ]);
+      }
+      return tabCmd;
+    }
+    if (pending.pushItemRoute && number != null) {
       _pushItemRoute(
         args: _GithubItemRouteArgs(
           tabIndex: pending.tabIndex,
-          number: pending.number!,
+          number: number,
           openComments: pending.openComments,
         ),
         prevTabIndex: prevTabIndex,
         prevNumber: prevNumber,
       );
     }
-    final number = pending.number;
-    if (number != null) {
-      final index = _queue.visibleItems.indexWhere(
-        (item) => item.number == number,
-      );
-      if (index >= 0) _queue.moveToSettled(index);
-    }
+    if (index >= 0) _queue.moveToSettled(index);
     if (!pending.openComments) return tabCmd;
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
@@ -640,33 +659,11 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (index < 0) {
       // Not in any loaded page: fetch it directly by number and open
       // it when the loaded message arrives (loader prepends+selects).
-      final linkedRepository = repository;
-      final linkedNumber = number;
-      final linkedIsPull = isPullRequest;
-      return tui.Cmd(() async {
-        try {
-          if (linkedIsPull) {
-            return GithubLinkedItemLoadedMsg(
-              pullRequest: await widget.client.loadPullRequest(
-                repository: linkedRepository,
-                number: linkedNumber,
-              ),
-            );
-          }
-          return GithubLinkedItemLoadedMsg(
-            issue: await widget.client.loadIssue(
-              repository: linkedRepository,
-              number: linkedNumber,
-            ),
-          );
-        } catch (error) {
-          return GithubLinkedItemFailedMsg(
-            error.toString(),
-            linkedNumber,
-            linkedIsPull,
-          );
-        }
-      });
+      return _fetchLinkedItemCmd(
+        repository: repository,
+        number: number,
+        isPullRequest: isPullRequest,
+      );
     }
     final prevTabIndex = _queue.tabIndex;
     final prevNumber = _queue.selectedItem?.number;
@@ -682,6 +679,39 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     );
     _queue.moveToSettled(index);
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
+  }
+
+  /// Fetches a linked issue/PR by number; the detail loader handles
+  /// the loaded message (prepend + select + open + push item route).
+  tui.Cmd _fetchLinkedItemCmd({
+    required String repository,
+    required int number,
+    required bool isPullRequest,
+  }) {
+    return tui.Cmd(() async {
+      try {
+        if (isPullRequest) {
+          return GithubLinkedItemLoadedMsg(
+            pullRequest: await widget.client.loadPullRequest(
+              repository: repository,
+              number: number,
+            ),
+          );
+        }
+        return GithubLinkedItemLoadedMsg(
+          issue: await widget.client.loadIssue(
+            repository: repository,
+            number: number,
+          ),
+        );
+      } catch (error) {
+        return GithubLinkedItemFailedMsg(
+          error.toString(),
+          number,
+          isPullRequest,
+        );
+      }
+    });
   }
 
   void _syncDialogs() {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Cross-repo markdown links now open the target issue/PR even when it
+  is not in the target repository's loaded first page (e.g. an older
+  issue in another repo): after the repo switch, the pending
+  selection fetches the item by number instead of opening comments
+  for whatever was selected. Issue links clicked in the PR view now
+  also pass their repository/number to the dashboard instead of
+  opening the PR's own repo.
 - Commit detail gains a full-screen diff viewer: Enter on a file in
   the commit dialog pushes a page route reusing the PR diff-review
   session/viewport (`[`/`]` files, `s` layout, `j`/`k` anchors),

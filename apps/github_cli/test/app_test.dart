@@ -921,6 +921,44 @@ void main() {
     );
   });
 
+  test('cross-repo issue link opens the issue even when not loaded', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'See [the native issue](https://github.com/dart-lang/native/issues/1534) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+
+    tester.tap(tester.find.textLocation('the native issue'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #1534'),
+    );
+    expect(
+      client.loadDashboardRepositories.any(
+        (load) => load.repository == 'dart-lang/native',
+      ),
+      isTrue,
+    );
+    expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
+  });
+
   test('linked PR in PR view can be undone with Escape (Back)', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
     addTearDown(() => tester.dispose());
@@ -957,6 +995,40 @@ void main() {
           client.loadPullRequestNumbers.length >= 3 &&
           client.loadPullRequestNumbers.last == 9,
     );
+  });
+
+  test('issue link in PR view opens that issue in the dashboard', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Tracks [the native issue](https://github.com/dart-lang/native/issues/1534).',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: client,
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+    tester.tap(tester.find.textLocation('the native issue'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #1534'),
+    );
+    expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
   });
 
   test('link to an unloaded issue fetches and opens it', () async {
@@ -3782,7 +3854,12 @@ final class _FakeGithubClient
     dashboardLoads++;
     loadDashboardRepositories.add((repository: repository, owner: owner));
     await loadGate;
-    return dashboard;
+    // Mirror the real client: switching repositories returns that
+    // repository's dashboard, not the originally supplied one.
+    return repository != null &&
+            repository != dashboard.repository.nameWithOwner
+        ? _sampleDashboard(repository)
+        : dashboard;
   }
 
   @override

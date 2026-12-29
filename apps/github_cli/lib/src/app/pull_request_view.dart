@@ -567,7 +567,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         :final number,
         :final isPullRequest,
       ) =>
-        isPullRequest ? _openLinkedPr(repository, number) : _openDashboard(),
+        isPullRequest
+            ? _openLinkedPr(repository, number)
+            : _openDashboard(repository: repository, number: number),
       GithubCommitLinkDestination(:final repository, :final sha) =>
         _actions.openCommitSha(repository: repository, sha: sha),
       GithubFileLinkDestination() => _actions.openRepoFileDestination(dest),
@@ -612,11 +614,12 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     );
   }
 
-  tui.Cmd _openDashboard() {
+  tui.Cmd _openDashboard({String? repository, int? number}) {
     _dialogs.pushPage(
       GithubCliDashboard(
         client: widget.client,
-        repository: _target.repository,
+        repository: repository ?? _target.repository,
+        initialRoute: number == null ? null : '/issues/$number/comments',
         onQuitRequested: () {
           _dialogs.popTop();
           return tui.Cmd.none();
