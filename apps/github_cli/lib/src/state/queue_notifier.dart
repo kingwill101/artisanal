@@ -26,6 +26,8 @@ final class GithubQueueNotifier extends ChangeNotifier {
   int _cachedTabIndex = -1;
   GithubOverviewFilter? _cachedOverviewFilter;
 
+  List<GithubDisplayItem> _notificationItems = const <GithubDisplayItem>[];
+
   String? _searchQuery;
   GithubOverviewBucket? _searchResults;
   bool _searchLoading = false;
@@ -51,7 +53,42 @@ final class GithubQueueNotifier extends ChangeNotifier {
   bool get searchHasMore => _searchHasMore;
   bool get searchPageLoading => _searchPageLoading;
 
+  void applyNotifications(List<GithubDisplayItem> items) {
+    _notificationItems = items;
+    if (_selectedIndex >= items.length) {
+      _selectedIndex = items.isEmpty ? 0 : items.length - 1;
+    }
+    _invalidateCache();
+    notifyListeners();
+  }
+
+  void removeNotificationItem(String threadId) {
+    _notificationItems = [
+      for (final item in _notificationItems)
+        if (item.notificationId != threadId) item,
+    ];
+    if (_selectedIndex >= _notificationItems.length) {
+      _selectedIndex = _notificationItems.isEmpty
+          ? 0
+          : _notificationItems.length - 1;
+    }
+    _invalidateCache();
+    notifyListeners();
+  }
+
+  void updateNotificationItem(GithubDisplayItem updated) {
+    _notificationItems = [
+      for (final item in _notificationItems)
+        item.notificationId == updated.notificationId ? updated : item,
+    ];
+    _invalidateCache();
+    notifyListeners();
+  }
+
   List<GithubDisplayItem> get visibleItems {
+    if (_tabIndex == 4 && _searchQuery == null) {
+      return _notificationItems;
+    }
     if (_searchQuery != null) {
       final results = _searchResults;
       if (results == null) return const <GithubDisplayItem>[];

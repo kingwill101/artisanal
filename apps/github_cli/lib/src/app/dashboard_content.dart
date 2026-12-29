@@ -146,6 +146,7 @@ final class _TopBarRegion extends w.StatelessWidget {
           issueCount: issueCount,
           pullRequestCount: pullRequestCount,
           workflowRunCount: workflowRunCount,
+          notificationCount: data.unreadNotificationCount,
           pageStatus: data.pageStatusForTab(
             queue.tabIndex,
             overviewFilter: queue.overviewFilter,

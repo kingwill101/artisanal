@@ -12,6 +12,11 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Notifications inbox: new fifth tab (`5`, palette "Inbox tab") listing the
+  authenticated user's unread notifications with unread dots and count in
+  the top bar; issue/PR subjects open through the existing detail loaders
+  (auto-marked read), `x` marks a thread done. Unsupported subject types
+  count toward unread but are not listed.
 - Review-thread resolution: load GraphQL `reviewThreads` states (best
   effort) alongside review comments, badge threads resolved/unresolved in
   the Review tab, and toggle with `X` at the diff anchor line (both

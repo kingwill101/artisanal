@@ -101,6 +101,32 @@ final class GithubReviewCommentsFailedMsg extends tui.Msg {
   final String message;
 }
 
+final class GithubNotificationsLoadedMsg extends tui.Msg {
+  const GithubNotificationsLoadedMsg(this.notifications);
+
+  final List<GithubNotificationItem> notifications;
+}
+
+final class GithubNotificationsFailedMsg extends tui.Msg {
+  const GithubNotificationsFailedMsg(this.message);
+
+  final String message;
+}
+
+/// A notification was marked done ([done] true) or read (false).
+final class GithubNotificationMarkedMsg extends tui.Msg {
+  const GithubNotificationMarkedMsg(this.threadId, {required this.done});
+
+  final String threadId;
+  final bool done;
+}
+
+final class GithubNotificationActionFailedMsg extends tui.Msg {
+  const GithubNotificationActionFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubReviewThreadStatesLoadedMsg extends tui.Msg {
   const GithubReviewThreadStatesLoadedMsg(this.states);
 

@@ -7,6 +7,7 @@ enum GithubDashboardShortcut {
   issuesTab,
   pullRequestsTab,
   actionsTab,
+  notificationsTab,
   nextItem,
   previousItem,
   nextPage,
@@ -50,6 +51,7 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   if (key.isChar('2')) return GithubDashboardShortcut.issuesTab;
   if (key.isChar('3')) return GithubDashboardShortcut.pullRequestsTab;
   if (key.isChar('4')) return GithubDashboardShortcut.actionsTab;
+  if (key.isChar('5')) return GithubDashboardShortcut.notificationsTab;
   if (key.isChar('j') || key.type == tui.KeyType.down) {
     return GithubDashboardShortcut.nextItem;
   }

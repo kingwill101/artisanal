@@ -27,6 +27,11 @@ final class GithubDataNotifier extends ChangeNotifier {
   bool _pageLoading = false;
   int? _pageLoadingTab;
   String? _pageError;
+  List<GithubNotificationItem> _notifications =
+      const <GithubNotificationItem>[];
+  bool _notificationsLoaded = false;
+  bool _notificationsLoading = false;
+  String? _notificationsError;
 
   GithubDashboardData? get dashboard => _dashboard;
   String? get repository => _repository;
@@ -66,10 +71,70 @@ final class GithubDataNotifier extends ChangeNotifier {
     _ => false,
   };
 
+  List<GithubNotificationItem> get notifications => _notifications;
+  bool get notificationsLoaded => _notificationsLoaded;
+  bool get notificationsLoading => _notificationsLoading;
+  int get unreadNotificationCount =>
+      _notifications.where((item) => item.unread).length;
+
+  void startNotificationsLoading({required bool replace}) {
+    _notificationsLoading = true;
+    _notificationsError = null;
+    if (replace) {
+      _notifications = const <GithubNotificationItem>[];
+      _notificationsLoaded = false;
+    }
+    notifyListeners();
+  }
+
+  void applyNotificationsLoaded(List<GithubNotificationItem> items) {
+    _notifications = items;
+    _notificationsLoaded = true;
+    _notificationsLoading = false;
+    _notificationsError = null;
+    notifyListeners();
+  }
+
+  void applyNotificationsError(String message) {
+    _notificationsLoading = false;
+    _notificationsError = message;
+    _notificationsLoaded = true;
+    notifyListeners();
+  }
+
+  void markNotificationReadLocal(String threadId) {
+    _notifications = [
+      for (final item in _notifications)
+        item.id == threadId
+            ? GithubNotificationItem(
+                id: item.id,
+                repository: item.repository,
+                reason: item.reason,
+                unread: false,
+                updatedAt: item.updatedAt,
+                subjectTitle: item.subjectTitle,
+                subjectType: item.subjectType,
+                subjectNumber: item.subjectNumber,
+                subjectUrl: item.subjectUrl,
+              )
+            : item,
+    ];
+    notifyListeners();
+  }
+
+  void removeNotificationLocal(String threadId) {
+    _notifications = [
+      for (final item in _notifications)
+        if (item.id != threadId) item,
+    ];
+    notifyListeners();
+  }
+
   bool hasLoadedTab(
     int index, {
     GithubOverviewFilter overviewFilter = GithubOverviewFilter.authored,
   }) {
+    if (index == 4) return _notificationsLoaded;
     final data = _dashboard;
     if (data == null) return false;
     return switch (index) {
@@ -110,6 +175,7 @@ final class GithubDataNotifier extends ChangeNotifier {
       1 => data?.issues.length ?? 0,
       2 => data?.pullRequests.length ?? 0,
       3 => data?.workflowRuns.length ?? 0,
+      4 => _notifications.length,
       _ => 0,
     };
     final total = switch (tabIndex) {
@@ -123,10 +189,16 @@ final class GithubDataNotifier extends ChangeNotifier {
       loaded: loaded,
       totalCount: total,
       hasNextPage: hasNextPageForTab(tabIndex),
-      loading: tabIndex == 0
-          ? _overviewLoading && _overviewLoadingFilter == overviewFilter
-          : _pageLoading && _pageLoadingTab == tabIndex,
-      error: tabIndex == 0 ? _overviewErrors[overviewFilter] : _pageError,
+      loading: switch (tabIndex) {
+        0 => _overviewLoading && _overviewLoadingFilter == overviewFilter,
+        4 => _notificationsLoading,
+        _ => _pageLoading && _pageLoadingTab == tabIndex,
+      },
+      error: switch (tabIndex) {
+        0 => _overviewErrors[overviewFilter],
+        4 => _notificationsError,
+        _ => _pageError,
+      },
     );
   }
 

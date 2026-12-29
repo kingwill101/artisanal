@@ -265,6 +265,7 @@ w.Widget _emptyQueue(w.Theme theme, int tabIndex, {String? searchQuery}) {
     1 => 'No open issues returned by gh.',
     2 => 'No open pull requests returned by gh.',
     3 => 'No workflow runs returned by gh.',
+    4 => 'Inbox zero. No unread notifications.',
     _ => 'No open work returned by gh.',
   };
   return w.PanelBox(
@@ -323,7 +324,10 @@ w.Widget _queueRow(
           : theme.listRowSeparatorForeground,
     );
   final marker = selected ? '┃' : '│';
-  final titleText = _ellipsize('#${item.number} ${item.title}', titleMaxWidth);
+  final titleText = _ellipsize(
+    '${item.unread ? '● ' : ''}#${item.number} ${item.title}',
+    titleMaxWidth,
+  );
   final labelSpans = _queueLabelSpans(
     theme,
     item,
@@ -388,6 +392,7 @@ String _queueTitle(int tabIndex) {
     1 => 'ISSUES',
     2 => 'PULL REQUESTS',
     3 => 'ACTIONS',
+    4 => 'INBOX',
     _ => 'OVERVIEW',
   };
 }

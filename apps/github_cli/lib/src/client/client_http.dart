@@ -487,6 +487,25 @@ final class GithubHttpClient
   }
 
   @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    final json = await _get('/notifications?per_page=50');
+    return ghList(json)
+        .map((item) => GithubNotificationItem.fromJson(ghMap(item)))
+        .where((item) => item.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {
+    await _patch('/notifications/threads/$threadId', const {});
+  }
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {
+    await _delete('/notifications/threads/$threadId');
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

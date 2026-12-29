@@ -654,6 +654,47 @@ void main() {
     expect(tester.view, contains('Focus'));
   });
 
+  test('5 opens the notifications inbox and x marks done', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      notifications: [
+        GithubNotificationItem(
+          id: 'thread-42',
+          repository: 'kingwill101/artisanal',
+          reason: 'mention',
+          unread: true,
+          updatedAt: DateTime.utc(2026, 5, 1, 12),
+          subjectTitle: 'Notification subject title',
+          subjectType: 'PullRequest',
+          subjectNumber: 9,
+          subjectUrl: 'https://github.com/kingwill101/artisanal/pull/9',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('5');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('Notification subject title'),
+    );
+    expect(tester.view, contains('INBOX'));
+
+    tester.sendKey('x');
+    await _pumpUntil(tester, () => client.doneNotificationThreads.isNotEmpty);
+    expect(client.doneNotificationThreads, ['thread-42']);
+    await _pumpUntil(
+      tester,
+      () => !tester.view.contains('Notification subject title'),
+    );
+  });
+
   test('? opens keyboard shortcut help and esc closes it', () async {
     final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -2927,6 +2968,17 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3054,6 +3106,7 @@ final class _FakeGithubClient
     this.comments = const <GithubCommentItem>[],
     this.reviewComments = const <GithubPullRequestReviewComment>[],
     this.threadStates = const <String, GithubReviewThreadState>{},
+    this.notifications = const <GithubNotificationItem>[],
     this.diff = '',
     this.diffFiles = const <GithubPullRequestDiffFile>[],
     this.loadGate,
@@ -3068,6 +3121,9 @@ final class _FakeGithubClient
   final List<GithubPullRequestReviewComment> reviewComments;
   final Map<String, GithubReviewThreadState> threadStates;
   final resolvedThreadCalls = <(String threadNodeId, bool resolved)>[];
+  final List<GithubNotificationItem> notifications;
+  final doneNotificationThreads = <String>[];
+  final readNotificationThreads = <String>[];
   final String diff;
   final List<GithubPullRequestDiffFile> diffFiles;
   final Future<void>? loadGate;
@@ -3196,6 +3252,21 @@ final class _FakeGithubClient
     required bool resolved,
   }) async {
     resolvedThreadCalls.add((threadNodeId, resolved));
+  }
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return notifications;
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {
+    readNotificationThreads.add(threadId);
+  }
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {
+    doneNotificationThreads.add(threadId);
   }
 
   @override
@@ -3506,6 +3577,17 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3743,6 +3825,17 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     required String threadNodeId,
     required bool resolved,
   }) async {}
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({

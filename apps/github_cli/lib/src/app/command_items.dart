@@ -168,6 +168,13 @@ final class GithubDashboardCommandItems {
         onSelect: () => paletteAction(() => switchTab(3)),
       ),
       w.CommandPaletteItem(
+        label: 'Inbox tab',
+        shortcut: '5',
+        group: 'Navigation',
+        tags: const ['notifications', 'unread', 'inbox'],
+        onSelect: () => paletteAction(() => switchTab(4)),
+      ),
+      w.CommandPaletteItem(
         label: 'Search PRs & Issues',
         description:
             'Search across open PRs and issues with a free-text query.',

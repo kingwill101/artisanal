@@ -259,6 +259,21 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     return _handleKey(msg);
   }
 
+  String? _selectedNotificationId() {
+    if (_queue.tabIndex != 4) return null;
+    return _queue.selectedItem?.notificationId;
+  }
+
+  tui.Cmd? _openSelectedDetailWithRead() {
+    final command = _detailLoader.openSelectedDetail();
+    final threadId = _selectedNotificationId();
+    if (threadId == null) return command;
+    return tui.ParallelCmd([
+      command,
+      _dataCoordinator.markNotificationRead(threadId),
+    ]);
+  }
+
   tui.Cmd? _handleKey(tui.KeyMsg msg) {
     if (_uiState.commandPaletteOpen) return null;
     if (_detail.repoPromptOpen ||
@@ -307,6 +322,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.issuesTab => _navigation.switchTab(1),
       GithubDashboardShortcut.pullRequestsTab => _navigation.switchTab(2),
       GithubDashboardShortcut.actionsTab => _navigation.switchTab(3),
+      GithubDashboardShortcut.notificationsTab => _navigation.switchTab(4),
       GithubDashboardShortcut.nextItem => _navigation.moveSelection(1),
       GithubDashboardShortcut.previousItem => _navigation.moveSelection(-1),
       GithubDashboardShortcut.nextPage => _navigation.moveSelection(8),
@@ -320,7 +336,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       ),
       GithubDashboardShortcut.loadNextPage => null,
       GithubDashboardShortcut.openBrowser => _detailLoader.openSelectedUrl(),
-      GithubDashboardShortcut.viewDetails => _detailLoader.openSelectedDetail(),
+      GithubDashboardShortcut.viewDetails => _openSelectedDetailWithRead(),
       GithubDashboardShortcut.viewDiff => _detailLoader.openSelectedDiff(),
       GithubDashboardShortcut.viewRunInfo =>
         _detailLoader.openSelectedRunDetail(),
@@ -338,7 +354,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.addLabels =>
         _detailLoader.openSelectedRepositoryLabels(),
       GithubDashboardShortcut.removeLabels =>
-        _detailLoader.openSelectedRepositoryLabels(),
+        _selectedNotificationId() != null
+            ? _dataCoordinator.markNotificationDone(_selectedNotificationId()!)
+            : _detailLoader.openSelectedRepositoryLabels(),
       GithubDashboardShortcut.commandPalette =>
         _navigation.openCommandPalette(),
       GithubDashboardShortcut.switchRepository =>

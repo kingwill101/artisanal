@@ -98,6 +98,18 @@ abstract interface class GithubDashboardClient {
     required bool resolved,
   }) => throw UnimplementedError();
 
+  /// The authenticated user's unread notifications inbox (newest first).
+  Future<List<GithubNotificationItem>> loadNotifications() =>
+      throw UnimplementedError();
+
+  /// Marks one notification thread read.
+  Future<void> markNotificationRead(String threadId) =>
+      throw UnimplementedError();
+
+  /// Marks one notification thread done (removes it from the inbox).
+  Future<void> markNotificationDone(String threadId) =>
+      throw UnimplementedError();
+
   Future<GithubWorkflowRunDetail> loadWorkflowRunDetail({
     required String repository,
     required int databaseId,

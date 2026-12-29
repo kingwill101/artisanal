@@ -300,6 +300,33 @@ final class GhCliClient
   }
 
   @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    final json = await _runJson(['api', 'notifications?per_page=50']);
+    return ghList(json)
+        .map((item) => GithubNotificationItem.fromJson(ghMap(item)))
+        .where((item) => item.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {
+    await _runVoid(['api', '-X', 'PATCH', 'notifications/threads/$threadId']);
+  }
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {
+    await _runVoid(['api', '-X', 'DELETE', 'notifications/threads/$threadId']);
+  }
+
+  /// Runs a command whose (possibly empty) stdout is discarded.
+  Future<void> _runVoid(List<String> arguments) async {
+    final result = await io.Process.run(executable, arguments);
+    if (result.exitCode != 0) {
+      throw GhCliException(_failureMessage(arguments, result));
+    }
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

@@ -1,7 +1,7 @@
 import 'dashboard_data.dart';
 
 const githubDisplayItemRowExtent = 4;
-const githubDashboardTabCount = 4;
+const githubDashboardTabCount = 5;
 
 enum GithubDisplayTarget { issue, pullRequest, workflowRun }
 
@@ -25,6 +25,8 @@ final class GithubDisplayItem {
     this.commentCount = 0,
     this.workflowRunDatabaseId,
     this.hasWarning = false,
+    this.unread = false,
+    this.notificationId,
     this.checks = GithubCheckSummary.empty,
     this.headRefOid = '',
     this.additions = 0,
@@ -140,6 +142,12 @@ final class GithubDisplayItem {
   final int commentCount;
   final int? workflowRunDatabaseId;
   final bool hasWarning;
+
+  /// Unread inbox marker (notifications tab only).
+  final bool unread;
+
+  /// Notification thread id when this item came from the inbox.
+  final String? notificationId;
   final GithubCheckSummary checks;
   final String headRefOid;
   final int additions;
