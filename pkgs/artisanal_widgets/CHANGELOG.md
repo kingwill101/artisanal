@@ -2,6 +2,17 @@
 
 ## 0.5.0
 
+- Fixed element identity handling: `StatelessElement`,
+  `StatefulElement`, and `InheritedElement` now skip update
+  entirely for identical widget instances. Previously they
+  marked themselves dirty (and fired `didUpdateWidget`)
+  regardless, so `InheritedWidget` subtrees rebuilt wholesale
+  on every ancestor update and `updateShouldNotify: false`
+  scopes still rebuilt their dependents with fresh values.
+  Dependents now rebuild only when notified, and identical
+  children short-circuit reconciliation.
+
+
 - `KeyHint` gained an optional `onTap` callback: when set, the
   whole hint (badge + description) is clickable and runs the
   callback — the same handler the keyboard shortcut triggers —

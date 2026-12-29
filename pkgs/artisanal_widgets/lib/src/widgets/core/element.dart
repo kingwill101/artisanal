@@ -889,6 +889,11 @@ class StatelessElement extends Element {
 
   @override
   void update(Widget newWidget) {
+    // Identical widget instances (const/cached children passed
+    // through rebuilds) must not dirty this element — otherwise
+    // InheritedWidget subtrees rebuild wholesale on every update
+    // regardless of updateShouldNotify.
+    if (identical(widget, newWidget)) return;
     super.update(newWidget);
     markNeedsBuild();
   }
@@ -959,6 +964,7 @@ class InheritedElement extends Element {
 
   @override
   void update(Widget newWidget) {
+    if (identical(widget, newWidget)) return;
     final oldWidget = widget as InheritedWidget;
     super.update(newWidget);
     markNeedsBuild();
@@ -1008,6 +1014,9 @@ class StatefulElement extends Element implements StateSetter {
 
   @override
   void update(Widget newWidget) {
+    // Identical widgets skip attach/didUpdateWidget/rebuild
+    // entirely, matching Element.update's contract.
+    if (identical(widget, newWidget)) return;
     final oldWidget = widget as StatefulWidget;
     super.update(newWidget);
     state.attach(this, context, newWidget as StatefulWidget);
