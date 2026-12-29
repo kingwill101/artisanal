@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Update constraints for the coordinated 0.7.0 release set:
+  `artisanal` ^0.7.0, `artisanal_widgets` ^0.5.0, `ultraviolet` ^0.7.0.
+
 ## 0.1.0
 
 - Require Dart SDK 3.13.0 or newer.

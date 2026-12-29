@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.3
+## 0.5.0
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`.

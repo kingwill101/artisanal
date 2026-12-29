@@ -20,7 +20,7 @@ helpers are owned here; the core `artisanal` package does not re-export them.
 
 ```yaml
 dependencies:
-  artisanal_widgets: ^0.4.0
+  artisanal_widgets: ^0.5.0
 ```
 
 ## Import
