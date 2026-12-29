@@ -108,6 +108,11 @@ class _AppWidgetState extends tui.State<AppWidget> {
   bool _switchValue = false;
   int _radioValue = 1;
   String _selectValue = 'Alpha';
+  double _sliderValue = 0.5;
+  tui.RangeValues _rangeValues = const tui.RangeValues(0.2, 0.8);
+  bool _chipSelected = true;
+  int _demoTabIndex = 0;
+  String _popupRegion = 'None';
   final tui.FocusController _editorFocus = tui.FocusController();
   final tui.TextFieldController _editorTitleController =
       tui.TextFieldController();
@@ -764,6 +769,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
       child: tui.Column(
         gap: 1,
         children: [
+          tui.Text('Click, then Tab to cycle focus.', style: theme.labelSmall),
           tui.Checkbox(
             value: _checkboxValue,
             label: tui.Text('Email alerts'),
@@ -812,6 +818,11 @@ class _AppWidgetState extends tui.State<AppWidget> {
               ),
             ],
           ),
+          tui.Checkbox(
+            value: true,
+            enabled: false,
+            label: tui.Text('Disabled'),
+          ),
         ],
       ),
     );
@@ -832,6 +843,41 @@ class _AppWidgetState extends tui.State<AppWidget> {
             },
           ),
           tui.Text('Selected: $_selectValue', style: theme.labelSmall),
+          tui.Divider(width: 32),
+          tui.Text('Sliders + chip:', style: theme.labelSmall),
+          tui.Slider(
+            value: _sliderValue,
+            label: 'Volume',
+            onChanged: (value) {
+              setState(() => _sliderValue = value);
+              return null;
+            },
+          ),
+          tui.RangeSlider(
+            values: _rangeValues,
+            label: 'Range',
+            onChanged: (values) {
+              setState(() => _rangeValues = values);
+              return null;
+            },
+          ),
+          tui.Text(
+            'Slider: ${(_sliderValue * 100).round()}% · Range: ${(_rangeValues.start * 100).round()}–${(_rangeValues.end * 100).round()}%',
+            style: theme.labelSmall,
+          ),
+          tui.InputChip(
+            label: tui.Text('dart'),
+            selected: _chipSelected,
+            showCheckmark: true,
+            onSelected: (value) {
+              setState(() => _chipSelected = value);
+              return null;
+            },
+            onDeleted: () {
+              setState(() => _lastAction = 'Chip deleted');
+              return null;
+            },
+          ),
         ],
       ),
     );
@@ -945,28 +991,56 @@ class _AppWidgetState extends tui.State<AppWidget> {
   }
 
   tui.Widget _panelNavigation() {
+    tui.BreadcrumbItem crumb(String label) => tui.BreadcrumbItem(
+      label,
+      onTap: () {
+        setState(() => _lastAction = label);
+        return null;
+      },
+    );
     return tui.PanelBox(
       title: 'Navigation',
       child: tui.Column(
         gap: 1,
         children: [
+          tui.Text(
+            'Breadcrumbs collapse the middle (and dim disabled items) when narrow:',
+            style: theme.labelSmall,
+          ),
           tui.Breadcrumbs(
             items: [
-              tui.BreadcrumbItem(
-                'Home',
-                onTap: () {
-                  setState(() => _lastAction = 'Home');
-                  return null;
-                },
-              ),
-              tui.BreadcrumbItem(
-                'Projects',
-                onTap: () {
-                  setState(() => _lastAction = 'Projects');
-                  return null;
-                },
-              ),
-              const tui.BreadcrumbItem('Widgets'),
+              crumb('Home'),
+              crumb('Projects'),
+              crumb('Widget Gallery'),
+              crumb('Components'),
+              const tui.BreadcrumbItem('Archive', enabled: false),
+              const tui.BreadcrumbItem('Settings'),
+            ],
+          ),
+          tui.Text(
+            'Tabs and status items ellipsize when narrow:',
+            style: theme.labelSmall,
+          ),
+          tui.Tabs(
+            tabs: const [
+              tui.TabItem('Overview'),
+              tui.TabItem('Metrics'),
+              tui.TabItem('Activity Log'),
+              tui.TabItem('Notifications'),
+              tui.TabItem('Settings'),
+            ],
+            index: _demoTabIndex,
+            onChanged: (index) {
+              setState(() => _demoTabIndex = index);
+              return null;
+            },
+          ),
+          tui.StatusBar(
+            items: [
+              tui.Text('main'),
+              tui.Text('Ln 12, Col 34'),
+              tui.Text('UTF-8'),
+              tui.Text('feature/widget-polish'),
             ],
           ),
           tui.Pagination(
@@ -1004,17 +1078,29 @@ class _AppWidgetState extends tui.State<AppWidget> {
       child: tui.Column(
         gap: 1,
         children: [
+          tui.Text(
+            'Tab + Enter activates the focused tile or accordion header.',
+            style: theme.labelSmall,
+          ),
           tui.ListTile(
             title: 'Release Notes',
             subtitle: 'Today, 9:41 AM',
             leading: tui.Icon(tui.Icons.star, color: theme.primary),
             trailing: tui.Badge('New'),
             selected: true,
+            onTap: () {
+              setState(() => _lastAction = 'Release Notes');
+              return null;
+            },
           ),
           tui.ListTile(
             title: 'System Status',
             subtitle: 'All services healthy',
             leading: tui.Icon(tui.Icons.check, color: theme.success),
+            onTap: () {
+              setState(() => _lastAction = 'System Status');
+              return null;
+            },
           ),
           tui.Accordion(
             title: 'More details',
@@ -1027,6 +1113,16 @@ class _AppWidgetState extends tui.State<AppWidget> {
               'Accordions let you show and hide extra context.',
               style: theme.bodySmall,
             ),
+          ),
+          tui.Accordion(
+            title: 'Disabled section',
+            enabled: false,
+            expanded: false,
+            onChanged: (value) {
+              setState(() => _accordionExpanded = value);
+              return null;
+            },
+            child: tui.Text('Never shown.', style: theme.bodySmall),
           ),
         ],
       ),
@@ -1173,6 +1269,35 @@ class _AppWidgetState extends tui.State<AppWidget> {
               ),
             ],
           ),
+        ),
+        tui.Container(
+          color: theme.background,
+          padding: const tui.EdgeInsets.all(1),
+          child: tui.Row(
+            gap: 1,
+            children: [
+              tui.Text('Popup menu', style: theme.labelSmall),
+              tui.PopupMenuButton<String>(
+                child: tui.Text('Regions'),
+                items: [
+                  for (var i = 0; i < 15; i++)
+                    tui.PopupMenuItem(
+                      value: 'Region $i',
+                      child: tui.Text('Region $i'),
+                    ),
+                ],
+                onSelected: (value) {
+                  setState(() => _popupRegion = value);
+                  return null;
+                },
+              ),
+              tui.Text('Region: $_popupRegion', style: theme.labelSmall),
+            ],
+          ),
+        ),
+        tui.Text(
+          'The region menu scrolls — press ↓ repeatedly.',
+          style: theme.labelSmall,
         ),
       ],
     );

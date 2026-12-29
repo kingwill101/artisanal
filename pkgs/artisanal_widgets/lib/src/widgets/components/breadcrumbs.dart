@@ -3,7 +3,6 @@ import 'package:artisanal_widgets/src/widgets/components/button.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/framework.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/media/media_query.dart';
 import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
@@ -55,20 +54,27 @@ class Breadcrumbs extends StatelessWidget {
       ..bold();
     final inactiveStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
 
-    final visible = _visibleItems(context);
-    return Row(
-      gap: gap,
-      children: [
-        for (var i = 0; i < visible.length; i++) ...[
-          _crumb(
-            visible[i],
-            i == visible.length - 1,
-            activeStyle,
-            inactiveStyle,
-          ),
-          if (i < visible.length - 1) Text(separator, style: inactiveStyle),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        final visible = _visibleItems(available);
+        return Row(
+          gap: gap,
+          children: [
+            for (var i = 0; i < visible.length; i++) ...[
+              _crumb(
+                visible[i],
+                i == visible.length - 1,
+                activeStyle,
+                inactiveStyle,
+              ),
+              if (i < visible.length - 1) Text(separator, style: inactiveStyle),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -89,13 +95,10 @@ class Breadcrumbs extends StatelessWidget {
   }
 
   /// Collapse middle crumbs behind an ellipsis when the trail is wider
-  /// than the terminal, then ellipsize the surviving end labels if the
+  /// than its constraints, then ellipsize the surviving end labels if the
   /// collapsed trail still does not fit.
-  List<BreadcrumbItem> _visibleItems(BuildContext context) {
-    final available = MediaQuery.of(context).size.width.round();
-    if (available <= 0 ||
-        items.length <= 2 ||
-        _totalWidth(items) <= available) {
+  List<BreadcrumbItem> _visibleItems(int available) {
+    if (items.length <= 2 || _totalWidth(items) <= available) {
       return items;
     }
     final collapsed = <BreadcrumbItem>[

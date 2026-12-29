@@ -5,7 +5,8 @@
 library;
 
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal/tui.dart' show Cmd, Key, KeyMsg;
+import 'package:artisanal_widgets/artisanal_widgets.dart' hide Key;
 import 'package:test/test.dart';
 
 /// Hover, then keyboard-focus [id]; focus must differ from hover, keep
@@ -174,6 +175,61 @@ void main() {
 
       tester.sendSpecialKey(KeyType.enter);
       expect(tester.find.text('Body text'), isFalse);
+    });
+  });
+
+  group('Tab focus traversal', () {
+    test('Tab advances focus and Shift+Tab goes back', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Focusable(focusId: 'a', child: Text('Alpha')),
+              Focusable(focusId: 'b', child: Text('Beta')),
+              Focusable(focusId: 'c', child: Text('Gamma')),
+            ],
+          ),
+        ),
+      );
+      focus.requestFocus('a');
+      tester.pump();
+
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'b');
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'c');
+      tester.sendMsg(KeyMsg(const Key(KeyType.tab, shift: true)));
+      expect(focus.focusedId, 'b');
+    });
+
+    test('a focused widget that consumes Tab keeps it', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Focusable(
+                focusId: 'a',
+                onKey: (msg) => msg.key.type == KeyType.tab ? Cmd.none() : null,
+                child: Text('Alpha'),
+              ),
+              Focusable(focusId: 'b', child: Text('Beta')),
+            ],
+          ),
+        ),
+      );
+      focus.requestFocus('a');
+      tester.pump();
+
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'a');
     });
   });
 

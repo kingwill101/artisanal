@@ -1450,6 +1450,11 @@ Focusable(
 Focusable widgets request focus on click by default. Use `MouseMode.cellMotion`
 or `MouseMode.allMotion` for interactive focus with the mouse.
 
+When a focused widget does not consume Tab itself, Tab moves focus to the
+next focusable in the same controller (Shift+Tab moves back), respecting
+focus traps. Widgets that use Tab as an editing or navigation key return
+a command from their key handler and keep that behavior.
+
 ---
 
 ## Input Widgets
@@ -2335,8 +2340,8 @@ Tabs(
 )
 ```
 
-When the tab bar is wider than the terminal, labels are ellipsized to a
-fair share of the available width rather than clipping whole tabs off the
+When the tab bar is wider than its available width, labels are ellipsized
+to a fair share of that width rather than clipping whole tabs off the
 edge. The same applies to `Breadcrumbs` (middle items collapse behind an
 ellipsis first) and to plain-text `StatusBar` items.
 

@@ -1,6 +1,7 @@
 library;
 
 import 'package:artisanal/runtime.dart' show Cmd, Msg, KeyMsg, TuiTrace;
+import 'package:artisanal/terminal.dart' show KeyType;
 
 import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
@@ -547,7 +548,21 @@ class _FocusableState extends State<Focusable> {
         (_controller?.isFocused(_focusId, searchPath: true) ?? _focused);
     if (!focused) return null;
     if (msg is KeyMsg) {
-      return widget.onKey?.call(msg);
+      final result = widget.onKey?.call(msg);
+      if (result != null) return result;
+      // Default keyboard traversal: Tab advances focus (Shift+Tab goes
+      // back) when the focused widget did not consume the key itself.
+      // Components that treat Tab as their own editing/navigation key
+      // return a Cmd from onKey (or intercept earlier) and keep it.
+      if (msg.key.type == KeyType.tab) {
+        if (msg.key.shift) {
+          _controller?.previous();
+        } else {
+          _controller?.next();
+        }
+        return Cmd.none();
+      }
+      return null;
     }
     return null;
   }

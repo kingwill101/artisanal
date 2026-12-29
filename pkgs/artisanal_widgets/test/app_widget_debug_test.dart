@@ -191,6 +191,58 @@ void main() {
       expect(tester.find.text('Buttons + Badges'), isTrue);
     });
 
+    test('gallery exercises slider, popup menu, and long nav labels', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(_exampleOverlayRoot(), width: 120, height: 40);
+      tester.tap(tester.find.textLocation('Components'));
+
+      // Forms: sliders and chip render alongside the editors.
+      tester.tap(tester.find.textLocation('Forms'));
+      expect(tester.find.text('Volume'), isTrue);
+      expect(tester.find.text('Range'), isTrue);
+      expect(tester.find.text('dart'), isTrue);
+
+      // Layout: long tab labels and status items ellipsize to the panel.
+      // (Tap by frame coordinates: the top-level tab is also named
+      // 'Layout', so textLocation would resolve to the wrong tab.)
+      final sectionLines = tester.view
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '')
+          .split('\n');
+      final sectionY = sectionLines.indexWhere(
+        (line) => line.contains('Core') && line.contains('Overlays'),
+      );
+      expect(sectionY, greaterThanOrEqualTo(0));
+      tester.tapAt(sectionLines[sectionY].indexOf('Layout') + 1, sectionY);
+      final navPlain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      expect(navPlain, contains('Acti…'));
+      expect(navPlain, contains('feature…'));
+      // Overlays: the tall popup menu opens and reports the selection.
+      tester.tap(tester.find.textLocation('Overlays'));
+      expect(tester.find.text('Regions'), isTrue);
+      tester.tap(tester.find.textLocation('Regions'));
+      expect(tester.find.text('Region 0'), isTrue);
+      for (var i = 0; i < 14; i++) {
+        tester.sendSpecialKey(KeyType.down);
+      }
+      expect(tester.find.text('Region 14'), isTrue);
+      tester.sendSpecialKey(KeyType.enter);
+      expect(tester.view, contains('Region: Region 14'));
+
+      // Back to Layout and scroll down to the disabled accordion.
+      final backLines = tester.view
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '')
+          .split('\n');
+      final backY = backLines.indexWhere(
+        (line) => line.contains('Core') && line.contains('Overlays'),
+      );
+      expect(backY, greaterThanOrEqualTo(0));
+      tester.tapAt(backLines[backY].indexOf('Layout') + 1, backY);
+      tester.sendSpecialKey(KeyType.pageDown);
+      expect(tester.find.text('Disabled section'), isTrue);
+    });
+
     test('components forms section shows text editors panel', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

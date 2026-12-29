@@ -33,6 +33,18 @@
   `Accordion` headers and disabled breadcrumb items so they no longer
   render identically to enabled ones.
 
+- Add default Tab traversal: when a focused widget does not consume Tab
+  itself, Tab moves focus to the next focusable (Shift+Tab: previous)
+  within its `FocusController`, respecting traps. Components that treat
+  Tab as an editing/navigation key (`SettingsList`, editors,
+  `DialogConfirm`, command palette) keep their behavior.
+- Budget `Tabs`, `Breadcrumbs`, and `StatusBar` ellipsizing against the
+  widget's own layout constraints (via `LayoutBuilder`) instead of the
+  whole terminal, so they collapse correctly inside panels and split
+  panes. The widget gallery now exercises sliders, range slider, input
+  chip, disabled controls, a tall scrolling popup menu, long collapsing
+  breadcrumbs, ellipsizing tabs, and a status bar.
+
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
 

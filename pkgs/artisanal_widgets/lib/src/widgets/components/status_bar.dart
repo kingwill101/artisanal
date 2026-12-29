@@ -56,9 +56,8 @@ class StatusBar extends StatelessWidget {
   /// Gap between items when no separator is set (default: 2).
   final int gap;
 
-  List<Widget> _ellipsizedItems(BuildContext context, String? sep) {
-    final available = MediaQuery.of(context).size.width.round();
-    if (available <= 0 || items.length < 2) return items;
+  List<Widget> _ellipsizedItems(int available, String? sep) {
+    if (items.length < 2) return items;
     final textItems = <int>{
       for (var i = 0; i < items.length; i++)
         if (items[i] is Text && (items[i] as Text).data != null) i,
@@ -100,34 +99,41 @@ class StatusBar extends StatelessWidget {
     final sep = separator ?? sbTheme?.separator;
     final fgStyle = copyStyle(theme.bodySmall)..foreground(fg);
 
-    // Ellipsize plain-text items to a fair share of the width instead of
-    // clipping the last item mid-word at narrow terminal sizes. Non-text
-    // items are passed through untouched (their width is unknowable here).
-    final visibleItems = _ellipsizedItems(context, sep);
+    // Ellipsize plain-text items to a fair share of the available width
+    // (the bar's own constraints, not the whole screen) instead of
+    // clipping the last item mid-word in narrow panes. Non-text items
+    // are passed through untouched (their width is unknowable here).
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        final visibleItems = _ellipsizedItems(available, sep);
+        final children = <Widget>[];
 
-    final children = <Widget>[];
+        if (leading != null) {
+          children.add(leading!);
+        }
 
-    if (leading != null) {
-      children.add(leading!);
-    }
+        for (var i = 0; i < visibleItems.length; i++) {
+          children.add(visibleItems[i]);
+          if (sep != null && i < items.length - 1) {
+            children.add(Text(sep, style: fgStyle));
+          }
+        }
 
-    for (var i = 0; i < visibleItems.length; i++) {
-      children.add(visibleItems[i]);
-      if (sep != null && i < items.length - 1) {
-        children.add(Text(sep, style: fgStyle));
-      }
-    }
+        if (trailing != null) {
+          if (children.isNotEmpty) children.add(Spacer());
+          children.add(trailing!);
+        }
 
-    if (trailing != null) {
-      if (children.isNotEmpty) children.add(Spacer());
-      children.add(trailing!);
-    }
-
-    return Container(
-      padding:
-          padding ?? const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
-      color: bg,
-      child: Row(gap: sep != null ? 0 : gap, children: children),
+        return Container(
+          padding:
+              padding ?? const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
+          color: bg,
+          child: Row(gap: sep != null ? 0 : gap, children: children),
+        );
+      },
     );
   }
 }
