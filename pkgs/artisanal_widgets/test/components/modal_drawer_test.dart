@@ -5,6 +5,54 @@ import 'package:test/test.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
+  // Dialog esc affordances
+  // ---------------------------------------------------------------------------
+  group('Dialog esc labels', () {
+    test('DialogConfirm esc label click cancels', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
+      addTearDown(() => tester.dispose());
+      var cancelled = 0;
+      await tester.pumpWidget(
+        DialogConfirm(
+          title: 'Delete item?',
+          message: 'This cannot be undone',
+          onConfirm: () => null,
+          onCancel: () {
+            cancelled++;
+            return null;
+          },
+        ),
+      );
+      final at = tester.locateText('esc');
+      expect(at, isNotNull);
+      tester.mouseDown(at!.x, at.y);
+      tester.mouseUp(at.x, at.y);
+      expect(cancelled, 1);
+    });
+
+    test('DialogAlert esc label click dismisses', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
+      addTearDown(() => tester.dispose());
+      var dismissed = 0;
+      await tester.pumpWidget(
+        DialogAlert(
+          title: 'Notice',
+          message: 'Something happened',
+          onDismiss: () {
+            dismissed++;
+            return null;
+          },
+        ),
+      );
+      final at = tester.locateText('esc');
+      expect(at, isNotNull);
+      tester.mouseDown(at!.x, at.y);
+      tester.mouseUp(at.x, at.y);
+      expect(dismissed, 1);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // Modal
   // ---------------------------------------------------------------------------
   group('Modal', () {
