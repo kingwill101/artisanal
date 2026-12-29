@@ -669,6 +669,95 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _commitDetailOpen = false;
+  GithubCommitDetail? _commitDetail;
+  bool _commitDetailLoading = false;
+  String? _commitDetailError;
+
+  bool get commitDetailOpen => _commitDetailOpen;
+  GithubCommitDetail? get commitDetail => _commitDetail;
+  bool get commitDetailLoading => _commitDetailLoading;
+  String? get commitDetailError => _commitDetailError;
+
+  void openCommitDetail() {
+    _commitDetailOpen = true;
+    _commitDetail = null;
+    _commitDetailLoading = true;
+    _commitDetailError = null;
+    notifyListeners();
+  }
+
+  void applyCommitDetailLoaded(GithubCommitDetail loaded) {
+    _commitDetail = loaded;
+    _commitDetailLoading = false;
+    _commitDetailError = null;
+    notifyListeners();
+  }
+
+  void applyCommitDetailError(String message) {
+    _commitDetailLoading = false;
+    _commitDetailError = message;
+    notifyListeners();
+  }
+
+  void closeCommitDetail() {
+    if (!_commitDetailOpen) return;
+    _commitDetailOpen = false;
+    notifyListeners();
+  }
+
+  bool _dispatchOpen = false;
+
+  bool get dispatchOpen => _dispatchOpen;
+
+  void openDispatch() {
+    _dispatchOpen = true;
+    notifyListeners();
+  }
+
+  void closeDispatch() {
+    if (!_dispatchOpen) return;
+    _dispatchOpen = false;
+    notifyListeners();
+  }
+
+  bool _releasesOpen = false;
+  List<GithubRelease> _releases = const <GithubRelease>[];
+  bool _releasesLoading = false;
+  String? _releasesError;
+
+  bool get releasesOpen => _releasesOpen;
+  List<GithubRelease> get releases => _releases;
+  bool get releasesLoading => _releasesLoading;
+  String? get releasesError => _releasesError;
+
+  void openReleases() {
+    _releasesOpen = true;
+    _releases = const <GithubRelease>[];
+    _releasesLoading = true;
+    _releasesError = null;
+    notifyListeners();
+  }
+
+  void applyReleasesLoaded(List<GithubRelease> releases) {
+    _releases = releases;
+    _releasesLoading = false;
+    _releasesError = null;
+    notifyListeners();
+  }
+
+  void applyReleasesError(String message) {
+    _releasesLoading = false;
+    _releasesError = message;
+    notifyListeners();
+  }
+
+  void closeReleases() {
+    if (!_releasesOpen) return;
+    _releasesOpen = false;
+    notifyListeners();
+  }
+
   void startAction() {
     _actionRunning = true;
     _actionPromptError = null;
@@ -819,6 +908,9 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _createIssueOpen = false;
     _repoBrowserOpen = false;
     _codeSearchOpen = false;
+    _commitDetailOpen = false;
+    _dispatchOpen = false;
+    _releasesOpen = false;
     _actionPrompt = null;
     _actionPromptError = null;
     _actionRunning = false;

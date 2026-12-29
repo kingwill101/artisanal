@@ -181,6 +181,23 @@ abstract interface class GithubDashboardClient {
     String? body,
   }) => throw UnimplementedError();
 
+  /// Full commit detail (message + per-file patches) by SHA.
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) => throw UnimplementedError();
+
+  /// Dispatches a workflow (by id or filename) on [ref].
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) => throw UnimplementedError();
+
+  /// Recent releases of a repository (newest first).
+  Future<List<GithubRelease>> loadReleases({required String repository}) =>
+      throw UnimplementedError();
+
   /// Creates an issue and returns the created item.
   Future<GithubIssueItem> createIssue({
     required String repository,

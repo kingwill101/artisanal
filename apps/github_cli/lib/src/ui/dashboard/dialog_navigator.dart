@@ -14,6 +14,9 @@ import '../dialogs/merge_dialog.dart';
 import '../dialogs/repositories_dialog.dart';
 import '../dialogs/repository_prompt.dart';
 import '../dialogs/code_search_dialog.dart';
+import '../dialogs/commit_detail_dialog.dart';
+import '../dialogs/dispatch_workflow_dialog.dart';
+import '../dialogs/releases_dialog.dart';
 import '../dialogs/repo_browser_dialog.dart';
 import '../dialogs/run_logs_dialog.dart';
 import '../dialogs/search_prompt.dart';
@@ -405,6 +408,57 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => actions.closeCodeSearch(),
+    ));
+  }
+  if (detail.commitDetailOpen) {
+    routes.add((
+      id: 'commit-detail',
+      builder: (context) => listen((context) {
+        return GithubCommitDetailDialog(
+          detail: detail.commitDetail,
+          loading: detail.commitDetailLoading,
+          error: detail.commitDetailError,
+          onClose: wrapClose(actions.closeCommitDetail),
+        );
+      }),
+      onRouteClosed: () => actions.closeCommitDetail(),
+    ));
+  }
+  if (detail.dispatchOpen) {
+    routes.add((
+      id: 'dispatch-workflow',
+      builder: (context) => listen((context) {
+        return GithubDispatchWorkflowDialog(
+          workflows: data.dashboard?.workflows ?? const [],
+          ref: data.dashboard?.repository.defaultBranch ?? '',
+          onDispatch: (workflow) {
+            final cmd = actions.dispatchWorkflow(workflow);
+            onDialogsChanged();
+            return cmd;
+          },
+          onClose: wrapClose(actions.closeDispatchWorkflow),
+        );
+      }),
+      onRouteClosed: () => actions.closeDispatchWorkflow(),
+    ));
+  }
+  if (detail.releasesOpen) {
+    routes.add((
+      id: 'releases',
+      builder: (context) => listen((context) {
+        return GithubReleasesDialog(
+          releases: detail.releases,
+          loading: detail.releasesLoading,
+          error: detail.releasesError,
+          onOpenRelease: (release) {
+            final cmd = actions.openReleaseUrl(release.htmlUrl);
+            onDialogsChanged();
+            return cmd;
+          },
+          onClose: wrapClose(actions.closeReleases),
+        );
+      }),
+      onRouteClosed: () => actions.closeReleases(),
     ));
   }
   if (detail.runLogsOpen) {

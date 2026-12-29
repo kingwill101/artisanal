@@ -39,6 +39,9 @@ final class GithubDashboardCommandItems {
     required this.openEditTitle,
     required this.openEditBody,
     required this.openDashboard,
+    required this.openDispatchWorkflow,
+    required this.openReleases,
+    required this.openLatestCommit,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -74,6 +77,9 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openEditTitle;
   final tui.Cmd Function() openEditBody;
   final tui.Cmd Function() openDashboard;
+  final tui.Cmd Function() openDispatchWorkflow;
+  final tui.Cmd Function() openReleases;
+  final tui.Cmd Function() openLatestCommit;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -325,6 +331,28 @@ final class GithubDashboardCommandItems {
         group: 'Navigation',
         tags: const ['home', 'queue', 'back'],
         onSelect: () => paletteAction(openDashboard),
+      ),
+      w.CommandPaletteItem(
+        label: 'Dispatch workflow',
+        shortcut: 'W',
+        group: 'Actions',
+        tags: const ['workflow', 'dispatch', 'trigger', 'ci'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openDispatchWorkflow),
+      ),
+      w.CommandPaletteItem(
+        label: 'View releases',
+        group: 'Navigation',
+        tags: const ['releases', 'tags', 'versions'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openReleases),
+      ),
+      w.CommandPaletteItem(
+        label: 'View latest commit',
+        group: 'Selection',
+        tags: const ['commit', 'sha', 'patch'],
+        enabled: item?.target == GithubDisplayTarget.pullRequest,
+        onSelect: () => paletteAction(openLatestCommit),
       ),
       w.CommandPaletteItem(
         label: 'Add comment',

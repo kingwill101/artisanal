@@ -187,6 +187,36 @@ final class GithubCodeSearchFailedMsg extends tui.Msg {
   final String message;
 }
 
+final class GithubCommitDetailLoadedMsg extends tui.Msg {
+  const GithubCommitDetailLoadedMsg(this.detail);
+
+  final GithubCommitDetail detail;
+}
+
+final class GithubCommitDetailFailedMsg extends tui.Msg {
+  const GithubCommitDetailFailedMsg(this.message);
+
+  final String message;
+}
+
+final class GithubWorkflowDispatchedMsg extends tui.Msg {
+  const GithubWorkflowDispatchedMsg(this.workflowName);
+
+  final String workflowName;
+}
+
+final class GithubReleasesLoadedMsg extends tui.Msg {
+  const GithubReleasesLoadedMsg(this.releases);
+
+  final List<GithubRelease> releases;
+}
+
+final class GithubReleasesFailedMsg extends tui.Msg {
+  const GithubReleasesFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubRunLogsLoadedMsg extends tui.Msg {
   const GithubRunLogsLoadedMsg(this.text);
 

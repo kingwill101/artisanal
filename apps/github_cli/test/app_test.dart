@@ -728,6 +728,51 @@ void main() {
     expect(tester.view, contains('ellipsize'));
   });
 
+  test('tapping a commit opens its detail patch', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+    tester.sendKey('f');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.tab)));
+    await _pumpUntil(tester, () => tester.view.contains('Wire widgets'));
+
+    tester.tap(tester.find.textLocation('Wire widgets'));
+    await _pumpUntil(tester, () => tester.view.contains('+added line'));
+  });
+
+  test('palette dispatches a workflow and lists releases', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('p');
+    tester.typeText('Dispatch workflow');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Dispatch workflow'));
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => client.dispatchedWorkflows.isNotEmpty);
+    expect(
+      client.dispatchedWorkflows.single.workflowId,
+      '.github/workflows/ci.yml',
+    );
+
+    tester.sendKey('p');
+    tester.typeText('View releases');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('v1.2.3'));
+  });
+
   test('B browses repository files and opens README', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());
@@ -3207,6 +3252,26 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
+  }
+
+  @override
   Future<String> loadRepoFile({
     required String repository,
     required String path,
@@ -3599,6 +3664,49 @@ final class _FakeGithubClient
     required int jobDatabaseId,
   }) async {
     return 'job $jobDatabaseId log line\nsecond line';
+  }
+
+  final dispatchedWorkflows =
+      <({String repository, String workflowId, String ref})>[];
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    return GithubCommitDetail(
+      sha: sha,
+      message: 'Add gh tui',
+      authorName: 'Octo Dev',
+      committedAt: DateTime.utc(2026, 5, 1, 10),
+      files: const [
+        GithubCommitFile(
+          filename: 'lib/main.dart',
+          status: 'modified',
+          additions: 1,
+          deletions: 0,
+          patch: '+added line',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {
+    dispatchedWorkflows.add((
+      repository: repository,
+      workflowId: workflowId,
+      ref: ref,
+    ));
+  }
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const [GithubRelease(tagName: 'v1.2.3', name: 'First stable')];
   }
 
   @override
@@ -4088,6 +4196,26 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
+  }
+
+  @override
   Future<String> loadRepoFile({
     required String repository,
     required String path,
@@ -4425,6 +4553,26 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     String ref = '',
   }) async {
     return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
   }
 
   @override

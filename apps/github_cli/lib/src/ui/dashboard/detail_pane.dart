@@ -57,6 +57,7 @@ w.Widget githubDetailPane({
   required tui.Cmd? Function(int index) onTabChanged,
   required int height,
   required int width,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   if (selectedItem == null) {
     return _repositorySummary(theme, dashboard);
@@ -148,6 +149,7 @@ w.Widget githubDetailPane({
           loading: commitsLoading,
           error: commitsError,
           controller: controller,
+          onCommitTap: onCommitTap,
         )
       else if (navigating)
         // While the user scrolls rapidly, skip the expensive markdown /
@@ -368,6 +370,7 @@ w.Widget _inlineCommits({
   required bool loading,
   required String? error,
   required w.ScrollController controller,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   return w.Expanded(
     child: w.Scrollbar(
@@ -379,6 +382,7 @@ w.Widget _inlineCommits({
         loading: loading,
         error: error,
         controller: controller,
+        onCommitTap: onCommitTap,
       ),
     ),
   );
@@ -391,6 +395,7 @@ w.Widget _commitList({
   required bool loading,
   required String? error,
   required w.ScrollController controller,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   final statusCount =
       (error == null ? 0 : 1) +
@@ -420,9 +425,13 @@ w.Widget _commitList({
       if (!loading && commits.isEmpty && index == cursor++) {
         return w.Text('No commits returned by gh.', style: hint);
       }
+      final commit = commits[index - cursor];
+      final row = _commitRow(theme, commit);
       return w.SizedBox(
         height: 4,
-        child: _commitRow(theme, commits[index - cursor]),
+        child: onCommitTap == null
+            ? row
+            : w.GestureDetector(onTap: () => onCommitTap(commit), child: row),
       );
     },
   );

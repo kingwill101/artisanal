@@ -38,7 +38,12 @@ final class GithubDashboardActionCoordinator {
         msg is GithubRepoFileLoadedMsg ||
         msg is GithubRepoBrowserFailedMsg ||
         msg is GithubCodeSearchLoadedMsg ||
-        msg is GithubCodeSearchFailedMsg;
+        msg is GithubCodeSearchFailedMsg ||
+        msg is GithubCommitDetailLoadedMsg ||
+        msg is GithubCommitDetailFailedMsg ||
+        msg is GithubWorkflowDispatchedMsg ||
+        msg is GithubReleasesLoadedMsg ||
+        msg is GithubReleasesFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -99,7 +104,132 @@ final class GithubDashboardActionCoordinator {
       detail.applyCodeSearchError(msg.message);
       return null;
     }
+    if (msg is GithubCommitDetailLoadedMsg) {
+      detail.applyCommitDetailLoaded(msg.detail);
+      return null;
+    }
+    if (msg is GithubCommitDetailFailedMsg) {
+      detail.applyCommitDetailError(msg.message);
+      return null;
+    }
+    if (msg is GithubWorkflowDispatchedMsg) {
+      detail.closeDispatch();
+      detail.applyNotice('Workflow dispatched: ${msg.workflowName}.');
+      return null;
+    }
+    if (msg is GithubReleasesLoadedMsg) {
+      detail.applyReleasesLoaded(msg.releases);
+      return null;
+    }
+    if (msg is GithubReleasesFailedMsg) {
+      detail.applyReleasesError(msg.message);
+      return null;
+    }
     return null;
+  }
+
+  tui.Cmd openCommitDetail(GithubPullRequestCommit commit) {
+    final item = queue.selectedItem;
+    final repository = data.repositoryFor(item);
+    if (repository == null || commit.sha.isEmpty) {
+      detail.applyNotice('No repository context for commit details.');
+      return tui.Cmd.none();
+    }
+    detail.openCommitDetail();
+    return tui.Cmd(() async {
+      try {
+        return GithubCommitDetailLoadedMsg(
+          await client().loadCommitDetail(
+            repository: repository,
+            sha: commit.sha,
+          ),
+        );
+      } catch (error) {
+        return GithubCommitDetailFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openLatestCommit() {
+    final commits = detail.commits;
+    if (commits.isEmpty) {
+      detail.applyNotice('Open the Commits tab first.');
+      return tui.Cmd.none();
+    }
+    return openCommitDetail(commits.last);
+  }
+
+  tui.Cmd closeCommitDetail() {
+    detail.closeCommitDetail();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd openDispatchWorkflow() {
+    if (data.effectiveRepository == null) {
+      detail.applyNotice('Switch to a repository to dispatch workflows.');
+      return tui.Cmd.none();
+    }
+    detail.openDispatch();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeDispatchWorkflow() {
+    detail.closeDispatch();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd dispatchWorkflow(GithubWorkflowItem workflow) {
+    final repository = data.effectiveRepository;
+    final ref = data.dashboard?.repository.defaultBranch ?? '';
+    if (repository == null || ref.isEmpty) {
+      detail.applyNotice('No dispatch target repository/branch.');
+      return tui.Cmd.none();
+    }
+    return tui.Cmd(() async {
+      try {
+        await client().dispatchWorkflow(
+          repository: repository,
+          workflowId: workflow.path.isNotEmpty ? workflow.path : workflow.name,
+          ref: ref,
+        );
+        return GithubWorkflowDispatchedMsg(workflow.name);
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openReleases() {
+    final repository = data.effectiveRepository;
+    if (repository == null) {
+      detail.applyNotice('Switch to a repository to view releases.');
+      return tui.Cmd.none();
+    }
+    detail.openReleases();
+    return tui.Cmd(() async {
+      try {
+        return GithubReleasesLoadedMsg(
+          await client().loadReleases(repository: repository),
+        );
+      } catch (error) {
+        return GithubReleasesFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd closeReleases() {
+    detail.closeReleases();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd openReleaseUrl(String url) {
+    if (url.isEmpty) return tui.Cmd.none();
+    return tui.Cmd.openUrl(
+      url,
+      onComplete: (result) => result.success
+          ? const GithubOpenedUrlMsg()
+          : const GithubActionFailedMsg('Could not open the browser.'),
+    );
   }
 
   tui.Cmd openRepoBrowser() {

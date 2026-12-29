@@ -160,6 +160,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openEditTitle: _actions.openEditTitle,
       openEditBody: _actions.openEditBody,
       openDashboard: _openDashboard,
+      openDispatchWorkflow: _actions.openDispatchWorkflow,
+      openReleases: _actions.openReleases,
+      openLatestCommit: _actions.openLatestCommit,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -672,6 +675,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           diffFileIndex: _detail.diffFileIndex,
           diffLoading: _detail.diffLoading,
           diffError: _detail.diffError,
+          onCommitTap: _actions.openCommitDetail,
           diffReviewComments: _detail.diffReviewComments,
           diffViewMode: _uiState.diffViewMode,
           diffReviewSession: _diffReview,

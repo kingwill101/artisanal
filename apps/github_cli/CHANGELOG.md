@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Commit details, workflow dispatch, and releases: tapping a commit
+  (or palette "View latest commit") opens its files/patch dialog;
+  `W`/palette dispatches a workflow on the default branch; palette
+  "View releases" lists releases and opens them in the browser.
 - Edit item title/body (`E` for title, palette for body) via
   `gh issue/pr edit` / REST PATCH, with prompts prefilled from the
   current values; `g`/`G` jump to queue top/bottom (or detail

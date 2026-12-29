@@ -599,6 +599,36 @@ final class GithubHttpClient
   }
 
   @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    return GithubCommitDetail.fromJson(
+      ghMap(await _get('/repos/$repository/commits/$sha')),
+    );
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {
+    await _post(
+      '/repos/$repository/actions/workflows/$workflowId/dispatches',
+      body: {'ref': ref},
+    );
+  }
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    final json = await _get('/repos/$repository/releases?per_page=20');
+    return ghList(json)
+        .map((item) => GithubRelease.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
   Future<List<GithubRepoEntry>> loadRepoContents({
     required String repository,
     String path = '',

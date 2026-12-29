@@ -193,6 +193,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openEditTitle: _actions.openEditTitle,
       openEditBody: _actions.openEditBody,
       openDashboard: () => tui.Cmd.none(),
+      openDispatchWorkflow: _actions.openDispatchWorkflow,
+      openReleases: _actions.openReleases,
+      openLatestCommit: _actions.openLatestCommit,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -355,6 +358,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (msg.key.isChar('B')) return _actions.openRepoBrowser();
     if (msg.key.isChar('S')) return _actions.openCodeSearch();
     if (msg.key.isChar('E')) return _actions.openEditTitle();
+    if (msg.key.isChar('W')) return _actions.openDispatchWorkflow();
     if (msg.key.isChar('g') || msg.key.isChar('G')) {
       final toBottom = msg.key.isChar('G');
       if (_uiState.layoutMode.isFocused) {
@@ -563,6 +567,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           '/': (ctx) {
             _dialogs.attach(w.Navigator.of(ctx));
             return GithubDashboardContent(
+              onCommitTap: _actions.openCommitDetail,
               queue: _queue,
               data: _data,
               detail: _detail,

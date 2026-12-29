@@ -23,6 +23,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
     required this.onDiffFileSelected,
     required this.onCloseCommandPalette,
     required this.onDetailTabChanged,
@@ -40,6 +41,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function() onCloseCommandPalette;
   final tui.Cmd? Function(int index) onDetailTabChanged;
@@ -86,6 +88,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
                 detailScrollController: detailScrollController,
                 queueScrollController: queueScrollController,
                 diffReviewSession: diffReviewSession,
+                onCommitTap: onCommitTap,
                 onDiffFileSelected: onDiffFileSelected,
                 onDetailTabChanged: onDetailTabChanged,
                 onOverviewFilterChanged: onOverviewFilterChanged,
@@ -168,6 +171,7 @@ final class _MainRegion extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -183,6 +187,7 @@ final class _MainRegion extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -211,6 +216,7 @@ final class _MainRegion extends w.StatelessWidget {
             uiState: uiState,
             controller: detailScrollController,
             diffReviewSession: diffReviewSession,
+            onCommitTap: onCommitTap,
             onDiffFileSelected: onDiffFileSelected,
             onDetailTabChanged: onDetailTabChanged,
             height: height,
@@ -226,6 +232,7 @@ final class _MainRegion extends w.StatelessWidget {
           detailScrollController: detailScrollController,
           queueScrollController: queueScrollController,
           diffReviewSession: diffReviewSession,
+          onCommitTap: onCommitTap,
           onDiffFileSelected: onDiffFileSelected,
           onDetailTabChanged: onDetailTabChanged,
           onOverviewFilterChanged: onOverviewFilterChanged,
@@ -260,6 +267,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -276,6 +284,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -316,6 +325,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
               uiState: uiState,
               controller: detailScrollController,
               diffReviewSession: diffReviewSession,
+              onCommitTap: onCommitTap,
               onDiffFileSelected: onDiffFileSelected,
               onDetailTabChanged: onDetailTabChanged,
               height: height,
@@ -386,6 +396,7 @@ final class _DetailRegion extends w.StatelessWidget {
     required this.uiState,
     required this.controller,
     required this.diffReviewSession,
+    this.onCommitTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.height,
@@ -399,6 +410,7 @@ final class _DetailRegion extends w.StatelessWidget {
   final GithubDashboardUiState uiState;
   final w.ScrollController controller;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final int height;
@@ -438,6 +450,7 @@ final class _DetailRegion extends w.StatelessWidget {
           diffReviewComments: detail.diffReviewComments,
           diffViewMode: uiState.diffViewMode,
           diffReviewSession: diffReviewSession,
+          onCommitTap: onCommitTap,
           onDiffFileSelected: onDiffFileSelected,
           mergeInfoItem: null,
           mergeInfo: null,

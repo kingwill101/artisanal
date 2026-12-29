@@ -50,6 +50,65 @@ final class GithubPullRequestCommit {
   }
 }
 
+/// Full commit detail from the REST commit object: message plus
+/// per-file patches.
+final class GithubCommitDetail {
+  const GithubCommitDetail({
+    required this.sha,
+    required this.message,
+    required this.authorName,
+    required this.committedAt,
+    required this.files,
+  });
+
+  final String sha;
+  final String message;
+  final String authorName;
+  final DateTime? committedAt;
+  final List<GithubCommitFile> files;
+
+  static GithubCommitDetail fromJson(Map<String, Object?> json) {
+    final commit = ghMap(json['commit']);
+    final author = ghMap(commit['author']);
+    return GithubCommitDetail(
+      sha: ghString(json['sha']),
+      message: ghString(commit['message']),
+      authorName: ghString(author['name']),
+      committedAt: ghDate(author['date']),
+      files: ghList(json['files'])
+          .map((item) => GithubCommitFile.fromJson(ghMap(item)))
+          .toList(growable: false),
+    );
+  }
+}
+
+/// One changed file in a commit (REST `files[]` entry).
+final class GithubCommitFile {
+  const GithubCommitFile({
+    required this.filename,
+    required this.status,
+    required this.additions,
+    required this.deletions,
+    this.patch = '',
+  });
+
+  final String filename;
+  final String status;
+  final int additions;
+  final int deletions;
+  final String patch;
+
+  static GithubCommitFile fromJson(Map<String, Object?> json) {
+    return GithubCommitFile(
+      filename: ghString(json['filename']),
+      status: ghString(json['status'], fallback: 'modified'),
+      additions: ghInt(json['additions']),
+      deletions: ghInt(json['deletions']),
+      patch: ghString(json['patch']),
+    );
+  }
+}
+
 String _messageHeadline(String message) {
   final trimmed = message.trim();
   if (trimmed.isEmpty) return '(no commit message)';

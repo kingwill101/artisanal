@@ -17,6 +17,7 @@ export 'pull_request_commit.dart';
 export 'pull_request.dart';
 export 'merge_info.dart';
 export 'notification.dart';
+export 'release.dart';
 export 'repo_entry.dart';
 export 'review_comment.dart';
 export 'repository_label.dart';
