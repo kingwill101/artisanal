@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Commit detail gains a full-screen diff viewer: Enter on a file in
+  the commit dialog pushes a page route reusing the PR diff-review
+  session/viewport (`[`/`]` files, `s` layout, `j`/`k` anchors),
+  Escape pops back to the dialog.
 - Move the GitHub dashboard from `pkgs/artisanal_widgets/example/github_cli`
   to `apps/github_cli` as a standalone workspace application.
 - Update replay scenario lookup for the new application location.

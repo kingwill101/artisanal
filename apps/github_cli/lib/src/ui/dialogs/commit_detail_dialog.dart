@@ -12,6 +12,7 @@ final class GithubCommitDetailDialog extends w.StatefulWidget {
     required this.loading,
     required this.error,
     required this.onClose,
+    this.onOpenFullDiff,
     super.key,
   });
 
@@ -19,6 +20,9 @@ final class GithubCommitDetailDialog extends w.StatefulWidget {
   final bool loading;
   final String? error;
   final tui.Cmd? Function() onClose;
+
+  /// Opens the full diff viewer route for [file] (Enter key).
+  final void Function(GithubCommitFile file)? onOpenFullDiff;
 
   @override
   w.State<GithubCommitDetailDialog> createState() =>
@@ -46,6 +50,12 @@ final class _GithubCommitDetailDialogState
     if (key.isChar('k') || key.type == tui.KeyType.up) {
       setState(
         () => _selectedFile = (_selectedFile + files.length - 1) % files.length,
+      );
+      return tui.Cmd.none();
+    }
+    if (key.type == tui.KeyType.enter) {
+      widget.onOpenFullDiff?.call(
+        files[_selectedFile.clamp(0, files.length - 1)],
       );
       return tui.Cmd.none();
     }
@@ -135,6 +145,10 @@ final class _GithubCommitDetailDialogState
                     ),
                   ),
                 ),
+              ),
+              w.Text(
+                '↑↓ files | enter full diff viewer | esc close',
+                style: hint,
               ),
             ],
           ],

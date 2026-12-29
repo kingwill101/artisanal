@@ -800,6 +800,17 @@ void main() {
 
     tester.tap(tester.find.textLocation('Wire widgets'));
     await _pumpUntil(tester, () => tester.view.contains('+added line'));
+
+    // Enter pushes the full-screen diff viewer route for the file.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('esc back'));
+    expect(tester.view, contains('lib/main.dart'));
+    expect(tester.view, contains('added line'));
+
+    // Escape pops back to the commit detail dialog.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('+added line'));
+    expect(tester.view, isNot(contains('esc back')));
   });
 
   test('palette dispatches a workflow and lists releases', () async {
@@ -904,7 +915,8 @@ void main() {
     }
     await _pumpUntil(
       tester,
-      () => client.loadDashboardRepositories.last.repository ==
+      () =>
+          client.loadDashboardRepositories.last.repository ==
           'kingwill101/artisanal',
     );
   });
@@ -3985,7 +3997,7 @@ final class _FakeGithubClient
           status: 'modified',
           additions: 1,
           deletions: 0,
-          patch: '+added line',
+          patch: '@@ -1 +1 @@\n+added line',
         ),
       ],
     );

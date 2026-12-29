@@ -11,6 +11,7 @@ import '../state/notifiers.dart';
 import '../ui/dashboard/detail_pane.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart';
+import '../ui/dialogs/commit_diff_page.dart';
 import '../ui/dialogs/help_dialog.dart' show githubPullRequestShortcutHelpRows;
 import 'dashboard.dart';
 import 'link_router.dart';
@@ -215,6 +216,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         helpRows: githubPullRequestShortcutHelpRows,
         savedSearches: _uiState.savedSearches,
         onSearchSubmitted: _uiState.recordSavedSearch,
+        onOpenCommitDiff: _openCommitDiffPage,
         onSelectRepository: (_) => tui.Cmd.none(),
         onDialogsChanged: _syncDialogs,
       ),
@@ -596,6 +598,18 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     if (repository == null || number == null) return tui.Cmd.none();
     _target = GithubPullRequestTarget(repository: repository, number: number);
     return _reload(clearDashboard: true);
+  }
+
+  void _openCommitDiffPage(GithubCommitFile file) {
+    final detail = _detail.commitDetail;
+    if (detail == null) return;
+    final index = detail.files.indexOf(file);
+    _dialogs.pushPage(
+      GithubCommitDiffPage(
+        detail: detail,
+        initialFileIndex: index < 0 ? 0 : index,
+      ),
+    );
   }
 
   tui.Cmd _openDashboard() {

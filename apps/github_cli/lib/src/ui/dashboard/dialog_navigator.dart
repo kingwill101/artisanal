@@ -3,6 +3,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../../app/action_coordinator.dart';
 import '../../app/detail_loader.dart';
+import '../../models/pull_request_commit.dart';
 import '../../state/notifiers.dart';
 import '../dialogs/action_prompt_dialog.dart';
 import '../dialogs/assignees_dialog.dart';
@@ -139,6 +140,7 @@ List<GithubDialogRoute> githubDashboardDialogs({
   required List<(String key, String description)> helpRows,
   required List<String> savedSearches,
   required void Function(String query) onSearchSubmitted,
+  required void Function(GithubCommitFile file) onOpenCommitDiff,
   required tui.Cmd? Function(String repository) onSelectRepository,
   required void Function() onDialogsChanged,
 }) {
@@ -426,6 +428,7 @@ List<GithubDialogRoute> githubDashboardDialogs({
           loading: detail.commitDetailLoading,
           error: detail.commitDetailError,
           onClose: wrapClose(actions.closeCommitDetail),
+          onOpenFullDiff: onOpenCommitDiff,
         );
       }),
       onRouteClosed: () => actions.closeCommitDetail(),

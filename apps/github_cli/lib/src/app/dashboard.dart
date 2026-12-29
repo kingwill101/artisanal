@@ -11,6 +11,8 @@ import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart' show GithubFooterActions;
+import '../models/pull_request_commit.dart';
+import '../ui/dialogs/commit_diff_page.dart';
 import '../ui/dialogs/help_dialog.dart' show githubDashboardShortcutHelpRows;
 import 'link_router.dart';
 import 'persistence.dart';
@@ -694,6 +696,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         helpRows: githubDashboardShortcutHelpRows,
         savedSearches: _uiState.savedSearches,
         onSearchSubmitted: _uiState.recordSavedSearch,
+        onOpenCommitDiff: _openCommitDiffPage,
         onSelectRepository: _openRepositoryFromOverview,
         onDialogsChanged: _syncDialogs,
       ),
@@ -757,6 +760,18 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   String? _selectedNotificationId() {
     if (_queue.tabIndex != 4) return null;
     return _queue.selectedItem?.notificationId;
+  }
+
+  void _openCommitDiffPage(GithubCommitFile file) {
+    final detail = _detail.commitDetail;
+    if (detail == null) return;
+    final index = detail.files.indexOf(file);
+    _dialogs.pushPage(
+      GithubCommitDiffPage(
+        detail: detail,
+        initialFileIndex: index < 0 ? 0 : index,
+      ),
+    );
   }
 
   tui.Cmd? _openSelectedDetailWithRead() {

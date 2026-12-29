@@ -59,6 +59,7 @@ final class GithubCommitDetail {
     required this.authorName,
     required this.committedAt,
     required this.files,
+    this.repository = '',
   });
 
   final String sha;
@@ -67,11 +68,15 @@ final class GithubCommitDetail {
   final DateTime? committedAt;
   final List<GithubCommitFile> files;
 
+  /// `owner/repo` from the REST commit object (may be empty for fakes).
+  final String repository;
+
   static GithubCommitDetail fromJson(Map<String, Object?> json) {
     final commit = ghMap(json['commit']);
     final author = ghMap(commit['author']);
     return GithubCommitDetail(
       sha: ghString(json['sha']),
+      repository: ghString(ghMap(json['repository'])['full_name']),
       message: ghString(commit['message']),
       authorName: ghString(author['name']),
       committedAt: ghDate(author['date']),
