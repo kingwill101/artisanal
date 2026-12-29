@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2-wip
+## 0.1.2
 
 - Wire OSC 7501 program status tracking into `VirtualTerminal`: forward
   OSC 7501/133 `A`/9;4 sequences to `ProgramStatusStore`, answer

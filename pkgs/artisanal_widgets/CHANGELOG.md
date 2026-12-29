@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.3
+## 0.5.0
 
 - `PromptFooterBar` hints now allocate greedily: early hints
   render whole at natural width, the first overflowing hint

@@ -9,7 +9,7 @@
   TUI is killed (`kill`, IDE stop, terminal close). Disable with
   `ProgramOptions.withoutSignalHandlers()` as before.
 
-## 0.6.3
+## 0.7.0
 
 - `FilePickerModel.setWidth` now actually truncates rows
   (previously a no-op); `WindowSizeMsg` also carries the width,
