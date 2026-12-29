@@ -337,6 +337,52 @@ final class GhCliClient
     ]);
   }
 
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {
+    await _runVoid([
+      'run',
+      'rerun',
+      '$runDatabaseId',
+      '--repo',
+      repository,
+      if (failedOnly) '--failed',
+    ]);
+  }
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {
+    await _runVoid(['run', 'cancel', '$runDatabaseId', '--repo', repository]);
+  }
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    final result = await io.Process.run(executable, [
+      'run',
+      'view',
+      '$runDatabaseId',
+      '--repo',
+      repository,
+      '--log',
+      '--job',
+      '$jobDatabaseId',
+    ]);
+    if (result.exitCode != 0) {
+      throw GhCliException(_failureMessage(const ['run', 'view'], result));
+    }
+    return result.stdout.toString();
+  }
+
   /// Runs a command whose (possibly empty) stdout is discarded.
   Future<void> _runVoid(List<String> arguments) async {
     final result = await io.Process.run(executable, arguments);

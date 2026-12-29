@@ -12,6 +12,11 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- CI actions from the run tab: `R` reruns failed jobs, `l` opens the
+  first failed job's logs in a viewer dialog, and `x` prompts to cancel
+  the run (type `cancel` to confirm). Palette gains matching entries.
+  Job database ids are now parsed from run-detail payloads; the HTTP
+  client's log fetch reports unsupported (REST returns a zip).
 - Submit-review flow: `V` (or palette "Submit review") opens a verdict
   dialog (approve / request changes / comment, tab or 1/2/3 to pick) with
   a summary body, submitted via REST `POST .../pulls/{n}/reviews` in both

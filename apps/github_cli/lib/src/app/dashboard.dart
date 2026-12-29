@@ -168,6 +168,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openSelectedRepositoryLabels: _detailLoader.openSelectedRepositoryLabels,
       openActionPrompt: _actions.openActionPrompt,
       openSubmitReview: _actions.openSubmitReview,
+      rerunWorkflowRun: _actions.rerunWorkflowRun,
+      openRunLogs: _actions.openRunLogs,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -312,6 +314,14 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       final command = _handleDiffInteractionKey(msg, shortcut);
       if (command != null) return command;
     }
+    if (_detailLoader.runTabActive) {
+      if (msg.key.isChar('R')) {
+        return _actions.rerunWorkflowRun(failedOnly: true);
+      }
+      if (msg.key.isChar('l')) {
+        return _actions.openRunLogs();
+      }
+    }
     if (_uiState.layoutMode.isFocused) {
       final focusedCommand = _navigation.handleFocusedShortcut(shortcut);
       if (focusedCommand != null) return focusedCommand;
@@ -357,7 +367,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.addLabels =>
         _detailLoader.openSelectedRepositoryLabels(),
       GithubDashboardShortcut.removeLabels =>
-        _selectedNotificationId() != null
+        _detailLoader.runTabActive
+            ? _actions.openCancelWorkflowRunPrompt()
+            : _selectedNotificationId() != null
             ? _dataCoordinator.markNotificationDone(_selectedNotificationId()!)
             : _detailLoader.openSelectedRepositoryLabels(),
       GithubDashboardShortcut.commandPalette =>

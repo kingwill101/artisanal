@@ -127,6 +127,18 @@ final class GithubNotificationActionFailedMsg extends tui.Msg {
   final String message;
 }
 
+final class GithubRunLogsLoadedMsg extends tui.Msg {
+  const GithubRunLogsLoadedMsg(this.text);
+
+  final String text;
+}
+
+final class GithubRunLogsFailedMsg extends tui.Msg {
+  const GithubRunLogsFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubReviewThreadStatesLoadedMsg extends tui.Msg {
   const GithubReviewThreadStatesLoadedMsg(this.states);
 

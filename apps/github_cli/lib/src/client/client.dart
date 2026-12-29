@@ -118,6 +118,26 @@ abstract interface class GithubDashboardClient {
     required String body,
   }) => throw UnimplementedError();
 
+  /// Re-runs a workflow run (failed jobs only when [failedOnly]).
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) => throw UnimplementedError();
+
+  /// Cancels an in-progress workflow run.
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) => throw UnimplementedError();
+
+  /// Plain-text logs for one job of a workflow run.
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) => throw UnimplementedError();
+
   Future<GithubWorkflowRunDetail> loadWorkflowRunDetail({
     required String repository,
     required int databaseId,

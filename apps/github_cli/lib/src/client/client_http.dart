@@ -519,6 +519,39 @@ final class GithubHttpClient
   }
 
   @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {
+    await _post(
+      '/repos/$repository/actions/runs/$runDatabaseId/'
+      '${failedOnly ? 'rerun-failed-jobs' : 'rerun'}',
+    );
+  }
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {
+    await _post('/repos/$repository/actions/runs/$runDatabaseId/cancel');
+  }
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    // The REST job-logs endpoint returns a zip archive; the HTTP
+    // client has no unzip support. The gh CLI client handles logs.
+    throw const GhCliException(
+      'Job logs are unavailable over the HTTP client; use the gh CLI client.',
+    );
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

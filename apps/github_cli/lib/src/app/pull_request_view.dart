@@ -139,6 +139,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openSelectedRepositoryLabels: _detailLoader.openSelectedRepositoryLabels,
       openActionPrompt: _actions.openActionPrompt,
       openSubmitReview: _actions.openSubmitReview,
+      rerunWorkflowRun: _actions.rerunWorkflowRun,
+      openRunLogs: _actions.openRunLogs,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );

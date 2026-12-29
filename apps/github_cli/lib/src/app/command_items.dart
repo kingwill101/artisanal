@@ -30,6 +30,8 @@ final class GithubDashboardCommandItems {
     required this.openSelectedRepositoryLabels,
     required this.openActionPrompt,
     required this.openSubmitReview,
+    required this.rerunWorkflowRun,
+    required this.openRunLogs,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -56,6 +58,8 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openSelectedRepositoryLabels;
   final tui.Cmd Function(GithubActionPromptKind kind) openActionPrompt;
   final tui.Cmd Function() openSubmitReview;
+  final tui.Cmd Function({bool failedOnly}) rerunWorkflowRun;
+  final tui.Cmd Function() openRunLogs;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -289,6 +293,22 @@ final class GithubDashboardCommandItems {
         tags: const ['approve', 'request changes', 'review'],
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSubmitReview),
+      ),
+      w.CommandPaletteItem(
+        label: 'Rerun failed jobs',
+        shortcut: 'R',
+        group: 'Actions',
+        tags: const ['rerun', 'retry', 'ci'],
+        enabled: isRun,
+        onSelect: () => paletteAction(() => rerunWorkflowRun(failedOnly: true)),
+      ),
+      w.CommandPaletteItem(
+        label: 'View job logs',
+        shortcut: 'l',
+        group: 'Actions',
+        tags: const ['logs', 'output', 'ci'],
+        enabled: isRun,
+        onSelect: () => paletteAction(openRunLogs),
       ),
       w.CommandPaletteItem(
         label: 'Merge pull request',

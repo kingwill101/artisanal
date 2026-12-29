@@ -25,7 +25,10 @@ final class GithubDashboardActionCoordinator {
   final tui.Cmd Function({bool clearDashboard}) loadDashboard;
 
   bool handlesMessage(tui.Msg msg) {
-    return msg is GithubActionCompletedMsg || msg is GithubActionFailedMsg;
+    return msg is GithubActionCompletedMsg ||
+        msg is GithubActionFailedMsg ||
+        msg is GithubRunLogsLoadedMsg ||
+        msg is GithubRunLogsFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -37,7 +40,96 @@ final class GithubDashboardActionCoordinator {
       detail.applyActionError(msg.message);
       return null;
     }
+    if (msg is GithubRunLogsLoadedMsg) {
+      detail.applyRunLogsLoaded(msg.text);
+      return null;
+    }
+    if (msg is GithubRunLogsFailedMsg) {
+      detail.applyRunLogsError(msg.message);
+      return null;
+    }
     return null;
+  }
+
+  ({String repository, int runDatabaseId})? _runTarget() {
+    final item = detail.runDetailItem ?? queue.selectedItem;
+    final repository = data.repositoryFor(item);
+    final runDatabaseId =
+        item?.workflowRunDatabaseId ?? detail.runDetail?.run.databaseId;
+    if (item == null ||
+        repository == null ||
+        runDatabaseId == null ||
+        runDatabaseId <= 0) {
+      return null;
+    }
+    return (repository: repository, runDatabaseId: runDatabaseId);
+  }
+
+  /// Re-runs the selected workflow run (failed jobs only by default).
+  tui.Cmd rerunWorkflowRun({bool failedOnly = true}) {
+    final target = _runTarget();
+    if (target == null) {
+      detail.applyNotice('No workflow run selected.');
+      return tui.Cmd.none();
+    }
+    return tui.Cmd(() async {
+      try {
+        await client().rerunWorkflowRun(
+          repository: target.repository,
+          runDatabaseId: target.runDatabaseId,
+          failedOnly: failedOnly,
+        );
+        return GithubActionCompletedMsg(
+          failedOnly ? 'Rerun queued for failed jobs.' : 'Rerun queued.',
+        );
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openCancelWorkflowRunPrompt() {
+    final item = detail.runDetailItem ?? queue.selectedItem;
+    if (item == null || item.target != GithubDisplayTarget.workflowRun) {
+      detail.applyNotice('Select a workflow run to cancel.');
+      return tui.Cmd.none();
+    }
+    detail.openActionPrompt(GithubActionPromptKind.cancelWorkflowRun, item);
+    return tui.Cmd.none();
+  }
+
+  /// Opens logs for the first failed job (else the first job).
+  tui.Cmd openRunLogs() {
+    final target = _runTarget();
+    final jobs = detail.runDetail?.jobs ?? const [];
+    final job =
+        jobs
+            .where((job) => job.hasFailures && job.databaseId > 0)
+            .firstOrNull ??
+        jobs.where((job) => job.databaseId > 0).firstOrNull;
+    if (target == null || job == null) {
+      detail.applyNotice('No completed job logs available.');
+      return tui.Cmd.none();
+    }
+    detail.openRunLogs(job.name);
+    return tui.Cmd(() async {
+      try {
+        return GithubRunLogsLoadedMsg(
+          await client().loadWorkflowRunJobLogs(
+            repository: target.repository,
+            runDatabaseId: target.runDatabaseId,
+            jobDatabaseId: job.databaseId,
+          ),
+        );
+      } catch (error) {
+        return GithubRunLogsFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd closeRunLogs() {
+    detail.closeRunLogs();
+    return tui.Cmd.none();
   }
 
   tui.Cmd openActionPrompt(GithubActionPromptKind kind) {
@@ -266,6 +358,7 @@ final class GithubDashboardActionCoordinator {
       return tui.Cmd.none();
     }
     if (prompt.kind != GithubActionPromptKind.addReviewComment &&
+        prompt.kind != GithubActionPromptKind.cancelWorkflowRun &&
         kind == null) {
       return tui.Cmd.none();
     }
@@ -286,6 +379,11 @@ final class GithubDashboardActionCoordinator {
     if (prompt.kind == GithubActionPromptKind.closePullRequest &&
         value.trim().toLowerCase() != 'close') {
       detail.applyActionError('Type close to confirm.');
+      return tui.Cmd.none();
+    }
+    if (prompt.kind == GithubActionPromptKind.cancelWorkflowRun &&
+        value.trim().toLowerCase() != 'cancel') {
+      detail.applyActionError('Type cancel to confirm.');
       return tui.Cmd.none();
     }
 
@@ -352,6 +450,16 @@ final class GithubDashboardActionCoordinator {
               number: prompt.item.number,
             );
             return const GithubActionCompletedMsg('Pull request closed.');
+          case GithubActionPromptKind.cancelWorkflowRun:
+            final runDatabaseId = prompt.item.workflowRunDatabaseId;
+            if (runDatabaseId == null || runDatabaseId <= 0) {
+              throw const GhCliException('No workflow run selected.');
+            }
+            await client().cancelWorkflowRun(
+              repository: repository,
+              runDatabaseId: runDatabaseId,
+            );
+            return const GithubActionCompletedMsg('Run cancelled.');
         }
       } catch (error) {
         return GithubActionFailedMsg(error.toString());

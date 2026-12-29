@@ -177,6 +177,11 @@ final class GithubDashboardDetailLoader {
     return item != null && _isActiveDetailItem(item, detail.diffItem);
   }
 
+  bool get runTabActive {
+    final item = queue.selectedItem;
+    return item != null && _isActiveDetailItem(item, detail.runDetailItem);
+  }
+
   tui.Cmd openSelectedUrl() {
     final item = queue.selectedItem;
     final url = item?.url ?? data.dashboard?.repository.url;

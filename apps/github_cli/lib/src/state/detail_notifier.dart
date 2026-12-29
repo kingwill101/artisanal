@@ -403,6 +403,10 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _runDetail = null;
     _runDetailError = null;
     _runDetailLoading = false;
+    _runLogsOpen = false;
+    _runLogsText = '';
+    _runLogsLoading = false;
+    _runLogsError = null;
     notifyListeners();
   }
 
@@ -440,6 +444,46 @@ final class GithubDetailNotifier extends ChangeNotifier {
   GithubDisplayItem? _submitReviewItem;
 
   GithubDisplayItem? get submitReviewItem => _submitReviewItem;
+
+  bool _runLogsOpen = false;
+  String _runLogsText = '';
+  bool _runLogsLoading = false;
+  String? _runLogsError;
+  String _runLogsJobName = '';
+
+  bool get runLogsOpen => _runLogsOpen;
+  String get runLogsText => _runLogsText;
+  bool get runLogsLoading => _runLogsLoading;
+  String? get runLogsError => _runLogsError;
+  String get runLogsJobName => _runLogsJobName;
+
+  void openRunLogs(String jobName) {
+    _runLogsOpen = true;
+    _runLogsJobName = jobName;
+    _runLogsText = '';
+    _runLogsLoading = true;
+    _runLogsError = null;
+    notifyListeners();
+  }
+
+  void applyRunLogsLoaded(String text) {
+    _runLogsText = text;
+    _runLogsLoading = false;
+    _runLogsError = null;
+    notifyListeners();
+  }
+
+  void applyRunLogsError(String message) {
+    _runLogsLoading = false;
+    _runLogsError = message;
+    notifyListeners();
+  }
+
+  void closeRunLogs() {
+    if (!_runLogsOpen) return;
+    _runLogsOpen = false;
+    notifyListeners();
+  }
 
   void openSubmitReview(GithubDisplayItem item) {
     _submitReviewItem = item;
@@ -576,6 +620,10 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _runDetail = null;
     _runDetailError = null;
     _runDetailLoading = false;
+    _runLogsOpen = false;
+    _runLogsText = '';
+    _runLogsLoading = false;
+    _runLogsError = null;
     _commentsItem = null;
     _comments = const <GithubCommentItem>[];
     _commentsError = null;

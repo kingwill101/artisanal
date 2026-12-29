@@ -695,6 +695,30 @@ void main() {
     );
   });
 
+  test('R in the run tab reruns failed jobs and l opens logs', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('4');
+    await _pumpUntil(tester, () => tester.view.contains('Validate widgets'));
+    tester.sendKey('i');
+    await _pumpUntil(tester, () => tester.view.contains('analyze'));
+
+    tester.sendKey('R');
+    await _pumpUntil(tester, () => client.rerunCalls.isNotEmpty);
+    expect(client.rerunCalls.single.runDatabaseId, 9001);
+    expect(client.rerunCalls.single.failedOnly, isTrue);
+
+    tester.sendKey('l');
+    await _pumpUntil(tester, () => tester.view.contains('job 555 log line'));
+  });
+
   test('V submits an approving review from the dashboard', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -2753,6 +2777,7 @@ GithubWorkflowRunDetail _sampleRunDetail() {
     ),
     jobs: [
       GithubWorkflowJobItem(
+        databaseId: 555,
         name: 'analyze',
         status: 'completed',
         conclusion: 'success',
@@ -3007,6 +3032,28 @@ final class _RecordingGithubClient implements GithubDashboardClient {
     required GithubReviewEvent event,
     required String body,
   }) async {}
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
@@ -3316,6 +3363,40 @@ final class _FakeGithubClient
       event: event,
       body: body,
     ));
+  }
+
+  final rerunCalls =
+      <({String repository, int runDatabaseId, bool failedOnly})>[];
+  final cancelledRuns = <(String repository, int runDatabaseId)>[];
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {
+    rerunCalls.add((
+      repository: repository,
+      runDatabaseId: runDatabaseId,
+      failedOnly: failedOnly,
+    ));
+  }
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {
+    cancelledRuns.add((repository, runDatabaseId));
+  }
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return 'job $jobDatabaseId log line\nsecond line';
   }
 
   @override
@@ -3645,6 +3726,28 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3901,6 +4004,28 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     required GithubReviewEvent event,
     required String body,
   }) async {}
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({

@@ -8,6 +8,7 @@ enum GithubActionPromptKind {
   removeLabels,
   mergePullRequest,
   closePullRequest,
+  cancelWorkflowRun,
 }
 
 final class GithubActionPrompt {
@@ -29,6 +30,7 @@ final class GithubActionPrompt {
       GithubActionPromptKind.removeLabels => 'Remove labels',
       GithubActionPromptKind.mergePullRequest => 'Merge pull request',
       GithubActionPromptKind.closePullRequest => 'Close pull request',
+      GithubActionPromptKind.cancelWorkflowRun => 'Cancel workflow run',
     };
   }
 
@@ -45,6 +47,8 @@ final class GithubActionPrompt {
       GithubActionPromptKind.mergePullRequest => 'Enter merge, squash, rebase, auto-merge, disable-auto, or an admin-* action.',
       GithubActionPromptKind.closePullRequest =>
         'Type close to close PR #${item.number}.',
+      GithubActionPromptKind.cancelWorkflowRun =>
+        'Type cancel to cancel run #${item.number}.',
     };
   }
 
@@ -56,6 +60,7 @@ final class GithubActionPrompt {
       GithubActionPromptKind.removeLabels => 'needs-review',
       GithubActionPromptKind.mergePullRequest => 'squash',
       GithubActionPromptKind.closePullRequest => 'close',
+      GithubActionPromptKind.cancelWorkflowRun => 'cancel',
     };
   }
 
@@ -66,7 +71,8 @@ final class GithubActionPrompt {
       GithubActionPromptKind.addLabels ||
       GithubActionPromptKind.removeLabels ||
       GithubActionPromptKind.mergePullRequest ||
-      GithubActionPromptKind.closePullRequest => 1,
+      GithubActionPromptKind.closePullRequest ||
+      GithubActionPromptKind.cancelWorkflowRun => 1,
     };
   }
 }

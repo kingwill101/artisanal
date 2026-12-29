@@ -18,6 +18,8 @@ const githubDashboardShortcutHelpRows = <(String key, String description)>[
   ('v', 'review comments'),
   ('V', 'submit review (approve / request changes)'),
   ('i', 'workflow run info'),
+  ('R', 'rerun failed jobs (run tab)'),
+  ('l', 'job logs (run tab)'),
   ('a', 'comment'),
   ('b / l', 'labels'),
   ('x', 'remove labels (mark notification done in inbox)'),

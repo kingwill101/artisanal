@@ -11,6 +11,7 @@ import '../dialogs/labels_dialog.dart';
 import '../dialogs/merge_dialog.dart';
 import '../dialogs/repositories_dialog.dart';
 import '../dialogs/repository_prompt.dart';
+import '../dialogs/run_logs_dialog.dart';
 import '../dialogs/search_prompt.dart';
 import '../dialogs/submit_review_dialog.dart';
 
@@ -261,6 +262,21 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => actions.closeSubmitReview(),
+    ));
+  }
+  if (detail.runLogsOpen) {
+    routes.add((
+      id: 'run-logs',
+      builder: (context) => listen((context) {
+        return GithubRunLogsDialog(
+          jobName: detail.runLogsJobName,
+          text: detail.runLogsText,
+          loading: detail.runLogsLoading,
+          error: detail.runLogsError,
+          onClose: wrapClose(actions.closeRunLogs),
+        );
+      }),
+      onRouteClosed: () => actions.closeRunLogs(),
     ));
   }
   if (detail.helpOpen) {
