@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, Layout, Style;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -67,16 +67,33 @@ class KeyHint extends StatelessWidget {
       descriptionStyle ?? sbTheme?.labelStyle ?? theme.bodySmall,
     )..foreground(dFg);
 
-    return Row(
-      gap: gap,
-      children: [
-        Frame(
-          padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
-          background: kBg,
-          child: Text(keyLabel, style: kStyle),
-        ),
-        Text(description, style: dStyle),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
+        // Key frame padding (2) + gap.
+        final descBudget = width - (Layout.visibleLength(keyLabel) + 2) - gap;
+        return Row(
+          gap: gap,
+          children: [
+            Frame(
+              padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
+              background: kBg,
+              child: Text(keyLabel, style: kStyle),
+            ),
+            Expanded(
+              child: Text(
+                description,
+                style: dStyle,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: descBudget > 3 ? descBudget : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart' show Color, Layout;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -70,17 +70,22 @@ class PromptFooterBar extends StatelessWidget {
         children: [
           // Left: action buttons
           Row(gap: 1, children: actions),
-          // Right: keyboard hints
-          Row(
-            gap: 2,
-            children: [
-              for (final hint in hints)
-                _FooterHint(
-                  keyLabel: hint.key,
-                  description: hint.description,
-                  foreground: hintFg,
-                ),
-            ],
+          // Right: keyboard hints (shrink/ellipsize before actions do)
+          Flexible(
+            child: Row(
+              gap: 2,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                for (final hint in hints)
+                  Flexible(
+                    child: _FooterHint(
+                      keyLabel: hint.key,
+                      description: hint.description,
+                      foreground: hintFg,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -111,12 +116,31 @@ class _FooterHint extends StatelessWidget {
     final keyStyle = copyStyle(theme.labelSmall)..foreground(fg);
     final descStyle = copyStyle(theme.bodySmall)..foreground(fg);
 
-    return Row(
-      gap: 1,
-      children: [
-        Text(keyLabel, style: keyStyle),
-        Text(description, style: descStyle),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
+        final descBudget = width - Layout.visibleLength(keyLabel) - 1;
+        // Drop the hint entirely when it cannot show its key plus a
+        // minimal description instead of clipping the key mid-label.
+        if (descBudget < 4) return SizedBox.shrink();
+        return Row(
+          gap: 1,
+          children: [
+            Text(keyLabel, style: keyStyle),
+            Flexible(
+              child: Text(
+                description,
+                style: descStyle,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: descBudget > 3 ? descBudget : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

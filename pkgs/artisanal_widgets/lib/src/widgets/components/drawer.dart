@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/terminal.dart' show KeyType;
 
 import '_component_foundation.dart';
 import 'sidebar.dart';
@@ -88,13 +90,25 @@ class Drawer extends StatelessWidget {
             child: panel,
           );
 
-    return Stack(
+    final stack = Stack(
       fit: StackFit.expand,
       children: [
         IgnorePointer(ignoring: true, child: dimmedChild),
         Positioned(left: 0, right: 0, top: 0, bottom: 0, child: dismissLayer),
         positioned,
       ],
+    );
+
+    if (!dismissible || onDismiss == null) return stack;
+    return KeyboardListener(
+      onKey: (msg) {
+        if (msg.key.type == KeyType.escape) {
+          onDismiss!();
+          return Cmd.none();
+        }
+        return null;
+      },
+      child: stack,
     );
   }
 }

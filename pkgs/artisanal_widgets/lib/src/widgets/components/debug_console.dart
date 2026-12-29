@@ -18,6 +18,7 @@ import '../layout/_layout_core.dart'
         CrossAxisAlignment,
         Divider,
         EdgeInsets,
+        LayoutBuilder,
         MainAxisAlignment,
         Row,
         SizedBox,
@@ -404,19 +405,31 @@ class _DebugConsoleRow extends StatelessWidget {
     return Container(
       color: theme.resolvedSurfaceVariant,
       padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(style: prefixStyle, text: '[${entry.timestampLabel}] '),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Ellipsis overflow only engages with an explicit maxWidth.
+          final inner = constraints.maxWidth.isFinite
+              ? constraints.maxWidth.toInt()
+              : (1 << 30);
+          return Text.rich(
             TextSpan(
-              style: levelStyle,
-              text: '${entry.level.toUpperCase().padRight(5)} ',
+              children: [
+                TextSpan(
+                  style: prefixStyle,
+                  text: '[${entry.timestampLabel}] ',
+                ),
+                TextSpan(
+                  style: levelStyle,
+                  text: '${entry.level.toUpperCase().padRight(5)} ',
+                ),
+                TextSpan(style: messageStyle, text: entry.message),
+              ],
             ),
-            TextSpan(style: messageStyle, text: entry.message),
-          ],
-        ),
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            maxWidth: inner > 3 ? inner : null,
+          );
+        },
       ),
     );
   }

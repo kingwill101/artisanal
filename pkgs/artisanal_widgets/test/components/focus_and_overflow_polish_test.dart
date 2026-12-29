@@ -1607,6 +1607,143 @@ void main() {
       expect(b.focusedId, 'movable');
     });
 
+    test('KeyHint ellipsizes its description', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 6);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        KeyHint(keyLabel: 'ctrl+shift+p', description: 'Open command palette'),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('Open c...'));
+      for (final line in plainView.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(24), reason: line);
+      }
+    });
+
+    test('ProgressIndicator shrinks to fit with its label', () async {
+      final tester = WidgetTester(screenWidth: 16, screenHeight: 6);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        ProgressIndicator(value: 0.75, width: 20, showLabel: true),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('75%'));
+      for (final line in plainView.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(16), reason: line);
+      }
+    });
+
+    test('StatusLine regions fit narrow widths by priority', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 6);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        StatusLine(
+          left: [StatusItem.text('feature/long-branch')],
+          center: [StatusItem.text('Ln 12, Col 34')],
+          right: [StatusItem.text('UTF-8  LF  main')],
+        ),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('feature/long-branch'));
+      for (final line in plainView.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(24), reason: line);
+      }
+    });
+
+    test('DiffReviewPane paths ellipsize at narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 14);
+      addTearDown(tester.dispose);
+      String diffFor(String name) =>
+          'diff --git a/$name b/$name\n--- a/$name\n+++ b/$name\n@@ -1,1 +1,1 @@\n+added $name\n';
+      await tester.pumpWidget(
+        DiffReviewPane(
+          files: [
+            DiffReviewFile(
+              path: 'lib/features/authentication/session/token_refresh_service.dart',
+              diff: diffFor('token_refresh_service.dart'),
+              additions: 120,
+              deletions: 45,
+            ),
+          ],
+        ),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('lib/features/...'));
+      expect(plainView, contains('token_refresh_servic...'));
+      expect(plainView, contains('+120'));
+    });
+
+    test('Drawer dismisses with Escape', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(tester.dispose);
+      var dismissed = 0;
+      await tester.pumpWidget(
+        Drawer(
+          open: true,
+          onDismiss: () {
+            dismissed++;
+            return null;
+          },
+          drawer: Text('DrawerPick'),
+          child: Text('Main'),
+        ),
+      );
+      tester.sendSpecialKey(KeyType.escape);
+      expect(dismissed, 1);
+    });
+
+    test('Sidebar clamps to the available width', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Sidebar(width: 24, sidebar: Text('SideContent'), child: Text('Main')),
+      );
+      for (final line in plain(tester.view).split('\n')) {
+        expect(line.length, lessThanOrEqualTo(20), reason: line);
+      }
+      expect(plain(tester.view), contains('SideContent'));
+    });
+
+    test('PromptFooterBar drops unfittable hints', () async {
+      final tester = WidgetTester(screenWidth: 28, screenHeight: 8);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        PromptFooterBar(
+          actions: [
+            Button(label: 'Send', size: ButtonSize.small),
+            Button(label: 'Attach', size: ButtonSize.small),
+          ],
+          hints: [
+            (key: 'ctrl+s', description: 'save'),
+            (key: 'ctrl+c', description: 'cancel'),
+          ],
+        ),
+      );
+      final plainView = plain(tester.view);
+      expect(plainView, contains('Send'));
+      expect(
+        plainView,
+        isNot(contains('ct ')),
+        reason: 'no clipped key labels',
+      );
+      for (final line in plainView.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(28), reason: line);
+      }
+    });
+
+    test('DebugConsole ellipsizes long log lines', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final controller = DebugConsoleController(initiallyVisible: true);
+      controller.add('a very long log line that exceeds the pane width here');
+      await tester.pumpWidget(DebugConsole(controller: controller));
+      final plainView = plain(tester.view);
+      expect(plainView, contains('...'));
+      for (final line in plainView.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(24), reason: line);
+      }
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

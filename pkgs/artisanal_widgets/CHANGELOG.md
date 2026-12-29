@@ -86,6 +86,17 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- `Drawer` dismisses with Escape when dismissible (previously
+  backdrop-tap only); `Sidebar` clamps its width to the available
+  space minus the gap instead of painting past the edge.
+- More narrow-width ellipsizing: `KeyHint` descriptions,
+  `ProgressIndicator`/`LinearProgressIndicator` bar cells clamp to
+  the available width including label/borders, `StatusLine` text
+  regions allocate by priority (left, right, center) and ellipsize,
+  `DiffReviewPane` header path and file names ellipsize, and
+  `PromptFooterBar` hints shrink/drop cleanly instead of clipping
+  key labels mid-word. `DebugConsole` rows now pass an explicit
+  `maxWidth` so their ellipsis overflow actually engages.
 - Focus recovery moved to scope/input boundaries (`FocusController.
   recoverTabTraversal`): Tab resumes after disable/re-enable in
   Focusable and input-only scopes without an idle sibling scope

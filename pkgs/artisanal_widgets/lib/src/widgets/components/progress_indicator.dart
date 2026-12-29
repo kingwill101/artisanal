@@ -5,7 +5,7 @@ import '_component_foundation.dart';
 import 'package:artisanal/runtime.dart' show Cmd;
 
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, Layout, Style;
 
 /// Predefined fill/track character sets for [ProgressIndicator].
 enum ProgressStyle {
@@ -122,12 +122,40 @@ class ProgressIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int availWidth) {
     final theme = ThemeScope.of(context);
     final clamped = value.clamp(0.0, 1.0);
     final (fill, track) = _resolveChars();
-    final filledCount = (clamped * width).round().clamp(0, width);
+    // Resolve label/borders first so the bar can shrink to fit the
+    // available width instead of painting past it.
+    final needsLabelEarly = showLabel || label != null || labelFormat != null;
+    final labelTextEarly = needsLabelEarly
+        ? (labelFormat != null
+              ? labelFormat!(clamped)
+              : label ?? '${(clamped * 100).round()}%')
+        : null;
+    final borderW = showBorder
+        ? Layout.visibleLength(borderLeft) + Layout.visibleLength(borderRight)
+        : 0;
+    final labelW = labelTextEarly == null
+        ? 0
+        : Layout.visibleLength(labelTextEarly) + 1;
+    final cells = math
+        .max(0, math.min(width, availWidth - borderW - labelW))
+        .toInt();
+    final filledCount = (clamped * cells).round().clamp(0, cells);
     final fillStr = fill * filledCount;
-    final trackStr = track * (width - filledCount);
+    final trackStr = track * (cells - filledCount);
 
     final fillStyle = copyStyle(Style())..foreground(color ?? theme.primary);
     final trackStyle = copyStyle(Style())
@@ -148,14 +176,12 @@ class ProgressIndicator extends StatelessWidget {
     }
 
     // Resolve label text.
-    final bool needsLabel = showLabel || label != null || labelFormat != null;
+    final bool needsLabel = needsLabelEarly;
     if (!needsLabel) {
-      return Text(bar);
+      return Text(bar, softWrap: false);
     }
 
-    final labelText = labelFormat != null
-        ? labelFormat!(clamped)
-        : label ?? '${(clamped * 100).round()}%';
+    final labelText = labelTextEarly!;
     final resolvedLabelStyle = copyStyle(labelStyle ?? theme.labelSmall)
       ..foreground(theme.muted);
 
@@ -267,9 +293,20 @@ class _LinearProgressIndicatorState extends State<LinearProgressIndicator>
       );
     }
 
-    final width = math.max(1, widget.width);
-    final chunk = widget.indeterminateChunkSize.clamp(1, width);
     final theme = ThemeScope.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final avail = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
+        final width = math.max(1, math.min(widget.width, avail));
+        return _buildIndeterminate(width, theme);
+      },
+    );
+  }
+
+  Widget _buildIndeterminate(int width, Theme theme) {
+    final chunk = widget.indeterminateChunkSize.clamp(1, width);
     final fill = copyStyle(Style())..foreground(widget.color ?? theme.primary);
     final track = copyStyle(Style())
       ..foreground(widget.backgroundColor ?? theme.border);
