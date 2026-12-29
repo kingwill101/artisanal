@@ -339,6 +339,19 @@ class _CommandPaletteState extends State<CommandPalette> {
           shortcutWidth -
           descriptionWidth;
       final labelMaxWidth = labelAvailable > 3 ? labelAvailable : null;
+      // The description gets whatever the (possibly ellipsized) label
+      // leaves behind, ellipsizing itself instead of painting the
+      // shortcut off the edge.
+      final labelShownWidth = labelAvailable > 0
+          ? math.min(Layout.visibleLength(item.label), labelAvailable)
+          : Layout.visibleLength(item.label);
+      final descBudget =
+          paletteWidth.toInt() -
+          8 -
+          (bdr == null ? 0 : 2) -
+          labelShownWidth -
+          shortcutWidth -
+          1;
 
       Widget row = Row(
         children: [
@@ -352,12 +365,16 @@ class _CommandPaletteState extends State<CommandPalette> {
             ),
           ),
           if (item.description != null && item.description!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 1),
-              child: Text(
-                item.description!,
-                style: itemShortcutStyle,
-                softWrap: false,
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 1),
+                child: Text(
+                  item.description!,
+                  style: itemShortcutStyle,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  maxWidth: descBudget > 3 ? descBudget : null,
+                ),
               ),
             ),
           if (item.shortcut != null)

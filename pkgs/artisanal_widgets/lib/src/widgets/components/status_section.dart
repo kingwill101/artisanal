@@ -1,15 +1,18 @@
 /// Collapsible sidebar status section (OpenCode MCP/LSP/todo pattern).
 library;
 
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
+import 'package:artisanal/style.dart' show Color, Layout;
 
-import '../core/framework.dart' show BuildContext, StatelessWidget;
+import '../core/framework.dart';
+import '../focus/focus.dart' show Focusable, FocusController, FocusScope;
+import '../media/media_query.dart' show MediaQuery;
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
 
 /// A titled, optionally collapsible block used in sidebars / status panels.
-class StatusSection extends StatelessWidget {
+class StatusSection extends StatefulWidget {
   StatusSection({
     required this.title,
     required this.items,
@@ -20,6 +23,9 @@ class StatusSection extends StatelessWidget {
     this.titleColor,
     this.mutedColor,
     this.showChevronWhenCountAbove = 0,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -44,53 +50,123 @@ class StatusSection extends StatelessWidget {
   /// Show expand chevron when [count] is greater than this (OpenCode: >2 for MCP).
   final int showChevronWhenCountAbove;
 
+  /// Whether the header seeks focus on mount (only when [onToggle] != null).
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across section headers.
+  final FocusController? focusController;
+
+  @override
+  State<StatusSection> createState() => _StatusSectionState();
+}
+
+class _StatusSectionState extends State<StatusSection> {
+  bool _focused = false;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isActivate =
+        key.type == .enter || key.type == .space || key.char == ' ';
+    if (!isActivate || widget.onToggle == null) return null;
+    widget.onToggle!();
+    return Cmd.none();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Ellipsize the title against the actual layout width.
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt(),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int width) {
     final theme = ThemeScope.of(context);
-    final titleFg = titleColor ?? theme.onSurface;
-    final muted = mutedColor ?? theme.muted;
-    final n = count ?? items.length;
-    final showChevron = onToggle != null && n > showChevronWhenCountAbove;
+    final titleFg = widget.titleColor ?? theme.onSurface;
+    final muted = widget.mutedColor ?? theme.muted;
+    final n = widget.count ?? widget.items.length;
+    final showChevron =
+        widget.onToggle != null && n > widget.showChevronWhenCountAbove;
+
+    final reserved =
+        (showChevron ? 2 : 0) +
+        (widget.count != null
+            ? Layout.visibleLength('${widget.count}') + 1
+            : 0);
+    final titleBudget = width - reserved;
+    final titleStyle = theme.labelLarge.copy()
+      ..foreground(titleFg)
+      ..bold();
+    if (_focused) titleStyle.underline();
 
     final header = Row(
       gap: 1,
       children: [
         if (showChevron)
           Text(
-            expanded ? '▼' : '▶',
+            widget.expanded ? '▼' : '▶',
             style: theme.labelSmall.copy()..foreground(titleFg),
           ),
-        Text(
-          title,
-          style: theme.labelLarge.copy()
-            ..foreground(titleFg)
-            ..bold(),
+        Expanded(
+          child: Text(
+            widget.title,
+            style: titleStyle,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            maxWidth: titleBudget > 3 ? titleBudget : null,
+          ),
         ),
-        if (count != null)
-          Text('$count', style: theme.labelSmall.copy()..foreground(muted)),
+        if (widget.count != null)
+          Text(
+            '${widget.count}',
+            style: theme.labelSmall.copy()..foreground(muted),
+          ),
       ],
     );
 
-    final headerWidget = onToggle == null
+    final headerWidget = widget.onToggle == null
         ? header
-        : GestureDetector(
-            onTap: () {
-              onToggle!();
-              return null;
-            },
-            child: header,
+        : Focusable(
+            controller: widget.focusController ?? FocusScope.of(context),
+            focusId: widget.focusId,
+            autofocus: widget.autofocus,
+            onKey: _handleKey,
+            onFocusChange: _setFocused,
+            child: GestureDetector(
+              onTap: () {
+                widget.onToggle!();
+                return null;
+              },
+              child: header,
+            ),
           );
 
     final body = <Widget>[];
-    if (expanded) {
-      if (items.isEmpty) {
-        if (emptyLabel != null && emptyLabel!.isNotEmpty) {
+    if (widget.expanded) {
+      if (widget.items.isEmpty) {
+        if (widget.emptyLabel != null && widget.emptyLabel!.isNotEmpty) {
           body.add(
-            Text(emptyLabel!, style: theme.bodySmall.copy()..foreground(muted)),
+            Text(
+              widget.emptyLabel!,
+              style: theme.bodySmall.copy()..foreground(muted),
+            ),
           );
         }
       } else {
-        body.addAll(items);
+        body.addAll(widget.items);
       }
     }
 
@@ -146,24 +222,48 @@ class ConnectionBadge extends StatelessWidget {
           ConnectionStatus.unknown => '',
         };
 
-    return Row(
-      gap: 1,
-      children: [
-        Text('•', style: theme.labelSmall.copy()..foreground(color)),
-        Text(
-          label,
-          style: theme.bodySmall.copy()..foreground(theme.onSurface),
-          softWrap: false,
-        ),
-        if (statusText.isNotEmpty)
-          Flexible(
-            child: Text(
-              statusText,
-              style: theme.bodySmall.copy()..foreground(theme.muted),
-              softWrap: false,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt();
+        final statusW = statusText.isNotEmpty
+            ? Layout.visibleLength(statusText) + 1
+            : 0;
+        final labelBudget = width - 1 - 1 - statusW;
+        final labelShownW = labelBudget > 0
+            ? (Layout.visibleLength(label) < labelBudget
+                  ? Layout.visibleLength(label)
+                  : labelBudget)
+            : Layout.visibleLength(label);
+        // -1 safety for flex rounding (the status gets the smaller share).
+        final statusBudget = width - 1 - 1 - labelShownW - 1 - 1;
+        return Row(
+          gap: 1,
+          children: [
+            Text('•', style: theme.labelSmall.copy()..foreground(color)),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.bodySmall.copy()..foreground(theme.onSurface),
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: labelBudget > 3 ? labelBudget : null,
+              ),
             ),
-          ),
-      ],
+            if (statusText.isNotEmpty)
+              Flexible(
+                child: Text(
+                  statusText,
+                  style: theme.bodySmall.copy()..foreground(theme.muted),
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  maxWidth: statusBudget > 3 ? statusBudget : null,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

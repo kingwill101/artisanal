@@ -1,12 +1,13 @@
 /// UI list for [PromptStash] entries.
 library;
 
-import 'package:artisanal/style.dart' show Color, Border, Style;
+import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
 
 import '../composer/prompt_stash.dart';
 import '../core/framework.dart' show BuildContext, StatelessWidget;
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
+import '../media/media_query.dart' show MediaQuery;
 import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'frame.dart' show Frame;
@@ -44,7 +45,21 @@ class PromptStashPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Budget header hint and entry labels against the layout width.
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt(),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
+    // Frame border (2) + padding (2).
+    final innerWidth = outerWidth - 4;
     final bg = background ?? theme.surface;
     final border = borderColor ?? theme.border;
     final muted = mutedColor ?? theme.muted;
@@ -74,9 +89,26 @@ class PromptStashPanel extends StatelessWidget {
                 style: theme.bodySmall.copy()..foreground(muted),
               ),
               Spacer(),
-              Text(
-                'enter restore',
-                style: theme.bodySmall.copy()..foreground(muted),
+              Flexible(
+                child: Text(
+                  'enter restore',
+                  style: theme.bodySmall.copy()..foreground(muted),
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  maxWidth:
+                      innerWidth -
+                              Layout.visibleLength(title) -
+                              1 -
+                              Layout.visibleLength('${entries.length}') -
+                              4 >
+                          3
+                      ? innerWidth -
+                            Layout.visibleLength(title) -
+                            1 -
+                            Layout.visibleLength('${entries.length}') -
+                            4
+                      : null,
+                ),
               ),
             ],
           ),
@@ -93,6 +125,7 @@ class PromptStashPanel extends StatelessWidget {
                 muted: muted,
                 onSelect: onSelect,
                 onRemove: onRemove,
+                rowWidth: innerWidth,
               ),
         ],
       ),
@@ -107,6 +140,7 @@ class PromptStashPanel extends StatelessWidget {
     required Color muted,
     required void Function(int storageIndex, PromptStashEntry entry)? onSelect,
     required void Function(int storageIndex, PromptStashEntry entry)? onRemove,
+    required int rowWidth,
   }) {
     final labelStyle = theme.bodySmall.copy()
       ..foreground(selected ? theme.onSurface : muted)
@@ -117,7 +151,16 @@ class PromptStashPanel extends StatelessWidget {
       children: [
         Text(selected ? '›' : ' ', style: labelStyle),
         Expanded(
-          child: Text(entry.displayLabel, style: labelStyle, softWrap: false),
+          child: Text(
+            entry.displayLabel,
+            style: labelStyle,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            // Marker + gap + remove '×' with its gap.
+            maxWidth: rowWidth - 2 - (onRemove != null ? 2 : 0) > 3
+                ? rowWidth - 2 - (onRemove != null ? 2 : 0)
+                : null,
+          ),
         ),
         if (onRemove != null)
           GestureDetector(

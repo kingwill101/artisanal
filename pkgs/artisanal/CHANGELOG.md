@@ -2,6 +2,11 @@
 
 ## 0.6.3
 
+- Fixed `drawAxisLabels` at narrow widths: x labels ellipsize to their
+  slot and clamp inside the area by display width (the last label no
+  longer starts at the final column), and the bottom y tick shifts up
+  a row instead of overwriting the first x label.
+
 - Added `gotoTop`/`gotoBottom` bindings (`g`/Home, `G`/End) to the
   viewport keymap and wired them in `ViewportModel.update` (the
   `gotoTop()`/`gotoBottom()` methods existed but were unreachable from

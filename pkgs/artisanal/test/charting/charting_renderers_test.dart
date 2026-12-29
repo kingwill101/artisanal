@@ -177,6 +177,24 @@ void main() {
       expect(output, contains('BB'));
     });
 
+    test('narrow labels ellipsize and stay inside the area', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawAxisLabels(
+        canvas,
+        area,
+        xLabels: ['January', 'February', 'March'],
+        yLabels: ['0', '15', '30'],
+        style: const UvStyle(),
+      );
+      final output = canvas.render();
+      expect(output, contains('January'));
+      expect(output, contains('February'));
+      expect(output, contains('March'));
+      // The bottom y tick must not overwrite the first x label.
+      expect(output, isNot(contains('0anuary')));
+    });
+
     test('draws Y labels along the left', () {
       final canvas = Canvas(30, 5);
       final area = Rectangle(minX: 0, minY: 0, maxX: 30, maxY: 5);

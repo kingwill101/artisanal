@@ -201,11 +201,18 @@ void drawAxisLabels(
 
   if (xLabels != null && xLabels.isNotEmpty) {
     final step = xLabels.length <= 1 ? 0 : width / (xLabels.length - 1);
+    // Labels longer than their slot ellipsize instead of overlapping
+    // neighbours (and centering/clamping use display width).
+    final slot = xLabels.length <= 1 ? width : math.max(1, step.round());
     for (var i = 0; i < xLabels.length; i++) {
-      final label = xLabels[i];
+      final label = Layout.truncate(xLabels[i], slot);
+      final labelWidth = Layout.visibleLength(label);
       var x = area.minX + (i * step).round();
-      x -= (label.length / 2).floor();
-      x = math.max(area.minX, math.min(x, area.maxX - 1));
+      x -= (labelWidth / 2).floor();
+      x = math.max(
+        area.minX,
+        math.min(x, math.max(area.minX, area.maxX - labelWidth)),
+      );
       putText(screen, area, x, area.maxY - 1, label, style);
     }
   }
@@ -216,6 +223,15 @@ void drawAxisLabels(
       final label = yLabels[i];
       var y = area.maxY - 1 - (i * step).round();
       y = math.max(area.minY, math.min(y, area.maxY - 1));
+      // The bottom-left corner belongs to the x-axis labels; a y tick
+      // there would overwrite the first x label. Shift it up a row
+      // instead of dropping it.
+      if (xLabels != null &&
+          xLabels.isNotEmpty &&
+          y == area.maxY - 1 &&
+          area.maxY - 2 >= area.minY) {
+        y = area.maxY - 2;
+      }
       putText(screen, area, area.minX, y, label, style);
     }
   }

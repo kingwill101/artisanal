@@ -38,6 +38,57 @@ class Pagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Compact mode at narrow widths: icon-only prev/next around an
+    // ellipsized page label (edge buttons drop out) instead of
+    // painting the full row past the edge.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt();
+        if (width >= 48) return _buildFull(context);
+        final theme = ThemeScope.of(context);
+        final clampedPage = page.clamp(1, math.max(1, pageCount)).toInt();
+        final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
+        final textBudget = width - 14;
+        return Row(
+          gap: gap,
+          children: [
+            Button(
+              label: '\u2039',
+              size: ButtonSize.small,
+              variant: ButtonVariant.ghost,
+              enabled: clampedPage > 1,
+              onPressed: onChanged == null
+                  ? null
+                  : () => onChanged?.call(clampedPage - 1),
+            ),
+            Expanded(
+              child: Text(
+                'Page $clampedPage / ${math.max(1, pageCount)}',
+                style: labelStyle,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: textBudget > 3 ? textBudget : null,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            Button(
+              label: '\u203a',
+              size: ButtonSize.small,
+              variant: ButtonVariant.ghost,
+              enabled: clampedPage < pageCount,
+              onPressed: onChanged == null
+                  ? null
+                  : () => onChanged?.call(clampedPage + 1),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFull(BuildContext context) {
     final theme = ThemeScope.of(context);
     final clampedPage = page.clamp(1, math.max(1, pageCount)).toInt();
     final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);

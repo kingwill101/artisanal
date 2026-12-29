@@ -2,12 +2,13 @@
 library;
 
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
-import 'package:artisanal/style.dart' show Color, Border;
+import 'package:artisanal/style.dart' show Border, Color, Layout;
 
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../focus/focus.dart';
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
+import '../media/media_query.dart' show MediaQuery;
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'frame.dart' show Frame;
 
@@ -94,6 +95,18 @@ class _SubagentRowState extends State<SubagentRow> {
 
   @override
   Widget build(BuildContext context) {
+    // Budget title/detail against the actual layout width.
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt(),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
     final muted = widget.mutedColor ?? theme.muted;
     final err = widget.errorColor ?? theme.error;
@@ -113,6 +126,15 @@ class _SubagentRowState extends State<SubagentRow> {
         : (widget.index != null ? '#${widget.index}' : null);
     final titleStyle = theme.bodySmall.copy()..foreground(theme.onSurface);
     if (_focused) titleStyle.underline();
+    // Frame border (2) + horizontal padding (2).
+    final innerWidth = outerWidth - 4;
+    final agentW = (widget.agentLabel != null && widget.agentLabel!.isNotEmpty)
+        ? Layout.visibleLength(widget.agentLabel!) + 1
+        : 0;
+    final indexW = indexLabel != null
+        ? Layout.visibleLength(indexLabel) + 1
+        : 0;
+    final titleBudget = innerWidth - 1 - agentW - indexW - 1;
 
     final body = Column(
       gap: 0,
@@ -133,7 +155,13 @@ class _SubagentRowState extends State<SubagentRow> {
                   ..bold(),
               ),
             Expanded(
-              child: Text(widget.title, style: titleStyle, softWrap: false),
+              child: Text(
+                widget.title,
+                style: titleStyle,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: titleBudget > 3 ? titleBudget : null,
+              ),
             ),
             if (indexLabel != null)
               Text(
@@ -149,6 +177,8 @@ class _SubagentRowState extends State<SubagentRow> {
               widget.detail!,
               style: theme.bodySmall.copy()..foreground(muted),
               softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              maxWidth: innerWidth - 2 > 3 ? innerWidth - 2 : null,
             ),
           ),
       ],

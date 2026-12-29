@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Border, Style;
+import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -89,7 +89,21 @@ class PermissionDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Budget the title and actions row against the actual layout width.
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt(),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
+    // Frame border (2) + padding (2).
+    final innerWidth = outerWidth - 4;
     final bg = background ?? theme.surface;
     final border = borderColor ?? theme.border;
     final accent = accentColor ?? theme.primary;
@@ -118,7 +132,16 @@ class PermissionDock extends StatelessWidget {
                 style: theme.labelSmall.copy()..foreground(accent),
               ),
               Text('·', style: detailStyle),
-              Expanded(child: Text(title, style: titleStyle, softWrap: false)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: titleStyle,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  // 'permission' + '·' + two gaps.
+                  maxWidth: innerWidth - 13 > 3 ? innerWidth - 13 : null,
+                ),
+              ),
             ],
           ),
           if (detail != null && detail!.isNotEmpty)
@@ -128,27 +151,75 @@ class PermissionDock extends StatelessWidget {
             body!,
           ],
           Divider(style: Style().foreground(border)),
-          Row(
-            gap: 2,
-            children: [
-              for (final action in actions)
-                _ActionChip(
-                  action: action,
-                  selected: selectedAction == action,
-                  accent: accent,
-                  danger: danger,
-                  muted: muted,
-                  onTap: onAction == null ? null : () => onAction!(action),
-                ),
-              Spacer(),
-              Text(
-                'y allow  a always  n reject',
-                style: theme.bodySmall.copy()..foreground(muted),
-              ),
-            ],
-          ),
+          _buildActionsRow(theme, innerWidth, accent, danger, muted),
         ],
       ),
+    );
+  }
+
+  Widget _buildActionsRow(
+    Theme theme,
+    int innerWidth,
+    Color accent,
+    Color danger,
+    Color muted,
+  ) {
+    Widget chipRow() => Row(
+      gap: 2,
+      children: [
+        for (final action in actions)
+          _ActionChip(
+            action: action,
+            selected: selectedAction == action,
+            accent: accent,
+            danger: danger,
+            muted: muted,
+            onTap: onAction == null ? null : () => onAction!(action),
+          ),
+      ],
+    );
+    final hintStyle = theme.bodySmall.copy()..foreground(muted);
+    const hintText = 'y allow  a always  n reject';
+    // Chip: key frame (key + padding 2) + gap + label.
+    var chipsWidth = 0;
+    for (final action in actions) {
+      chipsWidth += 4 + Layout.visibleLength(labelFor(action));
+    }
+    if (actions.length > 1) chipsWidth += 2 * (actions.length - 1);
+    final hintWidth = Layout.visibleLength(hintText);
+    if (actions.isEmpty || chipsWidth + 2 + hintWidth <= innerWidth) {
+      return Row(
+        gap: 2,
+        children: [
+          chipRow(),
+          Spacer(),
+          Text(hintText, style: hintStyle),
+        ],
+      );
+    }
+    // Narrow: wrap the chips and stack the hint underneath instead of
+    // clipping both at the frame edge.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      gap: 1,
+      children: [
+        Wrap(
+          spacing: 2,
+          runSpacing: 1,
+          children: [
+            for (final action in actions)
+              _ActionChip(
+                action: action,
+                selected: selectedAction == action,
+                accent: accent,
+                danger: danger,
+                muted: muted,
+                onTap: onAction == null ? null : () => onAction!(action),
+              ),
+          ],
+        ),
+        Text(hintText, style: hintStyle),
+      ],
     );
   }
 }

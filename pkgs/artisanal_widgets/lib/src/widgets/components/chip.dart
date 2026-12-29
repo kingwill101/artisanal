@@ -27,7 +27,7 @@ import '../theme/theme.dart' show Theme;
 ///   ],
 /// )
 /// ```
-class Chip extends StatelessWidget {
+class Chip extends StatefulWidget {
   Chip({
     required this.label,
     this.avatar,
@@ -36,6 +36,9 @@ class Chip extends StatelessWidget {
     this.backgroundColor,
     this.padding,
     this.enabled = true,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -47,27 +50,74 @@ class Chip extends StatelessWidget {
   final EdgeInsets? padding;
   final bool enabled;
 
+  /// Whether the chip seeks focus on mount (only when deletable).
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across chips.
+  final FocusController? focusController;
+
+  @override
+  State<Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<Chip> {
+  bool _focused = false;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isDelete =
+        key.type == terminal_keys.KeyType.enter ||
+        key.type == terminal_keys.KeyType.space ||
+        key.type == terminal_keys.KeyType.delete ||
+        key.type == terminal_keys.KeyType.backspace ||
+        key.char == ' ';
+    if (!isDelete || widget.onDeleted == null) return null;
+    return widget.onDeleted!() ?? Cmd.none();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final delete = deleteIcon ?? Text('x', style: theme.labelSmall);
+    final delete = widget.deleteIcon ?? Text('x', style: theme.labelSmall);
 
     final children = <Widget>[
-      ?avatar,
+      ?widget.avatar,
       _resolveLabel(theme),
-      if (onDeleted != null) GestureDetector(onTap: onDeleted, child: delete),
+      if (widget.onDeleted != null)
+        GestureDetector(onTap: widget.onDeleted, child: delete),
     ];
 
     Widget chip = widget_frame.Frame(
       border: Border.rounded,
-      borderColor: theme.border,
-      background: backgroundColor ?? theme.surface,
+      borderColor: _focused ? theme.primary : theme.border,
+      background: widget.backgroundColor ?? theme.surface,
       padding:
-          padding ?? const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
+          widget.padding ??
+          const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
       child: Row(gap: 1, children: children),
     );
 
-    if (!enabled) {
+    if (widget.onDeleted != null) {
+      chip = Focusable(
+        controller: widget.focusController ?? FocusScope.of(context),
+        focusId: widget.focusId,
+        autofocus: widget.autofocus,
+        enabled: widget.enabled,
+        onKey: _handleKey,
+        onFocusChange: _setFocused,
+        child: chip,
+      );
+    }
+
+    if (!widget.enabled) {
       chip = Opacity(opacity: 0.7, child: chip);
     }
 
@@ -75,18 +125,21 @@ class Chip extends StatelessWidget {
   }
 
   Widget _resolveLabel(Theme theme) {
-    if (label is Text) {
-      final text = label as Text;
+    if (widget.label is Text) {
+      final text = widget.label as Text;
       final data = text.data;
       if (data != null) {
         final style = copyStyle(text.style ?? theme.labelMedium);
-        if (!enabled) {
+        if (_focused) {
+          style.underline();
+        }
+        if (!widget.enabled) {
           style.dim();
         }
         return Text(data, style: style);
       }
     }
-    return label;
+    return widget.label;
   }
 }
 

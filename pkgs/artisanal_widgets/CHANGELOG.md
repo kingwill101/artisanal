@@ -86,6 +86,20 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- `StatusSection` headers are now keyboard-focusable toggles
+  (Enter/Space) with a focus underline, and long titles ellipsize
+  inside the row. `Chip` delete is keyboard-operable (Enter/Space/
+  Delete/Backspace) with focus styling when `onDeleted` is set.
+- Narrow-width fixes: `PermissionDock` title ellipsizes and its
+  action chips wrap with the hint stacked below; `ToolCard` heading
+  and file path ellipsize against layout width (a long path no longer
+  starves the heading to invisibility) and `ToolCardInline` labels
+  ellipsize; `Pagination` compacts to icon prev/next around an
+  ellipsized page label below 48 columns; `WhichKeyPanel` columns
+  never exceed the available width and descriptions ellipsize by
+  display width; `SubagentRow`, `ConnectionBadge`, `PromptStashPanel`,
+  and `CommandPalette` descriptions ellipsize against layout budgets
+  instead of clipping mid-word.
 - Focus traversal hardening: disabled `Focusable`/`TextField`/`TextArea`
   nodes keep their ancestry entry (only navigation membership follows
   `enabled`, clearing focus on disable) so enabled descendants stay
