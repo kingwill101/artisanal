@@ -60,8 +60,11 @@ final class _DashboardRouteObserver extends w.NavigatorObserver {
       _state._onRouteStackChanged();
 
   @override
-  void didPop(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) =>
-      _state._onRouteStackChanged();
+  @override
+  void didPop(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) {
+    _state._onItemRoutePopped(route.settings.name);
+    _state._onRouteStackChanged();
+  }
 
   @override
   void didRemove(w.Route<dynamic> route, w.Route<dynamic>? previousRoute) =>
@@ -221,6 +224,12 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       detail: _detail,
       detailScrollController: _detailScrollController,
       setLayoutMode: (mode) => _navigation.setLayoutMode(mode),
+      onItemRoutePush: (routeName, prevTabIndex, prevNumber) =>
+          _pushItemRouteIfNeeded(
+            routeName,
+            prevTabIndex: prevTabIndex,
+            prevNumber: prevNumber,
+          ),
     );
     _actions = GithubDashboardActionCoordinator(
       client: () => widget.client,
@@ -447,9 +456,42 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     return _tabIndexForRouteName(topName) != null || topName == '/';
   }
 
-  void _pushItemRouteIfNeeded(String routeName) {
+  /// Selections to restore when an item route pops (link jumps).
+  /// Captured at push time, consumed by [_onItemRoutePopped].
+  final List<({int tabIndex, int? number})> _linkBackStack =
+      <({int tabIndex, int? number})>[];
+
+  void _pushItemRouteIfNeeded(
+    String routeName, {
+    required int prevTabIndex,
+    required int? prevNumber,
+  }) {
     final topName = _dialogs.navigatorState?.routes.lastOrNull?.settings.name;
-    if (topName != routeName) _dialogs.pushNamedRoute(routeName);
+    if (topName == routeName) return;
+    _linkBackStack.add((tabIndex: prevTabIndex, number: prevNumber));
+    _dialogs.pushNamedRoute(routeName);
+  }
+
+  void _onItemRoutePopped(String? routeName) {
+    if (_syncingRouteTab || routeName == null || _linkBackStack.isEmpty) {
+      return;
+    }
+    final tab = _tabIndexForRouteName(routeName);
+    final segments = routeName.split('/').where((s) => s.isNotEmpty).toList();
+    final isItemRoute =
+        tab != null &&
+        segments.length >= 2 &&
+        int.tryParse(segments[1]) != null;
+    if (!isItemRoute) return;
+    final prev = _linkBackStack.removeLast();
+    if (prev.tabIndex != _queue.tabIndex) _queue.switchTab(prev.tabIndex);
+    final number = prev.number;
+    if (number != null) {
+      final index = _queue.visibleItems.indexWhere(
+        (item) => item.number == number,
+      );
+      if (index >= 0) _queue.moveToSettled(index);
+    }
   }
 
   ({String? repository, String? owner})? _lastTarget;
@@ -466,7 +508,17 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     })
     pending,
   ) {
+    final prevTabIndex = _queue.tabIndex;
+    final prevNumber = _queue.selectedItem?.number;
     final tabCmd = _navigation.switchTab(pending.tabIndex);
+    final routeName = pending.routeName;
+    if (routeName != null) {
+      _pushItemRouteIfNeeded(
+        routeName,
+        prevTabIndex: prevTabIndex,
+        prevNumber: prevNumber,
+      );
+    }
     final number = pending.number;
     if (number != null) {
       final index = _queue.visibleItems.indexWhere(
@@ -474,8 +526,6 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       );
       if (index >= 0) _queue.moveToSettled(index);
     }
-    final routeName = pending.routeName;
-    if (routeName != null) _pushItemRouteIfNeeded(routeName);
     if (!pending.openComments) return tabCmd;
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
@@ -566,11 +616,15 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         }
       });
     }
+    final prevTabIndex = _queue.tabIndex;
+    final prevNumber = _queue.selectedItem?.number;
     final tabCmd = _navigation.switchTab(isPullRequest ? 2 : 1);
-    _queue.moveToSettled(index);
     _pushItemRouteIfNeeded(
       '${_routeForTab(isPullRequest ? 2 : 1)}/$number/comments',
+      prevTabIndex: prevTabIndex,
+      prevNumber: prevNumber,
     );
+    _queue.moveToSettled(index);
     return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
 

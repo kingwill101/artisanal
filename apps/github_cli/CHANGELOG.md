@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Item-route back restoration: link jumps record the pre-jump
+  tab+selection; popping the item route with Escape restores it
+  (previously selection stayed on the linked item). Fetched-item
+  jumps push their route via a loader callback.
 - Tabs are Navigator routes: `/overview|issues|pulls|actions|inbox`
   reflect tab state (observer-synced both ways, deferred to the next
   message so mid-gesture pushes can't swap the tree under a tap

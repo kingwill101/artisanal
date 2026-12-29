@@ -978,6 +978,11 @@ void main() {
       () => tester.view.contains('All comments ISSUE #424242'),
     );
     expect(client.loadIssueCalls, [('kingwill101/artisanal', 424242)]);
+
+    // Escape pops the item route and restores the pre-jump selection.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('#7 Wire dashboard'));
+    expect(tester.view, isNot(contains('All comments ISSUE #424242')));
   });
 
   test('tab routes: Escape pops back to the previous tab', () async {

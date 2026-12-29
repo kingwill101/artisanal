@@ -17,7 +17,13 @@ final class GithubDashboardDetailLoader {
     required this.detail,
     required this.detailScrollController,
     required this.setLayoutMode,
+    this.onItemRoutePush,
   });
+
+  /// Called after a fetched linked item is selected/opened so the host
+  /// can push its item route (with the pre-jump selection for Back).
+  final void Function(String routeName, int tabIndex, int? prevNumber)?
+  onItemRoutePush;
 
   final GithubDashboardClient Function() client;
   final GithubDataNotifier data;
@@ -173,6 +179,8 @@ final class GithubDashboardDetailLoader {
     if (msg is GithubLinkedItemLoadedMsg) {
       final isPull = msg.pullRequest != null;
       final number = isPull ? msg.pullRequest!.number : msg.issue!.number;
+      final prevTabIndex = queue.tabIndex;
+      final prevNumber = queue.selectedItem?.number;
       if (isPull) {
         data.applyLinkedPullRequest(msg.pullRequest!);
       } else {
@@ -186,7 +194,13 @@ final class GithubDashboardDetailLoader {
         (item) => item.number == number,
       );
       if (index >= 0) queue.moveToSettled(index);
-      return openSelectedComments();
+      final result = openSelectedComments();
+      onItemRoutePush?.call(
+        '${isPull ? '/pulls' : '/issues'}/$number/comments',
+        prevTabIndex,
+        prevNumber,
+      );
+      return result;
     }
     if (msg is GithubLinkedItemFailedMsg) {
       detail.applyNotice(
