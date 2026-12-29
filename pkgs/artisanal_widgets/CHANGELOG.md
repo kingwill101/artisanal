@@ -86,6 +86,20 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- Focus recovery moved to scope/input boundaries (`FocusController.
+  recoverTabTraversal`): Tab resumes after disable/re-enable in
+  Focusable and input-only scopes without an idle sibling scope
+  stealing Tab from a focused control elsewhere. `Focusable`
+  controller transfers unregister from the previous controller.
+  Deletable `Chip` only deletes on primary focus (nested controls
+  keep their activation).
+- LayoutBuilder width lookups fall back to intrinsic sizing when no
+  MediaQuery ancestor exists instead of throwing.
+- `CommandPalette` descriptions get an explicit bounded width so
+  short descriptions no longer reserve half the row; `Pagination`
+  compact label budget matches the actual compact controls;
+  `ToolCard` flex weights use usable natural widths so short headings
+  don't starve long file paths.
 - `StatusSection` headers are now keyboard-focusable toggles
   (Enter/Space) with a focus underline, and long titles ellipsize
   inside the row. `Chip` delete is keyboard-operable (Enter/Space/

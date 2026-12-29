@@ -95,7 +95,7 @@ class PermissionDock extends StatelessWidget {
         context,
         constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt(),
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
       ),
     );
   }

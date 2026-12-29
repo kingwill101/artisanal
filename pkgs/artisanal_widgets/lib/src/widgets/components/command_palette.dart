@@ -365,7 +365,10 @@ class _CommandPaletteState extends State<CommandPalette> {
             ),
           ),
           if (item.description != null && item.description!.isNotEmpty)
-            Flexible(
+            SizedBox(
+              // Explicit bound (not Flexible, which would reserve half
+              // the row even for a one-character description).
+              width: math.min(descriptionWidth, descBudget + 1).toDouble(),
               child: Padding(
                 padding: const EdgeInsets.only(left: 1),
                 child: Text(

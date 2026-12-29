@@ -207,6 +207,24 @@ class FocusController {
     requestFocus(candidates[nextIndex]);
   }
 
+  /// Resumes keyboard traversal after focus was cleared (e.g. the
+  /// focused node was disabled and later re-enabled): moves focus to
+  /// the first visible candidate (last for [backwards]) only when
+  /// nothing currently holds focus. Returns true when the key was
+  /// consumed. Scope/input dispatch boundaries call this *after*
+  /// focused controls have had their chance to decline the key, so an
+  /// idle scope never steals Tab from a focused control elsewhere.
+  bool recoverTabTraversal({required bool backwards}) {
+    if (_focusedId != null) return false;
+    if (_getVisibleCandidates().isEmpty) return false;
+    if (backwards) {
+      previous();
+    } else {
+      next();
+    }
+    return true;
+  }
+
   /// Moves focus to the previous focusable widget.
   ///
   /// If a trap is active, only navigates within the trapped subtree.
@@ -395,6 +413,22 @@ class _FocusScopeState extends State<FocusScope> {
   }
 
   @override
+  Cmd? handleUpdate(Msg msg) {
+    // Post-order within this scope: focused controls that wanted the
+    // key already consumed it. Only when this scope has no focus at
+    // all (e.g. the focused node was disabled, clearing focus) does
+    // Tab resume traversal here.
+    if (msg is KeyMsg && msg.key.type == KeyType.tab) {
+      final controller = _controller;
+      if (controller != null &&
+          controller.recoverTabTraversal(backwards: msg.key.shift)) {
+        return Cmd.none();
+      }
+    }
+    return null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return _FocusScopeProvider(
       key: widget.key,
@@ -511,10 +545,16 @@ class _FocusableState extends State<Focusable> {
 
   void _resolveController() {
     _controller?.removeListener(_handleControllerChange);
-    _controller =
+    final nextController =
         widget.controller ??
         FocusScope.of(context) ??
         (_localController ??= FocusController());
+    if (!identical(nextController, _controller)) {
+      // Release the previous registration so the old controller does
+      // not keep a navigation entry for a node it no longer drives.
+      _controller?.unregister(_focusId);
+    }
+    _controller = nextController;
     _controller?.addListener(_handleControllerChange);
 
     // Find parent for bubbling
@@ -578,28 +618,7 @@ class _FocusableState extends State<Focusable> {
     final focused =
         widget.enabled &&
         (_controller?.isFocused(_focusId, searchPath: true) ?? _focused);
-    if (!focused) {
-      // Recovery path: when nothing in this scope holds focus (e.g. the
-      // focused node was disabled, clearing focus, then re-enabled),
-      // Tab/Shift+Tab resumes traversal from the first/last candidate
-      // instead of being dropped. When something is focused, its own
-      // handler (later in dispatch order) owns the key.
-      final controller = _controller;
-      if (widget.enabled &&
-          controller != null &&
-          controller.focusedId == null &&
-          msg is KeyMsg &&
-          msg.key.type == KeyType.tab &&
-          controller._getVisibleCandidates().isNotEmpty) {
-        if (msg.key.shift) {
-          controller.previous();
-        } else {
-          controller.next();
-        }
-        return Cmd.none();
-      }
-      return null;
-    }
+    if (!focused) return null;
     if (msg is KeyMsg) {
       final result = widget.onKey?.call(msg);
       if (result != null) return result;

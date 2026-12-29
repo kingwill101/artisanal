@@ -1665,7 +1665,18 @@ class _TextFieldState extends State<TextField> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!widget.enabled) return null;
-    if (!_isFocused) return null;
+    if (!_isFocused) {
+      // Input-boundary recovery: in an input-only scope whose focus
+      // was cleared (focused field disabled/re-enabled), Tab resumes
+      // traversal instead of being dropped (TextFields have no
+      // Focusable wrapper to recover at the scope boundary).
+      if (msg.key.type == KeyType.tab &&
+          (_focusController?.recoverTabTraversal(backwards: msg.key.shift) ??
+              false)) {
+        return Cmd.none();
+      }
+      return null;
+    }
     final beforeValue = _model.value;
     final beforePos = _model.position;
     final beforeSelStart = _model.selectionStart;
@@ -2229,7 +2240,18 @@ class _TextAreaState extends State<TextArea> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!widget.enabled) return null;
-    if (!_isFocused) return null;
+    if (!_isFocused) {
+      // Input-boundary recovery: in an input-only scope whose focus
+      // was cleared (focused field disabled/re-enabled), Tab resumes
+      // traversal instead of being dropped (TextFields have no
+      // Focusable wrapper to recover at the scope boundary).
+      if (msg.key.type == KeyType.tab &&
+          (_focusController?.recoverTabTraversal(backwards: msg.key.shift) ??
+              false)) {
+        return Cmd.none();
+      }
+      return null;
+    }
     final before = _snapshot();
     final cmd = _applyUpdate(msg);
     if (cmd != null) return cmd;

@@ -297,12 +297,17 @@ void main() {
 
       tester.tap(tester.find.byKeyLocation(ValueKey('mutating-menu')));
       expect(tester.find.textLocation('Save'), isNotNull);
-      expect(tester.locateText('Load'), isNull);
+      expect(tester.locateText('Load the thing'), isNull);
 
       // Replace an entry in the SAME list instance and rebuild: the
       // open floating menu must pick up the new label.
       tester.tap(tester.find.textLocation('Mutate'));
-      expect(tester.locateText('Load'), isNotNull, reason: tester.view);
+      expect(
+        tester.locateText('Load the thing'),
+        isNotNull,
+        reason: tester.view,
+      );
+      expect(tester.view, contains('Load the thing'));
     });
 
     test('menuMaxHeight below border+1 still shows a clickable row', () async {
@@ -345,24 +350,37 @@ class _MutatingMenuHostState extends State<_MutatingMenuHost> {
     PopupMenuItem(value: 'open', child: Text('Open')),
   ];
 
+  void _mutate() {
+    setState(() {
+      // Same list instance, replaced entry with a wider label: the
+      // floating menu must invalidate and re-measure.
+      items[0] = PopupMenuItem(value: 'load', child: Text('Load the thing'));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Button(
-          label: 'Mutate',
-          onPressed: () {
-            setState(() {
-              items[0] = PopupMenuItem(value: 'load', child: Text('Load'));
-            });
-            return null;
-          },
-        ),
-        PopupMenuButton<String>(
-          key: ValueKey('mutating-menu'),
-          initialValue: 'save',
-          items: items,
-          onSelected: (_) => null,
+    return Overlay(
+      initialEntries: [
+        OverlayEntry(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Button(
+                label: 'Mutate',
+                onPressed: () {
+                  _mutate();
+                  return null;
+                },
+              ),
+              PopupMenuButton<String>(
+                key: ValueKey('mutating-menu'),
+                initialValue: 'save',
+                items: items,
+                onSelected: (_) => null,
+              ),
+            ],
+          ),
         ),
       ],
     );

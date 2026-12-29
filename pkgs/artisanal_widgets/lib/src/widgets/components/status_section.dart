@@ -88,7 +88,7 @@ class _StatusSectionState extends State<StatusSection> {
         context,
         constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt(),
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
       ),
     );
   }
@@ -226,7 +226,7 @@ class ConnectionBadge extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt();
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
         final statusW = statusText.isNotEmpty
             ? Layout.visibleLength(statusText) + 1
             : 0;
@@ -242,14 +242,12 @@ class ConnectionBadge extends StatelessWidget {
           gap: 1,
           children: [
             Text('•', style: theme.labelSmall.copy()..foreground(color)),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.bodySmall.copy()..foreground(theme.onSurface),
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                maxWidth: labelBudget > 3 ? labelBudget : null,
-              ),
+            Text(
+              label,
+              style: theme.bodySmall.copy()..foreground(theme.onSurface),
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              maxWidth: labelBudget > 3 ? labelBudget : null,
             ),
             if (statusText.isNotEmpty)
               Flexible(

@@ -66,6 +66,10 @@ class Chip extends StatefulWidget {
 class _ChipState extends State<Chip> {
   bool _focused = false;
 
+  late final String _generatedFocusId = 'chip-${identityHashCode(this)}';
+
+  String get _effectiveFocusId => widget.focusId ?? _generatedFocusId;
+
   void _setFocused(bool value) {
     if (_focused == value) return;
     setState(() => _focused = value);
@@ -80,6 +84,12 @@ class _ChipState extends State<Chip> {
         key.type == terminal_keys.KeyType.backspace ||
         key.char == ' ';
     if (!isDelete || widget.onDeleted == null) return null;
+    // Delete only on primary chip focus: a focused nested control in
+    // the label keeps its own Enter/Space activation.
+    final controller = widget.focusController ?? FocusScope.of(context);
+    if (controller != null && !controller.isFocused(_effectiveFocusId)) {
+      return null;
+    }
     return widget.onDeleted!() ?? Cmd.none();
   }
 
@@ -108,7 +118,7 @@ class _ChipState extends State<Chip> {
     if (widget.onDeleted != null) {
       chip = Focusable(
         controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
+        focusId: _effectiveFocusId,
         autofocus: widget.autofocus,
         enabled: widget.enabled,
         onKey: _handleKey,

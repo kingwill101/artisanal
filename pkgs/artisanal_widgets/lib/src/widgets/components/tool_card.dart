@@ -67,7 +67,7 @@ class ToolCardInline extends StatelessWidget {
         context,
         constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt(),
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
       ),
     );
   }
@@ -186,7 +186,7 @@ class ToolCard extends StatelessWidget {
         context,
         constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt(),
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
       ),
     );
   }
@@ -244,7 +244,7 @@ class ToolCard extends StatelessWidget {
               else if (isPending)
                 Text('⋯', style: theme.bodySmall.copy()..foreground(muted)),
               Expanded(
-                flex: headingBudget > 0 ? headingBudget : 1,
+                flex: math.max(1, math.min(headingNatural, headingBudget)),
                 child: Text(
                   heading,
                   style: theme.labelLarge.copy()..foreground(headingFg),
@@ -255,7 +255,7 @@ class ToolCard extends StatelessWidget {
               ),
               if (hasFilePath)
                 Flexible(
-                  flex: fileBudget > 0 ? fileBudget : 1,
+                  flex: math.max(1, math.min(fileNatural, fileBudget)),
                   child: Text(
                     filePath!,
                     style: theme.bodySmall.copy()..foreground(muted),

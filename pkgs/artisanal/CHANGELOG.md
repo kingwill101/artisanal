@@ -2,10 +2,12 @@
 
 ## 0.6.3
 
-- Fixed `drawAxisLabels` at narrow widths: x labels ellipsize to their
-  slot and clamp inside the area by display width (the last label no
-  longer starts at the final column), and the bottom y tick shifts up
-  a row instead of overwriting the first x label.
+- Fixed `drawAxisLabels` at narrow widths: x labels allocate
+  non-overlapping intervals (truncated with ANSI escapes stripped
+  before writing into cells) so endpoint clamping can't overwrite
+  neighbours, y ticks distribute over the range above the x-label
+  row instead of colliding at the bottom, and centering/clamping use
+  display width.
 
 - Added `gotoTop`/`gotoBottom` bindings (`g`/Home, `G`/End) to the
   viewport keymap and wired them in `ViewportModel.update` (the

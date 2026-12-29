@@ -188,11 +188,33 @@ void main() {
         style: const UvStyle(),
       );
       final output = canvas.render();
-      expect(output, contains('January'));
+      // Endpoint labels get half-slot intervals and ellipsize inside
+      // them rather than overwriting neighbours or the y tick.
+      expect(output, contains('Janua…'));
       expect(output, contains('February'));
       expect(output, contains('March'));
       // The bottom y tick must not overwrite the first x label.
-      expect(output, isNot(contains('0anuary')));
+      expect(output, isNot(contains('0anua')));
+    });
+
+    test('long labels truncate inside their intervals without ANSI debris', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawAxisLabels(
+        canvas,
+        area,
+        xLabels: ['AAAAAAAAAAAA', 'BBBBBBBBBBBB', 'CCCCCCCCCCCC'],
+        style: const UvStyle(),
+      );
+      final output = canvas.render().replaceAll(
+        RegExp(r'\x1B\[[0-9;]*[A-Za-z]'),
+        '',
+      );
+      // Middle label keeps its full interval; the last label truncates
+      // inside its half-slot instead of overwriting the middle one.
+      expect(output, contains('BBBBBBBBBBBB'));
+      expect(output, contains('CCCC…'));
+      expect(output, isNot(contains('[0m')));
     });
 
     test('draws Y labels along the left', () {

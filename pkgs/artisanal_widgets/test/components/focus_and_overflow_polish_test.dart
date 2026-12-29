@@ -1513,6 +1513,100 @@ void main() {
       expect(plainView, contains('Save.'));
     });
 
+    test('input-only scope recovers Tab after disable/re-enable', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      final aEnabled = ValueNotifier<bool>(true);
+      addTearDown(aEnabled.dispose);
+      await tester.pumpWidget(
+        _ToggleTextFieldHost(focus: focus, aEnabled: aEnabled),
+      );
+      expect(focus.focusedId, 'fa');
+      aEnabled.value = false;
+      tester.pump();
+      expect(focus.focusedId, isNull);
+      aEnabled.value = true;
+      tester.pump();
+      tester.sendSpecialKey(KeyType.tab);
+      final first = focus.focusedId;
+      expect(first, isNotNull, reason: 'Tab resumes in input-only scope');
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, isNot(first));
+    });
+
+    test('Chip deletes only on primary focus', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 8);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      var deletes = 0;
+      var presses = 0;
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Chip(
+            label: Button(
+              label: 'Inner',
+              focusController: focus,
+              focusId: 'inner',
+              onPressed: () {
+                presses++;
+                return null;
+              },
+            ),
+            focusController: focus,
+            focusId: 'chip',
+            onDeleted: () {
+              deletes++;
+              return null;
+            },
+          ),
+        ),
+      );
+      focus.requestFocus('inner');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.enter);
+      expect(presses, 1);
+      expect(deletes, 0, reason: 'nested activation must not delete');
+      focus.requestFocus('chip');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.enter);
+      expect(deletes, 1);
+    });
+
+    test('Focusable controller transfer releases old registration', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final a = FocusController();
+      final b = FocusController();
+      final current = ValueNotifier<FocusController>(a);
+      addTearDown(current.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            Focusable(focusId: 'other', controller: a, child: Text('Other')),
+            ValueListenableBuilder<FocusController>(
+              valueListenable: current,
+              builder: (context, ctrl, _) => Focusable(
+                focusId: 'movable',
+                controller: ctrl,
+                child: Text('Movable'),
+              ),
+            ),
+          ],
+        ),
+      );
+      a.requestFocus('other');
+      expect(a.focusedId, 'other');
+      current.value = b;
+      tester.pump();
+      // A no longer navigates to the transferred node.
+      a.next();
+      expect(a.focusedId, 'other');
+      b.requestFocus('movable');
+      expect(b.focusedId, 'movable');
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
@@ -1616,6 +1710,35 @@ class _FocusFlagHostState extends State<_FocusFlagHost> {
           ],
         );
       },
+    );
+  }
+}
+
+class _ToggleTextFieldHost extends StatelessWidget {
+  _ToggleTextFieldHost({required this.focus, required this.aEnabled});
+
+  final FocusController focus;
+  final ValueNotifier<bool> aEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusScope(
+      controller: focus,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: aEnabled,
+        builder: (context, enabled, _) => Column(
+          children: [
+            TextField(
+              focusController: focus,
+              focusId: 'fa',
+              enabled: enabled,
+              autofocus: true,
+              width: 12,
+            ),
+            TextField(focusController: focus, focusId: 'fc', width: 12),
+          ],
+        ),
+      ),
     );
   }
 }

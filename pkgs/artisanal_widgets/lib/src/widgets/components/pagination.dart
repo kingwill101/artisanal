@@ -45,12 +45,13 @@ class Pagination extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
-            : MediaQuery.of(context).size.width.toInt();
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
         if (width >= 48) return _buildFull(context);
         final theme = ThemeScope.of(context);
         final clampedPage = page.clamp(1, math.max(1, pageCount)).toInt();
         final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
-        final textBudget = width - 14;
+        // Each compact ghost button is 3 cells; two buttons + two gaps.
+        final textBudget = width - 6 - 2 * gap;
         return Row(
           gap: gap,
           children: [
