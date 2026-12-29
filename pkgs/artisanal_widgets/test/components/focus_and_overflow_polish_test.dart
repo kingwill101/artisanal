@@ -679,6 +679,23 @@ void main() {
       }
     });
 
+    test(
+      'TextField shows suggestions when only suggestions are passed',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(
+          TextField(
+            placeholder: 'Search',
+            autofocus: true,
+            suggestions: const ['alpha-service', 'beta-worker'],
+          ),
+        );
+        tester.typeText('a');
+        expect(plain(tester.view), contains('alpha-service'));
+      },
+    );
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

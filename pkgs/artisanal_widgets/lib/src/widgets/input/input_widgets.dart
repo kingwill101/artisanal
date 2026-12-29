@@ -1304,7 +1304,8 @@ class TextField extends StatefulWidget {
   /// Maximum characters allowed (0 = unlimited).
   final int? charLimit;
 
-  /// Whether to show suggestions.
+  /// Whether to show suggestions. Defaults to true when [suggestions]
+  /// are provided; pass false to keep them hidden.
   final bool? showSuggestions;
 
   /// Suggestions for autocomplete.
@@ -1560,6 +1561,9 @@ class _TextFieldState extends State<TextField> {
     }
     if (widget.suggestions != null) {
       model.suggestions = widget.suggestions!;
+      // Passing suggestions implies showing them; the core model
+      // defaults to hidden, so enable unless explicitly opted out.
+      if (widget.showSuggestions == null) model.showSuggestions = true;
     }
     if (widget.styles != null) {
       model.styles = widget.styles!;

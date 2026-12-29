@@ -71,6 +71,9 @@
   by five, Home/End jump to the extremes; additive
   `autofocus`/`focusId`/`focusController`). The gallery gains
   `DataTable` and `ResizableSplitView` demos.
+- Show `TextField` suggestions when only `suggestions` is passed
+  (previously they stayed hidden unless `showSuggestions: true` was
+  also set, because the core model defaults to hidden).
 - Wrap `StepIndicator` labels/descriptions within the available width
   instead of overflowing narrow panes, and add
   `autofocus`/`focusId`/`focusController` passthrough to `ActionChip`,
