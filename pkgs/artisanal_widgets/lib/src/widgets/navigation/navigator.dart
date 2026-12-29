@@ -68,6 +68,7 @@ class Navigator extends StatefulWidget {
     this.initialRoute,
     this.onGenerateRoute,
     this.onUnknownRoute,
+    this.onGenerateInitialRoutes,
     this.popBehavior = const PopBehavior(),
     this.observers = const [],
     super.key,
@@ -100,17 +101,25 @@ class Navigator extends StatefulWidget {
   /// Typically used to show a "404" or "not found" screen.
   final RouteFactory? onUnknownRoute;
 
+  /// Called to generate the initial route stack for [initialRoute]
+  /// (e.g. a deep link), returning the routes to install bottom-first
+  /// (so Back from a deep-linked detail lands on its parent list).
+  /// When provided, it takes precedence over the default incremental
+  /// segment stack built from [initialRoute].
+  final OnGenerateInitialRoutes? onGenerateInitialRoutes;
+
   /// Configuration for keyboard-triggered pop behavior.
   final PopBehavior popBehavior;
 
   /// Observers that receive notifications of route changes.
   final List<NavigatorObserver> observers;
 
-  /// Returns the [NavigatorState] from the closest [Navigator] ancestor.
+  /// Returns the [NavigatorState] from the closest [Navigator]
+  /// ancestor, or the root navigator when [rootNavigator] is true.
   ///
   /// Throws a [StateError] if no [Navigator] ancestor is found.
-  static NavigatorState of(BuildContext context) {
-    final state = maybeOf(context);
+  static NavigatorState of(BuildContext context, {bool rootNavigator = false}) {
+    final state = maybeOf(context, rootNavigator: rootNavigator);
     if (state == null) {
       throw StateError(
         'Navigator.of() called with a context that does not contain '
@@ -120,10 +129,16 @@ class Navigator extends StatefulWidget {
     return state;
   }
 
-  /// Returns the [NavigatorState] from the closest [Navigator] ancestor,
+  /// Returns the [NavigatorState] from the closest [Navigator]
+  /// ancestor (or the outermost one when [rootNavigator] is true),
   /// or `null` if no [Navigator] ancestor exists.
-  static NavigatorState? maybeOf(BuildContext context) {
-    return context.findAncestorStateOfType<NavigatorState>();
+  static NavigatorState? maybeOf(
+    BuildContext context, {
+    bool rootNavigator = false,
+  }) {
+    return rootNavigator
+        ? context.findRootAncestorStateOfType<NavigatorState>()
+        : context.findAncestorStateOfType<NavigatorState>();
   }
 
   @override
@@ -171,7 +186,15 @@ class NavigatorState extends State<Navigator> {
   }
 
   void _initializeRoutes() {
-    if (widget.home != null) {
+    if (widget.onGenerateInitialRoutes != null && widget.initialRoute != null) {
+      for (final route in widget.onGenerateInitialRoutes!(
+        widget.initialRoute!,
+      )) {
+        route.completer ??= Completer<dynamic>();
+        _routeCompleters[route] = route.completer!;
+        _installRoute(route);
+      }
+    } else if (widget.home != null) {
       // Push the home widget as the initial route.
       final route = PageRoute<void>(
         builder: (_) => widget.home!,
@@ -217,11 +240,22 @@ class NavigatorState extends State<Navigator> {
   }
 
   Route<dynamic>? _createRoute(RouteSettings settings) {
-    // Try named routes map first.
+    // Try named routes map first (exact match, then pattern match).
     if (widget.routes != null && settings.name != null) {
       final builder = widget.routes![settings.name!];
       if (builder != null) {
         return PageRoute<dynamic>(builder: builder, settings: settings);
+      }
+      // Pattern routes: keys like '/pulls/:number/comments' capture
+      // path parameters into the settings passed to the route.
+      for (final entry in widget.routes!.entries) {
+        final params = RouteSettings.matchPattern(entry.key, settings.name!);
+        if (params != null) {
+          return PageRoute<dynamic>(
+            builder: entry.value,
+            settings: settings.copyWith(pathParameters: params),
+          );
+        }
       }
     }
 
@@ -404,6 +438,93 @@ class NavigatorState extends State<Navigator> {
     }
   }
 
+  /// If the top route can be popped (see [canPop]), pops it with
+  /// [result] and returns true; otherwise returns false without
+  /// changing the stack.
+  bool maybePop<T>([T? result]) {
+    if (!canPop()) return false;
+    pop(result);
+    return true;
+  }
+
+  /// Pushes [route], then removes every route below it until
+  /// [predicate] returns true for the route below the new top (that
+  /// route is kept). Removed routes' futures complete with null and
+  /// observers receive `didRemove`.
+  Future<T?> pushAndRemoveUntil<T>(
+    Route<T> route,
+    bool Function(Route<dynamic>) predicate,
+  ) {
+    final future = push<T>(route);
+    _removeBelowTopUntil(predicate);
+    return future;
+  }
+
+  /// Named variant of [pushAndRemoveUntil].
+  Future<T?> pushNamedAndRemoveUntil<T>(
+    String routeName,
+    bool Function(Route<dynamic>) predicate, {
+    Object? arguments,
+  }) {
+    final settings = RouteSettings(name: routeName, arguments: arguments);
+    final route = _createRoute(settings);
+    if (route == null) {
+      throw StateError(
+        'Navigator.pushNamedAndRemoveUntil called with a route name '
+        'that could not be resolved: "$routeName".',
+      );
+    }
+    return pushAndRemoveUntil<T>(route as Route<T>, predicate);
+  }
+
+  void _removeBelowTopUntil(bool Function(Route<dynamic>) predicate) {
+    while (_routes.length > 1 && !predicate(_routes[_routes.length - 2])) {
+      _removeRouteAt(_routes.length - 2);
+    }
+  }
+
+  /// Removes [route] from the stack wherever it sits, completing its
+  /// future with null and notifying observers (`didRemove`).
+  /// No-op when [route] is not on the stack.
+  void removeRoute(Route<dynamic> route) {
+    final index = _routes.indexOf(route);
+    if (index < 0) return;
+    _removeRouteAt(index);
+  }
+
+  /// Removes the route directly below [anchor]. Throws a
+  /// [StateError] when [anchor] is not on the stack.
+  void removeRouteBelow(Route<dynamic> anchor) {
+    final index = _routes.indexOf(anchor);
+    if (index < 0) {
+      throw StateError(
+        'Navigator.removeRouteBelow called with a route that is not '
+        'on the stack.',
+      );
+    }
+    if (index == 0) return;
+    _removeRouteAt(index - 1);
+  }
+
+  Route<dynamic>? _removeRouteAt(int index) {
+    if (index < 0 || index >= _routes.length) return null;
+    final route = _routes.removeAt(index);
+    final previousRoute = index > 0 ? _routes[index - 1] : null;
+    for (final entry in route.overlayEntries) {
+      _entryKeys.remove(entry);
+    }
+    route.dispose();
+    final completer = _routeCompleters.remove(route);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(null);
+    }
+    setState(() {});
+    for (final observer in widget.observers) {
+      observer.didRemove(route, previousRoute);
+    }
+    return route;
+  }
+
   /// Shows a modal dialog by pushing a [DialogRoute].
   ///
   /// Returns a [Future] that completes with the dialog's result when
@@ -530,10 +651,13 @@ class NavigatorState extends State<Navigator> {
 
   @override
   Widget build(BuildContext context) {
-    // Collect all overlay entries from all routes.
+    // Collect all overlay entries from all routes, keeping each
+    // entry's owning route so builders can look it up via Route.of.
     final entries = <OverlayEntry>[];
+    final entryRoutes = <Route<dynamic>>[];
     for (final route in _routes) {
       entries.addAll(route.overlayEntries);
+      entryRoutes.addAll([for (final _ in route.overlayEntries) route]);
     }
 
     if (entries.isEmpty) {
@@ -573,6 +697,7 @@ class NavigatorState extends State<Navigator> {
         children.add(
           _RouteEntry(
             key: key,
+            route: entryRoutes[i],
             offstage: true,
             child: Builder(builder: (ctx) => entries[i].builder(ctx)),
           ),
@@ -586,6 +711,7 @@ class NavigatorState extends State<Navigator> {
       children.add(
         _RouteEntry(
           key: key,
+          route: entryRoutes[i],
           child: Builder(builder: (ctx) => entries[i].builder(ctx)),
         ),
       );
@@ -617,9 +743,15 @@ class NavigatorState extends State<Navigator> {
 /// - Painting and pointer hit testing are disabled.
 /// - The child remains mounted with the same wrapper structure.
 class _RouteEntry extends StatefulWidget {
-  _RouteEntry({required this.child, this.offstage = false, super.key});
+  _RouteEntry({
+    required this.child,
+    required this.route,
+    this.offstage = false,
+    super.key,
+  });
 
   final Widget child;
+  final Route<dynamic> route;
   final bool offstage;
 
   @override
@@ -629,9 +761,12 @@ class _RouteEntry extends StatefulWidget {
 class _RouteEntryState extends State<_RouteEntry> {
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: widget.offstage,
-      child: Opacity(opacity: widget.offstage ? 0 : 1, child: widget.child),
+    return RouteScope(
+      route: widget.route,
+      child: IgnorePointer(
+        ignoring: widget.offstage,
+        child: Opacity(opacity: widget.offstage ? 0 : 1, child: widget.child),
+      ),
     );
   }
 

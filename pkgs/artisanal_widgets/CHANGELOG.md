@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Navigator Flutter-parity additions: pattern routes capture path
+  parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
+  read via the new `Route.of(context)` accessor backed by a route
+  scope installed around every entry); `onGenerateInitialRoutes` for
+  deep-link stacks; `pushAndRemoveUntil`/`pushNamedAndRemoveUntil`,
+  `removeRoute`/`removeRouteBelow`, and `maybePop`; `Navigator.of(
+  rootNavigator:)` / new `BuildContext.findRootAncestorStateOfType`;
+  `RouteAware` + `RouteObserver` lifecycle forwarding; and animated
+  `PageRoute`s via `animationStyle`/`transitionBuilder` (forward-only
+  fade/custom transition, no reverse or secondary animation).
+  Pattern matching is a go_router-style extension beyond Flutter
+  (Flutter named routes are exact-match only).
+
 ## 0.5.0
 
 - Fixed element identity handling: `StatelessElement`,

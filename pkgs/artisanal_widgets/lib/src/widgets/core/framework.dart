@@ -21,6 +21,10 @@ abstract class BuildContext {
 
   /// Returns the nearest ancestor [State] of type [T], or `null`.
   T? findAncestorStateOfType<T extends State>();
+
+  /// Returns the outermost (closest to the root) ancestor [State] of
+  /// type [T], or `null`. Used for root-Navigator lookups.
+  T? findRootAncestorStateOfType<T extends State>();
 }
 
 @internal
@@ -176,4 +180,7 @@ class _FallbackBuildContext implements BuildContext {
 
   @override
   T? findAncestorStateOfType<T extends State>() => null;
+
+  @override
+  T? findRootAncestorStateOfType<T extends State>() => null;
 }

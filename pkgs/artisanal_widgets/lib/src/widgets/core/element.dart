@@ -2101,6 +2101,19 @@ class _ElementBuildContext implements BuildContext {
     }
     return null;
   }
+
+  @override
+  T? findRootAncestorStateOfType<T extends State>() {
+    var current = _element?.parent;
+    T? found;
+    while (current != null) {
+      if (current is StatefulElement && current.state is T) {
+        found = current.state as T;
+      }
+      current = current.parent;
+    }
+    return found;
+  }
 }
 
 Element _rootOfTree(Element element) {

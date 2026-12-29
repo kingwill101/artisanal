@@ -83,3 +83,76 @@ class LoggingNavigatorObserver extends NavigatorObserver {
     );
   }
 }
+
+/// Lifecycle callbacks for a single route, delivered by [RouteObserver]
+/// (mirrors Flutter's `RouteAware`).
+abstract class RouteAware {
+  /// Called when the route is pushed (immediately on subscribe, and
+  /// when the route first enters the stack via the observer).
+  void didPush() {}
+
+  /// Called when a new route is pushed on top of this route.
+  void didPushNext() {}
+
+  /// Called when the route above this one is popped/removed,
+  /// revealing this route again.
+  void didPopNext() {}
+
+  /// Called when this route is popped or removed.
+  void didPop() {}
+}
+
+/// A [NavigatorObserver] that forwards lifecycle events to subscribed
+/// [RouteAware]s (mirrors Flutter's `RouteObserver`).
+class RouteObserver extends NavigatorObserver {
+  final Map<Route<dynamic>, RouteAware> _listeners =
+      <Route<dynamic>, RouteAware>{};
+
+  /// Subscribes [routeAware] to lifecycle events for [route].
+  /// [RouteAware.didPush] is invoked immediately.
+  void subscribe(RouteAware routeAware, Route<dynamic> route) {
+    _listeners[route] = routeAware;
+    routeAware.didPush();
+  }
+
+  /// Removes [routeAware]'s subscription, if any.
+  void unsubscribe(RouteAware routeAware) {
+    _listeners.removeWhere((_, aware) => identical(aware, routeAware));
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) {
+      _listeners[previousRoute]?.didPushNext();
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _listeners[route]?.didPop();
+    _listeners.remove(route);
+    if (previousRoute != null) {
+      _listeners[previousRoute]?.didPopNext();
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _listeners[route]?.didPop();
+    _listeners.remove(route);
+    if (previousRoute != null) {
+      _listeners[previousRoute]?.didPopNext();
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) {
+      _listeners[oldRoute]?.didPop();
+      _listeners.remove(oldRoute);
+    }
+    if (newRoute != null) {
+      _listeners[newRoute]?.didPush();
+    }
+  }
+}

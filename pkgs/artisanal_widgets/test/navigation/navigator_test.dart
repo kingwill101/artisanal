@@ -894,6 +894,295 @@ void main() {
       // where multiple routes are pushed, each adding entries.
     });
   });
+
+  group('Flutter parity additions', () {
+    test('pattern routes capture path parameters', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+            '/pulls/:number/comments': (ctx) => w.Text(
+              'n=${w.Route.of(ctx)?.settings.pathParameters['number']}',
+            ),
+          },
+        ),
+      );
+
+      nav!.pushNamed('/pulls/9/comments');
+      tester.pump();
+      expect(tester.find.text('n=9'), isTrue);
+    });
+
+    test('exact routes win over patterns', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+            '/pulls/special': (_) => w.Text('exact'),
+            '/pulls/:number': (_) => w.Text('pattern'),
+          },
+        ),
+      );
+
+      nav!.pushNamed('/pulls/special');
+      tester.pump();
+      expect(tester.find.text('exact'), isTrue);
+      expect(tester.find.text('pattern'), isFalse);
+    });
+
+    test('pushAndRemoveUntil keeps matching route and below', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+          },
+        ),
+      );
+
+      nav!.pushWidget(w.Text('a'), name: '/a');
+      nav!.pushWidget(w.Text('b'), name: '/b');
+      tester.pump();
+      nav!.pushAndRemoveUntil(
+        w.PageRoute(
+          builder: (_) => w.Text('c'),
+          settings: const w.RouteSettings(name: '/c'),
+        ),
+        (route) => route.settings.name == '/',
+      );
+      tester.pump();
+
+      expect(nav!.routes.map((r) => r.settings.name).toList(), ['/', '/c']);
+      expect(tester.find.text('c'), isTrue);
+    });
+
+    test('removeRoute and removeRouteBelow', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+          },
+        ),
+      );
+
+      nav!.pushWidget(w.Text('a'), name: '/a');
+      nav!.pushWidget(w.Text('b'), name: '/b');
+      tester.pump();
+
+      nav!.removeRoute(nav!.routes[1]);
+      tester.pump();
+      expect(nav!.routes.map((r) => r.settings.name).toList(), ['/', '/b']);
+
+      nav!.removeRouteBelow(nav!.routes.last);
+      tester.pump();
+      expect(nav!.routes.map((r) => r.settings.name).toList(), ['/b']);
+    });
+
+    test('maybePop respects canPop', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+          },
+        ),
+      );
+
+      expect(nav!.maybePop(), isFalse);
+      nav!.pushWidget(w.Text('next'), name: '/next');
+      tester.pump();
+      expect(tester.find.text('next'), isTrue);
+      expect(nav!.maybePop(), isTrue);
+      tester.pump();
+      expect(tester.find.text('home'), isTrue);
+    });
+
+    test('onGenerateInitialRoutes builds a deep-link stack', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          initialRoute: '/deep',
+          onGenerateInitialRoutes: (_) => [
+            w.PageRoute(
+              builder: (ctx) {
+                nav = w.Navigator.of(ctx);
+                return w.Text('home');
+              },
+              settings: const w.RouteSettings(name: '/'),
+            ),
+            w.PageRoute(
+              builder: (_) => w.Text('deep'),
+              settings: const w.RouteSettings(name: '/deep'),
+            ),
+          ],
+        ),
+      );
+
+      expect(tester.find.text('deep'), isTrue);
+      expect(nav!.canPop(), isTrue);
+      nav!.pop();
+      tester.pump();
+      expect(tester.find.text('home'), isTrue);
+    });
+
+    test('Navigator.of supports rootNavigator', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? outerNav;
+      w.NavigatorState? innerNav;
+      late w.BuildContext innerCtx;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              outerNav = w.Navigator.of(ctx);
+              return w.Navigator(
+                routes: {
+                  '/': (inner) {
+                    innerNav = w.Navigator.of(inner);
+                    innerCtx = inner;
+                    return w.Text('inner');
+                  },
+                },
+              );
+            },
+          },
+        ),
+      );
+
+      expect(w.Navigator.of(innerCtx), same(innerNav));
+      expect(w.Navigator.of(innerCtx, rootNavigator: true), same(outerNav));
+      expect(
+        identical(w.Navigator.of(innerCtx, rootNavigator: true), innerNav),
+        isFalse,
+      );
+    });
+
+    test('RouteObserver forwards lifecycle to RouteAware', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+      final observer = w.RouteObserver();
+      final homeAware = _RecordingAware();
+      final nextAware = _RecordingAware();
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          observers: [observer],
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+          },
+        ),
+      );
+
+      observer.subscribe(homeAware, nav!.routes.first);
+      expect(homeAware.events, ['push']);
+
+      nav!.pushWidget(w.Text('next'), name: '/next');
+      tester.pump();
+      expect(homeAware.events, ['push', 'pushNext']);
+
+      observer.subscribe(nextAware, nav!.routes.last);
+      expect(nextAware.events, ['push']);
+
+      nav!.pop();
+      tester.pump();
+      expect(nextAware.events, ['push', 'pop']);
+      expect(homeAware.events, ['push', 'pushNext', 'popNext']);
+    });
+
+    test('PageRoute animationStyle still renders the page', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.NavigatorState? nav;
+
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          routes: {
+            '/': (ctx) {
+              nav = w.Navigator.of(ctx);
+              return w.Text('home');
+            },
+          },
+        ),
+      );
+
+      nav!.push(
+        w.PageRoute(
+          builder: (_) => w.Text('animpage'),
+          settings: const w.RouteSettings(name: '/anim'),
+          animationStyle: const w.AnimationStyle(duration: Duration.zero),
+        ),
+      );
+      tester.pump();
+      expect(tester.find.text('animpage'), isTrue);
+    });
+  });
+}
+
+final class _RecordingAware extends w.RouteAware {
+  final events = <String>[];
+
+  @override
+  void didPush() => events.add('push');
+
+  @override
+  void didPushNext() => events.add('pushNext');
+
+  @override
+  void didPopNext() => events.add('popNext');
+
+  @override
+  void didPop() => events.add('pop');
 }
 
 // ---------------------------------------------------------------------------
