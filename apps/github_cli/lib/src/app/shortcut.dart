@@ -21,6 +21,7 @@ enum GithubDashboardShortcut {
   viewRunInfo,
   viewComments,
   viewReviewComments,
+  submitReview,
   viewMergeInfo,
   viewRepositoryLabels,
   addComment,
@@ -86,6 +87,9 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   }
   if (key.isChar('v')) {
     return GithubDashboardShortcut.viewReviewComments;
+  }
+  if (key.isChar('V')) {
+    return GithubDashboardShortcut.submitReview;
   }
   if (key.isChar('m')) {
     return GithubDashboardShortcut.viewMergeInfo;

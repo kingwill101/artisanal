@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Submit-review flow: `V` (or palette "Submit review") opens a verdict
+  dialog (approve / request changes / comment, tab or 1/2/3 to pick) with
+  a summary body, submitted via REST `POST .../pulls/{n}/reviews` in both
+  clients.
 - Notifications inbox: new fifth tab (`5`, palette "Inbox tab") listing the
   authenticated user's unread notifications with unread dots and count in
   the top bar; issue/PR subjects open through the existing detail loaders

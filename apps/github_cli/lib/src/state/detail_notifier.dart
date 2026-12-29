@@ -437,6 +437,25 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  GithubDisplayItem? _submitReviewItem;
+
+  GithubDisplayItem? get submitReviewItem => _submitReviewItem;
+
+  void openSubmitReview(GithubDisplayItem item) {
+    _submitReviewItem = item;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeSubmitReview() {
+    if (_submitReviewItem == null) return;
+    _submitReviewItem = null;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
   void startAction() {
     _actionRunning = true;
     _actionPromptError = null;
@@ -588,6 +607,7 @@ final class GithubDetailNotifier extends ChangeNotifier {
   void applyActionCompleted(String message) {
     _notice = message;
     closeActionPrompt();
+    closeSubmitReview();
     closeMergeInfo();
     closeRepositoryLabels();
   }

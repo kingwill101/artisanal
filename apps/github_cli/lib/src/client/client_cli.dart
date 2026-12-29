@@ -318,6 +318,25 @@ final class GhCliClient
     await _runVoid(['api', '-X', 'DELETE', 'notifications/threads/$threadId']);
   }
 
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {
+    await _runVoid([
+      'api',
+      '-X',
+      'POST',
+      'repos/$repository/pulls/$number/reviews',
+      '-f',
+      'event=${event.apiValue}',
+      '-f',
+      'body=$body',
+    ]);
+  }
+
   /// Runs a command whose (possibly empty) stdout is discarded.
   Future<void> _runVoid(List<String> arguments) async {
     final result = await io.Process.run(executable, arguments);

@@ -695,6 +695,28 @@ void main() {
     );
   });
 
+  test('V submits an approving review from the dashboard', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('V');
+    await _pumpUntil(tester, () => tester.view.contains('Submit review'));
+    tester.typeText('Ship it');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.submittedReviews.isNotEmpty);
+    final submitted = client.submittedReviews.single;
+    expect(submitted.number, 9);
+    expect(submitted.event, GithubReviewEvent.approve);
+    expect(submitted.body, 'Ship it');
+  });
+
   test('? opens keyboard shortcut help and esc closes it', () async {
     final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -2979,6 +3001,14 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   Future<void> markNotificationDone(String threadId) async {}
 
   @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3124,6 +3154,10 @@ final class _FakeGithubClient
   final List<GithubNotificationItem> notifications;
   final doneNotificationThreads = <String>[];
   final readNotificationThreads = <String>[];
+  final submittedReviews =
+      <
+        ({String repository, int number, GithubReviewEvent event, String body})
+      >[];
   final String diff;
   final List<GithubPullRequestDiffFile> diffFiles;
   final Future<void>? loadGate;
@@ -3267,6 +3301,21 @@ final class _FakeGithubClient
   @override
   Future<void> markNotificationDone(String threadId) async {
     doneNotificationThreads.add(threadId);
+  }
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {
+    submittedReviews.add((
+      repository: repository,
+      number: number,
+      event: event,
+      body: body,
+    ));
   }
 
   @override
@@ -3588,6 +3637,14 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   Future<void> markNotificationDone(String threadId) async {}
 
   @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3836,6 +3893,14 @@ final class _FlakyGithubClient implements GithubDashboardClient {
 
   @override
   Future<void> markNotificationDone(String threadId) async {}
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({

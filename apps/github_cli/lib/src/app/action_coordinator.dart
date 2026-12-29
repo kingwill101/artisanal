@@ -47,6 +47,52 @@ final class GithubDashboardActionCoordinator {
     return tui.Cmd.none();
   }
 
+  tui.Cmd openSubmitReview() {
+    final item = queue.selectedItem;
+    if (item == null ||
+        item.target != GithubDisplayTarget.pullRequest ||
+        !item.supportsIssueActions) {
+      detail.applyNotice('Select a pull request to submit a review.');
+      return tui.Cmd.none();
+    }
+    detail.openSubmitReview(item);
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeSubmitReview() {
+    detail.closeSubmitReview();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd submitReview(GithubReviewEvent event, String body) {
+    final item = detail.submitReviewItem;
+    final repository = data.repositoryFor(item);
+    if (item == null || repository == null) return tui.Cmd.none();
+    final trimmed = body.trim();
+    if (event != GithubReviewEvent.approve && trimmed.isEmpty) {
+      detail.applyActionError(
+        'A body is required for ${event.label.toLowerCase()} reviews.',
+      );
+      return tui.Cmd.none();
+    }
+    detail.startAction();
+    return tui.Cmd(() async {
+      try {
+        await client().submitPullRequestReview(
+          repository: repository,
+          number: item.number,
+          event: event,
+          body: trimmed,
+        );
+        return GithubActionCompletedMsg(
+          'Review submitted: ${event.label.toLowerCase()}.',
+        );
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
+  }
+
   tui.Cmd openDiffCommentPrompt(GithubDiffCommentTarget? target) {
     final item = detail.diffItem ?? queue.selectedItem;
     if (item == null ||

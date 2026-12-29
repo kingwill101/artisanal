@@ -12,6 +12,7 @@ import '../dialogs/merge_dialog.dart';
 import '../dialogs/repositories_dialog.dart';
 import '../dialogs/repository_prompt.dart';
 import '../dialogs/search_prompt.dart';
+import '../dialogs/submit_review_dialog.dart';
 
 /// One declarative dialog that should be present as a [w.DialogRoute].
 ///
@@ -239,6 +240,27 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => detailLoader.closeSearch(),
+    ));
+  }
+  if (detail.submitReviewItem != null) {
+    routes.add((
+      id: 'submit-review',
+      builder: (context) => listen((context) {
+        final item = detail.submitReviewItem;
+        if (item == null) return w.SizedBox.shrink();
+        return GithubSubmitReviewDialog(
+          item: item,
+          error: detail.actionPromptError,
+          running: detail.actionRunning,
+          onSubmit: (event, body) {
+            final cmd = actions.submitReview(event, body);
+            onDialogsChanged();
+            return cmd;
+          },
+          onCancel: wrapClose(actions.closeSubmitReview),
+        );
+      }),
+      onRouteClosed: () => actions.closeSubmitReview(),
     ));
   }
   if (detail.helpOpen) {

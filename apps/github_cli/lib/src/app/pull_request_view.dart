@@ -138,6 +138,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openSelectedRunDetail: _detailLoader.openSelectedRunDetail,
       openSelectedRepositoryLabels: _detailLoader.openSelectedRepositoryLabels,
       openActionPrompt: _actions.openActionPrompt,
+      openSubmitReview: _actions.openSubmitReview,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -252,6 +253,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     if (key.isChar('t')) return _cycleTheme();
     if (key.isChar('c')) return _detailLoader.openSelectedComments();
     if (key.isChar('v')) return _detailLoader.openSelectedReviewComments();
+    if (key.isChar('V')) return _actions.openSubmitReview();
     if (key.isChar('d')) return _detailLoader.openSelectedDiff();
     if (key.isChar('m')) return _detailLoader.openSelectedMergeInfo();
     if (key.isChar('b') || key.isChar('l')) {
@@ -446,6 +448,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _detail.mergeInfoItem != null ||
       _detail.repositoryLabelsItem != null ||
       _detail.actionPrompt != null ||
+      _detail.submitReviewItem != null ||
       _detail.helpOpen ||
       _detail.repoPromptOpen;
 

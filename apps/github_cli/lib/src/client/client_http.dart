@@ -506,6 +506,19 @@ final class GithubHttpClient
   }
 
   @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {
+    await _post(
+      '/repos/$repository/pulls/$number/reviews',
+      body: {'event': event.apiValue, 'body': body},
+    );
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

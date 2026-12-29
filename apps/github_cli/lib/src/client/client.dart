@@ -110,6 +110,14 @@ abstract interface class GithubDashboardClient {
   Future<void> markNotificationDone(String threadId) =>
       throw UnimplementedError();
 
+  /// Submits a review verdict (approve / request changes / comment).
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) => throw UnimplementedError();
+
   Future<GithubWorkflowRunDetail> loadWorkflowRunDetail({
     required String repository,
     required int databaseId,

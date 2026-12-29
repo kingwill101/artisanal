@@ -167,6 +167,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openSelectedRunDetail: _detailLoader.openSelectedRunDetail,
       openSelectedRepositoryLabels: _detailLoader.openSelectedRepositoryLabels,
       openActionPrompt: _actions.openActionPrompt,
+      openSubmitReview: _actions.openSubmitReview,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -279,6 +280,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (_detail.repoPromptOpen ||
         _detail.searchOpen ||
         _detail.helpOpen ||
+        _detail.submitReviewItem != null ||
         _detail.repositoryListOpen) {
       return null;
     }
@@ -344,6 +346,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         _detailLoader.openSelectedComments(),
       GithubDashboardShortcut.viewReviewComments =>
         _detailLoader.openSelectedReviewComments(),
+      GithubDashboardShortcut.submitReview => _actions.openSubmitReview(),
       GithubDashboardShortcut.viewMergeInfo =>
         _detailLoader.openSelectedMergeInfo(),
       GithubDashboardShortcut.viewRepositoryLabels =>

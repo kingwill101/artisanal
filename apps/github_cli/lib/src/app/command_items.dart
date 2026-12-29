@@ -29,6 +29,7 @@ final class GithubDashboardCommandItems {
     required this.openSelectedRunDetail,
     required this.openSelectedRepositoryLabels,
     required this.openActionPrompt,
+    required this.openSubmitReview,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -54,6 +55,7 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function({bool focus}) openSelectedRunDetail;
   final tui.Cmd Function() openSelectedRepositoryLabels;
   final tui.Cmd Function(GithubActionPromptKind kind) openActionPrompt;
+  final tui.Cmd Function() openSubmitReview;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -279,6 +281,14 @@ final class GithubDashboardCommandItems {
         tags: const ['label', 'metadata'],
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
+      ),
+      w.CommandPaletteItem(
+        label: 'Submit review',
+        shortcut: 'V',
+        group: 'Mutate',
+        tags: const ['approve', 'request changes', 'review'],
+        enabled: isPullRequest,
+        onSelect: () => paletteAction(openSubmitReview),
       ),
       w.CommandPaletteItem(
         label: 'Merge pull request',
