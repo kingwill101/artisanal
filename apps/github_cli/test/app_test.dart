@@ -735,7 +735,8 @@ void main() {
         GithubPullRequestDiffFile(
           filename: 'lib/main.dart',
           additions: 1,
-          patch: "@@ -1,3 +1,4 @@\n void main() {\n"
+          patch:
+              "@@ -1,3 +1,4 @@\n void main() {\n"
               "+  print('new terminal dashboard');\n}\n",
         ),
       ],
@@ -810,6 +811,34 @@ void main() {
     tester.typeText('View releases');
     tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
     await _pumpUntil(tester, () => tester.view.contains('v1.2.3'));
+  });
+
+  test('tapping a GitHub PR link in a comment opens it in-app', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Please see [the PR](https://github.com/kingwill101/artisanal/pull/9) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(tester, () => tester.view.contains('All comments PR #9'));
   });
 
   test('B browses repository files and opens README', () async {

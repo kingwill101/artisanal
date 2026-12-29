@@ -13,6 +13,7 @@ import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart';
 import '../ui/dialogs/help_dialog.dart' show githubPullRequestShortcutHelpRows;
 import 'dashboard.dart';
+import 'link_router.dart';
 import 'persistence.dart';
 import '../utils/pull_request_input.dart';
 import 'action_coordinator.dart';
@@ -550,6 +551,31 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     return tui.Cmd.none();
   }
 
+  /// Contextual markdown link handling (see dashboard equivalent).
+  tui.Cmd? _handleMarkdownLink(String url) {
+    final dest = resolveGithubLink(url);
+    return switch (dest) {
+      GithubIssueLinkDestination(
+        :final repository,
+        :final number,
+        :final isPullRequest,
+      ) =>
+        isPullRequest ? _openLinkedPr(repository, number) : _openDashboard(),
+      GithubCommitLinkDestination(:final repository, :final sha) =>
+        _actions.openCommitSha(repository: repository, sha: sha),
+      GithubFileLinkDestination() => _actions.openRepoFileDestination(dest),
+      GithubExternalLinkDestination(:final url) => _detailLoader.openUrl(url),
+    };
+  }
+
+  tui.Cmd _openLinkedPr(String repository, int number) {
+    if (_target.repository == repository && _target.number == number) {
+      return tui.Cmd.none();
+    }
+    _target = GithubPullRequestTarget(repository: repository, number: number);
+    return _reload(clearDashboard: true);
+  }
+
   tui.Cmd _openDashboard() {
     _dialogs.pushPage(
       GithubCliDashboard(
@@ -684,6 +710,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           diffLoading: _detail.diffLoading,
           diffError: _detail.diffError,
           onCommitTap: _actions.openCommitDetail,
+          onMarkdownLinkTap: _handleMarkdownLink,
           diffReviewComments: _detail.diffReviewComments,
           diffViewMode: _uiState.diffViewMode,
           showDiffFiles: _uiState.showDiffFiles,

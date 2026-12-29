@@ -7,6 +7,7 @@ import '../models/display_item.dart';
 import '../models/item_kind.dart';
 import '../state/notifiers.dart';
 import '../utils/repository_input.dart';
+import 'link_router.dart';
 import 'messages.dart';
 
 final class GithubDashboardActionCoordinator {
@@ -148,6 +149,28 @@ final class GithubDashboardActionCoordinator {
         return GithubCommitDetailFailedMsg(error.toString());
       }
     });
+  }
+
+  /// Opens a commit by SHA in an explicit repository (markdown links).
+  tui.Cmd openCommitSha({required String repository, required String sha}) {
+    detail.openCommitDetail();
+    return tui.Cmd(() async {
+      try {
+        return GithubCommitDetailLoadedMsg(
+          await client().loadCommitDetail(repository: repository, sha: sha),
+        );
+      } catch (error) {
+        return GithubCommitDetailFailedMsg(error.toString());
+      }
+    });
+  }
+
+  /// Opens a blob/tree link destination in the repository browser.
+  tui.Cmd openRepoFileDestination(GithubFileLinkDestination dest) {
+    detail.openRepoBrowser(dest.repository);
+    return dest.isDirectory
+        ? _loadRepoContents(dest.repository, dest.path)
+        : _loadRepoFile(dest.repository, dest.path, dest.path.split('/').last);
   }
 
   tui.Cmd openLatestCommit() {

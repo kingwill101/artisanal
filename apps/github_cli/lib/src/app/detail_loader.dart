@@ -188,6 +188,9 @@ final class GithubDashboardDetailLoader {
     return _openUrl(url);
   }
 
+  /// Opens an arbitrary URL in the system browser.
+  tui.Cmd openUrl(String url) => _openUrl(url);
+
   tui.Cmd _openUrl(String url) {
     return tui.Cmd.openUrl(
       url,

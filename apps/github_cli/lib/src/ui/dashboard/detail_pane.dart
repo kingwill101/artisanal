@@ -59,6 +59,7 @@ w.Widget githubDetailPane({
   required int width,
   bool showDiffFiles = true,
   tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   if (selectedItem == null) {
     return _repositorySummary(theme, dashboard);
@@ -104,6 +105,7 @@ w.Widget githubDetailPane({
           diffReviewSession: diffReviewSession,
           onDiffFileSelected: onDiffFileSelected,
           showFiles: showDiffFiles,
+          onMarkdownLinkTap: onMarkdownLinkTap,
           height: detailBodyHeight,
           width: width,
         )
@@ -142,6 +144,7 @@ w.Widget githubDetailPane({
           error: reviewCommentsError,
           threadStates: reviewThreadStates,
           controller: controller,
+          onMarkdownLinkTap: onMarkdownLinkTap,
         )
       else if (showingCommits)
         _inlineCommits(
@@ -168,6 +171,7 @@ w.Widget githubDetailPane({
           comments: comments,
           commentsLoading: commentsLoading,
           commentsError: commentsError,
+          onMarkdownLinkTap: onMarkdownLinkTap,
         ),
     ],
   );
@@ -229,6 +233,7 @@ w.Widget _inlineBody(
   List<GithubCommentItem> comments = const [],
   bool commentsLoading = false,
   String? commentsError,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   return w.Expanded(
@@ -251,6 +256,7 @@ w.Widget _inlineBody(
                 '${item.assignees.isEmpty ? '' : ' · assigned ${item.assignees.join(', ')}'}',
             fallbackMarkdown: '_No description provided._',
             rawText: item.body,
+            onMarkdownLinkTap: onMarkdownLinkTap,
           ),
           if (showingComments) ...[
             w.Divider(
@@ -270,7 +276,12 @@ w.Widget _inlineBody(
               w.Text('Loading comments from gh...', style: hint),
             if (!commentsLoading && comments.isEmpty && commentsError == null)
               w.Text('No comments returned by gh.', style: hint),
-            for (final comment in comments) _commentCard(theme, comment),
+            for (final comment in comments)
+              _commentCard(
+                theme,
+                comment,
+                onMarkdownLinkTap: onMarkdownLinkTap,
+              ),
           ],
         ],
       ),
@@ -349,6 +360,7 @@ w.Widget _inlineReviewComments({
   required String? error,
   required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final content = w.Scrollbar(
     controller: controller,
@@ -360,6 +372,7 @@ w.Widget _inlineReviewComments({
       error: error,
       threadStates: threadStates,
       controller: controller,
+      onMarkdownLinkTap: onMarkdownLinkTap,
     ),
   );
   return w.Expanded(child: content);
@@ -486,6 +499,7 @@ w.Widget _reviewCommentList({
   required String? error,
   required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final statusCount =
       (error == null ? 0 : 1) +
@@ -535,6 +549,7 @@ w.Widget _reviewCommentList({
             '${comment.path}:${comment.line} ${comment.side} / ${comment.author} / ${relativeGithubTime(comment.createdAt)}$resolutionSuffix',
         fallbackMarkdown: '_Empty comment._',
         rawText: comment.body,
+        onMarkdownLinkTap: onMarkdownLinkTap,
       );
     },
   );
@@ -678,7 +693,11 @@ w.Widget _inlineRepositoryLabels({
   );
 }
 
-w.Widget _commentCard(w.Theme theme, GithubCommentItem comment) {
+w.Widget _commentCard(
+  w.Theme theme,
+  GithubCommentItem comment, {
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
+}) {
   return _timelineCard(
     theme: theme,
     author: comment.author,
@@ -686,6 +705,7 @@ w.Widget _commentCard(w.Theme theme, GithubCommentItem comment) {
     metadata: '${comment.author} / ${relativeGithubTime(comment.createdAt)}',
     fallbackMarkdown: '_Empty comment._',
     rawText: comment.body,
+    onMarkdownLinkTap: onMarkdownLinkTap,
   );
 }
 
@@ -699,6 +719,7 @@ w.Widget _timelineCard({
   bool showImageGallery = githubCliNetworkImagesEnabled,
   int bodyMaxWidth = 82,
   int metadataMaxWidth = 100,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   return w.Frame(
@@ -724,6 +745,7 @@ w.Widget _timelineCard({
                 fallbackMarkdown: fallbackMarkdown,
                 maxWidth: bodyMaxWidth,
                 textStyle: theme.bodyMedium,
+                onLinkTap: onMarkdownLinkTap,
               ),
               if (showImageGallery) ..._imageGallery(theme, rawText),
             ],
@@ -850,6 +872,7 @@ w.Widget _inlineDiff({
   required int height,
   required int width,
   bool showFiles = true,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   final targetWidth = width.clamp(40, 180).toInt();
@@ -907,6 +930,7 @@ w.Widget _inlineDiff({
                   reviewSession: diffReviewSession,
                   item: item,
                   diffReviewComments: diffReviewComments,
+                  onMarkdownLinkTap: onMarkdownLinkTap,
                 )
               : w.Row(
                   crossAxisAlignment: w.CrossAxisAlignment.stretch,
@@ -934,6 +958,7 @@ w.Widget _inlineDiff({
                         reviewSession: diffReviewSession,
                         item: item,
                         diffReviewComments: diffReviewComments,
+                        onMarkdownLinkTap: onMarkdownLinkTap,
                       ),
                     ),
                   ],
@@ -1194,6 +1219,7 @@ w.Widget _selectedFileDiff({
   required GithubDiffReviewSession reviewSession,
   required GithubDisplayItem item,
   required List<GithubPullRequestReviewComment> diffReviewComments,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   reviewSession.synchronize(
     item: item,
@@ -1229,7 +1255,11 @@ w.Widget _selectedFileDiff({
                     in reviewSession.threads!.bodiesByThreadId[placement
                         .thread
                         .id]!)
-                  _commentCard(theme, _reviewCommentToItem(comment)),
+                  _commentCard(
+                    theme,
+                    _reviewCommentToItem(comment),
+                    onMarkdownLinkTap: onMarkdownLinkTap,
+                  ),
               ],
             ),
           ),

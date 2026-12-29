@@ -12,6 +12,13 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Contextual markdown links: clicking a GitHub issue/PR link in a
+  comment or body now opens it in-app (switching repository and
+  selecting the item when needed, with a pending-selection handoff
+  after reload); commit links open the commit detail dialog and
+  blob/tree links open the repository browser. All other links still
+  open in the system browser. Wired through `MarkdownText.onLinkTap`
+  in both views via a pure URL resolver (`link_router.dart`).
 - Responsive diff layout: the files sidebar auto-hides below 100-col
   detail panes (diff takes full width), toggles with `F` in both views,
   uses wider tiers (30/38), and file rows now show basename first with

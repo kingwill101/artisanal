@@ -12,6 +12,7 @@ import '../state/notifiers.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart' show GithubFooterActions;
 import '../ui/dialogs/help_dialog.dart' show githubDashboardShortcutHelpRows;
+import 'link_router.dart';
 import 'persistence.dart';
 import 'command_items.dart';
 import 'dashboard_content.dart';
@@ -245,9 +246,69 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
-    final cmd = _handleUpdateInner(msg);
+    var cmd = _handleUpdateInner(msg);
+    final pending = _pendingLink;
+    if (pending != null &&
+        _data.dashboard?.repository.nameWithOwner == pending.repository) {
+      _pendingLink = null;
+      final openCmd = _openLinkedItem(
+        pending.repository,
+        pending.number,
+        pending.isPullRequest,
+      );
+      if (openCmd != null) {
+        cmd = cmd == null ? openCmd : tui.ParallelCmd([cmd, openCmd]);
+      }
+    }
     _syncDialogs();
     return cmd;
+  }
+
+  ({String repository, int number, bool isPullRequest})? _pendingLink;
+
+  /// Contextual markdown link handling: GitHub issue/PR links open
+  /// in-app, commit links open commit detail, file links open the
+  /// repo browser, everything else goes to the system browser.
+  tui.Cmd? _handleMarkdownLink(String url) {
+    final dest = resolveGithubLink(url);
+    return switch (dest) {
+      GithubIssueLinkDestination(
+        :final repository,
+        :final number,
+        :final isPullRequest,
+      ) =>
+        _openLinkedItem(repository, number, isPullRequest),
+      GithubCommitLinkDestination(:final repository, :final sha) =>
+        _actions.openCommitSha(repository: repository, sha: sha),
+      GithubFileLinkDestination() => _actions.openRepoFileDestination(dest),
+      GithubExternalLinkDestination(:final url) => _detailLoader.openUrl(url),
+    };
+  }
+
+  tui.Cmd? _openLinkedItem(String repository, int number, bool isPullRequest) {
+    final dashboard = _data.dashboard;
+    if (dashboard == null || dashboard.repository.nameWithOwner != repository) {
+      _pendingLink = (
+        repository: repository,
+        number: number,
+        isPullRequest: isPullRequest,
+      );
+      _data.setTarget(repository: repository, owner: null);
+      return _dataCoordinator.loadDashboard(clearDashboard: true);
+    }
+    final index = isPullRequest
+        ? dashboard.pullRequests.indexWhere((item) => item.number == number)
+        : dashboard.issues.indexWhere((item) => item.number == number);
+    if (index < 0) {
+      _detail.applyNotice(
+        '${isPullRequest ? 'PR' : 'Issue'} #$number is not in the loaded '
+        'list — try search (/).',
+      );
+      return tui.Cmd.none();
+    }
+    final tabCmd = _navigation.switchTab(isPullRequest ? 2 : 1);
+    _queue.moveToSettled(index);
+    return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
   }
 
   void _syncDialogs() {
@@ -603,6 +664,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
             _dialogs.attach(w.Navigator.of(ctx));
             return GithubDashboardContent(
               footerActions: _footerActions(),
+              onMarkdownLinkTap: _handleMarkdownLink,
               onCommitTap: _actions.openCommitDetail,
               queue: _queue,
               data: _data,

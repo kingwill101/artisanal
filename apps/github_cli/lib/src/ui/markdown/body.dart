@@ -14,6 +14,7 @@ final class GithubMarkdownBody extends w.StatefulWidget {
     this.fallbackMarkdown,
     this.textStyle,
     this.maxWidth,
+    this.onLinkTap,
     super.key,
   });
 
@@ -21,6 +22,10 @@ final class GithubMarkdownBody extends w.StatefulWidget {
   final String? fallbackMarkdown;
   final Style? textStyle;
   final int? maxWidth;
+
+  /// Contextual link handler (e.g. open GitHub issue links in-app).
+  /// When null, links open in the system browser (widget default).
+  final w.MarkdownLinkTapCallback? onLinkTap;
 
   @override
   w.State<GithubMarkdownBody> createState() => _GithubMarkdownBodyState();
@@ -227,6 +232,7 @@ final class _GithubMarkdownBodyState extends w.State<GithubMarkdownBody> {
       softWrap: true,
       maxWidth: maxWidth ?? widget.maxWidth,
       textStyle: _bodyTextStyle(theme, hasDarkBackground),
+      onLinkTap: widget.onLinkTap,
     );
   }
 
