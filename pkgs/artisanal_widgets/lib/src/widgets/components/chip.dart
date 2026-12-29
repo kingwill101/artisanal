@@ -98,6 +98,9 @@ class ActionChip extends StatelessWidget {
     this.onPressed,
     this.enabled = true,
     this.size = .small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -106,6 +109,9 @@ class ActionChip extends StatelessWidget {
   final CmdCallback? onPressed;
   final bool enabled;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +121,9 @@ class ActionChip extends StatelessWidget {
       enabled: enabled,
       variant: ButtonVariant.secondary,
       size: size,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
     );
   }
 }
@@ -128,6 +137,9 @@ class ChoiceChip extends StatelessWidget {
     this.onSelected,
     this.enabled = true,
     this.size = ButtonSize.small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -137,6 +149,9 @@ class ChoiceChip extends StatelessWidget {
   final ValueCmdCallback<bool>? onSelected;
   final bool enabled;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +160,9 @@ class ChoiceChip extends StatelessWidget {
       variant: selected ? ButtonVariant.primary : ButtonVariant.outline,
       size: size,
       enabled: enabled && onSelected != null,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
       onPressed: onSelected == null
           ? null
           : () {
@@ -167,6 +185,9 @@ class FilterChip extends StatelessWidget {
     this.enabled = true,
     this.showCheckmark = true,
     this.size = ButtonSize.small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -177,6 +198,9 @@ class FilterChip extends StatelessWidget {
   final bool enabled;
   final bool showCheckmark;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +211,9 @@ class FilterChip extends StatelessWidget {
       ),
       variant: selected ? ButtonVariant.secondary : ButtonVariant.outline,
       size: size,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
       enabled: enabled && onSelected != null,
       onPressed: onSelected == null
           ? null

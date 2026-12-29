@@ -111,6 +111,8 @@ class _AppWidgetState extends tui.State<AppWidget> {
   double _sliderValue = 0.5;
   tui.RangeValues _rangeValues = const tui.RangeValues(0.2, 0.8);
   bool _chipSelected = true;
+  bool _choiceDark = true;
+  bool _filterVerified = true;
   int _demoTabIndex = 0;
   String _popupRegion = 'None';
   final tui.FocusController _editorFocus = tui.FocusController();
@@ -880,6 +882,34 @@ class _AppWidgetState extends tui.State<AppWidget> {
               setState(() => _lastAction = 'Chip deleted');
               return null;
             },
+          ),
+          tui.Row(
+            gap: 1,
+            children: [
+              tui.ActionChip(
+                label: tui.Text('Action'),
+                onPressed: () {
+                  setState(() => _lastAction = 'Action chip');
+                  return null;
+                },
+              ),
+              tui.ChoiceChip(
+                label: tui.Text('Dark'),
+                selected: _choiceDark,
+                onSelected: (value) {
+                  setState(() => _choiceDark = value);
+                  return null;
+                },
+              ),
+              tui.FilterChip(
+                label: tui.Text('Verified'),
+                selected: _filterVerified,
+                onSelected: (value) {
+                  setState(() => _filterVerified = value);
+                  return null;
+                },
+              ),
+            ],
           ),
         ],
       ),

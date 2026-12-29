@@ -71,6 +71,12 @@
   by five, Home/End jump to the extremes; additive
   `autofocus`/`focusId`/`focusController`). The gallery gains
   `DataTable` and `ResizableSplitView` demos.
+- Wrap `StepIndicator` labels/descriptions within the available width
+  instead of overflowing narrow panes, and add
+  `autofocus`/`focusId`/`focusController` passthrough to `ActionChip`,
+  `ChoiceChip`, and `FilterChip` (matching `Button`, `InputChip`, and
+  `Select`). The gallery's Forms panel gains an action/choice/filter
+  chip row.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.

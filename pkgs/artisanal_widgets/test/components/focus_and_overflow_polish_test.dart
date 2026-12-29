@@ -569,6 +569,47 @@ void main() {
       expect(changes.last, 8);
     });
 
+    test('StepIndicator wraps long labels at narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 32, screenHeight: 12);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        StepIndicator(
+          steps: const [
+            StepItem(
+              label: 'Configure the production deployment pipeline',
+              status: StepStatus.active,
+            ),
+            StepItem(label: 'Deploy', status: StepStatus.pending),
+          ],
+        ),
+      );
+      final plain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      expect(plain, contains('pipeline'));
+      for (final line in plain.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(32), reason: line);
+      }
+    });
+
+    test('ChoiceChip focusId passthrough focuses the chip', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        ChoiceChip(
+          label: Text('Dark'),
+          selected: false,
+          onSelected: (_) => null,
+          focusController: focus,
+          focusId: 'dark-chip',
+        ),
+      );
+      final idle = tester.view;
+      focus.requestFocus('dark-chip');
+      tester.pump();
+      expect(focus.focusedId, 'dark-chip');
+      expect(tester.view, isNot(idle));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
