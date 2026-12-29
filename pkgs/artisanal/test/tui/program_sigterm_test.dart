@@ -76,10 +76,9 @@ void main() {
           expect(exitCode, 0);
           expect(
             output.toString(),
-            contains('MOUSE_ENABLED=false'),
+            contains('MOUSE_DISABLE_CALLED=true'),
             reason: 'teardown must disable all-motion mouse reporting',
           );
-          expect(output.toString(), contains('disableMouse'));
         } finally {
           // The child should already have exited; ensure no orphan leaks
           // into the test run if an assertion above failed first.

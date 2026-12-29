@@ -2160,19 +2160,23 @@ class Program<M extends Model> with HotReloadMixin {
           send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
         }
       });
-      // SIGTERM (e.g. `kill`, IDE stop, terminal close) must take the
-      // graceful quit path so teardown flushes mode-disable sequences
-      // (mouse reporting, bracketed paste, alt screen) instead of
-      // leaking them into the shell. Without a watcher the default
-      // SIGTERM action terminates the process instantly.
-      _sigtermSubscription = platform.watchSigterm(() {
-        quit();
-      });
-      // SIGHUP (terminal/tab close) has the same leak otherwise.
-      _sighupSubscription = platform.watchSighup(() {
-        quit();
-      });
     }
+
+    // SIGTERM/SIGHUP (e.g. `kill`, IDE stop, terminal close) must take
+    // the graceful quit path so teardown flushes mode-disable
+    // sequences (mouse reporting, bracketed paste, alt screen)
+    // instead of leaking them into the shell. Without a watcher the
+    // default action terminates the process instantly. These are
+    // installed independently of [handleInterrupt]: a backend
+    // shutdown stream only forwards its own SIGINT, never
+    // SIGTERM/SIGHUP, so gating on it left stdio-hosted programs
+    // (whose backend exposes a shutdown stream) unwatched.
+    _sigtermSubscription = platform.watchSigterm(() {
+      quit();
+    });
+    _sighupSubscription = platform.watchSighup(() {
+      quit();
+    });
 
     if (handleResize) {
       _sigwinchSubscription = platform.watchSigwinch(() {
