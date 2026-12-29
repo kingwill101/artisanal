@@ -1,6 +1,5 @@
 import 'package:artisanal/git_diff.dart' as d;
-import 'package:artisanal/style.dart'
-    show Colors, HorizontalAlign, VerticalAlign;
+import 'package:artisanal/style.dart' show HorizontalAlign, VerticalAlign;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
@@ -622,45 +621,44 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   }
 
   w.Widget _footer(w.Theme theme, String themeName) {
-    final keyStyle = theme.bodyMedium.copy()..foreground(Colors.warning);
-    final hintStyle = theme.bodyMedium.copy()..foreground(theme.muted);
-    w.Widget key(String value) => w.Text(value, style: keyStyle);
-    w.Widget label(String value) => w.Text(value, style: hintStyle);
+    final noticeStyle = theme.bodySmall.copy()..foreground(theme.muted);
+
+    w.Widget hint(String key, String description) => w.KeyHint(
+      keyLabel: key,
+      description: description,
+      keyForeground: theme.warning,
+      descriptionForeground: theme.muted,
+    );
+
     return w.ListenableBuilder(
       listenable: _detail,
       builder: (context, _) {
         final diffActive = _detailLoader.diffTabActive;
-        return w.Row(
+        return w.StatusBar(
           gap: 1,
-          children: [
-            key('↑↓/j/k'),
-            label('scroll'),
-            key('tab/←→'),
-            label('tabs'),
-            if (diffActive) key('c'),
-            if (diffActive) label('conversation'),
-            if (!diffActive) key('c/v/d'),
-            if (!diffActive) label('conversation/reviews/diff'),
-            if (diffActive) key('enter/a'),
-            if (diffActive) label('comment'),
-            if (diffActive) key('v'),
-            if (diffActive) label('range'),
-            if (diffActive) key('s'),
-            if (diffActive) label('layout'),
-            key('m/l/x'),
-            label('merge/labels'),
-            key('o'),
-            label('open'),
-            key('p'),
-            label('palette'),
-            key('r'),
-            label('refresh'),
-            key('q'),
-            label('quit'),
-            w.Spacer(),
-            if (_detail.notice != null) label(_detail.notice!),
-            label(themeName),
+          items: [
+            hint('↑↓/j/k', 'scroll'),
+            hint('tab/←→', 'tabs'),
+            if (diffActive) hint('c', 'conversation'),
+            if (!diffActive) hint('c/v/d', 'conversation/reviews/diff'),
+            if (diffActive) hint('enter/a', 'comment'),
+            if (diffActive) hint('v', 'range'),
+            if (diffActive) hint('s', 'layout'),
+            hint('m/l/x', 'merge/labels'),
+            hint('o', 'open'),
+            hint('p', 'palette'),
+            hint('r', 'refresh'),
+            hint('q', 'quit'),
+            hint('t', themeName),
           ],
+          trailing: _detail.notice == null
+              ? null
+              : w.Text(
+                  _detail.notice!,
+                  style: noticeStyle,
+                  overflow: w.TextOverflow.ellipsis,
+                  maxWidth: 48,
+                ),
         );
       },
     );

@@ -1,3 +1,4 @@
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Color, Style;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
@@ -372,11 +373,14 @@ w.Widget _queueRow(
   );
 }
 
+/// Cell-aware ellipsize. The previous `String.length`/`substring`
+/// version counted UTF-16 code units, so wide graphemes (CJK, emoji)
+/// were measured short and could be split mid-surrogate-pair.
 String _ellipsize(String value, int maxWidth) {
   if (maxWidth <= 0) return '';
-  if (value.length <= maxWidth) return value;
-  if (maxWidth <= 3) return value.substring(0, maxWidth);
-  return '${value.substring(0, maxWidth - 3)}...';
+  if (Layout.visibleLength(value) <= maxWidth) return value;
+  if (maxWidth <= 3) return Layout.truncate(value, maxWidth);
+  return Layout.truncate(value, maxWidth, ellipsis: '...');
 }
 
 String _queueTitle(int tabIndex) {
@@ -438,8 +442,8 @@ List<w.TextSpan> _queueLabelSpans(
     final text = _ellipsize(value, remaining);
     if (text.isEmpty) return false;
     spans.add(w.TextSpan(text: text, style: style));
-    remaining -= text.length;
-    return text.length == value.length;
+    remaining -= Layout.visibleLength(text);
+    return Layout.visibleLength(text) == Layout.visibleLength(value);
   }
 
   final labels = _displayLabels(item);
@@ -492,8 +496,10 @@ List<w.TextSpan> _queueMetaSpans(
   if (maxWidth <= 0) return const <w.TextSpan>[];
   final author = _ellipsize('@${item.author}', maxWidth);
   final spans = <w.TextSpan>[w.TextSpan(text: author, style: authorStyle)];
-  var remaining = maxWidth - author.length;
-  if (author.length < item.author.length + 1) return spans;
+  var remaining = maxWidth - Layout.visibleLength(author);
+  if (Layout.visibleLength(author) < Layout.visibleLength(item.author) + 1) {
+    return spans;
+  }
 
   const separator = '  ·  ';
   final parts = <String>[
@@ -509,8 +515,8 @@ List<w.TextSpan> _queueMetaSpans(
     remaining -= separator.length;
     final text = _ellipsize(part, remaining);
     spans.add(w.TextSpan(text: text, style: metaStyle));
-    remaining -= text.length;
-    if (text.length < part.length) break;
+    remaining -= Layout.visibleLength(text);
+    if (Layout.visibleLength(text) < Layout.visibleLength(part)) break;
   }
   return spans;
 }

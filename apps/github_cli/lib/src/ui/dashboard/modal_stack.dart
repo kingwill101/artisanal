@@ -1,4 +1,3 @@
-// ignore_for_file: deprecated_member_use
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
@@ -69,16 +68,14 @@ w.Widget wrapGithubDashboardModals({
 }) {
   var result = child;
   if (detailItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseDetail,
       dialog: GithubItemDetailDialog(item: detailItem, onClose: onCloseDetail),
       child: result,
     );
   }
   if (diffItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseDiff,
       dialog: GithubDiffDialog(
         item: diffItem,
@@ -91,8 +88,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (runDetailItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseRunDetail,
       dialog: GithubRunDetailDialog(
         item: runDetailItem,
@@ -105,8 +101,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (commentsItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseComments,
       dialog: GithubCommentsDialog(
         item: commentsItem,
@@ -119,8 +114,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (mergeInfoItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseMergeInfo,
       dialog: GithubMergeDialog(
         item: mergeInfoItem,
@@ -136,8 +130,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (repositoryLabelsItem != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseRepositoryLabels,
       dialog: GithubLabelsDialog(
         item: repositoryLabelsItem,
@@ -153,8 +146,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (actionPrompt != null) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseActionPrompt,
       dialog: GithubActionPromptDialog(
         prompt: actionPrompt,
@@ -167,8 +159,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (repoPromptOpen) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseRepositoryPrompt,
       dialog: GithubRepositoryPrompt(
         initialValue: '',
@@ -181,8 +172,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (searchOpen) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseSearch,
       dialog: GithubSearchPrompt(
         onSubmit: onSubmitSearch,
@@ -192,8 +182,7 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   if (repositoryListOpen) {
-    result = w.Modal(
-      open: true,
+    result = _GithubModalOverlay(
       onDismiss: onCloseRepositoryList,
       dialog: GithubRepositoriesDialog(
         repositories: repositories,
@@ -205,4 +194,95 @@ w.Widget wrapGithubDashboardModals({
     );
   }
   return result;
+}
+
+/// Modal overlay built on current primitives.
+///
+/// `w.Modal` is deprecated in favour of `DialogRoute` via
+/// `Navigator.of(context).showDialog()`, but that API is imperative and
+/// needs a `Navigator` ancestor, which `WidgetApp` does not provide; the
+/// app's dialogs are declarative state (notifiers) with `Cmd` callbacks.
+/// This mirrors the old `Modal` layering instead: dimmed, input-blocked
+/// background, tap-to-dismiss layer, and a focus-trapped centered dialog.
+/// The background is no longer frozen to a snapshot, so it stays live
+/// behind the dialog (matching the opencode example's overlay host).
+final class _GithubModalOverlay extends w.StatelessWidget {
+  _GithubModalOverlay({
+    required this.child,
+    required this.dialog,
+    required this.onDismiss,
+  });
+
+  final w.Widget child;
+  final w.Widget dialog;
+  final tui.Cmd? Function() onDismiss;
+
+  @override
+  w.Widget build(w.BuildContext context) {
+    final theme = w.ThemeScope.of(context);
+    return w.Stack(
+      fit: w.StackFit.expand,
+      alignment: w.Alignment.center,
+      children: [
+        _GithubModalInputBlocker(
+          child: w.IgnorePointer(
+            ignoring: true,
+            child: w.Tint(
+              color: theme.background,
+              opacity: 0.6,
+              child: child,
+            ),
+          ),
+        ),
+        w.Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: w.GestureDetector(
+            onTap: () => onDismiss(),
+            child: w.Container(),
+          ),
+        ),
+        w.Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: w.Center(
+            child: w.FocusScope(isTrapped: true, child: dialog),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Consumes input at the background boundary so a modal's background
+/// subtree never receives keys (Escape included) or pointer events while
+/// a dialog is open. Window/terminal messages still pass through so the
+/// background can resize behind the dialog.
+final class _GithubModalInputBlocker extends w.StatefulWidget {
+  _GithubModalInputBlocker({required this.child});
+
+  final w.Widget child;
+
+  @override
+  w.State<_GithubModalInputBlocker> createState() =>
+      _GithubModalInputBlockerState();
+}
+
+final class _GithubModalInputBlockerState
+    extends w.State<_GithubModalInputBlocker> {
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    return switch (msg) {
+      tui.WindowSizeMsg() || tui.BackgroundColorMsg() || tui.ColorProfileMsg() =>
+        null,
+      _ => tui.Cmd.none(),
+    };
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) => widget.child;
 }
