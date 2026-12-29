@@ -51,9 +51,13 @@ Future<void> _expectGolden(
     file.writeAsStringSync(actual);
     return;
   }
+  // Normalize CRLF: Windows checkouts may convert the golden files.
+  final expected = file.existsSync()
+      ? file.readAsStringSync().replaceAll('\r\n', '\n')
+      : '';
   expect(
     actual,
-    file.existsSync() ? file.readAsStringSync() : '',
+    expected,
     reason:
         'golden mismatch for $name — if intentional, regenerate with '
         'UPDATE_VISUAL_GOLDENS=1 flutter test test/visual_gallery_test.dart',
