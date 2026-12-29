@@ -191,12 +191,25 @@ class _TooltipState extends State<Tooltip> {
     final theme = ThemeScope.of(context);
     final labelStyle = copyStyle(widget.textStyle ?? theme.bodySmall)
       ..foreground(widget.foreground ?? theme.onSurface);
+    // Wrap long messages to the viewport instead of truncating them
+    // mid-sentence: reserve 4 cells for the border (2) and the default
+    // horizontal padding (2).
+    final viewportWidth = MediaQuery.of(context).size.width.round();
+    final textWidth = viewportWidth > 0
+        ? math.min(
+            Layout.visibleLength(widget.message),
+            math.max(1, viewportWidth - 4),
+          )
+        : Layout.visibleLength(widget.message);
     return widget_frame.Frame(
       padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 1),
       background: widget.background ?? theme.surface,
       border: Border.normal,
       borderColor: theme.border,
-      child: Text(widget.message, style: labelStyle),
+      child: SizedBox(
+        width: math.max(1, textWidth),
+        child: Text(widget.message, style: labelStyle, softWrap: true),
+      ),
     );
   }
 

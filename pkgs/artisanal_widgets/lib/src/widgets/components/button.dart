@@ -47,12 +47,18 @@ class Button extends StatefulWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.onKey,
     super.key,
   });
 
   final String? label;
   final Widget? child;
   final CmdCallback? onPressed;
+
+  /// Optional key handler consulted before Enter/Space activation.
+  /// Return a command to consume the key (e.g. arrow-key cycling in
+  /// `Select`), or null to fall through to activation behavior.
+  final FocusKeyCallback? onKey;
   final ButtonVariant variant;
   final ButtonSize size;
   final EdgeInsets? padding;
@@ -103,6 +109,8 @@ class _ButtonState extends State<Button> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!_enabled) return null;
+    final custom = widget.onKey?.call(msg);
+    if (custom != null) return custom;
     final key = msg.key;
     final isActivate =
         key.type == terminal_keys.KeyType.enter ||
@@ -145,7 +153,10 @@ class _ButtonState extends State<Button> {
     final focusEdges = _enabled && _focused && (outlined || hasInset);
     if (focusEdges) {
       if (!outlined) {
-        padding = padding.copyWith(left: padding.left - 1, right: padding.right - 1);
+        padding = padding.copyWith(
+          left: padding.left - 1,
+          right: padding.right - 1,
+        );
       }
       frameBorder = _focusBorder;
       frameBorderColor = colors.foreground;

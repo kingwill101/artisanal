@@ -4,7 +4,7 @@ import 'radio.dart';
 import 'switch.dart';
 
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, Style, blendColor;
 
 /// A single row in a Material-style list with optional leading/trailing controls.
 ///
@@ -136,9 +136,14 @@ class _ListTileState extends State<ListTile> {
     final secondaryFg = widget.selected
         ? (widget.selectedForeground ?? theme.listRowSelectedMutedForeground)
         : theme.listRowMutedForeground;
-    final bg = widget.selected
+    final baseBg = widget.selected
         ? (widget.selectedBackground ?? theme.listRowSelectedBackground)
         : (widget.background ?? theme.listRowBackground);
+    // Widget titles cannot take the underline treatment, so focused
+    // (unselected) tiles also tint the row background.
+    final bg = _focused && !widget.selected
+        ? blendColor(baseBg, fg, 0.15, hasDarkBackground: hasDarkBackground)
+        : baseBg;
 
     final resolvedTitleStyle = copyStyle(widget.titleStyle ?? theme.bodyMedium)
       ..foreground(fg);

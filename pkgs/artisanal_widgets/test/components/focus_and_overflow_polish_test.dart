@@ -419,6 +419,119 @@ void main() {
       expect(selected, 'v5');
     });
   });
+
+  group('round-5 polish', () {
+    test('ListTile with a widget title shows focus', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        ListTile(
+          title: Text('Rich title'),
+          onTap: () => null,
+          focusController: focus,
+          focusId: 'rich-tile',
+        ),
+      );
+      final idle = tester.view;
+      final at = tester.locateText('Rich title');
+      focus.requestFocus('rich-tile');
+      tester.pump();
+      expect(tester.view, isNot(idle));
+      expect(tester.locateText('Rich title'), at);
+    });
+
+    test('Select cycles with arrow keys when focused', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_SelectHost());
+      expect(tester.view, contains('Alpha'));
+
+      tester.sendSpecialKey(KeyType.right);
+      expect(tester.view, contains('Beta'));
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.view, contains('Gamma'));
+      tester.sendSpecialKey(KeyType.left);
+      expect(tester.view, contains('Beta'));
+      tester.sendSpecialKey(KeyType.enter);
+      expect(tester.view, contains('Gamma'));
+    });
+
+    test('Tooltip wraps long messages to the viewport', () async {
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 12,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (_) => Column(
+                children: [
+                  Row(
+                    children: [
+                      Spacer(),
+                      Tooltip(
+                        message: 'This is a fairly long tooltip message that should wrap or clamp',
+                        child: Text('hover'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      final loc = tester.locateText('hover')!;
+      tester.mouseMove(loc.x, loc.y);
+      final frame = tester.latestNativeFrame!.plainText;
+      expect(frame, contains('This is a fairly long tooltip'));
+      expect(frame, contains('message that should wrap or clamp'));
+    });
+
+    test('TreeView without node values fails with guidance', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        TreeView<String>(nodes: [TreeViewNode(label: 'Root')]),
+      );
+      final plain = tester.view
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(plain, contains('TreeViewNode.value must be provided'));
+    });
+  });
+}
+
+class _SelectHost extends StatefulWidget {
+  @override
+  State createState() => _SelectHostState();
+}
+
+class _SelectHostState extends State<_SelectHost> {
+  String _value = 'Alpha';
+
+  @override
+  Widget build(BuildContext context) {
+    return Select<String>(
+      options: const [
+        SelectOption(label: 'Alpha', value: 'Alpha'),
+        SelectOption(label: 'Beta', value: 'Beta'),
+        SelectOption(label: 'Gamma', value: 'Gamma'),
+      ],
+      value: _value,
+      autofocus: true,
+      onChanged: (value) {
+        setState(() => _value = value);
+        return null;
+      },
+    );
+  }
 }
 
 class _AccordionHost extends StatefulWidget {

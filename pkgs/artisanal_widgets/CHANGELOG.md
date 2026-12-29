@@ -51,6 +51,17 @@
   chip, disabled controls, a tall scrolling popup menu, long collapsing
   breadcrumbs, ellipsizing tabs, and a status bar.
 
+- `Select` cycles backward as well as forward: ←/→/↑/↓ now move between
+  options when focused (Enter/Space still cycles forward), and `Select`
+  accepts `autofocus`/`focusId`/`focusController`. `Button` gains an
+  additive `onKey` hook consulted before activation.
+- Wrap long `Tooltip` messages to the viewport width instead of
+  truncating them mid-sentence, tint focused `ListTile` row backgrounds
+  so widget titles (which cannot be underlined) still show focus, fail
+  `TreeView` compatibility conversion with an actionable message when a
+  node value is required but missing, and add a `TreeView` demo to the
+  widget gallery.
+
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
 

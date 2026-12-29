@@ -241,6 +241,8 @@ void main() {
       tester.tapAt(backLines[backY].indexOf('Layout') + 1, backY);
       tester.sendSpecialKey(KeyType.pageDown);
       expect(tester.find.text('Disabled section'), isTrue);
+      tester.sendSpecialKey(KeyType.pageDown);
+      expect(tester.find.text('main.dart'), isTrue);
     });
 
     test('components forms section shows text editors panel', () async {

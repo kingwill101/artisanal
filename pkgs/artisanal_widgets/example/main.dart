@@ -842,7 +842,10 @@ class _AppWidgetState extends tui.State<AppWidget> {
               return null;
             },
           ),
-          tui.Text('Selected: $_selectValue', style: theme.labelSmall),
+          tui.Text(
+            'Selected: $_selectValue (←/→ cycles)',
+            style: theme.labelSmall,
+          ),
           tui.Divider(width: 32),
           tui.Text('Sliders + chip:', style: theme.labelSmall),
           tui.Slider(
@@ -1123,6 +1126,38 @@ class _AppWidgetState extends tui.State<AppWidget> {
               return null;
             },
             child: tui.Text('Never shown.', style: theme.bodySmall),
+          ),
+          tui.Text(
+            'TreeView (click, then arrows; ←/→ collapse/expand):',
+            style: theme.labelSmall,
+          ),
+          tui.TreeView<String>(
+            height: 8,
+            nodes: [
+              tui.TreeViewNode(
+                label: 'lib',
+                value: 'lib',
+                children: [
+                  tui.TreeViewNode(label: 'main.dart', value: 'main.dart'),
+                  tui.TreeViewNode(label: 'app.dart', value: 'app.dart'),
+                ],
+              ),
+              tui.TreeViewNode(
+                label: 'test',
+                value: 'test',
+                children: [
+                  tui.TreeViewNode(
+                    label: 'app_test.dart',
+                    value: 'app_test.dart',
+                  ),
+                ],
+              ),
+              tui.TreeViewNode(label: 'README.md', value: 'README.md'),
+            ],
+            onSelected: (item) {
+              setState(() => _lastAction = item.label);
+              return null;
+            },
           ),
         ],
       ),
