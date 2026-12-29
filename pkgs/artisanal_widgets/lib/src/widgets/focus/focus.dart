@@ -77,8 +77,14 @@ class FocusController {
       );
     }
     _parents[id] = parentId;
-    if (focusable && !_focusableIds.contains(id)) {
-      _focusableIds.add(id);
+    if (focusable) {
+      if (!_focusableIds.contains(id)) {
+        _focusableIds.add(id);
+      }
+    } else {
+      // Keep the ancestry entry (descendants still resolve through this
+      // node for trap checks) but leave navigation membership.
+      _focusableIds.remove(id);
     }
   }
 
@@ -487,14 +493,16 @@ class _FocusableState extends State<Focusable> {
     }
     if (oldWidget.enabled != widget.enabled) {
       // Registration follows enablement so Tab traversal skips disabled
-      // nodes instead of stranding focus on them.
+      // nodes instead of stranding focus on them. The ancestry entry is
+      // kept (focusable: false) so enabled descendants remain reachable
+      // inside trapped scopes; unregistering would orphan them.
       if (widget.enabled) {
         _controller?.register(_focusId, parentId: _parentId);
       } else {
         if (_controller?.focusedId == _focusId) {
           _controller?.clearFocus();
         }
-        _controller?.unregister(_focusId);
+        _controller?.register(_focusId, parentId: _parentId, focusable: false);
       }
       _syncFocus();
     }
@@ -514,9 +522,11 @@ class _FocusableState extends State<Focusable> {
     final parentScope = context.findAncestorStateOfType<_FocusScopeState>();
     _parentId = parentFocusable?._focusId ?? parentScope?._focusId;
 
-    if (widget.enabled) {
-      _controller?.register(_focusId, parentId: _parentId);
-    }
+    _controller?.register(
+      _focusId,
+      parentId: _parentId,
+      focusable: widget.enabled,
+    );
 
     _syncFocus();
   }
@@ -568,7 +578,28 @@ class _FocusableState extends State<Focusable> {
     final focused =
         widget.enabled &&
         (_controller?.isFocused(_focusId, searchPath: true) ?? _focused);
-    if (!focused) return null;
+    if (!focused) {
+      // Recovery path: when nothing in this scope holds focus (e.g. the
+      // focused node was disabled, clearing focus, then re-enabled),
+      // Tab/Shift+Tab resumes traversal from the first/last candidate
+      // instead of being dropped. When something is focused, its own
+      // handler (later in dispatch order) owns the key.
+      final controller = _controller;
+      if (widget.enabled &&
+          controller != null &&
+          controller.focusedId == null &&
+          msg is KeyMsg &&
+          msg.key.type == KeyType.tab &&
+          controller._getVisibleCandidates().isNotEmpty) {
+        if (msg.key.shift) {
+          controller.previous();
+        } else {
+          controller.next();
+        }
+        return Cmd.none();
+      }
+      return null;
+    }
     if (msg is KeyMsg) {
       final result = widget.onKey?.call(msg);
       if (result != null) return result;

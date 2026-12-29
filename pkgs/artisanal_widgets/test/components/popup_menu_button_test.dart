@@ -288,5 +288,83 @@ void main() {
       expect(canceled, isTrue);
       expect(tester.find.text('Open'), isFalse);
     });
+
+    test('in-place item mutation refreshes the open menu', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(_MutatingMenuHost());
+
+      tester.tap(tester.find.byKeyLocation(ValueKey('mutating-menu')));
+      expect(tester.find.textLocation('Save'), isNotNull);
+      expect(tester.locateText('Load'), isNull);
+
+      // Replace an entry in the SAME list instance and rebuild: the
+      // open floating menu must pick up the new label.
+      tester.tap(tester.find.textLocation('Mutate'));
+      expect(tester.locateText('Load'), isNotNull, reason: tester.view);
+    });
+
+    test('menuMaxHeight below border+1 still shows a clickable row', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(() => tester.dispose());
+      String? selected;
+
+      await tester.pumpWidget(
+        PopupMenuButton<String>(
+          key: ValueKey('popup-tiny-cap'),
+          menuMaxHeight: 2,
+          items: [
+            for (var i = 0; i < 5; i++)
+              PopupMenuItem(value: 'v$i', child: Text('Item $i')),
+          ],
+          onSelected: (value) {
+            selected = value;
+            return null;
+          },
+        ),
+      );
+
+      tester.tap(tester.find.byKeyLocation(ValueKey('popup-tiny-cap')));
+      final first = tester.find.textLocation('Item 0');
+      expect(first, isNotNull, reason: tester.view);
+      tester.tap(first);
+      expect(selected, 'v0');
+    });
   });
+}
+
+class _MutatingMenuHost extends StatefulWidget {
+  @override
+  State<_MutatingMenuHost> createState() => _MutatingMenuHostState();
+}
+
+class _MutatingMenuHostState extends State<_MutatingMenuHost> {
+  final List<PopupMenuEntry<String>> items = [
+    PopupMenuItem(value: 'save', child: Text('Save')),
+    PopupMenuItem(value: 'open', child: Text('Open')),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Button(
+          label: 'Mutate',
+          onPressed: () {
+            setState(() {
+              items[0] = PopupMenuItem(value: 'load', child: Text('Load'));
+            });
+            return null;
+          },
+        ),
+        PopupMenuButton<String>(
+          key: ValueKey('mutating-menu'),
+          initialValue: 'save',
+          items: items,
+          onSelected: (_) => null,
+        ),
+      ],
+    );
+  }
 }

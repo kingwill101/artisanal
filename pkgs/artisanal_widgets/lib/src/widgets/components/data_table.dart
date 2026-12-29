@@ -133,14 +133,18 @@ class DataTable extends StatelessWidget {
         widths[i] = scaled < 1 ? 1 : scaled;
       }
       total = widths.fold<int>(0, (a, b) => a + b);
-      var i = 0;
-      while (total > budget && i < colCount * 4) {
-        final idx = i % colCount;
-        if (widths[idx] > 1) {
-          widths[idx]--;
-          total--;
-        }
-        i++;
+      // Remove the full remaining excess in one pass (each column can
+      // give up to width-1). The budget >= colCount guard above
+      // guarantees the columns can absorb it; a fixed pass limit
+      // could stop while still over budget (e.g. one very wide
+      // column plus many narrow ones).
+      var excess = total - budget;
+      for (var idx = 0; idx < colCount && excess > 0; idx++) {
+        final reducible = widths[idx] - 1;
+        if (reducible <= 0) continue;
+        final take = reducible < excess ? reducible : excess;
+        widths[idx] -= take;
+        excess -= take;
       }
     }
 

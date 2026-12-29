@@ -1422,6 +1422,20 @@ class _TextFieldState extends State<TextField> {
 
     _applyConfig();
 
+    if (oldWidget.enabled != widget.enabled) {
+      // Disabled fields leave traversal (ancestry kept) and release
+      // focus so Tab cannot strand on them.
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
+      _focusController?.register(
+        _focusId,
+        parentId: FocusScope.nearestScopeId(context),
+        focusable: widget.enabled,
+      );
+      _syncFocusFromController();
+    }
+
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
       _resolveFocusController();
@@ -1471,7 +1485,11 @@ class _TextFieldState extends State<TextField> {
     if (TuiTrace.enabled) {
       TuiTrace.log('tf.resolve parentScopeId=$parentScopeId');
     }
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
 
     _syncFocusFromController();
   }
@@ -1490,7 +1508,11 @@ class _TextFieldState extends State<TextField> {
     _focusController?.addListener(_handleFocusChange);
 
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
 
     _autofocusSent = false;
 
@@ -1550,12 +1572,14 @@ class _TextFieldState extends State<TextField> {
     // values complete without needing a keystroke first). Passing
     // suggestions implies showing them unless explicitly opted out;
     // hiding clears cached matches so stale completions neither render
-    // nor accept via Tab.
-    final effectiveShowSuggestions =
-        widget.showSuggestions ?? widget.suggestions != null;
-    model.showSuggestions = effectiveShowSuggestions;
-    if (!effectiveShowSuggestions) {
-      model.suggestions = const [];
+    // nor accept via Tab. When neither widget property is supplied,
+    // model-supplied suggestion settings are preserved untouched.
+    final effectiveShowSuggestions = widget.showSuggestions ?? true;
+    if (widget.showSuggestions != null || widget.suggestions != null) {
+      model.showSuggestions = effectiveShowSuggestions;
+      if (!effectiveShowSuggestions) {
+        model.suggestions = const [];
+      }
     }
     if (widget.collapseLargePaste != null) {
       model.collapseLargePaste = widget.collapseLargePaste!;
@@ -2027,6 +2051,18 @@ class _TextAreaState extends State<TextArea> {
 
     _applyConfig();
 
+    if (oldWidget.enabled != widget.enabled) {
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
+      _focusController?.register(
+        _focusId,
+        parentId: FocusScope.nearestScopeId(context),
+        focusable: widget.enabled,
+      );
+      _syncFocusFromController();
+    }
+
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
       _resolveFocusController();
@@ -2064,7 +2100,11 @@ class _TextAreaState extends State<TextArea> {
         (_localController ??= FocusController());
     _focusController?.addListener(_handleFocusChange);
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
     _syncFocusFromController();
   }
 
@@ -2077,7 +2117,11 @@ class _TextAreaState extends State<TextArea> {
     _focusController = scope;
     _focusController?.addListener(_handleFocusChange);
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
     _autofocusSent = false;
     _syncFocusFromController();
   }

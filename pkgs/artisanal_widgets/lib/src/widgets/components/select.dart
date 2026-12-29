@@ -124,7 +124,12 @@ class Select<T> extends StatelessWidget {
 
   Cmd? _selectNext() {
     final next = _nextValue;
-    if (next == null) return null;
+    if (next == null || next == value) {
+      // No change (e.g. the current value is the only enabled option):
+      // don't invoke the callback or consume the key, so enclosing
+      // scroll views can still handle the arrow.
+      return null;
+    }
     return onChanged?.call(next) ?? Cmd.none();
   }
 
@@ -142,7 +147,7 @@ class Select<T> extends StatelessWidget {
 
   Cmd? _selectPrevious() {
     final previous = _previousValue;
-    if (previous == null) return null;
+    if (previous == null || previous == value) return null;
     return onChanged?.call(previous) ?? Cmd.none();
   }
 

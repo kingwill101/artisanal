@@ -112,6 +112,10 @@ class ListTile extends StatefulWidget {
 class _ListTileState extends State<ListTile> {
   bool _focused = false;
 
+  late final String _generatedFocusId = 'list-tile-${identityHashCode(this)}';
+
+  String get _effectiveFocusId => widget.focusId ?? _generatedFocusId;
+
   void _setFocused(bool value) {
     if (_focused == value) return;
     setState(() => _focused = value);
@@ -122,6 +126,14 @@ class _ListTileState extends State<ListTile> {
     final isActivate =
         key.type == .enter || key.type == .space || key.char == ' ';
     if (!isActivate) return null;
+    // Only the row itself (primary focus) activates the tile. When a
+    // nested action (e.g. a trailing button) holds focus, this
+    // handler also runs via ancestor focus, but Enter/Space belong to
+    // the nested control.
+    final controller = widget.focusController ?? FocusScope.of(context);
+    if (controller != null && !controller.isFocused(_effectiveFocusId)) {
+      return null;
+    }
     return widget.onTap?.call();
   }
 
@@ -140,8 +152,9 @@ class _ListTileState extends State<ListTile> {
         ? (widget.selectedBackground ?? theme.listRowSelectedBackground)
         : (widget.background ?? theme.listRowBackground);
     // Widget titles cannot take the underline treatment, so focused
-    // (unselected) tiles also tint the row background.
-    final bg = _focused && !widget.selected
+    // tiles tint the row background (selected tiles with string titles
+    // already show focus via the underline below).
+    final bg = _focused && (!widget.selected || widget.title is Widget)
         ? blendColor(baseBg, fg, 0.15, hasDarkBackground: hasDarkBackground)
         : baseBg;
 
@@ -193,7 +206,7 @@ class _ListTileState extends State<ListTile> {
       tile = GestureDetector(onTap: widget.onTap, child: tile);
       tile = Focusable(
         controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
+        focusId: _effectiveFocusId,
         autofocus: widget.autofocus,
         onKey: _handleKey,
         onFocusChange: _setFocused,

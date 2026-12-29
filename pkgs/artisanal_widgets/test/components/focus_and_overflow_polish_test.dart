@@ -5,6 +5,7 @@
 library;
 
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/bubbles.dart' show TextInputModel;
 import 'package:artisanal/tui.dart' show Cmd, Key, KeyMsg;
 import 'package:artisanal_widgets/artisanal_widgets.dart' hide Key;
 import 'package:test/test.dart';
@@ -465,6 +466,66 @@ void main() {
       expect(tester.locateText('Rich title'), at);
     });
 
+    test('selected ListTile with widget title shows focus', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        ListTile(
+          title: Text('Rich title'),
+          selected: true,
+          onTap: () => null,
+          focusController: focus,
+          focusId: 'sel-rich-tile',
+        ),
+      );
+      final idle = tester.view;
+      focus.requestFocus('sel-rich-tile');
+      tester.pump();
+      expect(tester.view, isNot(idle));
+    });
+
+    test('ListTile does not activate when nested button focused', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      var tileTaps = 0;
+      var buttonPresses = 0;
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: ListTile(
+            title: 'Row',
+            focusController: focus,
+            focusId: 'tile',
+            onTap: () {
+              tileTaps++;
+              return null;
+            },
+            trailing: Button(
+              label: 'Act',
+              focusController: focus,
+              focusId: 'act',
+              onPressed: () {
+                buttonPresses++;
+                return null;
+              },
+            ),
+          ),
+        ),
+      );
+      focus.requestFocus('act');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.enter);
+      expect(buttonPresses, 1);
+      expect(tileTaps, 0, reason: 'nested activation must not fire the row');
+      focus.requestFocus('tile');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.enter);
+      expect(tileTaps, 1, reason: 'primary row focus still activates');
+      expect(buttonPresses, 1);
+    });
+
     test('Select cycles with arrow keys when focused', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
@@ -751,29 +812,66 @@ void main() {
     test(
       'Slider arrows change the value without scrolling ancestors',
       () async {
-        final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
         addTearDown(tester.dispose);
         final scroll = WidgetScrollController();
+        var sliderValue = 0.5;
         await tester.pumpWidget(
           SingleChildScrollView(
             controller: scroll,
             handleKeys: true,
             child: Column(
               children: [
-                for (var i = 0; i < 8; i++) Text('Filler line $i'),
-                _SliderHost(),
+                for (var i = 0; i < 30; i++) Text('Filler line $i'),
+                _SliderHost(onValueChanged: (value) => sliderValue = value),
               ],
             ),
           ),
         );
-        // Autofocused in the host; a tap would also set the value by
-        // position, which is not what this test is about.
-        tester.sendSpecialKey(KeyType.right);
-        tester.sendSpecialKey(KeyType.right);
-        expect(tester.view, isNot(contains('Slider: 50%')));
+        // Content taller than the viewport: the ancestor really could
+        // scroll on Down if the slider let the key propagate. The
+        // slider is autofocused in the host; a tap would also set the
+        // value by position, which is not what this test is about.
+        expect(scroll.maxOffset, greaterThan(0));
+        tester.sendSpecialKey(KeyType.down);
+        expect(sliderValue, lessThan(0.5));
         expect(scroll.offset, 0);
       },
     );
+
+    test('Select arrows propagate when the value cannot change', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(tester.dispose);
+      final scroll = WidgetScrollController();
+      var calls = 0;
+      await tester.pumpWidget(
+        SingleChildScrollView(
+          controller: scroll,
+          handleKeys: true,
+          child: Column(
+            children: [
+              Select<String>(
+                options: const [
+                  SelectOption(label: 'Only', value: 'Only'),
+                  SelectOption(label: 'Off', value: 'Off', enabled: false),
+                ],
+                value: 'Only',
+                autofocus: true,
+                onChanged: (_) {
+                  calls++;
+                  return null;
+                },
+              ),
+              for (var i = 0; i < 30; i++) Text('Filler line $i'),
+            ],
+          ),
+        ),
+      );
+      expect(scroll.maxOffset, greaterThan(0));
+      tester.sendSpecialKey(KeyType.down);
+      expect(calls, 0, reason: 'unchanged selection must not re-fire');
+      expect(scroll.offset, greaterThan(0), reason: 'arrow propagates');
+    });
 
     test('Tab skips disabled focusables', () async {
       final tester = WidgetTester();
@@ -799,20 +897,162 @@ void main() {
       expect(focus.focusedId, 'a');
     });
 
+    test('disabled parent keeps trap ancestry for enabled child', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      final parentEnabled = ValueNotifier<bool>(false);
+      addTearDown(parentEnabled.dispose);
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          isTrapped: true,
+          child: Column(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: parentEnabled,
+                builder: (context, enabled, _) => Focusable(
+                  focusId: 'parent',
+                  controller: focus,
+                  enabled: enabled,
+                  child: Column(
+                    children: [
+                      Text('parent'),
+                      Focusable(
+                        focusId: 'child',
+                        controller: focus,
+                        child: Text('child'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Focusable(focusId: 'sib', controller: focus, child: Text('sib')),
+            ],
+          ),
+        ),
+      );
+      // Parent disabled at mount: the enabled child stays reachable
+      // inside the trap (ancestry kept, navigation membership removed).
+      focus.requestFocus('child');
+      expect(focus.focusedId, 'child');
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'sib');
+      // Disable after mount, then re-enable: child stays reachable.
+      parentEnabled.value = true;
+      tester.pump();
+      parentEnabled.value = false;
+      tester.pump();
+      focus.requestFocus('child');
+      expect(focus.focusedId, 'child');
+      parentEnabled.value = true;
+      tester.pump();
+      focus.requestFocus('child');
+      expect(focus.focusedId, 'child');
+    });
+
+    test('Tab recovers after focused node disable and re-enable', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      final aEnabled = ValueNotifier<bool>(true);
+      addTearDown(aEnabled.dispose);
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: aEnabled,
+                builder: (context, enabled, _) => Focusable(
+                  focusId: 'a',
+                  controller: focus,
+                  enabled: enabled,
+                  child: Text('A'),
+                ),
+              ),
+              Focusable(focusId: 'b', controller: focus, child: Text('B')),
+            ],
+          ),
+        ),
+      );
+      focus.requestFocus('a');
+      aEnabled.value = false;
+      tester.pump();
+      expect(focus.focusedId, isNull, reason: 'disabling focused clears');
+      aEnabled.value = true;
+      tester.pump();
+      tester.sendSpecialKey(KeyType.tab);
+      final first = focus.focusedId;
+      expect(first, isNotNull, reason: 'Tab resumes traversal');
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, isNot(first));
+    });
+
+    test('Tab skips disabled TextFields', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              TextField(
+                focusController: focus,
+                focusId: 'fa',
+                autofocus: true,
+                width: 12,
+              ),
+              TextField(
+                focusController: focus,
+                focusId: 'fb',
+                enabled: false,
+                width: 12,
+              ),
+              TextField(focusController: focus, focusId: 'fc', width: 12),
+            ],
+          ),
+        ),
+      );
+      expect(focus.focusedId, 'fa');
+      tester.sendSpecialKey(KeyType.tab);
+      expect(focus.focusedId, 'fc');
+    });
+
+    test(
+      'model-supplied TextField suggestions survive omitted props',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+        addTearDown(tester.dispose);
+        final model = TextInputModel();
+        model.value = 'al';
+        model.showSuggestions = true;
+        model.suggestions = const ['alpha', 'alpine'];
+        await tester.pumpWidget(
+          TextField(model: model, autofocus: true, width: 24),
+        );
+        expect(model.showSuggestions, isTrue);
+        expect(model.availableSuggestions, contains('alpha'));
+        expect(plain(tester.view), contains('alpha'));
+      },
+    );
+
     test('removing a focused Focusable clears the owner flag', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
       final focus = FocusController();
-      await tester.pumpWidget(
-        _FocusFlagHost(focus: focus, showFocusable: true),
-      );
+      final show = ValueNotifier<bool>(true);
+      addTearDown(show.dispose);
+      await tester.pumpWidget(_FocusFlagHost(focus: focus, show: show));
       focus.requestFocus('flag');
       tester.pump();
       expect(tester.find.text('FOCUSED'), isTrue);
 
-      await tester.pumpWidget(
-        _FocusFlagHost(focus: focus, showFocusable: false),
-      );
+      // Toggle within the already-mounted host: the same owner State
+      // must observe focus loss when the wrapper leaves the tree.
+      show.value = false;
+      tester.pump();
       expect(tester.find.text('blurred'), isTrue);
     });
 
@@ -854,6 +1094,27 @@ void main() {
       }
       expect(plainText, contains('…'));
     });
+
+    test(
+      'DataTable fits when one column dominates the natural width',
+      () async {
+        final tester = WidgetTester(screenWidth: 41, screenHeight: 12);
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(
+          DataTable(
+            columns: ['x' * 100, 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
+            rows: const [
+              ['v', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+            ],
+          ),
+        );
+        final lines = plain(tester.view).split('\n');
+        for (final line in lines) {
+          expect(line.length, lessThanOrEqualTo(41), reason: line);
+        }
+        expect(plain(tester.view), contains('xxxx'));
+      },
+    );
 
     test('GitDiffViewer jumps to top and bottom with Home/End', () async {
       final tester = WidgetTester(
@@ -948,6 +1209,34 @@ void main() {
         reason: 'find bar must not render below the fold',
       );
       expect(controller.text, text);
+    });
+
+    test('TextEditor search match stays visible with bar open', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(tester.dispose);
+      final lines = [for (var i = 0; i < 29; i++) 'filler $i']
+        ..add('final needleunique line');
+      final controller = TextAreaController(text: lines.join('\n'));
+      await tester.pumpWidget(
+        TextEditor(
+          controller: controller,
+          height: 8,
+          autofocus: true,
+          showChrome: false,
+          showHelpBar: false,
+        ),
+      );
+      tester.sendMsg(KeyMsg(Key.char('f', ctrl: true)));
+      for (final ch in 'needleunique'.split('')) {
+        tester.sendKey(ch);
+      }
+      final plainView = plain(tester.view);
+      expect(plainView, contains('1/1 matches'));
+      expect(
+        plainView,
+        contains('final needleunique line'),
+        reason: 'match must remain visible above the find bar',
+      );
     });
 
     test('TextEditor goto line clamps out-of-range input', () async {
@@ -1056,6 +1345,10 @@ class _SelectHostState extends State<_SelectHost> {
 }
 
 class _SliderHost extends StatefulWidget {
+  _SliderHost({this.onValueChanged});
+
+  final void Function(double value)? onValueChanged;
+
   @override
   State createState() => _SliderHostState();
 }
@@ -1073,6 +1366,7 @@ class _SliderHostState extends State<_SliderHost> {
           autofocus: true,
           onChanged: (value) {
             setState(() => _value = value);
+            widget.onValueChanged?.call(value);
             return null;
           },
         ),
@@ -1083,10 +1377,10 @@ class _SliderHostState extends State<_SliderHost> {
 }
 
 class _FocusFlagHost extends StatefulWidget {
-  _FocusFlagHost({required this.focus, required this.showFocusable});
+  _FocusFlagHost({required this.focus, required this.show});
 
   final FocusController focus;
-  final bool showFocusable;
+  final ValueNotifier<bool> show;
 
   @override
   State createState() => _FocusFlagHostState();
@@ -1097,17 +1391,22 @@ class _FocusFlagHostState extends State<_FocusFlagHost> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(_focused ? 'FOCUSED' : 'blurred'),
-        if (widget.showFocusable)
-          Focusable(
-            focusId: 'flag',
-            controller: widget.focus,
-            onFocusChange: (value) => setState(() => _focused = value),
-            child: Text('target'),
-          ),
-      ],
+    return ValueListenableBuilder<bool>(
+      valueListenable: widget.show,
+      builder: (context, showFocusable, _) {
+        return Column(
+          children: [
+            Text(_focused ? 'FOCUSED' : 'blurred'),
+            if (showFocusable)
+              Focusable(
+                focusId: 'flag',
+                controller: widget.focus,
+                onFocusChange: (value) => setState(() => _focused = value),
+                child: Text('target'),
+              ),
+          ],
+        );
+      },
     );
   }
 }

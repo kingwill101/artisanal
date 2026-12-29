@@ -139,6 +139,12 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
   int _menuLeft = 0;
   int _menuTop = 0;
   T? _currentValue;
+
+  /// Copy of the items as of the last change detection. Comparing
+  /// against [PopupMenuButton.items] of the previous widget is not
+  /// enough: hosts may mutate the same list instance in place, which
+  /// would make the old and new lists alias each other.
+  late List<PopupMenuEntry<T>> _itemsSnapshot;
   final _scrollController = PickerScrollController();
   final Map<Object, String> _renderedTextLineCache = <Object, String>{};
   final Map<Object, Widget> _menuRowWidgetCache = <Object, Widget>{};
@@ -148,6 +154,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
   void initState() {
     super.initState();
     _currentValue = widget.initialValue;
+    _itemsSnapshot = List<PopupMenuEntry<T>>.of(widget.items);
   }
 
   List<int> get _selectableIndexes {
@@ -256,7 +263,13 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     var cap = _menuContentHeight() + _borderRows;
     final explicit = widget.menuMaxHeight;
     if (explicit != null) cap = math.min(cap, math.max(1, explicit));
-    return math.min(cap, math.max(1, availableRows));
+    cap = math.min(cap, math.max(1, availableRows));
+    // Never below border + one content row (when there is content):
+    // layout, placement, and hit testing must agree on the total.
+    if (_menuContentHeight() > 0) {
+      cap = math.max(cap, _borderRows + 1);
+    }
+    return cap;
   }
 
   ({int left, int top, int width, int height})? _floatingMenuRect() {
@@ -358,8 +371,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     // every rebuild (e.g. every mouse-motion hover in the host) not only
     // defeats the caches below, it also kept the floating entry
     // perpetually dirty, forcing full-tree relayouts per motion event.
-    final itemsChanged = !_itemsEqual(oldWidget.items, widget.items);
+    final itemsChanged = !_itemsEqual(_itemsSnapshot, widget.items);
     if (itemsChanged) {
+      _itemsSnapshot = List<PopupMenuEntry<T>>.of(widget.items);
       _renderedTextLineCache.clear();
       _menuRowWidgetCache.clear();
       _cachedMenuRowWidth = null;
@@ -563,6 +577,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       child = Column(gap: 0, children: rows);
     } else {
       child = SizedBox(
+        width: _menuRowWidth() + 2,
         height: math.max(1, visibleHeight),
         child: SingleChildScrollView(
           controller: _scrollController,

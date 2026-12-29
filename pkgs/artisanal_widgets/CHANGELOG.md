@@ -86,6 +86,26 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- Focus traversal hardening: disabled `Focusable`/`TextField`/`TextArea`
+  nodes keep their ancestry entry (only navigation membership follows
+  `enabled`, clearing focus on disable) so enabled descendants stay
+  reachable inside trapped scopes; Tab/Shift+Tab resume traversal when
+  nothing holds focus (disable → re-enable recovery); disabled text
+  fields are skipped by Tab instead of stranding focus.
+- Preserve model-supplied `TextField` suggestion settings when neither
+  `suggestions` nor `showSuggestions` is passed as a widget property.
+- `Select` arrow keys propagate when the value cannot change (single
+  enabled option), matching `Slider` at-bound behavior.
+- `ListTile` row activation only fires on primary row focus (nested
+  trailing actions keep their Enter/Space), and selected tiles with
+  widget titles tint on focus.
+- `PopupMenuButton` detects in-place `items` mutations via a retained
+  snapshot, caps never shrink below border + one row, and the
+  scrolling menu frame is constrained to the placement/hit-test width.
+- `DataTable` width correction removes the full excess in one pass
+  instead of stopping at a fixed pass limit over budget.
+- `TextEditor` find/goto bars flow below a body that shrinks by the
+  bar height, keeping the revealed match visible above the bar.
 - `AutocompleteOverlay` now windows around the selected item (the
   highlighted row stays visible when `selectedIndex` is past the first
   page, with above/below overflow counts) and ellipsizes header query,

@@ -1146,6 +1146,14 @@ class _TextEditorState extends State<TextEditor> {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final width = MediaQuery.of(context).size.width.round();
+    // The find/goto bar flows below the body (see children below);
+    // shrink the body by the bar's height (frame + padding + content
+    // rows + column gap) so the total height is unchanged and the
+    // cursor/search-match reveal stays within the uncovered rows.
+    final utilityBarHeight = (_searchVisible || _gotoVisible)
+        ? (width >= 72 ? 3 : 7) + 4 + (widget.showChrome ? 1 : 0)
+        : 0;
+    final bodyHeight = math.max(1, widget.height - utilityBarHeight);
     final bodyController = _controller;
     final editorTheme = theme.editorTheme;
     final baseBodyStyles = widget.styles ?? textAreaStylesFromTheme(theme);
@@ -1277,7 +1285,7 @@ class _TextEditorState extends State<TextEditor> {
       prompt: widget.prompt,
       placeholder: widget.placeholder,
       width: widget.width,
-      height: widget.height,
+      height: bodyHeight,
       showLineNumbers: widget.showLineNumbers,
       softWrap: widget.softWrap,
       useVirtualCursor: widget.useVirtualCursor,
@@ -1323,6 +1331,13 @@ class _TextEditorState extends State<TextEditor> {
       editorBody,
     ];
 
+    if (_searchVisible) {
+      children.add(_buildSearchBar(theme, width));
+    }
+    if (_gotoVisible) {
+      children.add(_buildGotoBar(theme, width));
+    }
+
     final lowerBandChildren = <Widget>[
       if (widget.showHelpBar)
         HelpView(
@@ -1353,31 +1368,6 @@ class _TextEditorState extends State<TextEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
-    // The find/goto bar overlays the bottom of the editor instead of
-    // extending the column, so opening it can never push it off-screen
-    // in a full-height editor.
-    // Always a Stack (even with no bar) so toggling the bar does not
-    // remount the editor subtree — a remount would recreate the body
-    // TextArea and its autofocus would steal focus back from the bar.
-    final stackedContent = Stack(
-      children: [
-        content,
-        if (_searchVisible)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _buildSearchBar(theme, width),
-          ),
-        if (_gotoVisible)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _buildGotoBar(theme, width),
-          ),
-      ],
-    );
     return KeyboardListener(
       onKey: _handleEditorKey,
       child: widget.showChrome
@@ -1386,9 +1376,9 @@ class _TextEditorState extends State<TextEditor> {
               border: Border.rounded,
               borderColor: shellBorderColor,
               padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: stackedContent,
+              child: content,
             )
-          : stackedContent,
+          : content,
     );
   }
 }
