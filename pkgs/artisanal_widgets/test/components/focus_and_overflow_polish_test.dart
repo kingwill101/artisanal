@@ -882,6 +882,99 @@ void main() {
       expect(frame(), contains('added line 0'));
     });
 
+    test(
+      'TextEditor find steps and wraps without editing the document',
+      () async {
+        final tester = WidgetTester(screenWidth: 96, screenHeight: 28);
+        addTearDown(tester.dispose);
+        final text = [for (var i = 0; i < 30; i++) 'item needle $i'].join('\n');
+        final controller = TextAreaController(text: text);
+        await tester.pumpWidget(
+          TextEditor(
+            controller: controller,
+            height: 8,
+            autofocus: true,
+            showHelpBar: false,
+          ),
+        );
+        tester.sendMsg(KeyMsg(Key.char('f', ctrl: true)));
+        for (final ch in 'needle'.split('')) {
+          tester.sendKey(ch);
+        }
+        expect(tester.view, contains('1/30 matches'));
+        expect(
+          controller.text,
+          text,
+          reason: 'typing in find must not edit the document',
+        );
+        tester.sendSpecialKey(KeyType.enter);
+        expect(tester.view, contains('2/30 matches'));
+        for (var i = 0; i < 28; i++) {
+          tester.sendSpecialKey(KeyType.enter);
+        }
+        expect(tester.view, contains('30/30 matches'));
+        tester.sendSpecialKey(KeyType.enter);
+        expect(
+          tester.view,
+          contains('1/30 matches'),
+          reason: 'next past the last match wraps to the first',
+        );
+        expect(controller.text, text);
+        tester.sendSpecialKey(KeyType.escape);
+        expect(tester.view, isNot(contains('matches')));
+      },
+    );
+
+    test('TextEditor find bar stays on-screen at short heights', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 15);
+      addTearDown(tester.dispose);
+      final text = [for (var i = 0; i < 30; i++) 'item needle $i'].join('\n');
+      final controller = TextAreaController(text: text);
+      await tester.pumpWidget(
+        TextEditor(
+          controller: controller,
+          height: 8,
+          autofocus: true,
+          showHelpBar: false,
+        ),
+      );
+      tester.sendMsg(KeyMsg(Key.char('f', ctrl: true)));
+      for (final ch in 'needle'.split('')) {
+        tester.sendKey(ch);
+      }
+      expect(
+        tester.view,
+        contains('1/30 matches'),
+        reason: 'find bar must not render below the fold',
+      );
+      expect(controller.text, text);
+    });
+
+    test('TextEditor goto line clamps out-of-range input', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 28);
+      addTearDown(tester.dispose);
+      final text = [for (var i = 0; i < 30; i++) 'item $i'].join('\n');
+      final controller = TextAreaController(text: text);
+      await tester.pumpWidget(
+        TextEditor(
+          controller: controller,
+          height: 8,
+          autofocus: true,
+          showHelpBar: false,
+        ),
+      );
+      tester.sendMsg(KeyMsg(Key.char('g', ctrl: true)));
+      tester.sendSpecialKey(KeyType.backspace);
+      for (final ch in '999'.split('')) {
+        tester.sendKey(ch);
+      }
+      expect(tester.view, contains('Clamped to 30'));
+      expect(tester.view, contains('Ln 30, Col 1'));
+      tester.sendSpecialKey(KeyType.enter);
+      expect(tester.view, isNot(contains('Clamped to 30')));
+      expect(tester.view, contains('Ln 30, Col 1'));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

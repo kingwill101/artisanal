@@ -1323,13 +1323,6 @@ class _TextEditorState extends State<TextEditor> {
       editorBody,
     ];
 
-    if (_searchVisible) {
-      children.add(_buildSearchBar(theme, width));
-    }
-    if (_gotoVisible) {
-      children.add(_buildGotoBar(theme, width));
-    }
-
     final lowerBandChildren = <Widget>[
       if (widget.showHelpBar)
         HelpView(
@@ -1360,6 +1353,31 @@ class _TextEditorState extends State<TextEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
+    // The find/goto bar overlays the bottom of the editor instead of
+    // extending the column, so opening it can never push it off-screen
+    // in a full-height editor.
+    // Always a Stack (even with no bar) so toggling the bar does not
+    // remount the editor subtree — a remount would recreate the body
+    // TextArea and its autofocus would steal focus back from the bar.
+    final stackedContent = Stack(
+      children: [
+        content,
+        if (_searchVisible)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildSearchBar(theme, width),
+          ),
+        if (_gotoVisible)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildGotoBar(theme, width),
+          ),
+      ],
+    );
     return KeyboardListener(
       onKey: _handleEditorKey,
       child: widget.showChrome
@@ -1368,9 +1386,9 @@ class _TextEditorState extends State<TextEditor> {
               border: Border.rounded,
               borderColor: shellBorderColor,
               padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: content,
+              child: stackedContent,
             )
-          : content,
+          : stackedContent,
     );
   }
 }

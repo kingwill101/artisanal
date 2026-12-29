@@ -86,6 +86,10 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- Overlay the `TextEditor` find/goto bars on the bottom of the editor
+  instead of extending its height, so at full-screen sizes the bar and
+  its match status stay on-screen instead of rendering below the fold.
+  Toggling the bar no longer remounts the editor subtree.
 - Show `TextField` suggestions when only `suggestions` is passed
   (previously they stayed hidden unless `showSuggestions: true` was
   also set, because the core model defaults to hidden).
