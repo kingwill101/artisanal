@@ -997,6 +997,60 @@ void main() {
     );
   });
 
+  test(
+    'cross-repo issue stays open when the issues page loads after it',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final issuesGate = Completer<void>();
+      final client = _FakeGithubClient(
+        _sampleDashboard(),
+        comments: [
+          GithubCommentItem(
+            author: 'octo',
+            body: 'See [the native issue](https://github.com/dart-lang/native/issues/1534) for details.',
+            url: 'https://example.test/comments/1',
+            createdAt: DateTime.utc(2026, 5, 1, 12),
+          ),
+        ],
+        issuesPageGate: issuesGate.future,
+        emptyDashboardForOtherRepositories: true,
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      tester.sendKey('2');
+      tester.sendKey('c');
+      await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+
+      tester.tap(tester.find.textLocation('the native issue'));
+      // The fetched issue opens first, while the new repo's issues page
+      // is still in flight (the real client ordering behind the bug).
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('All comments ISSUE #1534'),
+      );
+
+      issuesGate.complete();
+      await _pumpUntil(tester, () => client.issuesPageLoads > 0);
+      // Give the page-loaded message time to be applied.
+      await _pumpUntil(
+        tester,
+        () => client.issuesPageLoads > 0,
+        timeout: const Duration(seconds: 1),
+      );
+      tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+
+      expect(tester.view, contains('All comments ISSUE #1534'));
+      expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
+    },
+  );
+
   test('issue link in PR view opens that issue in the dashboard', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
     addTearDown(() => tester.dispose());
@@ -3813,6 +3867,8 @@ final class _FakeGithubClient
     this.diff = '',
     this.diffFiles = const <GithubPullRequestDiffFile>[],
     this.loadGate,
+    this.issuesPageGate,
+    this.emptyDashboardForOtherRepositories = false,
     GithubPullRequestItem? pullRequest,
     GithubWorkflowRunDetail? runDetail,
   }) : pullRequest = pullRequest ?? dashboard.pullRequests.first,
@@ -3834,6 +3890,12 @@ final class _FakeGithubClient
   final String diff;
   final List<GithubPullRequestDiffFile> diffFiles;
   final Future<void>? loadGate;
+  final Future<void>? issuesPageGate;
+
+  /// When true, loading another repository returns an empty dashboard
+  /// (like the real clients) so its tab pages load separately.
+  final bool emptyDashboardForOtherRepositories;
+  var issuesPageLoads = 0;
   final GithubWorkflowRunDetail runDetail;
   var dashboardLoads = 0;
   var pullRequestLoads = 0;
@@ -3856,10 +3918,18 @@ final class _FakeGithubClient
     await loadGate;
     // Mirror the real client: switching repositories returns that
     // repository's dashboard, not the originally supplied one.
-    return repository != null &&
-            repository != dashboard.repository.nameWithOwner
-        ? _sampleDashboard(repository)
-        : dashboard;
+    if (repository != null &&
+        repository != dashboard.repository.nameWithOwner) {
+      final other = _sampleDashboard(repository);
+      return emptyDashboardForOtherRepositories
+          ? other.copyWith(
+              issues: const [],
+              pullRequests: const [],
+              workflowRuns: const [],
+            )
+          : other;
+    }
+    return dashboard;
   }
 
   @override
@@ -3878,9 +3948,16 @@ final class _FakeGithubClient
     required int first,
     String? after,
   }) async {
+    await issuesPageGate;
+    issuesPageLoads++;
+    final source =
+        emptyDashboardForOtherRepositories &&
+            repository != dashboard.repository.nameWithOwner
+        ? _sampleDashboard(repository).issues
+        : dashboard.issues;
     return GithubPage(
-      items: dashboard.issues.take(first).toList(growable: false),
-      totalCount: dashboard.issues.length,
+      items: source.take(first).toList(growable: false),
+      totalCount: source.length,
       hasNextPage: false,
     );
   }

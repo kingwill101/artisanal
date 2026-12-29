@@ -33,6 +33,14 @@ final class GithubDataNotifier extends ChangeNotifier {
   bool _notificationsLoading = false;
   String? _notificationsError;
 
+  /// Issue/PR numbers fetched directly by number (markdown link jumps)
+  /// and prepended to the loaded list. Pinned so a replace page load
+  /// that lands afterwards (e.g. the new repository's first page,
+  /// still in flight when the linked item opens) keeps them instead
+  /// of dropping them and resetting the selection to the first item.
+  final _linkedIssueNumbers = <int>{};
+  final _linkedPullRequestNumbers = <int>{};
+
   GithubDashboardData? get dashboard => _dashboard;
   String? get repository => _repository;
   String? get owner => _owner;
@@ -208,6 +216,7 @@ final class GithubDataNotifier extends ChangeNotifier {
     final dashboard = _dashboard;
     if (dashboard == null) return;
     if (dashboard.issues.any((issue) => issue.number == item.number)) return;
+    _linkedIssueNumbers.add(item.number);
     _dashboard = dashboard.copyWith(issues: [item, ...dashboard.issues]);
     notifyListeners();
   }
@@ -218,6 +227,7 @@ final class GithubDataNotifier extends ChangeNotifier {
     final dashboard = _dashboard;
     if (dashboard == null) return;
     if (dashboard.pullRequests.any((pr) => pr.number == item.number)) return;
+    _linkedPullRequestNumbers.add(item.number);
     _dashboard = dashboard.copyWith(
       pullRequests: [item, ...dashboard.pullRequests],
     );
@@ -270,6 +280,8 @@ final class GithubDataNotifier extends ChangeNotifier {
 
   void applyLoaded(GithubDashboardData data) {
     _dashboard = data;
+    _linkedIssueNumbers.clear();
+    _linkedPullRequestNumbers.clear();
     final scope = data.resolvedScope;
     if (scope.isRepository) {
       _repository = scope.repository ?? data.repository.nameWithOwner;
@@ -357,7 +369,14 @@ final class GithubDataNotifier extends ChangeNotifier {
     final data = _dashboard;
     if (data == null) return;
     _dashboard = data.copyWith(
-      issues: replace ? page.items : [...data.issues, ...page.items],
+      issues: replace
+          ? _withPinned(
+              existing: data.issues,
+              pageItems: page.items,
+              pinnedNumbers: _linkedIssueNumbers,
+              numberOf: (item) => item.number,
+            )
+          : [...data.issues, ...page.items],
       loadedAt: DateTime.now(),
     );
     _issueTotalCount = page.totalCount;
@@ -375,7 +394,12 @@ final class GithubDataNotifier extends ChangeNotifier {
     if (data == null) return;
     _dashboard = data.copyWith(
       pullRequests: replace
-          ? page.items
+          ? _withPinned(
+              existing: data.pullRequests,
+              pageItems: page.items,
+              pinnedNumbers: _linkedPullRequestNumbers,
+              numberOf: (item) => item.number,
+            )
           : [...data.pullRequests, ...page.items],
       loadedAt: DateTime.now(),
     );
@@ -412,6 +436,26 @@ final class GithubDataNotifier extends ChangeNotifier {
     _pageLoading = false;
     _pageLoadingTab = null;
     notifyListeners();
+  }
+
+  /// Merges a replace page load keeping pinned (linked) items that
+  /// the page does not contain, ahead of the page items; pins whose
+  /// item arrived in the page are dropped.
+  List<T> _withPinned<T>({
+    required List<T> existing,
+    required List<T> pageItems,
+    required Set<int> pinnedNumbers,
+    required int Function(T item) numberOf,
+  }) {
+    if (pinnedNumbers.isEmpty) return pageItems;
+    final pageNumbers = pageItems.map(numberOf).toSet();
+    pinnedNumbers.removeWhere(pageNumbers.contains);
+    if (pinnedNumbers.isEmpty) return pageItems;
+    return [
+      for (final item in existing)
+        if (pinnedNumbers.contains(numberOf(item))) item,
+      ...pageItems,
+    ];
   }
 
   void _finishPageLoading() {

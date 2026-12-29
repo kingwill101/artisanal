@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Linked issues/PRs fetched by number are pinned in the data layer
+  so a replace page load landing afterwards (the new repository's
+  first page, still in flight when the linked item opens) no longer
+  drops them and resets the selection to the first listed item.
 - Cross-repo markdown links now open the target issue/PR even when it
   is not in the target repository's loaded first page (e.g. an older
   issue in another repo): after the repo switch, the pending
