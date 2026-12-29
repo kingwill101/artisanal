@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
@@ -7,6 +8,7 @@ import '../navigation/navigator.dart';
 import 'frame.dart' as widget_frame;
 import 'fuzzy_search.dart';
 
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import 'package:artisanal/runtime.dart';
@@ -456,8 +458,20 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     final searchBg = cpTheme?.searchBackground ?? theme.background;
     final hintFg = dTheme?.hintForeground ?? theme.muted;
 
-    final w = widget.width ?? dTheme?.width ?? cpTheme?.width ?? 64;
-    final h = widget.height ?? dTheme?.maxHeight ?? cpTheme?.maxHeight ?? 22;
+    // Fit the dialog to the viewport: a 64-wide default dialog is
+    // clipped on both edges inside a Modal on narrow terminals.
+    final media = MediaQuery.of(context);
+    final desiredW = widget.width ?? dTheme?.width ?? cpTheme?.width ?? 64;
+    final desiredH =
+        widget.height ?? dTheme?.maxHeight ?? cpTheme?.maxHeight ?? 22;
+    final screenW = media.size.width.round();
+    final screenH = media.size.height.round();
+    final w = screenW > 0
+        ? math.min(desiredW, math.max(8, screenW - 2))
+        : desiredW;
+    final h = screenH > 0
+        ? math.min(desiredH, math.max(3, screenH - 2))
+        : desiredH;
 
     final items = _filteredItems;
     if (items.isEmpty) _scroll.selectedRow = null;
@@ -514,7 +528,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
               ),
             ),
             // Footer
-            _buildFooter(theme, items, hintFg),
+            _buildFooter(theme, items, hintFg, w),
           ],
         ),
       ),
@@ -625,7 +639,11 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         );
 
       // Keep the current value distinct from a pending keyboard choice.
-      final marker = item.isCurrent ? '●' : isSelected ? '›' : ' ';
+      final marker = item.isCurrent
+          ? '●'
+          : isSelected
+          ? '›'
+          : ' ';
       final markerStyle = copyStyle(theme.bodySmall)
         ..foreground(
           isSelected
@@ -694,6 +712,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     Theme theme,
     List<DialogSelectItem<T>> filteredItems,
     Color hintFg,
+    int dialogWidth,
   ) {
     final hintStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
 
@@ -703,31 +722,46 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
       ...widget.keybinds,
     ];
 
+    final countText = '${filteredItems.length}/${widget.items.length}';
+    // Ellipsize the hint string when it would collide with the count at
+    // narrow dialog widths instead of painting over it.
+    final hintsText = defaultHints
+        .map((h) => '${h.key} ${h.description}')
+        .join(' · ');
+    final budget = dialogWidth - 4 - Layout.visibleLength(countText) - 2;
+    final Widget hints;
+    if (budget > 0 && Layout.visibleLength(hintsText) > budget) {
+      hints = Text(
+        Layout.truncate(hintsText, budget),
+        style: hintStyle,
+        softWrap: false,
+      );
+    } else {
+      hints = Row(
+        gap: 2,
+        children: [
+          for (final hint in defaultHints)
+            Row(
+              gap: 1,
+              children: [
+                Text(hint.key, style: hintStyle),
+                Text(hint.description, style: hintStyle),
+              ],
+            ),
+        ],
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            gap: 2,
-            children: [
-              for (final hint in defaultHints)
-                Row(
-                  gap: 1,
-                  children: [
-                    Text(hint.key, style: hintStyle),
-                    Text(hint.description, style: hintStyle),
-                  ],
-                ),
-            ],
-          ),
+          hints,
           if (widget.trailing != null)
             widget.trailing!(filteredItems.length, widget.items.length)
           else
-            Text(
-              '${filteredItems.length}/${widget.items.length}',
-              style: hintStyle,
-            ),
+            Text(countText, style: hintStyle),
         ],
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:artisanal/style.dart' show Color;
 
 import '_component_foundation.dart';
@@ -63,10 +65,28 @@ class Drawer extends StatelessWidget {
         ? GestureDetector(onTap: () => onDismiss?.call(), child: Container())
         : Container();
 
-    final panel = SizedBox(width: width, child: drawer);
+    // Never wider than the screen (minus a 1-cell backdrop strip so the
+    // dismiss layer stays reachable when the requested width exceeds it).
+    final screenW = MediaQuery.of(context).size.width.round();
+    final effectiveWidth = screenW > 0
+        ? math.min(width, math.max(1, screenW - 1))
+        : width;
+    final panel = SizedBox(width: effectiveWidth, child: drawer);
     final positioned = side == SidebarSide.left
-        ? Positioned(left: 0, top: 0, bottom: 0, width: width, child: panel)
-        : Positioned(right: 0, top: 0, bottom: 0, width: width, child: panel);
+        ? Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: effectiveWidth,
+            child: panel,
+          )
+        : Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: effectiveWidth,
+            child: panel,
+          );
 
     return Stack(
       fit: StackFit.expand,

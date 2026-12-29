@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
@@ -447,7 +448,9 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
         return Cmd.none();
       case terminal_keys.KeyType.tab:
         _focusController.requestFocus(
-          _focusController.isFocused(_rowsFocusId) ? _searchFocusId : _rowsFocusId,
+          _focusController.isFocused(_rowsFocusId)
+              ? _searchFocusId
+              : _rowsFocusId,
         );
         return Cmd.none();
       default:
@@ -475,13 +478,23 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     final headerForeground = paletteTheme?.headerForeground ?? theme.muted;
     final searchBackground = paletteTheme?.searchBackground ?? theme.background;
     final hintForeground = dialogTheme?.hintForeground ?? theme.muted;
-    final width =
+    // Fit to the viewport like DialogSelect (see there).
+    final media = MediaQuery.of(context);
+    final desiredWidth =
         widget.width ?? dialogTheme?.width ?? paletteTheme?.width ?? 64;
-    final height =
+    final desiredHeight =
         widget.height ??
         dialogTheme?.maxHeight ??
         paletteTheme?.maxHeight ??
         22;
+    final screenW = media.size.width.round();
+    final screenH = media.size.height.round();
+    final width = screenW > 0
+        ? math.min(desiredWidth, math.max(8, screenW - 2))
+        : desiredWidth;
+    final height = screenH > 0
+        ? math.min(desiredHeight, math.max(3, screenH - 2))
+        : desiredHeight;
 
     return SizedBox(
       width: width,
@@ -718,16 +731,20 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
 
   String _keyHint(SettingsListItem<T>? item) {
     if (item == null || !item.isInteractive) return 'Esc close';
-    if (item.activation == SettingsListActivation.action && widget.onActivate != null) {
+    if (item.activation == SettingsListActivation.action &&
+        widget.onActivate != null) {
       return 'Enter open · Esc close';
     }
     if (item.activation != SettingsListActivation.adjust ||
-        widget.onAdjust == null || (!item.canIncrease && !item.canDecrease)) {
+        widget.onAdjust == null ||
+        (!item.canIncrease && !item.canDecrease)) {
       return 'Esc close';
     }
     final arrows = item.canDecrease && item.canIncrease
         ? '←/→'
-        : item.canIncrease ? '→' : '←';
+        : item.canIncrease
+        ? '→'
+        : '←';
     final edit = _arrowsAdjust ? '$arrows change' : 'Tab to edit';
     return item.canIncrease ? '$edit · Enter change' : '$edit · Esc close';
   }
@@ -736,10 +753,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     final item = _selectedItem;
     final message = _busy
         ? 'Saving…'
-        : _error ??
-              item?.disabledReason ??
-              widget.status ??
-              _keyHint(item);
+        : _error ?? item?.disabledReason ?? widget.status ?? _keyHint(item);
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),
       child: Text(

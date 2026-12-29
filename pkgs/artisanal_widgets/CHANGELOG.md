@@ -77,6 +77,14 @@
   `ChoiceChip`, and `FilterChip` (matching `Button`, `InputChip`, and
   `Select`). The gallery's Forms panel gains an action/choice/filter
   chip row.
+- Clamp `DialogSelect`/`SettingsList` dialog size and `Drawer` width to
+  the viewport (with a 1-cell backdrop strip preserved for drawers), and
+  ellipsize the `DialogSelect` footer hints instead of colliding with
+  the item count at narrow widths.
+- Add a visual regression gallery (`test/visual_gallery_test.dart`):
+  native-frame text goldens for focused buttons, dialogs, settings,
+  popup menus, tables, palettes, tabs, and the main gallery demo at
+  representative sizes. Regenerate with `UPDATE_VISUAL_GOLDENS=1`.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
