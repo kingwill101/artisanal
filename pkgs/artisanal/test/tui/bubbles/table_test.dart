@@ -1,4 +1,5 @@
 import 'package:artisanal/src/tui/bubbles/table.dart';
+import 'package:artisanal/style.dart' show Layout;
 import 'package:test/test.dart';
 
 void main() {
@@ -425,5 +426,27 @@ void main() {
       final help = keyMap.fullHelp;
       expect(help, isNotEmpty);
     });
+  });
+  test('wide-char cells align by display width and header clips to width', () {
+    final table = TableModel(
+      columns: [
+        Column(title: 'Name', width: 12),
+        Column(title: 'Status', width: 10),
+      ],
+      rows: [
+        ['中文版本发布说明', 'OK'],
+      ],
+      width: 24,
+    );
+    final plain = table.view().replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    final lines = plain.split('\n');
+    expect(lines.first.length, lessThanOrEqualTo(24));
+    // 'OK' starts at the same cell column as the Status header
+    // (measured in display cells, not runes).
+    final headerStatus = lines.first.indexOf('Status');
+    final rowOk = Layout.visibleLength(
+      lines[1].substring(0, lines[1].indexOf('OK')),
+    );
+    expect(rowOk, greaterThanOrEqualTo(headerStatus - 1));
   });
 }

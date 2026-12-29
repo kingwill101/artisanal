@@ -2,6 +2,13 @@
 
 ## 0.6.3
 
+- Core bubbles narrow-width fixes: the list `DefaultItemDelegate`
+  truncates items to the list width (and the status line clips to
+  width), table cells pad by display width so wide characters
+  align and the header clips to the table width, and the progress
+  percentage format unescapes `%%` (was rendering a literal
+  double percent).
+
 - Heatmaps reserve the x-label row in the plotted area and draw
   one label per column centered on its cells (truncated to cell
   width), instead of running labels together across the full width
