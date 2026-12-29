@@ -14,6 +14,7 @@ int get processId => 0;
 typedef ProcessSignalWatcher = StreamSubscription<void>?;
 ProcessSignalWatcher watchSigwinch(void Function() handler) => null;
 ProcessSignalWatcher watchSigint(void Function() handler) => null;
+ProcessSignalWatcher watchSigterm(void Function() handler) => null;
 void killProcess(int pid) {}
 
 Future<bool> executeProcess(

@@ -31,6 +31,18 @@ ProcessSignalWatcher watchSigint(void Function() handler) {
   }
 }
 
+/// Watches SIGTERM so a TUI can run its normal teardown (disabling
+/// mouse reporting, bracketed paste, alt screen, raw mode) instead of
+/// dying instantly and leaking terminal modes into the shell. Returns
+/// null where SIGTERM watching is unsupported (e.g. Windows).
+ProcessSignalWatcher watchSigterm(void Function() handler) {
+  try {
+    return io.ProcessSignal.sigterm.watch().listen((_) => handler());
+  } catch (_) {
+    return null;
+  }
+}
+
 void killProcess(int pid) {
   try {
     io.Process.killPid(pid, io.ProcessSignal.sigtstp);

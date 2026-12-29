@@ -1464,6 +1464,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Signal subscriptions.
   StreamSubscription<void>? _sigintSubscription;
+  StreamSubscription<void>? _sigtermSubscription;
   StreamSubscription<void>? _sigwinchSubscription;
   StreamSubscription<TerminalDimensions>? _backendResizeSubscription;
   StreamSubscription<void>? _backendShutdownSubscription;
@@ -2157,6 +2158,14 @@ class Program<M extends Model> with HotReloadMixin {
         } else {
           send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
         }
+      });
+      // SIGTERM (e.g. `kill`, IDE stop, terminal close) must take the
+      // graceful quit path so teardown flushes mode-disable sequences
+      // (mouse reporting, bracketed paste, alt screen) instead of
+      // leaking them into the shell. Without a watcher the default
+      // SIGTERM action terminates the process instantly.
+      _sigtermSubscription = platform.watchSigterm(() {
+        quit();
       });
     }
 
@@ -4657,6 +4666,8 @@ class Program<M extends Model> with HotReloadMixin {
     // Cancel signal subscriptions
     await tryAsync(() async => _sigintSubscription?.cancel());
     _sigintSubscription = null;
+    await tryAsync(() async => _sigtermSubscription?.cancel());
+    _sigtermSubscription = null;
 
     await tryAsync(() async => _sigwinchSubscription?.cancel());
     _sigwinchSubscription = null;
