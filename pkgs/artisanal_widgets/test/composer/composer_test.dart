@@ -113,6 +113,48 @@ void main() {
       expect(tester.find.text('autocomplete'), isFalse);
       expect(tester.view.contains('/'), isTrue);
     });
+
+    test('visible window follows a selection past the first page', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 14);
+      addTearDown(() => tester.dispose());
+      await tester.pumpWidget(
+        AutocompleteOverlay(
+          maxVisible: 3,
+          selectedIndex: 9,
+          items: [
+            for (var i = 0; i < 12; i++)
+              AutocompleteItem(id: '$i', label: 'Item $i'),
+          ],
+        ),
+      );
+      final plain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      final selectedLine = plain
+          .split('\n')
+          .firstWhere((l) => l.contains('Item 9'));
+      expect(selectedLine, contains('›'), reason: plain);
+      expect(plain, contains('10/12'));
+      expect(plain, contains('above'));
+    });
+
+    test('ellipsizes labels and descriptions at narrow widths', () async {
+      final tester = WidgetTester(screenWidth: 24, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+      await tester.pumpWidget(
+        AutocompleteOverlay(
+          items: const [
+            AutocompleteItem(
+              id: 'a',
+              label: 'very-long-file-name-component.dart',
+              description: 'TypeScript file in src/widgets',
+            ),
+          ],
+        ),
+      );
+      final plain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      expect(plain, contains('very-l...'), reason: plain);
+      expect(plain, contains('TypeS...'), reason: plain);
+      expect(plain, isNot(contains('very-long')));
+    });
   });
 
   group('PromptStash', () {

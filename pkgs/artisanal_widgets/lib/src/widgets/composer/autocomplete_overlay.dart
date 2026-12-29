@@ -1,7 +1,9 @@
 /// Floating autocomplete list for prompt composers (OpenCode-style @ /).
 library;
 
-import 'package:artisanal/style.dart' show Color, Border, Style;
+import 'dart:math' as math;
+
+import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
 
 import '../core/framework.dart' show BuildContext, StatelessWidget;
 import '../core/widget.dart';
@@ -9,6 +11,7 @@ import '../layout/_layout_core.dart';
 import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../components/frame.dart' show Frame;
+import '../media/media_query.dart' show MediaQuery;
 import 'frecency_store.dart';
 
 /// One row in an [AutocompleteOverlay].
@@ -171,6 +174,19 @@ class AutocompleteOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Budget ellipsizing against the actual layout width (the overlay
+    // docks to its composer, which may be narrower than the screen).
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : MediaQuery.of(context).size.width.toInt(),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
     final bg = background ?? theme.surface;
     final border = borderColor ?? theme.border;
@@ -181,10 +197,29 @@ class AutocompleteOverlay extends StatelessWidget {
 
     final headerStyle = theme.labelSmall.copy()..foreground(accent);
     final mutedStyle = theme.bodySmall.copy()..foreground(muted);
-    final visible = items.length > maxVisible
-        ? items.sublist(0, maxVisible)
-        : items;
     final sel = items.isEmpty ? 0 : selectedIndex.clamp(0, items.length - 1);
+    // Window follows the selection so the highlighted row is always
+    // visible, even when selectedIndex is past the first page.
+    var windowStart = 0;
+    if (items.length > maxVisible) {
+      windowStart = sel - maxVisible + 1;
+      if (windowStart < 0) windowStart = 0;
+      final maxStart = items.length - maxVisible;
+      if (windowStart > maxStart) windowStart = maxStart;
+    }
+    final visibleCount = math.min(maxVisible, items.length - windowStart);
+    final visible = items.sublist(windowStart, windowStart + visibleCount);
+    // Frame border (2) + horizontal padding (2).
+    final innerWidth = outerWidth - 4;
+    final counterText = items.isEmpty
+        ? 'no matches'
+        : '${sel + 1}/${items.length}';
+    final queryBudget =
+        innerWidth -
+        Layout.visibleLength(title ?? 'autocomplete') -
+        1 -
+        3 -
+        Layout.visibleLength(counterText);
 
     return Frame(
       background: bg,
@@ -202,14 +237,17 @@ class AutocompleteOverlay extends StatelessWidget {
               if (query != null && query!.isNotEmpty) ...[
                 Text('·', style: mutedStyle),
                 Expanded(
-                  child: Text(query!, style: mutedStyle, softWrap: false),
+                  child: Text(
+                    query!,
+                    style: mutedStyle,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    maxWidth: queryBudget > 3 ? queryBudget : null,
+                  ),
                 ),
               ] else
                 Spacer(),
-              Text(
-                items.isEmpty ? 'no matches' : '${sel + 1}/${items.length}',
-                style: mutedStyle,
-              ),
+              Text(counterText, style: mutedStyle),
             ],
           ),
           Divider(style: Style().foreground(border)),
@@ -223,13 +261,21 @@ class AutocompleteOverlay extends StatelessWidget {
               _row(
                 theme: theme,
                 item: visible[i],
-                selected: i == sel,
+                selected: windowStart + i == sel,
                 selBg: selBg,
                 selFg: selFg,
                 muted: muted,
+                rowWidth: innerWidth,
               ),
           if (items.length > maxVisible)
-            Text('… ${items.length - maxVisible} more', style: mutedStyle),
+            Text(
+              [
+                if (windowStart > 0) '… $windowStart above',
+                if (windowStart + visibleCount < items.length)
+                  '… ${items.length - windowStart - visibleCount} more',
+              ].join(' · '),
+              style: mutedStyle,
+            ),
         ],
       ),
     );
@@ -242,6 +288,7 @@ class AutocompleteOverlay extends StatelessWidget {
     required Color selBg,
     required Color selFg,
     required Color muted,
+    required int rowWidth,
   }) {
     final labelStyle = theme.bodySmall.copy()
       ..foreground(selected ? selFg : theme.onSurface)
@@ -249,14 +296,36 @@ class AutocompleteOverlay extends StatelessWidget {
     final descStyle = theme.bodySmall.copy()
       ..foreground(selected ? selFg : muted);
 
+    final hasDescription =
+        item.description != null && item.description!.isNotEmpty;
+    // Marker (1) + gaps (1, plus 1 before the description). Label and
+    // description flex equally, so budget each at half the flex space.
+    final flexSpace = rowWidth - 1 - (hasDescription ? 2 : 1);
+    // The second flex child gets the smaller share when space is odd.
+    final descriptionBudget = hasDescription ? flexSpace ~/ 2 : 0;
+    final labelBudget = flexSpace - descriptionBudget;
     final row = Row(
       gap: 1,
       children: [
         Text(selected ? '›' : ' ', style: labelStyle),
-        Expanded(child: Text(item.label, style: labelStyle, softWrap: false)),
-        if (item.description != null && item.description!.isNotEmpty)
+        Expanded(
+          child: Text(
+            item.label,
+            style: labelStyle,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            maxWidth: labelBudget > 3 ? labelBudget : null,
+          ),
+        ),
+        if (hasDescription)
           Flexible(
-            child: Text(item.description!, style: descStyle, softWrap: false),
+            child: Text(
+              item.description!,
+              style: descStyle,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              maxWidth: descriptionBudget > 3 ? descriptionBudget : null,
+            ),
           ),
       ],
     );

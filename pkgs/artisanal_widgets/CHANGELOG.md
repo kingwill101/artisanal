@@ -86,6 +86,11 @@
   `autofocus`/`focusId`/`focusController`.
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
+- `AutocompleteOverlay` now windows around the selected item (the
+  highlighted row stays visible when `selectedIndex` is past the first
+  page, with above/below overflow counts) and ellipsizes header query,
+  labels, and descriptions against its actual layout width instead of
+  clipping mid-word.
 - Ellipsize `CommandPalette` item labels against the palette width
   (accounting for row/list padding, frame border, and the trailing
   description/shortcut columns) instead of clipping them mid-word at
