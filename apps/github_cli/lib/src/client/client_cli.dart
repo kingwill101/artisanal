@@ -243,6 +243,63 @@ final class GhCliClient
   }
 
   @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    final parts = _repositoryParts(repository);
+    final states = <String, GithubReviewThreadState>{};
+    String? after;
+    for (var page = 0; page < 10; page++) {
+      final json = ghMap(
+        await _runJson([
+          'api',
+          'graphql',
+          '-f',
+          'query=$reviewThreadStatesQuery',
+          '-F',
+          'owner=${parts.owner}',
+          '-F',
+          'name=${parts.name}',
+          '-F',
+          'number=$number',
+          '-F',
+          'first=100',
+          if (after != null) '-F',
+          if (after != null) 'after=$after',
+        ]),
+      );
+      final connection = ghMap(
+        ghMap(
+          ghMap(ghMap(json['data'])['repository'])['pullRequest'],
+        )['reviewThreads'],
+      );
+      states.addAll(githubReviewThreadStatesFromConnection(connection));
+      final pageInfo = ghMap(connection['pageInfo']);
+      if (pageInfo['hasNextPage'] != true) break;
+      after = ghString(pageInfo['endCursor']);
+      if (after.isEmpty) break;
+    }
+    return states;
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {
+    await _runJson([
+      'api',
+      'graphql',
+      '-f',
+      'query=${resolved ? resolveReviewThreadMutation : unresolveReviewThreadMutation}',
+      '-F',
+      'threadId=$threadNodeId',
+    ]);
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

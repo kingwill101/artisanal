@@ -1510,6 +1510,50 @@ Generated tests are ready.
     },
   );
 
+  test('X in the diff resolves the thread at the selected line', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diff: _sampleDiff,
+      reviewComments: const [
+        GithubPullRequestReviewComment(
+          id: 'r1',
+          path: 'lib/main.dart',
+          line: 2,
+          side: 'RIGHT',
+          author: 'reviewer',
+          body: 'INLINE_REVIEW_BODY_SHOULD_APPEAR',
+          url: 'https://example.test/r1',
+          createdAt: null,
+        ),
+      ],
+      threadStates: const {
+        'r1': GithubReviewThreadState(nodeId: 'thread-1', isResolved: false),
+      },
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+    tester.sendKey('d');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('INLINE_REVIEW_BODY_SHOULD_APPEAR'),
+    );
+
+    // Move the diff anchor onto the thread's line (lib/main.dart:2).
+    tester.sendKey('j');
+    tester.sendKey('X');
+    await _pumpUntil(tester, () => client.resolvedThreadCalls.isNotEmpty);
+    expect(client.resolvedThreadCalls, [('thread-1', true)]);
+
+    tester.sendKey('v');
+    await _pumpUntil(tester, () => tester.view.contains('resolved'));
+  });
+
   test(
     'single pull request view adds range review comments from the diff',
     () async {
@@ -2868,6 +2912,21 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -2994,6 +3053,7 @@ final class _FakeGithubClient
     this.dashboard, {
     this.comments = const <GithubCommentItem>[],
     this.reviewComments = const <GithubPullRequestReviewComment>[],
+    this.threadStates = const <String, GithubReviewThreadState>{},
     this.diff = '',
     this.diffFiles = const <GithubPullRequestDiffFile>[],
     this.loadGate,
@@ -3006,6 +3066,8 @@ final class _FakeGithubClient
   final GithubPullRequestItem pullRequest;
   final List<GithubCommentItem> comments;
   final List<GithubPullRequestReviewComment> reviewComments;
+  final Map<String, GithubReviewThreadState> threadStates;
+  final resolvedThreadCalls = <(String threadNodeId, bool resolved)>[];
   final String diff;
   final List<GithubPullRequestDiffFile> diffFiles;
   final Future<void>? loadGate;
@@ -3117,6 +3179,23 @@ final class _FakeGithubClient
             createdAt: null,
           ),
     ];
+  }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return threadStates;
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {
+    resolvedThreadCalls.add((threadNodeId, resolved));
   }
 
   @override
@@ -3412,6 +3491,21 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3634,6 +3728,21 @@ final class _FlakyGithubClient implements GithubDashboardClient {
   }) async {
     return const <GithubPullRequestReviewComment>[];
   }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({

@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Review-thread resolution: load GraphQL `reviewThreads` states (best
+  effort) alongside review comments, badge threads resolved/unresolved in
+  the Review tab, and toggle with `X` at the diff anchor line (both
+  views). Single-PR view gains `N`/`B` next/previous PR navigation.
 - Quick-win UX pass: fix duplicated "updated updated" in detail headers,
   drop trailing footer hints by width budget instead of clipping (notice
   keeps reserved space), show PR assignees (fetched via GraphQL/`gh` JSON),

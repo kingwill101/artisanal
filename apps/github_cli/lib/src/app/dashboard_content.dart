@@ -427,6 +427,7 @@ final class _DetailRegion extends w.StatelessWidget {
           reviewComments: detail.reviewComments,
           reviewCommentsLoading: detail.reviewCommentsLoading,
           reviewCommentsError: detail.reviewCommentsError,
+          reviewThreadStates: detail.reviewThreadStates,
           diffItem: detail.diffItem,
           diff: detail.diff,
           diffFiles: detail.diffFiles,

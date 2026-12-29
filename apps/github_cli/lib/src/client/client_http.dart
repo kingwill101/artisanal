@@ -443,6 +443,50 @@ final class GithubHttpClient
   }
 
   @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    final parts = _repositoryParts(repository);
+    final states = <String, GithubReviewThreadState>{};
+    String? after;
+    for (var page = 0; page < 10; page++) {
+      final json = ghMap(
+        await _graphql(reviewThreadStatesQuery, {
+          'owner': parts.owner,
+          'name': parts.name,
+          'number': number,
+          'first': 100,
+          'after': after,
+        }),
+      );
+      final connection = ghMap(
+        ghMap(
+          ghMap(ghMap(json['data'])['repository'])['pullRequest'],
+        )['reviewThreads'],
+      );
+      states.addAll(githubReviewThreadStatesFromConnection(connection));
+      final pageInfo = ghMap(connection['pageInfo']);
+      if (pageInfo['hasNextPage'] != true) break;
+      after = ghString(pageInfo['endCursor']);
+      if (after.isEmpty) break;
+    }
+    return states;
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {
+    await _graphql(
+      resolved ? resolveReviewThreadMutation : unresolveReviewThreadMutation,
+      {'threadId': threadNodeId},
+    );
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

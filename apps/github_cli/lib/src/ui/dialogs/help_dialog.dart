@@ -13,6 +13,7 @@ const githubDashboardShortcutHelpRows = <(String key, String description)>[
   ('tab / ←→', 'next tab (detail tabs when focused)'),
   ('shift+tab / ←→', 'previous tab'),
   ('d', 'diff (Files changed tab)'),
+  ('X', 'resolve / unresolve thread at line (in diff)'),
   ('c', 'conversation / comments'),
   ('v', 'review comments'),
   ('i', 'workflow run info'),
@@ -44,6 +45,7 @@ const githubPullRequestShortcutHelpRows = <(String key, String description)>[
   ('v', 'toggle diff range selection'),
   ('s', 'cycle diff layout'),
   ('h / l', 'diff side (old / new)'),
+  ('X', 'resolve / unresolve thread at line'),
   ('[ ]', 'previous / next diff file'),
   ('a', 'add comment'),
   ('m', 'merge'),
@@ -56,6 +58,7 @@ const githubPullRequestShortcutHelpRows = <(String key, String description)>[
   ('r', 'refresh'),
   ('?', 'this help'),
   ('q', 'quit'),
+  ('N / B', 'next / previous PR'),
 ];
 
 /// Read-only shortcut reference dialog, opened with `?`.

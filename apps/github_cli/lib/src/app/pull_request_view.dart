@@ -52,12 +52,40 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   bool _pullRequestLoading = true;
   String? _pullRequestError;
 
+  /// Mutable copy of [GithubPullRequestView.target] so N/B can walk to
+  /// neighbouring PRs in the same repository.
+  late GithubPullRequestTarget _target;
+
+  @override
+  tui.Cmd? didUpdateWidget(covariant GithubPullRequestView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.target.repository != widget.target.repository ||
+        oldWidget.target.number != widget.target.number) {
+      _target = widget.target;
+    }
+    return null;
+  }
+
+  tui.Cmd _navigatePr(int delta) {
+    final number = _target.number + delta;
+    if (number < 1) {
+      _detail.applyNotice('No previous pull request.');
+      return tui.Cmd.none();
+    }
+    _target = GithubPullRequestTarget(
+      repository: _target.repository,
+      number: number,
+    );
+    return _reload(clearDashboard: true);
+  }
+
   final _diffReview = GithubDiffReviewSession();
 
   @override
   void initState() {
     super.initState();
-    _data = GithubDataNotifier()..setRepository(widget.target.repository);
+    _target = widget.target;
+    _data = GithubDataNotifier()..setRepository(_target.repository);
     _queue = GithubQueueNotifier(tabIndex: 2);
     _detail = GithubDetailNotifier();
     _uiState = GithubDashboardUiState()
@@ -215,6 +243,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       final command = _handleDiffKey(msg);
       if (command != null) return command;
     }
+    if (key.isChar('N')) return _navigatePr(1);
+    if (key.isChar('B')) return _navigatePr(-1);
     if (key.isChar('q')) return tui.Cmd.quit();
     if (key.isChar('r')) return _reload();
     if (key.isChar('o')) return _detailLoader.openSelectedUrl();
@@ -261,6 +291,14 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   tui.Cmd? _handleDiffKey(tui.KeyMsg msg) {
     final key = msg.key;
+    if (key.isChar('X')) {
+      final rootId = _diffReview.threadRootAtAnchor();
+      if (rootId == null) {
+        _detail.applyNotice('No review thread at this line.');
+        return tui.Cmd.none();
+      }
+      return _detailLoader.toggleReviewThreadResolved(rootId);
+    }
     if (key.isChar('a') || key.type == tui.KeyType.enter) {
       return _openDiffCommentPrompt();
     }
@@ -319,7 +357,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     void apply() {
       _pullRequestLoading = true;
       _pullRequestError = null;
-      _data.setRepository(widget.target.repository);
+      _data.setRepository(_target.repository);
       _data.startLoading(clearDashboard: true);
       _queue.batchApply(
         dashboard: () => null,
@@ -346,8 +384,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       try {
         return GithubPullRequestLoadedMsg(
           await widget.client.loadPullRequest(
-            repository: widget.target.repository,
-            number: widget.target.number,
+            repository: _target.repository,
+            number: _target.number,
           ),
         );
       } catch (error) {
@@ -552,7 +590,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           return _centerText(
             theme,
             _pullRequestLoading
-                ? 'Loading ${widget.target.repository} PR #${widget.target.number}...'
+                ? 'Loading ${_target.repository} PR #${_target.number}...'
                 : 'No pull request loaded.',
           );
         }
@@ -575,6 +613,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           reviewComments: _detail.reviewComments,
           reviewCommentsLoading: _detail.reviewCommentsLoading,
           reviewCommentsError: _detail.reviewCommentsError,
+          reviewThreadStates: _detail.reviewThreadStates,
           diffItem: _detail.diffItem,
           diff: _detail.diff,
           diffFiles: _detail.diffFiles,
@@ -608,9 +647,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   GithubDashboardData _dashboardFor(GithubPullRequestItem pullRequest) {
     return GithubDashboardData(
       repository: GithubRepositorySummary(
-        nameWithOwner: widget.target.repository,
+        nameWithOwner: _target.repository,
         description: '',
-        url: 'https://github.com/${widget.target.repository}',
+        url: 'https://github.com/${_target.repository}',
         defaultBranch: '',
         stars: 0,
         forks: 0,
@@ -664,6 +703,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
             ('r', 'refresh'),
             ('?', 'help'),
             ('q', 'quit'),
+            ('N/B', 'next/prev PR'),
             ('t', themeName),
           ],
         );

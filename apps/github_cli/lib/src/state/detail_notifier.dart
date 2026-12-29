@@ -72,6 +72,30 @@ final class GithubDetailNotifier extends ChangeNotifier {
   bool get reviewCommentsLoading => _reviewCommentsLoading;
   String? get reviewCommentsError => _reviewCommentsError;
 
+  Map<String, GithubReviewThreadState> _reviewThreadStates =
+      const <String, GithubReviewThreadState>{};
+
+  Map<String, GithubReviewThreadState> get reviewThreadStates =>
+      _reviewThreadStates;
+
+  void applyReviewThreadStates(Map<String, GithubReviewThreadState> states) {
+    _reviewThreadStates = Map.unmodifiable(states);
+    notifyListeners();
+  }
+
+  void applyReviewThreadResolved(String rootId, bool resolved) {
+    final current = _reviewThreadStates[rootId];
+    if (current == null) return;
+    _reviewThreadStates = Map.unmodifiable({
+      ..._reviewThreadStates,
+      rootId: GithubReviewThreadState(
+        nodeId: current.nodeId,
+        isResolved: resolved,
+      ),
+    });
+    notifyListeners();
+  }
+
   void openReviewComments(GithubDisplayItem item) {
     _clearActiveDetailPane();
     _reviewCommentsItem = item;
@@ -545,6 +569,7 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _reviewComments = const <GithubPullRequestReviewComment>[];
     _reviewCommentsError = null;
     _reviewCommentsLoading = false;
+    _reviewThreadStates = const <String, GithubReviewThreadState>{};
     _mergeInfoItem = null;
     _mergeInfo = null;
     _mergeInfoError = null;

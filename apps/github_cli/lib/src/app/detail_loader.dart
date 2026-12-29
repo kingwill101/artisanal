@@ -4,6 +4,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import '../client/client.dart';
 import '../models/display_item.dart';
 import '../models/item_kind.dart';
+import '../models/review_comment.dart';
 import '../models/pull_request_diff.dart';
 import '../state/notifiers.dart';
 import 'layout_mode.dart';
@@ -36,6 +37,9 @@ final class GithubDashboardDetailLoader {
         msg is GithubCommitsFailedMsg ||
         msg is GithubReviewCommentsLoadedMsg ||
         msg is GithubReviewCommentsFailedMsg ||
+        msg is GithubReviewThreadStatesLoadedMsg ||
+        msg is GithubReviewThreadResolvedMsg ||
+        msg is GithubReviewThreadFailedMsg ||
         msg is GithubDiffLoadedMsg ||
         msg is GithubDiffChunkLoadedMsg ||
         msg is GithubDiffFinishedMsg ||
@@ -71,6 +75,21 @@ final class GithubDashboardDetailLoader {
     }
     if (msg is GithubReviewCommentsLoadedMsg) {
       detail.applyReviewCommentsLoaded(msg.comments);
+      return _loadReviewThreadStates();
+    }
+    if (msg is GithubReviewThreadStatesLoadedMsg) {
+      detail.applyReviewThreadStates(msg.states);
+      return null;
+    }
+    if (msg is GithubReviewThreadResolvedMsg) {
+      detail.applyReviewThreadResolved(msg.rootId, msg.resolved);
+      detail.applyNotice(
+        msg.resolved ? 'Thread resolved.' : 'Thread reopened.',
+      );
+      return null;
+    }
+    if (msg is GithubReviewThreadFailedMsg) {
+      detail.applyNotice('Thread update failed: ${msg.message}');
       return null;
     }
     if (msg is GithubReviewCommentsFailedMsg) {
@@ -111,7 +130,7 @@ final class GithubDashboardDetailLoader {
     if (msg is GithubDiffReviewCommentsLoadedMsg) {
       if (!_isCurrentReviewRequest(msg.token, msg.requestId)) return null;
       detail.applyDiffReviewCommentsLoaded(msg.comments);
-      return null;
+      return _loadReviewThreadStates();
     }
     if (msg is GithubDiffReviewCommentsFailedMsg) {
       if (!_isCurrentReviewRequest(msg.token, msg.requestId)) return null;
@@ -215,6 +234,53 @@ final class GithubDashboardDetailLoader {
           token: token,
           requestId: requestId,
         );
+      }
+    });
+  }
+
+  /// Best-effort thread-state load for the currently open PR (diff or
+  /// review tab). Failures degrade to an empty map: badges/toggle hide.
+  tui.Cmd? _loadReviewThreadStates() {
+    final item = detail.diffItem ?? detail.reviewCommentsItem;
+    final repository = data.repositoryFor(item);
+    if (item == null ||
+        repository == null ||
+        item.target != GithubDisplayTarget.pullRequest) {
+      return null;
+    }
+    return tui.Cmd(() async {
+      try {
+        return GithubReviewThreadStatesLoadedMsg(
+          await client().loadPullRequestReviewThreadStates(
+            repository: repository,
+            number: item.number,
+          ),
+        );
+      } catch (_) {
+        return const GithubReviewThreadStatesLoadedMsg(
+          <String, GithubReviewThreadState>{},
+        );
+      }
+    });
+  }
+
+  /// Toggles resolution for the thread rooted at [rootCommentId].
+  tui.Cmd toggleReviewThreadResolved(String rootCommentId) {
+    final state = detail.reviewThreadStates[rootCommentId];
+    if (state == null) {
+      detail.applyNotice('Thread state unavailable.');
+      return tui.Cmd.none();
+    }
+    final resolved = !state.isResolved;
+    return tui.Cmd(() async {
+      try {
+        await client().setReviewThreadResolved(
+          threadNodeId: state.nodeId,
+          resolved: resolved,
+        );
+        return GithubReviewThreadResolvedMsg(rootCommentId, resolved);
+      } catch (error) {
+        return GithubReviewThreadFailedMsg(error.toString());
       }
     });
   }

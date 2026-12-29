@@ -357,6 +357,14 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     GithubDashboardShortcut? shortcut,
   ) {
     final key = msg.key;
+    if (key.isChar('X')) {
+      final rootId = _diffReview.threadRootAtAnchor();
+      if (rootId == null) {
+        _detail.applyNotice('No review thread at this line.');
+        return tui.Cmd.none();
+      }
+      return _detailLoader.toggleReviewThreadResolved(rootId);
+    }
     if (shortcut == GithubDashboardShortcut.addComment ||
         key.type == tui.KeyType.enter) {
       return _actions.openDiffCommentPrompt(_currentDiffCommentTarget());

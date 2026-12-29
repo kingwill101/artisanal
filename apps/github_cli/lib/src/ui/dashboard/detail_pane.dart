@@ -31,6 +31,7 @@ w.Widget githubDetailPane({
   required List<GithubPullRequestReviewComment> reviewComments,
   required bool reviewCommentsLoading,
   required String? reviewCommentsError,
+  Map<String, GithubReviewThreadState> reviewThreadStates = const {},
   required GithubDisplayItem? diffItem,
   required String diff,
   required List<GithubPullRequestDiffFile> diffFiles,
@@ -136,6 +137,7 @@ w.Widget githubDetailPane({
           comments: reviewComments,
           loading: reviewCommentsLoading,
           error: reviewCommentsError,
+          threadStates: reviewThreadStates,
           controller: controller,
         )
       else if (showingCommits)
@@ -341,6 +343,7 @@ w.Widget _inlineReviewComments({
   required List<GithubPullRequestReviewComment> comments,
   required bool loading,
   required String? error,
+  required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
 }) {
   final content = w.Scrollbar(
@@ -351,6 +354,7 @@ w.Widget _inlineReviewComments({
       comments: comments,
       loading: loading,
       error: error,
+      threadStates: threadStates,
       controller: controller,
     ),
   );
@@ -469,6 +473,7 @@ w.Widget _reviewCommentList({
   required List<GithubPullRequestReviewComment> comments,
   required bool loading,
   required String? error,
+  required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
 }) {
   final statusCount =
@@ -504,12 +509,19 @@ w.Widget _reviewCommentList({
         return w.Text('No file review comments returned by gh.', style: hint);
       }
       final comment = comments[index - cursor];
+      final rootId = comment.replyToId ?? comment.id;
+      final threadState = threadStates[rootId];
+      final resolutionSuffix = threadState == null
+          ? ''
+          : threadState.isResolved
+          ? ' · resolved'
+          : ' · unresolved';
       return _timelineCard(
         theme: theme,
         author: comment.author,
         avatarUrl: comment.avatarUrl,
         metadata:
-            '${comment.path}:${comment.line} ${comment.side} / ${comment.author} / ${relativeGithubTime(comment.createdAt)}',
+            '${comment.path}:${comment.line} ${comment.side} / ${comment.author} / ${relativeGithubTime(comment.createdAt)}$resolutionSuffix',
         fallbackMarkdown: '_Empty comment._',
         rawText: comment.body,
       );

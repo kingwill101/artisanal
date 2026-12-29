@@ -101,6 +101,25 @@ final class GithubReviewCommentsFailedMsg extends tui.Msg {
   final String message;
 }
 
+final class GithubReviewThreadStatesLoadedMsg extends tui.Msg {
+  const GithubReviewThreadStatesLoadedMsg(this.states);
+
+  final Map<String, GithubReviewThreadState> states;
+}
+
+final class GithubReviewThreadResolvedMsg extends tui.Msg {
+  const GithubReviewThreadResolvedMsg(this.rootId, this.resolved);
+
+  final String rootId;
+  final bool resolved;
+}
+
+final class GithubReviewThreadFailedMsg extends tui.Msg {
+  const GithubReviewThreadFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubCommitsLoadedMsg extends tui.Msg {
   const GithubCommitsLoadedMsg(this.commits);
 

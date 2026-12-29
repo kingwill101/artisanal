@@ -1,5 +1,26 @@
 import '../models/dashboard_data.dart';
 import '../models/item_kind.dart';
+import 'json.dart';
+
+/// Parses one `reviewThreads` GraphQL connection page into resolution
+/// states keyed by root comment database id.
+Map<String, GithubReviewThreadState> githubReviewThreadStatesFromConnection(
+  Object? connection,
+) {
+  final result = <String, GithubReviewThreadState>{};
+  for (final node in ghList(ghMap(connection)['nodes'])) {
+    final thread = ghMap(node);
+    final comments = ghList(ghMap(thread['comments'])['nodes']);
+    if (comments.isEmpty) continue;
+    final rootDatabaseId = ghInt(ghMap(comments.first)['databaseId']);
+    if (rootDatabaseId <= 0) continue;
+    result[rootDatabaseId.toString()] = GithubReviewThreadState(
+      nodeId: ghString(thread['id']),
+      isResolved: thread['isResolved'] == true,
+    );
+  }
+  return result;
+}
 
 abstract interface class GithubDashboardClient {
   Future<GithubDashboardData> loadDashboard({
@@ -62,6 +83,20 @@ abstract interface class GithubDashboardClient {
     required String repository,
     required int number,
   });
+
+  /// Thread resolution states keyed by root comment database id.
+  /// Defaults to unsupported so existing fake clients keep compiling.
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) => throw UnimplementedError();
+
+  /// Resolves or unresolves a review thread by GraphQL node id.
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) => throw UnimplementedError();
 
   Future<GithubWorkflowRunDetail> loadWorkflowRunDetail({
     required String repository,
@@ -245,6 +280,39 @@ query PullRequest($owner: String!, $name: String!, $number: Int!) {
       }
       isDraft
     }
+  }
+}
+''';
+
+const reviewThreadStatesQuery = r'''
+query ReviewThreadStates($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: $first, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          isResolved
+          comments(first: 1) { nodes { databaseId } }
+        }
+      }
+    }
+  }
+}
+''';
+
+const resolveReviewThreadMutation = r'''
+mutation ResolveReviewThread($threadId: ID!) {
+  resolveReviewThread(input: {threadId: $threadId}) {
+    thread { id isResolved }
+  }
+}
+''';
+
+const unresolveReviewThreadMutation = r'''
+mutation UnresolveReviewThread($threadId: ID!) {
+  unresolveReviewThread(input: {threadId: $threadId}) {
+    thread { id isResolved }
   }
 }
 ''';
