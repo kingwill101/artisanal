@@ -2,9 +2,36 @@ import 'dart:math' as math;
 
 import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Style;
+import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../../app/layout_mode.dart';
+
+/// Clickable footer actions, wired to the same handlers as the
+/// keyboard shortcuts. Any field left null renders a passive hint.
+typedef GithubFooterActions = ({
+  tui.Cmd? Function()? quit,
+  tui.Cmd? Function()? refresh,
+  tui.Cmd? Function()? loadNextPage,
+  tui.Cmd? Function()? toggleFocus,
+  tui.Cmd? Function()? cycleDetailTab,
+  tui.Cmd? Function()? cycleTheme,
+  tui.Cmd? Function()? openDiff,
+  tui.Cmd? Function()? openComments,
+  tui.Cmd? Function()? openReviewComments,
+  tui.Cmd? Function()? addComment,
+  tui.Cmd? Function()? openMerge,
+  tui.Cmd? Function()? openLabels,
+  tui.Cmd? Function()? openBrowser,
+  tui.Cmd? Function()? switchRepository,
+  tui.Cmd? Function()? openSearch,
+  tui.Cmd? Function()? openPalette,
+  tui.Cmd? Function()? help,
+  tui.Cmd? Function()? toggleDiffRange,
+  tui.Cmd? Function()? cycleDiffLayout,
+  tui.Cmd? Function()? nextPr,
+  tui.Cmd? Function()? previousPr,
+});
 
 /// Key-hint bar shared by the dashboard and PR-view footers.
 ///
@@ -14,18 +41,20 @@ import '../../app/layout_mode.dart';
 /// width first so feedback stays visible at narrow widths.
 w.Widget githubKeyHintBar(
   w.Theme theme, {
-  required List<(String, String)> hints,
+  required List<(String, String, tui.Cmd? Function()?)> hints,
   required Style noticeStyle,
   String? notice,
 }) {
-  w.Widget hint(String key, String description) => w.KeyHint(
-    keyLabel: key,
-    description: description,
-    keyForeground: theme.warning,
-    descriptionForeground: theme.muted,
-  );
+  w.Widget hint(String key, String description, tui.Cmd? Function()? onTap) =>
+      w.KeyHint(
+        keyLabel: key,
+        description: description,
+        keyForeground: theme.warning,
+        descriptionForeground: theme.muted,
+        onTap: onTap,
+      );
 
-  int hintWidth((String, String) value) =>
+  int hintWidth((String, String, tui.Cmd? Function()?) value) =>
       // Frame padding (2) + KeyHint internal gap (1) + key + description.
       Layout.visibleLength(value.$1) + 3 + Layout.visibleLength(value.$2);
 
@@ -46,7 +75,7 @@ w.Widget githubKeyHintBar(
         final needed = items.isEmpty ? width : width + 1;
         if (needed > budget) break;
         budget -= needed;
-        items.add(hint(value.$1, value.$2));
+        items.add(hint(value.$1, value.$2, value.$3));
       }
       return w.StatusBar(
         gap: 1,
@@ -70,6 +99,7 @@ w.Widget githubDashboardFooter(
   required GithubDashboardLayoutMode layoutMode,
   required String themeName,
   String? notice,
+  GithubFooterActions? actions,
 }) {
   final noticeStyle = theme.bodySmall.copy()..foreground(theme.success);
   final focused = layoutMode.isFocused;
@@ -79,22 +109,26 @@ w.Widget githubDashboardFooter(
     noticeStyle: noticeStyle,
     notice: notice,
     hints: [
-      ('↑↓/j/k', focused ? 'scroll' : 'move'),
-      ('pg/ctrl+d/u', 'page'),
-      if (!focused) ('n', 'more'),
-      if (!focused) ('enter', 'focus/run'),
-      (focused ? 'f/esc' : 'f', focused ? 'split' : 'focus'),
-      if (focused) ('tab/←→', 'detail tabs'),
-      ('t', themeName),
-      ('d', 'diff'),
-      ('c/v', 'comments/review'),
-      ('a/l/x', 'mutate'),
-      ('o', 'open'),
-      ('ctrl+o', 'repo'),
-      ('p', 'palette'),
-      ('r', 'refresh'),
-      ('?', 'help'),
-      ('q', 'quit'),
+      ('↑↓/j/k', focused ? 'scroll' : 'move', null),
+      ('pg/ctrl+d/u', 'page', null),
+      if (!focused) ('n', 'more', actions?.loadNextPage),
+      if (!focused) ('enter', 'focus/run', actions?.toggleFocus),
+      (
+        focused ? 'f/esc' : 'f',
+        focused ? 'split' : 'focus',
+        actions?.toggleFocus,
+      ),
+      if (focused) ('tab/←→', 'detail tabs', actions?.cycleDetailTab),
+      ('t', themeName, actions?.cycleTheme),
+      ('d', 'diff', actions?.openDiff),
+      ('c/v', 'comments/review', actions?.openComments),
+      ('a/l/x', 'mutate', actions?.addComment),
+      ('o', 'open', actions?.openBrowser),
+      ('ctrl+o', 'repo', actions?.switchRepository),
+      ('p', 'palette', actions?.openPalette),
+      ('r', 'refresh', actions?.refresh),
+      ('?', 'help', actions?.help),
+      ('q', 'quit', actions?.quit),
     ],
   );
 }

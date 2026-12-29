@@ -928,6 +928,25 @@ void main() {
     expect(submitted.body, 'Ship it');
   });
 
+  test('clicking the palette footer hint opens the command palette', () async {
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.tap(tester.find.textLocation('palette'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('GitHub command center'),
+    );
+  });
+
   test('? opens keyboard shortcut help and esc closes it', () async {
     final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
     addTearDown(() => tester.dispose());

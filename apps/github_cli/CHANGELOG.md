@@ -12,6 +12,9 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Clickable footer hints: dashboard and PR-view key hints now carry the
+  new `KeyHint.onTap` callback and trigger their keyboard actions on
+  mouse click (palette, refresh, theme, focus, diff, search, quit, …).
 - Commit details, workflow dispatch, and releases: tapping a commit
   (or palette "View latest commit") opens its files/patch dialog;
   `W`/palette dispatches a workflow on the default branch; palette

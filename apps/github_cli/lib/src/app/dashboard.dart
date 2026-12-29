@@ -10,6 +10,7 @@ import '../models/diff_comment_target.dart';
 import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/dialog_navigator.dart';
+import '../ui/dashboard/footer.dart' show GithubFooterActions;
 import '../ui/dialogs/help_dialog.dart' show githubDashboardShortcutHelpRows;
 import 'persistence.dart';
 import 'command_items.dart';
@@ -291,6 +292,36 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     return _handleKey(msg);
   }
 
+  /// Clickable footer hint actions, mirroring the keyboard shortcuts.
+  GithubFooterActions _footerActions() {
+    return (
+      quit: () => widget.onQuitRequested?.call() ?? tui.Cmd.quit(),
+      refresh: () => _dataCoordinator.loadDashboard(),
+      loadNextPage: () => _queue.isSearchActive
+          ? _detailLoader.loadNextSearchPage()
+          : _dataCoordinator.loadCurrentPage(replace: false),
+      toggleFocus: _navigation.toggleFocusedView,
+      cycleDetailTab: () => _navigation.cycleFocusedDetailTab(1),
+      cycleTheme: _navigation.cycleTheme,
+      openDiff: _detailLoader.openSelectedDiff,
+      openComments: _detailLoader.openSelectedComments,
+      openReviewComments: _detailLoader.openSelectedReviewComments,
+      addComment: () =>
+          _actions.openActionPrompt(GithubActionPromptKind.addComment),
+      openMerge: _detailLoader.openSelectedMergeInfo,
+      openLabels: _detailLoader.openSelectedRepositoryLabels,
+      openBrowser: _detailLoader.openSelectedUrl,
+      switchRepository: _actions.openRepositoryPrompt,
+      openSearch: _detailLoader.openSearch,
+      openPalette: _navigation.openCommandPalette,
+      help: _detailLoader.openHelp,
+      toggleDiffRange: null,
+      cycleDiffLayout: _navigation.cycleDiffViewMode,
+      nextPr: null,
+      previousPr: null,
+    );
+  }
+
   String? _selectedNotificationId() {
     if (_queue.tabIndex != 4) return null;
     return _queue.selectedItem?.notificationId;
@@ -567,6 +598,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           '/': (ctx) {
             _dialogs.attach(w.Navigator.of(ctx));
             return GithubDashboardContent(
+              footerActions: _footerActions(),
               onCommitTap: _actions.openCommitDetail,
               queue: _queue,
               data: _data,

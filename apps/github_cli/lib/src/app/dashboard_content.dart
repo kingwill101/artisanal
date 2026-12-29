@@ -30,6 +30,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.onTabChanged,
     required this.onOverviewFilterChanged,
     required this.onItemSelected,
+    this.footerActions,
     super.key,
   });
 
@@ -48,6 +49,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
   final tui.Cmd? Function(int index) onTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
   final void Function(int index) onItemSelected;
+  final GithubFooterActions? footerActions;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -105,6 +107,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
               detail: detail,
               uiState: uiState,
               themeName: themeChoice.label,
+              footerActions: footerActions,
             ),
           ],
         ),
@@ -478,11 +481,13 @@ final class _FooterRegion extends w.StatelessWidget {
     required this.detail,
     required this.uiState,
     required this.themeName,
+    this.footerActions,
   });
 
   final GithubDetailNotifier detail;
   final GithubDashboardUiState uiState;
   final String themeName;
+  final GithubFooterActions? footerActions;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -495,6 +500,7 @@ final class _FooterRegion extends w.StatelessWidget {
           notice: detail.notice,
           layoutMode: uiState.layoutMode,
           themeName: themeName,
+          actions: footerActions,
         );
       },
     );

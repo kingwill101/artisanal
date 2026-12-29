@@ -326,6 +326,23 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     return null;
   }
 
+  tui.Cmd _toggleDiffRange() {
+    setState(() {
+      _diffReview.ensureSelection();
+      _diffReview.controller.update(const d.DiffReviewToggleRangeMsg());
+    });
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd _cycleDiffLayout() {
+    setState(() {
+      final modes = w.DiffViewMode.values;
+      _uiState.diffViewMode =
+          modes[(_uiState.diffViewMode.index + 1) % modes.length];
+    });
+    return tui.Cmd.none();
+  }
+
   tui.Cmd? _handleDiffKey(tui.KeyMsg msg) {
     final key = msg.key;
     if (key.isChar('X')) {
@@ -339,21 +356,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     if (key.isChar('a') || key.type == tui.KeyType.enter) {
       return _openDiffCommentPrompt();
     }
-    if (key.isChar('v')) {
-      setState(() {
-        _diffReview.ensureSelection();
-        _diffReview.controller.update(const d.DiffReviewToggleRangeMsg());
-      });
-      return tui.Cmd.none();
-    }
-    if (key.isChar('s')) {
-      setState(() {
-        final modes = w.DiffViewMode.values;
-        _uiState.diffViewMode =
-            modes[(_uiState.diffViewMode.index + 1) % modes.length];
-      });
-      return tui.Cmd.none();
-    }
+    if (key.isChar('v')) return _toggleDiffRange();
+    if (key.isChar('s')) return _cycleDiffLayout();
     if (key.isChar(']')) {
       return _moveDiffFile(1);
     }
@@ -746,21 +750,27 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           noticeStyle: noticeStyle,
           notice: _detail.notice,
           hints: [
-            ('↑↓/j/k', 'scroll'),
-            ('tab/←→', 'tabs'),
-            if (diffActive) ('c', 'conversation'),
-            if (!diffActive) ('c/v/d', 'conversation/reviews/diff'),
-            if (diffActive) ('enter/a', 'comment'),
-            if (diffActive) ('v', 'range'),
-            if (diffActive) ('s', 'layout'),
-            ('m/l/x', 'merge/labels'),
-            ('o', 'open'),
-            ('p', 'palette'),
-            ('r', 'refresh'),
-            ('?', 'help'),
-            ('q', 'quit'),
-            ('N/B', 'next/prev PR'),
-            ('t', themeName),
+            ('↑↓/j/k', 'scroll', null),
+            ('tab/←→', 'tabs', () => _cycleDetailTab(1)),
+            if (diffActive)
+              ('c', 'conversation', _detailLoader.openSelectedComments),
+            if (!diffActive)
+              (
+                'c/v/d',
+                'conversation/reviews/diff',
+                _detailLoader.openSelectedComments,
+              ),
+            if (diffActive) ('enter/a', 'comment', _openDiffCommentPrompt),
+            if (diffActive) ('v', 'range', _toggleDiffRange),
+            if (diffActive) ('s', 'layout', _cycleDiffLayout),
+            ('m/l/x', 'merge/labels', _detailLoader.openSelectedMergeInfo),
+            ('o', 'open', _detailLoader.openSelectedUrl),
+            ('p', 'palette', _openCommandPalette),
+            ('r', 'refresh', () => _reload()),
+            ('?', 'help', _detailLoader.openHelp),
+            ('q', 'quit', () => tui.Cmd.quit()),
+            ('N/B', 'next/prev PR', () => _navigatePr(1)),
+            ('t', themeName, _cycleTheme),
           ],
         );
       },
