@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.3
+## 0.7.0
 
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,
