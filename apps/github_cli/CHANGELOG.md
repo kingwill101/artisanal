@@ -16,6 +16,10 @@
   tab+selection; popping the item route with Escape restores it
   (previously selection stayed on the linked item). Fetched-item
   jumps push their route via a loader callback.
+- Item routes now use the Navigator's pattern matching
+  (`/pulls/:number/comments` etc. in the routes table, replacing the
+  manual `onGenerateRoute` parse; deep-link seeding uses
+  `RouteSettings.matchPattern`).
 - Tabs are Navigator routes: `/overview|issues|pulls|actions|inbox`
   reflect tab state (observer-synced both ways, deferred to the next
   message so mid-gesture pushes can't swap the tree under a tap

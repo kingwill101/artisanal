@@ -375,17 +375,25 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     final tab = _tabIndexForRouteName(route);
     if (tab == null) return;
     _queue.switchTab(tab);
-    final segments = route.split('/').where((s) => s.isNotEmpty).toList();
-    final number = segments.length > 1 ? int.tryParse(segments[1]) : null;
-    if (number != null) {
-      _pendingSelection = (
-        repository: widget.repository,
-        owner: widget.owner,
-        tabIndex: tab,
-        number: number,
-        openComments: segments.length > 2 && segments[2] == 'comments',
-        routeName: null,
-      );
+    for (final (pattern, openComments) in const [
+      ('/issues/:number/comments', true),
+      ('/pulls/:number/comments', true),
+      ('/issues/:number', false),
+      ('/pulls/:number', false),
+    ]) {
+      final params = w.RouteSettings.matchPattern(pattern, route);
+      final number = params == null ? null : int.tryParse(params['number']!);
+      if (number != null) {
+        _pendingSelection = (
+          repository: widget.repository,
+          owner: widget.owner,
+          tabIndex: tab,
+          number: number,
+          openComments: openComments,
+          routeName: null,
+        );
+        return;
+      }
     }
   }
 
@@ -988,13 +996,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         routes: {
           '/': _buildTabRoute,
           for (final routeName in _tabRouteNames) routeName: _buildTabRoute,
-        },
-        onGenerateRoute: (settings) {
-          if (_tabIndexForRouteName(settings.name) == null) return null;
-          return w.PageRoute<void>(
-            builder: (_) => _buildHomeContent(),
-            settings: settings,
-          );
+          '/issues/:number': _buildTabRoute,
+          '/issues/:number/comments': _buildTabRoute,
+          '/pulls/:number': _buildTabRoute,
+          '/pulls/:number/comments': _buildTabRoute,
         },
       ),
     );
