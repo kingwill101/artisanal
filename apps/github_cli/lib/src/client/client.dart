@@ -151,6 +151,27 @@ abstract interface class GithubDashboardClient {
     required List<String> remove,
   }) => throw UnimplementedError();
 
+  /// Lists one directory of a repository at [ref] (default branch when
+  /// empty). [path] is '' for the repository root.
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) => throw UnimplementedError();
+
+  /// Loads one text file from a repository at [ref].
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) => throw UnimplementedError();
+
+  /// Searches code across GitHub (REST search/code).
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) => throw UnimplementedError();
+
   /// Creates an issue and returns the created item.
   Future<GithubIssueItem> createIssue({
     required String repository,

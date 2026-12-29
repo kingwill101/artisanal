@@ -143,6 +143,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openRunLogs: _actions.openRunLogs,
       openCreateIssue: _actions.openCreateIssue,
       openAssignees: _actions.openAssignees,
+      openRepoBrowser: _actions.openRepoBrowser,
+      openCodeSearch: _actions.openCodeSearch,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -455,6 +457,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _detail.actionPrompt != null ||
       _detail.submitReviewItem != null ||
       _detail.assigneesItem != null ||
+      _detail.repoBrowserOpen ||
+      _detail.codeSearchOpen ||
       _detail.helpOpen ||
       _detail.repoPromptOpen;
 

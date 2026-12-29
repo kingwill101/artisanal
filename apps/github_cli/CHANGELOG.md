@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Repository browser and code search: `B` opens a directory browser
+  (default branch, contents API) with a plain-text file viewer; `S`
+  searches code via REST `search/code` and opens hits in the browser.
+  Both are also palette commands, in dashboard and PR view.
 - Create issues and edit assignees: `C`/palette opens a wizard dialog
   (title → body → labels → assignees) creating via `gh issue create`/REST;
   palette "Edit assignees" opens a filterable toggle dialog backed by the

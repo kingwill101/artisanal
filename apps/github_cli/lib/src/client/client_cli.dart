@@ -455,6 +455,58 @@ final class GhCliClient
     );
   }
 
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    final encoded = _encodeRepoPath(path);
+    final endpoint =
+        'repos/$repository/contents'
+        '${encoded.isEmpty ? '' : '/$encoded'}'
+        '${ref.isEmpty ? '' : '?ref=${Uri.encodeQueryComponent(ref)}'}';
+    final json = await _runJson(['api', endpoint]);
+    return ghList(json)
+        .map((item) => GithubRepoEntry.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    final encoded = _encodeRepoPath(path);
+    final endpoint =
+        'repos/$repository/contents/$encoded'
+        '${ref.isEmpty ? '' : '?ref=${Uri.encodeQueryComponent(ref)}'}';
+    final json = ghMap(await _runJson(['api', endpoint]));
+    final encodedContent = ghString(json['content']).replaceAll('\n', '');
+    if (encodedContent.isEmpty) return '';
+    return utf8.decode(base64Decode(encodedContent), allowMalformed: true);
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    final encoded = Uri.encodeQueryComponent(query);
+    final json = ghMap(
+      await _runJson(['api', 'search/code?q=$encoded&per_page=$limit']),
+    );
+    return ghList(json['items'])
+        .map((item) => GithubCodeSearchItem.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  String _encodeRepoPath(String path) {
+    if (path.isEmpty) return '';
+    return path.split('/').map(Uri.encodeComponent).join('/');
+  }
+
   /// Runs a command whose (possibly empty) stdout is discarded.
   Future<void> _runVoid(List<String> arguments) async {
     final result = await io.Process.run(executable, arguments);

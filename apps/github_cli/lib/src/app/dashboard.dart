@@ -172,6 +172,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openRunLogs: _actions.openRunLogs,
       openCreateIssue: _actions.openCreateIssue,
       openAssignees: _actions.openAssignees,
+      openRepoBrowser: _actions.openRepoBrowser,
+      openCodeSearch: _actions.openCodeSearch,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -287,6 +289,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         _detail.helpOpen ||
         _detail.submitReviewItem != null ||
         _detail.assigneesItem != null ||
+        _detail.repoBrowserOpen ||
+        _detail.codeSearchOpen ||
         _detail.createIssueOpen ||
         _detail.repositoryListOpen) {
       return null;
@@ -327,6 +331,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         return _actions.openRunLogs();
       }
     }
+    if (msg.key.isChar('B')) return _actions.openRepoBrowser();
+    if (msg.key.isChar('S')) return _actions.openCodeSearch();
     if (_uiState.layoutMode.isFocused) {
       final focusedCommand = _navigation.handleFocusedShortcut(shortcut);
       if (focusedCommand != null) return focusedCommand;

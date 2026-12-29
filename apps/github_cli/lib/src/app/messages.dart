@@ -149,6 +149,38 @@ final class GithubIssueCreatedMsg extends tui.Msg {
   final GithubIssueItem issue;
 }
 
+final class GithubRepoEntriesLoadedMsg extends tui.Msg {
+  const GithubRepoEntriesLoadedMsg(this.path, this.entries);
+
+  final String path;
+  final List<GithubRepoEntry> entries;
+}
+
+final class GithubRepoFileLoadedMsg extends tui.Msg {
+  const GithubRepoFileLoadedMsg(this.name, this.text);
+
+  final String name;
+  final String text;
+}
+
+final class GithubRepoBrowserFailedMsg extends tui.Msg {
+  const GithubRepoBrowserFailedMsg(this.message);
+
+  final String message;
+}
+
+final class GithubCodeSearchLoadedMsg extends tui.Msg {
+  const GithubCodeSearchLoadedMsg(this.results);
+
+  final List<GithubCodeSearchItem> results;
+}
+
+final class GithubCodeSearchFailedMsg extends tui.Msg {
+  const GithubCodeSearchFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubRunLogsLoadedMsg extends tui.Msg {
   const GithubRunLogsLoadedMsg(this.text);
 

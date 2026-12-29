@@ -32,7 +32,12 @@ final class GithubDashboardActionCoordinator {
         msg is GithubAssignablesLoadedMsg ||
         msg is GithubAssignablesFailedMsg ||
         msg is GithubAssigneesChangedMsg ||
-        msg is GithubIssueCreatedMsg;
+        msg is GithubIssueCreatedMsg ||
+        msg is GithubRepoEntriesLoadedMsg ||
+        msg is GithubRepoFileLoadedMsg ||
+        msg is GithubRepoBrowserFailedMsg ||
+        msg is GithubCodeSearchLoadedMsg ||
+        msg is GithubCodeSearchFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -69,7 +74,115 @@ final class GithubDashboardActionCoordinator {
       detail.applyNotice('Issue #${msg.issue.number} created.');
       return loadDashboard();
     }
+    if (msg is GithubRepoEntriesLoadedMsg) {
+      detail.applyRepoEntries(msg.path, msg.entries);
+      return null;
+    }
+    if (msg is GithubRepoFileLoadedMsg) {
+      detail.applyRepoFile(msg.name, msg.text);
+      return null;
+    }
+    if (msg is GithubRepoBrowserFailedMsg) {
+      detail.applyRepoBrowserError(msg.message);
+      return null;
+    }
+    if (msg is GithubCodeSearchLoadedMsg) {
+      detail.applyCodeSearchLoaded(msg.results);
+      return null;
+    }
+    if (msg is GithubCodeSearchFailedMsg) {
+      detail.applyCodeSearchError(msg.message);
+      return null;
+    }
     return null;
+  }
+
+  tui.Cmd openRepoBrowser() {
+    final repository = data.effectiveRepository;
+    if (repository == null) {
+      detail.applyNotice('Switch to a repository to browse files.');
+      return tui.Cmd.none();
+    }
+    detail.openRepoBrowser(repository);
+    return _loadRepoContents(repository, '');
+  }
+
+  tui.Cmd navigateRepo(String path) {
+    detail.beginRepoLoad();
+    return _loadRepoContents(detail.repoBrowserRepository, path);
+  }
+
+  tui.Cmd _loadRepoContents(String repository, String path) {
+    return tui.Cmd(() async {
+      try {
+        return GithubRepoEntriesLoadedMsg(
+          path,
+          await client().loadRepoContents(repository: repository, path: path),
+        );
+      } catch (error) {
+        return GithubRepoBrowserFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openRepoFile(String path, String name) {
+    detail.beginRepoLoad();
+    return _loadRepoFile(detail.repoBrowserRepository, path, name);
+  }
+
+  tui.Cmd _loadRepoFile(String repository, String path, String name) {
+    return tui.Cmd(() async {
+      try {
+        return GithubRepoFileLoadedMsg(
+          name,
+          await client().loadRepoFile(repository: repository, path: path),
+        );
+      } catch (error) {
+        return GithubRepoBrowserFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd closeRepoBrowser() {
+    detail.closeRepoBrowser();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd backFromRepoFile() {
+    detail.closeRepoFile();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd openCodeSearch() {
+    detail.openCodeSearch();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeCodeSearch() {
+    detail.closeCodeSearch();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd submitCodeSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return tui.Cmd.none();
+    detail.setCodeSearchLoading();
+    return tui.Cmd(() async {
+      try {
+        return GithubCodeSearchLoadedMsg(
+          await client().searchCode(query: trimmed),
+        );
+      } catch (error) {
+        return GithubCodeSearchFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openCodeSearchResult(GithubCodeSearchItem item) {
+    detail.closeCodeSearch();
+    detail.openRepoBrowser(item.repository);
+    final name = item.path.split('/').last;
+    return _loadRepoFile(item.repository, item.path, name);
   }
 
   GithubDisplayItem? _currentAssigneesItem() {

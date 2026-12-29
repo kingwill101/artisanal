@@ -554,6 +554,121 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _repoBrowserOpen = false;
+  String _repoBrowserRepository = '';
+  String _repoPath = '';
+  List<GithubRepoEntry> _repoEntries = const <GithubRepoEntry>[];
+  bool _repoLoading = false;
+  String? _repoError;
+  String? _repoFileText;
+  String _repoFileName = '';
+
+  bool get repoBrowserOpen => _repoBrowserOpen;
+  String get repoBrowserRepository => _repoBrowserRepository;
+  String get repoPath => _repoPath;
+  List<GithubRepoEntry> get repoEntries => _repoEntries;
+  bool get repoLoading => _repoLoading;
+  String? get repoError => _repoError;
+  String? get repoFileText => _repoFileText;
+  String get repoFileName => _repoFileName;
+
+  void openRepoBrowser(String repository) {
+    _repoBrowserOpen = true;
+    _repoBrowserRepository = repository;
+    _repoPath = '';
+    _repoEntries = const <GithubRepoEntry>[];
+    _repoLoading = true;
+    _repoError = null;
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void beginRepoLoad() {
+    _repoLoading = true;
+    _repoError = null;
+    notifyListeners();
+  }
+
+  void applyRepoEntries(String path, List<GithubRepoEntry> entries) {
+    _repoPath = path;
+    _repoEntries = entries;
+    _repoLoading = false;
+    _repoError = null;
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void applyRepoFile(String name, String text) {
+    _repoFileName = name;
+    _repoFileText = text;
+    _repoLoading = false;
+    _repoError = null;
+    notifyListeners();
+  }
+
+  void closeRepoFile() {
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void applyRepoBrowserError(String message) {
+    _repoLoading = false;
+    _repoError = message;
+    notifyListeners();
+  }
+
+  void closeRepoBrowser() {
+    if (!_repoBrowserOpen) return;
+    _repoBrowserOpen = false;
+    notifyListeners();
+  }
+
+  bool _codeSearchOpen = false;
+  bool _codeSearchLoading = false;
+  String? _codeSearchError;
+  List<GithubCodeSearchItem> _codeSearchResults =
+      const <GithubCodeSearchItem>[];
+
+  bool get codeSearchOpen => _codeSearchOpen;
+  bool get codeSearchLoading => _codeSearchLoading;
+  String? get codeSearchError => _codeSearchError;
+  List<GithubCodeSearchItem> get codeSearchResults => _codeSearchResults;
+
+  void openCodeSearch() {
+    _codeSearchOpen = true;
+    _codeSearchLoading = false;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void setCodeSearchLoading() {
+    _codeSearchLoading = true;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void applyCodeSearchLoaded(List<GithubCodeSearchItem> results) {
+    _codeSearchResults = results;
+    _codeSearchLoading = false;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void applyCodeSearchError(String message) {
+    _codeSearchLoading = false;
+    _codeSearchError = message;
+    notifyListeners();
+  }
+
+  void closeCodeSearch() {
+    if (!_codeSearchOpen) return;
+    _codeSearchOpen = false;
+    notifyListeners();
+  }
+
   void startAction() {
     _actionRunning = true;
     _actionPromptError = null;
@@ -702,6 +817,8 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _repositoryListOpen = false;
     _assigneesItem = null;
     _createIssueOpen = false;
+    _repoBrowserOpen = false;
+    _codeSearchOpen = false;
     _actionPrompt = null;
     _actionPromptError = null;
     _actionRunning = false;

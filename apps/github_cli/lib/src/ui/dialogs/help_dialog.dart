@@ -22,6 +22,8 @@ const githubDashboardShortcutHelpRows = <(String key, String description)>[
   ('l', 'job logs (run tab)'),
   ('a', 'comment'),
   ('C', 'create issue (repository mode)'),
+  ('B', 'browse repository files'),
+  ('S', 'search code'),
   ('b / l', 'labels'),
   ('x', 'remove labels (mark notification done in inbox)'),
   ('m', 'merge'),

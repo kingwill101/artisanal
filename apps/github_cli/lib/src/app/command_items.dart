@@ -34,6 +34,8 @@ final class GithubDashboardCommandItems {
     required this.openRunLogs,
     required this.openCreateIssue,
     required this.openAssignees,
+    required this.openRepoBrowser,
+    required this.openCodeSearch,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -64,6 +66,8 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openRunLogs;
   final tui.Cmd Function() openCreateIssue;
   final tui.Cmd Function() openAssignees;
+  final tui.Cmd Function() openRepoBrowser;
+  final tui.Cmd Function() openCodeSearch;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -278,6 +282,21 @@ final class GithubDashboardCommandItems {
         tags: const ['assign', 'assignee', 'users'],
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openAssignees),
+      ),
+      w.CommandPaletteItem(
+        label: 'Browse repository files',
+        shortcut: 'B',
+        group: 'Navigation',
+        tags: const ['files', 'code', 'tree', 'browse'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openRepoBrowser),
+      ),
+      w.CommandPaletteItem(
+        label: 'Search code',
+        shortcut: 'S',
+        group: 'Navigation',
+        tags: const ['code', 'grep', 'find in files'],
+        onSelect: () => paletteAction(openCodeSearch),
       ),
       w.CommandPaletteItem(
         label: 'Add comment',

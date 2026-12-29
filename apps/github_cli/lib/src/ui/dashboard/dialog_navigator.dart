@@ -13,6 +13,8 @@ import '../dialogs/labels_dialog.dart';
 import '../dialogs/merge_dialog.dart';
 import '../dialogs/repositories_dialog.dart';
 import '../dialogs/repository_prompt.dart';
+import '../dialogs/code_search_dialog.dart';
+import '../dialogs/repo_browser_dialog.dart';
 import '../dialogs/run_logs_dialog.dart';
 import '../dialogs/search_prompt.dart';
 import '../dialogs/submit_review_dialog.dart';
@@ -326,6 +328,59 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => actions.closeCreateIssue(),
+    ));
+  }
+  if (detail.repoBrowserOpen) {
+    routes.add((
+      id: 'repo-browser',
+      builder: (context) => listen((context) {
+        return GithubRepoBrowserDialog(
+          repository: detail.repoBrowserRepository,
+          path: detail.repoPath,
+          entries: detail.repoEntries,
+          loading: detail.repoLoading,
+          error: detail.repoError,
+          fileText: detail.repoFileText,
+          fileName: detail.repoFileName,
+          onNavigate: (path) {
+            final cmd = actions.navigateRepo(path);
+            onDialogsChanged();
+            return cmd;
+          },
+          onOpenFile: (entry) {
+            final cmd = actions.openRepoFile(entry.path, entry.name);
+            onDialogsChanged();
+            return cmd;
+          },
+          onBackToListing: wrapClose(actions.backFromRepoFile),
+          onClose: wrapClose(actions.closeRepoBrowser),
+        );
+      }),
+      onRouteClosed: () => actions.closeRepoBrowser(),
+    ));
+  }
+  if (detail.codeSearchOpen) {
+    routes.add((
+      id: 'code-search',
+      builder: (context) => listen((context) {
+        return GithubCodeSearchDialog(
+          results: detail.codeSearchResults,
+          loading: detail.codeSearchLoading,
+          error: detail.codeSearchError,
+          onSearch: (query) {
+            final cmd = actions.submitCodeSearch(query);
+            onDialogsChanged();
+            return cmd;
+          },
+          onOpenResult: (item) {
+            final cmd = actions.openCodeSearchResult(item);
+            onDialogsChanged();
+            return cmd;
+          },
+          onClose: wrapClose(actions.closeCodeSearch),
+        );
+      }),
+      onRouteClosed: () => actions.closeCodeSearch(),
     ));
   }
   if (detail.runLogsOpen) {

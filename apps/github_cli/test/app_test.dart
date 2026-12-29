@@ -695,6 +695,43 @@ void main() {
     );
   });
 
+  test('B browses repository files and opens README', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('B');
+    await _pumpUntil(tester, () => tester.view.contains('README.md'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('file body text'));
+  });
+
+  test('S searches code and opens the result file', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('S');
+    await _pumpUntil(tester, () => tester.view.contains('Search code'));
+    tester.typeText('ellipsize');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('lib/main.dart'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('file body text'));
+  });
+
   test('C creates an issue through the wizard dialog', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -3103,6 +3140,32 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
+  }
+
+  @override
   Future<List<String>> loadAssignableUsers({required String repository}) async {
     return const <String>[];
   }
@@ -3469,6 +3532,46 @@ final class _FakeGithubClient
     required int jobDatabaseId,
   }) async {
     return 'job $jobDatabaseId log line\nsecond line';
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    if (path.isNotEmpty) {
+      return const [
+        GithubRepoEntry(name: 'main.dart', path: 'lib/main.dart', type: 'file'),
+      ];
+    }
+    return const [
+      GithubRepoEntry(name: 'README.md', path: 'README.md', type: 'file'),
+      GithubRepoEntry(name: 'lib', path: 'lib', type: 'dir'),
+    ];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return 'file body text\nsecond line';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const [
+      GithubCodeSearchItem(
+        repository: 'kingwill101/artisanal',
+        path: 'lib/main.dart',
+        snippet: 'ellipsize fn',
+      ),
+    ];
   }
 
   final createdIssues = <GithubIssueItem>[];
@@ -3878,6 +3981,32 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
+  }
+
+  @override
   Future<List<String>> loadAssignableUsers({required String repository}) async {
     return const <String>[];
   }
@@ -4180,6 +4309,32 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     required int jobDatabaseId,
   }) async {
     return '';
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
   }
 
   @override
