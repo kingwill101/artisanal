@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - `Program` now watches SIGTERM (where supported) and routes it
   through the graceful quit path, so teardown disables mouse
@@ -8,8 +8,6 @@
   sequences instead of leaking terminal modes into the shell when a
   TUI is killed (`kill`, IDE stop, terminal close). Disable with
   `ProgramOptions.withoutSignalHandlers()` as before.
-
-## 0.7.0
 
 - `FilePickerModel.setWidth` now actually truncates rows
   (previously a no-op); `WindowSizeMsg` also carries the width,

@@ -18,17 +18,30 @@ void main() {
     'SIGTERM disables mouse reporting during teardown',
     () async {
       // Platform.script points into the test runner's temp kernel dir,
-      // so resolve the fixture relative to the package root (the test
-      // runner's working directory).
-      final script = io.File(
-        '${io.Directory.current.path}/test/tui/fixtures/sigterm_app.dart',
-      );
-      expect(await script.exists(), isTrue, reason: script.path);
+      // so resolve the fixture from the working directory instead:
+      // package root when run inside pkgs/artisanal, repo root when
+      // run via `dart test pkgs/artisanal` from the workspace root.
+      io.File? script;
+      var dir = io.Directory.current;
+      for (var depth = 0; depth < 4 && script == null; depth++) {
+        for (final rel in [
+          'test/tui/fixtures/sigterm_app.dart',
+          'pkgs/artisanal/test/tui/fixtures/sigterm_app.dart',
+        ]) {
+          final candidate = io.File('${dir.path}/$rel');
+          if (await candidate.exists()) {
+            script = candidate;
+            break;
+          }
+        }
+        dir = dir.parent;
+      }
+      expect(script, isNotNull, reason: 'sigterm fixture not found');
+      final scriptFile = script!;
 
-      final process = await io.Process.start(
-        io.Platform.resolvedExecutable,
-        [script.path],
-      );
+      final process = await io.Process.start(io.Platform.resolvedExecutable, [
+        scriptFile.path,
+      ]);
       final output = StringBuffer();
       final stdoutDone = process.stdout
           .transform(utf8.decoder)

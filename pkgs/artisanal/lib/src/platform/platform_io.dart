@@ -16,8 +16,15 @@ int get processId => io.pid;
 
 typedef ProcessSignalWatcher = StreamSubscription<io.ProcessSignal>?;
 ProcessSignalWatcher watchSigwinch(void Function() handler) {
+  // SIGWINCH is unsupported on Windows; watch() errors there are
+  // delivered asynchronously, so guard by platform instead of
+  // relying on try/catch.
+  if (io.Platform.isWindows) return null;
   try {
-    return io.ProcessSignal.sigwinch.watch().listen((_) => handler());
+    return io.ProcessSignal.sigwinch.watch().listen(
+      (_) => handler(),
+      onError: (_) {},
+    );
   } catch (_) {
     return null;
   }
@@ -36,8 +43,16 @@ ProcessSignalWatcher watchSigint(void Function() handler) {
 /// dying instantly and leaking terminal modes into the shell. Returns
 /// null where SIGTERM watching is unsupported (e.g. Windows).
 ProcessSignalWatcher watchSigterm(void Function() handler) {
+  // SIGTERM is unsupported on Windows: watch() fails there with an
+  // asynchronous SignalException (errno 50) that try/catch cannot
+  // intercept, surfacing as an uncaught async error. Guard by
+  // platform and swallow stream errors elsewhere.
+  if (io.Platform.isWindows) return null;
   try {
-    return io.ProcessSignal.sigterm.watch().listen((_) => handler());
+    return io.ProcessSignal.sigterm.watch().listen(
+      (_) => handler(),
+      onError: (_) {},
+    );
   } catch (_) {
     return null;
   }
