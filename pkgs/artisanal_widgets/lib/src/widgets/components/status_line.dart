@@ -229,11 +229,13 @@ class StatusLine extends StatelessWidget {
       final leftNatural = _regionNaturalWidth(left);
       final rightNatural = _regionNaturalWidth(right);
       final centerNatural = _regionNaturalWidth(center);
-      // Spacer() cells (one per gap between regions) come out of
-      // the same budget before text allocations.
-      final spacerCells =
-          (left.isNotEmpty || center.isNotEmpty ? 1 : 0) +
-          (center.isNotEmpty || right.isNotEmpty ? 1 : 0);
+      // Spacer() cells (one per gap between present regions) come
+      // out of the same budget before text allocations.
+      final presentRegions =
+          (left.isNotEmpty ? 1 : 0) +
+          (center.isNotEmpty ? 1 : 0) +
+          (right.isNotEmpty ? 1 : 0);
+      final spacerCells = presentRegions > 0 ? presentRegions - 1 : 0;
       final textAvail = availWidth - spacerCells > 0
           ? availWidth - spacerCells
           : 0;
@@ -252,13 +254,14 @@ class StatusLine extends StatelessWidget {
                 width: leftAlloc.toDouble(),
                 child: _regionText(left, fgStyle, leftAlloc),
               ),
-            Spacer(),
+            if (left.isNotEmpty && (center.isNotEmpty || right.isNotEmpty))
+              Spacer(),
             if (center.isNotEmpty)
               SizedBox(
                 width: centerAlloc.toDouble(),
                 child: _regionText(center, fgStyle, centerAlloc),
               ),
-            Spacer(),
+            if (center.isNotEmpty && right.isNotEmpty) Spacer(),
             if (right.isNotEmpty)
               SizedBox(
                 width: rightAlloc.toDouble(),
