@@ -951,6 +951,40 @@ class WidgetTester {
     _syncView(trigger: 'mouseMove($x,$y)');
   }
 
+  /// Sends mouse wheel pulses at (x, y).
+  ///
+  /// [delta] is signed like a scrollbar: positive values emit wheel-down
+  /// pulses, negative values emit wheel-up pulses, one pulse per unit —
+  /// matching how terminals report wheel events (direction lives in the
+  /// button, amount in the pulse count). Modifiers pass through for
+  /// modified-wheel behaviors.
+  void mouseWheel(
+    int x,
+    int y,
+    int delta, {
+    bool shift = false,
+    bool ctrl = false,
+    bool alt = false,
+  }) {
+    _ensureRunning();
+    if (delta == 0) return;
+    final button = delta > 0 ? MouseButton.wheelDown : MouseButton.wheelUp;
+    for (var i = 0; i < delta.abs(); i++) {
+      _program!.send(
+        MouseMsg(
+          action: MouseAction.wheel,
+          button: button,
+          x: x,
+          y: y,
+          shift: shift,
+          ctrl: ctrl,
+          alt: alt,
+        ),
+      );
+      _syncView(trigger: 'mouseWheel(${button.name}@$x,$y)');
+    }
+  }
+
   /// Sends a drag gesture from the start coordinates to the end coordinates.
   ///
   /// [steps] controls how many intermediate motion events are emitted between

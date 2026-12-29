@@ -386,6 +386,30 @@ void main() {
       expect(selected, 'v14');
     });
 
+    test('wheel scrolls the open menu', () async {
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 12,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        PopupMenuButton<String>(items: items(15), onSelected: (_) => null),
+      );
+      String frame() => tester.latestNativeFrame!.plainText;
+
+      tester.tap(tester.find.textLocation('Menu'));
+      expect(frame(), contains('Item 0'));
+
+      tester.mouseWheel(3, 3, 4);
+      expect(frame(), isNot(contains('Item 0')));
+
+      tester.mouseWheel(3, 3, -10);
+      expect(frame(), contains('Item 0'));
+    });
+
     test('menuMaxHeight caps the visible menu', () async {
       final tester = WidgetTester(
         screenWidth: 40,

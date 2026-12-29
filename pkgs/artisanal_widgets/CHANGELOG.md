@@ -61,6 +61,9 @@
   `TreeView` compatibility conversion with an actionable message when a
   node value is required but missing, and add a `TreeView` demo to the
   widget gallery.
+- Add `WidgetTester.mouseWheel(x, y, delta)` for scripted wheel pulses
+  (signed like scrollbars, with shift/ctrl/alt modifiers), so wheel
+  scrolling — including over popup menus — is directly testable.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
