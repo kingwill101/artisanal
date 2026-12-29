@@ -855,6 +855,33 @@ void main() {
       expect(plainText, contains('…'));
     });
 
+    test('GitDiffViewer jumps to top and bottom with Home/End', () async {
+      final tester = WidgetTester(
+        screenWidth: 60,
+        screenHeight: 12,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      final diff = [
+        'diff --git a/lib/main.dart b/lib/main.dart',
+        '--- a/lib/main.dart',
+        '+++ b/lib/main.dart',
+        '@@ -1,30 +1,30 @@',
+        for (var i = 0; i < 30; i++) '+added line $i',
+      ].join('\n');
+      await tester.pumpWidget(GitDiffViewer(diff: diff, height: 8));
+      String frame() => tester.latestNativeFrame!.plainText;
+      expect(frame(), contains('added line 0'));
+
+      tester.sendSpecialKey(KeyType.end);
+      expect(frame(), contains('added line 29'));
+
+      tester.sendSpecialKey(KeyType.home);
+      expect(frame(), contains('added line 0'));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

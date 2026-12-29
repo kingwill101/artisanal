@@ -2,6 +2,12 @@
 
 ## 0.6.3
 
+- Added `gotoTop`/`gotoBottom` bindings (`g`/Home, `G`/End) to the
+  viewport keymap and wired them in `ViewportModel.update` (the
+  `gotoTop()`/`gotoBottom()` methods existed but were unreachable from
+  the keyboard). Suggestion navigation in `TextInputModel` no-ops on
+  empty matches instead of wrapping the index to -1.
+
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,
   which left labels unclickable in some terminals. Hyperlinks now emit one

@@ -84,6 +84,8 @@
 - Make `SubagentRow` keyboard-openable: the row is now focusable
   (Enter/Space opens it, title underlines on focus) with additive
   `autofocus`/`focusId`/`focusController`.
+- `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
+  viewport goto bindings in core).
 - Show `TextField` suggestions when only `suggestions` is passed
   (previously they stayed hidden unless `showSuggestions: true` was
   also set, because the core model defaults to hidden).

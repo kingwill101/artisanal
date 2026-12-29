@@ -31,6 +31,8 @@ class ViewportKeyMap extends KeyMap {
     KeyBinding? up,
     KeyBinding? left,
     KeyBinding? right,
+    KeyBinding? gotoTop,
+    KeyBinding? gotoBottom,
     KeyBinding? copy,
   }) : pageDown =
            pageDown ??
@@ -52,6 +54,11 @@ class ViewportKeyMap extends KeyMap {
        right =
            right ??
            KeyBinding.withHelp(['right', 'l'], '${Arrows.right}/l', 'right'),
+       gotoTop =
+           gotoTop ?? KeyBinding.withHelp(['home', 'g'], 'g/home', 'go to top'),
+       gotoBottom =
+           gotoBottom ??
+           KeyBinding.withHelp(['end', 'G'], 'G/end', 'go to bottom'),
        copy = copy ?? KeyBinding.withHelp(['ctrl+c', 'y'], 'y', 'copy') {
     shortHelp = [this.up, this.down, this.pageUp, this.pageDown, this.copy];
     fullHelp = [
@@ -83,6 +90,12 @@ class ViewportKeyMap extends KeyMap {
 
   /// Key binding for scrolling right.
   final KeyBinding right;
+
+  /// Key binding for jumping to the top.
+  final KeyBinding gotoTop;
+
+  /// Key binding for jumping to the bottom.
+  final KeyBinding gotoBottom;
 
   /// Key binding for copying selected text.
   final KeyBinding copy;
@@ -1014,6 +1027,16 @@ class ViewportModel extends ViewComponent {
         if (key.matchesSingle(keyMap.up)) {
           final next = scrollUp(1);
           _traceUpdate('up', next, sw);
+          return (next, null);
+        }
+        if (key.matchesSingle(keyMap.gotoTop)) {
+          final next = gotoTop();
+          _traceUpdate('gotoTop', next, sw);
+          return (next, null);
+        }
+        if (key.matchesSingle(keyMap.gotoBottom)) {
+          final next = gotoBottom();
+          _traceUpdate('gotoBottom', next, sw);
           return (next, null);
         }
         if (horizontalStep > 0) {
