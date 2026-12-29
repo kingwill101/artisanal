@@ -309,6 +309,9 @@ class _InputChipState extends State<InputChip> {
     if (_hovered || _focused) {
       labelStyle.bold();
     }
+    if (_focused) {
+      labelStyle.underline();
+    }
     if (!widget.enabled) {
       labelStyle.dim();
     }

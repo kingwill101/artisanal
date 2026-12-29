@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '_component_foundation.dart';
+import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -130,7 +131,7 @@ class CommandPalette extends StatefulWidget {
 
 class _CommandPaletteState extends State<CommandPalette> {
   late final core.CommandPaletteController _paletteController;
-  final _listController = WidgetScrollController();
+  final _listController = PickerScrollController();
 
   int get _selectedIndex => _paletteController.selectedIndex;
   set _selectedIndex(int value) => _paletteController.selectedIndex = value;
@@ -160,53 +161,16 @@ class _CommandPaletteState extends State<CommandPalette> {
     });
   }
 
-  void _setSelectedIndex(
-    int nextIndex, {
-    required List<CommandPaletteItem> items,
-  }) {
-    if (items.isEmpty) {
+  void _setSelectedIndex(int nextIndex) {
+    if (_filteredItems.isEmpty) {
       _selectedIndex = 0;
       return;
     }
 
     _paletteController.selectIndex(nextIndex);
-    _scrollSelectedItemIntoView(items);
-  }
-
-  void _scrollSelectedItemIntoView(List<CommandPaletteItem> items) {
-    if (items.isEmpty) return;
-    if (_selectedIndex < 0 || _selectedIndex >= items.length) return;
-
-    final viewportExtent = _listController.viewportExtent;
-    if (viewportExtent <= 0) return;
-
-    // Widget scrolling is measured in rendered rows, including group headers.
-    // Keep the selected row visible directly instead of applying the shared
-    // controller's item-only viewport window to different row geometry.
-    final selectedRow = _itemRowOffset(items, _selectedIndex);
-    final offset = _listController.offset;
-    final viewportEnd = offset + viewportExtent;
-    if (selectedRow < offset) {
-      _listController.jumpTo(selectedRow);
-    } else if (selectedRow >= viewportEnd) {
-      _listController.jumpTo(selectedRow - viewportExtent + 1);
-    }
-  }
-
-  int _itemRowOffset(List<CommandPaletteItem> items, int itemIndex) {
-    var row = 0;
-    String? lastGroup;
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      if (item.group != null && item.group != lastGroup) {
-        lastGroup = item.group;
-        if (row > 0) row += 1;
-        row += 1;
-      }
-      if (i == itemIndex) return row;
-      row += 1;
-    }
-    return row;
+    // The measured selected row (assigned in build) drives the reveal on
+    // the next layout, including any group headers above it.
+    _listController.revealSelection();
   }
 
   Cmd? _highlightHoveredIndex(int index) {
@@ -215,7 +179,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     if (_selectedIndex == index) return null;
     setState(() {
       _selectedIndex = index;
-      _scrollSelectedItemIntoView(items);
+      _listController.revealSelection();
     });
     return Cmd.none();
   }
@@ -247,18 +211,16 @@ class _CommandPaletteState extends State<CommandPalette> {
     // Arrow navigation
     if (key.type == terminal_keys.KeyType.up) {
       setState(() {
-        final items = _filteredItems;
-        if (items.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex - 1, items: items);
+        if (_filteredItems.isNotEmpty) {
+          _setSelectedIndex(_selectedIndex - 1);
         }
       });
       return Cmd.none();
     }
     if (key.type == terminal_keys.KeyType.down) {
       setState(() {
-        final items = _filteredItems;
-        if (items.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex + 1, items: items);
+        if (_filteredItems.isNotEmpty) {
+          _setSelectedIndex(_selectedIndex + 1);
         }
       });
       return Cmd.none();
@@ -330,6 +292,7 @@ class _CommandPaletteState extends State<CommandPalette> {
 
     // Build grouped item list
     final rows = <Widget>[];
+    _listController.selectedRow = null;
     String? lastGroup;
 
     for (var i = 0; i < items.length; i++) {
@@ -383,10 +346,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       row = GestureDetector(
         onEnter: (_) => _highlightHoveredIndex(i),
         onTap: () {
-          setState(() {
-            _selectedIndex = i;
-            _scrollSelectedItemIntoView(items);
-          });
+          setState(() => _selectedIndex = i);
           return _selectCurrent();
         },
         child: Container(
@@ -396,6 +356,7 @@ class _CommandPaletteState extends State<CommandPalette> {
         ),
       );
 
+      if (isSelected) _listController.selectedRow = row;
       rows.add(row);
     }
 

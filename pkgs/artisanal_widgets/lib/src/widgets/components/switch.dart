@@ -72,6 +72,7 @@ class _SwitchState extends State<Switch> {
     final toggleStyle = copyStyle(theme.labelMedium)
       ..foreground(widget.value ? theme.success : theme.muted);
     if (_hovered || _focused) toggleStyle.bold();
+    if (_focused) toggleStyle.underline();
     if (!_enabled) toggleStyle.dim();
 
     final row = Row(

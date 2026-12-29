@@ -12,6 +12,20 @@
 - Show focus on the button frame even for custom children, without shifting
   nearby controls. Keep the widget gallery's controls visible while scrolling.
 
+- Distinguish keyboard focus from mouse hover on `Checkbox`, `Radio`,
+  `Switch`, `InputChip`, `Slider`, and `RangeSlider` by underlining the
+  indicator/thumb on focus (hover stays bold). `ListTile` and the
+  `Accordion` header now activate with Enter/Space when focused, with a
+  matching focus underline and optional `autofocus`/`focusId`/
+  `focusController` parameters.
+- Ellipsize `Tabs` labels, collapse `Breadcrumbs` middles, and ellipsize
+  `StatusBar` text items when they exceed the available width, instead of
+  clipping tabs/items off the edge. `CommandPalette` now reveals its
+  selection through the shared measured-bounds picker scrolling used by
+  `DialogSelect` and `SettingsList`; the gallery demo gains a working
+  Ctrl+P command palette and the standalone palette demo now wraps its
+  scroller so palette keys are not shadowed.
+
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
 

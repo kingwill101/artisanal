@@ -73,6 +73,9 @@ class _CheckboxState extends State<Checkbox> {
     final boxStyle = copyStyle(theme.labelMedium)
       ..foreground(widget.value ? theme.primary : theme.muted);
     if (_hovered || _focused) boxStyle.bold();
+    // Keyboard focus must read differently from mouse hover without
+    // moving the label: underline the indicator only.
+    if (_focused) boxStyle.underline();
     if (!_enabled) boxStyle.dim();
 
     final labelStyle = copyStyle(theme.bodyMedium)..foreground(theme.onSurface);

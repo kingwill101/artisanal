@@ -2330,6 +2330,11 @@ Tabs(
 )
 ```
 
+When the tab bar is wider than the terminal, labels are ellipsized to a
+fair share of the available width rather than clipping whole tabs off the
+edge. The same applies to `Breadcrumbs` (middle items collapse behind an
+ellipsis first) and to plain-text `StatusBar` items.
+
 ### Tooltip
 
 ```dart
@@ -2388,6 +2393,11 @@ Breadcrumbs(items: [BreadcrumbItem('Home'), BreadcrumbItem('Docs')])
 Pagination(page: 1, pageCount: 10, onChanged: (p) => Cmd.message(PageMsg(p)))
 Accordion(title: 'Details', expanded: true, child: Text('More info'))
 ```
+
+An interactive `ListTile` (`onTap` set) and an enabled `Accordion` header
+are keyboard-focusable: focus shows as an underlined title, and Enter or
+Space activates the tile / toggles the section. Both accept the usual
+`autofocus`, `focusId`, and `focusController` parameters.
 
 ### SplitView, Sidebar, ScrollArea
 

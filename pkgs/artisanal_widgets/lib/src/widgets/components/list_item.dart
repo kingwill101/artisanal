@@ -1,5 +1,3 @@
-import 'package:artisanal/runtime.dart' show Cmd;
-
 import '_component_foundation.dart';
 import 'checkbox.dart';
 import 'radio.dart';
@@ -24,7 +22,7 @@ import 'package:artisanal/style.dart' show Color, Style;
 /// )
 
 /// ```
-class ListTile extends StatelessWidget {
+class ListTile extends StatefulWidget {
   /// Creates a Material-style list tile.
   ///
   /// [title] and [subtitle] accept either a [Widget] or plain text (`String`).
@@ -47,6 +45,9 @@ class ListTile extends StatelessWidget {
     this.subtitleStyle,
     this.gap = 1,
     this.minLeadingWidth = 0,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -95,33 +96,65 @@ class ListTile extends StatelessWidget {
   /// Reserved width for the leading slot.
   final int minLeadingWidth;
 
+  /// Whether to request keyboard focus on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across tiles.
+  final FocusController? focusController;
+
+  @override
+  State createState() => _ListTileState();
+}
+
+class _ListTileState extends State<ListTile> {
+  bool _focused = false;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isActivate =
+        key.type == .enter || key.type == .space || key.char == ' ';
+    if (!isActivate) return null;
+    return widget.onTap?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final active = enabled && onTap != null;
-    final fg = selected
-        ? (selectedForeground ?? theme.listRowSelectedForeground)
-        : (foreground ?? (enabled ? theme.listRowForeground : theme.muted));
-    final secondaryFg = selected
-        ? (selectedForeground ?? theme.listRowSelectedMutedForeground)
+    final active = widget.enabled && widget.onTap != null;
+    final fg = widget.selected
+        ? (widget.selectedForeground ?? theme.listRowSelectedForeground)
+        : (widget.foreground ??
+              (widget.enabled ? theme.listRowForeground : theme.muted));
+    final secondaryFg = widget.selected
+        ? (widget.selectedForeground ?? theme.listRowSelectedMutedForeground)
         : theme.listRowMutedForeground;
-    final bg = selected
-        ? (selectedBackground ?? theme.listRowSelectedBackground)
-        : (background ?? theme.listRowBackground);
+    final bg = widget.selected
+        ? (widget.selectedBackground ?? theme.listRowSelectedBackground)
+        : (widget.background ?? theme.listRowBackground);
 
-    final resolvedTitleStyle = copyStyle(titleStyle ?? theme.bodyMedium)
+    final resolvedTitleStyle = copyStyle(widget.titleStyle ?? theme.bodyMedium)
       ..foreground(fg);
-    final resolvedSubtitleStyle = copyStyle(subtitleStyle ?? theme.bodySmall)
-      ..foreground(secondaryFg);
-    if (!enabled) {
+    final resolvedSubtitleStyle = copyStyle(
+      widget.subtitleStyle ?? theme.bodySmall,
+    )..foreground(secondaryFg);
+    if (_focused) resolvedTitleStyle.underline();
+    if (!widget.enabled) {
       resolvedTitleStyle.dim();
       resolvedSubtitleStyle.dim();
     }
 
-    final titleWidget = _slotWidget(title, resolvedTitleStyle);
-    final subtitleWidget = subtitle == null
+    final titleWidget = _slotWidget(widget.title, resolvedTitleStyle);
+    final subtitleWidget = widget.subtitle == null
         ? null
-        : _slotWidget(subtitle!, resolvedSubtitleStyle);
+        : _slotWidget(widget.subtitle!, resolvedSubtitleStyle);
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,28 +164,39 @@ class ListTile extends StatelessWidget {
 
     Widget tile = Container(
       padding:
-          padding ??
-          EdgeInsets.symmetric(horizontal: 2, vertical: dense ? 0 : 1),
+          widget.padding ??
+          EdgeInsets.symmetric(horizontal: 2, vertical: widget.dense ? 0 : 1),
       color: bg,
       child: Row(
-        gap: gap,
+        gap: widget.gap,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (leading != null)
-            minLeadingWidth > 0
-                ? Container(width: minLeadingWidth, child: leading)
-                : leading!,
+          if (widget.leading != null)
+            widget.minLeadingWidth > 0
+                ? Container(
+                    width: widget.minLeadingWidth,
+                    child: widget.leading,
+                  )
+                : widget.leading!,
           Expanded(child: body),
-          ?trailing,
+          ?widget.trailing,
         ],
       ),
     );
 
     if (active) {
-      tile = GestureDetector(onTap: onTap, child: tile);
+      tile = GestureDetector(onTap: widget.onTap, child: tile);
+      tile = Focusable(
+        controller: widget.focusController ?? FocusScope.of(context),
+        focusId: widget.focusId,
+        autofocus: widget.autofocus,
+        onKey: _handleKey,
+        onFocusChange: _setFocused,
+        child: tile,
+      );
     }
 
-    if (!enabled) {
+    if (!widget.enabled) {
       tile = Opacity(opacity: 0.7, child: tile);
     }
 

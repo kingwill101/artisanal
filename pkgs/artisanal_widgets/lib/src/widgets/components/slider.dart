@@ -203,6 +203,7 @@ class _SliderState extends State<Slider> {
     if (_hovered || _focused || _dragging) {
       thumbStyle.bold();
     }
+    if (_focused) thumbStyle.underline();
     if (!_enabled) {
       activeStyle.dim();
       inactiveStyle.dim();
@@ -515,6 +516,8 @@ class _RangeSliderState extends State<RangeSlider> {
     if ((_hovered || _focused || _dragging) && !_activeStartThumb) {
       endThumbStyle.bold();
     }
+    if (_focused && _activeStartThumb) startThumbStyle.underline();
+    if (_focused && !_activeStartThumb) endThumbStyle.underline();
 
     if (!_enabled) {
       activeStyle.dim();

@@ -1,3 +1,4 @@
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Color;
 
 import '_component_foundation.dart';
@@ -55,6 +56,40 @@ class StatusBar extends StatelessWidget {
   /// Gap between items when no separator is set (default: 2).
   final int gap;
 
+  List<Widget> _ellipsizedItems(BuildContext context, String? sep) {
+    final available = MediaQuery.of(context).size.width.round();
+    if (available <= 0 || items.length < 2) return items;
+    final textItems = <int>{
+      for (var i = 0; i < items.length; i++)
+        if (items[i] is Text && (items[i] as Text).data != null) i,
+    };
+    if (textItems.isEmpty) return items;
+    final separatorWidth = sep != null
+        ? Layout.visibleLength(sep) * (items.length - 1)
+        : gap * (items.length - 1);
+    final paddingWidth = (padding?.left ?? 1) + (padding?.right ?? 1);
+    var textWidth = 0;
+    for (final i in textItems) {
+      textWidth += Layout.visibleLength((items[i] as Text).data!);
+    }
+    final budget = available - paddingWidth - separatorWidth;
+    if (textWidth <= budget) return items;
+    final cap = budget < textItems.length ? 1 : budget ~/ textItems.length;
+    return [
+      for (var i = 0; i < items.length; i++)
+        if (textItems.contains(i))
+          Text(
+            Layout.truncate((items[i] as Text).data!, cap),
+            key: items[i].key,
+            style: (items[i] as Text).style,
+            textStyle: (items[i] as Text).textStyle,
+            softWrap: false,
+          )
+        else
+          items[i],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
@@ -65,14 +100,19 @@ class StatusBar extends StatelessWidget {
     final sep = separator ?? sbTheme?.separator;
     final fgStyle = copyStyle(theme.bodySmall)..foreground(fg);
 
+    // Ellipsize plain-text items to a fair share of the width instead of
+    // clipping the last item mid-word at narrow terminal sizes. Non-text
+    // items are passed through untouched (their width is unknowable here).
+    final visibleItems = _ellipsizedItems(context, sep);
+
     final children = <Widget>[];
 
     if (leading != null) {
       children.add(leading!);
     }
 
-    for (var i = 0; i < items.length; i++) {
-      children.add(items[i]);
+    for (var i = 0; i < visibleItems.length; i++) {
+      children.add(visibleItems[i]);
       if (sep != null && i < items.length - 1) {
         children.add(Text(sep, style: fgStyle));
       }
