@@ -2,6 +2,15 @@
 
 ## 0.6.3
 
+- `FilePickerModel.setWidth` now actually truncates rows
+  (previously a no-op); `WindowSizeMsg` also carries the width,
+  and the file-size style width matches its 8-cell field so
+  sizes no longer wrap mid-row. `SelectModel`/`MultiSelectModel`
+  gained `setWidth` budgets (title, items, hint, and help
+  ellipsize to fit). Sequence-diagram fitting shrinks
+  participant and message label budgets independently, so
+  messages keep whole words in narrower budgets.
+
 - List filter highlighting no longer applies match indices to the
   generated truncation ellipsis, and heatmap x-labels are placed
   from fractional column centers so adjacent labels cannot

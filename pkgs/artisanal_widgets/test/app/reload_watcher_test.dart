@@ -28,6 +28,32 @@ void main() {
       expect(signal.mode, ReloadMode.reload);
     });
 
+    test('hidden ancestors of the root do not suppress events', () async {
+      final tempDir = await Directory.systemTemp.createTemp('reload-watch-');
+      final hiddenRoot = Directory('${tempDir.path}/.config/app')
+        ..createSync(recursive: true);
+      final controller = ReloadController();
+      final watcher = await ReloadFileWatcher.watch(
+        controller: controller,
+        roots: [hiddenRoot.path],
+        debounce: const Duration(milliseconds: 20),
+        extensions: const ['.dart'],
+      );
+
+      addTearDown(() async {
+        await watcher.dispose();
+        await controller.dispose();
+        await tempDir.delete(recursive: true);
+      });
+
+      final signalFuture = controller.stream.first;
+      await File('${hiddenRoot.path}/main.dart')
+          .writeAsString('void main() {}\n');
+
+      final signal = await signalFuture.timeout(const Duration(seconds: 5));
+      expect(signal.mode, ReloadMode.reload);
+    });
+
     test('ignores non-matching extensions', () async {
       final tempDir = await Directory.systemTemp.createTemp('reload-watch-');
       final controller = ReloadController();

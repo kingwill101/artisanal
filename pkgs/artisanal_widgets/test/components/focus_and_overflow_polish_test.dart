@@ -2019,6 +2019,22 @@ void main() {
       reason: 'covered drawer must not be dismissed first',
     );
   });
+  test('PanelBox title ellipsizes instead of clipping', () async {
+    final tester = WidgetTester(screenWidth: 18, screenHeight: 8);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      PanelBox(
+        title: 'A very long panel title here',
+        actions: [Text('[X]'), Text('[Y]')],
+        child: Text('body content here'),
+      ),
+    );
+    final view = plain(tester.view);
+    expect(view, contains('A...'));
+    expect(view, contains('[X]'));
+    expect(view, contains('[Y]'));
+    expect(view, isNot(contains('A very long pan')));
+  });
 }
 
 class _SelectHost extends StatefulWidget {

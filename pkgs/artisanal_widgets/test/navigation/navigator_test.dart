@@ -617,8 +617,12 @@ void main() {
       expect(tester.find.text('Replaced'), isTrue);
       expect(tester.find.text('Original'), isFalse);
 
-      // Should have a remove event (for the replaced route).
-      expect(observer.events.any((e) => e.startsWith('remove:')), isTrue);
+      // Observers get a single didReplace for the pair — no
+      // didRemove for the replaced route and no didPush for the
+      // replacement route.
+      expect(observer.events, contains('replace:/->/replaced'));
+      expect(observer.events.any((e) => e.startsWith('remove:')), isFalse);
+      expect(observer.events.any((e) => e == 'push:/replaced'), isFalse);
     });
 
     test('popUntil pops to matching route', () async {

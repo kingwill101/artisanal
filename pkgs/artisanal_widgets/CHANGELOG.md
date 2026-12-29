@@ -2,6 +2,15 @@
 
 ## 0.4.3
 
+- `NavigatorObserver.didReplace` now fires on `pushReplacement`
+  (a single replace event instead of remove + push). `PanelBox`
+  titles ellipsize within the header instead of clipping
+  mid-word, and `Text` with ellipsis overflow but no `maxWidth`
+  now ellipsizes to its allocated constraint at paint time.
+  `ReloadFileWatcher`'s hidden-file filtering only applies to
+  segments below the watched root, so roots inside hidden
+  directories (e.g. `~/.config/app`) receive events again.
+
 - Escape dispatch hardening: `DialogStack` pops via a guard around
   the dialog subtree (a dialog callback that already popped the
   stack is not popped twice, and Escape no longer falls through

@@ -58,7 +58,15 @@ class PanelBox extends StatelessWidget {
             gap: 1,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              if (title != null) Text(title!, style: headerStyle),
+              if (title != null)
+                Flexible(
+                  child: Text(
+                    title!,
+                    style: headerStyle,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               if (actions.isNotEmpty) Spacer(),
               if (actions.isNotEmpty) Row(gap: 1, children: actions),
             ],

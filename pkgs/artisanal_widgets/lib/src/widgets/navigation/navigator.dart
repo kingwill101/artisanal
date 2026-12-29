@@ -258,7 +258,9 @@ class NavigatorState extends State<Navigator> {
   ///
   /// Returns a [Future] that completes with the result value when the
   /// route is popped.
-  Future<T?> push<T>(Route<T> route) {
+  Future<T?> push<T>(Route<T> route) => _push<T>(route);
+
+  Future<T?> _push<T>(Route<T> route, {bool notifyDidPush = true}) {
     final completer = Completer<T?>();
     route.completer = completer;
     _routeCompleters[route] = completer;
@@ -268,8 +270,10 @@ class NavigatorState extends State<Navigator> {
 
     setState(() {});
 
-    for (final observer in widget.observers) {
-      observer.didPush(route, previousRoute);
+    if (notifyDidPush) {
+      for (final observer in widget.observers) {
+        observer.didPush(route, previousRoute);
+      }
     }
 
     return completer.future;
@@ -310,11 +314,20 @@ class NavigatorState extends State<Navigator> {
   ///
   /// The [result] is used to complete the previous route's future.
   Future<T?> pushReplacement<T, TO>(Route<T> route, {TO? result}) {
-    // Pop the current route first (without triggering rebuild yet).
+    // Remove the current route first (without triggering rebuild
+    // yet), then install the replacement. Observers receive a
+    // single didReplace for the pair — not didRemove + didPush —
+    // matching the NavigatorObserver contract.
+    Route<dynamic>? replaced;
     if (_routes.isNotEmpty) {
-      _removeTopRoute(result: result);
+      replaced = _removeTopRoute(result: result, notify: false);
     }
-    return push<T>(route);
+    if (replaced == null) return push<T>(route);
+    final future = _push<T>(route, notifyDidPush: false);
+    for (final observer in widget.observers) {
+      observer.didReplace(newRoute: route, oldRoute: replaced);
+    }
+    return future;
   }
 
   /// Pushes a named route and removes the current top route.
@@ -437,8 +450,8 @@ class NavigatorState extends State<Navigator> {
   // Internal
   // ---------------------------------------------------------------------------
 
-  void _removeTopRoute<TO>({TO? result}) {
-    if (_routes.isEmpty) return;
+  Route<dynamic>? _removeTopRoute<TO>({TO? result, bool notify = true}) {
+    if (_routes.isEmpty) return null;
 
     final route = _routes.removeLast();
     final previousRoute = _routes.isNotEmpty ? _routes.last : null;
@@ -456,9 +469,12 @@ class NavigatorState extends State<Navigator> {
       completer.complete(result);
     }
 
-    for (final observer in widget.observers) {
-      observer.didRemove(route, previousRoute);
+    if (notify) {
+      for (final observer in widget.observers) {
+        observer.didRemove(route, previousRoute);
+      }
     }
+    return route;
   }
 
   Cmd? _popFor(KeyMsg msg) {

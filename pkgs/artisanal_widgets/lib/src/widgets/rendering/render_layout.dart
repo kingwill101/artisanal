@@ -48,10 +48,17 @@ class RenderText extends RenderBox {
     required this.text,
     this.softWrap = true,
     this.constrainedTextBuilder,
+    this.ellipsizeToConstraint = false,
   });
 
   String text;
   bool softWrap;
+
+  /// When true, lines wider than the allocated width are truncated
+  /// with an ellipsis at paint time instead of hard-clipped. Set
+  /// by [Text] for ellipsis overflow without an explicit maxWidth,
+  /// so flex-allocated widths ellipsize titles/labels correctly.
+  bool ellipsizeToConstraint;
 
   /// Optional renderer for text whose structure must be rebuilt around
   /// wrapped content, such as a [Style] border or padding box.
@@ -103,12 +110,15 @@ class RenderText extends RenderBox {
     final maxW = size.width.toInt();
     final textW = Layout.getWidth(wrapped);
     if (textW <= maxW) return wrapped;
-    // Clip lines that exceed the constrained width (hard truncation, no
-    // ellipsis).  This mirrors Flutter's behaviour where paint output is
-    // clipped to the widget's reported size.
+    // Clip lines that exceed the constrained width. With
+    // ellipsizeToConstraint the clip appends an ellipsis (the
+    // widget asked for ellipsis overflow); otherwise it is a hard
+    // truncation, mirroring Flutter's behaviour where paint output
+    // is clipped to the widget's reported size.
+    final tail = ellipsizeToConstraint ? '...' : '';
     return wrapped
         .split('\n')
-        .map((l) => Layout.truncate(l, maxW, ellipsis: ''))
+        .map((l) => Layout.truncate(l, maxW, ellipsis: tail))
         .join('\n');
   }
 }
