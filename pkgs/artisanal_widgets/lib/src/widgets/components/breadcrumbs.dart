@@ -134,6 +134,8 @@ class Breadcrumbs extends StatelessWidget {
         onPressed: item.onTap,
       );
     }
-    return Text(item.label, style: isLast ? activeStyle : inactiveStyle);
+    final baseStyle = isLast ? activeStyle : inactiveStyle;
+    final style = item.enabled ? baseStyle : (copyStyle(baseStyle)..dim());
+    return Text(item.label, style: style);
   }
 }

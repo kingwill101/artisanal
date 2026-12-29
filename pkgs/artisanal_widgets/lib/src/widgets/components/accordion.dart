@@ -83,7 +83,9 @@ class _AccordionState extends State<Accordion> {
       ..foreground(theme.onSurface)
       ..bold();
     if (_focused) titleStyle.underline();
+    if (!widget.enabled) titleStyle.dim();
     final chevronStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
+    if (!widget.enabled) chevronStyle.dim();
 
     Widget header = Row(
       gap: 1,

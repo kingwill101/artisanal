@@ -1,6 +1,7 @@
 import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 import '_component_foundation.dart';
+import '_picker_scroll_controller.dart';
 import 'button.dart';
 import 'frame.dart' as widget_frame;
 
@@ -98,6 +99,7 @@ class PopupMenuButton<T> extends StatefulWidget {
     this.menuSelectedForeground,
     this.menuForeground,
     this.itemPadding,
+    this.menuMaxHeight,
     super.key,
   });
 
@@ -118,6 +120,13 @@ class PopupMenuButton<T> extends StatefulWidget {
   final Color? menuForeground;
   final EdgeInsets? itemPadding;
 
+  /// Maximum total menu height in terminal rows, including border.
+  ///
+  /// When null (the default) the menu is capped to the rows available
+  /// below the trigger so the highlighted item always stays on screen;
+  /// longer menus scroll.
+  final int? menuMaxHeight;
+
   @override
   State createState() => _PopupMenuButtonState<T>();
 }
@@ -130,6 +139,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
   int _menuLeft = 0;
   int _menuTop = 0;
   T? _currentValue;
+  final _scrollController = PickerScrollController();
   final Map<Object, String> _renderedTextLineCache = <Object, String>{};
   final Map<Object, Widget> _menuRowWidgetCache = <Object, Widget>{};
   int? _cachedMenuRowWidth;
@@ -195,7 +205,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       builder: (context) {
         final media = MediaQuery.of(context);
         final menuWidth = _menuRowWidth() + 2;
-        final menuHeight = _menuContentHeight() + 2;
+        final menuHeight = _cappedMenuHeight(
+          _availableRowsBelow(_menuTop, media.size.height.toInt()),
+        );
         final left = _menuLeft.clamp(
           0,
           math.max(0, media.size.width.toInt() - menuWidth),
@@ -227,11 +239,33 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     _floatingEntry?.markNeedsBuild();
   }
 
+  int get _borderRows => widget.menuBorder == null ? 0 : 2;
+
+  /// Rows available below [anchorTop]. Anchor geometry can degenerate
+  /// to the full-screen root (anchorTop at/past the last row); fall back
+  /// to the full screen height and let the position clamp place the menu.
+  int _availableRowsBelow(int anchorTop, int screenHeight) {
+    final available = screenHeight - anchorTop;
+    return available < 2 ? screenHeight : available;
+  }
+
+  /// Total menu height (rows incl. border) capped to the explicit
+  /// [PopupMenuButton.menuMaxHeight] and to [availableRows] rows below
+  /// the menu's anchor.
+  int _cappedMenuHeight(int availableRows) {
+    var cap = _menuContentHeight() + _borderRows;
+    final explicit = widget.menuMaxHeight;
+    if (explicit != null) cap = math.min(cap, math.max(1, explicit));
+    return math.min(cap, math.max(1, availableRows));
+  }
+
   ({int left, int top, int width, int height})? _floatingMenuRect() {
     if (!_usingFloatingOverlay) return null;
     final media = MediaQuery.of(context);
     final width = _menuRowWidth() + 2;
-    final height = _menuContentHeight() + 2;
+    final height = _cappedMenuHeight(
+      _availableRowsBelow(_menuTop, media.size.height.toInt()),
+    );
     final left = _menuLeft
         .clamp(0, math.max(0, media.size.width.toInt() - width))
         .toInt();
@@ -250,7 +284,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     if (localX < 0 || localX >= menuWidth) return null;
     if (localY < 1 || localY >= menuHeight - 1) return null;
 
-    var rowOffset = localY - 1;
+    var rowOffset = localY - 1 + _scrollController.offset;
     for (var i = 0; i < widget.items.length; i++) {
       final entry = widget.items[i];
       final height = entry is PopupMenuDivider<T> ? entry.height : 1;
@@ -264,6 +298,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
   Cmd? _setHighlightedIndex(int nextIndex) {
     if (_highlightedIndex == nextIndex) return null;
+    _scrollController.revealSelection();
     if (_usingFloatingOverlay) {
       _highlightedIndex = nextIndex;
       final menuState = _floatingMenuState;
@@ -316,6 +351,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       _open = true;
       _highlightedIndex = _defaultHighlightedIndex();
     });
+    _scrollController.revealSelection();
     if (overlayState != null) {
       _insertFloatingEntry(overlayState);
     }
@@ -448,16 +484,44 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
 
   Widget _buildMenuFrame(BuildContext context) {
     final theme = ThemeScope.of(context);
+    final rows = _buildMenuRows(theme);
+    final media = MediaQuery.of(context);
+    final screenHeight = media.size.height.round();
+    final int availableRows;
+    if (_usingFloatingOverlay) {
+      availableRows = _availableRowsBelow(_menuTop, screenHeight);
+    } else {
+      final trigger = _triggerGeometry();
+      availableRows = trigger != null
+          ? _availableRowsBelow(trigger.y + trigger.height, screenHeight)
+          : screenHeight - 1;
+    }
+    final visibleHeight = _cappedMenuHeight(availableRows) - _borderRows;
+    final contentHeight = _menuContentHeight();
+    final Widget child;
+    if (visibleHeight >= contentHeight) {
+      child = Column(gap: 0, children: rows);
+    } else {
+      child = SizedBox(
+        height: math.max(1, visibleHeight),
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          handleKeys: false,
+          child: Column(gap: 0, children: rows),
+        ),
+      );
+    }
     return widget_frame.Frame(
       border: widget.menuBorder,
       borderColor: widget.menuBorderColor ?? theme.border,
       background: widget.menuBackground ?? theme.surface,
-      child: Column(gap: 0, children: _buildMenuRows(theme)),
+      child: child,
     );
   }
 
   List<Widget> _buildMenuRows(Theme theme) {
     final rows = <Widget>[];
+    _scrollController.selectedRow = null;
     final width = _menuRowWidth();
     final itemPadding =
         widget.itemPadding ??
@@ -535,6 +599,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       );
       final cachedRow = _menuRowWidgetCache[rowKey];
       if (cachedRow != null) {
+        if (selected) _scrollController.selectedRow = cachedRow;
         rows.add(cachedRow);
         continue;
       }
@@ -583,6 +648,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
         );
       }
 
+      if (selected) _scrollController.selectedRow = tile;
       _menuRowWidgetCache[rowKey] = tile;
       rows.add(tile);
     }

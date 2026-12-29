@@ -243,6 +243,126 @@ void main() {
       }
     });
   });
+
+  group('disabled rendering', () {
+    test('disabled Accordion header dims', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Accordion(
+          title: 'Advanced',
+          enabled: false,
+          onChanged: (_) => null,
+          child: Text('x'),
+        ),
+      );
+      final disabled = tester.view;
+      await tester.pumpWidget(
+        Accordion(title: 'Advanced', onChanged: (_) => null, child: Text('x')),
+      );
+      expect(tester.view, isNot(disabled));
+    });
+
+    test('disabled breadcrumb item dims', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Breadcrumbs(
+          items: const [
+            BreadcrumbItem('home'),
+            BreadcrumbItem('secret', enabled: false),
+            BreadcrumbItem('end'),
+          ],
+        ),
+      );
+      final disabled = tester.view;
+      await tester.pumpWidget(
+        Breadcrumbs(
+          items: const [
+            BreadcrumbItem('home'),
+            BreadcrumbItem('secret'),
+            BreadcrumbItem('end'),
+          ],
+        ),
+      );
+      expect(tester.view, isNot(disabled));
+    });
+  });
+
+  group('PopupMenuButton scrolling', () {
+    List<PopupMenuItem<String>> items(int n) => [
+      for (var i = 0; i < n; i++)
+        PopupMenuItem(value: 'v$i', child: Text('Item $i')),
+    ];
+
+    test('highlighted item stays on screen in a tall menu', () async {
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 12,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      String? selected;
+      await tester.pumpWidget(
+        PopupMenuButton<String>(
+          items: items(15),
+          onSelected: (v) {
+            selected = v;
+            return null;
+          },
+        ),
+      );
+      String frame() => tester.latestNativeFrame!.plainText;
+
+      tester.tap(tester.find.textLocation('Menu'));
+      expect(frame(), contains('Item 0'));
+      expect(frame(), isNot(contains('Item 14')));
+
+      for (var i = 0; i < 14; i++) {
+        tester.sendSpecialKey(KeyType.down);
+      }
+      expect(frame(), contains('Item 14'));
+      expect(frame(), isNot(contains('Item 0')));
+
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selected, 'v14');
+    });
+
+    test('menuMaxHeight caps the visible menu', () async {
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 24,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      String? selected;
+      await tester.pumpWidget(
+        PopupMenuButton<String>(
+          items: items(15),
+          menuMaxHeight: 8,
+          onSelected: (v) {
+            selected = v;
+            return null;
+          },
+        ),
+      );
+      String frame() => tester.latestNativeFrame!.plainText;
+
+      tester.tap(tester.find.textLocation('Menu'));
+      expect(frame(), contains('Item 0'));
+      expect(frame(), isNot(contains('Item 9')));
+
+      for (var i = 0; i < 5; i++) {
+        tester.sendSpecialKey(KeyType.down);
+      }
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selected, 'v5');
+    });
+  });
 }
 
 class _AccordionHost extends StatefulWidget {

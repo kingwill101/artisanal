@@ -2182,6 +2182,11 @@ collisions with bubbles components that expose `Alert`, `Panel`, and `ListItem`.
 Each port has a focused example under `pkgs/artisanal_widgets/example/` and a
 dedicated component test file under `pkgs/artisanal_widgets/test/components/`.
 
+`PopupMenuButton` caps its menu to the rows available below the trigger
+(override with `menuMaxHeight`, in rows including border) and scrolls the
+highlighted item into view, so long menus stay keyboard-navigable on short
+terminals.
+
 ### Component catalog
 
 Implemented component widgets and companion types include:

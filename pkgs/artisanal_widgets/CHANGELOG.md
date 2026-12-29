@@ -26,6 +26,13 @@
   Ctrl+P command palette and the standalone palette demo now wraps its
   scroller so palette keys are not shadowed.
 
+- Keep `PopupMenuButton` menus on screen: cap the menu to the rows
+  available below the trigger (or the new `menuMaxHeight`) and scroll the
+  highlighted item into view with measured picker scrolling, including
+  scroll-aware hit testing in floating overlay mode. Dim disabled
+  `Accordion` headers and disabled breadcrumb items so they no longer
+  render identically to enabled ones.
+
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
 
