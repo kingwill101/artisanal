@@ -610,6 +610,75 @@ void main() {
       expect(tester.view, isNot(idle));
     });
 
+    test('AccentPanel header toggles with Enter when focused', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      bool? toggledTo;
+      await tester.pumpWidget(
+        AccentPanel(
+          title: 'Details',
+          expanded: false,
+          autofocus: true,
+          onExpandChanged: (value) {
+            toggledTo = value;
+            return null;
+          },
+          child: Text('Body'),
+        ),
+      );
+      tester.sendSpecialKey(KeyType.enter);
+      expect(toggledTo, isTrue);
+    });
+
+    test('ActionButton activates from the keyboard when focused', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        ActionButton(
+          label: 'Allow once',
+          onTap: () {
+            taps++;
+            return null;
+          },
+        ),
+      );
+      final idle = tester.view;
+      await tester.pumpWidget(
+        ActionButton(
+          label: 'Allow once',
+          autofocus: true,
+          onTap: () {
+            taps++;
+            return null;
+          },
+        ),
+      );
+      expect(tester.view, isNot(idle), reason: 'focus should be visible');
+      tester.sendSpecialKey(KeyType.enter);
+      expect(taps, 1);
+      tester.sendSpecialKey(KeyType.space);
+      expect(taps, 2);
+    });
+
+    test('MetricDisplay stacks label over value when narrow', () async {
+      final tester = WidgetTester(screenWidth: 32, screenHeight: 12);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        MetricDisplay(
+          label: 'Throughput (requests per second)',
+          value: '1,284,203',
+          unit: 'req/s',
+        ),
+      );
+      final plain = tester.view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+      expect(plain, contains('Throughput'));
+      expect(plain, contains('1,284,203'));
+      for (final line in plain.split('\n')) {
+        expect(line.length, lessThanOrEqualTo(32), reason: line);
+      }
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

@@ -136,6 +136,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
   int _componentSection = 0;
   int _page = 1;
   bool _accordionExpanded = true;
+  bool _accentExpanded = true;
   bool _paletteOpen = false;
   bool _modalOpen = false;
   bool _drawerOpen = false;
@@ -1197,6 +1198,18 @@ class _AppWidgetState extends tui.State<AppWidget> {
               return null;
             },
           ),
+          tui.AccentPanel(
+            title: 'Release notes',
+            expanded: _accentExpanded,
+            onExpandChanged: (value) {
+              setState(() => _accentExpanded = value);
+              return null;
+            },
+            child: tui.Text(
+              'AccentPanel headers toggle with Enter when focused.',
+              style: theme.bodySmall,
+            ),
+          ),
         ],
       ),
     );
@@ -1351,6 +1364,26 @@ class _AppWidgetState extends tui.State<AppWidget> {
               ),
             ],
           ),
+        ),
+        tui.Row(
+          gap: 1,
+          children: [
+            tui.ActionButton(
+              label: 'Allow once',
+              onTap: () {
+                setState(() => _lastAction = 'Allow once');
+                return null;
+              },
+            ),
+            tui.ActionButton(
+              label: 'Deny',
+              onTap: () {
+                setState(() => _lastAction = 'Deny');
+                return null;
+              },
+            ),
+            tui.Text('Last action: $_lastAction', style: theme.labelSmall),
+          ],
         ),
         tui.Container(
           color: theme.background,

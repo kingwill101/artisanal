@@ -85,6 +85,14 @@
   native-frame text goldens for focused buttons, dialogs, settings,
   popup menus, tables, palettes, tabs, and the main gallery demo at
   representative sizes. Regenerate with `UPDATE_VISUAL_GOLDENS=1`.
+- Make `AccentPanel` headers and `ActionButton` keyboard-focusable:
+  both were pointer-only (no focus registration, Enter/Space did
+  nothing). Headers toggle expansion and buttons activate from the
+  keyboard, with visible focus (title underline / background tint +
+  label underline) and additive `autofocus`/`focusId`/
+  `focusController`. Stack `MetricDisplay` label over value when the
+  row exceeds its available width. The gallery gains `AccentPanel` and
+  `ActionButton` demos.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.
