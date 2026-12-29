@@ -841,6 +841,87 @@ void main() {
     await _pumpUntil(tester, () => tester.view.contains('All comments PR #9'));
   });
 
+  test('cross-repo link jump can be undone with Escape (Back)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Please see [the PR](https://github.com/dart-lang/sdk/pull/9) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    await _pumpUntil(tester, () => client.loadDashboardRepositories.isNotEmpty);
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(
+      tester,
+      () => client.loadDashboardRepositories.any(
+        (load) => load.repository == 'dart-lang/sdk',
+      ),
+    );
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(
+      tester,
+      () =>
+          client.loadDashboardRepositories.length >= 3 &&
+          client.loadDashboardRepositories.last.repository ==
+              'kingwill101/artisanal',
+    );
+  });
+
+  test('linked PR in PR view can be undone with Escape (Back)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Follow-up in [the PR](https://github.com/dart-lang/sdk/pull/12) please.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: client,
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(tester, () => client.loadPullRequestNumbers.contains(12));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(
+      tester,
+      () =>
+          client.loadPullRequestNumbers.length >= 3 &&
+          client.loadPullRequestNumbers.last == 9,
+    );
+  });
+
   test('B browses repository files and opens README', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());
@@ -3565,6 +3646,8 @@ final class _FakeGithubClient
   final GithubWorkflowRunDetail runDetail;
   var dashboardLoads = 0;
   var pullRequestLoads = 0;
+  final loadDashboardRepositories = <({String? repository, String? owner})>[];
+  final loadPullRequestNumbers = <int>[];
   var commentLoads = 0;
   final addedComments = <_RecordedComment>[];
   final addedReviewComments = <_RecordedReviewComment>[];
@@ -3577,6 +3660,7 @@ final class _FakeGithubClient
     int limit = 20,
   }) async {
     dashboardLoads++;
+    loadDashboardRepositories.add((repository: repository, owner: owner));
     await loadGate;
     return dashboard;
   }
@@ -3623,6 +3707,7 @@ final class _FakeGithubClient
     required int number,
   }) async {
     pullRequestLoads++;
+    loadPullRequestNumbers.add(number);
     return pullRequest;
   }
 

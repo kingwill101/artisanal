@@ -42,6 +42,7 @@ final class GithubDashboardCommandItems {
     required this.openDispatchWorkflow,
     required this.openReleases,
     required this.openLatestCommit,
+    required this.goBack,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -80,6 +81,7 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openDispatchWorkflow;
   final tui.Cmd Function() openReleases;
   final tui.Cmd Function() openLatestCommit;
+  final tui.Cmd Function() goBack;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -353,6 +355,15 @@ final class GithubDashboardCommandItems {
         tags: const ['commit', 'sha', 'patch'],
         enabled: item?.target == GithubDisplayTarget.pullRequest,
         onSelect: () => paletteAction(openLatestCommit),
+      ),
+      w.CommandPaletteItem(
+        label: 'Back',
+        description: 'Return to the previous repository/target.',
+        shortcut: 'esc',
+        group: 'Navigation',
+        tags: const ['back', 'previous', 'history'],
+        enabled: uiState.navigationHistory.isNotEmpty,
+        onSelect: () => paletteAction(goBack),
       ),
       w.CommandPaletteItem(
         label: 'Add comment',

@@ -111,6 +111,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         owner:
             widget.owner ?? (widget.repository == null ? saved?.owner : null),
       );
+    _lastTarget = (repository: _data.repository, owner: _data.owner);
     // Assign after the initial setTarget so merely launching the
     // dashboard does not rewrite the saved state.
     _data.onTargetChanged = (repository, owner) {
@@ -122,6 +123,23 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           savedSearches: _uiState.savedSearches,
         ),
       );
+      final previous = _lastTarget;
+      if (!_restoringHistory &&
+          previous != null &&
+          (previous.repository != repository || previous.owner != owner)) {
+        _uiState.navigationHistory.add(
+          GithubNavigationHistoryEntry(
+            repository: previous.repository,
+            owner: previous.owner,
+            tabIndex: _queue.tabIndex,
+            number: _queue.selectedItem?.number,
+          ),
+        );
+        if (_uiState.navigationHistory.length > 25) {
+          _uiState.navigationHistory.removeAt(0);
+        }
+      }
+      _lastTarget = (repository: repository, owner: owner);
     };
     _queue = GithubQueueNotifier(tabIndex: widget.owner == null ? 2 : 0);
     _detail = GithubDetailNotifier();
@@ -198,6 +216,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openDispatchWorkflow: _actions.openDispatchWorkflow,
       openReleases: _actions.openReleases,
       openLatestCommit: _actions.openLatestCommit,
+      goBack: _goBack,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -247,15 +266,14 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
     var cmd = _handleUpdateInner(msg);
-    final pending = _pendingLink;
+    final pending = _pendingSelection;
     if (pending != null &&
-        _data.dashboard?.repository.nameWithOwner == pending.repository) {
-      _pendingLink = null;
-      final openCmd = _openLinkedItem(
-        pending.repository,
-        pending.number,
-        pending.isPullRequest,
-      );
+        ((pending.repository != null &&
+                _data.dashboard?.repository.nameWithOwner ==
+                    pending.repository) ||
+            (pending.owner != null && _data.owner == pending.owner))) {
+      _pendingSelection = null;
+      final openCmd = _applyPendingSelection(pending);
       if (openCmd != null) {
         cmd = cmd == null ? openCmd : tui.ParallelCmd([cmd, openCmd]);
       }
@@ -264,7 +282,57 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     return cmd;
   }
 
-  ({String repository, int number, bool isPullRequest})? _pendingLink;
+  ({
+    String? repository,
+    String? owner,
+    int tabIndex,
+    int? number,
+    bool openComments,
+  })?
+  _pendingSelection;
+
+  ({String? repository, String? owner})? _lastTarget;
+  bool _restoringHistory = false;
+
+  tui.Cmd? _applyPendingSelection(
+    ({
+      String? repository,
+      String? owner,
+      int tabIndex,
+      int? number,
+      bool openComments,
+    })
+    pending,
+  ) {
+    final tabCmd = _navigation.switchTab(pending.tabIndex);
+    final number = pending.number;
+    if (number != null) {
+      final index = _queue.visibleItems.indexWhere(
+        (item) => item.number == number,
+      );
+      if (index >= 0) _queue.moveToSettled(index);
+    }
+    if (!pending.openComments) return tabCmd;
+    return tui.ParallelCmd([tabCmd, _detailLoader.openSelectedComments()]);
+  }
+
+  /// Pops the last navigation history entry and restores its target,
+  /// tab, and selection (Escape / palette Back).
+  tui.Cmd _goBack() {
+    if (_uiState.navigationHistory.isEmpty) return tui.Cmd.none();
+    final entry = _uiState.navigationHistory.removeLast();
+    _restoringHistory = true;
+    _data.setTarget(repository: entry.repository, owner: entry.owner);
+    _restoringHistory = false;
+    _pendingSelection = (
+      repository: entry.repository,
+      owner: entry.owner,
+      tabIndex: entry.tabIndex,
+      number: entry.number,
+      openComments: false,
+    );
+    return _dataCoordinator.loadDashboard(clearDashboard: true);
+  }
 
   /// Contextual markdown link handling: GitHub issue/PR links open
   /// in-app, commit links open commit detail, file links open the
@@ -288,10 +356,12 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   tui.Cmd? _openLinkedItem(String repository, int number, bool isPullRequest) {
     final dashboard = _data.dashboard;
     if (dashboard == null || dashboard.repository.nameWithOwner != repository) {
-      _pendingLink = (
+      _pendingSelection = (
         repository: repository,
+        owner: null,
+        tabIndex: isPullRequest ? 2 : 1,
         number: number,
-        isPullRequest: isPullRequest,
+        openComments: true,
       );
       _data.setTarget(repository: repository, owner: null);
       return _dataCoordinator.loadDashboard(clearDashboard: true);
@@ -438,6 +508,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (_detailLoader.diffTabActive) {
       final command = _handleDiffInteractionKey(msg, shortcut);
       if (command != null) return command;
+    }
+    if (msg.key.type == tui.KeyType.escape &&
+        _uiState.navigationHistory.isNotEmpty) {
+      return _goBack();
     }
     if (_detailLoader.runTabActive) {
       if (msg.key.isChar('R')) {

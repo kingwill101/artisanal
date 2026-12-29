@@ -12,6 +12,12 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Navigation history / Back: repository switches (link jumps, repo
+  prompt, overview picks) push the previous target+tab+selection onto
+  a capped back-stack in ui state; Escape (after focused/search/diff
+  handling) or the palette "Back" item restores it, including after
+  the reload completes. The single-PR view has the same stack for
+  linked-PR jumps.
 - Contextual markdown links: clicking a GitHub issue/PR link in a
   comment or body now opens it in-app (switching repository and
   selecting the item when needed, with a pending-selection handoff

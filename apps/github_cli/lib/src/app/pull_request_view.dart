@@ -164,6 +164,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openDispatchWorkflow: _actions.openDispatchWorkflow,
       openReleases: _actions.openReleases,
       openLatestCommit: _actions.openLatestCommit,
+      goBack: _goBack,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -271,6 +272,10 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     if (_detailLoader.diffTabActive) {
       final command = _handleDiffKey(msg);
       if (command != null) return command;
+    }
+    if (msg.key.type == tui.KeyType.escape &&
+        _uiState.navigationHistory.isNotEmpty) {
+      return _goBack();
     }
     if (key.isChar('N')) return _navigatePr(1);
     if (key.isChar('B')) return _navigatePr(-1);
@@ -572,6 +577,23 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     if (_target.repository == repository && _target.number == number) {
       return tui.Cmd.none();
     }
+    _uiState.navigationHistory.add(
+      GithubNavigationHistoryEntry(
+        repository: _target.repository,
+        tabIndex: 2,
+        number: _target.number,
+      ),
+    );
+    _target = GithubPullRequestTarget(repository: repository, number: number);
+    return _reload(clearDashboard: true);
+  }
+
+  tui.Cmd _goBack() {
+    if (_uiState.navigationHistory.isEmpty) return tui.Cmd.none();
+    final entry = _uiState.navigationHistory.removeLast();
+    final repository = entry.repository;
+    final number = entry.number;
+    if (repository == null || number == null) return tui.Cmd.none();
     _target = GithubPullRequestTarget(repository: repository, number: number);
     return _reload(clearDashboard: true);
   }
