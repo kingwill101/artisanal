@@ -2,6 +2,13 @@
 
 ## 0.5.0
 
+- `KeyHint` gained an optional `onTap` callback: when set, the
+  whole hint (badge + description) is clickable and runs the
+  callback — the same handler the keyboard shortcut triggers —
+  without taking keyboard focus. This matches OpenCode/OpenTUI
+  footer hints and Textual's clickable `FooterKey`, and applies
+  to `StatusBar` items built from `KeyHint`s.
+
 - `PromptFooterBar` hints now allocate greedily: early hints
   render whole at natural width, the first overflowing hint
   ellipsizes, and later hints drop — instead of proportional

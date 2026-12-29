@@ -22,6 +22,7 @@ class KeyHint extends StatelessWidget {
     this.keyStyle,
     this.descriptionStyle,
     this.gap = 1,
+    this.onTap,
     super.key,
   });
 
@@ -52,6 +53,12 @@ class KeyHint extends StatelessWidget {
   /// Gap between the key badge and description (default: 1).
   final int gap;
 
+  /// Optional mouse activation. When non-null the hint is clickable
+  /// (whole badge + description) and runs this callback — the same
+  /// handler the keyboard shortcut would trigger — without taking
+  /// keyboard focus. Null (default) renders a passive label.
+  final CmdCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
@@ -67,7 +74,7 @@ class KeyHint extends StatelessWidget {
       descriptionStyle ?? sbTheme?.labelStyle ?? theme.bodySmall,
     )..foreground(dFg);
 
-    return LayoutBuilder(
+    final content = LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth.toInt()
@@ -95,5 +102,7 @@ class KeyHint extends StatelessWidget {
         );
       },
     );
+    if (onTap == null) return content;
+    return GestureDetector(onTap: onTap, child: content);
   }
 }

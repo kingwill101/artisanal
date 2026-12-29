@@ -18,6 +18,31 @@ void main() {
       expect(tester.find.text('quit'), isTrue);
     });
 
+    test('onTap fires when the hint is clicked', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+      addTearDown(() => tester.dispose());
+      var taps = 0;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: KeyHint(
+            keyLabel: 'esc',
+            description: 'quit',
+            onTap: () {
+              taps++;
+              return null;
+            },
+          ),
+        ),
+      );
+      final at = tester.locateText('quit');
+      expect(at, isNotNull);
+      tester.mouseDown(at!.x, at.y);
+      tester.mouseUp(at.x, at.y);
+      expect(taps, 1);
+    });
+
     test('renders multi-key labels', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
