@@ -456,6 +456,27 @@ final class GhCliClient
   }
 
   @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {
+    final titleArgs = title == null ? const <String>[] : ['--title', title];
+    final bodyArgs = body == null ? const <String>[] : ['--body', body];
+    await _runVoid([
+      kind.ghCommand,
+      'edit',
+      '$number',
+      '--repo',
+      repository,
+      ...titleArgs,
+      ...bodyArgs,
+    ]);
+  }
+
+  @override
   Future<List<GithubRepoEntry>> loadRepoContents({
     required String repository,
     String path = '',

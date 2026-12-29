@@ -30,6 +30,7 @@ final class GithubCliDashboard extends w.StatefulWidget {
     this.repository,
     this.owner,
     this.limit = 20,
+    this.onQuitRequested,
     super.key,
   });
 
@@ -37,6 +38,10 @@ final class GithubCliDashboard extends w.StatefulWidget {
   final String? repository;
   final String? owner;
   final int limit;
+
+  /// When set (dashboard pushed as a page from the PR view), quit pops
+  /// back to the caller instead of exiting the program.
+  final tui.Cmd? Function()? onQuitRequested;
 
   @override
   w.State<GithubCliDashboard> createState() => _GithubCliDashboardState();
@@ -185,6 +190,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openAssignees: _actions.openAssignees,
       openRepoBrowser: _actions.openRepoBrowser,
       openCodeSearch: _actions.openCodeSearch,
+      openEditTitle: _actions.openEditTitle,
+      openEditBody: _actions.openEditBody,
+      openDashboard: () => tui.Cmd.none(),
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -346,13 +354,25 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     }
     if (msg.key.isChar('B')) return _actions.openRepoBrowser();
     if (msg.key.isChar('S')) return _actions.openCodeSearch();
+    if (msg.key.isChar('E')) return _actions.openEditTitle();
+    if (msg.key.isChar('g') || msg.key.isChar('G')) {
+      final toBottom = msg.key.isChar('G');
+      if (_uiState.layoutMode.isFocused) {
+        _detailScrollController.jumpTo(
+          toBottom ? _detailScrollController.maxOffset : 0,
+        );
+        return tui.Cmd.none();
+      }
+      return _navigation.goToQueueEdge(bottom: toBottom);
+    }
     if (_uiState.layoutMode.isFocused) {
       final focusedCommand = _navigation.handleFocusedShortcut(shortcut);
       if (focusedCommand != null) return focusedCommand;
     }
 
     return switch (shortcut) {
-      GithubDashboardShortcut.quit => tui.Cmd.quit(),
+      GithubDashboardShortcut.quit =>
+        widget.onQuitRequested?.call() ?? tui.Cmd.quit(),
       GithubDashboardShortcut.refresh => _dataCoordinator.loadDashboard(),
       GithubDashboardShortcut.overviewTab => _navigation.switchTab(0),
       GithubDashboardShortcut.issuesTab => _navigation.switchTab(1),

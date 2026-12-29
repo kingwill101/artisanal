@@ -584,6 +584,21 @@ final class GithubHttpClient
   }
 
   @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {
+    // The issues endpoint serves PRs too.
+    await _patch('/repos/$repository/issues/$number', {
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+    });
+  }
+
+  @override
   Future<List<GithubRepoEntry>> loadRepoContents({
     required String repository,
     String path = '',

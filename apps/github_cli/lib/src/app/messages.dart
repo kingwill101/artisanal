@@ -143,6 +143,12 @@ final class GithubAssigneesChangedMsg extends tui.Msg {
   const GithubAssigneesChangedMsg();
 }
 
+final class GithubItemEditedMsg extends tui.Msg {
+  const GithubItemEditedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubIssueCreatedMsg extends tui.Msg {
   const GithubIssueCreatedMsg(this.issue);
 

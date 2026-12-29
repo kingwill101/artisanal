@@ -36,6 +36,9 @@ final class GithubDashboardCommandItems {
     required this.openAssignees,
     required this.openRepoBrowser,
     required this.openCodeSearch,
+    required this.openEditTitle,
+    required this.openEditBody,
+    required this.openDashboard,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -68,6 +71,9 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openAssignees;
   final tui.Cmd Function() openRepoBrowser;
   final tui.Cmd Function() openCodeSearch;
+  final tui.Cmd Function() openEditTitle;
+  final tui.Cmd Function() openEditBody;
+  final tui.Cmd Function() openDashboard;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -297,6 +303,28 @@ final class GithubDashboardCommandItems {
         group: 'Navigation',
         tags: const ['code', 'grep', 'find in files'],
         onSelect: () => paletteAction(openCodeSearch),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit title',
+        shortcut: 'E',
+        group: 'Mutate',
+        tags: const ['rename', 'title'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openEditTitle),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit body',
+        group: 'Mutate',
+        tags: const ['description', 'markdown', 'body'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openEditBody),
+      ),
+      w.CommandPaletteItem(
+        label: 'Open dashboard',
+        shortcut: 'D',
+        group: 'Navigation',
+        tags: const ['home', 'queue', 'back'],
+        onSelect: () => paletteAction(openDashboard),
       ),
       w.CommandPaletteItem(
         label: 'Add comment',

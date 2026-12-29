@@ -12,6 +12,7 @@ import '../ui/dashboard/detail_pane.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart';
 import '../ui/dialogs/help_dialog.dart' show githubPullRequestShortcutHelpRows;
+import 'dashboard.dart';
 import 'persistence.dart';
 import '../utils/pull_request_input.dart';
 import 'action_coordinator.dart';
@@ -156,6 +157,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openAssignees: _actions.openAssignees,
       openRepoBrowser: _actions.openRepoBrowser,
       openCodeSearch: _actions.openCodeSearch,
+      openEditTitle: _actions.openEditTitle,
+      openEditBody: _actions.openEditBody,
+      openDashboard: _openDashboard,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -266,6 +270,14 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     }
     if (key.isChar('N')) return _navigatePr(1);
     if (key.isChar('B')) return _navigatePr(-1);
+    if (key.isChar('E')) return _actions.openEditTitle();
+    if (key.isChar('D')) return _openDashboard();
+    if (key.isChar('g') || key.isChar('G')) {
+      _scrollController.jumpTo(
+        key.isChar('G') ? _scrollController.maxOffset : 0,
+      );
+      return tui.Cmd.none();
+    }
     if (key.isChar('q')) return tui.Cmd.quit();
     if (key.isChar('r')) return _reload();
     if (key.isChar('o')) return _detailLoader.openSelectedUrl();
@@ -524,6 +536,20 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     });
     _uiState.onThemeIndexChanged?.call(_uiState.themeIndex);
     _detail.applyNotice('Theme: ${_uiState.themeChoice.label}');
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd _openDashboard() {
+    _dialogs.pushPage(
+      GithubCliDashboard(
+        client: widget.client,
+        repository: _target.repository,
+        onQuitRequested: () {
+          _dialogs.popTop();
+          return tui.Cmd.none();
+        },
+      ),
+    );
     return tui.Cmd.none();
   }
 

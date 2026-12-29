@@ -33,6 +33,7 @@ final class GithubDashboardActionCoordinator {
         msg is GithubAssignablesFailedMsg ||
         msg is GithubAssigneesChangedMsg ||
         msg is GithubIssueCreatedMsg ||
+        msg is GithubItemEditedMsg ||
         msg is GithubRepoEntriesLoadedMsg ||
         msg is GithubRepoFileLoadedMsg ||
         msg is GithubRepoBrowserFailedMsg ||
@@ -72,6 +73,10 @@ final class GithubDashboardActionCoordinator {
     if (msg is GithubIssueCreatedMsg) {
       detail.closeCreateIssue();
       detail.applyNotice('Issue #${msg.issue.number} created.');
+      return loadDashboard();
+    }
+    if (msg is GithubItemEditedMsg) {
+      detail.applyNotice(msg.message);
       return loadDashboard();
     }
     if (msg is GithubRepoEntriesLoadedMsg) {
@@ -425,6 +430,20 @@ final class GithubDashboardActionCoordinator {
     });
   }
 
+  tui.Cmd openEditTitle() => _openEditPrompt(GithubActionPromptKind.editTitle);
+
+  tui.Cmd openEditBody() => _openEditPrompt(GithubActionPromptKind.editBody);
+
+  tui.Cmd _openEditPrompt(GithubActionPromptKind kind) {
+    final item = queue.selectedItem;
+    if (item == null || !item.supportsIssueActions) {
+      detail.applyNotice('Select an issue or PR to edit.');
+      return tui.Cmd.none();
+    }
+    detail.openActionPrompt(kind, item);
+    return tui.Cmd.none();
+  }
+
   tui.Cmd openDiffCommentPrompt(GithubDiffCommentTarget? target) {
     final item = detail.diffItem ?? queue.selectedItem;
     if (item == null ||
@@ -626,6 +645,11 @@ final class GithubDashboardActionCoordinator {
       detail.applyActionError('Type cancel to confirm.');
       return tui.Cmd.none();
     }
+    if (prompt.kind == GithubActionPromptKind.editTitle &&
+        value.trim().isEmpty) {
+      detail.applyActionError('Title is required.');
+      return tui.Cmd.none();
+    }
 
     detail.startAction();
     return tui.Cmd(() async {
@@ -690,6 +714,22 @@ final class GithubDashboardActionCoordinator {
               number: prompt.item.number,
             );
             return const GithubActionCompletedMsg('Pull request closed.');
+          case GithubActionPromptKind.editTitle:
+            await client().editItem(
+              repository: repository,
+              kind: kind!,
+              number: prompt.item.number,
+              title: value.trim(),
+            );
+            return const GithubItemEditedMsg('Title updated.');
+          case GithubActionPromptKind.editBody:
+            await client().editItem(
+              repository: repository,
+              kind: kind!,
+              number: prompt.item.number,
+              body: value,
+            );
+            return const GithubItemEditedMsg('Body updated.');
           case GithubActionPromptKind.cancelWorkflowRun:
             final runDatabaseId = prompt.item.workflowRunDatabaseId;
             if (runDatabaseId == null || runDatabaseId <= 0) {

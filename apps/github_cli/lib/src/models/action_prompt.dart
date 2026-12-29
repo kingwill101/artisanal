@@ -9,6 +9,8 @@ enum GithubActionPromptKind {
   mergePullRequest,
   closePullRequest,
   cancelWorkflowRun,
+  editTitle,
+  editBody,
 }
 
 final class GithubActionPrompt {
@@ -31,6 +33,8 @@ final class GithubActionPrompt {
       GithubActionPromptKind.mergePullRequest => 'Merge pull request',
       GithubActionPromptKind.closePullRequest => 'Close pull request',
       GithubActionPromptKind.cancelWorkflowRun => 'Cancel workflow run',
+      GithubActionPromptKind.editTitle => 'Edit title',
+      GithubActionPromptKind.editBody => 'Edit body',
     };
   }
 
@@ -49,6 +53,10 @@ final class GithubActionPrompt {
         'Type close to close PR #${item.number}.',
       GithubActionPromptKind.cancelWorkflowRun =>
         'Type cancel to cancel run #${item.number}.',
+      GithubActionPromptKind.editTitle =>
+        'New title for ${item.kind.toUpperCase()} #${item.number}.',
+      GithubActionPromptKind.editBody =>
+        'New body (Markdown) for ${item.kind.toUpperCase()} #${item.number}.',
     };
   }
 
@@ -61,18 +69,22 @@ final class GithubActionPrompt {
       GithubActionPromptKind.mergePullRequest => 'squash',
       GithubActionPromptKind.closePullRequest => 'close',
       GithubActionPromptKind.cancelWorkflowRun => 'cancel',
+      GithubActionPromptKind.editTitle => item.title,
+      GithubActionPromptKind.editBody => item.body,
     };
   }
 
   int get maxLines {
     return switch (kind) {
       GithubActionPromptKind.addComment ||
-      GithubActionPromptKind.addReviewComment => 5,
+      GithubActionPromptKind.addReviewComment ||
+      GithubActionPromptKind.editBody => 5,
       GithubActionPromptKind.addLabels ||
       GithubActionPromptKind.removeLabels ||
       GithubActionPromptKind.mergePullRequest ||
       GithubActionPromptKind.closePullRequest ||
-      GithubActionPromptKind.cancelWorkflowRun => 1,
+      GithubActionPromptKind.cancelWorkflowRun ||
+      GithubActionPromptKind.editTitle => 1,
     };
   }
 }

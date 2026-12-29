@@ -21,6 +21,7 @@ const githubDashboardShortcutHelpRows = <(String key, String description)>[
   ('R', 'rerun failed jobs (run tab)'),
   ('l', 'job logs (run tab)'),
   ('a', 'comment'),
+  ('E', 'edit title'),
   ('C', 'create issue (repository mode)'),
   ('B', 'browse repository files'),
   ('S', 'search code'),
@@ -66,6 +67,9 @@ const githubPullRequestShortcutHelpRows = <(String key, String description)>[
   ('?', 'this help'),
   ('q', 'quit'),
   ('N / B', 'next / previous PR'),
+  ('E', 'edit title'),
+  ('D', 'open dashboard'),
+  ('g / G', 'scroll to top / bottom'),
 ];
 
 /// Read-only shortcut reference dialog, opened with `?`.

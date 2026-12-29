@@ -101,6 +101,14 @@ final class GithubDashboardNavigationCoordinator {
     return tui.Cmd.none();
   }
 
+  /// Jumps the queue selection to the first (`g`) or last (`G`) item.
+  tui.Cmd goToQueueEdge({required bool bottom}) {
+    final items = queue.visibleItems;
+    if (items.isEmpty) return tui.Cmd.none();
+    selectItem(bottom ? items.length - 1 : 0);
+    return tui.Cmd.none();
+  }
+
   void selectItem(int index) {
     _navDebounceTimer?.cancel();
     _navDebounceTimer = null;

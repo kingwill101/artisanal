@@ -172,6 +172,15 @@ abstract interface class GithubDashboardClient {
     int limit = 20,
   }) => throw UnimplementedError();
 
+  /// Edits an issue/PR title and/or body (null fields unchanged).
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) => throw UnimplementedError();
+
   /// Creates an issue and returns the created item.
   Future<GithubIssueItem> createIssue({
     required String repository,

@@ -33,6 +33,18 @@ final class _GithubActionPromptDialogState
   void initState() {
     super.initState();
     _controller = w.TextEditingController();
+    // Edit prompts start prefilled with the current title/body.
+    final initial = switch (widget.prompt.kind) {
+      GithubActionPromptKind.editTitle => widget.prompt.item.title,
+      GithubActionPromptKind.editBody => widget.prompt.item.body,
+      _ => '',
+    };
+    if (initial.isNotEmpty) {
+      _controller.value = w.TextEditingValue(
+        text: initial,
+        selection: w.TextSelection.collapsed(offset: initial.length),
+      );
+    }
   }
 
   @override

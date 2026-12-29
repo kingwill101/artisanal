@@ -12,6 +12,11 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Edit item title/body (`E` for title, palette for body) via
+  `gh issue/pr edit` / REST PATCH, with prompts prefilled from the
+  current values; `g`/`G` jump to queue top/bottom (or detail
+  top/bottom when focused); the single-PR view can open the full
+  dashboard as a pushed page (`D`/palette, `q` pops back).
 - Web sign-in: `?token=` is remembered in localStorage, and visiting
   without a token now shows a paste-a-PAT prompt instead of a dead-end
   error (device-flow OAuth is not viable from the browser). Verified with

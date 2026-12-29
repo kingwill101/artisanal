@@ -765,6 +765,31 @@ void main() {
     await _pumpUntil(tester, () => tester.view.contains('file body text'));
   });
 
+  test('E edits the selected PR title via the prompt', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('E');
+    await _pumpUntil(tester, () => tester.view.contains('Edit title'));
+    // The prompt is prefilled with the current title; clear it first.
+    for (var i = 0; i < 16; i++) {
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.backspace)));
+    }
+    tester.typeText('Renamed PR');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.editedItems.isNotEmpty);
+    expect(client.editedItems.single.kind, GithubItemKind.pullRequest);
+    expect(client.editedItems.single.number, 9);
+    expect(client.editedItems.single.title, 'Renamed PR');
+  });
+
   test('C creates an issue through the wizard dialog', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -3224,6 +3249,15 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3665,6 +3699,34 @@ final class _FakeGithubClient
     return issue;
   }
 
+  final editedItems =
+      <
+        ({
+          String repository,
+          GithubItemKind kind,
+          int number,
+          String? title,
+          String? body,
+        })
+      >[];
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {
+    editedItems.add((
+      repository: repository,
+      kind: kind,
+      number: number,
+      title: title,
+      body: body,
+    ));
+  }
+
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
@@ -4068,6 +4130,15 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -4397,6 +4468,15 @@ final class _FlakyGithubClient implements GithubDashboardClient {
   }) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({

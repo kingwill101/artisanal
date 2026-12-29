@@ -49,6 +49,21 @@ final class GithubDialogNavigator {
   /// Captures the navigator from the home route builder.
   void attach(w.NavigatorState navigator) => _navigator = navigator;
 
+  /// Pushes a full-page route (used to open the dashboard from the
+  /// single-PR view).
+  void pushPage(w.Widget page) {
+    _navigator?.push<void>(
+      w.PageRoute<void>(
+        builder: (_) => page,
+        settings: w.RouteSettings(name: '/github-page'),
+      ),
+    );
+  }
+
+  void popTop() {
+    _navigator?.pop();
+  }
+
   void dispose() {
     _pushed.clear();
     _navigator = null;
