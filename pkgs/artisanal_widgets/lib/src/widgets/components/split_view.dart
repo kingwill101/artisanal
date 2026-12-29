@@ -268,7 +268,11 @@ class _ResizableSplitViewState extends State<ResizableSplitView> {
                         ? details.delta.dx.round()
                         : details.delta.dy.round();
                     _resizeBy(delta, available);
-                    return null;
+                    // Consume: GestureDetector's own keyboard-drag
+                    // focusable also fires onDragUpdate for the same
+                    // arrow; returning null let the outer separator
+                    // handler resize a second cell.
+                    return Cmd.none();
                   },
                   child: separatorContent,
                 ),

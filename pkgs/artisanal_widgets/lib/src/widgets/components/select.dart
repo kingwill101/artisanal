@@ -125,7 +125,7 @@ class Select<T> extends StatelessWidget {
   Cmd? _selectNext() {
     final next = _nextValue;
     if (next == null) return null;
-    return onChanged?.call(next);
+    return onChanged?.call(next) ?? Cmd.none();
   }
 
   T? get _previousValue {
@@ -143,7 +143,7 @@ class Select<T> extends StatelessWidget {
   Cmd? _selectPrevious() {
     final previous = _previousValue;
     if (previous == null) return null;
-    return onChanged?.call(previous);
+    return onChanged?.call(previous) ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {

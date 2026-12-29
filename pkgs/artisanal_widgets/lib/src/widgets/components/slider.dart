@@ -164,7 +164,9 @@ class _SliderState extends State<Slider> {
     final current = _snapValue(widget.value);
     final next = _snapValue(value);
     if ((next - current).abs() < 1e-9) return null;
-    return widget.onChanged?.call(next);
+    // Consume the key when the value changed even if the callback
+    // returned no command, so arrows don't also scroll ancestors.
+    return widget.onChanged?.call(next) ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {
@@ -434,7 +436,9 @@ class _RangeSliderState extends State<RangeSlider> {
         (next.start - current.start).abs() < 1e-9 &&
         (next.end - current.end).abs() < 1e-9;
     if (unchanged) return null;
-    return widget.onChanged?.call(next);
+    // Consume the key when the value changed even if the callback
+    // returned no command, so arrows don't also scroll ancestors.
+    return widget.onChanged?.call(next) ?? Cmd.none();
   }
 
   bool _pickStartThumb(double localX) {
