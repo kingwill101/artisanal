@@ -1,9 +1,11 @@
 /// Subagent / nested task row (OpenCode session child chrome).
 library;
 
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal/style.dart' show Color, Border;
 
-import '../core/framework.dart' show BuildContext, StatelessWidget;
+import '../core/framework.dart' show BuildContext, State, StatefulWidget;
+import '../focus/focus.dart';
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
@@ -13,7 +15,7 @@ import 'frame.dart' show Frame;
 enum SubagentStatus { pending, running, completed, error }
 
 /// One nested agent / task line for session footers or task lists.
-class SubagentRow extends StatelessWidget {
+class SubagentRow extends StatefulWidget {
   SubagentRow({
     required this.title,
     this.status = SubagentStatus.running,
@@ -27,6 +29,9 @@ class SubagentRow extends StatelessWidget {
     this.errorColor,
     this.background,
     this.borderColor,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -50,7 +55,37 @@ class SubagentRow extends StatelessWidget {
   final Color? background;
   final Color? borderColor;
 
-  String get _statusGlyph => switch (status) {
+  /// Whether the row requests keyboard focus on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across rows.
+  final FocusController? focusController;
+
+  @override
+  State createState() => _SubagentRowState();
+}
+
+class _SubagentRowState extends State<SubagentRow> {
+  bool _focused = false;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isActivate =
+        key.type == .enter || key.type == .space || key.char == ' ';
+    if (!isActivate) return null;
+    widget.onOpen?.call();
+    return Cmd.none();
+  }
+
+  String get _statusGlyph => switch (widget.status) {
     SubagentStatus.pending => '○',
     SubagentStatus.running => '◉',
     SubagentStatus.completed => '✓',
@@ -60,21 +95,24 @@ class SubagentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final muted = mutedColor ?? theme.muted;
-    final err = errorColor ?? theme.error;
-    final accent = accentColor ?? theme.primary;
-    final statusColor = switch (status) {
+    final muted = widget.mutedColor ?? theme.muted;
+    final err = widget.errorColor ?? theme.error;
+    final accent = widget.accentColor ?? theme.primary;
+    final statusColor = switch (widget.status) {
       SubagentStatus.pending => muted,
       SubagentStatus.running => accent,
       SubagentStatus.completed => theme.success,
       SubagentStatus.error => err,
     };
-    final bg = background ?? theme.surface;
-    final border = borderColor ?? theme.border;
+    final bg = widget.background ?? theme.surface;
+    final border = widget.borderColor ?? theme.border;
 
-    final indexLabel = (index != null && total != null && total! > 0)
-        ? '$index/$total'
-        : (index != null ? '#$index' : null);
+    final indexLabel =
+        (widget.index != null && widget.total != null && widget.total! > 0)
+        ? '${widget.index}/${widget.total}'
+        : (widget.index != null ? '#${widget.index}' : null);
+    final titleStyle = theme.bodySmall.copy()..foreground(theme.onSurface);
+    if (_focused) titleStyle.underline();
 
     final body = Column(
       gap: 0,
@@ -87,19 +125,15 @@ class SubagentRow extends StatelessWidget {
               _statusGlyph,
               style: theme.labelSmall.copy()..foreground(statusColor),
             ),
-            if (agentLabel != null && agentLabel!.isNotEmpty)
+            if (widget.agentLabel != null && widget.agentLabel!.isNotEmpty)
               Text(
-                agentLabel!,
+                widget.agentLabel!,
                 style: theme.labelSmall.copy()
                   ..foreground(accent)
                   ..bold(),
               ),
             Expanded(
-              child: Text(
-                title,
-                style: theme.bodySmall.copy()..foreground(theme.onSurface),
-                softWrap: false,
-              ),
+              child: Text(widget.title, style: titleStyle, softWrap: false),
             ),
             if (indexLabel != null)
               Text(
@@ -108,11 +142,11 @@ class SubagentRow extends StatelessWidget {
               ),
           ],
         ),
-        if (detail != null && detail!.isNotEmpty)
+        if (widget.detail != null && widget.detail!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: 2),
             child: Text(
-              detail!,
+              widget.detail!,
               style: theme.bodySmall.copy()..foreground(muted),
               softWrap: false,
             ),
@@ -128,13 +162,20 @@ class SubagentRow extends StatelessWidget {
       child: body,
     );
 
-    if (onOpen == null) return framed;
-    return GestureDetector(
-      onTap: () {
-        onOpen!();
-        return null;
-      },
-      child: framed,
+    if (widget.onOpen == null) return framed;
+    return Focusable(
+      controller: widget.focusController ?? FocusScope.of(context),
+      focusId: widget.focusId,
+      autofocus: widget.autofocus,
+      onKey: _handleKey,
+      onFocusChange: _setFocused,
+      child: GestureDetector(
+        onTap: () {
+          widget.onOpen!();
+          return null;
+        },
+        child: framed,
+      ),
     );
   }
 }

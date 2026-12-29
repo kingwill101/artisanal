@@ -696,6 +696,28 @@ void main() {
       },
     );
 
+    test('SubagentRow opens with the keyboard when focused', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      var opens = 0;
+      await tester.pumpWidget(
+        SubagentRow(title: 'Refactor auth middleware', onOpen: () => opens++),
+      );
+      final idle = tester.view;
+      await tester.pumpWidget(
+        SubagentRow(
+          title: 'Refactor auth middleware',
+          autofocus: true,
+          onOpen: () => opens++,
+        ),
+      );
+      expect(tester.view, isNot(idle), reason: 'focus should be visible');
+      tester.sendSpecialKey(KeyType.enter);
+      expect(opens, 1);
+      tester.sendSpecialKey(KeyType.space);
+      expect(opens, 2);
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

@@ -284,6 +284,54 @@ void main() {
       });
     });
 
+    test('buttons with keyboard focus (light theme)', () async {
+      final tester = _tester(60, 6);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await _expectGolden('buttons_focused_light', tester, () async {
+        await tester.pumpWidget(
+          ThemeScope(
+            theme: Theme.light(),
+            child: FocusScope(
+              controller: focus,
+              child: Row(
+                gap: 1,
+                children: [
+                  FilledButton(
+                    focusId: 'save',
+                    onPressed: () => null,
+                    child: Text('Save'),
+                  ),
+                  OutlinedButton(
+                    focusId: 'cancel',
+                    onPressed: () => null,
+                    child: Text('Cancel'),
+                  ),
+                  TextButton(
+                    focusId: 'more',
+                    onPressed: () => null,
+                    child: Text('More'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        focus.requestFocus('cancel');
+        tester.pump();
+      });
+    });
+
+    test('gallery main at 120x40', () async {
+      final tester = _tester(120, 40);
+      addTearDown(tester.dispose);
+      await _expectGolden('gallery_main_120x40', tester, () async {
+        await tester.pumpWidget(
+          Overlay(initialEntries: [OverlayEntry(builder: (_) => AppWidget())]),
+        );
+      });
+    });
+
     test('gallery main at 80x24', () async {
       final tester = _tester(80, 24);
       addTearDown(tester.dispose);
