@@ -127,6 +127,28 @@ final class GithubNotificationActionFailedMsg extends tui.Msg {
   final String message;
 }
 
+final class GithubAssignablesLoadedMsg extends tui.Msg {
+  const GithubAssignablesLoadedMsg(this.users);
+
+  final List<String> users;
+}
+
+final class GithubAssignablesFailedMsg extends tui.Msg {
+  const GithubAssignablesFailedMsg(this.message);
+
+  final String message;
+}
+
+final class GithubAssigneesChangedMsg extends tui.Msg {
+  const GithubAssigneesChangedMsg();
+}
+
+final class GithubIssueCreatedMsg extends tui.Msg {
+  const GithubIssueCreatedMsg(this.issue);
+
+  final GithubIssueItem issue;
+}
+
 final class GithubRunLogsLoadedMsg extends tui.Msg {
   const GithubRunLogsLoadedMsg(this.text);
 

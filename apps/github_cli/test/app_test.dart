@@ -695,6 +695,53 @@ void main() {
     );
   });
 
+  test('C creates an issue through the wizard dialog', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('C');
+    await _pumpUntil(tester, () => tester.view.contains('New issue'));
+
+    tester.typeText('Bug title');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    tester.typeText('Body text');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    // Skip labels and assignees steps.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.createdIssues.isNotEmpty);
+    expect(client.createdIssues.single.title, 'Bug title');
+    expect(client.createdIssues.single.body, 'Body text');
+  });
+
+  test('palette Edit assignees toggles the first user', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('p');
+    tester.typeText('Edit assignees');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('hubot'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.space)));
+    await _pumpUntil(tester, () => client.assigneeCalls.isNotEmpty);
+    expect(client.assigneeCalls.single.add, ['octo']);
+    expect(client.assigneeCalls.single.remove, isEmpty);
+  });
+
   test('R in the run tab reruns failed jobs and l opens logs', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
     addTearDown(() => tester.dispose());
@@ -3056,6 +3103,31 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -3397,6 +3469,64 @@ final class _FakeGithubClient
     required int jobDatabaseId,
   }) async {
     return 'job $jobDatabaseId log line\nsecond line';
+  }
+
+  final createdIssues = <GithubIssueItem>[];
+  final assigneeCalls =
+      <
+        ({
+          String repository,
+          GithubItemKind kind,
+          int number,
+          List<String> add,
+          List<String> remove,
+        })
+      >[];
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const ['octo', 'hubot'];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {
+    assigneeCalls.add((
+      repository: repository,
+      kind: kind,
+      number: number,
+      add: add,
+      remove: remove,
+    ));
+  }
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    final issue = GithubIssueItem(
+      number: 99,
+      title: title,
+      body: body,
+      url: 'https://example.test/issues/99',
+      author: 'octo',
+      labels: labels,
+      assignees: assignees,
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      repository: repository,
+    );
+    createdIssues.add(issue);
+    return issue;
   }
 
   @override
@@ -3748,6 +3878,31 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,
@@ -4025,6 +4180,31 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     required int jobDatabaseId,
   }) async {
     return '';
+  }
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
   }
 
   @override

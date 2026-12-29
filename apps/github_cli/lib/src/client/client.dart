@@ -138,6 +138,28 @@ abstract interface class GithubDashboardClient {
     required int jobDatabaseId,
   }) => throw UnimplementedError();
 
+  /// Logins that can be assigned to issues/PRs in [repository].
+  Future<List<String>> loadAssignableUsers({required String repository}) =>
+      throw UnimplementedError();
+
+  /// Adds/removes assignees on an issue or PR (replace-delta semantics).
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) => throw UnimplementedError();
+
+  /// Creates an issue and returns the created item.
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) => throw UnimplementedError();
+
   Future<GithubWorkflowRunDetail> loadWorkflowRunDetail({
     required String repository,
     required int databaseId,

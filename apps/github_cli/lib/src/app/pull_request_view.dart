@@ -141,6 +141,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       openSubmitReview: _actions.openSubmitReview,
       rerunWorkflowRun: _actions.rerunWorkflowRun,
       openRunLogs: _actions.openRunLogs,
+      openCreateIssue: _actions.openCreateIssue,
+      openAssignees: _actions.openAssignees,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -184,6 +186,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       githubDashboardDialogs(
         detail: _detail,
         data: _data,
+        queue: _queue,
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: false,
@@ -451,6 +454,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _detail.repositoryLabelsItem != null ||
       _detail.actionPrompt != null ||
       _detail.submitReviewItem != null ||
+      _detail.assigneesItem != null ||
       _detail.helpOpen ||
       _detail.repoPromptOpen;
 

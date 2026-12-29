@@ -552,6 +552,82 @@ final class GithubHttpClient
   }
 
   @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    final json = await _get('/repos/$repository/assignees');
+    return ghList(json)
+        .map((item) => ghString(ghMap(item)['login']))
+        .where((login) => login.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {
+    // REST assignees are replace-only: read current, apply the delta.
+    // (The issues endpoint serves PRs too.) `kind` is accepted for
+    // parity with the CLI client.
+    final path = '/repos/$repository/issues/$number';
+    assert(kind == GithubItemKind.issue || kind == GithubItemKind.pullRequest);
+    final current = ghMap(await _get(path));
+    final logins = <String>{
+      for (final user in ghList(current['assignees']))
+        ghString(ghMap(user)['login']),
+      ...add,
+    }..removeAll(remove);
+    logins.remove('');
+    await _patch(path, {'assignees': logins.toList()});
+  }
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    final json = ghMap(
+      await _post(
+        '/repos/$repository/issues',
+        body: {
+          'title': title,
+          'body': body,
+          if (labels.isNotEmpty) 'labels': labels,
+          if (assignees.isNotEmpty) 'assignees': assignees,
+        },
+      ),
+    );
+    return GithubIssueItem.fromJson(_issueToGhStyle(json, repository));
+  }
+
+  Map<String, Object?> _issueToGhStyle(
+    Map<String, Object?> json,
+    String repository,
+  ) {
+    final author = ghMap(json['author']);
+    return <String, Object?>{
+      'number': json['number'],
+      'title': json['title'],
+      'body': json['body'],
+      'url': json['html_url'],
+      'author': <String, Object?>{
+        'login': author['login'],
+        'avatarUrl': author['avatar_url'],
+      },
+      'labels': json['labels'],
+      'assignees': json['assignees'],
+      'comments': json['comments'],
+      'updatedAt': json['updated_at'],
+      'repository': <String, Object?>{'nameWithOwner': repository},
+    };
+  }
+
+  @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
     required String repository,
     required int number,

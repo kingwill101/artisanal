@@ -383,6 +383,78 @@ final class GhCliClient
     return result.stdout.toString();
   }
 
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    final json = await _runJson(['api', 'repos/$repository/assignees']);
+    return ghList(json)
+        .map((item) => ghString(ghMap(item)['login']))
+        .where((login) => login.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {
+    await _runVoid([
+      kind.ghCommand,
+      'edit',
+      '$number',
+      '--repo',
+      repository,
+      if (add.isNotEmpty) '--add-assignee',
+      if (add.isNotEmpty) add.join(','),
+      if (remove.isNotEmpty) '--remove-assignee',
+      if (remove.isNotEmpty) remove.join(','),
+    ]);
+  }
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    final result = await io.Process.run(executable, [
+      'issue',
+      'create',
+      '--repo',
+      repository,
+      '--title',
+      title,
+      '--body',
+      body,
+      if (labels.isNotEmpty) '--label',
+      if (labels.isNotEmpty) labels.join(','),
+      if (assignees.isNotEmpty) '--assignee',
+      if (assignees.isNotEmpty) assignees.join(','),
+    ]);
+    if (result.exitCode != 0) {
+      throw GhCliException(_failureMessage(const ['issue', 'create'], result));
+    }
+    final url = result.stdout.toString().trim();
+    final number = int.tryParse(url.split('/').last.trim()) ?? 0;
+    return GithubIssueItem(
+      number: number,
+      title: title,
+      body: body,
+      url: url,
+      author: '',
+      labels: labels,
+      labelDetails: const [],
+      assignees: assignees,
+      commentCount: 0,
+      updatedAt: DateTime.now(),
+      repository: repository,
+    );
+  }
+
   /// Runs a command whose (possibly empty) stdout is discarded.
   Future<void> _runVoid(List<String> arguments) async {
     final result = await io.Process.run(executable, arguments);

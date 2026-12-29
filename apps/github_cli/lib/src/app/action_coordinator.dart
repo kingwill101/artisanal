@@ -28,7 +28,11 @@ final class GithubDashboardActionCoordinator {
     return msg is GithubActionCompletedMsg ||
         msg is GithubActionFailedMsg ||
         msg is GithubRunLogsLoadedMsg ||
-        msg is GithubRunLogsFailedMsg;
+        msg is GithubRunLogsFailedMsg ||
+        msg is GithubAssignablesLoadedMsg ||
+        msg is GithubAssignablesFailedMsg ||
+        msg is GithubAssigneesChangedMsg ||
+        msg is GithubIssueCreatedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -48,7 +52,130 @@ final class GithubDashboardActionCoordinator {
       detail.applyRunLogsError(msg.message);
       return null;
     }
+    if (msg is GithubAssignablesLoadedMsg) {
+      detail.applyAssignablesLoaded(msg.users);
+      return null;
+    }
+    if (msg is GithubAssignablesFailedMsg) {
+      detail.applyAssignablesError(msg.message);
+      return null;
+    }
+    if (msg is GithubAssigneesChangedMsg) {
+      detail.applyNotice('Assignees updated.');
+      return loadDashboard();
+    }
+    if (msg is GithubIssueCreatedMsg) {
+      detail.closeCreateIssue();
+      detail.applyNotice('Issue #${msg.issue.number} created.');
+      return loadDashboard();
+    }
     return null;
+  }
+
+  GithubDisplayItem? _currentAssigneesItem() {
+    final stored = detail.assigneesItem;
+    if (stored == null) return null;
+    final selected = queue.selectedItem;
+    if (selected != null &&
+        selected.target == stored.target &&
+        selected.number == stored.number &&
+        selected.repository == stored.repository) {
+      return selected;
+    }
+    return stored;
+  }
+
+  tui.Cmd openAssignees() {
+    final item = queue.selectedItem;
+    final repository = data.repositoryFor(item);
+    if (item == null || repository == null || !item.supportsIssueActions) {
+      detail.applyNotice('Select an issue or PR to edit assignees.');
+      return tui.Cmd.none();
+    }
+    detail.openAssignees(item);
+    return tui.Cmd(() async {
+      try {
+        return GithubAssignablesLoadedMsg(
+          await client().loadAssignableUsers(repository: repository),
+        );
+      } catch (error) {
+        return GithubAssignablesFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd closeAssignees() {
+    detail.closeAssignees();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd toggleAssignee(String login) {
+    final item = _currentAssigneesItem();
+    final repository = data.repositoryFor(item);
+    final kind = _kindFor(item);
+    if (item == null || repository == null || kind == null) {
+      return tui.Cmd.none();
+    }
+    final assigned = item.assignees.contains(login);
+    return tui.Cmd(() async {
+      try {
+        await client().setAssignees(
+          repository: repository,
+          kind: kind,
+          number: item.number,
+          add: assigned ? const [] : [login],
+          remove: assigned ? [login] : const [],
+        );
+        return const GithubAssigneesChangedMsg();
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd openCreateIssue() {
+    if (data.effectiveRepository == null) {
+      detail.applyNotice('Switch to a repository to create issues.');
+      return tui.Cmd.none();
+    }
+    detail.openCreateIssue();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeCreateIssue() {
+    detail.closeCreateIssue();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd submitCreateIssue({
+    required String title,
+    required String body,
+    required List<String> labels,
+    required List<String> assignees,
+  }) {
+    final repository = data.effectiveRepository;
+    if (repository == null) return tui.Cmd.none();
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      detail.applyActionError('Title is required.');
+      return tui.Cmd.none();
+    }
+    detail.startAction();
+    return tui.Cmd(() async {
+      try {
+        return GithubIssueCreatedMsg(
+          await client().createIssue(
+            repository: repository,
+            title: trimmedTitle,
+            body: body.trim(),
+            labels: labels,
+            assignees: assignees,
+          ),
+        );
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
   }
 
   ({String repository, int runDatabaseId})? _runTarget() {

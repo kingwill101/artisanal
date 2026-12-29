@@ -5,6 +5,8 @@ import '../../app/action_coordinator.dart';
 import '../../app/detail_loader.dart';
 import '../../state/notifiers.dart';
 import '../dialogs/action_prompt_dialog.dart';
+import '../dialogs/assignees_dialog.dart';
+import '../dialogs/create_issue_dialog.dart';
 import '../dialogs/help_dialog.dart';
 import '../dialogs/item_detail_dialog.dart';
 import '../dialogs/labels_dialog.dart';
@@ -103,6 +105,7 @@ final class GithubDialogNavigator {
 List<GithubDialogRoute> githubDashboardDialogs({
   required GithubDetailNotifier detail,
   required GithubDataNotifier data,
+  required GithubQueueNotifier queue,
   required GithubDashboardDetailLoader detailLoader,
   required GithubDashboardActionCoordinator actions,
   required bool includeRepositoryDialogs,
@@ -262,6 +265,67 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => actions.closeSubmitReview(),
+    ));
+  }
+  if (detail.assigneesItem != null) {
+    routes.add((
+      id: 'assignees',
+      builder: (context) => listen((context) {
+        final stored = detail.assigneesItem;
+        if (stored == null) return w.SizedBox.shrink();
+        final selected = queue.selectedItem;
+        final item =
+            selected != null &&
+                selected.target == stored.target &&
+                selected.number == stored.number &&
+                selected.repository == stored.repository
+            ? selected
+            : stored;
+        return GithubAssigneesDialog(
+          title: '#${item.number} ${item.title}',
+          users: detail.assignableUsers,
+          assigned: item.assignees.toSet(),
+          loading: detail.assignableLoading,
+          error: detail.assignableError ?? detail.actionPromptError,
+          onToggle: (login) {
+            final cmd = actions.toggleAssignee(login);
+            onDialogsChanged();
+            return cmd;
+          },
+          onClose: wrapClose(actions.closeAssignees),
+        );
+      }),
+      onRouteClosed: () => actions.closeAssignees(),
+    ));
+  }
+  if (includeRepositoryDialogs && detail.createIssueOpen) {
+    routes.add((
+      id: 'create-issue',
+      builder: (context) => listen((context) {
+        return GithubCreateIssueDialog(
+          repository: data.effectiveRepository ?? '',
+          error: detail.actionPromptError,
+          running: detail.actionRunning,
+          onSubmit:
+              ({
+                required title,
+                required body,
+                required labels,
+                required assignees,
+              }) {
+                final cmd = actions.submitCreateIssue(
+                  title: title,
+                  body: body,
+                  labels: labels,
+                  assignees: assignees,
+                );
+                onDialogsChanged();
+                return cmd;
+              },
+          onCancel: wrapClose(actions.closeCreateIssue),
+        );
+      }),
+      onRouteClosed: () => actions.closeCreateIssue(),
     ));
   }
   if (detail.runLogsOpen) {

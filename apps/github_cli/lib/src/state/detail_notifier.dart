@@ -500,6 +500,60 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  GithubDisplayItem? _assigneesItem;
+  List<String> _assignableUsers = const <String>[];
+  bool _assignableLoading = false;
+  String? _assignableError;
+  bool _createIssueOpen = false;
+
+  GithubDisplayItem? get assigneesItem => _assigneesItem;
+  List<String> get assignableUsers => _assignableUsers;
+  bool get assignableLoading => _assignableLoading;
+  String? get assignableError => _assignableError;
+  bool get createIssueOpen => _createIssueOpen;
+
+  void openAssignees(GithubDisplayItem item) {
+    _assigneesItem = item;
+    _assignableUsers = const <String>[];
+    _assignableLoading = true;
+    _assignableError = null;
+    notifyListeners();
+  }
+
+  void applyAssignablesLoaded(List<String> users) {
+    _assignableUsers = users;
+    _assignableLoading = false;
+    _assignableError = null;
+    notifyListeners();
+  }
+
+  void applyAssignablesError(String message) {
+    _assignableLoading = false;
+    _assignableError = message;
+    notifyListeners();
+  }
+
+  void closeAssignees() {
+    if (_assigneesItem == null) return;
+    _assigneesItem = null;
+    notifyListeners();
+  }
+
+  void openCreateIssue() {
+    _createIssueOpen = true;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeCreateIssue() {
+    if (!_createIssueOpen) return;
+    _createIssueOpen = false;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
   void startAction() {
     _actionRunning = true;
     _actionPromptError = null;
@@ -646,6 +700,8 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _repositoryLabelsError = null;
     _repositoryLabelsLoading = false;
     _repositoryListOpen = false;
+    _assigneesItem = null;
+    _createIssueOpen = false;
     _actionPrompt = null;
     _actionPromptError = null;
     _actionRunning = false;

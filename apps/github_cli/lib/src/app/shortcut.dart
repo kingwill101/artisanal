@@ -33,6 +33,7 @@ enum GithubDashboardShortcut {
   cycleTheme,
   search,
   help,
+  createIssue,
 }
 
 GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
@@ -84,6 +85,9 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   }
   if (key.isChar('c')) {
     return GithubDashboardShortcut.viewComments;
+  }
+  if (key.isChar('C')) {
+    return GithubDashboardShortcut.createIssue;
   }
   if (key.isChar('v')) {
     return GithubDashboardShortcut.viewReviewComments;

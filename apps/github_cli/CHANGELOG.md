@@ -12,6 +12,10 @@
   footers on `StatusBar`/`KeyHint`, and make work-queue row ellipsizing
   cell-aware via `Layout.truncate`/`visibleLength` instead of UTF-16
   `substring` counting.
+- Create issues and edit assignees: `C`/palette opens a wizard dialog
+  (title → body → labels → assignees) creating via `gh issue create`/REST;
+  palette "Edit assignees" opens a filterable toggle dialog backed by the
+  repo assignable-users list, applied immediately per toggle.
 - CI actions from the run tab: `R` reruns failed jobs, `l` opens the
   first failed job's logs in a viewer dialog, and `x` prompts to cancel
   the run (type `cancel` to confirm). Palette gains matching entries.

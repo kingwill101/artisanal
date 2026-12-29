@@ -170,6 +170,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       openSubmitReview: _actions.openSubmitReview,
       rerunWorkflowRun: _actions.rerunWorkflowRun,
       openRunLogs: _actions.openRunLogs,
+      openCreateIssue: _actions.openCreateIssue,
+      openAssignees: _actions.openAssignees,
       toggleSelectedPullRequestDraft: _actions.toggleSelectedPullRequestDraft,
       openSearch: _detailLoader.openSearch,
     );
@@ -228,6 +230,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       githubDashboardDialogs(
         detail: _detail,
         data: _data,
+        queue: _queue,
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: true,
@@ -283,6 +286,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         _detail.searchOpen ||
         _detail.helpOpen ||
         _detail.submitReviewItem != null ||
+        _detail.assigneesItem != null ||
+        _detail.createIssueOpen ||
         _detail.repositoryListOpen) {
       return null;
     }
@@ -381,6 +386,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.cycleTheme => _navigation.cycleTheme(),
       GithubDashboardShortcut.search => _detailLoader.openSearch(),
       GithubDashboardShortcut.help => _detailLoader.openHelp(),
+      GithubDashboardShortcut.createIssue => _actions.openCreateIssue(),
       null => null,
     };
   }

@@ -32,6 +32,8 @@ final class GithubDashboardCommandItems {
     required this.openSubmitReview,
     required this.rerunWorkflowRun,
     required this.openRunLogs,
+    required this.openCreateIssue,
+    required this.openAssignees,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -60,6 +62,8 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() openSubmitReview;
   final tui.Cmd Function({bool failedOnly}) rerunWorkflowRun;
   final tui.Cmd Function() openRunLogs;
+  final tui.Cmd Function() openCreateIssue;
+  final tui.Cmd Function() openAssignees;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -259,6 +263,21 @@ final class GithubDashboardCommandItems {
         tags: const ['labels', 'repo', 'metadata'],
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
+      ),
+      w.CommandPaletteItem(
+        label: 'Create issue',
+        shortcut: 'C',
+        group: 'Mutate',
+        tags: const ['new', 'issue', 'create'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openCreateIssue),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit assignees',
+        group: 'Mutate',
+        tags: const ['assign', 'assignee', 'users'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openAssignees),
       ),
       w.CommandPaletteItem(
         label: 'Add comment',
