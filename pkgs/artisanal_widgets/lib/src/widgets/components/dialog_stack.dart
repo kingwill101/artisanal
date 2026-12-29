@@ -122,10 +122,12 @@ class DialogStackState extends State<DialogStack> {
   }
 
   @override
-  Cmd? handleIntercept(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     if (_stack.isEmpty) return null;
 
-    // Esc pops the top dialog
+    // Post-child: the top dialog's own Escape handling (e.g.
+    // DialogConfirm's onCancel) runs first; only an unconsumed
+    // Escape pops the stack here.
     if (msg is KeyMsg) {
       final key = msg.key;
       if (key.type == terminal_keys.KeyType.escape) {

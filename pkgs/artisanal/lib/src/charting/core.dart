@@ -198,6 +198,7 @@ void drawAxisLabels(
   List<String>? xLabels,
   List<String>? yLabels,
   UvStyle style = const UvStyle(),
+  bool reserveBottomRow = false,
 }) {
   final width = area.width;
   final height = area.height;
@@ -233,7 +234,7 @@ void drawAxisLabels(
     // Reserve the bottom row for x labels when present: distribute
     // y ticks over the reduced range instead of squeezing the last
     // tick into a collision with its neighbour.
-    final hasX = xLabels != null && xLabels.isNotEmpty;
+    final hasX = reserveBottomRow || (xLabels != null && xLabels.isNotEmpty);
     final bottom = math.max(area.minY, hasX ? area.maxY - 2 : area.maxY - 1);
     final top = area.minY;
     final step = yLabels.length <= 1

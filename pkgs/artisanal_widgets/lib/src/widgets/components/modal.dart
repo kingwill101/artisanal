@@ -88,6 +88,11 @@ class _ModalInputBlocker extends StatefulWidget {
 class _ModalInputBlockerState extends State<_ModalInputBlocker> {
   @override
   Cmd? handleIntercept(Msg msg) {
+    // Escape falls through so post-child handlers on ancestors
+    // (e.g. DialogStack's pop) still run after the dialog's own
+    // Escape handling declines; everything else stays blocked from
+    // the frozen background.
+    if (msg is KeyMsg && msg.key.type == KeyType.escape) return null;
     return switch (msg) {
       WindowSizeMsg() || BackgroundColorMsg() || ColorProfileMsg() => null,
       _ => Cmd.none(),

@@ -1812,6 +1812,62 @@ void main() {
       }
     });
 
+    test('FadeModalBarrier dismisses with unconsumed Escape', () async {
+      final tester = WidgetTester(screenWidth: 30, screenHeight: 10);
+      addTearDown(tester.dispose);
+      var dismissed = 0;
+      await tester.pumpWidget(
+        FadeModalBarrier(
+          visible: true,
+          onDismiss: () {
+            dismissed++;
+            return null;
+          },
+          child: Center(child: Text('DialogBody')),
+        ),
+      );
+      tester.sendSpecialKey(KeyType.escape);
+      expect(dismissed, 1);
+    });
+
+    test('DialogStack Escape reaches the dialog before popping', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+      addTearDown(tester.dispose);
+      var cancelled = 0;
+      await tester.pumpWidget(
+        DialogStack(
+          child: Builder(
+            builder: (context) => Focusable(
+              focusId: 'pusher',
+              autofocus: true,
+              onKey: (msg) {
+                if (msg.key.type == KeyType.enter) {
+                  DialogStack.of(context).push(
+                    DialogConfirm(
+                      title: 'Delete item?',
+                      onConfirm: () => null,
+                      onCancel: () {
+                        cancelled++;
+                        return null;
+                      },
+                    ),
+                  );
+                  return Cmd.none();
+                }
+                return null;
+              },
+              child: Text('PressEnter'),
+            ),
+          ),
+        ),
+      );
+      tester.sendSpecialKey(KeyType.enter);
+      expect(plain(tester.view), contains('Delete item?'));
+      tester.sendSpecialKey(KeyType.escape);
+      expect(cancelled, 1, reason: 'dialog’s own Escape handler runs first');
+      expect(plain(tester.view), isNot(contains('Delete item?')));
+    });
+
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);

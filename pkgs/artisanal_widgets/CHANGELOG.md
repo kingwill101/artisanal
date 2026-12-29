@@ -107,6 +107,15 @@
   `PromptFooterBar` hints shrink/drop cleanly instead of clipping
   key labels mid-word. `DebugConsole` rows now pass an explicit
   `maxWidth` so their ellipsis overflow actually engages.
+- `FadeModalBarrier` dismisses on unconsumed Escape (post-child,
+  returning `onDismiss`'s command); `DialogStack` pops on Escape
+  only after the top dialog's own Escape handling runs, so
+  `DialogConfirm.onCancel` fires before the pop. `Modal`'s input
+  blocker lets Escape fall through to post-child handlers instead
+  of consuming it mid-dispatch.
+- Heatmap x labels align to their cells (truncated to cell width)
+  over a reserved label row instead of running together across the
+  full width.
 - Focus recovery moved to scope/input boundaries (`FocusController.
   recoverTabTraversal`): Tab resumes after disable/re-enable in
   Focusable and input-only scopes without an idle sibling scope

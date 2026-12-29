@@ -240,6 +240,34 @@ void main() {
       expect(markerRow, lessThan(xRow), reason: 'marker above x labels');
     });
 
+    test('heatmap x labels align to cells without running together', () {
+      final canvas = Canvas(24, 4);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 4);
+      drawHeatmap(
+        canvas,
+        area,
+        [
+          [0.1, 0.4, 0.8, 0.2, 0.9, 0.3],
+          [0.3, 0.6, 0.9, 0.1, 0.5, 0.7],
+        ],
+        xLabels: [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+        ],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      expect(lines.last, contains('Mon…'));
+      expect(lines.last, contains('Sat…'));
+      expect(lines.last, isNot(contains('Monday')));
+    });
+
     test('draws Y labels along the left', () {
       final canvas = Canvas(30, 5);
       final area = Rectangle(minX: 0, minY: 0, maxX: 30, maxY: 5);
