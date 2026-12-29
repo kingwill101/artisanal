@@ -1406,6 +1406,115 @@ void main() {
     await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
   });
 
+  test('hub action dispatch opens comments like the raw key', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Hub dispatched comment body.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'c'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    final resolved = action! as tui.KeymapActionMsg;
+    expect(resolved.id, 'viewComments');
+    expect(resolved.surfaceId, 'github-dashboard');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('Hub dispatched comment body.'),
+    );
+
+    // While a modal (search) is open, the hub must not claim letters.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    tester.sendKey('/');
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    final passthrough = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'x'.codeUnits)),
+    );
+    expect(passthrough, isA<tui.KeyMsg>());
+  });
+
+  test('help dialog shows scoped shortcut groups', () async {
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Navigate —'));
+    expect(tester.view, contains('move selection down'));
+    expect(tester.view, contains('— View —'));
+    expect(tester.view, contains('conversation / comments'));
+  });
+
+  test('hub PR surface dispatch opens the diff', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: _FakeGithubClient(
+          _sampleDashboard('dart-lang/sdk'),
+          diff: _sampleDiff,
+        ),
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('Add gh tui'));
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'd'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    final resolved = action! as tui.KeymapActionMsg;
+    expect(resolved.id, 'viewDiff');
+    expect(resolved.surfaceId, 'github-pr');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+  });
+
   test('t cycles dashboard themes', () async {
     final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
     addTearDown(() => tester.dispose());

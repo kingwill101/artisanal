@@ -13,7 +13,6 @@ import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart' show GithubFooterActions;
 import '../models/pull_request_commit.dart';
 import '../ui/dialogs/commit_diff_page.dart';
-import '../ui/dialogs/help_dialog.dart' show githubDashboardShortcutHelpRows;
 import 'link_router.dart';
 import 'persistence.dart';
 import 'command_items.dart';
@@ -25,6 +24,7 @@ import 'layout_mode.dart';
 import 'messages.dart';
 import 'navigation_coordinator.dart';
 import 'shortcut.dart';
+import 'shortcuts.dart';
 import 'theme.dart';
 import 'ui_state.dart';
 
@@ -91,6 +91,7 @@ final class GithubCliDashboard extends w.StatefulWidget {
     this.limit = 20,
     this.initialRoute,
     this.onQuitRequested,
+    this.keymapHub,
     super.key,
   });
 
@@ -109,6 +110,12 @@ final class GithubCliDashboard extends w.StatefulWidget {
   /// `/comments`.
   final String? initialRoute;
 
+  /// Shared keymap hub (also installed as the program interceptor by
+  /// the runner). When null, the dashboard creates its own hub for
+  /// surface registration/help scoping; raw keys still dispatch
+  /// directly (embedded/test contexts without an interceptor).
+  final tui.KeymapHub? keymapHub;
+
   @override
   w.State<GithubCliDashboard> createState() => _GithubCliDashboardState();
 }
@@ -118,6 +125,11 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   late final GithubDataNotifier _data;
   late final GithubDetailNotifier _detail;
   late final GithubDashboardUiState _uiState;
+  late final tui.KeymapHub _hub;
+  bool _appliedModalBlocking = false;
+  bool _appliedFocused = false;
+  bool _appliedRunTab = false;
+  bool _appliedDiffTab = false;
 
   late final GithubDashboardDataCoordinator _dataCoordinator;
   late final GithubDashboardDetailLoader _detailLoader;
@@ -150,6 +162,16 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   @override
   void initState() {
     super.initState();
+    _hub = widget.keymapHub ?? tui.KeymapHub();
+    _hub.push(
+      tui.ShortcutSurface(
+        id: 'github-dashboard',
+        bindings: githubDashboardBindings,
+      ),
+    );
+    _hub.push(tui.ShortcutSurface(id: 'github-focused'));
+    _hub.push(tui.ShortcutSurface(id: 'github-run'));
+    _hub.push(tui.ShortcutSurface(id: 'github-diff'));
     _queueScrollController.addListener(_onQueueScroll);
     final saved = GithubCliPersistence.load();
     _uiState = GithubDashboardUiState();
@@ -311,6 +333,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   void dispose() {
+    _hub.pop('github-diff');
+    _hub.pop('github-run');
+    _hub.pop('github-focused');
+    _hub.pop('github-dashboard');
     _dialogs.dispose();
     _queueScrollController.removeListener(_onQueueScroll);
     _queueScrollEvents.close();
@@ -723,7 +749,55 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     });
   }
 
+  /// Keeps hub surfaces in sync with modal/focused/detail state.
+  /// Runs from [_syncDialogs] (every update) because that state lives
+  /// in notifiers, not this State's build — build-driven scopes would
+  /// go stale. Replaces only on change (lists are canonical).
+  void _syncKeymapSurfaces() {
+    final modal = _modalBlockingShortcuts;
+    if (modal != _appliedModalBlocking) {
+      _appliedModalBlocking = modal;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-dashboard',
+          bindings: modal ? const [] : githubDashboardBindings,
+        ),
+      );
+    }
+    final focused = _uiState.layoutMode.isFocused;
+    if (focused != _appliedFocused) {
+      _appliedFocused = focused;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-focused',
+          bindings: focused ? githubFocusedShortcutBindings : const [],
+        ),
+      );
+    }
+    final runTab = _detailLoader.runTabActive;
+    if (runTab != _appliedRunTab) {
+      _appliedRunTab = runTab;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-run',
+          bindings: runTab ? githubRunShortcutBindings : const [],
+        ),
+      );
+    }
+    final diffTab = _detailLoader.diffTabActive;
+    if (diffTab != _appliedDiffTab) {
+      _appliedDiffTab = diffTab;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-diff',
+          bindings: diffTab ? githubDiffShortcutBindings : const [],
+        ),
+      );
+    }
+  }
+
   void _syncDialogs() {
+    _syncKeymapSurfaces();
     _dialogs.reconcile(
       githubDashboardDialogs(
         detail: _detail,
@@ -732,7 +806,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: true,
-        helpRows: githubDashboardShortcutHelpRows,
+        helpRows: _scopedHelpRows(),
         savedSearches: _uiState.savedSearches,
         onSearchSubmitted: _uiState.recordSavedSearch,
         onOpenCommitDiff: _openCommitDiffPage,
@@ -743,7 +817,52 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     );
   }
 
+  /// Palette/dialogs/search/help open: plain keys belong to those
+  /// widgets, not to dashboard shortcuts (hub bindings are emptied
+  /// and the raw path is gated).
+  bool get _modalBlockingShortcuts =>
+      _uiState.commandPaletteOpen ||
+      _detail.repoPromptOpen ||
+      _detail.searchOpen ||
+      _detail.helpOpen ||
+      _detail.submitReviewItem != null ||
+      _detail.assigneesItem != null ||
+      _detail.repoBrowserOpen ||
+      _detail.codeSearchOpen ||
+      _detail.createIssueOpen ||
+      _detail.repositoryListOpen;
+
+  /// An inline detail pane (comments/merge/labels/prompt) is open:
+  /// most plain shortcuts are suppressed (load-next-page and the
+  /// detail panes' own keys still work).
+  bool get _detailPaneOpen =>
+      _detail.detailItem != null ||
+      _detail.mergeInfoItem != null ||
+      _detail.repositoryLabelsItem != null ||
+      _detail.actionPrompt != null;
+
+  /// Scoped help rows for the current context, from the hub binding
+  /// catalogs (base + whichever conditional surfaces are active).
+  List<(String key, String description)> _scopedHelpRows() =>
+      githubHelpRowsFromBindings([
+        ...githubDashboardBindings,
+        if (_uiState.layoutMode.isFocused) ...githubFocusedShortcutBindings,
+        if (_detailLoader.runTabActive) ...githubRunShortcutBindings,
+        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
+      ]);
+
   tui.Cmd? _handleUpdateInner(tui.Msg msg) {
+    if (msg is tui.BatchMsg) {
+      final cmds = <tui.Cmd>[];
+      for (final m in msg.messages) {
+        final c = _handleUpdateInner(m);
+        if (c != null) cmds.add(c);
+      }
+      return cmds.isEmpty ? null : tui.ParallelCmd(cmds);
+    }
+    if (msg is tui.KeymapActionMsg) {
+      return _dispatchShortcutAction(msg) ?? tui.Cmd.none();
+    }
     if (msg is GithubQueueEndReachedMsg) {
       if (!_atQueueEnd || !_queue.canLoadCurrentPage) {
         return null;
@@ -824,21 +943,16 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   }
 
   tui.Cmd? _handleKey(tui.KeyMsg msg) {
-    if (_uiState.commandPaletteOpen) return null;
-    if (_detail.repoPromptOpen ||
-        _detail.searchOpen ||
-        _detail.helpOpen ||
-        _detail.submitReviewItem != null ||
-        _detail.assigneesItem != null ||
-        _detail.repoBrowserOpen ||
-        _detail.codeSearchOpen ||
-        _detail.createIssueOpen ||
-        _detail.repositoryListOpen) {
-      return null;
-    }
+    if (_modalBlockingShortcuts) return null;
+    return _dispatchShortcut(githubDashboardShortcutFor(msg), msg);
+  }
 
-    final shortcut = githubDashboardShortcutFor(msg);
-
+  /// Shared dispatch for raw keys and hub actions (synthetic key
+  /// messages built from the action's triggering key).
+  tui.Cmd? _dispatchShortcut(
+    GithubDashboardShortcut? shortcut,
+    tui.KeyMsg msg,
+  ) {
     // Allow loading more items even when a detail pane is open.
     if (shortcut == GithubDashboardShortcut.loadNextPage) {
       return _queue.isSearchActive
@@ -846,10 +960,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
           : _dataCoordinator.loadCurrentPage(replace: false);
     }
 
-    if (_detail.detailItem != null ||
-        _detail.mergeInfoItem != null ||
-        _detail.repositoryLabelsItem != null ||
-        _detail.actionPrompt != null) {
+    if (_detailPaneOpen) {
       return null;
     }
 
@@ -885,14 +996,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (msg.key.isChar('E')) return _actions.openEditTitle();
     if (msg.key.isChar('W')) return _actions.openDispatchWorkflow();
     if (msg.key.isChar('g') || msg.key.isChar('G')) {
-      final toBottom = msg.key.isChar('G');
-      if (_uiState.layoutMode.isFocused) {
-        _detailScrollController.jumpTo(
-          toBottom ? _detailScrollController.maxOffset : 0,
-        );
-        return tui.Cmd.none();
-      }
-      return _navigation.goToQueueEdge(bottom: toBottom);
+      return _goToEdge(msg.key.isChar('G'));
     }
     if (_uiState.layoutMode.isFocused) {
       final focusedCommand = _navigation.handleFocusedShortcut(shortcut);
@@ -957,6 +1061,125 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.createIssue => _actions.openCreateIssue(),
       null => null,
     };
+  }
+
+  tui.Cmd _goToEdge(bool toBottom) {
+    if (_uiState.layoutMode.isFocused) {
+      _detailScrollController.jumpTo(
+        toBottom ? _detailScrollController.maxOffset : 0,
+      );
+      return tui.Cmd.none();
+    }
+    return _navigation.goToQueueEdge(bottom: toBottom);
+  }
+
+  /// Hub action dispatch: conditional-surface ids first, then the
+  /// ad-hoc single-letter actions, then plain enum shortcuts through
+  /// the shared [_dispatchShortcut] path. Gates mirror the raw-key
+  /// order in [_dispatchShortcut].
+  tui.Cmd? _dispatchShortcutAction(tui.KeymapActionMsg msg) {
+    if (_modalBlockingShortcuts) return null;
+    final key = msg.key;
+    if (key == null) return null;
+    final synthetic = tui.KeyMsg(key);
+    if (msg.id == GithubDashboardShortcut.loadNextPage.name) {
+      return _dispatchShortcut(GithubDashboardShortcut.loadNextPage, synthetic);
+    }
+    if (_detailPaneOpen) return null;
+    if (msg.id.startsWith('focus')) return _dispatchFocusedAction(msg.id);
+    if (msg.id.startsWith('diff')) return _handleDiffAction(msg.id);
+    switch (msg.id) {
+      case 'rerunRun':
+        return _actions.rerunWorkflowRun(failedOnly: true);
+      case 'runLogs':
+        return _actions.openRunLogs();
+      case 'goToTop':
+        return _goToEdge(false);
+      case 'goToBottom':
+        return _goToEdge(true);
+      case 'repoBrowser':
+        return _actions.openRepoBrowser();
+      case 'codeSearch':
+        return _actions.openCodeSearch();
+      case 'editTitle':
+        return _actions.openEditTitle();
+      case 'dispatchWorkflow':
+        return _actions.openDispatchWorkflow();
+    }
+    final shortcut = githubShortcutForActionId(msg.id);
+    if (shortcut == null) return null;
+    return _dispatchShortcut(shortcut, synthetic);
+  }
+
+  tui.Cmd? _dispatchFocusedAction(String id) {
+    return switch (id) {
+      'focusNextItem' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.nextItem,
+      ),
+      'focusPreviousItem' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.previousItem,
+      ),
+      'focusNextPage' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.nextPage,
+      ),
+      'focusPreviousPage' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.previousPage,
+      ),
+      'focusNextTab' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.nextTab,
+      ),
+      'focusPreviousTab' => _navigation.handleFocusedShortcut(
+        GithubDashboardShortcut.previousTab,
+      ),
+      'focusTop' => _goToEdge(false),
+      'focusBottom' => _goToEdge(true),
+      _ => null,
+    };
+  }
+
+  tui.Cmd? _handleDiffAction(String id) {
+    return switch (id) {
+      'diffToggleFiles' => _toggleDiffFiles(),
+      'diffResolveThread' => _toggleDiffThreadAtAnchor(),
+      'diffAddComment' => _actions.openDiffCommentPrompt(
+        _currentDiffCommentTarget(),
+      ),
+      'diffToggleRange' => _toggleDiffRange(),
+      'diffCycleLayout' => _navigation.cycleDiffViewMode(),
+      'diffNextFile' => _moveDiffFile(1),
+      'diffPrevFile' => _moveDiffFile(-1),
+      'diffNextLine' => _moveDiffAnchor(1),
+      'diffPrevLine' => _moveDiffAnchor(-1),
+      'diffPageDown' => _scrollDiffViewport(_detailPageStep),
+      'diffPageUp' => _scrollDiffViewport(-_detailPageStep),
+      'diffNextDetailTab' => _navigation.cycleFocusedDetailTab(1),
+      'diffPrevDetailTab' => _navigation.cycleFocusedDetailTab(-1),
+      'diffSelectLeft' => _selectDiffSide(w.DiffCommentSide.left),
+      'diffSelectRight' => _selectDiffSide(w.DiffCommentSide.right),
+      _ => null,
+    };
+  }
+
+  tui.Cmd _toggleDiffFiles() {
+    setState(() => _uiState.showDiffFiles = !_uiState.showDiffFiles);
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd _toggleDiffThreadAtAnchor() {
+    final rootId = _diffReview.threadRootAtAnchor();
+    if (rootId == null) {
+      _detail.applyNotice('No review thread at this line.');
+      return tui.Cmd.none();
+    }
+    return _detailLoader.toggleReviewThreadResolved(rootId);
+  }
+
+  tui.Cmd _toggleDiffRange() {
+    setState(() {
+      _diffReview.ensureSelection();
+      _diffReview.controller.update(const d.DiffReviewToggleRangeMsg());
+    });
+    return tui.Cmd.none();
   }
 
   tui.Cmd? _handleDiffInteractionKey(
@@ -1086,22 +1309,27 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   w.Widget build(w.BuildContext context) {
     final themeChoice = _uiState.themeChoice;
 
-    return w.ThemeScope(
-      theme: themeChoice.theme(),
-      child: w.Navigator(
-        key: const w.ValueKey('github-dashboard-navigator'),
-        popBehavior: const w.PopBehavior(escapeEnabled: false),
-        initialRoute: widget.initialRoute ?? _routeForTab(_initialTabIndex),
-        observers: [_routeObserver],
-        onGenerateInitialRoutes: _generateInitialRoutes,
-        routes: {
-          '/': _buildTabRoute,
-          for (final routeName in _tabRouteNames) routeName: _buildTabRoute,
-          '/issues/:number': _buildTabRoute,
-          '/issues/:number/comments': _buildTabRoute,
-          '/pulls/:number': _buildTabRoute,
-          '/pulls/:number/comments': _buildTabRoute,
-        },
+    return w.KeymapHubScope(
+      hub: _hub,
+      helpActionId: null,
+      includeReachableInHelp: true,
+      child: w.ThemeScope(
+        theme: themeChoice.theme(),
+        child: w.Navigator(
+          key: const w.ValueKey('github-dashboard-navigator'),
+          popBehavior: const w.PopBehavior(escapeEnabled: false),
+          initialRoute: widget.initialRoute ?? _routeForTab(_initialTabIndex),
+          observers: [_routeObserver],
+          onGenerateInitialRoutes: _generateInitialRoutes,
+          routes: {
+            '/': _buildTabRoute,
+            for (final routeName in _tabRouteNames) routeName: _buildTabRoute,
+            '/issues/:number': _buildTabRoute,
+            '/issues/:number/comments': _buildTabRoute,
+            '/pulls/:number': _buildTabRoute,
+            '/pulls/:number/comments': _buildTabRoute,
+          },
+        ),
       ),
     );
   }

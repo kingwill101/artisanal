@@ -89,6 +89,22 @@ Future<void> runGithubCli(
   ProgramHost? host,
   ProgramOptions Function(ProgramOptions defaults)? options,
 }) async {
+  var resolvedOptions =
+      options?.call(defaultWidgetProgramOptions) ?? defaultWidgetProgramOptions;
+  if (replayPlan != null) {
+    resolvedOptions = resolvedOptions.copyWith(
+      replay: replayPlan.replay,
+      blockInputWhileReplay: replayPlan.blockInput,
+    );
+  }
+  // The keymap hub is the program interceptor; any pre-existing
+  // interceptor (custom options or replay) becomes a base layer so
+  // surface claims happen first and fallthrough still reaches it.
+  final priorInterceptor = resolvedOptions.interceptor;
+  final replayInterceptor = replayPlan?.interceptor;
+  final hub = tui.KeymapHub(base: [?priorInterceptor, ?replayInterceptor]);
+  resolvedOptions = resolvedOptions.copyWith(interceptor: hub);
+
   final app = WidgetApp(
     GithubCliDashboard(
       client: const GhCliClient(),
@@ -96,18 +112,9 @@ Future<void> runGithubCli(
       owner: config.owner,
       limit: config.limit,
       initialRoute: config.initialRoute,
+      keymapHub: hub,
     ),
   );
-
-  var resolvedOptions =
-      options?.call(defaultWidgetProgramOptions) ?? defaultWidgetProgramOptions;
-  if (replayPlan != null) {
-    resolvedOptions = resolvedOptions.copyWith(
-      replay: replayPlan.replay,
-      interceptor: replayPlan.interceptor,
-      blockInputWhileReplay: replayPlan.blockInput,
-    );
-  }
 
   await runWidgetApp(
     app,

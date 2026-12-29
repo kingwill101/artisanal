@@ -12,7 +12,6 @@ import '../ui/dashboard/detail_pane.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart';
 import '../ui/dialogs/commit_diff_page.dart';
-import '../ui/dialogs/help_dialog.dart' show githubPullRequestShortcutHelpRows;
 import 'dashboard.dart';
 import 'link_router.dart';
 import 'persistence.dart';
@@ -23,6 +22,7 @@ import 'detail_loader.dart';
 import 'diff_review_session.dart';
 import 'layout_mode.dart';
 import 'messages.dart';
+import 'shortcuts.dart';
 import 'theme.dart';
 import 'ui_state.dart';
 
@@ -30,17 +30,25 @@ final class GithubPullRequestView extends w.StatefulWidget {
   GithubPullRequestView({
     required this.client,
     required this.target,
+    this.keymapHub,
     super.key,
   });
 
   final GithubDashboardClient client;
   final GithubPullRequestTarget target;
 
+  /// Shared keymap hub (ancestor scope or runner-provided); see
+  /// `GithubCliDashboard.keymapHub`.
+  final tui.KeymapHub? keymapHub;
+
   @override
   w.State<GithubPullRequestView> createState() => _GithubPullRequestViewState();
 }
 
 final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
+  late final tui.KeymapHub _hub;
+  bool _appliedPrModal = false;
+  bool _appliedPrDiffTab = false;
   final _dialogs = GithubDialogNavigator();
   final _scrollController = w.WidgetScrollController();
 
@@ -87,6 +95,17 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   @override
   void initState() {
     super.initState();
+    _hub =
+        widget.keymapHub ??
+        w.KeymapHubScope.maybeOf(context) ??
+        tui.KeymapHub();
+    _hub.push(
+      tui.ShortcutSurface(
+        id: 'github-pr',
+        bindings: githubPullRequestShortcutBindings,
+      ),
+    );
+    _hub.push(tui.ShortcutSurface(id: 'github-pr-diff'));
     _target = widget.target;
     _data = GithubDataNotifier()..setRepository(_target.repository);
     _queue = GithubQueueNotifier(tabIndex: 2);
@@ -173,6 +192,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   @override
   void dispose() {
+    _hub.pop('github-pr-diff');
+    _hub.pop('github-pr');
     _dialogs.dispose();
     _queue.dispose();
     _data.dispose();
@@ -204,7 +225,33 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
     return cmd;
   }
 
+  /// Keeps PR hub surfaces in sync with modal/diff state (see the
+  /// dashboard's `_syncKeymapSurfaces` for why this is imperative).
+  void _syncKeymapSurfaces() {
+    final modal = _prBlockingShortcuts;
+    if (modal != _appliedPrModal) {
+      _appliedPrModal = modal;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-pr',
+          bindings: modal ? const [] : githubPullRequestShortcutBindings,
+        ),
+      );
+    }
+    final diffTab = _detailLoader.diffTabActive;
+    if (diffTab != _appliedPrDiffTab) {
+      _appliedPrDiffTab = diffTab;
+      _hub.replace(
+        tui.ShortcutSurface(
+          id: 'github-pr-diff',
+          bindings: diffTab ? githubDiffShortcutBindings : const [],
+        ),
+      );
+    }
+  }
+
   void _syncDialogs() {
+    _syncKeymapSurfaces();
     _dialogs.reconcile(
       githubDashboardDialogs(
         detail: _detail,
@@ -213,7 +260,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         detailLoader: _detailLoader,
         actions: _actions,
         includeRepositoryDialogs: false,
-        helpRows: githubPullRequestShortcutHelpRows,
+        helpRows: _scopedHelpRows(),
         savedSearches: _uiState.savedSearches,
         onSearchSubmitted: _uiState.recordSavedSearch,
         onOpenCommitDiff: _openCommitDiffPage,
@@ -225,6 +272,17 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   }
 
   tui.Cmd? _handleUpdateInner(tui.Msg msg) {
+    if (msg is tui.BatchMsg) {
+      final cmds = <tui.Cmd>[];
+      for (final m in msg.messages) {
+        final c = _handleUpdateInner(m);
+        if (c != null) cmds.add(c);
+      }
+      return cmds.isEmpty ? null : tui.ParallelCmd(cmds);
+    }
+    if (msg is tui.KeymapActionMsg) {
+      return _dispatchPrAction(msg) ?? tui.Cmd.none();
+    }
     if (msg is GithubPullRequestLoadedMsg) {
       final dashboard = _dashboardFor(msg.pullRequest);
       setState(() {
@@ -349,6 +407,109 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           modes[(_uiState.diffViewMode.index + 1) % modes.length];
     });
     return tui.Cmd.none();
+  }
+
+  /// Scoped help rows for the current context (PR catalog + diff
+  /// surface while the diff tab is active).
+  List<(String key, String description)> _scopedHelpRows() =>
+      githubHelpRowsFromBindings([
+        ...githubPullRequestShortcutBindings,
+        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
+      ]);
+
+  /// Hub action dispatch for the PR view, mirroring [_handleKey].
+  /// True modal/input states for hub binding purposes (the comments
+  /// and merge panes are views, not modals: their keys dispatch
+  /// normally; see [_modalOpen] for the stricter raw-key gate).
+  bool get _prBlockingShortcuts =>
+      _uiState.commandPaletteOpen ||
+      _detail.repoPromptOpen ||
+      _detail.searchOpen ||
+      _detail.helpOpen ||
+      _detail.submitReviewItem != null ||
+      _detail.assigneesItem != null ||
+      _detail.repoBrowserOpen ||
+      _detail.codeSearchOpen ||
+      _detail.actionPrompt != null ||
+      _detail.repositoryLabelsItem != null;
+
+  tui.Cmd? _dispatchPrAction(tui.KeymapActionMsg msg) {
+    if (_prBlockingShortcuts) return null;
+    if (msg.id.startsWith('diff')) return _handleDiffAction(msg.id);
+    return switch (msg.id) {
+      'quit' => tui.Cmd.quit(),
+      'refresh' => _reload(),
+      'openBrowser' => _detailLoader.openSelectedUrl(),
+      'commandPalette' => _openCommandPalette(),
+      'cycleTheme' => _cycleTheme(),
+      'viewComments' => _detailLoader.openSelectedComments(),
+      'viewReviewComments' => _detailLoader.openSelectedReviewComments(),
+      'submitReview' => _actions.openSubmitReview(),
+      'viewDiff' => _detailLoader.openSelectedDiff(),
+      'viewMergeInfo' => _detailLoader.openSelectedMergeInfo(),
+      'addComment' => _actions.openActionPrompt(
+        GithubActionPromptKind.addComment,
+      ),
+      'addLabels' => _detailLoader.openSelectedRepositoryLabels(),
+      'removeLabels' => _actions.openActionPrompt(
+        GithubActionPromptKind.removeLabels,
+      ),
+      'search' => _detailLoader.openSearch(),
+      'help' => _detailLoader.openHelp(),
+      'editTitle' => _actions.openEditTitle(),
+      'nextPr' => _navigatePr(1),
+      'previousPr' => _navigatePr(-1),
+      'openDashboard' => _openDashboard(),
+      'goToTop' => _scrollToEdge(false),
+      'goToBottom' => _scrollToEdge(true),
+      'nextItem' => _scrollDetailBy(1),
+      'previousItem' => _scrollDetailBy(-1),
+      'nextPage' => _scrollDetailBy(_pageStep),
+      'previousPage' => _scrollDetailBy(-_pageStep),
+      'nextTab' => _cycleDetailTab(1),
+      'previousTab' => _cycleDetailTab(-1),
+      _ => null,
+    };
+  }
+
+  tui.Cmd _scrollToEdge(bool toBottom) {
+    _scrollController.jumpTo(toBottom ? _scrollController.maxOffset : 0);
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd? _handleDiffAction(String id) {
+    return switch (id) {
+      'diffToggleFiles' => _togglePrDiffFiles(),
+      'diffResolveThread' => _togglePrDiffThread(),
+      'diffAddComment' => _openDiffCommentPrompt(),
+      'diffToggleRange' => _toggleDiffRange(),
+      'diffCycleLayout' => _cycleDiffLayout(),
+      'diffNextFile' => _moveDiffFile(1),
+      'diffPrevFile' => _moveDiffFile(-1),
+      'diffNextLine' => _moveDiffAnchor(1),
+      'diffPrevLine' => _moveDiffAnchor(-1),
+      'diffPageDown' => _scrollDiffViewport(_pageStep),
+      'diffPageUp' => _scrollDiffViewport(-_pageStep),
+      'diffNextDetailTab' => _cycleDetailTab(1),
+      'diffPrevDetailTab' => _cycleDetailTab(-1),
+      'diffSelectLeft' => _selectDiffSide(w.DiffCommentSide.left),
+      'diffSelectRight' => _selectDiffSide(w.DiffCommentSide.right),
+      _ => null,
+    };
+  }
+
+  tui.Cmd _togglePrDiffFiles() {
+    setState(() => _uiState.showDiffFiles = !_uiState.showDiffFiles);
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd _togglePrDiffThread() {
+    final rootId = _diffReview.threadRootAtAnchor();
+    if (rootId == null) {
+      _detail.applyNotice('No review thread at this line.');
+      return tui.Cmd.none();
+    }
+    return _detailLoader.toggleReviewThreadResolved(rootId);
   }
 
   tui.Cmd? _handleDiffKey(tui.KeyMsg msg) {
@@ -647,60 +808,65 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   @override
   w.Widget build(w.BuildContext context) {
     final themeChoice = _uiState.themeChoice;
-    return w.ThemeScope(
-      theme: themeChoice.theme(),
-      child: w.Navigator(
-        key: const w.ValueKey('github-pr-navigator'),
-        popBehavior: const w.PopBehavior(escapeEnabled: false),
-        initialRoute: '/',
-        routes: {
-          '/': (ctx) {
-            _dialogs.attach(w.Navigator.of(ctx));
-            return w.CommandPalette(
-              open: _uiState.commandPaletteOpen,
-              title: 'GitHub command center',
-              hint: 'comments, review, diff, actions...',
-              width: 72,
-              maxHeight: 24,
-              items: _uiState.commandPaletteOpen
-                  ? _commandItems.build()
-                  : const <w.CommandPaletteItem>[],
-              onDismiss: _closeCommandPalette,
-              child: w.Builder(
-                builder: (context) {
-                  final theme = w.ThemeScope.of(context);
-                  final size =
-                      w.MediaQuery.maybeOf(context)?.size ??
-                      const w.Size(100, 30);
-                  final width = size.width.toInt().clamp(60, 240);
-                  final height = size.height.toInt().clamp(18, 80);
-                  return w.Container(
-                    padding: const w.EdgeInsets.all(1),
-                    color: theme.background,
-                    child: w.Column(
-                      crossAxisAlignment: w.CrossAxisAlignment.stretch,
-                      children: [
-                        w.Expanded(
-                          child: _body(
-                            theme,
-                            width: width - 2,
-                            height: height - 4,
+    return w.KeymapHubScope(
+      hub: _hub,
+      helpActionId: null,
+      includeReachableInHelp: true,
+      child: w.ThemeScope(
+        theme: themeChoice.theme(),
+        child: w.Navigator(
+          key: const w.ValueKey('github-pr-navigator'),
+          popBehavior: const w.PopBehavior(escapeEnabled: false),
+          initialRoute: '/',
+          routes: {
+            '/': (ctx) {
+              _dialogs.attach(w.Navigator.of(ctx));
+              return w.CommandPalette(
+                open: _uiState.commandPaletteOpen,
+                title: 'GitHub command center',
+                hint: 'comments, review, diff, actions...',
+                width: 72,
+                maxHeight: 24,
+                items: _uiState.commandPaletteOpen
+                    ? _commandItems.build()
+                    : const <w.CommandPaletteItem>[],
+                onDismiss: _closeCommandPalette,
+                child: w.Builder(
+                  builder: (context) {
+                    final theme = w.ThemeScope.of(context);
+                    final size =
+                        w.MediaQuery.maybeOf(context)?.size ??
+                        const w.Size(100, 30);
+                    final width = size.width.toInt().clamp(60, 240);
+                    final height = size.height.toInt().clamp(18, 80);
+                    return w.Container(
+                      padding: const w.EdgeInsets.all(1),
+                      color: theme.background,
+                      child: w.Column(
+                        crossAxisAlignment: w.CrossAxisAlignment.stretch,
+                        children: [
+                          w.Expanded(
+                            child: _body(
+                              theme,
+                              width: width - 2,
+                              height: height - 4,
+                            ),
                           ),
-                        ),
-                        w.Divider(
-                          width: width - 2,
-                          style: theme.bodySmall.copy()
-                            ..foreground(theme.border),
-                        ),
-                        _footer(theme, themeChoice.label),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            );
+                          w.Divider(
+                            width: width - 2,
+                            style: theme.bodySmall.copy()
+                              ..foreground(theme.border),
+                          ),
+                          _footer(theme, themeChoice.label),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           },
-        },
+        ),
       ),
     );
   }

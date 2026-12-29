@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Keyboard shortcuts now run on artisanal's `KeymapHub`:
+  conditional surfaces for the dashboard base, focused layout,
+  run tab, diff tab, and the single-PR view (modal dialogs empty
+  the bindings so keys pass through to inputs). The runner installs
+  the hub as the program interceptor (replay/custom interceptors
+  become base layers), actions dispatch through the same handlers
+  as raw keys (raw fallback kept for embedded/test contexts), and
+  the `?` help dialog now shows the active surfaces' bindings
+  grouped by scope instead of a static list.
 - Startup is lazy and parallel: the dashboard metadata (repo view
   and counts, now fetched concurrently in both clients) and the
   initially visible tab's first page load in parallel, with an
