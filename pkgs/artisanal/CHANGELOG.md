@@ -2,9 +2,9 @@
 
 ## 0.7.0
 
-- `Program` now watches SIGTERM (where supported) and routes it
-  through the graceful quit path, so teardown disables mouse
-  reporting, bracketed paste, and alt screen and flushes those
+- `Program` now watches SIGTERM and SIGHUP (where supported) and
+  routes them through the graceful quit path, so teardown disables
+  mouse reporting, bracketed paste, and alt screen and flushes those
   sequences instead of leaking terminal modes into the shell when a
   TUI is killed (`kill`, IDE stop, terminal close). Disable with
   `ProgramOptions.withoutSignalHandlers()` as before.

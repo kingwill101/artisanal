@@ -58,6 +58,21 @@ ProcessSignalWatcher watchSigterm(void Function() handler) {
   }
 }
 
+/// Watches SIGHUP (terminal/tab close) for the same graceful-teardown
+/// reason as [watchSigterm]. Returns null where unsupported.
+ProcessSignalWatcher watchSighup(void Function() handler) {
+  // SIGHUP is unsupported on Windows (see watchSigterm).
+  if (io.Platform.isWindows) return null;
+  try {
+    return io.ProcessSignal.sighup.watch().listen(
+      (_) => handler(),
+      onError: (_) {},
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
 void killProcess(int pid) {
   try {
     io.Process.killPid(pid, io.ProcessSignal.sigtstp);

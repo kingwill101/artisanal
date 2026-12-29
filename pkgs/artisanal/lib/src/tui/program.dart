@@ -1465,6 +1465,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// Signal subscriptions.
   StreamSubscription<void>? _sigintSubscription;
   StreamSubscription<void>? _sigtermSubscription;
+  StreamSubscription<void>? _sighupSubscription;
   StreamSubscription<void>? _sigwinchSubscription;
   StreamSubscription<TerminalDimensions>? _backendResizeSubscription;
   StreamSubscription<void>? _backendShutdownSubscription;
@@ -2165,6 +2166,10 @@ class Program<M extends Model> with HotReloadMixin {
       // leaking them into the shell. Without a watcher the default
       // SIGTERM action terminates the process instantly.
       _sigtermSubscription = platform.watchSigterm(() {
+        quit();
+      });
+      // SIGHUP (terminal/tab close) has the same leak otherwise.
+      _sighupSubscription = platform.watchSighup(() {
         quit();
       });
     }
@@ -4668,6 +4673,8 @@ class Program<M extends Model> with HotReloadMixin {
     _sigintSubscription = null;
     await tryAsync(() async => _sigtermSubscription?.cancel());
     _sigtermSubscription = null;
+    await tryAsync(() async => _sighupSubscription?.cancel());
+    _sighupSubscription = null;
 
     await tryAsync(() async => _sigwinchSubscription?.cancel());
     _sigwinchSubscription = null;

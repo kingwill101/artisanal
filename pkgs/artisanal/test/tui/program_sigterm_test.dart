@@ -14,78 +14,83 @@ import 'package:test/test.dart';
 /// runner's own process would kill the runner when no watcher is
 /// installed yet.
 void main() {
-  test(
-    'SIGTERM disables mouse reporting during teardown',
-    () async {
-      // Platform.script points into the test runner's temp kernel dir,
-      // so resolve the fixture from the working directory instead:
-      // package root when run inside pkgs/artisanal, repo root when
-      // run via `dart test pkgs/artisanal` from the workspace root.
-      io.File? script;
-      var dir = io.Directory.current;
-      for (var depth = 0; depth < 4 && script == null; depth++) {
-        for (final rel in [
-          'test/tui/fixtures/sigterm_app.dart',
-          'pkgs/artisanal/test/tui/fixtures/sigterm_app.dart',
-        ]) {
-          final candidate = io.File('${dir.path}/$rel');
-          if (await candidate.exists()) {
-            script = candidate;
-            break;
+  for (final (name, signal) in [
+    ('SIGTERM', io.ProcessSignal.sigterm),
+    ('SIGHUP', io.ProcessSignal.sighup),
+  ]) {
+    test(
+      '$name disables mouse reporting during teardown',
+      () async {
+        // Platform.script points into the test runner's temp kernel dir,
+        // so resolve the fixture from the working directory instead:
+        // package root when run inside pkgs/artisanal, repo root when
+        // run via `dart test pkgs/artisanal` from the workspace root.
+        io.File? script;
+        var dir = io.Directory.current;
+        for (var depth = 0; depth < 4 && script == null; depth++) {
+          for (final rel in [
+            'test/tui/fixtures/sigterm_app.dart',
+            'pkgs/artisanal/test/tui/fixtures/sigterm_app.dart',
+          ]) {
+            final candidate = io.File('${dir.path}/$rel');
+            if (await candidate.exists()) {
+              script = candidate;
+              break;
+            }
           }
+          dir = dir.parent;
         }
-        dir = dir.parent;
-      }
-      expect(script, isNotNull, reason: 'sigterm fixture not found');
-      final scriptFile = script!;
+        expect(script, isNotNull, reason: 'sigterm fixture not found');
+        final scriptFile = script!;
 
-      final process = await io.Process.start(io.Platform.resolvedExecutable, [
-        scriptFile.path,
-      ]);
-      final output = StringBuffer();
-      final stdoutDone = process.stdout
-          .transform(utf8.decoder)
-          .listen(output.write)
-          .asFuture<void>();
-      // Keep stderr drained so the child never blocks on a full pipe.
-      unawaited(process.stderr.drain<void>().catchError((_) {}));
+        final process = await io.Process.start(io.Platform.resolvedExecutable, [
+          scriptFile.path,
+        ]);
+        final output = StringBuffer();
+        final stdoutDone = process.stdout
+            .transform(utf8.decoder)
+            .listen(output.write)
+            .asFuture<void>();
+        // Keep stderr drained so the child never blocks on a full pipe.
+        unawaited(process.stderr.drain<void>().catchError((_) {}));
 
-      try {
-        // Wait until the child is up and signal handlers are installed
-        // (READY prints just before run() starts; handlers install
-        // during setup, so add a grace delay after it).
-        final deadline = DateTime.now().add(const Duration(seconds: 10));
-        while (!output.toString().contains('READY')) {
-          if (DateTime.now().isAfter(deadline)) {
-            fail('child never became ready: $output');
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-
-        io.Process.killPid(process.pid, io.ProcessSignal.sigterm);
-        final exitCode = await process.exitCode.timeout(
-          const Duration(seconds: 10),
-        );
-        await stdoutDone.timeout(const Duration(seconds: 5));
-
-        expect(exitCode, 0);
-        expect(
-          output.toString(),
-          contains('MOUSE_ENABLED=false'),
-          reason: 'teardown must disable all-motion mouse reporting',
-        );
-        expect(output.toString(), contains('disableMouse'));
-      } finally {
-        // The child should already have exited; ensure no orphan leaks
-        // into the test run if an assertion above failed first.
         try {
-          io.Process.killPid(process.pid, io.ProcessSignal.sigkill);
-        } catch (_) {}
-      }
-    },
-    skip: io.Platform.isWindows
-        ? 'SIGTERM watching is unsupported on Windows'
-        : false,
-  );
+          // Wait until the child is up and signal handlers are installed
+          // (READY prints just before run() starts; handlers install
+          // during setup, so add a grace delay after it).
+          final deadline = DateTime.now().add(const Duration(seconds: 10));
+          while (!output.toString().contains('READY')) {
+            if (DateTime.now().isAfter(deadline)) {
+              fail('child never became ready: $output');
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+
+          io.Process.killPid(process.pid, signal);
+          final exitCode = await process.exitCode.timeout(
+            const Duration(seconds: 10),
+          );
+          await stdoutDone.timeout(const Duration(seconds: 5));
+
+          expect(exitCode, 0);
+          expect(
+            output.toString(),
+            contains('MOUSE_ENABLED=false'),
+            reason: 'teardown must disable all-motion mouse reporting',
+          );
+          expect(output.toString(), contains('disableMouse'));
+        } finally {
+          // The child should already have exited; ensure no orphan leaks
+          // into the test run if an assertion above failed first.
+          try {
+            io.Process.killPid(process.pid, io.ProcessSignal.sigkill);
+          } catch (_) {}
+        }
+      },
+      skip: io.Platform.isWindows
+          ? 'Signal watching is unsupported on Windows'
+          : false,
+    );
+  }
 }
