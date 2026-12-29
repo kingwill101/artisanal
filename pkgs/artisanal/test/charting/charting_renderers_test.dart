@@ -217,6 +217,29 @@ void main() {
       expect(output, isNot(contains('[0m')));
     });
 
+    test('reserved x-label row keeps y tick aligned with minimum marker', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawLineChart(
+        canvas,
+        area,
+        [1, 0, 1],
+        showMarkers: true,
+        xLabels: ['L', 'R'],
+        yLabels: ['0', '1'],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      final xRow = lines.indexWhere((l) => l.contains('L'));
+      final tickRow = lines.indexWhere((l) => l.startsWith('0'));
+      final markerRow = lines.lastIndexWhere((l) => l.contains('●'));
+      expect(xRow, greaterThanOrEqualTo(0));
+      expect(tickRow, markerRow, reason: 'bottom tick aligns with minimum');
+      expect(markerRow, lessThan(xRow), reason: 'marker above x labels');
+    });
+
     test('draws Y labels along the left', () {
       final canvas = Canvas(30, 5);
       final area = Rectangle(minX: 0, minY: 0, maxX: 30, maxY: 5);

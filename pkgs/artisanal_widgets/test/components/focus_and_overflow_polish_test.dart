@@ -1718,6 +1718,48 @@ void main() {
       expect(dismissed, 1);
     });
 
+    test('Drawer Escape yields to nested content first', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      var dismissed = 0;
+      var nestedEscapes = 0;
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Drawer(
+            open: true,
+            onDismiss: () {
+              dismissed++;
+              return null;
+            },
+            drawer: Focusable(
+              focusId: 'drawer-inner',
+              controller: focus,
+              onKey: (msg) {
+                if (msg.key.type == KeyType.escape) {
+                  nestedEscapes++;
+                  return Cmd.none();
+                }
+                return null;
+              },
+              child: Text('DrawerPick'),
+            ),
+            child: Text('Main'),
+          ),
+        ),
+      );
+      focus.requestFocus('drawer-inner');
+      tester.pump();
+      tester.sendSpecialKey(KeyType.escape);
+      expect(nestedEscapes, 1);
+      expect(dismissed, 0, reason: 'nested handler consumed Escape');
+      focus.clearFocus();
+      tester.pump();
+      tester.sendSpecialKey(KeyType.escape);
+      expect(dismissed, 1, reason: 'unconsumed Escape dismisses');
+    });
+
     test('Sidebar clamps to the available width', () async {
       final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
       addTearDown(tester.dispose);

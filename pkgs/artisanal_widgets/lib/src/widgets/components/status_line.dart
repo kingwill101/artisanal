@@ -229,13 +229,21 @@ class StatusLine extends StatelessWidget {
       final leftNatural = _regionNaturalWidth(left);
       final rightNatural = _regionNaturalWidth(right);
       final centerNatural = _regionNaturalWidth(center);
+      // Spacer() cells (one per gap between regions) come out of
+      // the same budget before text allocations.
+      final spacerCells =
+          (left.isNotEmpty || center.isNotEmpty ? 1 : 0) +
+          (center.isNotEmpty || right.isNotEmpty ? 1 : 0);
+      final textAvail = availWidth - spacerCells > 0
+          ? availWidth - spacerCells
+          : 0;
       final total = leftNatural + centerNatural + rightNatural;
-      if (total > availWidth) {
-        final leftAlloc = leftNatural < availWidth ? leftNatural : availWidth;
-        final rightAlloc = rightNatural < availWidth - leftAlloc
+      if (total > textAvail) {
+        final leftAlloc = leftNatural < textAvail ? leftNatural : textAvail;
+        final rightAlloc = rightNatural < textAvail - leftAlloc
             ? rightNatural
-            : availWidth - leftAlloc;
-        final centerAlloc = availWidth - leftAlloc - rightAlloc;
+            : textAvail - leftAlloc;
+        final centerAlloc = textAvail - leftAlloc - rightAlloc;
         return Row(
           gap: 0,
           children: [

@@ -533,10 +533,13 @@ class _FocusableState extends State<Focusable> {
       if (widget.enabled) {
         _controller?.register(_focusId, parentId: _parentId);
       } else {
+        // Drop navigation membership before clearing focus so a
+        // synchronous blur callback (e.g. onBlur: controller.next)
+        // cannot re-select this node as the focused disabled control.
+        _controller?.register(_focusId, parentId: _parentId, focusable: false);
         if (_controller?.focusedId == _focusId) {
           _controller?.clearFocus();
         }
-        _controller?.register(_focusId, parentId: _parentId, focusable: false);
       }
       _syncFocus();
     }
@@ -618,7 +621,24 @@ class _FocusableState extends State<Focusable> {
     final focused =
         widget.enabled &&
         (_controller?.isFocused(_focusId, searchPath: true) ?? _focused);
-    if (!focused) return null;
+    if (!focused) {
+      // Explicit-controller recovery: a Focusable driven by an
+      // explicit controller that no FocusScope owns has no scope
+      // boundary to recover at, so Tab resumes traversal here when
+      // that controller holds no focus. Scope-owned controllers are
+      // excluded (their FocusScope boundary handles recovery after
+      // focused controls decline, avoiding sibling-scope steals).
+      final explicit = widget.controller;
+      if (widget.enabled &&
+          explicit != null &&
+          !identical(FocusScope.of(context), explicit) &&
+          msg is KeyMsg &&
+          msg.key.type == KeyType.tab &&
+          explicit.recoverTabTraversal(backwards: msg.key.shift)) {
+        return Cmd.none();
+      }
+      return null;
+    }
     if (msg is KeyMsg) {
       final result = widget.onKey?.call(msg);
       if (result != null) return result;

@@ -1425,14 +1425,16 @@ class _TextFieldState extends State<TextField> {
     if (oldWidget.enabled != widget.enabled) {
       // Disabled fields leave traversal (ancestry kept) and release
       // focus so Tab cannot strand on them.
-      if (!widget.enabled && _focusController?.focusedId == _focusId) {
-        _focusController?.clearFocus();
-      }
+      // Register non-focusable before clearing focus so a synchronous
+      // blur listener cannot re-select this field.
       _focusController?.register(
         _focusId,
         parentId: FocusScope.nearestScopeId(context),
         focusable: widget.enabled,
       );
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
       _syncFocusFromController();
     }
 
@@ -2063,14 +2065,16 @@ class _TextAreaState extends State<TextArea> {
     _applyConfig();
 
     if (oldWidget.enabled != widget.enabled) {
-      if (!widget.enabled && _focusController?.focusedId == _focusId) {
-        _focusController?.clearFocus();
-      }
+      // Register non-focusable before clearing focus so a synchronous
+      // blur listener cannot re-select this field.
       _focusController?.register(
         _focusId,
         parentId: FocusScope.nearestScopeId(context),
         focusable: widget.enabled,
       );
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
       _syncFocusFromController();
     }
 

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/style.dart' show Color;
 import 'package:artisanal/terminal.dart' show KeyType;
 
@@ -27,7 +27,7 @@ import 'sidebar.dart';
 /// )
 
 /// ```
-class Drawer extends StatelessWidget {
+class Drawer extends StatefulWidget {
   Drawer({
     required this.child,
     required this.drawer,
@@ -52,63 +52,86 @@ class Drawer extends StatelessWidget {
   final double backdropOpacity;
 
   @override
-  Widget build(BuildContext context) {
-    if (!open) return child;
-    final theme = ThemeScope.of(context);
-    final dimmedChild = backdropOpacity > 0.0
-        ? Tint(
-            color: backdropColor ?? theme.background,
-            opacity: backdropOpacity,
-            child: child,
-          )
-        : child;
+  State<Drawer> createState() => _DrawerState();
+}
 
-    final dismissLayer = dismissible
-        ? GestureDetector(onTap: () => onDismiss?.call(), child: Container())
+class _DrawerState extends State<Drawer> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    // Post-child: nested content (e.g. a TextEditor search bar) gets
+    // first claim on Escape; only an unconsumed Escape dismisses.
+    if (widget.open &&
+        widget.dismissible &&
+        widget.onDismiss != null &&
+        msg is KeyMsg &&
+        msg.key.type == KeyType.escape) {
+      return widget.onDismiss!() ?? Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.open) return widget.child;
+    final theme = ThemeScope.of(context);
+    final dimmedChild = widget.backdropOpacity > 0.0
+        ? Tint(
+            color: widget.backdropColor ?? theme.background,
+            opacity: widget.backdropOpacity,
+            child: widget.child,
+          )
+        : widget.child;
+
+    final dismissLayer = widget.dismissible
+        ? GestureDetector(
+            onTap: () => widget.onDismiss?.call(),
+            child: Container(),
+          )
         : Container();
 
-    // Never wider than the screen (minus a 1-cell backdrop strip so the
-    // dismiss layer stays reachable when the requested width exceeds it).
-    final screenW = MediaQuery.of(context).size.width.round();
-    final effectiveWidth = screenW > 0
-        ? math.min(width, math.max(1, screenW - 1))
-        : width;
-    final panel = SizedBox(width: effectiveWidth, child: drawer);
-    final positioned = side == SidebarSide.left
-        ? Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: effectiveWidth,
-            child: panel,
-          )
-        : Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: effectiveWidth,
-            child: panel,
-          );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Never wider than the available width (minus a 1-cell
+        // backdrop strip so the dismiss layer stays reachable when
+        // the requested width exceeds it). Falls back to the
+        // requested width with neither constraints nor a MediaQuery.
+        final availW = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ??
+                  widget.width + 1);
+        final effectiveWidth = math.min(widget.width, math.max(1, availW - 1));
+        final panel = SizedBox(width: effectiveWidth, child: widget.drawer);
+        final positioned = widget.side == SidebarSide.left
+            ? Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: effectiveWidth,
+                child: panel,
+              )
+            : Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: effectiveWidth,
+                child: panel,
+              );
 
-    final stack = Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(ignoring: true, child: dimmedChild),
-        Positioned(left: 0, right: 0, top: 0, bottom: 0, child: dismissLayer),
-        positioned,
-      ],
-    );
-
-    if (!dismissible || onDismiss == null) return stack;
-    return KeyboardListener(
-      onKey: (msg) {
-        if (msg.key.type == KeyType.escape) {
-          onDismiss!();
-          return Cmd.none();
-        }
-        return null;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(ignoring: true, child: dimmedChild),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: dismissLayer,
+            ),
+            positioned,
+          ],
+        );
       },
-      child: stack,
     );
   }
 }

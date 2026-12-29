@@ -78,6 +78,13 @@ class PromptFooterBar extends StatelessWidget {
               children: [
                 for (final hint in hints)
                   Flexible(
+                    // Proportional to natural width: hints that fit
+                    // together render at full size instead of each
+                    // being capped at an equal share.
+                    flex:
+                        Layout.visibleLength(hint.key) +
+                        1 +
+                        Layout.visibleLength(hint.description),
                     child: _FooterHint(
                       keyLabel: hint.key,
                       description: hint.description,

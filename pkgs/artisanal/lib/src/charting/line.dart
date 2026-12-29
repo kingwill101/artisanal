@@ -94,10 +94,22 @@ void drawMultiSeriesLineChart(
   final height = area.height;
   if (width <= 1 || height <= 1 || seriesList.isEmpty) return;
 
+  // Reserve the bottom row for x-axis labels: grid, braille line, and
+  // markers all plot inside the reduced area so data rows align with
+  // the y ticks drawn by drawAxisLabels.
+  final hasXLabels = xLabels != null && xLabels.isNotEmpty;
+  final plotHeight = hasXLabels && height > 1 ? height - 1 : height;
+  final plotArea = Rectangle(
+    minX: area.minX,
+    minY: area.minY,
+    maxX: area.maxX,
+    maxY: area.minY + plotHeight,
+  );
+
   if (showGrid) {
     drawGrid(
       screen,
-      area,
+      plotArea,
       rows: gridRows,
       cols: gridCols,
       style: gridStyle,
@@ -122,7 +134,7 @@ void drawMultiSeriesLineChart(
   }
 
   final bWidth = width * 2;
-  final bHeight = height * 4;
+  final bHeight = plotHeight * 4;
 
   // Draw each series with its own color.
   for (var si = 0; si < seriesList.length; si++) {
@@ -160,17 +172,21 @@ void drawMultiSeriesLineChart(
       }
     }
 
-    _renderBraille(screen, area, dots, style);
+    _renderBraille(screen, plotArea, dots, style);
 
     if (showMarkers) {
       for (var i = 0; i < n; i++) {
         final cellX = n <= 1 ? 0 : (i * (width - 1) / (n - 1)).round();
         final normalized = normalize(values[i], globalMin, globalMax);
-        final cellY = area.maxY - 1 - (normalized * (height - 1)).round();
+        final cellY =
+            area.minY +
+            plotHeight -
+            1 -
+            (normalized * (plotHeight - 1)).round();
         putCell(
           screen,
           (area.minX + cellX).clamp(area.minX, area.maxX - 1),
-          cellY.clamp(area.minY, area.maxY - 1),
+          cellY.clamp(area.minY, area.minY + plotHeight - 1),
           markerChar,
           style,
         );

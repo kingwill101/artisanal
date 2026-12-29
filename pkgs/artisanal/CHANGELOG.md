@@ -7,7 +7,9 @@
   before writing into cells) so endpoint clamping can't overwrite
   neighbours, y ticks distribute over the range above the x-label
   row instead of colliding at the bottom, and centering/clamping use
-  display width.
+  display width. Line charts now plot inside the same reduced area
+  (grid, braille line, and markers), keeping y ticks aligned with
+  their data rows.
 
 - Added `gotoTop`/`gotoBottom` bindings (`g`/Home, `G`/End) to the
   viewport keymap and wired them in `ViewportModel.update` (the

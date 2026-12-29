@@ -87,8 +87,18 @@
 - `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
   viewport goto bindings in core).
 - `Drawer` dismisses with Escape when dismissible (previously
-  backdrop-tap only); `Sidebar` clamps its width to the available
-  space minus the gap instead of painting past the edge.
+  backdrop-tap only), handled post-child so nested content keeps
+  first claim on Escape and `onDismiss`'s command is returned;
+  width now comes from layout constraints with a MediaQuery
+  fallback. `Sidebar` clamps its width to the available space minus
+  the gap instead of painting past the edge.
+- Focus disable paths drop navigation membership before clearing
+  focus (a synchronous `onBlur: controller.next` can no longer
+  re-select the just-disabled control), and explicitly-controlled
+  `Focusable`s recover Tab traversal without a `FocusScope`.
+- `PromptFooterBar` hints allocate proportionally to natural width
+  (hints that fit together render in full); `StatusLine` reserves
+  spacer cells inside its width budget.
 - More narrow-width ellipsizing: `KeyHint` descriptions,
   `ProgressIndicator`/`LinearProgressIndicator` bar cells clamp to
   the available width including label/borders, `StatusLine` text
