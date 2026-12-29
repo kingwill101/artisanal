@@ -84,7 +84,8 @@
 - Add a visual regression gallery (`test/visual_gallery_test.dart`):
   native-frame text goldens for focused buttons, dialogs, settings,
   popup menus, tables, palettes, tabs, and the main gallery demo at
-  representative sizes. Regenerate with `UPDATE_VISUAL_GOLDENS=1`.
+  representative sizes (including sparkline legends and the git diff
+  viewer). Regenerate with `UPDATE_VISUAL_GOLDENS=1`.
 - Make `AccentPanel` headers and `ActionButton` keyboard-focusable:
   both were pointer-only (no focus registration, Enter/Space did
   nothing). Headers toggle expansion and buttons activate from the

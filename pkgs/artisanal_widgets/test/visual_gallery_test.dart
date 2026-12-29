@@ -14,8 +14,9 @@ library;
 import 'dart:io';
 
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/uv.dart' show UvColor, UvStyle;
+import 'package:artisanal_widgets/charting.dart';
 import 'package:artisanal_widgets/testing.dart';
-import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../example/main.dart' show AppWidget;
@@ -240,6 +241,46 @@ void main() {
             onChanged: (_) => null,
           ),
         );
+      });
+    });
+
+    test('sparkline with legend at 32 cols', () async {
+      final tester = _tester(32, 12);
+      addTearDown(tester.dispose);
+      await _expectGolden('sparkline_legend_32', tester, () async {
+        await tester.pumpWidget(
+          SparklineChart(
+            values: [1, 2, 3, 2, 4, 3, 5],
+            legendEntries: [
+              ChartLegendEntry(
+                label: 'Throughput (requests/second)',
+                style: UvStyle(fg: UvColor.rgb(255, 0, 0)),
+              ),
+              ChartLegendEntry(
+                label: 'Errors (count)',
+                style: UvStyle(fg: UvColor.rgb(80, 180, 255)),
+              ),
+            ],
+          ),
+        );
+      });
+    });
+
+    test('git diff viewer scrolled at 80x24', () async {
+      final tester = _tester(80, 24);
+      addTearDown(tester.dispose);
+      await _expectGolden('gitdiff_scrolled_80x24', tester, () async {
+        final diff = [
+          'diff --git a/lib/main.dart b/lib/main.dart',
+          '--- a/lib/main.dart',
+          '+++ b/lib/main.dart',
+          '@@ -1,30 +1,30 @@',
+          for (var i = 0; i < 30; i++) '+added line $i',
+        ].join('\n');
+        await tester.pumpWidget(GitDiffViewer(diff: diff, height: 12));
+        for (var i = 0; i < 18; i++) {
+          tester.sendSpecialKey(KeyType.down);
+        }
       });
     });
 
