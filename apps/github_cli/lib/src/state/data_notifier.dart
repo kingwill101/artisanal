@@ -41,6 +41,16 @@ final class GithubDataNotifier extends ChangeNotifier {
   final _linkedIssueNumbers = <int>{};
   final _linkedPullRequestNumbers = <int>{};
 
+  /// Pages that arrived before any dashboard was applied (the
+  /// initial tab page now loads in parallel with the dashboard).
+  /// Drained by [applyLoaded] instead of being dropped.
+  GithubPage<GithubIssueItem>? _pendingIssuesPage;
+  bool _pendingIssuesReplace = true;
+  GithubPage<GithubPullRequestItem>? _pendingPullRequestsPage;
+  bool _pendingPullRequestsReplace = true;
+  GithubPage<GithubWorkflowRunItem>? _pendingWorkflowRunsPage;
+  bool _pendingWorkflowRunsReplace = true;
+
   GithubDashboardData? get dashboard => _dashboard;
   String? get repository => _repository;
   String? get owner => _owner;
@@ -274,7 +284,12 @@ final class GithubDataNotifier extends ChangeNotifier {
     _issueHasNextPage = true;
     _pullRequestHasNextPage = true;
     _workflowRunHasNextPage = true;
-    if (clearDashboard) _dashboard = null;
+    if (clearDashboard) {
+      _dashboard = null;
+      _pendingIssuesPage = null;
+      _pendingPullRequestsPage = null;
+      _pendingWorkflowRunsPage = null;
+    }
     notifyListeners();
   }
 
@@ -303,6 +318,36 @@ final class GithubDataNotifier extends ChangeNotifier {
     if (data.workflowRuns.isNotEmpty) {
       _workflowRunTotalCount = data.workflowRuns.length;
       _workflowRunHasNextPage = false;
+    }
+    // Drain pages that beat the dashboard load (parallel startup),
+    // unless the dashboard already carries that tab's items (the
+    // parallel page would only replace them with a first page).
+    final pendingIssues = _pendingIssuesPage;
+    if (pendingIssues != null) {
+      _pendingIssuesPage = null;
+      if (data.issues.isEmpty) {
+        applyIssuesPage(pendingIssues, replace: _pendingIssuesReplace);
+      }
+    }
+    final pendingPullRequests = _pendingPullRequestsPage;
+    if (pendingPullRequests != null) {
+      _pendingPullRequestsPage = null;
+      if (data.pullRequests.isEmpty) {
+        applyPullRequestsPage(
+          pendingPullRequests,
+          replace: _pendingPullRequestsReplace,
+        );
+      }
+    }
+    final pendingRuns = _pendingWorkflowRunsPage;
+    if (pendingRuns != null) {
+      _pendingWorkflowRunsPage = null;
+      if (data.workflowRuns.isEmpty) {
+        applyWorkflowRunsPage(
+          pendingRuns,
+          replace: _pendingWorkflowRunsReplace,
+        );
+      }
     }
     notifyListeners();
   }
@@ -362,12 +407,42 @@ final class GithubDataNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether every item in [pageItems] is already present in
+  /// [existing] (matched by [numberOf]). Used to absorb the parallel
+  /// startup page load when the dashboard landed first carrying the
+  /// tab's items: replacing with the first page would drop items the
+  /// dashboard already supplied beyond that page.
+  bool _isContainedPage<T>(
+    List<T> existing,
+    List<T> pageItems,
+    int Function(T item) numberOf,
+  ) {
+    if (existing.isEmpty || pageItems.isEmpty) return false;
+    final existingNumbers = existing.map(numberOf).toSet();
+    return pageItems.every((item) => existingNumbers.contains(numberOf(item)));
+  }
+
   void applyIssuesPage(
     GithubPage<GithubIssueItem> page, {
     required bool replace,
   }) {
     final data = _dashboard;
-    if (data == null) return;
+    if (data == null) {
+      _pendingIssuesPage = page;
+      _pendingIssuesReplace = replace;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
+    if (replace &&
+        _isContainedPage(data.issues, page.items, (item) => item.number)) {
+      _issueTotalCount = page.totalCount;
+      _issueHasNextPage = page.hasNextPage;
+      _issueCursor = (page.endCursor?.isEmpty ?? true) ? null : page.endCursor;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
     _dashboard = data.copyWith(
       issues: replace
           ? _withPinned(
@@ -391,7 +466,28 @@ final class GithubDataNotifier extends ChangeNotifier {
     required bool replace,
   }) {
     final data = _dashboard;
-    if (data == null) return;
+    if (data == null) {
+      _pendingPullRequestsPage = page;
+      _pendingPullRequestsReplace = replace;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
+    if (replace &&
+        _isContainedPage(
+          data.pullRequests,
+          page.items,
+          (item) => item.number,
+        )) {
+      _pullRequestTotalCount = page.totalCount;
+      _pullRequestHasNextPage = page.hasNextPage;
+      _pullRequestCursor = (page.endCursor?.isEmpty ?? true)
+          ? null
+          : page.endCursor;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
     _dashboard = data.copyWith(
       pullRequests: replace
           ? _withPinned(
@@ -417,7 +513,26 @@ final class GithubDataNotifier extends ChangeNotifier {
     required bool replace,
   }) {
     final data = _dashboard;
-    if (data == null) return;
+    if (data == null) {
+      _pendingWorkflowRunsPage = page;
+      _pendingWorkflowRunsReplace = replace;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
+    if (replace &&
+        _isContainedPage(
+          data.workflowRuns,
+          page.items,
+          (item) => item.number,
+        )) {
+      _workflowRunTotalCount = page.totalCount;
+      _workflowRunHasNextPage = page.hasNextPage;
+      _workflowRunNextPage = page.nextPage ?? _workflowRunNextPage + 1;
+      _finishPageLoading();
+      notifyListeners();
+      return;
+    }
     _dashboard = data.copyWith(
       workflowRuns: replace
           ? page.items

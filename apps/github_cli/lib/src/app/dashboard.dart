@@ -327,7 +327,13 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.owner != widget.owner) {
       _data.setTarget(repository: widget.repository, owner: widget.owner);
-      return _dataCoordinator.loadDashboard(clearDashboard: true);
+      // Load the visible tab's page in parallel with the dashboard
+      // metadata; the data layer buffers it if it lands first.
+      // Other tabs stay unloaded until first visited.
+      return tui.ParallelCmd([
+        _dataCoordinator.loadDashboard(clearDashboard: true),
+        _dataCoordinator.loadCurrentPage(replace: true),
+      ]);
     }
     return null;
   }
@@ -335,6 +341,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   @override
   tui.Cmd? handleInit() => tui.ParallelCmd([
     _dataCoordinator.loadDashboard(),
+    // Only the initially visible tab loads now, in parallel with the
+    // dashboard; every other tab/detail section loads on first visit.
+    _dataCoordinator.loadCurrentPage(replace: true),
     tui.Cmd.listen(_queueScrollEvents.stream, onData: (msg) => msg),
   ]);
 

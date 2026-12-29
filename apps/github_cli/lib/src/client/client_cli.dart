@@ -23,26 +23,40 @@ final class GhCliClient
       return _loadOwnerDashboard(owner!.trim(), limit: limit);
     }
 
-    final repoJson = await _runJson([
+    // Repo view and counts are independent when the repository is
+    // known upfront: run them concurrently instead of serially.
+    Future<Object?> loadCounts(String owner, String name) => _runJson([
+      'api',
+      'graphql',
+      '-f',
+      'query=$repositoryCountsQuery',
+      '-F',
+      'owner=$owner',
+      '-F',
+      'name=$name',
+    ]);
+
+    final repoFuture = _runJson([
       'repo',
       'view',
       ?repository,
       '--json',
       ghRepositoryFields.join(','),
     ]);
+    final paramParts = repository == null ? null : _repositoryParts(repository);
+    final countsFuture = paramParts == null
+        ? null
+        : loadCounts(paramParts.owner, paramParts.name);
 
-    final parts = _repositoryParts(ghString(ghMap(repoJson)['nameWithOwner']));
+    final repoJson = await repoFuture;
     final counts = ghMap(
-      await _runJson([
-        'api',
-        'graphql',
-        '-f',
-        'query=$repositoryCountsQuery',
-        '-F',
-        'owner=${parts.owner}',
-        '-F',
-        'name=${parts.name}',
-      ]),
+      await (countsFuture ??
+          () {
+            final parts = _repositoryParts(
+              ghString(ghMap(repoJson)['nameWithOwner']),
+            );
+            return loadCounts(parts.owner, parts.name);
+          }()),
     );
     return GithubDashboardData.fromJson(
       repository: {

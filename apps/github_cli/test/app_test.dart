@@ -921,6 +921,60 @@ void main() {
     );
   });
 
+  test(
+    'startup loads only the initial tab; other tabs load on visit',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final sample = _sampleDashboard();
+      final dashboardGate = Completer<void>();
+      final client = _FakeGithubClient(
+        sample.copyWith(
+          issues: const [],
+          pullRequests: const [],
+          workflowRuns: const [],
+        ),
+        pullRequest: sample.pullRequests.first,
+        loadGate: dashboardGate.future,
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      // The initial (PRs) tab page fires in parallel with the gated
+      // dashboard load, and nothing else loads upfront.
+      await _pumpUntil(tester, () => client.pullRequestsPageLoads == 1);
+      expect(client.dashboardLoads, 1);
+      expect(client.issuesPageLoads, 0);
+      expect(client.workflowRunsPageLoads, 0);
+      expect(client.overviewLoads, 0);
+      expect(client.notificationLoads, 0);
+
+      dashboardGate.complete();
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+      // The early page was buffered and applied: no duplicate load.
+      expect(client.pullRequestsPageLoads, 1);
+
+      tester.sendKey('2');
+      await _pumpUntil(tester, () => client.issuesPageLoads == 1);
+      expect(client.workflowRunsPageLoads, 0);
+      expect(client.overviewLoads, 0);
+      expect(client.notificationLoads, 0);
+
+      tester.sendKey('4');
+      await _pumpUntil(tester, () => client.workflowRunsPageLoads == 1);
+
+      tester.sendKey('5');
+      await _pumpUntil(tester, () => client.notificationLoads == 1);
+
+      tester.sendKey('1');
+      await _pumpUntil(tester, () => client.overviewLoads == 1);
+    },
+  );
+
   test('cross-repo issue link opens the issue even when not loaded', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
     addTearDown(() => tester.dispose());
@@ -3896,6 +3950,10 @@ final class _FakeGithubClient
   /// (like the real clients) so its tab pages load separately.
   final bool emptyDashboardForOtherRepositories;
   var issuesPageLoads = 0;
+  var pullRequestsPageLoads = 0;
+  var workflowRunsPageLoads = 0;
+  var overviewLoads = 0;
+  var notificationLoads = 0;
   final GithubWorkflowRunDetail runDetail;
   var dashboardLoads = 0;
   var pullRequestLoads = 0;
@@ -3938,6 +3996,7 @@ final class _FakeGithubClient
     required GithubOverviewFilter filter,
     required int limit,
   }) async {
+    overviewLoads++;
     await loadGate;
     return _sampleOverviewBucket(dashboard);
   }
@@ -3968,6 +4027,7 @@ final class _FakeGithubClient
     required int first,
     String? after,
   }) async {
+    pullRequestsPageLoads++;
     return GithubPage(
       items: dashboard.pullRequests.take(first).toList(growable: false),
       totalCount: dashboard.pullRequests.length,
@@ -4011,6 +4071,7 @@ final class _FakeGithubClient
     required int first,
     required int page,
   }) async {
+    workflowRunsPageLoads++;
     return GithubPage(
       items: dashboard.workflowRuns.take(first).toList(growable: false),
       totalCount: dashboard.workflowRuns.length,
@@ -4070,6 +4131,7 @@ final class _FakeGithubClient
 
   @override
   Future<List<GithubNotificationItem>> loadNotifications() async {
+    notificationLoads++;
     return notifications;
   }
 

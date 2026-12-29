@@ -213,13 +213,25 @@ final class GithubHttpClient
     if ((owner ?? '').trim().isNotEmpty) {
       return _loadOwnerDashboard(owner!.trim(), limit: limit);
     }
-    final repoJson = ghMap(await _get('/repos/$repository'));
-    final parts = _repositoryParts(ghString(repoJson['full_name']));
+    // Repo metadata and counts are independent: run concurrently.
+    final repoFuture = _get('/repos/$repository');
+    final paramParts = repository == null ? null : _repositoryParts(repository);
+    final countsFuture = paramParts == null
+        ? null
+        : _graphql(repositoryCountsQuery, {
+            'owner': paramParts.owner,
+            'name': paramParts.name,
+          });
+    final repoJson = ghMap(await repoFuture);
     final counts = ghMap(
-      await _graphql(repositoryCountsQuery, {
-        'owner': parts.owner,
-        'name': parts.name,
-      }),
+      await (countsFuture ??
+          () {
+            final parts = _repositoryParts(ghString(repoJson['full_name']));
+            return _graphql(repositoryCountsQuery, {
+              'owner': parts.owner,
+              'name': parts.name,
+            });
+          }()),
     );
     return GithubDashboardData.fromJson(
       repository: {

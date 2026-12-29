@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Startup is lazy and parallel: the dashboard metadata (repo view
+  and counts, now fetched concurrently in both clients) and the
+  initially visible tab's first page load in parallel, with an
+  early page buffered in the data layer if it beats the dashboard.
+  All other tabs (issues/PRs/actions/inbox/overview) and detail
+  sections (comments/commits/diff/review/merge/run) load only on
+  first visit, as before, now pinned by a startup call-count test.
 - Linked issues/PRs fetched by number are pinned in the data layer
   so a replace page load landing afterwards (the new repository's
   first page, still in flight when the linked item opens) no longer
