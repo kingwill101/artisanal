@@ -36,10 +36,12 @@ class _IdleModel implements Model {
 Future<void> main() async {
   final terminal = _RecordingTerminal(StdioTerminalBackend());
   stdout.writeln('READY');
+  await stdout.flush();
   await Program(
     const _IdleModel(),
     options: const ProgramOptions(mouseMode: MouseMode.allMotion),
     terminal: terminal,
   ).run();
   stdout.writeln('MOUSE_DISABLE_CALLED=${terminal.disableMouseCalled}');
+  await stdout.flush();
 }

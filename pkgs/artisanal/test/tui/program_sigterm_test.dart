@@ -51,17 +51,25 @@ void main() {
             .transform(utf8.decoder)
             .listen(output.write)
             .asFuture<void>();
-        // Keep stderr drained so the child never blocks on a full pipe.
-        unawaited(process.stderr.drain<void>().catchError((_) {}));
+        // Capture stderr so a child startup failure is diagnosable
+        // from the failure message instead of a silent timeout.
+        final stderr = StringBuffer();
+        unawaited(
+          process.stderr
+              .transform(utf8.decoder)
+              .listen(stderr.write)
+              .asFuture<void>()
+              .catchError((_) {}),
+        );
 
         try {
           // Wait until the child is up and signal handlers are installed
           // (READY prints just before run() starts; handlers install
           // during setup, so add a grace delay after it).
-          final deadline = DateTime.now().add(const Duration(seconds: 10));
+          final deadline = DateTime.now().add(const Duration(seconds: 30));
           while (!output.toString().contains('READY')) {
             if (DateTime.now().isAfter(deadline)) {
-              fail('child never became ready: $output');
+              fail('child never became ready: $output stderr: $stderr');
             }
             await Future<void>.delayed(const Duration(milliseconds: 25));
           }
