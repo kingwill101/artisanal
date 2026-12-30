@@ -298,6 +298,9 @@ class _WidgetBehaviorContext implements BehaviorContext {
   }
 
   @override
+  LayerHost? get layerHost => null;
+
+  @override
   void pushLayer(Object layer) {
     throw UnsupportedError('NavigationList does not provide behavior layers');
   }
@@ -305,6 +308,21 @@ class _WidgetBehaviorContext implements BehaviorContext {
   @override
   void popLayer(Object layer) {
     throw UnsupportedError('NavigationList does not provide behavior layers');
+  }
+
+  @override
+  String? get currentFocus => throw UnsupportedError(
+    'NavigationList does not provide a focus registry',
+  );
+
+  @override
+  bool requestFocus(String focusId) {
+    throw UnsupportedError('NavigationList does not provide a focus registry');
+  }
+
+  @override
+  bool restoreFocus(String? focusId) {
+    throw UnsupportedError('NavigationList does not provide a focus registry');
   }
 
   @override

@@ -52,6 +52,30 @@ class _RecordingContext implements BehaviorContext {
   final List<Object> pushed = <Object>[];
   final List<Object> popped = <Object>[];
   final List<BehaviorEffect> effects = <BehaviorEffect>[];
+  String? focusedId;
+  final List<String?> focusRequests = <String?>[];
+
+  @override
+  LayerHost? get layerHost => null;
+
+  @override
+  String? get currentFocus => focusedId;
+
+  @override
+  bool requestFocus(String focusId) {
+    focusRequests.add(focusId);
+    final changed = focusedId != focusId;
+    focusedId = focusId;
+    return changed;
+  }
+
+  @override
+  bool restoreFocus(String? focusId) {
+    focusRequests.add(focusId);
+    final changed = focusedId != focusId;
+    focusedId = focusId;
+    return changed;
+  }
 
   @override
   void requestRebuild() {
@@ -133,6 +157,8 @@ void main() {
         ..releasePointer()
         ..pushLayer('layer')
         ..popLayer('layer')
+        ..requestFocus('field')
+        ..restoreFocus('app')
         ..emit(message)
         ..run(command);
 
@@ -142,6 +168,9 @@ void main() {
       expect(context.released, 1);
       expect(context.pushed, <Object>['layer']);
       expect(context.popped, <Object>['layer']);
+      expect(context.currentFocus, 'app');
+      expect(context.focusRequests, <String?>['field', 'app']);
+      expect(context.layerHost, isNull);
       expect(context.effects, hasLength(2));
       expect((context.effects[0] as Emit).message, same(message));
       expect((context.effects[1] as Run).command, same(command));

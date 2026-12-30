@@ -16,6 +16,7 @@ library;
 
 import '../cmd.dart';
 import '../msg.dart';
+import 'layer_host.dart';
 
 /// Result of offering an event to a behavior.
 sealed class DispatchResult {
@@ -132,11 +133,40 @@ abstract interface class BehaviorContext {
   /// Release pointer capture for the owner.
   void releasePointer();
 
-  /// Push [layer] onto the host's layer stack.
+  /// Host layer registry, or `null` when the host does not support layers.
+  ///
+  /// Hosts with a registry implement [pushLayer]/[popLayer] by delegating to
+  /// [LayerHost.pushLayer]/[LayerHost.popLayer]. Hosts without one return
+  /// `null` here and throw [UnsupportedError] from [pushLayer]/[popLayer].
+  LayerHost? get layerHost;
+
+  /// Push [layer] (normally a `LayerEntry`) onto the host's layer stack.
+  ///
+  /// Hosts without layer support throw [UnsupportedError] rather than
+  /// silently dropping the layer.
   void pushLayer(Object layer);
 
   /// Pop [layer] from the host's layer stack.
+  ///
+  /// Hosts without layer support throw [UnsupportedError].
   void popLayer(Object layer);
+
+  /// ID of the currently focused element, or `null` when nothing is focused.
+  ///
+  /// Hosts without a focus registry throw [UnsupportedError], matching the
+  /// explicit capability behavior of [capturePointer].
+  String? get currentFocus;
+
+  /// Asks the host to focus [focusId]; returns whether focus changed.
+  ///
+  /// Hosts without a focus registry throw [UnsupportedError].
+  bool requestFocus(String focusId);
+
+  /// Restores focus to [focusId], or clears focus when `null`; returns
+  /// whether focus changed.
+  ///
+  /// Hosts without a focus registry throw [UnsupportedError].
+  bool restoreFocus(String? focusId);
 
   /// Report an [Emit] effect.
   void emit(Msg message);

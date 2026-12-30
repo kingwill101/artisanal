@@ -4,5 +4,10 @@
 library;
 
 export 'behavior.dart';
+export 'dismiss_behavior.dart';
+export 'focus_trap_behavior.dart';
+export 'layer_host.dart';
 export 'list_navigation.dart';
 export 'list_source.dart';
+export 'popup_behavior.dart';
+export 'position_behavior.dart';

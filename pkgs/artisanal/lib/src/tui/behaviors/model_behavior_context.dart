@@ -9,6 +9,7 @@ library;
 import '../cmd.dart';
 import '../msg.dart';
 import 'behavior.dart';
+import 'layer_host.dart';
 
 /// Minimal [BehaviorContext] for a TEA model host.
 final class ModelBehaviorContext implements BehaviorContext {
@@ -67,6 +68,25 @@ final class ModelBehaviorContext implements BehaviorContext {
   void popLayer(Object layer) {
     throw UnsupportedError('$ownerId does not provide behavior layers');
   }
+
+  // Layer/focus capabilities (added with the popup stack): this minimal
+  // TEA host has no layer registry or focus registry, so report null /
+  // throw explicitly — same contract as pointer capture above and as
+  // ListModel's context. PopupModel provides the real LayerHost + focus.
+  @override
+  LayerHost? get layerHost => null;
+
+  @override
+  String? get currentFocus =>
+      throw UnsupportedError('$ownerId does not provide a focus registry');
+
+  @override
+  bool requestFocus(String focusId) =>
+      throw UnsupportedError('$ownerId does not provide a focus registry');
+
+  @override
+  bool restoreFocus(String? focusId) =>
+      throw UnsupportedError('$ownerId does not provide a focus registry');
 
   @override
   void emit(Msg message) {

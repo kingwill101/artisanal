@@ -2,6 +2,24 @@
 
 ## 0.7.0
 
+- Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
+  (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
+  `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,
+  fit, flip, clamp); `DismissBehavior` for Escape/outside-press dismissal with
+  `DismissReason`, refusal/close callbacks, and open-only layer registration;
+  `FocusTrapBehavior` for initial focus, Tab/Shift-Tab containment, and
+  restore/direct focus on close; `PopupBehavior` composing them with
+  `open`/`close`/`toggle`/`place` and transactional open/close boundaries.
+- Added the pure-Dart host layer stack `LayerHost` with `LayerEntry` metadata
+  (`id`, `scope`, `focusOwner`, `dismissible`, `keysFirst`, `onDismiss`,
+  `bounds`) and topmost-first key routing (`keysFirst` before/after app) plus
+  inner-first outside-press targeting. `BehaviorContext` now exposes
+  `layerHost` and focus services (`currentFocus`, `requestFocus`,
+  `restoreFocus`); hosts without them return `null`/throw `UnsupportedError`.
+- Added `PopupModel` (a minimal Bubbles `ViewComponent` hosting `PopupBehavior`
+  and `LayerHost`, with placement, Escape/outside dismissal, focus restore,
+  and anchored overlay rendering) as the popup proof integration;
+  `PopupOpenMsg`/`PopupCloseMsg`/`PopupToggleMsg` drive open state.
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
   `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a

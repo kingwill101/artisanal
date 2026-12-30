@@ -78,6 +78,21 @@ class _FakeContext implements BehaviorContext {
   }
 
   @override
+  LayerHost? get layerHost => null;
+
+  @override
+  String? get currentFocus =>
+      throw UnsupportedError('test context has no focus registry');
+
+  @override
+  bool requestFocus(String focusId) =>
+      throw UnsupportedError('test context has no focus registry');
+
+  @override
+  bool restoreFocus(String? focusId) =>
+      throw UnsupportedError('test context has no focus registry');
+
+  @override
   void emit(Msg message) {
     emitted.add(Emit(message));
   }

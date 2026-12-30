@@ -1519,6 +1519,9 @@ class _ListModelBehaviorContext implements BehaviorContext {
   }
 
   @override
+  LayerHost? get layerHost => null;
+
+  @override
   void pushLayer(Object layer) {
     throw UnsupportedError('ListModel does not provide behavior layers');
   }
@@ -1526,6 +1529,20 @@ class _ListModelBehaviorContext implements BehaviorContext {
   @override
   void popLayer(Object layer) {
     throw UnsupportedError('ListModel does not provide behavior layers');
+  }
+
+  @override
+  String? get currentFocus =>
+      throw UnsupportedError('ListModel does not provide a focus registry');
+
+  @override
+  bool requestFocus(String focusId) {
+    throw UnsupportedError('ListModel does not provide a focus registry');
+  }
+
+  @override
+  bool restoreFocus(String? focusId) {
+    throw UnsupportedError('ListModel does not provide a focus registry');
   }
 
   @override
