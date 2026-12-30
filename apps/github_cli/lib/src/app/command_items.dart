@@ -90,6 +90,8 @@ final class GithubDashboardCommandItems {
     final hasSelection = item != null;
     final supportsIssueActions = item?.supportsIssueActions ?? false;
     final isPullRequest = item?.target == GithubDisplayTarget.pullRequest;
+    final isIssue = item?.target == GithubDisplayTarget.issue;
+    final isClosed = item?.isClosed ?? false;
     final isRun = item?.target == GithubDisplayTarget.workflowRun;
     final canOpen =
         (item?.url ?? data.dashboard?.repository.url ?? '').isNotEmpty;
@@ -434,9 +436,36 @@ final class GithubDashboardCommandItems {
         label: 'Close pull request',
         group: 'Mutate',
         tags: const ['close', 'danger'],
-        enabled: isPullRequest,
+        enabled: isPullRequest && !isClosed,
         onSelect: () => paletteAction(
           () => openActionPrompt(GithubActionPromptKind.closePullRequest),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Close issue',
+        group: 'Mutate',
+        tags: const ['close', 'danger'],
+        enabled: isIssue && !isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.closeIssue),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Reopen issue',
+        group: 'Mutate',
+        tags: const ['reopen'],
+        enabled: isIssue && isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.reopenIssue),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Reopen pull request',
+        group: 'Mutate',
+        tags: const ['reopen'],
+        enabled: isPullRequest && isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.reopenPullRequest),
         ),
       ),
       w.CommandPaletteItem(

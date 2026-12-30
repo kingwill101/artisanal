@@ -793,6 +793,17 @@ final class GithubDashboardActionCoordinator {
       detail.applyActionError('Type close to confirm.');
       return tui.Cmd.none();
     }
+    if (prompt.kind == GithubActionPromptKind.closeIssue &&
+        value.trim().toLowerCase() != 'close') {
+      detail.applyActionError('Type close to confirm.');
+      return tui.Cmd.none();
+    }
+    if ((prompt.kind == GithubActionPromptKind.reopenIssue ||
+            prompt.kind == GithubActionPromptKind.reopenPullRequest) &&
+        value.trim().toLowerCase() != 'reopen') {
+      detail.applyActionError('Type reopen to confirm.');
+      return tui.Cmd.none();
+    }
     if (prompt.kind == GithubActionPromptKind.cancelWorkflowRun &&
         value.trim().toLowerCase() != 'cancel') {
       detail.applyActionError('Type cancel to confirm.');
@@ -867,6 +878,24 @@ final class GithubDashboardActionCoordinator {
               number: prompt.item.number,
             );
             return const GithubActionCompletedMsg('Pull request closed.');
+          case GithubActionPromptKind.closeIssue:
+            await client().closeIssue(
+              repository: repository,
+              number: prompt.item.number,
+            );
+            return const GithubActionCompletedMsg('Issue closed.');
+          case GithubActionPromptKind.reopenIssue:
+            await client().reopenIssue(
+              repository: repository,
+              number: prompt.item.number,
+            );
+            return const GithubActionCompletedMsg('Issue reopened.');
+          case GithubActionPromptKind.reopenPullRequest:
+            await client().reopenPullRequest(
+              repository: repository,
+              number: prompt.item.number,
+            );
+            return const GithubActionCompletedMsg('Pull request reopened.');
           case GithubActionPromptKind.editTitle:
             await client().editItem(
               repository: repository,

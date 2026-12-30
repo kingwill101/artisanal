@@ -122,6 +122,8 @@ final githubDashboardBindings = <tui.ShortcutBinding>[
   _single('repoBrowser', 'B', 'browse repository files'),
   _single('codeSearch', 'S', 'search code'),
   _single('dispatchWorkflow', 'W', 'dispatch workflow'),
+  _single('closeItem', 'X', 'close issue / PR'),
+  _single('reopenItem', 'O', 'reopen issue / PR'),
 ];
 
 /// Single-PR view surface bindings.

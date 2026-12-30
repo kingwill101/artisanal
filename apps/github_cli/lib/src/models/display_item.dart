@@ -33,7 +33,14 @@ final class GithubDisplayItem {
     this.deletions = 0,
     this.changedFiles = 0,
     this.commitCount = 0,
+    this.state = '',
   });
+
+  /// `'open'`/`'closed'` for issues/PRs, or '' when unknown.
+  final String state;
+
+  /// Whether this item is known closed (unknown state counts as open).
+  bool get isClosed => state == 'closed';
 
   factory GithubDisplayItem.issue(
     GithubIssueItem issue, {
@@ -50,6 +57,7 @@ final class GithubDisplayItem {
       author: issue.author,
       authorAvatarUrl: issue.authorAvatarUrl,
       assignees: issue.assignees,
+      state: issue.state,
       status: issue.labels.isEmpty ? 'unlabeled' : issue.labels.first,
       updatedAt: issue.updatedAt,
       footer: [
@@ -82,6 +90,7 @@ final class GithubDisplayItem {
       author: pullRequest.author,
       authorAvatarUrl: pullRequest.authorAvatarUrl,
       assignees: pullRequest.assignees,
+      state: pullRequest.state,
       status: pullRequest.checks.label,
       updatedAt: pullRequest.updatedAt,
       footer:

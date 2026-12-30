@@ -856,6 +856,24 @@ final class GhCliClient
   }
 
   @override
+  Future<void> closeIssue({required String repository, required int number}) {
+    return _run(['issue', 'close', '$number', '--repo', repository]);
+  }
+
+  @override
+  Future<void> reopenIssue({required String repository, required int number}) {
+    return _run(['issue', 'reopen', '$number', '--repo', repository]);
+  }
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) {
+    return _run(['pr', 'reopen', '$number', '--repo', repository]);
+  }
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,

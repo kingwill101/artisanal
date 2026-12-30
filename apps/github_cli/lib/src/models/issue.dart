@@ -12,6 +12,7 @@ final class GithubIssueItem {
     required this.assignees,
     required this.commentCount,
     required this.updatedAt,
+    this.state = '',
     this.repository = '',
     this.authorAvatarUrl = '',
     this.labelDetails = const <GithubRepositoryLabel>[],
@@ -29,6 +30,9 @@ final class GithubIssueItem {
   final List<String> assignees;
   final int commentCount;
   final DateTime? updatedAt;
+
+  /// `'open'`/`'closed'` (normalized lowercase), or '' when unknown.
+  final String state;
 
   static GithubIssueItem fromJson(Map<String, Object?> json) {
     final labelDetails = _labelsFromJson(json['labels']);
@@ -49,6 +53,7 @@ final class GithubIssueItem {
           ? ghInt(json['commentsCount'])
           : ghCount(json['comments']),
       updatedAt: ghDate(json['updatedAt']),
+      state: ghString(json['state']).toLowerCase(),
     );
   }
 }

@@ -1610,6 +1610,99 @@ void main() {
     await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
   });
 
+  test('palette close issue confirms and calls the client', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('p');
+    tester.typeText('Close issue');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Close issue'));
+    tester.typeText('close');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.closeIssueCalls.isNotEmpty);
+    expect(client.closeIssueCalls, [('kingwill101/artisanal', 7)]);
+    await _pumpUntil(
+      tester,
+      () => !tester.view.contains('Type close to close issue'),
+    );
+  });
+
+  test('reopen a closed issue from the palette', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final sample = _sampleDashboard();
+    final client = _FakeGithubClient(
+      sample.copyWith(
+        issues: [
+          GithubIssueItem(
+            number: 7,
+            title: 'Wire dashboard',
+            body: 'Issue body from gh.',
+            url: 'https://example.test/issues/7',
+            repository: 'kingwill101/artisanal',
+            author: 'octo',
+            labels: const ['feature'],
+            assignees: const ['dev'],
+            commentCount: 1,
+            updatedAt: DateTime.utc(2026, 5, 1, 11),
+            state: 'closed',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('p');
+    tester.typeText('Reopen issue');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Reopen issue'));
+    tester.typeText('reopen');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.reopenIssueCalls.isNotEmpty);
+    expect(client.reopenIssueCalls, [('kingwill101/artisanal', 7)]);
+  });
+
+  test('hub X opens the close prompt for the selected issue', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'X'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    expect((action! as tui.KeymapActionMsg).id, 'closeItem');
+
+    tester.sendMsg(action);
+    await _pumpUntil(tester, () => tester.view.contains('Close issue'));
+  });
+
   test(
     'hub does not claim keys in dialogs; commit diff page owns its keys',
     () async {
@@ -4179,6 +4272,24 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,
@@ -4250,6 +4361,9 @@ final class _FakeGithubClient
   var workflowRunsPageLoads = 0;
   var overviewLoads = 0;
   var notificationLoads = 0;
+  final closeIssueCalls = <(String repository, int number)>[];
+  final reopenIssueCalls = <(String repository, int number)>[];
+  final reopenPullRequestCalls = <(String repository, int number)>[];
   final GithubWorkflowRunDetail runDetail;
   var dashboardLoads = 0;
   var pullRequestLoads = 0;
@@ -4795,6 +4909,30 @@ final class _FakeGithubClient
   }) async {}
 
   @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {
+    closeIssueCalls.add((repository, number));
+  }
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {
+    reopenIssueCalls.add((repository, number));
+  }
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {
+    reopenPullRequestCalls.add((repository, number));
+  }
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,
@@ -5192,6 +5330,24 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,
@@ -5547,6 +5703,24 @@ final class _FlakyGithubClient implements GithubDashboardClient {
 
   @override
   Future<void> closePullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
     required String repository,
     required int number,
   }) async {}

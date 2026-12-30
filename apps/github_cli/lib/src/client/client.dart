@@ -263,6 +263,15 @@ abstract interface class GithubDashboardClient {
     required int number,
   });
 
+  Future<void> closeIssue({required String repository, required int number});
+
+  Future<void> reopenIssue({required String repository, required int number});
+
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  });
+
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,

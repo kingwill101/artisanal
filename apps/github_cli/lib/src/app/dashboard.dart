@@ -1068,6 +1068,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
             : _selectedNotificationId() != null
             ? _dataCoordinator.markNotificationDone(_selectedNotificationId()!)
             : _detailLoader.openSelectedRepositoryLabels(),
+      GithubDashboardShortcut.closeItem => _closeSelectedItem(),
+      GithubDashboardShortcut.reopenItem => _reopenSelectedItem(),
       GithubDashboardShortcut.commandPalette =>
         _navigation.openCommandPalette(),
       GithubDashboardShortcut.switchRepository =>
@@ -1096,6 +1098,37 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   /// ad-hoc single-letter actions, then plain enum shortcuts through
   /// the shared [_dispatchShortcut] path. Gates mirror the raw-key
   /// order in [_dispatchShortcut].
+
+  /// Close/reopen the selected issue or PR (or cancel the selected
+  /// run) via the typed-confirmation action prompt.
+  tui.Cmd? _closeSelectedItem() {
+    final item = _queue.selectedItem;
+    if (item == null) return null;
+    return switch (item.target) {
+      GithubDisplayTarget.issue => _actions.openActionPrompt(
+        GithubActionPromptKind.closeIssue,
+      ),
+      GithubDisplayTarget.pullRequest => _actions.openActionPrompt(
+        GithubActionPromptKind.closePullRequest,
+      ),
+      GithubDisplayTarget.workflowRun => _actions.openCancelWorkflowRunPrompt(),
+    };
+  }
+
+  tui.Cmd? _reopenSelectedItem() {
+    final item = _queue.selectedItem;
+    if (item == null) return null;
+    return switch (item.target) {
+      GithubDisplayTarget.issue => _actions.openActionPrompt(
+        GithubActionPromptKind.reopenIssue,
+      ),
+      GithubDisplayTarget.pullRequest => _actions.openActionPrompt(
+        GithubActionPromptKind.reopenPullRequest,
+      ),
+      GithubDisplayTarget.workflowRun => null,
+    };
+  }
+
   tui.Cmd? _dispatchShortcutAction(tui.KeymapActionMsg msg) {
     if (_modalBlockingShortcuts) return null;
     final key = msg.key;

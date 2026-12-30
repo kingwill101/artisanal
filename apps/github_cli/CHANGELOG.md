@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Close/reopen issues and PRs: `X`/`O` keys, hub bindings, and
+  palette commands with typed confirmation (`close`/`reopen`),
+  backed by new client calls in both clients; issue/PR models now
+  carry normalized `state` so closed items (reachable via search)
+  expose Reopen and hide Close.
 - Diff-level keys are handled in the diff views: the dashboard/PR
   diff surfaces claim diff keys (file cycling, layout, range,
   sides, resolve) in the live hub path, the full-screen commit

@@ -955,6 +955,36 @@ final class GithubHttpClient
   }
 
   @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/issues/$number', <String, Object?>{
+      'state': 'closed',
+    });
+  }
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/issues/$number', <String, Object?>{
+      'state': 'open',
+    });
+  }
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/pulls/$number', <String, Object?>{
+      'state': 'open',
+    });
+  }
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,

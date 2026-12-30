@@ -15,6 +15,7 @@ final class GithubPullRequestItem {
     required this.reviewDecision,
     required this.isDraft,
     required this.checks,
+    this.state = '',
     this.repository = '',
     this.authorAvatarUrl = '',
     this.assignees = const <String>[],
@@ -47,6 +48,9 @@ final class GithubPullRequestItem {
   final int changedFiles;
   final int commitCount;
 
+  /// `'open'`/`'closed'` (normalized lowercase), or '' when unknown.
+  final String state;
+
   static GithubPullRequestItem fromJson(Map<String, Object?> json) {
     final labelDetails = _labelsFromJson(json['labels']);
     return GithubPullRequestItem(
@@ -69,6 +73,7 @@ final class GithubPullRequestItem {
       updatedAt: ghDate(json['updatedAt']),
       reviewDecision: ghString(json['reviewDecision'], fallback: 'PENDING'),
       isDraft: json['isDraft'] == true,
+      state: ghString(json['state']).toLowerCase(),
       checks: GithubCheckSummary.fromJson(json['statusCheckRollup']),
       additions: ghInt(json['additions']),
       deletions: ghInt(json['deletions']),

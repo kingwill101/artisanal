@@ -22,6 +22,8 @@ enum GithubDashboardShortcut {
   viewComments,
   viewReviewComments,
   submitReview,
+  closeItem,
+  reopenItem,
   viewMergeInfo,
   viewRepositoryLabels,
   addComment,
@@ -109,6 +111,12 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   }
   if (key.isChar('x')) {
     return GithubDashboardShortcut.removeLabels;
+  }
+  if (key.isChar('X')) {
+    return GithubDashboardShortcut.closeItem;
+  }
+  if (key.isChar('O')) {
+    return GithubDashboardShortcut.reopenItem;
   }
   if (key.isChar('p')) {
     return GithubDashboardShortcut.commandPalette;
