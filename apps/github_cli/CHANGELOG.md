@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Create pull request from a branch (`P` / palette): wizard dialog
+  (branch → title → body → draft) backed by new
+  `loadBranches`/`createPullRequest` client calls; on success the
+  dashboard reloads and lands on the new PR's conversation.
 - Stale-while-revalidate snapshot: the last dashboard (metadata,
   counts, first pages) is cached to `~/.cache/github_cli/` and
   painted instantly on launch for the same target, then replaced

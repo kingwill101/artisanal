@@ -33,6 +33,8 @@ final class GithubDashboardCommandItems {
     required this.rerunWorkflowRun,
     required this.openRunLogs,
     required this.openCreateIssue,
+    required this.openCreatePullRequest,
+    this.supportsCreatePullRequest = false,
     required this.openAssignees,
     required this.openRepoBrowser,
     required this.openCodeSearch,
@@ -72,6 +74,11 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function({bool failedOnly}) rerunWorkflowRun;
   final tui.Cmd Function() openRunLogs;
   final tui.Cmd Function() openCreateIssue;
+  final tui.Cmd Function() openCreatePullRequest;
+
+  /// Whether the create-PR dialog is available in this view
+  /// (dashboard only; the PR view has no repository dialogs).
+  final bool supportsCreatePullRequest;
   final tui.Cmd Function() openAssignees;
   final tui.Cmd Function() openRepoBrowser;
   final tui.Cmd Function() openCodeSearch;
@@ -291,6 +298,14 @@ final class GithubDashboardCommandItems {
         tags: const ['new', 'issue', 'create'],
         enabled: data.effectiveRepository != null,
         onSelect: () => paletteAction(openCreateIssue),
+      ),
+      w.CommandPaletteItem(
+        label: 'Create pull request',
+        shortcut: 'P',
+        group: 'Mutate',
+        tags: const ['new', 'pr', 'pull request', 'branch'],
+        enabled: supportsCreatePullRequest && data.effectiveRepository != null,
+        onSelect: () => paletteAction(openCreatePullRequest),
       ),
       w.CommandPaletteItem(
         label: 'Edit assignees',

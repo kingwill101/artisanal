@@ -8,6 +8,7 @@ import '../../state/notifiers.dart';
 import '../dialogs/action_prompt_dialog.dart';
 import '../dialogs/assignees_dialog.dart';
 import '../dialogs/create_issue_dialog.dart';
+import '../dialogs/create_pull_request_dialog.dart';
 import '../dialogs/help_dialog.dart';
 import '../dialogs/item_detail_dialog.dart';
 import '../dialogs/labels_dialog.dart';
@@ -364,6 +365,39 @@ List<GithubDialogRoute> githubDashboardDialogs({
         );
       }),
       onRouteClosed: () => actions.closeCreateIssue(),
+    ));
+  }
+  if (includeRepositoryDialogs && detail.createPrOpen) {
+    routes.add((
+      id: 'create-pr',
+      builder: (context) => listen((context) {
+        return GithubCreatePullRequestDialog(
+          repository: data.effectiveRepository ?? '',
+          branches: detail.branches,
+          branchesLoading: detail.branchesLoading,
+          branchesError: detail.branchesError,
+          error: detail.actionPromptError,
+          running: detail.actionRunning,
+          onSubmit:
+              ({
+                required branch,
+                required title,
+                required body,
+                required draft,
+              }) {
+                final cmd = actions.submitCreatePullRequest(
+                  branch: branch,
+                  title: title,
+                  body: body,
+                  draft: draft,
+                );
+                onDialogsChanged();
+                return cmd;
+              },
+          onCancel: wrapClose(actions.closeCreatePullRequest),
+        );
+      }),
+      onRouteClosed: () => actions.closeCreatePullRequest(),
     ));
   }
   if (detail.repoBrowserOpen) {

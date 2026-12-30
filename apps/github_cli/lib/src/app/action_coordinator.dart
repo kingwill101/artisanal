@@ -34,6 +34,9 @@ final class GithubDashboardActionCoordinator {
         msg is GithubAssignablesFailedMsg ||
         msg is GithubAssigneesChangedMsg ||
         msg is GithubIssueCreatedMsg ||
+        msg is GithubBranchesLoadedMsg ||
+        msg is GithubBranchesFailedMsg ||
+        msg is GithubPullRequestCreatedMsg ||
         msg is GithubItemEditedMsg ||
         msg is GithubRepoEntriesLoadedMsg ||
         msg is GithubRepoFileLoadedMsg ||
@@ -79,6 +82,19 @@ final class GithubDashboardActionCoordinator {
     if (msg is GithubIssueCreatedMsg) {
       detail.closeCreateIssue();
       detail.applyNotice('Issue #${msg.issue.number} created.');
+      return loadDashboard();
+    }
+    if (msg is GithubBranchesLoadedMsg) {
+      detail.applyBranchesLoaded(msg.branches);
+      return null;
+    }
+    if (msg is GithubBranchesFailedMsg) {
+      detail.applyBranchesError(msg.message);
+      return null;
+    }
+    if (msg is GithubPullRequestCreatedMsg) {
+      detail.closeCreatePullRequest();
+      detail.applyNotice('Pull request #${msg.item.number} created.');
       return loadDashboard();
     }
     if (msg is GithubItemEditedMsg) {
@@ -416,6 +432,62 @@ final class GithubDashboardActionCoordinator {
   tui.Cmd closeCreateIssue() {
     detail.closeCreateIssue();
     return tui.Cmd.none();
+  }
+
+  /// Opens the create-PR wizard and loads branches for [repository]
+  /// (defaults to the current target).
+  tui.Cmd openCreatePullRequest() {
+    final repository = data.effectiveRepository;
+    if (repository == null) {
+      detail.applyNotice('Create PR needs a repository target.');
+      return tui.Cmd.none();
+    }
+    detail.openCreatePullRequest();
+    return tui.Cmd(() async {
+      try {
+        return GithubBranchesLoadedMsg(
+          await client().loadBranches(repository: repository),
+        );
+      } catch (error) {
+        return GithubBranchesFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd closeCreatePullRequest() {
+    detail.closeCreatePullRequest();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd submitCreatePullRequest({
+    required String branch,
+    required String title,
+    required String body,
+    required bool draft,
+  }) {
+    final repository = data.effectiveRepository;
+    if (repository == null) return tui.Cmd.none();
+    final trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) {
+      detail.applyActionError('Title is required.');
+      return tui.Cmd.none();
+    }
+    detail.startAction();
+    return tui.Cmd(() async {
+      try {
+        return GithubPullRequestCreatedMsg(
+          await client().createPullRequest(
+            repository: repository,
+            headBranch: branch,
+            title: trimmedTitle,
+            body: body.trim(),
+            draft: draft,
+          ),
+        );
+      } catch (error) {
+        return GithubActionFailedMsg(error.toString());
+      }
+    });
   }
 
   tui.Cmd submitCreateIssue({

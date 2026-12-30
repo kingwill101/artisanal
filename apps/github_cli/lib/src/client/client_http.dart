@@ -971,6 +971,44 @@ final class GithubHttpClient
   }
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    final items = await _getAllPages(
+      '/repos/$repository/branches?per_page=100',
+    );
+    return [for (final item in items) ghString(ghMap(item)['name'])];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    final repo = ghMap(await _get('/repos/$repository'));
+    final created = ghMap(
+      await _post(
+        '/repos/$repository/pulls',
+        body: {
+          'title': title,
+          'body': body,
+          'head': headBranch,
+          'base': ghString(repo['default_branch']),
+          'draft': draft,
+        },
+      ),
+    );
+    return GithubPullRequestItem.fromJson({
+      ...created,
+      'repository': {
+        'nameWithOwner': ghString(repo['full_name'], fallback: repository),
+      },
+      'author': ghMap(created['user']),
+    });
+  }
+
+  @override
   Future<void> toggleCommentReaction({
     required String repository,
     required int commentId,

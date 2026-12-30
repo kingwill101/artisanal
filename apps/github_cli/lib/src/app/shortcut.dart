@@ -36,6 +36,7 @@ enum GithubDashboardShortcut {
   search,
   help,
   createIssue,
+  createPullRequest,
 }
 
 GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
@@ -90,6 +91,9 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   }
   if (key.isChar('C')) {
     return GithubDashboardShortcut.createIssue;
+  }
+  if (key.isChar('P')) {
+    return GithubDashboardShortcut.createPullRequest;
   }
   if (key.isChar('v')) {
     return GithubDashboardShortcut.viewReviewComments;

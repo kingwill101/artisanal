@@ -126,6 +126,7 @@ final _defaultGithubDashboardBindings = <tui.ShortcutBinding>[
   _single('viewRunInfo', 'i', 'workflow run info', group: 'View'),
   _single('addComment', 'a', 'add comment'),
   _single('createIssue', 'C', 'create issue (repository mode)'),
+  _single('createPullRequest', 'P', 'create pull request'),
   _single('viewRepositoryLabels', 'b', 'labels'),
   _single('addLabels', 'l', 'labels'),
   _single('removeLabels', 'x', 'remove labels / done'),

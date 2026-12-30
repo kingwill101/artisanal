@@ -264,6 +264,16 @@ abstract interface class GithubDashboardClient {
   });
 
   /// Toggles the viewer's thumbs-up reaction on an issue/PR comment.
+  Future<List<String>> loadBranches({required String repository});
+
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  });
+
   Future<void> toggleCommentReaction({
     required String repository,
     required int commentId,

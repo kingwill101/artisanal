@@ -2033,6 +2033,46 @@ void main() {
   });
 
   test(
+    'create PR wizard picks branch, title, body, draft and submits',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final client = _FakeGithubClient(_sampleDashboard());
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      tester.sendKey('P');
+      await _pumpUntil(tester, () => tester.view.contains('New pull request'));
+      await _pumpUntil(tester, () => tester.view.contains('feature/new-thing'));
+      expect(client.loadBranchesCalls, ['kingwill101/artisanal']);
+
+      tester.sendKey('j');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      tester.typeText('My new PR');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      tester.typeText('Body text');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      await _pumpUntil(tester, () => tester.view.contains('Draft: no'));
+      tester.sendKey(' ');
+      await _pumpUntil(tester, () => tester.view.contains('Draft: yes'));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+      await _pumpUntil(tester, () => client.createPullRequestCalls.isNotEmpty);
+      expect(
+        client.createPullRequestCalls.single.headBranch,
+        'feature/new-thing',
+      );
+      expect(client.createPullRequestCalls.single.title, 'My new PR');
+      expect(client.createPullRequestCalls.single.body, 'Body text');
+      expect(client.createPullRequestCalls.single.draft, isTrue);
+      await _pumpUntil(tester, () => !tester.view.contains('New pull request'));
+    },
+  );
+
+  test(
     'hub does not claim keys in dialogs; commit diff page owns its keys',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
@@ -4601,6 +4641,36 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
   Future<void> toggleCommentReaction({
     required String repository,
     required int commentId,
@@ -4697,6 +4767,17 @@ final class _FakeGithubClient
   var overviewLoads = 0;
   var notificationLoads = 0;
   final toggleCommentReactionCalls = <(String repository, int commentId)>[];
+  final loadBranchesCalls = <String>[];
+  final createPullRequestCalls =
+      <
+        ({
+          String repository,
+          String headBranch,
+          String title,
+          String body,
+          bool draft,
+        })
+      >[];
   final closeIssueCalls = <(String repository, int number)>[];
   final reopenIssueCalls = <(String repository, int number)>[];
   final reopenPullRequestCalls = <(String repository, int number)>[];
@@ -5245,6 +5326,44 @@ final class _FakeGithubClient
   }) async {}
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    loadBranchesCalls.add(repository);
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    createPullRequestCalls.add((
+      repository: repository,
+      headBranch: headBranch,
+      title: title,
+      body: body,
+      draft: draft,
+    ));
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
   Future<void> toggleCommentReaction({
     required String repository,
     required int commentId,
@@ -5674,6 +5793,36 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
   Future<void> toggleCommentReaction({
     required String repository,
     required int commentId,
@@ -6056,6 +6205,36 @@ final class _FlakyGithubClient implements GithubDashboardClient {
     required String repository,
     required int number,
   }) async {}
+
+  @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
 
   @override
   Future<void> toggleCommentReaction({

@@ -413,3 +413,21 @@ final class GithubActionFailedMsg extends tui.Msg {
 
   final String message;
 }
+
+final class GithubBranchesLoadedMsg extends tui.Msg {
+  const GithubBranchesLoadedMsg(this.branches);
+
+  final List<String> branches;
+}
+
+final class GithubBranchesFailedMsg extends tui.Msg {
+  const GithubBranchesFailedMsg(this.message);
+
+  final String message;
+}
+
+final class GithubPullRequestCreatedMsg extends tui.Msg {
+  const GithubPullRequestCreatedMsg(this.item);
+
+  final GithubPullRequestItem item;
+}

@@ -554,6 +554,47 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _createPrOpen = false;
+  List<String> _branches = const <String>[];
+  bool _branchesLoading = false;
+  String? _branchesError;
+
+  bool get createPrOpen => _createPrOpen;
+  List<String> get branches => _branches;
+  bool get branchesLoading => _branchesLoading;
+  String? get branchesError => _branchesError;
+
+  void openCreatePullRequest() {
+    _createPrOpen = true;
+    _branches = const <String>[];
+    _branchesLoading = true;
+    _branchesError = null;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeCreatePullRequest() {
+    if (!_createPrOpen) return;
+    _createPrOpen = false;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void applyBranchesLoaded(List<String> branches) {
+    _branches = branches;
+    _branchesLoading = false;
+    _branchesError = null;
+    notifyListeners();
+  }
+
+  void applyBranchesError(String message) {
+    _branchesLoading = false;
+    _branchesError = message;
+    notifyListeners();
+  }
+
   bool _repoBrowserOpen = false;
   String _repoBrowserRepository = '';
   String _repoPath = '';
@@ -906,6 +947,7 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _repositoryListOpen = false;
     _assigneesItem = null;
     _createIssueOpen = false;
+    _createPrOpen = false;
     _repoBrowserOpen = false;
     _codeSearchOpen = false;
     _commitDetailOpen = false;

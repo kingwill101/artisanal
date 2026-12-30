@@ -346,6 +346,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       rerunWorkflowRun: _actions.rerunWorkflowRun,
       openRunLogs: _actions.openRunLogs,
       openCreateIssue: _actions.openCreateIssue,
+      openCreatePullRequest: _actions.openCreatePullRequest,
+      supportsCreatePullRequest: true,
       openAssignees: _actions.openAssignees,
       openRepoBrowser: _actions.openRepoBrowser,
       openCodeSearch: _actions.openCodeSearch,
@@ -884,6 +886,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _detail.repoBrowserOpen ||
       _detail.codeSearchOpen ||
       _detail.createIssueOpen ||
+      _detail.createPrOpen ||
       _detail.repositoryListOpen ||
       // Dialogs/prompts whose widgets own the keyboard: the hub must
       // not claim their keys (bindings empty + dispatch gated).
@@ -958,6 +961,18 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     }
     if (_detailLoader.handlesMessage(msg)) {
       return _detailLoader.handleMessage(msg);
+    }
+    if (msg is GithubPullRequestCreatedMsg) {
+      // Land on the new PR once the reload lands (fetch fallback in
+      // pending selection covers it not being on the first page).
+      _pendingSelection = (
+        repository: _data.effectiveRepository,
+        owner: null,
+        tabIndex: 2,
+        number: msg.item.number,
+        openComments: true,
+        pushItemRoute: false,
+      );
     }
     if (_actions.handlesMessage(msg)) {
       return _actions.handleMessage(msg);
@@ -1144,6 +1159,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       GithubDashboardShortcut.search => _detailLoader.openSearch(),
       GithubDashboardShortcut.help => _detailLoader.openHelp(),
       GithubDashboardShortcut.createIssue => _actions.openCreateIssue(),
+      GithubDashboardShortcut.createPullRequest =>
+        _actions.openCreatePullRequest(),
       null => null,
     };
   }

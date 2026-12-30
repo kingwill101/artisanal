@@ -625,6 +625,52 @@ final class GhCliClient
     return path.split('/').map(Uri.encodeComponent).join('/');
   }
 
+  /// Runs a command and returns its trimmed stdout.
+  Future<String> _runText(List<String> arguments) async {
+    final result = await io.Process.run(executable, arguments);
+    if (result.exitCode != 0) {
+      throw GhCliException(_failureMessage(arguments, result));
+    }
+    return result.stdout.toString().trim();
+  }
+
+  @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    final json = await _runJson([
+      'api',
+      'repos/$repository/branches?per_page=100',
+    ]);
+    return [for (final item in ghList(json)) ghString(ghMap(item)['name'])];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    final url = await _runText([
+      'pr',
+      'create',
+      '--repo',
+      repository,
+      '--head',
+      headBranch,
+      '--title',
+      title,
+      '--body',
+      body,
+      if (draft) '--draft',
+    ]);
+    final number = int.tryParse(url.split('/').last.trim());
+    if (number == null) {
+      throw GhCliException('Could not parse created PR number from: $url');
+    }
+    return loadPullRequest(repository: repository, number: number);
+  }
+
   /// Runs a command whose (possibly empty) stdout is discarded.
   Future<void> _runVoid(List<String> arguments) async {
     final result = await io.Process.run(executable, arguments);
