@@ -393,12 +393,22 @@ class _SelectionParticipant {
     required this.getGlobalOrigin,
     required this.getContentLines,
     this.getVisibleSpans,
+    this.highlightStyle,
+    this.highlightRangesByLine,
   });
 
   final Object owner;
   final SelectionPoint Function() getGlobalOrigin;
   final List<String> Function() getContentLines;
   final List<List<SelectionCellRange>>? Function()? getVisibleSpans;
+
+  /// Optional widget-local selection highlight style overriding the app
+  /// theme style for this participant's cells.
+  final Style? highlightStyle;
+
+  /// Optional per-line selection style overrides (for example rich-text
+  /// spans), in the participant's visible line coordinates.
+  final List<List<StyleRange>>? highlightRangesByLine;
 
   SelectionPoint get globalOrigin => getGlobalOrigin();
   List<List<SelectionCellRange>>? get visibleSpans => getVisibleSpans?.call();

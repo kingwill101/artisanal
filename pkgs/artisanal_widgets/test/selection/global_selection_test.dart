@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:artisanal/runtime.dart' show Cmd, Msg;
-import 'package:artisanal/style.dart' show AnsiColor;
+import 'package:artisanal/style.dart' show AnsiColor, Style;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/selection.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -125,6 +125,126 @@ void main() {
         isTrue,
       );
     });
+
+    test('widget selectionHighlightStyle overrides global highlight', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      final theme = Theme.light().copyWith(
+        highlight: const AnsiColor(160),
+        onHighlight: const AnsiColor(231),
+      );
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: theme,
+          child: Column(
+            children: [
+              SelectableText(
+                'alpha',
+                selectionHighlightStyle: Style()
+                  ..background(const AnsiColor(34))
+                  ..foreground(const AnsiColor(232)),
+              ),
+              Text('beta'),
+            ],
+          ),
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(4, 1);
+      tester.mouseUp(4, 1);
+      expect(tester.app!.globalSelectedText, 'alpha\nbeta');
+
+      final selected = tester.view;
+      expect(
+        _highlightedTextPattern(
+          foreground: 232,
+          background: 34,
+          text: 'alpha',
+        ).hasMatch(selected),
+        isTrue,
+      );
+      expect(
+        _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'alpha',
+        ).hasMatch(selected),
+        isFalse,
+      );
+      expect(
+        _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'beta',
+        ).hasMatch(selected),
+        isTrue,
+      );
+    });
+
+    test(
+      'rich-text span selection styles override widget and global styles',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+        addTearDown(tester.dispose);
+        final theme = Theme.light().copyWith(
+          highlight: const AnsiColor(160),
+          onHighlight: const AnsiColor(231),
+        );
+        final widgetStyle = Style()
+          ..background(const AnsiColor(34))
+          ..foreground(const AnsiColor(232));
+        final spanStyle = Style()
+          ..background(const AnsiColor(45))
+          ..foreground(const AnsiColor(233));
+        await tester.pumpWidget(
+          ThemeScope(
+            theme: theme,
+            child: RichText(
+              text: TextSpan(
+                text: 'base ',
+                children: [
+                  TextSpan(text: 'hot', selectionHighlightStyle: spanStyle),
+                ],
+              ),
+            ).selectable(selectionHighlightStyle: widgetStyle),
+          ),
+          textSelectionMode: TextSelectionMode.global,
+        );
+
+        tester.mouseDown(0, 0);
+        tester.mouseMove(9, 0);
+        tester.mouseUp(9, 0);
+        expect(tester.app!.globalSelectedText, 'base hot');
+
+        final selected = tester.view;
+        expect(
+          _highlightedTextPattern(
+            foreground: 232,
+            background: 34,
+            text: 'base ',
+          ).hasMatch(selected),
+          isTrue,
+        );
+        expect(
+          _highlightedTextPattern(
+            foreground: 233,
+            background: 45,
+            text: 'hot',
+          ).hasMatch(selected),
+          isTrue,
+        );
+        expect(
+          _highlightedTextPattern(
+            foreground: 231,
+            background: 160,
+            text: 'hot',
+          ).hasMatch(selected),
+          isFalse,
+        );
+      },
+    );
 
     test('Ctrl+press extends from the existing anchor', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 8);

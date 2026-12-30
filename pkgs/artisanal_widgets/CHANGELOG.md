@@ -11,8 +11,9 @@
   cells in the final frame, and copies on release when configured. Existing
   `SelectionArea` subtrees shadow global selection and the default
   `scopedOnly` mode preserves prior behavior. Global selection respects
-  clipping/occlusion, clears when content scrolls, and preserves link, menu,
-  and focused-input interactions. The active mode can be changed at runtime
+  clipping/occlusion, clears when content scrolls, preserves link, menu, and
+  focused-input interactions, and honors widget/rich-text selection highlight
+  style overrides over the app theme fallback. The active mode can be changed at runtime
   through `WidgetApp.textSelectionMode`, and `GlobalSelectionScope.modeOf`
   exposes it to descendants. The selection demo (`example/selection/main.dart`)
   switches between all three modes.

@@ -97,6 +97,8 @@ class _GlobalTextSnapshot {
     required this.originY,
     required this.lines,
     required this.baseSpans,
+    this.highlightStyle,
+    this.highlightRangesByLine,
   });
 
   final RenderObject renderObject;
@@ -104,6 +106,8 @@ class _GlobalTextSnapshot {
   final int originY;
   final List<String> lines;
   final List<List<SelectionCellRange>> baseSpans;
+  final Style? highlightStyle;
+  final List<List<StyleRange>>? highlightRangesByLine;
   List<List<SelectionCellRange>> visibleSpans = const [];
 }
 
@@ -258,12 +262,28 @@ _GlobalTextSnapshot? _snapshotGlobalText(RenderObject ro) {
       end > start ? <SelectionCellRange>[(start: start, end: end)] : const [],
     );
   }
+  Style? highlightStyle;
+  List<List<StyleRange>>? highlightRangesByLine;
+  if (ro is RenderSelectableText) {
+    highlightStyle = ro.selectionHighlightStyle;
+    final rawRanges = ro.selectionHighlightRangesByLine;
+    if (rawRanges != null) {
+      highlightRangesByLine = List<List<StyleRange>>.unmodifiable([
+        for (var y = visibleStart; y < visibleEnd; y++)
+          y < rawRanges.length
+              ? List<StyleRange>.unmodifiable(rawRanges[y])
+              : const <StyleRange>[],
+      ]);
+    }
+  }
   return _GlobalTextSnapshot(
     renderObject: ro,
     originX: rawOriginX,
     originY: originY,
     lines: List<String>.unmodifiable(lines),
     baseSpans: baseSpans,
+    highlightStyle: highlightStyle,
+    highlightRangesByLine: highlightRangesByLine,
   );
 }
 
@@ -356,6 +376,8 @@ void syncGlobalSelectionParticipants({
         getGlobalOrigin: () => origin,
         getContentLines: () => lines,
         getVisibleSpans: () => spans,
+        highlightStyle: entry.highlightStyle,
+        highlightRangesByLine: entry.highlightRangesByLine,
       ),
     );
   }
@@ -425,29 +447,38 @@ Style resolveSelectionHighlightStyleForTree(Element root) {
   return selectionHighlightStyleForTheme(found ?? currentTheme);
 }
 
-List<StyleRange> _mergeStyleRanges(List<StyleRange> ranges) {
-  if (ranges.length <= 1) return ranges;
+List<StyleRange> _normalizeStyleRanges(List<StyleRange> ranges) {
+  if (ranges.isEmpty) return const [];
   ranges.sort((a, b) {
     final byStart = a.start.compareTo(b.start);
     return byStart != 0 ? byStart : a.end.compareTo(b.end);
   });
-  final merged = <StyleRange>[];
+  final normalized = <StyleRange>[];
+  var cursor = 0;
   for (final range in ranges) {
-    if (range.end <= range.start) continue;
-    if (merged.isEmpty || range.start > merged.last.end) {
-      merged.add(range);
-      continue;
-    }
-    final last = merged.removeLast();
-    merged.add(
-      StyleRange(
-        math.min(last.start, range.start),
-        math.max(last.end, range.end),
-        last.style,
-      ),
-    );
+    final start = math.max(range.start, cursor);
+    if (range.end <= start) continue;
+    normalized.add(StyleRange(start, range.end, range.style));
+    cursor = range.end;
   }
-  return merged;
+  return normalized;
+}
+
+void _addGlobalHighlightRange(
+  Map<int, List<StyleRange>> rangesByRow, {
+  required int globalY,
+  required int originX,
+  required int localStart,
+  required int localEnd,
+  required Style style,
+}) {
+  if (localEnd <= localStart) return;
+  final globalStartX = originX + localStart;
+  final globalEndX = originX + localEnd;
+  if (globalEndX <= 0) return;
+  rangesByRow
+      .putIfAbsent(globalY, () => <StyleRange>[])
+      .add(StyleRange(math.max(0, globalStartX), globalEndX, style));
 }
 
 /// Applies selection highlighting to final frame [lines] for the global
@@ -455,6 +486,8 @@ List<StyleRange> _mergeStyleRanges(List<StyleRange> ranges) {
 ///
 /// Ranges are computed from the registered participants' visible text so
 /// blank space and shadowed [SelectionArea] content are not painted over.
+/// Widget-local highlight styles and rich-text span overrides win over the
+/// app-level [highlightStyle].
 List<String> applyGlobalSelectionHighlighting(
   List<String> lines,
   SelectionController controller, {
@@ -486,6 +519,8 @@ List<String> applyGlobalSelectionHighlighting(
     final clampedStartY = startY.clamp(0, contentLines.length - 1);
     final clampedEndY = endY.clamp(0, contentLines.length - 1);
     final visibleRanges = fragment.visibleSpans;
+    final participantStyle = fragment.highlightStyle ?? highlightStyle;
+    final lineRanges = fragment.highlightRangesByLine;
     for (var y = clampedStartY; y <= clampedEndY; y++) {
       final globalY = origin.y + y;
       if (globalY < 0 || globalY >= lines.length) continue;
@@ -520,16 +555,66 @@ List<String> applyGlobalSelectionHighlighting(
                   end: math.min(endX, span.end),
                 ),
             ];
+      final lineOverrides = lineRanges != null && y < lineRanges.length
+          ? lineRanges[y]
+          : const <StyleRange>[];
+      final sortedOverrides = lineOverrides.length > 1
+          ? (List<StyleRange>.of(lineOverrides)..sort((a, b) {
+              final byStart = a.start.compareTo(b.start);
+              return byStart != 0 ? byStart : a.end.compareTo(b.end);
+            }))
+          : lineOverrides;
       for (final segment in segments) {
         if (segment.end <= segment.start) continue;
-        final globalStartX = origin.x + segment.start;
-        final globalEndX = origin.x + segment.end;
-        if (globalEndX <= 0) continue;
-        rangesByRow
-            .putIfAbsent(globalY, () => <StyleRange>[])
-            .add(
-              StyleRange(math.max(0, globalStartX), globalEndX, highlightStyle),
+        if (sortedOverrides.isEmpty) {
+          _addGlobalHighlightRange(
+            rangesByRow,
+            globalY: globalY,
+            originX: origin.x,
+            localStart: segment.start,
+            localEnd: segment.end,
+            style: participantStyle,
+          );
+          continue;
+        }
+        var cursor = segment.start;
+        for (final override in sortedOverrides) {
+          if (override.end <= cursor || override.start >= segment.end) {
+            continue;
+          }
+          final overrideStart = math.max(cursor, override.start);
+          final overrideEnd = math.min(segment.end, override.end);
+          if (overrideStart > cursor) {
+            _addGlobalHighlightRange(
+              rangesByRow,
+              globalY: globalY,
+              originX: origin.x,
+              localStart: cursor,
+              localEnd: overrideStart,
+              style: participantStyle,
             );
+          }
+          _addGlobalHighlightRange(
+            rangesByRow,
+            globalY: globalY,
+            originX: origin.x,
+            localStart: overrideStart,
+            localEnd: overrideEnd,
+            style: override.style,
+          );
+          cursor = overrideEnd;
+          if (cursor >= segment.end) break;
+        }
+        if (cursor < segment.end) {
+          _addGlobalHighlightRange(
+            rangesByRow,
+            globalY: globalY,
+            originX: origin.x,
+            localStart: cursor,
+            localEnd: segment.end,
+            style: participantStyle,
+          );
+        }
       }
     }
   }
@@ -551,13 +636,13 @@ List<String> applyGlobalSelectionHighlighting(
             range.style,
           ),
     ];
-    final merged = _mergeStyleRanges(clipped);
-    if (merged.isEmpty) continue;
+    final normalized = _normalizeStyleRanges(clipped);
+    if (normalized.isEmpty) continue;
     // Restyle the selected cells with the full selection style. The
     // background-preserving overlay skips cells that already carry a
     // background (for example panel/card containers), which makes global
     // selection invisible in styled layouts.
-    result[row] = styleRanges(line, merged);
+    result[row] = styleRanges(line, normalized);
   }
   return result;
 }
