@@ -6339,6 +6339,49 @@ Future<void> main() async {
             : false,
       );
     }
+
+    // Regression (PR #63 review): quit() sends a filterable QuitMsg, so
+    // a prevent-quit MessageFilter could swallow the forced shutdown
+    // and leave the program running (rendering suppressed, repeat
+    // signals ignored). The forced path must escalate to kill().
+    test(
+      'forced shutdown escalates to kill when QuitMsg is filtered',
+      () async {
+        final terminal = StringTerminal();
+        final received = <Msg>[];
+        final program = Program(
+          _CallbackModel(
+            onUpdate: (msg) {
+              received.add(msg);
+              return null; // Model ignores interrupts.
+            },
+          ),
+          options: ProgramOptions(
+            altScreen: true,
+            mouseMode: MouseMode.allMotion,
+            frameTick: false,
+            filter: (model, msg) => msg is QuitMsg ? null : msg,
+          ),
+          terminal: terminal,
+        );
+
+        final runFuture = program.run();
+        await _waitUntil(() => received.any((msg) => msg is WindowSizeMsg));
+        await _waitUntil(
+          () => terminal.operations.contains('enableMouseAllMotion'),
+        );
+
+        io.Process.killPid(io.pid, io.ProcessSignal.sighup);
+        await runFuture.timeout(const Duration(seconds: 5));
+
+        expect(received.whereType<InterruptMsg>(), isNotEmpty);
+        expect(program.wasKilled, isTrue);
+        expect(terminal.operations, contains('disableMouse'));
+      },
+      skip: io.Platform.isWindows
+          ? 'SIGHUP watch is not available on Windows'
+          : false,
+    );
   });
 
   group('Program kill() method', () {
