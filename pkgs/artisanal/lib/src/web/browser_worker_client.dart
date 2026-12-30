@@ -1,20 +1,19 @@
 // Main-thread bridge for the Worker-hosted browser demo.
 //
-// The DOM-side host in this file mirrors the scoped main-thread host
-// (`run_program_web.dart`): container-based sizing via ResizeObserver,
-// canvas-scoped focus-gated input, B4 input encoding, and the same lifecycle
-// handle. Instead of running the TEA program locally, it transfers the canvas
-// into a module Worker as an OffscreenCanvas and forwards encoded input/resize
-// messages over postMessage. `stop()` terminates the Worker.
+// DOM sizing, focus-gated input, and teardown wiring are shared with the
+// scoped main-thread host (`run_program_web.dart`) through
+// `browser_host_binding.dart`. Instead of running the TEA program locally, this
+// bridge transfers the canvas into a module Worker as an OffscreenCanvas and
+// forwards encoded input/resize messages over postMessage. `stop()` terminates
+// the Worker.
 import 'dart:async';
-import 'dart:convert' show base64Encode, jsonDecode, jsonEncode, utf8;
+import 'dart:convert' show base64Encode, jsonDecode, jsonEncode;
 import 'dart:js_interop';
 import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
-import 'input_encoder.dart'
-    show BrowserKeyInput, encodeBrowserKey, encodeBrowserPaste;
+import 'browser_host_binding.dart';
 import 'run_program_web.dart' show BrowserProgramHandle, BrowserRunOptions;
 
 /// Starts a Worker-hosted demo by loading [workerScriptUrl] as a module Worker.
@@ -37,100 +36,7 @@ BrowserProgramHandle startBrowserWorkerProgram(
   return _WorkerBrowserProgramHost(workerScriptUrl, options);
 }
 
-typedef _WorkerMetrics = ({
-  double cellWidth,
-  double cellHeight,
-  int cols,
-  int rows,
-});
-
-typedef _WorkerLayout = ({
-  double width,
-  double height,
-  double scale,
-});
-
-web.HTMLCanvasElement _resolveCanvas(BrowserRunOptions options) {
-  final id = options.canvasId;
-  if (id == null) {
-    return web.document.createElement('canvas') as web.HTMLCanvasElement;
-  }
-  final element = web.document.getElementById(id);
-  if (element == null) {
-    throw StateError(
-      'No element with id "$id" for BrowserRunOptions.canvasId.',
-    );
-  }
-  if (element.tagName.toLowerCase() != 'canvas') {
-    throw StateError('Element "$id" is not a <canvas> element.');
-  }
-  return element as web.HTMLCanvasElement;
-}
-
-web.Element? _resolveContainer(BrowserRunOptions options) {
-  if (options.container != null) return options.container;
-  final id = options.containerId;
-  if (id == null) return null;
-  final element = web.document.getElementById(id);
-  if (element == null) {
-    throw StateError(
-      'No element with id "$id" for BrowserRunOptions.containerId.',
-    );
-  }
-  return element;
-}
-
-web.Element _resolveSizingTarget(
-  web.Element? container,
-  web.HTMLCanvasElement canvas,
-) {
-  if (container != null) return container;
-  final parent = canvas.parentElement;
-  if (parent != null && !_isRootLike(parent)) return parent;
-  return web.document.documentElement ?? parent ?? canvas;
-}
-
-bool _isRootLike(web.Element element) =>
-    identical(element, web.document.body) ||
-    identical(element, web.document.documentElement);
-
-double _cssPx(String value) {
-  if (value.endsWith('px')) {
-    return double.tryParse(value.substring(0, value.length - 2)) ?? 0;
-  }
-  return double.tryParse(value) ?? 0;
-}
-
-int _clampMouseCell(int value, int max) {
-  if (max <= 0) return 1;
-  return math.max(1, math.min(value, max));
-}
-
-int _mouseButtonCode(int button) {
-  return switch (button) {
-    0 => 0,
-    1 => 1,
-    2 => 2,
-    _ => 0,
-  };
-}
-
-int _mouseModifiers(web.MouseEvent event) {
-  final shift = event.shiftKey ? 4 : 0;
-  final alt = event.altKey ? 8 : 0;
-  final ctrl = event.ctrlKey ? 16 : 0;
-  return shift + alt + ctrl;
-}
-
-List<int> _encodeMouseEvent({
-  required int cb,
-  required int col,
-  required int row,
-  required bool release,
-}) {
-  final suffix = release ? 'm' : 'M';
-  return utf8.encode('\x1b[<$cb;$col;$row$suffix');
-}
+typedef _WorkerLayout = ({double width, double height, double scale});
 
 const _defaultCols = 80;
 const _defaultRows = 24;
@@ -139,29 +45,23 @@ const _fallbackCellHeight = 16.0;
 
 final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
   _WorkerBrowserProgramHost(this._workerScriptUrl, this._options)
-    : _canvas = _resolveCanvas(_options),
-      _container = _resolveContainer(_options) {
-    _sizingTarget = _resolveSizingTarget(_container, _canvas);
-
-    if (!_canvas.hasAttribute('tabindex')) {
-      _canvas.setAttribute('tabindex', '0');
-    }
-    _canvas.removeAttribute('data-artisanal-ready');
-    _canvas.removeAttribute('data-artisanal-focused');
-    _canvas.style.display = 'block';
-
+    : _binding = BrowserHostBinding(
+        elements: resolveBrowserHostElements(
+          canvasId: _options.canvasId,
+          containerId: _options.containerId,
+          container: _options.container,
+        ),
+        appendToBody: _options.appendToBody,
+        mouse: _options.mouse,
+        bracketedPaste: _options.bracketedPaste,
+        captureTab: _options.captureTab,
+        autofocus: _options.autofocus,
+      ) {
     // Measure the host before inserting the canvas so an auto-sized container
     // is not inflated by the canvas' default 300x150 intrinsic box.
-    final initialMeasured = _measureSizingTarget();
+    final initialMeasured = _binding.measureSizingTarget();
     _applyLayout(_layoutFor(initialMeasured), notify: false);
-
-    if (_container != null) {
-      if (!identical(_canvas.parentElement, _container)) {
-        _container.appendChild(_canvas);
-      }
-    } else if (_options.appendToBody && _canvas.parentNode == null) {
-      web.document.body?.appendChild(_canvas);
-    }
+    _binding.mount();
 
     final worker = web.Worker(
       _workerScriptUrl.toJS,
@@ -185,45 +85,35 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
     worker.addEventListener('error', _onWorkerError);
     worker.addEventListener('messageerror', _onMessageError);
 
-    _attachListeners();
-    if (_options.autofocus) {
-      _canvas.focus(web.FocusOptions(preventScroll: true));
-    }
+    _binding.attach(
+      onBytes: _sendBytes,
+      onResize: _handleResize,
+      metricsProvider: () => _metrics,
+      onBeforeUnload: _terminateWorker,
+    );
   }
 
   final String _workerScriptUrl;
   final BrowserRunOptions _options;
-  final web.HTMLCanvasElement _canvas;
-  final web.Element? _container;
-  late final web.Element _sizingTarget;
+  final BrowserHostBinding _binding;
+
+  web.HTMLCanvasElement get _canvas => _binding.canvas;
 
   late final web.Worker _worker;
   late final JSFunction _onMessage;
   late final JSFunction _onWorkerError;
   late final JSFunction _onMessageError;
-  late final web.ResizeObserver _resizeObserver;
-  late final JSFunction _onFocus;
-  late final JSFunction _onBlur;
-  late final JSFunction _onKeyDown;
-  late final JSFunction _onMouseDown;
-  late final JSFunction _onMouseUp;
-  late final JSFunction _onMouseMove;
-  late final JSFunction _onWheel;
-  late final JSFunction _onPaste;
-  late final JSFunction _onBeforeUnload;
 
   final Completer<void> _readyCompleter = Completer<void>();
   final Completer<void> _exitedCompleter = Completer<void>();
 
-  _WorkerMetrics? _metrics;
-  bool _focused = false;
+  BrowserMouseMetrics? _metrics;
   bool _painted = false;
   bool _stopped = false;
   bool _tornDown = false;
   bool _terminated = false;
   bool _initSent = false;
   bool _transferred = false;
-  int _activeMouseButton = -1;
   double _pixelWidth = 0;
   double _pixelHeight = 0;
   double _scale = 1;
@@ -241,17 +131,17 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
   Future<void> get exited => _exitedCompleter.future;
 
   @override
-  bool get isFocused => _focused;
+  bool get isFocused => _binding.isFocused;
 
   @override
   void focus() {
     if (_stopped) return;
-    _canvas.focus(web.FocusOptions(preventScroll: true));
+    _binding.focus();
   }
 
   @override
   void blur() {
-    _canvas.blur();
+    _binding.blur();
   }
 
   @override
@@ -369,212 +259,17 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
     } catch (_) {}
   }
 
-  void _attachListeners() {
-    _onFocus = ((web.Event _) {
-      if (_stopped) return;
-      _focused = true;
-      _canvas.setAttribute('data-artisanal-focused', 'true');
-    }).toJS;
-
-    _onBlur = ((web.Event _) {
-      _focused = false;
-      _canvas.removeAttribute('data-artisanal-focused');
-    }).toJS;
-
-    _onKeyDown = ((web.Event event) {
-      if (!_focused || _stopped) return;
-      final ke = event as web.KeyboardEvent;
-      final bytes = encodeBrowserKey(
-        BrowserKeyInput(
-          key: ke.key,
-          code: ke.code,
-          ctrl: ke.ctrlKey,
-          alt: ke.altKey,
-          shift: ke.shiftKey,
-          meta: ke.metaKey,
-          isComposing: ke.isComposing,
-        ),
-      );
-      if (bytes == null) return;
-      if (ke.key == 'Tab' && !_options.captureTab) {
-        _sendBytes(bytes);
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      _sendBytes(bytes);
-    }).toJS;
-
-    _onMouseDown = ((web.Event event) {
-      if (_stopped) return;
-      _canvas.focus(web.FocusOptions(preventScroll: true));
-      if (!_options.mouse || !_focused) return;
-      final mouse = event as web.MouseEvent;
-      final position = _mouseCellPosition(mouse);
-      if (position == null) return;
-      event.preventDefault();
-      event.stopPropagation();
-      _activeMouseButton = mouse.button;
-      final cb = _mouseButtonCode(mouse.button) + _mouseModifiers(mouse);
-      _sendBytes(
-        _encodeMouseEvent(
-          cb: cb,
-          col: position.col,
-          row: position.row,
-          release: false,
-        ),
-      );
-    }).toJS;
-
-    _onMouseUp = ((web.Event event) {
-      if (_stopped || !_options.mouse || !_focused) return;
-      if (_activeMouseButton < 0) return;
-      final mouse = event as web.MouseEvent;
-      final position = _mouseCellPosition(mouse);
-      _activeMouseButton = -1;
-      if (position == null) return;
-      event.preventDefault();
-      event.stopPropagation();
-      _sendBytes(
-        _encodeMouseEvent(
-          cb: 3 + _mouseModifiers(mouse),
-          col: position.col,
-          row: position.row,
-          release: true,
-        ),
-      );
-    }).toJS;
-
-    _onMouseMove = ((web.Event event) {
-      if (_stopped || !_options.mouse || !_focused) return;
-      if (_activeMouseButton < 0) return;
-      final mouse = event as web.MouseEvent;
-      final position = _mouseCellPosition(mouse);
-      if (position == null) return;
-      event.preventDefault();
-      event.stopPropagation();
-      final cb =
-          32 +
-          _mouseButtonCode(_activeMouseButton) +
-          _mouseModifiers(mouse);
-      _sendBytes(
-        _encodeMouseEvent(
-          cb: cb,
-          col: position.col,
-          row: position.row,
-          release: false,
-        ),
-      );
-    }).toJS;
-
-    _onWheel = ((web.Event event) {
-      if (_stopped || !_options.mouse || !_focused) return;
-      final wheel = event as web.WheelEvent;
-      final position = _mouseCellPosition(wheel);
-      if (position == null) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (wheel.deltaY == 0) return;
-      final ticks = math.max(1, (wheel.deltaY.abs() / 40).round());
-      final direction = wheel.deltaY < 0 ? 64 : 65;
-      final cb = direction + _mouseModifiers(wheel);
-      final bytes = _encodeMouseEvent(
-        cb: cb,
-        col: position.col,
-        row: position.row,
-        release: false,
-      );
-      for (var i = 0; i < ticks; i++) {
-        _sendBytes(bytes);
-      }
-    }).toJS;
-
-    _onPaste = ((web.Event event) {
-      if (_stopped || !_focused) return;
-      final paste = event as web.ClipboardEvent;
-      final text = paste.clipboardData?.getData('text/plain') ?? '';
-      if (text.isEmpty) return;
-      event.preventDefault();
-      event.stopPropagation();
-      _sendBytes(
-        encodeBrowserPaste(text, bracketedPaste: _options.bracketedPaste),
-      );
-    }).toJS;
-
-    _onBeforeUnload = ((web.Event _) {
-      _terminateWorker();
-    }).toJS;
-
-    _canvas.addEventListener('focus', _onFocus);
-    _canvas.addEventListener('blur', _onBlur);
-    _canvas.addEventListener('keydown', _onKeyDown);
-    _canvas.addEventListener('mousedown', _onMouseDown);
-    _canvas.addEventListener('paste', _onPaste);
-    if (_options.mouse) {
-      _canvas.addEventListener('mouseup', _onMouseUp);
-      _canvas.addEventListener('mousemove', _onMouseMove);
-      _canvas.addEventListener(
-        'wheel',
-        _onWheel,
-        web.AddEventListenerOptions(passive: false),
-      );
-    }
-    web.window.addEventListener('beforeunload', _onBeforeUnload);
-
-    _resizeObserver = web.ResizeObserver(
-      ((JSArray<web.ResizeObserverEntry> entries, web.ResizeObserver observer) {
-        _handleResize();
-      }).toJS,
-    );
-    _resizeObserver.observe(_sizingTarget);
-  }
-
   void _teardownDom() {
     if (_tornDown) return;
     _tornDown = true;
-    _focused = false;
-    _activeMouseButton = -1;
-    _resizeObserver.disconnect();
-    _canvas.removeEventListener('focus', _onFocus);
-    _canvas.removeEventListener('blur', _onBlur);
-    _canvas.removeEventListener('keydown', _onKeyDown);
-    _canvas.removeEventListener('mousedown', _onMouseDown);
-    _canvas.removeEventListener('paste', _onPaste);
-    if (_options.mouse) {
-      _canvas.removeEventListener('mouseup', _onMouseUp);
-      _canvas.removeEventListener('mousemove', _onMouseMove);
-      _canvas.removeEventListener('wheel', _onWheel);
-    }
-    web.window.removeEventListener('beforeunload', _onBeforeUnload);
-    _canvas.removeAttribute('data-artisanal-focused');
-    _canvas.remove();
+    _binding.teardown();
   }
 
   void _handleResize() {
     if (_stopped) return;
-    final measured = _measureSizingTarget();
+    final measured = _binding.measureSizingTarget();
     if (measured.width <= 0 || measured.height <= 0) return;
     _applyLayout(_layoutFor(measured), notify: true);
-  }
-
-  ({double width, double height}) _measureSizingTarget() {
-    if (_isRootLike(_sizingTarget)) {
-      return (
-        width: _sizingTarget.clientWidth.toDouble(),
-        height: _sizingTarget.clientHeight.toDouble(),
-      );
-    }
-    final style = web.window.getComputedStyle(_sizingTarget);
-    final paddingX =
-        _cssPx(style.getPropertyValue('padding-left')) +
-        _cssPx(style.getPropertyValue('padding-right'));
-    final paddingY =
-        _cssPx(style.getPropertyValue('padding-top')) +
-        _cssPx(style.getPropertyValue('padding-bottom'));
-    return (
-      width: math.max(0, _sizingTarget.clientWidth - paddingX),
-      height: math.max(0, _sizingTarget.clientHeight - paddingY),
-    );
   }
 
   _WorkerLayout _layoutFor(({double width, double height}) measured) {
@@ -622,29 +317,5 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
 
   void _postJson(Map<String, Object?> message) {
     _worker.postMessage(jsonEncode(message).toJS);
-  }
-
-  ({int col, int row})? _mouseCellPosition(web.MouseEvent event) {
-    final metrics = _metrics;
-    if (metrics == null ||
-        metrics.cellWidth <= 0 ||
-        metrics.cellHeight <= 0 ||
-        metrics.cols <= 0 ||
-        metrics.rows <= 0) {
-      return null;
-    }
-    final rect = _canvas.getBoundingClientRect();
-    final localX = event.clientX - rect.left;
-    final localY = event.clientY - rect.top;
-    return (
-      col: _clampMouseCell(
-        (localX / metrics.cellWidth).floor() + 1,
-        metrics.cols,
-      ),
-      row: _clampMouseCell(
-        (localY / metrics.cellHeight).floor() + 1,
-        metrics.rows,
-      ),
-    );
   }
 }

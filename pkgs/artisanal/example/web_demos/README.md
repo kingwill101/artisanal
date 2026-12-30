@@ -57,6 +57,10 @@ BrowserRunOptions(containerId: 'demo'))`, which returns the same
 forwards encoded key/paste/mouse bytes and container resize messages over
 `postMessage`; `stop()` terminates the Worker immediately and removes the
 canvas, so `start()` can mount a fresh Worker/canvas in the same container.
+Both the main-thread host and the Worker bridge use the internal
+`browser_host_binding.dart` for element resolution, sizing, focus-gated input,
+mouse/paste encoding, resize observation, and teardown. `worker.html?mouse=1`
+sets `BrowserRunOptions(mouse: true)` for the headless mouse-mode check.
 
 Keys: `↑`/`k`/`+` increment, `↓`/`j`/`-` decrement, `r` reset, `q` quit.
 Click the canvas to focus it before sending keys; the canvas shows its current
@@ -90,7 +94,12 @@ It verifies the Worker first-frame ready signal/attribute, container sizing,
 unfocused key passthrough, click-to-focus, focused input round-trips, paste/wheel
 rules, ResizeObserver-driven resize into the Worker, `stop()` terminating the
 Worker and detaching listeners, `start()` restarting with fresh state, `q` exit
-handling, and absence of console errors/exceptions.
+handling, `mouse: true` click/drag/wheel forwarding and focus-gated wheel
+capture (`worker.html?mouse=1`), devicePixelRatio=2 emulation sizing/repaint,
+and absence of console errors/exceptions. Real keyboard paste (`Ctrl/Cmd+V`
+passed through to a DOM `paste` event on the focused canvas) was verified
+separately in headless Chrome with CDP `paste` commands; see
+`browser_demos_spike.md` §5.
 
 ## Notes
 

@@ -9,11 +9,28 @@ import 'package:artisanal/tui.dart';
 /// full canvas repaint) running. Interactive demos can opt back in with
 /// `BrowserRunOptions(frameTick: true)`.
 class CounterModel implements Model {
-  const CounterModel({this.count = 0, this.cols = 80, this.rows = 24});
+  const CounterModel({
+    this.count = 0,
+    this.cols = 80,
+    this.rows = 24,
+    this.mouseEvents = 0,
+  });
 
   final int count;
   final int cols;
   final int rows;
+
+  /// Number of mouse messages received; shown only when non-zero so the
+  /// default keyboard-only view is unchanged.
+  final int mouseEvents;
+
+  CounterModel _copy({int? count, int? cols, int? rows, int? mouseEvents}) =>
+      CounterModel(
+        count: count ?? this.count,
+        cols: cols ?? this.cols,
+        rows: rows ?? this.rows,
+        mouseEvents: mouseEvents ?? this.mouseEvents,
+      );
 
   @override
   Cmd? init() => null;
@@ -24,17 +41,17 @@ class CounterModel implements Model {
       KeyMsg(key: Key(type: KeyType.up)) ||
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x2b])) ||
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x6b])) => (
-        CounterModel(count: count + 1, cols: cols, rows: rows),
+        _copy(count: count + 1),
         null,
       ),
       KeyMsg(key: Key(type: KeyType.down)) ||
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x2d])) ||
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x6a])) => (
-        CounterModel(count: count - 1, cols: cols, rows: rows),
+        _copy(count: count - 1),
         null,
       ),
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x72])) => (
-        CounterModel(count: 0, cols: cols, rows: rows),
+        _copy(count: 0),
         null,
       ),
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => (
@@ -42,9 +59,10 @@ class CounterModel implements Model {
         Cmd.quit(),
       ),
       WindowSizeMsg(:final width, :final height) => (
-        CounterModel(count: count, cols: width, rows: height),
+        _copy(cols: width, rows: height),
         null,
       ),
+      MouseMsg() => (_copy(mouseEvents: mouseEvents + 1), null),
       _ => (this, null),
     };
   }
@@ -56,6 +74,6 @@ view: ${cols}x$rows
 
 \x1b[1;32mCount: $count\x1b[0m
 
-[↑ / k / +] increment   [↓ / j / -] decrement   [r] reset   [q] quit
+[↑ / k / +] increment   [↓ / j / -] decrement   [r] reset   [q] quit${mouseEvents == 0 ? '' : '\nmouse events: $mouseEvents'}
 ''';
 }

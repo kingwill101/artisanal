@@ -9,7 +9,10 @@
   workerScriptUrl, options:)` builds on the scoped `BrowserProgramHandle` API
   from the main thread: container/`ResizeObserver` sizing, focus-scoped input
   via the shared browser input encoder, `artisanal-ready` first-frame signal,
-  and `stop()` terminating the Worker and removing the canvas.
+  and `stop()` terminating the Worker and removing the canvas. The main-thread
+  host and the Worker bridge now share their DOM element resolution, sizing,
+  focus-gated input, mouse/paste encoding, ResizeObserver, and teardown wiring
+  via an internal `browser_host_binding.dart` (public API unchanged).
 
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,

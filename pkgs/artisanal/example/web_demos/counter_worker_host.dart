@@ -14,11 +14,21 @@ external JSObject get _globalThis;
 
 BrowserProgramHandle? _handle;
 
+/// `?mouse=1` enables the Worker mouse-mode path for headless verification
+/// without changing the default keyboard-first demo. Read the query string via
+/// JS interop instead of `Uri.base` so the tiny host entry does not pull the
+/// URI parser into its wasm bundle.
+bool _mouseEnabled() {
+  final location = _globalThis.getProperty('location'.toJS) as JSObject;
+  final search = (location.getProperty('search'.toJS) as JSString).toDart;
+  return search.contains('mouse=1');
+}
+
 void _start() {
   _handle?.stop();
   _handle = startBrowserWorkerProgram(
     './counter_worker_boot.js',
-    options: const BrowserRunOptions(containerId: 'demo'),
+    options: BrowserRunOptions(containerId: 'demo', mouse: _mouseEnabled()),
   );
 }
 
