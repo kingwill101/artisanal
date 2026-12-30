@@ -11,7 +11,7 @@ import 'package:artisanal/style.dart' hide Padding, Align;
 
 import '../components/overlay.dart';
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
-import '../core/key.dart' show Key, UniqueKey, ValueKey;
+import '../core/key.dart' show Key, UniqueKey;
 import '../core/widget.dart';
 import '../focus/focus.dart' show FocusScope;
 import '../layout/_layout_core.dart';
@@ -20,6 +20,7 @@ import 'navigator_observer.dart';
 import 'page.dart' show Page;
 import 'pop_behavior.dart';
 import 'route.dart';
+import 'restoration.dart' show RestorationBucketScope;
 import 'route_settings.dart';
 import 'dialog_route.dart' show DialogRoute;
 import 'animation_style.dart' show AnimationStyle;
@@ -203,6 +204,10 @@ class NavigatorState extends State<Navigator> {
   final Map<Key, Route<dynamic>> _pageRoutes = {};
   final List<Key> _pageKeys = [];
 
+  // In-memory restoration bucket for page routes when no ancestor
+  // RestorationBucketScope supplies one (see restoration.dart).
+  final Map<String, Object?> _restorationBucket = {};
+
   @override
   void initState() {
     super.initState();
@@ -251,17 +256,66 @@ class NavigatorState extends State<Navigator> {
     return null;
   }
 
-  Key _effectivePageKey(Page<dynamic> page, int index) =>
-      page.key ?? ValueKey<String>('${page.runtimeType}:${page.name}:$index');
+  /// Throws a [StateError] if [keys] contains a duplicate. Unlike
+  /// an assert, this also fires in release mode, where duplicate
+  /// page keys would otherwise corrupt the route stack silently.
+  void _checkDuplicatePageKeys(List<Key> keys) {
+    final seen = <Key>{};
+    for (final key in keys) {
+      if (!seen.add(key)) {
+        throw StateError(
+          'Duplicate page key in Navigator.pages: $key. '
+          'Page keys must be unique within the page list.',
+        );
+      }
+    }
+  }
+
+  /// Effective keys for [newPages], matched against installed pages.
+  ///
+  /// Keyed pages match by key. Unkeyed pages claim the first
+  /// still-unclaimed installed unkeyed page of the same
+  /// runtimeType (subsequence matching, mirroring Flutter), so
+  /// inserting or removing an unkeyed page does not reshuffle the
+  /// survivors' routes. Unmatched unkeyed pages get a fresh
+  /// [UniqueKey]; later rebuilds find them through the same queue.
+  List<Key> _computeEffectivePageKeys(List<Page<dynamic>> newPages) {
+    final unclaimedUnkeyed = <(Key, Type)>[];
+    for (final key in _pageKeys) {
+      final route = _pageRoutes[key];
+      final installed = route == null ? null : _routePages[route];
+      if (installed != null && installed.key == null) {
+        unclaimedUnkeyed.add((key, installed.runtimeType));
+      }
+    }
+    final keys = <Key>[];
+    for (final page in newPages) {
+      final keyed = page.key;
+      if (keyed != null) {
+        keys.add(keyed);
+      } else {
+        final index = unclaimedUnkeyed.indexWhere(
+          (entry) => entry.$2 == page.runtimeType,
+        );
+        keys.add(
+          index >= 0 ? unclaimedUnkeyed.removeAt(index).$1 : UniqueKey(),
+        );
+      }
+    }
+    _checkDuplicatePageKeys(keys);
+    return keys;
+  }
 
   void _installInitialPages() {
     final pages = widget.pages!;
+    final keys = [for (final page in pages) page.key ?? UniqueKey()];
+    _checkDuplicatePageKeys(keys);
     for (var i = 0; i < pages.length; i++) {
       final route = pages[i].createRoute(context);
       route.completer ??= route.createCompleter();
       _routeCompleters[route] = route.completer!;
       _installRoute(route);
-      final key = _effectivePageKey(pages[i], i);
+      final key = keys[i];
       _pageRoutes[key] = route;
       _routePages[route] = pages[i];
       _pageKeys.add(key);
@@ -273,17 +327,7 @@ class NavigatorState extends State<Navigator> {
   /// pages, and reorders retained page routes to match the list.
   /// Imperative (non-page) routes keep their slots.
   void _reconcilePages(List<Page<dynamic>> newPages) {
-    final newKeys = [
-      for (var i = 0; i < newPages.length; i++)
-        _effectivePageKey(newPages[i], i),
-    ];
-    assert(() {
-      final seen = <Key>{};
-      for (final key in newKeys) {
-        assert(seen.add(key), 'Duplicate page key in Navigator.pages: $key');
-      }
-      return true;
-    }());
+    final newKeys = _computeEffectivePageKeys(newPages);
 
     final desired = <Route<dynamic>>[];
     final added = <Route<dynamic>>[];
@@ -928,8 +972,15 @@ class NavigatorState extends State<Navigator> {
     // are preserved rather than disposed and re-created.
     final result = Stack(fit: StackFit.expand, children: children);
 
+    // Supply the in-memory restoration bucket for page routes,
+    // unless an ancestor RestorationBucketScope already provides
+    // one (which then survives Navigator rebuilds).
+    final scoped = RestorationBucketScope.findBucket(context) != null
+        ? result
+        : RestorationBucketScope(bucket: _restorationBucket, child: result);
+
     // Wrap in FocusScope to trap focus in the navigator.
-    return FocusScope(isTrapped: true, child: result);
+    return FocusScope(isTrapped: true, child: scoped);
   }
 }
 

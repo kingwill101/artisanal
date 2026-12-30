@@ -19,8 +19,11 @@ import 'route_settings.dart' show RouteSettings;
 /// Pages are compared across rebuilds by their [key]: when a rebuild
 /// supplies a page with the same key as an existing one, its existing
 /// route (and route State) is retained even if the [Page] instance is
-/// new — like widget reconciliation. Pages without a key are matched
-/// positionally (by type, name, and index), so keyed pages are
+/// new — like widget reconciliation. Duplicate keys in one page list
+/// throw a [StateError] (in release mode too). Pages without a key
+/// are matched as a subsequence: each claims the first unclaimed
+/// installed unkeyed page of the same type, so removing one unkeyed
+/// page does not reshuffle the survivors — but keyed pages are still
 /// recommended whenever pages can be inserted, removed, or reordered.
 ///
 /// Subclasses implement [createRoute] to produce the [Route] that
@@ -57,14 +60,23 @@ abstract class Page<T> {
   /// [RouteSettings.arguments].
   final Object? arguments;
 
-  /// Restoration identifier, reserved for parity with Flutter's
-  /// `Page.restorationId`. Route restoration is not implemented, so
-  /// this is currently informational only.
+  /// Restoration identifier, mirroring Flutter's
+  /// `Page.restorationId`. When non-null, the page's route content
+  /// is wrapped in a `RestorationScope` with this id, and
+  /// descendants using `RestorableStateMixin` save/restore values
+  /// in the (in-memory) restoration bucket keyed by it — so state
+  /// survives the page leaving and re-entering the stack, and
+  /// Navigator rebuilds when an ancestor supplies the bucket.
+  /// See `restoration.dart`.
   final String? restorationId;
 
   /// Settings derived from this page's [name]/[arguments], for use by
   /// [createRoute] implementations.
-  RouteSettings get settings => RouteSettings(name: name, arguments: arguments);
+  RouteSettings get settings => RouteSettings(
+    name: name,
+    arguments: arguments,
+    restorationId: restorationId,
+  );
 
   /// Creates the route that renders this page.
   ///

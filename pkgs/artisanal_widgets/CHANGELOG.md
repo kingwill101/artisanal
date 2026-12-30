@@ -27,6 +27,20 @@
   delegate renders even without a `RouteInformationProvider`
   ancestor (missing both is now a debug assertion).
 
+- Navigator 2.0 follow-up fixes: duplicate page keys now throw a
+  `StateError` in release mode too (previously assert-only, with
+  silent stack corruption in release); unkeyed pages match as a
+  subsequence by runtime type (Flutter-style) instead of
+  positionally, so removing one unkeyed page no longer reshuffles
+  survivors' routes; Escape declined by every back-button callback
+  now falls through to the routed subtree (new
+  `BuildContext.dispatchToSubtree`) instead of being swallowed;
+  `Router` defers/coalesces setState when a delegate notifies
+  synchronously during build; and `Page.restorationId` is honored
+  via `RestorationScope`/`RestorationBucketScope` +
+  `RestorableStateMixin` (in-memory buckets), with the id carried
+  on `RouteSettings.restorationId`.
+
 - Navigator Flutter-parity additions: pattern routes capture path
   parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
   read via the new `Route.of(context)` accessor backed by a route

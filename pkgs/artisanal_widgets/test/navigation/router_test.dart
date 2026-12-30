@@ -318,6 +318,169 @@ final class _AppRouteInformationParser
 // Tests
 // ---------------------------------------------------------------------------
 
+/// Unkeyed page that counts route creation, for subsequence tests.
+final class _UnkeyedCountingPage extends w.Page<void> {
+  _UnkeyedCountingPage({required String name, required this.child})
+    : super(name: name);
+
+  static int createRouteCalls = 0;
+
+  final w.Widget child;
+
+  @override
+  w.Route<void> createRoute(w.BuildContext context) {
+    createRouteCalls++;
+    return w.PageRoute<void>(builder: (_) => child, settings: settings);
+  }
+}
+
+/// Host with two unkeyed pages; 'x' drops the first.
+class _UnkeyedHost extends w.StatefulWidget {
+  @override
+  w.State<_UnkeyedHost> createState() => _UnkeyedHostState();
+}
+
+class _UnkeyedHostState extends w.State<_UnkeyedHost> {
+  bool _droppedFirst = false;
+
+  _UnkeyedCountingPage _page(String name, String label) =>
+      _UnkeyedCountingPage(name: name, child: w.Text(label));
+
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg &&
+        msg.key.type == KeyType.runes &&
+        String.fromCharCodes(msg.key.runes) == 'x') {
+      setState(() => _droppedFirst = true);
+      return tui.Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) => w.Navigator(
+    pages: _droppedFirst
+        ? [_page('/b', 'PageB')]
+        : [_page('/a', 'PageA'), _page('/b', 'PageB')],
+  );
+}
+
+/// Host that can switch to a duplicate-key page list on 'd'.
+class _DupHost extends w.StatefulWidget {
+  _DupHost({this.startWithDuplicates = false});
+
+  final bool startWithDuplicates;
+
+  @override
+  w.State<_DupHost> createState() => _DupHostState();
+}
+
+class _DupHostState extends w.State<_DupHost> {
+  late bool _dup = widget.startWithDuplicates;
+
+  w.Page<String> _page(String key) =>
+      w.TerminalPage<String>(key: w.ValueKey(key), child: w.Text('Page-$key'));
+
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg &&
+        msg.key.type == KeyType.runes &&
+        String.fromCharCodes(msg.key.runes) == 'd') {
+      setState(() => _dup = true);
+      return tui.Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) => w.Navigator(
+    pages: _dup ? [_page('a'), _page('a')] : [_page('a'), _page('b')],
+  );
+}
+
+/// Delegate whose popRoute always declines, for Escape fallthrough.
+final class _DecliningDelegate extends w.RouterDelegate<String>
+    with w.ChangeNotifier {
+  _DecliningDelegate(this._configuration);
+
+  String _configuration;
+
+  @override
+  String get currentConfiguration => _configuration;
+
+  @override
+  FutureOr<void> setNewRoutePath(String configuration) {
+    _configuration = configuration;
+    notifyListeners();
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) {
+    return w.Navigator(
+      pages: [
+        w.TerminalPage<String>(
+          key: const w.ValueKey('home'),
+          name: '/',
+          child: w.Text('StubHome'),
+        ),
+        if (_configuration == '/details')
+          w.TerminalPage<String>(
+            key: const w.ValueKey('details'),
+            name: '/details',
+            child: w.Text('StubDetails'),
+          ),
+      ],
+      onPopPage: (route, result) {
+        if (route.settings.name == '/details') {
+          _configuration = '/';
+          notifyListeners();
+        }
+        return true;
+      },
+    );
+  }
+
+  @override
+  Future<bool> popRoute() async => false;
+}
+
+/// Delegate that notifies listeners synchronously during build.
+final class _NotifyInBuildDelegate extends w.RouterDelegate<String>
+    with w.ChangeNotifier {
+  _NotifyInBuildDelegate(this._configuration);
+
+  String _configuration;
+  bool _notifiedInBuild = false;
+  int buildCalls = 0;
+
+  @override
+  String get currentConfiguration => _configuration;
+
+  @override
+  FutureOr<void> setNewRoutePath(String configuration) {
+    _configuration = configuration;
+    notifyListeners();
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) {
+    buildCalls++;
+    if (!_notifiedInBuild) {
+      _notifiedInBuild = true;
+      _configuration = '/details';
+      notifyListeners();
+    }
+    return w.Navigator(
+      pages: [
+        w.TerminalPage<String>(
+          key: w.ValueKey(_configuration),
+          child: w.Text('page-$_configuration'),
+        ),
+      ],
+    );
+  }
+}
+
 void main() {
   group('Declarative Navigator.pages', () {
     test('pop consults onPopPage and syncs via onDidRemovePage', () async {
@@ -456,6 +619,53 @@ void main() {
       await _pumpUntil(tester, () => tester.view.contains('a-page'));
 
       expect(_ReorderChild.inits, {'a': 1, 'b': 1});
+    });
+    test('duplicate page keys throw at install', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await _pumpSmallRoot(tester, _DupHost(startWithDuplicates: true));
+      tester.pump();
+
+      expect(tester.view, contains('Duplicate page key'));
+    });
+
+    test('duplicate page keys throw on rebuild', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await _pumpSmallRoot(tester, _DupHost());
+      await _pumpUntil(tester, () => tester.view.contains('Page-b'));
+
+      tester.sendKey('d');
+      tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+
+      expect(tester.view, contains('Duplicate page key'));
+    });
+
+    test('unkeyed pages match as a subsequence by type', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      _UnkeyedCountingPage.createRouteCalls = 0;
+
+      await _pumpSmallRoot(tester, _UnkeyedHost());
+      await _pumpUntil(tester, () => tester.view.contains('PageB'));
+      expect(_UnkeyedCountingPage.createRouteCalls, 2);
+
+      // Dropping '/a' must not reshuffle '/b' onto a fresh route:
+      // the retained slot (same runtimeType, first unclaimed) is
+      // reused, so no new route is created and the surviving
+      // route keeps its captured builder content.
+      tester.sendKey('x');
+      tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+
+      expect(_UnkeyedCountingPage.createRouteCalls, 2);
+      expect(tester.view, contains('PageA'));
+      expect(tester.view, isNot(contains('Build failed')));
     });
   });
 
@@ -665,6 +875,67 @@ void main() {
       );
 
       await _pumpUntil(tester, () => tester.view.contains('DetailsPage'));
+    });
+    test(
+      'Escape falls through to the navigator when delegate declines',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(() => tester.dispose());
+        final delegate = _DecliningDelegate('/details');
+
+        await _pumpSmallRoot(
+          tester,
+          w.MemoryRouteInformationProvider(
+            initialRouteInformation: w.RouteInformation(
+              uri: Uri.parse('/details'),
+            ),
+            child: w.Router<String>(
+              routerDelegate: delegate,
+              routeInformationParser: _AppRouteInformationParser(),
+              backButtonDispatcher: w.RootBackButtonDispatcher(),
+            ),
+          ),
+        );
+
+        await _pumpUntil(tester, () => tester.view.contains('StubDetails'));
+
+        // popRoute() declines, so Escape must reach the inner
+        // Navigator's pop behavior (which syncs via onPopPage).
+        _sendEscape(tester);
+        await _pumpUntil(tester, () => tester.view.contains('StubHome'));
+
+        expect(delegate.currentConfiguration, '/');
+        expect(tester.view, isNot(contains('StubDetails')));
+      },
+    );
+
+    test('delegate notifying during build settles without error', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final delegate = _NotifyInBuildDelegate('/');
+
+      await _pumpSmallRoot(
+        tester,
+        w.MemoryRouteInformationProvider(
+          initialRouteInformation: w.RouteInformation(uri: Uri.parse('/')),
+          child: w.Router<String>(
+            routerDelegate: delegate,
+            routeInformationParser: _AppRouteInformationParser(),
+          ),
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.view.contains('page-/details'));
+      expect(tester.view, isNot(contains('Build failed')));
+
+      // The during-build notify is coalesced into one deferred
+      // rebuild; further pumps must not keep rebuilding.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+      final settledCalls = delegate.buildCalls;
+      tester.pump();
+      expect(delegate.buildCalls, settledCalls);
+      expect(delegate.buildCalls, inInclusiveRange(1, 2));
     });
   });
 }

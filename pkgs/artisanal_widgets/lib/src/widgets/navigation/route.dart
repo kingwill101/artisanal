@@ -22,6 +22,7 @@ import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
+import 'restoration.dart' show RestorationScope;
 import 'route_settings.dart';
 
 /// A builder that creates a widget for a route.
@@ -194,11 +195,24 @@ class PageRoute<T> extends Route<T> {
   /// Customizes the entrance transition around the built page.
   final PageTransitionBuilder? transitionBuilder;
 
+  /// Wraps [child] in a RestorationScope when the route carries a
+  /// restorationId (from Page.restorationId via settings).
+  Widget _withRestorationScope(Widget child) {
+    final id = settings.restorationId;
+    return id == null
+        ? child
+        : RestorationScope(restorationId: id, child: child);
+  }
+
   @override
   Iterable<OverlayEntry> createOverlayEntries() {
     if (animationStyle == null && transitionBuilder == null) {
       return [
-        OverlayEntry(opaque: true, maintainState: true, builder: builder),
+        OverlayEntry(
+          opaque: true,
+          maintainState: true,
+          builder: (context) => _withRestorationScope(builder(context)),
+        ),
       ];
     }
     return [
@@ -208,7 +222,7 @@ class PageRoute<T> extends Route<T> {
         builder: (context) => _AnimatedPageFrame(
           animationStyle: animationStyle,
           transitionBuilder: transitionBuilder,
-          builder: builder,
+          builder: (c) => _withRestorationScope(builder(c)),
         ),
       ),
     ];

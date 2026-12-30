@@ -25,6 +25,12 @@ abstract class BuildContext {
   /// Returns the outermost (closest to the root) ancestor [State] of
   /// type [T], or `null`. Used for root-Navigator lookups.
   T? findRootAncestorStateOfType<T extends State>();
+
+  /// Dispatches [msg] to this context element's children,
+  /// bypassing this element's own intercept phase — used to
+  /// re-offer a message declined by an ancestor interceptor to
+  /// the subtree below it. No-op for unbound contexts.
+  void dispatchToSubtree(Msg msg) {}
 }
 
 @internal
@@ -183,4 +189,7 @@ class _FallbackBuildContext implements BuildContext {
 
   @override
   T? findRootAncestorStateOfType<T extends State>() => null;
+
+  @override
+  void dispatchToSubtree(Msg msg) {}
 }

@@ -17,6 +17,7 @@ class RouteSettings {
     this.name,
     this.arguments,
     this.pathParameters = const <String, String>{},
+    this.restorationId,
   });
 
   /// The name of the route (e.g., `'/settings'`).
@@ -30,16 +31,25 @@ class RouteSettings {
   /// exact-name routes. Read them via `Route.of(context).settings`.
   final Map<String, String> pathParameters;
 
+  /// Restoration scope identifier for this route's page, if any.
+  ///
+  /// Carried from `Page.restorationId`; `PageRoute` wraps its
+  /// content in a `RestorationScope` with this id so descendants
+  /// using `RestorableStateMixin` can save/restore values.
+  final String? restorationId;
+
   /// Creates a copy of these settings with the given fields replaced.
   RouteSettings copyWith({
     String? name,
     Object? arguments,
     Map<String, String>? pathParameters,
+    String? restorationId,
   }) {
     return RouteSettings(
       name: name ?? this.name,
       arguments: arguments ?? this.arguments,
       pathParameters: pathParameters ?? this.pathParameters,
+      restorationId: restorationId ?? this.restorationId,
     );
   }
 
@@ -69,5 +79,5 @@ class RouteSettings {
   @override
   String toString() =>
       'RouteSettings(name: $name, arguments: $arguments, '
-      'pathParameters: $pathParameters)';
+      'pathParameters: $pathParameters, restorationId: $restorationId)';
 }

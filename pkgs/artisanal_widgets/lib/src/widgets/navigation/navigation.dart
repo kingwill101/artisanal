@@ -8,4 +8,5 @@ export 'pop_behavior.dart';
 export 'route.dart';
 export 'route_information.dart';
 export 'route_settings.dart';
+export 'restoration.dart';
 export 'router.dart';

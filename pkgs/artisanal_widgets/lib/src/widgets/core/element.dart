@@ -2053,6 +2053,15 @@ class _ElementBuildContext implements BuildContext {
   }
 
   @override
+  void dispatchToSubtree(Msg msg) {
+    final element = _element;
+    if (element == null) return;
+    for (final child in element.children.toList()) {
+      child.dispatch(msg);
+    }
+  }
+
+  @override
   Widget get widget {
     final element = _element;
     if (element == null) {

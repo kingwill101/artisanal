@@ -10,11 +10,13 @@
 /// - [Router] wires the three together: external route changes are
 ///   parsed and applied via `setNewRoutePath`, delegate changes are
 ///   restored back to route information, and (when a
-///   [BackButtonDispatcher] is provided) Escape is routed through
-///   the back-button priority stack to `delegate.popRoute()`.
+///   [BackButtonDispatcher] is provided) Escape is offered through
+///   the back-button priority stack to `delegate.popRoute()` first;
+///   only when no callback handles it does Escape fall through to
+///   the routed subtree (e.g. the Navigator's own pop behavior).
 library;
 
-import 'dart:async' show Future, FutureOr;
+import 'dart:async' show Future, FutureOr, scheduleMicrotask;
 
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/terminal.dart' show KeyType;
@@ -114,8 +116,9 @@ final class Router<T> extends StatefulWidget {
   final RouteInformationParser<T> routeInformationParser;
 
   /// When provided, the Escape key is offered to the back-button
-  /// priority stack (ending at `routerDelegate.popRoute()`) instead
-  /// of falling through to the inner navigator's pop behavior.
+  /// priority stack (ending at `routerDelegate.popRoute()`) before
+  /// the inner navigator's pop behavior; if no callback handles
+  /// it, Escape falls through to the routed subtree.
   final BackButtonDispatcher? backButtonDispatcher;
 
   @override
@@ -127,6 +130,8 @@ final class _RouterState<T> extends State<Router<T>> {
   ChildBackButtonDispatcher? _childBackButtonDispatcher;
   bool _hasConfiguration = false;
   int _applySerial = 0;
+  bool _building = false;
+  bool _rebuildScheduled = false;
   RouteInformation? _lastReportedInformation;
 
   RouterDelegate<T> get _delegate => widget.routerDelegate;
@@ -227,7 +232,22 @@ final class _RouterState<T> extends State<Router<T>> {
       _lastReportedInformation = information;
       _provider?.routerReportsNewRouteInformation(information);
     }
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_building) {
+      // The delegate notified synchronously during build (e.g.
+      // from delegate.build): setState now would mark this element
+      // dirty mid-build. Defer to a microtask, coalescing repeats;
+      // the in-progress build already reflects the new config.
+      if (!_rebuildScheduled) {
+        _rebuildScheduled = true;
+        scheduleMicrotask(() {
+          _rebuildScheduled = false;
+          if (mounted) setState(() {});
+        });
+      }
+    } else {
+      setState(() {});
+    }
   }
 
   void _applyRouteInformation(RouteInformation information) {
@@ -266,11 +286,22 @@ final class _RouterState<T> extends State<Router<T>> {
   Cmd? handleIntercept(Msg msg) {
     final dispatcher = _childBackButtonDispatcher;
     if (dispatcher != null && msg is KeyMsg && msg.key.type == KeyType.escape) {
-      dispatcher.invokeCallback();
+      // Offer Escape to the dispatcher stack first. Dispatch is
+      // asynchronous, so consume the key now; if every callback
+      // declines, re-offer it to the routed subtree below.
+      dispatcher.invokeCallback().then((handled) {
+        if (!handled && mounted) _dispatchToSubtree(msg);
+      });
       return Cmd.none();
     }
     return null;
   }
+
+  /// Re-offers a declined [msg] to Router's children, bypassing
+  /// this state's intercept. The subtree's Cmd (if any) is
+  /// dropped: this runs at future completion, outside the Program
+  /// update cycle that owns Cmd execution.
+  void _dispatchToSubtree(Msg msg) => context.dispatchToSubtree(msg);
 
   @override
   Widget build(BuildContext context) {
@@ -280,6 +311,11 @@ final class _RouterState<T> extends State<Router<T>> {
       'MemoryRouteInformationProvider) or a pre-configured delegate.',
     );
     if (!_hasConfiguration) return SizedBox.shrink();
-    return _delegate.build(context);
+    _building = true;
+    try {
+      return _delegate.build(context);
+    } finally {
+      _building = false;
+    }
   }
 }
