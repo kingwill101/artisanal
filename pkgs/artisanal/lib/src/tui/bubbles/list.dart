@@ -529,6 +529,7 @@ class ListModel extends ViewComponent {
        keyMap = keyMap ?? ListKeyMap(),
        styles = styles ?? ListStyles.defaults(),
        _filter = filter ?? defaultFilter,
+       _useIncrementalFilter = filter == null,
        statusMessageLifetime =
            statusMessageLifetime ?? const Duration(seconds: 1) {
     paginator = PaginatorModel(
@@ -598,6 +599,12 @@ class ListModel extends ViewComponent {
   List<ListItem> _items;
   final ItemDelegate _delegate;
   final FilterFunc _filter;
+  // Default filtering delegates scanning/reuse to IncrementalFilter; a custom
+  // FilterFunc keeps the legacy batch path so its ordering and semantics stay
+  // exactly as supplied by the caller.
+  final bool _useIncrementalFilter;
+  IncrementalFilter<ListItem>? _incrementalFilter;
+  bool _incrementalFilterDirty = true;
   late PaginatorModel paginator;
   late TextInputModel filterInput;
   late SpinnerModel spinner;
@@ -624,6 +631,7 @@ class ListModel extends ViewComponent {
   /// Sets the items.
   set items(List<ListItem> value) {
     _items = value;
+    _invalidateIncrementalFilter();
     if (_filterState != FilterState.unfiltered) {
       _filteredItems = [];
       _runFilter();
@@ -640,6 +648,7 @@ class ListModel extends ViewComponent {
   /// Inserts an item at the given index.
   void insertItem(int index, ListItem item) {
     _items.insert(index, item);
+    _invalidateIncrementalFilter();
     _updatePagination();
     updateKeybindings();
   }
@@ -648,6 +657,7 @@ class ListModel extends ViewComponent {
   void removeItem(int index) {
     if (index >= 0 && index < _items.length) {
       _items.removeAt(index);
+      _invalidateIncrementalFilter();
       if (_filterState != FilterState.unfiltered) {
         _filteredItems.removeWhere((f) => f.index == index);
         // Update indices of remaining filtered items
@@ -673,6 +683,7 @@ class ListModel extends ViewComponent {
   void setItem(int index, ListItem item) {
     if (index >= 0 && index < _items.length) {
       _items[index] = item;
+      _invalidateIncrementalFilter();
       if (_filterState != FilterState.unfiltered) {
         _runFilter();
       }
@@ -953,6 +964,25 @@ class ListModel extends ViewComponent {
   }
 
   void _runFilter() {
+    if (!_useIncrementalFilter) {
+      _runLegacyFilter();
+      return;
+    }
+    final engine = _ensureIncrementalFilter();
+    engine.setQuery(filterInput.value);
+    // ListModel's ViewComponent contract is synchronous: callers inspect
+    // visibleItems/view right after update without waiting for frame ticks, so
+    // drain the deterministic engine here. IncrementalFilter remains
+    // step()/onFrame()-driven for hosts that budget scans across frames;
+    // query extensions still reuse previous candidates across keystrokes.
+    while (!engine.done) {
+      final worked = engine.step(engine.itemCount);
+      if (worked == 0) break;
+    }
+    _filteredItems = _materializeFilteredItems(engine);
+  }
+
+  void _runLegacyFilter() {
     final targets = _items.map((i) => i.filterValue()).toList();
     final ranks = _filter(filterInput.value, targets);
     _filteredItems = ranks
@@ -964,6 +994,94 @@ class ListModel extends ViewComponent {
           ),
         )
         .toList();
+  }
+
+  void _invalidateIncrementalFilter() {
+    _incrementalFilterDirty = true;
+  }
+
+  IncrementalFilter<ListItem> _ensureIncrementalFilter() {
+    final existing = _incrementalFilter;
+    if (existing != null && !_incrementalFilterDirty) return existing;
+    existing?.dispose();
+    final engine = IncrementalFilter<ListItem>(
+      labelOf: (item, index) => item.filterValue(),
+      matcher: _matchListItem,
+    );
+    engine.addAll(_items);
+    _incrementalFilter = engine;
+    _incrementalFilterDirty = false;
+    return engine;
+  }
+
+  // Reuse the existing FilterFunc matching semantics per item (the default
+  // fuzzy matcher) and translate its matched character indices to highlight
+  // ranges; the incremental engine owns only budgeted scanning and reuse.
+  List<TextHighlightRange> _matchListItem(String query, String text) {
+    final ranks = _filter(query, <String>[text]);
+    if (ranks.isEmpty) return const <TextHighlightRange>[];
+    return _indexesToRanges(ranks.first.matchedIndexes);
+  }
+
+  List<TextHighlightRange> _indexesToRanges(List<int> indices) {
+    if (indices.isEmpty) return const <TextHighlightRange>[];
+    final ranges = <TextHighlightRange>[];
+    var start = indices.first;
+    var end = start + 1;
+    for (var i = 1; i < indices.length; i++) {
+      final index = indices[i];
+      if (index == end) {
+        end = index + 1;
+      } else {
+        ranges.add(TextHighlightRange(startOffset: start, endOffset: end));
+        start = index;
+        end = index + 1;
+      }
+    }
+    ranges.add(TextHighlightRange(startOffset: start, endOffset: end));
+    return ranges;
+  }
+
+  List<FilteredItem> _materializeFilteredItems(
+    IncrementalFilter<ListItem> engine,
+  ) {
+    final query = engine.query;
+    final scored = <({FilteredItem item, int score})>[];
+    for (var i = 0; i < engine.count; i++) {
+      final originalIndex = engine.at(i);
+      final item = _items[originalIndex];
+      final matches = _rangesToIndices(engine.findMatch(i));
+      final filtered = FilteredItem(
+        index: originalIndex,
+        item: item,
+        matches: matches,
+      );
+      // Keep defaultFilter's ascending score order (sum of matched indices,
+      // falling back to target length when matchedIndexes is empty).
+      final score = matches.isEmpty
+          ? item.filterValue().length
+          : matches.fold<int>(0, (sum, index) => sum + index);
+      scored.add((item: filtered, score: score));
+    }
+    if (query.isNotEmpty && scored.length > 1) {
+      scored.sort((left, right) {
+        final byScore = left.score.compareTo(right.score);
+        if (byScore != 0) return byScore;
+        return left.item.index.compareTo(right.item.index);
+      });
+    }
+    return [for (final entry in scored) entry.item];
+  }
+
+  List<int> _rangesToIndices(List<TextHighlightRange> ranges) {
+    if (ranges.isEmpty) return const <int>[];
+    final indices = <int>[];
+    for (final range in ranges) {
+      for (var i = range.startOffset; i < range.endOffset; i++) {
+        indices.add(i);
+      }
+    }
+    return indices;
   }
 
   ListSource<ListItem> _createNavigationSource(List<ListItem> items) {
@@ -1148,6 +1266,15 @@ class ListModel extends ViewComponent {
       final context = _createBehaviorContext();
       for (final behavior in _behaviors) {
         if (behavior is FrameAware) behavior.onFrame(msg.delta, context);
+      }
+      final engine = _incrementalFilter;
+      if (engine != null) {
+        final scannedBefore = engine.scanned;
+        engine.onFrame(msg.delta, context);
+        if (engine.scanned != scannedBefore) {
+          _filteredItems = _materializeFilteredItems(engine);
+          _updatePagination();
+        }
       }
     }
 

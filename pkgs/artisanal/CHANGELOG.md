@@ -2,6 +2,24 @@
 
 ## 0.7.0
 
+- Added `IncrementalFilter<T>` to `package:artisanal/behaviors.dart` (also
+  re-exported from `runtime.dart`/`tui.dart`): pull-based, deterministic
+  budgeted filtering over items fed in append-only batches (`addAll`,
+  `setQuery`, `step(budget)` with explicit work units and no wall clock) for
+  large sources. Emits visible matches via `count`/`at(index)`/`findMatch`
+  highlight ranges (`TextHighlightRange`), exposes `scanned`/`done`/`workUnits`,
+  reuses previously matched candidates when a query extends the previous prefix
+  (prefix-monotone matcher contract; `reuseOnExtension` opt-out), and supports
+  labels/keywords with `ListSource` accessors. Pluggable `FilterMatcher`
+  function type with a case-policy substring default. Implements `FrameAware`
+  as a thin dt-budget adapter over `step()` (`itemsPerSecond`, integer
+  microsecond accounting, default 2000 items/s) plus `DisposableBehavior`.
+- `ListModel`'s default filter path now delegates scanning and query-extension
+  reuse to `IncrementalFilter` (drained synchronously to preserve the existing
+  synchronous `ViewComponent` contract and TextInput filter UI) while reusing
+  the existing `FilterFunc`/`defaultFilter` matching semantics and ranking;
+  custom `FilterFunc` filters keep the legacy batch path. Bubbles list filter
+  public API, highlighting, and existing filter behavior are preserved.
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,
