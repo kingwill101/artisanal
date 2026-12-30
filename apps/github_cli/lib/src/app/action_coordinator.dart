@@ -530,6 +530,28 @@ final class GithubDashboardActionCoordinator {
     return tui.Cmd.none();
   }
 
+  /// Toggles the viewer's thumbs-up on [comment] (chip tap in the
+  /// comments pane); reloads comments when the toggle completes.
+  tui.Cmd toggleCommentReaction(GithubCommentItem comment) {
+    final item = detail.commentsItem ?? queue.selectedItem;
+    final repository = data.repositoryFor(item);
+    if (repository == null || comment.databaseId <= 0) {
+      return tui.Cmd.none();
+    }
+    final commentId = comment.databaseId;
+    return tui.Cmd(() async {
+      try {
+        await client().toggleCommentReaction(
+          repository: repository,
+          commentId: commentId,
+        );
+        return GithubCommentReactionToggledMsg(commentId);
+      } catch (error) {
+        return GithubCommentReactionFailedMsg(error.toString());
+      }
+    });
+  }
+
   tui.Cmd openActionPrompt(GithubActionPromptKind kind) {
     final item = queue.selectedItem;
     if (item == null || !item.supportsIssueActions) return tui.Cmd.none();

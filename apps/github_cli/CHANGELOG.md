@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Comment reactions: counts parsed from REST reaction summaries
+  and shown as chips on comment cards; the thumbs-up chip toggles
+  your reaction (REST list + add/remove in both clients) and the
+  comments pane reloads.
 - Remappable keybindings: `keybinds.json` next to `state.json`
   overrides bindings by action id (single keys, alternatives, or
   `ctrl+x c` leader sequences); catalogs are now builders applying

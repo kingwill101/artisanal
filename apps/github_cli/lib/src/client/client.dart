@@ -263,6 +263,12 @@ abstract interface class GithubDashboardClient {
     required int number,
   });
 
+  /// Toggles the viewer's thumbs-up reaction on an issue/PR comment.
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  });
+
   Future<void> closeIssue({required String repository, required int number});
 
   Future<void> reopenIssue({required String repository, required int number});

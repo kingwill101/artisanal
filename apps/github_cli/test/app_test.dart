@@ -1833,6 +1833,60 @@ void main() {
     },
   );
 
+  test('thumb-up chip on a comment toggles the reaction', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 60);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'React to me.',
+          url: 'https://example.test/comments/99',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+          databaseId: 99,
+          reactions: const {'+1': 2, 'heart': 1},
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.find.text('+1 ×2'));
+    expect(tester.view, contains('heart ×1'));
+
+    tester.tap(tester.find.textLocation('+1 ×2'));
+    await _pumpUntil(
+      tester,
+      () => client.toggleCommentReactionCalls.isNotEmpty,
+    );
+    expect(client.toggleCommentReactionCalls, [('kingwill101/artisanal', 99)]);
+  });
+
+  test('comment model parses reaction counts and database id', () async {
+    final comment = GithubCommentItem.fromJson({
+      'id': 1234,
+      'body': 'hi',
+      'html_url': 'https://example.test/c/1',
+      'created_at': '2026-05-01T12:00:00Z',
+      'user': {'login': 'octo'},
+      'reactions': {
+        'url': 'https://example.test/r',
+        'total_count': 5,
+        '+1': 3,
+        'heart': 2,
+        'eyes': 0,
+      },
+    });
+    expect(comment.databaseId, 1234);
+    expect(comment.reactions, {'+1': 3, 'heart': 2});
+  });
+
   test(
     'hub does not claim keys in dialogs; commit diff page owns its keys',
     () async {
@@ -4402,6 +4456,12 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {}
+
+  @override
   Future<void> closeIssue({
     required String repository,
     required int number,
@@ -4491,6 +4551,7 @@ final class _FakeGithubClient
   var workflowRunsPageLoads = 0;
   var overviewLoads = 0;
   var notificationLoads = 0;
+  final toggleCommentReactionCalls = <(String repository, int commentId)>[];
   final closeIssueCalls = <(String repository, int number)>[];
   final reopenIssueCalls = <(String repository, int number)>[];
   final reopenPullRequestCalls = <(String repository, int number)>[];
@@ -5039,6 +5100,14 @@ final class _FakeGithubClient
   }) async {}
 
   @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {
+    toggleCommentReactionCalls.add((repository, commentId));
+  }
+
+  @override
   Future<void> closeIssue({
     required String repository,
     required int number,
@@ -5460,6 +5529,12 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {}
+
+  @override
   Future<void> closeIssue({
     required String repository,
     required int number,
@@ -5835,6 +5910,12 @@ final class _FlakyGithubClient implements GithubDashboardClient {
   Future<void> closePullRequest({
     required String repository,
     required int number,
+  }) async {}
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
   }) async {}
 
   @override

@@ -25,6 +25,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.diffReviewSession,
     this.onCommitTap,
     this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onCloseCommandPalette,
     required this.onDetailTabChanged,
@@ -47,6 +48,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
   final GithubDiffReviewSession diffReviewSession;
   final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function() onCloseCommandPalette;
   final tui.Cmd? Function(int index) onDetailTabChanged;
@@ -103,6 +105,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
                 diffReviewSession: diffReviewSession,
                 onCommitTap: onCommitTap,
                 onMarkdownLinkTap: onMarkdownLinkTap,
+                onCommentThumbTap: onCommentThumbTap,
                 onDiffFileSelected: onDiffFileSelected,
                 onDetailTabChanged: onDetailTabChanged,
                 onOverviewFilterChanged: onOverviewFilterChanged,
@@ -190,6 +193,7 @@ final class _MainRegion extends w.StatelessWidget {
     required this.diffReviewSession,
     this.onCommitTap,
     this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -207,6 +211,7 @@ final class _MainRegion extends w.StatelessWidget {
   final GithubDiffReviewSession diffReviewSession;
   final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -237,6 +242,7 @@ final class _MainRegion extends w.StatelessWidget {
             diffReviewSession: diffReviewSession,
             onCommitTap: onCommitTap,
             onMarkdownLinkTap: onMarkdownLinkTap,
+            onCommentThumbTap: onCommentThumbTap,
             onDiffFileSelected: onDiffFileSelected,
             onDetailTabChanged: onDetailTabChanged,
             height: height,
@@ -254,6 +260,7 @@ final class _MainRegion extends w.StatelessWidget {
           diffReviewSession: diffReviewSession,
           onCommitTap: onCommitTap,
           onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
           onDiffFileSelected: onDiffFileSelected,
           onDetailTabChanged: onDetailTabChanged,
           onOverviewFilterChanged: onOverviewFilterChanged,
@@ -290,6 +297,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
     required this.diffReviewSession,
     this.onCommitTap,
     this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -308,6 +316,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
   final GithubDiffReviewSession diffReviewSession;
   final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -350,6 +359,7 @@ final class _SplitBodyRegion extends w.StatelessWidget {
               diffReviewSession: diffReviewSession,
               onCommitTap: onCommitTap,
               onMarkdownLinkTap: onMarkdownLinkTap,
+              onCommentThumbTap: onCommentThumbTap,
               onDiffFileSelected: onDiffFileSelected,
               onDetailTabChanged: onDetailTabChanged,
               height: height,
@@ -422,6 +432,7 @@ final class _DetailRegion extends w.StatelessWidget {
     required this.diffReviewSession,
     this.onCommitTap,
     this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.height,
@@ -437,6 +448,7 @@ final class _DetailRegion extends w.StatelessWidget {
   final GithubDiffReviewSession diffReviewSession;
   final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
   final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final int height;
@@ -479,6 +491,7 @@ final class _DetailRegion extends w.StatelessWidget {
           diffReviewSession: diffReviewSession,
           onCommitTap: onCommitTap,
           onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
           onDiffFileSelected: onDiffFileSelected,
           mergeInfoItem: null,
           mergeInfo: null,

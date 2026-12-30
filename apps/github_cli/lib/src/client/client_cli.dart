@@ -855,6 +855,38 @@ final class GhCliClient
     return _run(['pr', 'close', '$number', '--repo', repository]);
   }
 
+  static String? _viewerLogin;
+
+  Future<String> _loadViewerLogin() async {
+    final cached = _viewerLogin;
+    if (cached != null) return cached;
+    final user = ghMap(await _runJson(['api', 'user']));
+    return _viewerLogin = ghString(user['login']);
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {
+    final base = 'repos/$repository/issues/comments/$commentId/reactions';
+    final viewer = await _loadViewerLogin();
+    final reactions = ghList(await _runJson(['api', '$base?per_page=100']));
+    int? existingId;
+    for (final item in reactions) {
+      final reaction = ghMap(item);
+      if (ghString(reaction['content']) == '+1' &&
+          ghString(ghMap(reaction['user'])['login']) == viewer) {
+        existingId = ghInt(reaction['id']);
+      }
+    }
+    if (existingId != null) {
+      await _runVoid(['api', '-X', 'DELETE', '$base/$existingId']);
+    } else {
+      await _runJson(['api', '-X', 'POST', base, '-f', 'content=+1']);
+    }
+  }
+
   @override
   Future<void> closeIssue({required String repository, required int number}) {
     return _run(['issue', 'close', '$number', '--repo', repository]);

@@ -1445,6 +1445,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       chordPendingPrefix: _hub.pendingPrefixLabel,
       footerActions: _footerActions(),
       onMarkdownLinkTap: _handleMarkdownLink,
+      onCommentThumbTap: _actions.toggleCommentReaction,
       onCommitTap: _actions.openCommitDetail,
       queue: _queue,
       data: _data,

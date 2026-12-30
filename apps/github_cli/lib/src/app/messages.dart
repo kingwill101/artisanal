@@ -88,6 +88,18 @@ final class GithubCommentsLoadedMsg extends tui.Msg {
   final List<GithubCommentItem> comments;
 }
 
+final class GithubCommentReactionToggledMsg extends tui.Msg {
+  const GithubCommentReactionToggledMsg(this.commentId);
+
+  final int commentId;
+}
+
+final class GithubCommentReactionFailedMsg extends tui.Msg {
+  const GithubCommentReactionFailedMsg(this.message);
+
+  final String message;
+}
+
 final class GithubCommentsFailedMsg extends tui.Msg {
   const GithubCommentsFailedMsg(this.message);
 

@@ -60,6 +60,7 @@ w.Widget githubDetailPane({
   bool showDiffFiles = true,
   tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
   tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
   if (selectedItem == null) {
     return _repositorySummary(theme, dashboard);
@@ -172,6 +173,7 @@ w.Widget githubDetailPane({
           commentsLoading: commentsLoading,
           commentsError: commentsError,
           onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
         ),
     ],
   );
@@ -234,6 +236,7 @@ w.Widget _inlineBody(
   bool commentsLoading = false,
   String? commentsError,
   tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   return w.Expanded(
@@ -281,6 +284,7 @@ w.Widget _inlineBody(
                 theme,
                 comment,
                 onMarkdownLinkTap: onMarkdownLinkTap,
+                onCommentThumbTap: onCommentThumbTap,
               ),
           ],
         ],
@@ -697,8 +701,9 @@ w.Widget _commentCard(
   w.Theme theme,
   GithubCommentItem comment, {
   tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
-  return _timelineCard(
+  final card = _timelineCard(
     theme: theme,
     author: comment.author,
     avatarUrl: comment.avatarUrl,
@@ -706,6 +711,33 @@ w.Widget _commentCard(
     fallbackMarkdown: '_Empty comment._',
     rawText: comment.body,
     onMarkdownLinkTap: onMarkdownLinkTap,
+  );
+  if (comment.reactions.isEmpty) return card;
+  final entries = comment.reactions.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final hint = theme.bodySmall.copy()..foreground(theme.muted);
+  final thumbStyle = theme.bodySmall.copy()..foreground(theme.warning);
+  return w.Column(
+    crossAxisAlignment: w.CrossAxisAlignment.start,
+    children: [
+      card,
+      w.Row(
+        gap: 1,
+        children: [
+          for (final entry in entries)
+            if (entry.key == '+1' &&
+                comment.databaseId > 0 &&
+                onCommentThumbTap != null)
+              // Thumb-up chip toggles the viewer's reaction.
+              w.GestureDetector(
+                onTap: () => onCommentThumbTap(comment),
+                child: w.Text('+1 ×${entry.value}', style: thumbStyle),
+              )
+            else
+              w.Text('${entry.key} ×${entry.value}', style: hint),
+        ],
+      ),
+    ],
   );
 }
 

@@ -945,6 +945,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           diffError: _detail.diffError,
           onCommitTap: _actions.openCommitDetail,
           onMarkdownLinkTap: _handleMarkdownLink,
+          onCommentThumbTap: _actions.toggleCommentReaction,
           diffReviewComments: _detail.diffReviewComments,
           diffViewMode: _uiState.diffViewMode,
           showDiffFiles: _uiState.showDiffFiles,

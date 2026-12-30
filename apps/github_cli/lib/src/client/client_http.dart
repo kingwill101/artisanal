@@ -955,6 +955,29 @@ final class GithubHttpClient
   }
 
   @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {
+    final base = '/repos/$repository/issues/comments/$commentId/reactions';
+    final viewer = await _getAuthenticatedUser();
+    final reactions = await _getAllPages('$base?per_page=100');
+    int? existingId;
+    for (final item in reactions) {
+      final reaction = ghMap(item);
+      if (ghString(reaction['content']) == '+1' &&
+          ghString(ghMap(reaction['user'])['login']) == viewer) {
+        existingId = ghInt(reaction['id']);
+      }
+    }
+    if (existingId != null) {
+      await _delete('$base/$existingId');
+    } else {
+      await _post(base, body: {'content': '+1'});
+    }
+  }
+
+  @override
   Future<void> closeIssue({
     required String repository,
     required int number,

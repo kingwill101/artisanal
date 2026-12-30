@@ -44,6 +44,8 @@ final class GithubDashboardDetailLoader {
     return (msg is GithubActionCompletedMsg && msg.reviewItem != null) ||
         msg is GithubCommentsLoadedMsg ||
         msg is GithubCommentsFailedMsg ||
+        msg is GithubCommentReactionToggledMsg ||
+        msg is GithubCommentReactionFailedMsg ||
         msg is GithubCommitsLoadedMsg ||
         msg is GithubCommitsFailedMsg ||
         msg is GithubReviewCommentsLoadedMsg ||
@@ -76,6 +78,13 @@ final class GithubDashboardDetailLoader {
     }
     if (msg is GithubCommentsFailedMsg) {
       detail.applyCommentsError(msg.message);
+      return null;
+    }
+    if (msg is GithubCommentReactionToggledMsg) {
+      return reloadComments();
+    }
+    if (msg is GithubCommentReactionFailedMsg) {
+      detail.applyNotice('Reaction failed: ${msg.message}');
       return null;
     }
     if (msg is GithubCommitsLoadedMsg) {
@@ -407,6 +416,29 @@ final class GithubDashboardDetailLoader {
         return GithubRunDetailLoadedMsg(runDetail);
       } catch (error) {
         return GithubRunDetailFailedMsg(error.toString());
+      }
+    });
+  }
+
+  /// Reloads the open comments pane without toggling it closed
+  /// (used after reaction toggles).
+  tui.Cmd reloadComments() {
+    final item = detail.commentsItem;
+    final repository = data.repositoryFor(item);
+    final kind = _kindFor(item);
+    if (item == null || repository == null || kind == null) {
+      return tui.Cmd.none();
+    }
+    return tui.Cmd(() async {
+      try {
+        final comments = await client().loadComments(
+          repository: repository,
+          kind: kind,
+          number: item.number,
+        );
+        return GithubCommentsLoadedMsg(comments);
+      } catch (error) {
+        return GithubCommentsFailedMsg(error.toString());
       }
     });
   }

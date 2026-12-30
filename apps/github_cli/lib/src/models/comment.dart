@@ -7,6 +7,8 @@ final class GithubCommentItem {
     required this.url,
     required this.createdAt,
     this.avatarUrl = '',
+    this.databaseId = 0,
+    this.reactions = const <String, int>{},
   });
 
   final String author;
@@ -14,6 +16,13 @@ final class GithubCommentItem {
   final String url;
   final DateTime? createdAt;
   final String avatarUrl;
+
+  /// REST database id (0 when unknown, e.g. fakes); needed for
+  /// reaction toggle calls.
+  final int databaseId;
+
+  /// Reaction counts by content key (`+1`, `-1`, `heart`, ...).
+  final Map<String, int> reactions;
 
   static GithubCommentItem fromJson(Map<String, Object?> json) {
     final author = ghMap(json['author']);
@@ -29,6 +38,20 @@ final class GithubCommentItem {
             user['avatarUrl'] ??
             user['avatar_url'],
       ),
+      databaseId: ghInt(json['id']),
+      reactions: _reactionsFromJson(json['reactions']),
     );
   }
+}
+
+Map<String, int> _reactionsFromJson(Object? value) {
+  final reactions = ghMap(value);
+  return {
+    for (final entry in reactions.entries)
+      if (entry.key != 'url' &&
+          entry.key != 'total_count' &&
+          entry.value is num &&
+          (entry.value as num) > 0)
+        entry.key: (entry.value as num).toInt(),
+  };
 }
