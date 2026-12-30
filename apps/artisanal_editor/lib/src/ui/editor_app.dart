@@ -9001,7 +9001,18 @@ final class _EditorPanelPage extends w.StatelessWidget {
       child: w.SizedBox(
         width: active ? null : 0,
         height: active ? null : 0,
-        child: child,
+        // Kept-mounted inactive pages must not paint: a 0x0 box
+        // alone does not clip children that report their own
+        // size (terminals), which then paint over earlier pages
+        // in the stack. ClipRect(0, 0) suppresses their paint
+        // while keeping the subtree mounted. The wrapper is
+        // unconditional so toggling active never remounts the
+        // child (terminal views own single-subscription streams).
+        child: w.ClipRect(
+          width: active ? null : 0,
+          height: active ? null : 0,
+          child: child,
+        ),
       ),
     );
   }

@@ -2635,6 +2635,63 @@ void main() {
     expect(tester.view, contains('Running main.dart'));
   });
 
+  test('inactive terminal does not paint over other panel tabs', () async {
+    final sandbox = await Directory.systemTemp.createTemp('editor-termclip-');
+    addTearDown(() async => sandbox.delete(recursive: true));
+    await File(
+      p.join(sandbox.path, 'main.dart'),
+    ).writeAsString('void main() {}\n');
+    const repository = EditorFileRepository();
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    await workspace.open(files.single);
+
+    final terminals = <_FakePseudoTerminal>[];
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      EditorScreen(
+        workspace: workspace,
+        terminalStarter: (root) {
+          final terminal = _FakePseudoTerminal();
+          terminals.add(terminal);
+          return terminal;
+        },
+      ),
+    );
+
+    tester.sendMsg(
+      const runtime.KeyMsg(Key(KeyType.runes, runes: [0x70], ctrl: true)),
+    );
+    tester.typeText('Run Current File');
+    tester.sendSpecialKey(KeyType.enter);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    expect(terminals, hasLength(1));
+
+    terminals.single.emit('TERMINALMARKER output\n');
+    await _waitFor(
+      () => tester.view.contains('TERMINALMARKER'),
+      tester: tester,
+      description: 'terminal output visible',
+    );
+
+    // Switching to Problems must hide the terminal's paint even
+    // though it stays mounted underneath.
+    tester.tap(tester.find.textLocation('Problems'));
+    tester.pump();
+    expect(tester.view, isNot(contains('TERMINALMARKER')));
+
+    // Switching back reveals the same mounted terminal.
+    tester.tap(tester.find.textLocation('Terminal'));
+    tester.pump();
+    expect(tester.view, contains('TERMINALMARKER'));
+  });
+
   test('ctrl+w window chords split close and focus panes', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-ctrlw-');
     addTearDown(() async => sandbox.delete(recursive: true));
