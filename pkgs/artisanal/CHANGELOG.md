@@ -9,11 +9,12 @@
   for expensive non-ASCII measurements). Longer strings keep
   cache-first behavior.
 
-- Raw document indexes are denser: line starts/lengths use
-  typed 32-bit lists (64-bit fallback for ≥2 GiB texts), line
-  ends are derived from starts instead of stored, and source
-  slices share the parent line-length index through a window
-  instead of copying sublists per leaf. At 18M lines,
+- Document source indexes are denser across raw, line-text,
+  parsed-line, and piece-table sources: line starts/lengths
+  use typed 32-bit lists (64-bit fallback for ≥2 GiB texts),
+  line ends are derived from starts instead of stored, and
+  source slices share the parent line-length index through a
+  window instead of copying sublists per leaf. At 18M lines,
   construction peak RSS drops ~500 MB (~25%) and build time
   ~25%, with line-access hot paths unchanged or faster.
 

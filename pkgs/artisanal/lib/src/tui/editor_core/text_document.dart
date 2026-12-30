@@ -1292,22 +1292,21 @@ abstract base class _TextDocumentSource {
           )
         : List<int>.unmodifiable(lineLengths);
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     var offset = 0;
     for (var index = 0; index < lineTexts.length; index++) {
       final line = lineTexts[index];
       lineStarts.add(offset);
       offset += line.length;
-      lineEnds.add(offset);
       if (index < lineTexts.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _LineTextDocumentSource._(
       lineTexts: List<String>.unmodifiable(lineTexts),
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: normalizedLineLengths,
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(normalizedLineLengths, offset),
     );
   }
 
@@ -1318,7 +1317,6 @@ abstract base class _TextDocumentSource {
           .toList(growable: false),
     );
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     var offset = 0;
     for (var index = 0; index < normalizedParsedLines.length; index++) {
@@ -1327,17 +1325,17 @@ abstract base class _TextDocumentSource {
       for (final grapheme in line) {
         offset += grapheme.length;
       }
-      lineEnds.add(offset);
       lineLengths.add(line.length);
       if (index < normalizedParsedLines.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _ParsedLineDocumentSource._(
       parsedLines: normalizedParsedLines,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(lineLengths, offset),
     );
   }
 
@@ -1351,7 +1349,6 @@ abstract base class _TextDocumentSource {
               .toList(growable: false),
         );
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     var offset = 0;
     for (var index = 0; index < normalizedLinePieces.length; index++) {
@@ -1362,17 +1359,17 @@ abstract base class _TextDocumentSource {
         (total, piece) => total + piece.lineLength,
       );
       offset += pieces.fold<int>(0, (total, piece) => total + piece.textLength);
-      lineEnds.add(offset);
       lineLengths.add(lineLength);
       if (index < normalizedLinePieces.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _PieceTableTextDocumentSource._(
       linePieces: normalizedLinePieces,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(lineLengths, offset),
     );
   }
 
