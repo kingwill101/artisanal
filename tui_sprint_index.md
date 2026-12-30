@@ -92,9 +92,9 @@ Existing proven pieces: `CanvasTerminalRenderer`
   `Motion` interface + 4 easings in `lib/src/tui/motion.dart`, reusing the
   harmonica integrator (ω=√(k/m), ζ=c/2√(km)), 4ms sub-step / 64ms clamp,
   settle precision — done, merged
-- [x] C3. Widgets: `animateWith` + `ImplicitlyAnimatedWidget(motion:)` simulation factory — done in worker (merge pending)
+- [x] C3. Widgets: `animateWith` + `ImplicitlyAnimatedWidget(motion:)` simulation factory — done in worker (merged)
 - [ ] C4. Prove in widgets: tui `motion`/`glide` ports — done, merged (widgets + FrameView proofs)
-- [x] C5. Bubbles/`FrameView`: progress migrated (wave 1) + `MotionTicker`/`MotionTickMsg` tick adapter w/ demo proof — done in worker (merge pending)
+- [x] C5. Bubbles/`FrameView`: progress migrated (wave 1) + `MotionTicker`/`MotionTickMsg` tick adapter w/ demo proof — done in worker (merged)
 - [x] C6. Example duplicates deleted: cellbuffer on `SpringMotion`; views bounce kept local w/ equivalence comment (standalone TEA example can't import widgets)
 
 ## D. Primitives in `ultraviolet` (parallel-safe)
@@ -115,7 +115,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   tests pass). Follow-ups: full Unicode-17 table generation (needs pinned
   UCD data + generator), migrate `artisanal` consumers (`runeutil`,
   textinput, editor) from first-code-point width to cluster width — done
-  in worker (merge pending; `line_span_diff` needed no change). DEBT from
+  in worker (merged; `line_span_diff` needed no change). DEBT from
   wave-1 unicode, discovered at migration: (a) `width_edge_cases_test`
   -3 — enclosed-alphanumerics emoji (U+1F100..1F1FF e.g. 🆎) now width 1,
   expected 2: pictographic coverage regression, fix curated set;
@@ -138,22 +138,23 @@ Existing proven pieces: `CanvasTerminalRenderer`
   Immediate next: ListNavigationBehavior vertical slice (Bubbles +
   widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
   app-global vs subtree-scoped (default app-level + scope IDs).
-- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merge pending); collection/tree-collection adapters remain
-- [ ] E3. List-navigation + typeahead done in worker (merge pending, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection state + scroll/reveal behaviours remain
+- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection/tree-collection adapters remain
+- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection state + scroll/reveal behaviours remain
 - [ ] E4. Popup stack: dismiss + focus-trap + position; layers — done, merged (`LayerHost` + Position/Dismiss/FocusTrap/Popup behaviors, `PopupModel` proof; widget dialog adapter deferred)
-  pointer capture/press/drag/resize — `in-progress` (pointer worker)
-- [ ] E6. Text: text-editing core, input-history, range, grid-navigation — done, merged (TextEditing + InputHistory behaviors; textarea/visual-line movement deferred)
-- [ ] E7. Incremental filter (`createFilter` parity: budgeted scan,
-  `in-progress` (incremental filter worker)
+- [x] E5. Pointer: capture, drag, press, resize — done, merged (ViewportScrollPane proof; widget pointer adapter + RangeBehavior deferred)
+- [x] E6. Text: text-editing core, input-history, range, grid-navigation — done, merged (TextEditing + InputHistory behaviors; textarea/visual-line movement deferred)
+- [x] E7. Incremental filter (`createFilter` parity: budgeted scan,
+  done, merged (IncrementalFilter + ListModel delegation, 200k-scale deterministic tests)
 
 ## F. Components (Bubbles + widgets)
 
 - [ ] F1. Controlled/`defaultValue`/change-callback contract translated to
   TEA bubbles and widget props — `blocked: E1`
 - [ ] F2. List family on E2/E3: listbox, select, radio, checkbox,
-  table, tree — done, merged (Select/MultiSelect/Table/Tree delegate; widgets deferred with reasons) Text family: input, textarea, form (validate→focus-first-invalid),
-  text marks, text selection — `blocked: E6, F1`
-  `in-progress` (controls delegation worker)
+  table, tree — done, merged (Select/MultiSelect/Table/Tree delegate; widgets deferred with reasons)
+- [ ] F3. Text family: input, textarea, form (validate→focus-first-invalid),
+  text marks, text selection — `in-progress` (form/marks worker)
+- [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `in-progress` (controls delegation worker)
 - [ ] F5. Parts/custom-body adaptation for widgets (interaction kept,
   drawing replaced) — `blocked: F2-F4`
 
@@ -161,7 +162,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
 
 - [x] G1. Snapshot/act DTOs: stable refs/labels, state/items/actions/focus,
   screen text; `secret` redaction + `hidden` omission — design done
-  (agent-design scout report; Phase-1 impl done in worker, merge pending — ack-backed DTO schemas/codecs + JSON-Schema export, registry semantics ours, structured ack error flattening w/ JSON-Pointer paths)
+  (agent-design scout report; Phase-1 impl done in worker, merged — ack-backed DTO schemas/codecs + JSON-Schema export, registry semantics ours, structured ack error flattening w/ JSON-Pointer paths)
 - [x] G2. `allow()` policy + focus-transaction design — design done:
   preflight policy only, NO general model rollback claimed (TEA models
   mutable/Cmd effects irreversible); widget-focus restore unsafe until
@@ -202,7 +203,7 @@ byte/event capture, output waits, replayable JSONL traces.
   not current screen); deterministic clock does NOT belong in the PTY
   backend (cannot step a child process's timers — live PTY waits stay
   wall-clock; manual-clock seam, if ever, belongs at runtime scheduling)
-- [x] I2. First slice inside `artisanal_test`: narrow screen driver — done in worker (merge pending): full VT subset driver, `PtyScreenSnapshot`/`cellAt`/`findText`, trace replay, matchers w/ diffs, `waitForScreenText`; 84 tests pass
+- [x] I2. First slice inside `artisanal_test`: narrow screen driver — done in worker (merged): full VT subset driver, `PtyScreenSnapshot`/`cellAt`/`findText`, trace replay, matchers w/ diffs, `waitForScreenText`; 84 tests pass
   (cursor/erase/SGR/wrap/scroll subset, parser state across chunks),
   immutable `PtyScreenSnapshot` (`text`/`cellAt`/`findText`),
   `PtyTrace.screenSnapshot()` replay, `hasText`/`findsText`/`cellAt`
