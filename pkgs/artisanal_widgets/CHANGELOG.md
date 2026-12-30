@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Navigator 2.0 (declarative routing) parity: `Navigator.pages` with
   `Page` objects (`createRoute` cached by page key; rebuilds
@@ -54,7 +54,6 @@
   Pattern matching is a go_router-style extension beyond Flutter
   (Flutter named routes are exact-match only).
 
-## 0.5.0
 
 - Fixed element identity handling: `StatelessElement`,
   `StatefulElement`, and `InheritedElement` now skip update
