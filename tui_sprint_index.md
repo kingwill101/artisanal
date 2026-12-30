@@ -37,10 +37,9 @@ agent/MCP, browser runtime) over the local clone in
   every item should leave the daily developer experience better.
 
 > Upstream `artisanal` advanced 144 commits past our base `aded006d`
-> (global text selection, widget polish, editor perf series). Plan:
-> finish wave-2 commits on `feat/tui-1-0-foundation`, then merge
-> `origin/artisanal` in and resolve (expect touchpoints: textarea/
-> textinput/text_view, AGENTS.md conditionals, changelogs, runtime).
+> (global text selection, widget polish, editor perf series) — MERGED
+> into this branch; conflicts were text_layout (kept cluster width +
+> upstream lazy lines), text_view tests (union), changelogs (union).
 
 ## Status legend
 

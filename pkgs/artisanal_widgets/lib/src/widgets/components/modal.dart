@@ -88,6 +88,12 @@ class _ModalInputBlocker extends StatefulWidget {
 class _ModalInputBlockerState extends State<_ModalInputBlocker> {
   @override
   Cmd? handleIntercept(Msg msg) {
+    // Consume everything, Escape included, at this boundary so
+    // the frozen background subtree never receives input while a
+    // modal is open. Dismissal fallbacks that must run after the
+    // dialog declines Escape wrap the dialog subtree itself
+    // (DialogStack's guard), which dispatch visits before this
+    // background branch.
     return switch (msg) {
       WindowSizeMsg() || BackgroundColorMsg() || ColorProfileMsg() => null,
       _ => Cmd.none(),

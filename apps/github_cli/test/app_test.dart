@@ -1,6 +1,7 @@
 // ignore_for_file: unused_element
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,10 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:github_cli/src/app/app_io.dart';
 import 'package:github_cli/src/app/messages.dart' as messages;
 import 'package:github_cli/src/app/theme.dart';
+import 'package:github_cli/src/app/persistence.dart';
+import 'package:github_cli/src/app/shortcuts.dart' show githubDashboardBindings;
+import 'package:github_cli/src/client/timeline.dart'
+    show parseGithubTimelinePage;
 import 'package:github_cli/src/client/fields.dart';
 import 'package:github_cli/src/ui/markdown/body.dart';
 import 'package:image/image.dart' as img;
@@ -50,6 +55,9 @@ Uint8List _encodeAvatarImage() {
 }
 
 void main() {
+  // Tests must never read/write the developer's real config dir.
+  GithubCliPersistence.enabled = false;
+
   test('GithubCliConfig defaults to the authenticated user overview', () {
     final config = GithubCliConfig.parse([]);
 
@@ -69,6 +77,22 @@ void main() {
     expect(config.repository, 'owner/project');
     expect(config.limit, 10);
     expect(config.hasError, isFalse);
+  });
+
+  test('GithubCliConfig parses deep-link route suffixes', () {
+    final byPath = GithubCliConfig.parse(['dart-lang/sdk/pulls/9/comments']);
+    expect(byPath.repository, 'dart-lang/sdk');
+    expect(byPath.initialRoute, '/pulls/9/comments');
+
+    final byUrl = GithubCliConfig.parse([
+      'https://github.com/dart-lang/sdk/issues/7',
+    ]);
+    expect(byUrl.repository, 'dart-lang/sdk');
+    expect(byUrl.initialRoute, '/issues/7');
+
+    final plain = GithubCliConfig.parse(['dart-lang/sdk']);
+    expect(plain.repository, 'dart-lang/sdk');
+    expect(plain.initialRoute, isNull);
   });
 
   test('GithubCliConfig accepts GitHub repository URLs', () {
@@ -648,6 +672,1529 @@ void main() {
     expect(tester.view, contains('Open @me'));
     expect(tester.view, contains('Cycle theme'));
     expect(tester.view, contains('Focus'));
+  });
+
+  test(
+    'inbox badge poll loads notifications without visiting the tab',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+      addTearDown(() => tester.dispose());
+      final client = _FakeGithubClient(
+        _sampleDashboard(),
+        notifications: [
+          GithubNotificationItem(
+            id: 'thread-42',
+            repository: 'kingwill101/artisanal',
+            reason: 'mention',
+            unread: true,
+            updatedAt: DateTime.utc(2026, 5, 1, 12),
+            subjectTitle: 'Notification subject title',
+            subjectType: 'PullRequest',
+            subjectNumber: 9,
+            subjectUrl: 'https://github.com/kingwill101/artisanal/pull/9',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      expect(client.notificationLoads, 0);
+      expect(tester.find.text('5 Inbox 0'), isTrue);
+
+      tester.sendMsg(const messages.GithubInboxBadgePollMsg());
+      await _pumpUntil(tester, () => client.notificationLoads == 1);
+      await _pumpUntil(tester, () => tester.find.text('5 Inbox 1'));
+    },
+  );
+
+  test('5 opens the notifications inbox and x marks done', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      notifications: [
+        GithubNotificationItem(
+          id: 'thread-42',
+          repository: 'kingwill101/artisanal',
+          reason: 'mention',
+          unread: true,
+          updatedAt: DateTime.utc(2026, 5, 1, 12),
+          subjectTitle: 'Notification subject title',
+          subjectType: 'PullRequest',
+          subjectNumber: 9,
+          subjectUrl: 'https://github.com/kingwill101/artisanal/pull/9',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('5');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('Notification subject title'),
+    );
+    expect(tester.view, contains('INBOX'));
+
+    tester.sendKey('x');
+    await _pumpUntil(tester, () => client.doneNotificationThreads.isNotEmpty);
+    expect(client.doneNotificationThreads, ['thread-42']);
+    await _pumpUntil(
+      tester,
+      () => !tester.view.contains('Notification subject title'),
+    );
+  });
+
+  test('search ctrl+o cycles scope and records the query', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('/');
+    await _pumpUntil(tester, () => tester.view.contains('Search PRs & Issues'));
+    tester.typeText('ellipsize');
+    tester.sendMsg(
+      const tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: [0x6f], ctrl: true)),
+    );
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.searchScopes.isNotEmpty);
+    expect(
+      client.searchScopes.single.kind,
+      GithubDashboardScopeKind.organization,
+    );
+    expect(client.searchScopes.single.owner, 'kingwill101');
+
+    // Reopening search shows the query in recent searches. (Escape
+    // clears the active search first; '/' toggles it off when active.)
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    tester.sendKey('/');
+    await _pumpUntil(tester, () => tester.view.contains('Recent searches'));
+    expect(tester.view, contains('ellipsize'));
+  });
+
+  test('diff sidebar collapses narrow and toggles with F', () async {
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diffFiles: const [
+        GithubPullRequestDiffFile(
+          filename: 'lib/main.dart',
+          additions: 1,
+          patch:
+              "@@ -1,3 +1,4 @@\n void main() {\n"
+              "+  print('new terminal dashboard');\n}\n",
+        ),
+      ],
+    );
+
+    final wide = WidgetTester(screenWidth: 170, screenHeight: 40);
+    addTearDown(() => wide.dispose());
+    await wide.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+    await _pumpUntil(wide, () => wide.view.contains('Add gh tui'));
+    wide.sendKey('d');
+    await _pumpUntil(wide, () => wide.view.contains('modified'));
+    wide.sendKey('F');
+    await _pumpUntil(wide, () => !wide.view.contains('modified'));
+    await wide.dispose();
+
+    final narrow = WidgetTester(screenWidth: 100, screenHeight: 34);
+    addTearDown(() => narrow.dispose());
+    await narrow.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+    await _pumpUntil(narrow, () => narrow.view.contains('Add gh tui'));
+    narrow.sendKey('d');
+    await _pumpUntil(
+      narrow,
+      () => narrow.view.contains("print('new terminal dashboard')"),
+    );
+    expect(narrow.view, isNot(contains('modified')));
+  });
+
+  test('tapping a commit opens its detail patch', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+    tester.sendKey('f');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.tab)));
+    await _pumpUntil(tester, () => tester.view.contains('Wire widgets'));
+
+    tester.tap(tester.find.textLocation('Wire widgets'));
+    await _pumpUntil(tester, () => tester.view.contains('+added line'));
+
+    // Enter pushes the full-screen diff viewer route for the file.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('esc back'));
+    expect(tester.view, contains('lib/main.dart'));
+    expect(tester.view, contains('added line'));
+
+    // Escape pops back to the commit detail dialog.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('+added line'));
+    expect(tester.view, isNot(contains('esc back')));
+  });
+
+  test('palette dispatches a workflow and lists releases', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('p');
+    tester.typeText('Dispatch workflow');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Dispatch workflow'));
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => client.dispatchedWorkflows.isNotEmpty);
+    expect(
+      client.dispatchedWorkflows.single.workflowId,
+      '.github/workflows/ci.yml',
+    );
+
+    tester.sendKey('p');
+    tester.typeText('View releases');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('v1.2.3'));
+  });
+
+  test('tapping a GitHub PR link in a comment opens it in-app', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Please see [the PR](https://github.com/kingwill101/artisanal/pull/9) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(tester, () => tester.view.contains('All comments PR #9'));
+  });
+
+  test('cross-repo link jump can be undone with Escape (Back)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Please see [the PR](https://github.com/dart-lang/sdk/pull/9) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    await _pumpUntil(tester, () => client.loadDashboardRepositories.isNotEmpty);
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(
+      tester,
+      () => client.loadDashboardRepositories.any(
+        (load) => load.repository == 'dart-lang/sdk',
+      ),
+    );
+
+    // Escape pops routes first (item route, then tab routes); keep
+    // pressing until the repo-history back navigation reloads the
+    // original repository.
+    for (var i = 0; i < 4; i++) {
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      tester.pump();
+      if (client.loadDashboardRepositories.length >= 3 &&
+          client.loadDashboardRepositories.last.repository ==
+              'kingwill101/artisanal') {
+        break;
+      }
+    }
+    await _pumpUntil(
+      tester,
+      () =>
+          client.loadDashboardRepositories.last.repository ==
+          'kingwill101/artisanal',
+    );
+  });
+
+  test(
+    'startup loads only the initial tab; other tabs load on visit',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final sample = _sampleDashboard();
+      final dashboardGate = Completer<void>();
+      final client = _FakeGithubClient(
+        sample.copyWith(
+          issues: const [],
+          pullRequests: const [],
+          workflowRuns: const [],
+        ),
+        pullRequest: sample.pullRequests.first,
+        loadGate: dashboardGate.future,
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      // The initial (PRs) tab page fires in parallel with the gated
+      // dashboard load, and nothing else loads upfront.
+      await _pumpUntil(tester, () => client.pullRequestsPageLoads == 1);
+      expect(client.dashboardLoads, 1);
+      expect(client.issuesPageLoads, 0);
+      expect(client.workflowRunsPageLoads, 0);
+      expect(client.overviewLoads, 0);
+      expect(client.notificationLoads, 0);
+
+      dashboardGate.complete();
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+      // The early page was buffered and applied: no duplicate load.
+      expect(client.pullRequestsPageLoads, 1);
+
+      tester.sendKey('2');
+      await _pumpUntil(tester, () => client.issuesPageLoads == 1);
+      expect(client.workflowRunsPageLoads, 0);
+      expect(client.overviewLoads, 0);
+      expect(client.notificationLoads, 0);
+
+      tester.sendKey('4');
+      await _pumpUntil(tester, () => client.workflowRunsPageLoads == 1);
+
+      tester.sendKey('5');
+      await _pumpUntil(tester, () => client.notificationLoads == 1);
+
+      tester.sendKey('1');
+      await _pumpUntil(tester, () => client.overviewLoads == 1);
+    },
+  );
+
+  test('cross-repo issue link opens the issue even when not loaded', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'See [the native issue](https://github.com/dart-lang/native/issues/1534) for details.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+
+    tester.tap(tester.find.textLocation('the native issue'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #1534'),
+    );
+    expect(
+      client.loadDashboardRepositories.any(
+        (load) => load.repository == 'dart-lang/native',
+      ),
+      isTrue,
+    );
+    expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
+  });
+
+  test('linked PR in PR view can be undone with Escape (Back)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Follow-up in [the PR](https://github.com/dart-lang/sdk/pull/12) please.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: client,
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('the PR'));
+    tester.tap(tester.find.textLocation('the PR'));
+    await _pumpUntil(tester, () => client.loadPullRequestNumbers.contains(12));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(
+      tester,
+      () =>
+          client.loadPullRequestNumbers.length >= 3 &&
+          client.loadPullRequestNumbers.last == 9,
+    );
+  });
+
+  test(
+    'cross-repo issue stays open when the issues page loads after it',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final issuesGate = Completer<void>();
+      final client = _FakeGithubClient(
+        _sampleDashboard(),
+        comments: [
+          GithubCommentItem(
+            author: 'octo',
+            body: 'See [the native issue](https://github.com/dart-lang/native/issues/1534) for details.',
+            url: 'https://example.test/comments/1',
+            createdAt: DateTime.utc(2026, 5, 1, 12),
+          ),
+        ],
+        issuesPageGate: issuesGate.future,
+        emptyDashboardForOtherRepositories: true,
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      tester.sendKey('2');
+      tester.sendKey('c');
+      await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+
+      tester.tap(tester.find.textLocation('the native issue'));
+      // The fetched issue opens first, while the new repo's issues page
+      // is still in flight (the real client ordering behind the bug).
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('All comments ISSUE #1534'),
+      );
+
+      issuesGate.complete();
+      await _pumpUntil(tester, () => client.issuesPageLoads > 0);
+      // Give the page-loaded message time to be applied.
+      await _pumpUntil(
+        tester,
+        () => client.issuesPageLoads > 0,
+        timeout: const Duration(seconds: 1),
+      );
+      tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      tester.pump();
+
+      expect(tester.view, contains('All comments ISSUE #1534'));
+      expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
+    },
+  );
+
+  test('issue link in PR view opens that issue in the dashboard', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Tracks [the native issue](https://github.com/dart-lang/native/issues/1534).',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: client,
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('the native issue'));
+    tester.tap(tester.find.textLocation('the native issue'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #1534'),
+    );
+    expect(client.loadIssueCalls, [('dart-lang/native', 1534)]);
+  });
+
+  test('link to an unloaded issue fetches and opens it', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body:
+              'Related: https://github.com/kingwill101/artisanal/issues/424242',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('424242'));
+
+    tester.tap(tester.find.textLocation('424242'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #424242'),
+    );
+    expect(client.loadIssueCalls, [('kingwill101/artisanal', 424242)]);
+
+    // Escape pops the item route and restores the pre-jump selection.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('#7 Wire dashboard'));
+    expect(tester.view, isNot(contains('All comments ISSUE #424242')));
+  });
+
+  test('tab routes: Escape pops back to the previous tab', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('PULL REQUESTS'));
+    tester.sendKey('5');
+    await _pumpUntil(tester, () => tester.view.contains('INBOX'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => tester.view.contains('PULL REQUESTS'));
+  });
+
+  test('initialRoute deep-links to a PR conversation', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        initialRoute: '/pulls/9/comments',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('All comments PR #9'));
+  });
+
+  test('B browses repository files and opens README', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('B');
+    await _pumpUntil(tester, () => tester.view.contains('README.md'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('file body text'));
+  });
+
+  test('S searches code and opens the result file', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('S');
+    await _pumpUntil(tester, () => tester.view.contains('Search code'));
+    tester.typeText('ellipsize');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('lib/main.dart'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('file body text'));
+  });
+
+  test('E edits the selected PR title via the prompt', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('E');
+    await _pumpUntil(tester, () => tester.view.contains('Edit title'));
+    // The prompt is prefilled with the current title; clear it first.
+    for (var i = 0; i < 16; i++) {
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.backspace)));
+    }
+    tester.typeText('Renamed PR');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.editedItems.isNotEmpty);
+    expect(client.editedItems.single.kind, GithubItemKind.pullRequest);
+    expect(client.editedItems.single.number, 9);
+    expect(client.editedItems.single.title, 'Renamed PR');
+  });
+
+  test('C creates an issue through the wizard dialog', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('C');
+    await _pumpUntil(tester, () => tester.view.contains('New issue'));
+
+    tester.typeText('Bug title');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    tester.typeText('Body text');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    // Skip labels and assignees steps.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.createdIssues.isNotEmpty);
+    expect(client.createdIssues.single.title, 'Bug title');
+    expect(client.createdIssues.single.body, 'Body text');
+  });
+
+  test('palette Edit assignees toggles the first user', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('p');
+    tester.typeText('Edit assignees');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('hubot'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.space)));
+    await _pumpUntil(tester, () => client.assigneeCalls.isNotEmpty);
+    expect(client.assigneeCalls.single.add, ['octo']);
+    expect(client.assigneeCalls.single.remove, isEmpty);
+  });
+
+  test('R in the run tab reruns failed jobs and l opens logs', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('4');
+    await _pumpUntil(tester, () => tester.view.contains('Validate widgets'));
+    tester.sendKey('i');
+    await _pumpUntil(tester, () => tester.view.contains('analyze'));
+
+    tester.sendKey('R');
+    await _pumpUntil(tester, () => client.rerunCalls.isNotEmpty);
+    expect(client.rerunCalls.single.runDatabaseId, 9001);
+    expect(client.rerunCalls.single.failedOnly, isTrue);
+
+    tester.sendKey('l');
+    await _pumpUntil(tester, () => tester.view.contains('job 555 log line'));
+  });
+
+  test('V submits an approving review from the dashboard', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('V');
+    await _pumpUntil(tester, () => tester.view.contains('Submit review'));
+    tester.typeText('Ship it');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.submittedReviews.isNotEmpty);
+    final submitted = client.submittedReviews.single;
+    expect(submitted.number, 9);
+    expect(submitted.event, GithubReviewEvent.approve);
+    expect(submitted.body, 'Ship it');
+  });
+
+  test('clicking the palette footer hint opens the command palette', () async {
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.tap(tester.find.textLocation('palette'));
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('GitHub command center'),
+    );
+  });
+
+  test('? opens keyboard shortcut help and esc closes it', () async {
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('command palette'));
+    expect(tester.view, contains('load next page'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+  });
+
+  test('keybindings file parses overrides and applies to catalogs', () async {
+    final dir = Directory.systemTemp.createTempSync('gh_cli_keys_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/keybinds.json')
+      ..writeAsStringSync(
+        '{"quit": "ctrl+q", "nextItem": ["j", "down"], '
+        '"closeItem": "ctrl+x c", "bogus": 42, "search": "/"}',
+      );
+
+    final overrides = GithubCliPersistence.loadKeybindings(path: file.path);
+    expect(overrides['quit'], ['ctrl+q']);
+    expect(overrides['nextItem'], ['j', 'down']);
+    expect(overrides['closeItem'], ['ctrl+x', 'c']);
+    expect(overrides.containsKey('bogus'), isFalse);
+
+    final bindings = githubDashboardBindings(overrides);
+    final quit = bindings.where((b) => b.id == 'quit').toList();
+    expect(quit, hasLength(1));
+    expect(quit.single.keys, ['ctrl+q']);
+
+    final next = bindings.where((b) => b.id == 'nextItem').toList();
+    expect(next, hasLength(1));
+    expect(next.single.keys, ['j', 'down']);
+  });
+
+  test('remapped keybinding dispatches through the hub', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+        keybindingOverrides: const {
+          'viewComments': ['9'],
+        },
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: '9'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    expect((action! as tui.KeymapActionMsg).id, 'viewComments');
+
+    tester.sendMsg(action);
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #7'),
+    );
+  });
+
+  test('hub action dispatch opens comments like the raw key', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'Hub dispatched comment body.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'c'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    final resolved = action! as tui.KeymapActionMsg;
+    expect(resolved.id, 'viewComments');
+    expect(resolved.surfaceId, 'github-dashboard');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('Hub dispatched comment body.'),
+    );
+
+    // While a modal (search) is open, the hub must not claim letters.
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    tester.sendKey('/');
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    final passthrough = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'x'.codeUnits)),
+    );
+    expect(passthrough, isA<tui.KeyMsg>());
+  });
+
+  test('help dialog shows scoped shortcut groups', () async {
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Navigate —'));
+    expect(tester.view, contains('move selection down'));
+    expect(tester.view, contains('— View —'));
+    expect(tester.view, contains('conversation / comments'));
+  });
+
+  test('? shows contextual help from the comments pane', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #7'),
+    );
+
+    // Hub path: '?' must reach help even with the comments pane open.
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: '?'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    tester.sendMsg(action!);
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— View —'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+
+    // Raw path: same contextual help.
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('conversation / comments'));
+  });
+
+  test('? shows diff-scoped help in the dashboard diff tab', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard(), diff: _sampleDiff);
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('3');
+    tester.sendKey('d');
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Diff —'));
+    expect(tester.view, contains('toggle diff files sidebar'));
+  });
+
+  test('? shows contextual help in the PR view (comments and diff)', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: _FakeGithubClient(
+          _sampleDashboard('dart-lang/sdk'),
+          diff: _sampleDiff,
+        ),
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+
+    // Comments auto-open on load; '?' must still show help.
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— View —'));
+
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+    await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+
+    tester.sendKey('d');
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+
+    tester.sendKey('?');
+    await _pumpUntil(tester, () => tester.view.contains('Keyboard shortcuts'));
+    expect(tester.view, contains('— Diff —'));
+    expect(tester.view, contains('toggle diff files sidebar'));
+  });
+
+  test('hub PR surface dispatch opens the diff', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubPullRequestView(
+        client: _FakeGithubClient(
+          _sampleDashboard('dart-lang/sdk'),
+          diff: _sampleDiff,
+        ),
+        target: const GithubPullRequestTarget(
+          repository: 'dart-lang/sdk',
+          number: 9,
+        ),
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('Add gh tui'));
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'd'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    final resolved = action! as tui.KeymapActionMsg;
+    expect(resolved.id, 'viewDiff');
+    expect(resolved.surfaceId, 'github-pr');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
+  });
+
+  test('palette close issue confirms and calls the client', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(_sampleDashboard());
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('p');
+    tester.typeText('Close issue');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Close issue'));
+    tester.typeText('close');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.closeIssueCalls.isNotEmpty);
+    expect(client.closeIssueCalls, [('kingwill101/artisanal', 7)]);
+    await _pumpUntil(
+      tester,
+      () => !tester.view.contains('Type close to close issue'),
+    );
+  });
+
+  test('reopen a closed issue from the palette', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final sample = _sampleDashboard();
+    final client = _FakeGithubClient(
+      sample.copyWith(
+        issues: [
+          GithubIssueItem(
+            number: 7,
+            title: 'Wire dashboard',
+            body: 'Issue body from gh.',
+            url: 'https://example.test/issues/7',
+            repository: 'kingwill101/artisanal',
+            author: 'octo',
+            labels: const ['feature'],
+            assignees: const ['dev'],
+            commentCount: 1,
+            updatedAt: DateTime.utc(2026, 5, 1, 11),
+            state: 'closed',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('p');
+    tester.typeText('Reopen issue');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+    await _pumpUntil(tester, () => tester.view.contains('Reopen issue'));
+    tester.typeText('reopen');
+    tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+    await _pumpUntil(tester, () => client.reopenIssueCalls.isNotEmpty);
+    expect(client.reopenIssueCalls, [('kingwill101/artisanal', 7)]);
+  });
+
+  test('hub X opens the close prompt for the selected issue', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'X'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    expect((action! as tui.KeymapActionMsg).id, 'closeItem');
+
+    tester.sendMsg(action);
+    await _pumpUntil(tester, () => tester.view.contains('Close issue'));
+  });
+
+  test(
+    'leader chord ctrl+x c opens close prompt; footer shows pending',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final hub = tui.KeymapHub();
+
+      await tester.pumpWidget(
+        GithubCliDashboard(
+          client: _FakeGithubClient(_sampleDashboard()),
+          repository: 'kingwill101/artisanal',
+          keymapHub: hub,
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+
+      final prefix = hub.onSend(tui.KeyMsg(tui.Keys.ctrl('x')));
+      expect(prefix, isA<tui.KeymapSequencePrefixMsg>());
+      tester.sendMsg(prefix!);
+      await _pumpUntil(tester, () => tester.find.text('ctrl+x'));
+
+      final action = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'c'.codeUnits)),
+      );
+      expect(action, isA<tui.KeymapActionMsg>());
+      final resolved = action! as tui.KeymapActionMsg;
+      expect(resolved.id, 'closeItem');
+      tester.sendMsg(resolved);
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('Close pull request'),
+      );
+    },
+  );
+
+  test('timeline parser interleaves comments and events', () async {
+    final items = parseGithubTimelinePage({
+      'repository': {
+        'issueOrPullRequest': {
+          'timelineItems': {
+            'pageInfo': {'hasNextPage': false, 'endCursor': null},
+            'nodes': [
+              {
+                '__typename': 'IssueComment',
+                'databaseId': 5,
+                'body': 'hi there',
+                'url': 'https://example.test/c/5',
+                'createdAt': '2026-05-01T12:00:00Z',
+                'author': {'login': 'octo', 'avatarUrl': ''},
+                'reactionGroups': [
+                  {
+                    'content': 'THUMBS_UP',
+                    'reactors': {'totalCount': 3},
+                  },
+                ],
+              },
+              {
+                '__typename': 'LabeledEvent',
+                'createdAt': '2026-05-01T13:00:00Z',
+                'actor': {'login': 'alice'},
+                'label': {'name': 'bug'},
+              },
+              {
+                '__typename': 'ClosedEvent',
+                'createdAt': '2026-05-01T14:00:00Z',
+                'actor': {'login': 'bob'},
+                'stateReason': 'NOT_PLANNED',
+              },
+              {
+                '__typename': 'CrossReferencedEvent',
+                'createdAt': '2026-05-01T15:00:00Z',
+                'actor': {'login': 'carol'},
+                'source': {
+                  '__typename': 'Issue',
+                  'number': 42,
+                  'title': 'Other thing',
+                },
+              },
+              {
+                '__typename': 'SomethingUnknown',
+                'createdAt': '2026-05-01T16:00:00Z',
+                'actor': {'login': 'dave'},
+              },
+            ],
+          },
+        },
+      },
+    }, isPullRequest: false);
+
+    expect(items, hasLength(4));
+    expect(items[0].body, 'hi there');
+    expect(items[0].databaseId, 5);
+    expect(items[0].reactions, {'+1': 3});
+    expect(items[1].eventText, 'alice labelled bug');
+    expect(items[2].eventText, 'bob closed this issue as not planned');
+    expect(items[3].eventText, 'carol referenced this in #42 Other thing');
+  });
+
+  test('timeline event rows render in the comments pane', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 50);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'alice',
+          body: '',
+          url: '',
+          createdAt: DateTime.utc(2026, 5, 1, 13),
+          eventText: 'alice labelled bug',
+        ),
+        GithubCommentItem(
+          author: 'octo',
+          body: 'A real comment.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('alice labelled bug'));
+    expect(tester.view, contains('A real comment.'));
+  });
+
+  test('dashboard snapshot round-trips through JSON', () async {
+    final sample = _sampleDashboard('dart-lang/sdk');
+    final encoded = jsonEncode(
+      sample.toSnapshotJson(targetKey: 'dart-lang/sdk'),
+    );
+    final parsed = githubDashboardFromSnapshotJson(jsonDecode(encoded));
+
+    expect(parsed, isNotNull);
+    expect(parsed!.targetKey, 'dart-lang/sdk');
+    final data = parsed.data;
+    expect(data.repository.nameWithOwner, 'dart-lang/sdk');
+    expect(data.issues.single.title, 'Wire dashboard');
+    expect(data.pullRequests.single.title, 'Add gh tui');
+    expect(data.pullRequests.single.checks.label, 'checks 1/1');
+    expect(data.workflowRuns.single.workflowName, 'CI');
+  });
+
+  test('snapshot paints before the gated dashboard load completes', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final gate = Completer<void>();
+    final client = _FakeGithubClient(_sampleDashboard(), loadGate: gate.future);
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'kingwill101/artisanal',
+        initialSnapshot: _sampleDashboard(),
+      ),
+    );
+
+    // Dashboard load is gated, but the snapshot already painted.
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    expect(client.dashboardLoads, 1);
+    // Snapshot painted the PRs tab even though the load is gated.
+    expect(tester.view, contains('Add gh tui'));
+
+    gate.complete();
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+  });
+
+  test('thumb-up chip on a comment toggles the reaction', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 60);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'octo',
+          body: 'React to me.',
+          url: 'https://example.test/comments/99',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+          databaseId: 99,
+          reactions: const {'+1': 2, 'heart': 1},
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.find.text('+1 ×2'));
+    expect(tester.view, contains('heart ×1'));
+
+    tester.tap(tester.find.textLocation('+1 ×2'));
+    await _pumpUntil(
+      tester,
+      () => client.toggleCommentReactionCalls.isNotEmpty,
+    );
+    expect(client.toggleCommentReactionCalls, [('kingwill101/artisanal', 99)]);
+  });
+
+  test('comment model parses reaction counts and database id', () async {
+    final comment = GithubCommentItem.fromJson({
+      'id': 1234,
+      'body': 'hi',
+      'html_url': 'https://example.test/c/1',
+      'created_at': '2026-05-01T12:00:00Z',
+      'user': {'login': 'octo'},
+      'reactions': {
+        'url': 'https://example.test/r',
+        'total_count': 5,
+        '+1': 3,
+        'heart': 2,
+        'eyes': 0,
+      },
+    });
+    expect(comment.databaseId, 1234);
+    expect(comment.reactions, {'+1': 3, 'heart': 2});
+  });
+
+  test('diff_review_keys replay scenario parses', () async {
+    const config = ReplayHarnessConfig(
+      scenarioPath: 'diff_review_keys',
+      tracePath: null,
+      scriptFilter: '',
+      sessionOut: '',
+      scenarioOut: null,
+      scenarioName: '',
+      scenarioDescription: '',
+      speed: 1,
+      minSleepUs: 30000,
+      leadInMs: 3500,
+      screenWidth: 0,
+      screenHeight: 0,
+      fixedRightWidth: 0,
+      blockInput: false,
+      loop: false,
+      keepOpen: false,
+      timeoutSeconds: 180,
+      convertOnly: false,
+      captureTrace: false,
+      traceOut: '',
+      traceTags: '',
+      captureDispatch: false,
+      summaryCount: 0,
+      maxSpanUs: 0,
+      traceFromUs: null,
+      traceToUs: null,
+      traceIncludeHoverMoves: false,
+    );
+
+    final plan = await loadGithubCliReplayPlan(config);
+    expect(plan, isNotNull);
+    expect(plan!.actionCount, greaterThan(5));
+  });
+
+  test(
+    'create PR wizard picks branch, title, body, draft and submits',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final client = _FakeGithubClient(_sampleDashboard());
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      tester.sendKey('P');
+      await _pumpUntil(tester, () => tester.view.contains('New pull request'));
+      await _pumpUntil(tester, () => tester.view.contains('feature/new-thing'));
+      expect(client.loadBranchesCalls, ['kingwill101/artisanal']);
+
+      tester.sendKey('j');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      tester.typeText('My new PR');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      tester.typeText('Body text');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      await _pumpUntil(tester, () => tester.view.contains('Draft: no'));
+      tester.sendKey(' ');
+      await _pumpUntil(tester, () => tester.view.contains('Draft: yes'));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+
+      await _pumpUntil(tester, () => client.createPullRequestCalls.isNotEmpty);
+      expect(
+        client.createPullRequestCalls.single.headBranch,
+        'feature/new-thing',
+      );
+      expect(client.createPullRequestCalls.single.title, 'My new PR');
+      expect(client.createPullRequestCalls.single.body, 'Body text');
+      expect(client.createPullRequestCalls.single.draft, isTrue);
+      await _pumpUntil(tester, () => !tester.view.contains('New pull request'));
+    },
+  );
+
+  test(
+    'hub does not claim keys in dialogs; commit diff page owns its keys',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final hub = tui.KeymapHub();
+      final client = _FakeGithubClient(_sampleDashboard());
+
+      await tester.pumpWidget(
+        GithubCliDashboard(
+          client: client,
+          repository: 'kingwill101/artisanal',
+          keymapHub: hub,
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+      tester.sendKey('f');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.tab)));
+      await _pumpUntil(tester, () => tester.view.contains('Wire widgets'));
+      tester.tap(tester.find.textLocation('Wire widgets'));
+      await _pumpUntil(tester, () => tester.view.contains('+added line'));
+
+      // Commit detail dialog owns the keyboard: j passes through.
+      final dialogKey = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'j'.codeUnits)),
+      );
+      expect(dialogKey, isA<tui.KeyMsg>());
+
+      // Full-screen commit diff page claims diff keys on its surface.
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      await _pumpUntil(tester, () => tester.view.contains('esc back'));
+      tester.pump();
+
+      final pageAction = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 's'.codeUnits)),
+      );
+      expect(pageAction, isA<tui.KeymapActionMsg>());
+      final resolved = pageAction! as tui.KeymapActionMsg;
+      expect(resolved.id, 'commitCycleLayout');
+      expect(resolved.surfaceId, 'github-commit-diff');
+
+      tester.sendMsg(resolved);
+      await _pumpUntil(tester, () => tester.view.contains('side-by-side'));
+    },
+  );
+
+  test('hub diff surface claims diff keys in the dashboard diff tab', () async {
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diffFiles: const [
+        GithubPullRequestDiffFile(
+          filename: 'lib/main.dart',
+          additions: 1,
+          patch:
+              "@@ -1,3 +1,4 @@\n void main() {\n"
+              "+  print('new terminal dashboard');\n}\n",
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'dart-lang/sdk',
+        keymapHub: hub,
+      ),
+    );
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+
+    final openDiff = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'd'.codeUnits)),
+    );
+    expect(openDiff, isA<tui.KeymapActionMsg>());
+    tester.sendMsg(openDiff!);
+    await _pumpUntil(tester, () => tester.view.contains('modified'));
+
+    final toggleFiles = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'F'.codeUnits)),
+    );
+    expect(toggleFiles, isA<tui.KeymapActionMsg>());
+    final resolved = toggleFiles! as tui.KeymapActionMsg;
+    expect(resolved.id, 'diffToggleFiles');
+    expect(resolved.surfaceId, 'github-diff');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(tester, () => !tester.view.contains('modified'));
   });
 
   test('t cycles dashboard themes', () async {
@@ -1485,6 +3032,50 @@ Generated tests are ready.
     },
   );
 
+  test('X in the diff resolves the thread at the selected line', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diff: _sampleDiff,
+      reviewComments: const [
+        GithubPullRequestReviewComment(
+          id: 'r1',
+          path: 'lib/main.dart',
+          line: 2,
+          side: 'RIGHT',
+          author: 'reviewer',
+          body: 'INLINE_REVIEW_BODY_SHOULD_APPEAR',
+          url: 'https://example.test/r1',
+          createdAt: null,
+        ),
+      ],
+      threadStates: const {
+        'r1': GithubReviewThreadState(nodeId: 'thread-1', isResolved: false),
+      },
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'dart-lang/sdk'),
+    );
+
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+    tester.sendKey('d');
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('INLINE_REVIEW_BODY_SHOULD_APPEAR'),
+    );
+
+    // Move the diff anchor onto the thread's line (lib/main.dart:2).
+    tester.sendKey('j');
+    tester.sendKey('X');
+    await _pumpUntil(tester, () => client.resolvedThreadCalls.isNotEmpty);
+    expect(client.resolvedThreadCalls, [('thread-1', true)]);
+
+    tester.sendKey('v');
+    await _pumpUntil(tester, () => tester.view.contains('resolved'));
+  });
+
   test(
     'single pull request view adds range review comments from the diff',
     () async {
@@ -1654,6 +3245,9 @@ Generated tests are ready.
       await _pumpUntil(tester, () => tester.view.contains('Squash and merge'));
       expect(tester.view, contains('Squash and merge'));
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      // DialogRoute dismissal completes on the next tick; wait for the
+      // route to pop before sending the next shortcut.
+      await _pumpUntil(tester, () => !tester.view.contains('Merge  #9'));
 
       tester.sendKey('l');
       await _pumpUntil(tester, () => tester.view.contains('Labels  PR #9'));
@@ -1815,7 +3409,7 @@ Generated tests are ready.
   });
 
   test('files changed sidebar keeps bracket-selected file visible', () async {
-    final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 24);
     addTearDown(() => tester.dispose());
     final client = _FakeGithubClient(
       _sampleDashboard(),
@@ -1857,7 +3451,7 @@ Generated tests are ready.
   test(
     'files changed sidebar wheel scrolls without stealing arrow keys',
     () async {
-      final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
+      final tester = WidgetTester(screenWidth: 170, screenHeight: 24);
       addTearDown(() => tester.dispose());
       final client = _FakeGithubClient(
         _sampleDashboard(),
@@ -1889,11 +3483,13 @@ Generated tests are ready.
       tester.pump();
       var plainView = Style.stripAnsi(tester.view);
       expect(plainView, contains('lib/file_01.dart'));
-      expect(plainView, isNot(contains('lib/file_15.dart')));
+      expect(plainView, isNot(contains('file_15.dart')));
 
-      final wheelTarget = tester.locateText('lib/file_02.dart');
+      final wheelTarget = tester.locateText('file_02.dart');
       expect(wheelTarget, isNotNull);
-      for (var i = 0; i < 3; i++) {
+      // 4 ticks: with 3-line rows each tick moves 9 lines, landing
+      // the window over file_14.
+      for (var i = 0; i < 4; i++) {
         tester.sendMsg(
           tui.MouseMsg(
             action: tui.MouseAction.wheel,
@@ -1905,7 +3501,7 @@ Generated tests are ready.
       }
       await _pumpUntil(
         tester,
-        () => Style.stripAnsi(tester.view).contains('lib/file_14.dart'),
+        () => Style.stripAnsi(tester.view).contains('file_14.dart'),
       );
     },
   );
@@ -2618,6 +4214,7 @@ GithubWorkflowRunDetail _sampleRunDetail() {
     ),
     jobs: [
       GithubWorkflowJobItem(
+        databaseId: 555,
         name: 'analyze',
         status: 'completed',
         conclusion: 'success',
@@ -2800,6 +4397,14 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<GithubPullRequestItem> loadPullRequest({
     required String repository,
     required int number,
@@ -2838,6 +4443,142 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {
     return const <GithubPullRequestReviewComment>[];
   }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
+  }
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
@@ -2933,6 +4674,60 @@ final class _RecordingGithubClient implements GithubDashboardClient {
   }) async {}
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {}
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,
@@ -2966,9 +4761,13 @@ final class _FakeGithubClient
     this.dashboard, {
     this.comments = const <GithubCommentItem>[],
     this.reviewComments = const <GithubPullRequestReviewComment>[],
+    this.threadStates = const <String, GithubReviewThreadState>{},
+    this.notifications = const <GithubNotificationItem>[],
     this.diff = '',
     this.diffFiles = const <GithubPullRequestDiffFile>[],
     this.loadGate,
+    this.issuesPageGate,
+    this.emptyDashboardForOtherRepositories = false,
     GithubPullRequestItem? pullRequest,
     GithubWorkflowRunDetail? runDetail,
   }) : pullRequest = pullRequest ?? dashboard.pullRequests.first,
@@ -2978,12 +4777,49 @@ final class _FakeGithubClient
   final GithubPullRequestItem pullRequest;
   final List<GithubCommentItem> comments;
   final List<GithubPullRequestReviewComment> reviewComments;
+  final Map<String, GithubReviewThreadState> threadStates;
+  final resolvedThreadCalls = <(String threadNodeId, bool resolved)>[];
+  final List<GithubNotificationItem> notifications;
+  final doneNotificationThreads = <String>[];
+  final readNotificationThreads = <String>[];
+  final submittedReviews =
+      <
+        ({String repository, int number, GithubReviewEvent event, String body})
+      >[];
   final String diff;
   final List<GithubPullRequestDiffFile> diffFiles;
   final Future<void>? loadGate;
+  final Future<void>? issuesPageGate;
+
+  /// When true, loading another repository returns an empty dashboard
+  /// (like the real clients) so its tab pages load separately.
+  final bool emptyDashboardForOtherRepositories;
+  var issuesPageLoads = 0;
+  var pullRequestsPageLoads = 0;
+  var workflowRunsPageLoads = 0;
+  var overviewLoads = 0;
+  var notificationLoads = 0;
+  final toggleCommentReactionCalls = <(String repository, int commentId)>[];
+  final loadBranchesCalls = <String>[];
+  final createPullRequestCalls =
+      <
+        ({
+          String repository,
+          String headBranch,
+          String title,
+          String body,
+          bool draft,
+        })
+      >[];
+  final closeIssueCalls = <(String repository, int number)>[];
+  final reopenIssueCalls = <(String repository, int number)>[];
+  final reopenPullRequestCalls = <(String repository, int number)>[];
   final GithubWorkflowRunDetail runDetail;
   var dashboardLoads = 0;
   var pullRequestLoads = 0;
+  final loadDashboardRepositories = <({String? repository, String? owner})>[];
+  final loadPullRequestNumbers = <int>[];
+  final loadIssueCalls = <(String repository, int number)>[];
   var commentLoads = 0;
   final addedComments = <_RecordedComment>[];
   final addedReviewComments = <_RecordedReviewComment>[];
@@ -2996,7 +4832,21 @@ final class _FakeGithubClient
     int limit = 20,
   }) async {
     dashboardLoads++;
+    loadDashboardRepositories.add((repository: repository, owner: owner));
     await loadGate;
+    // Mirror the real client: switching repositories returns that
+    // repository's dashboard, not the originally supplied one.
+    if (repository != null &&
+        repository != dashboard.repository.nameWithOwner) {
+      final other = _sampleDashboard(repository);
+      return emptyDashboardForOtherRepositories
+          ? other.copyWith(
+              issues: const [],
+              pullRequests: const [],
+              workflowRuns: const [],
+            )
+          : other;
+    }
     return dashboard;
   }
 
@@ -3006,6 +4856,7 @@ final class _FakeGithubClient
     required GithubOverviewFilter filter,
     required int limit,
   }) async {
+    overviewLoads++;
     await loadGate;
     return _sampleOverviewBucket(dashboard);
   }
@@ -3016,9 +4867,16 @@ final class _FakeGithubClient
     required int first,
     String? after,
   }) async {
+    await issuesPageGate;
+    issuesPageLoads++;
+    final source =
+        emptyDashboardForOtherRepositories &&
+            repository != dashboard.repository.nameWithOwner
+        ? _sampleDashboard(repository).issues
+        : dashboard.issues;
     return GithubPage(
-      items: dashboard.issues.take(first).toList(growable: false),
-      totalCount: dashboard.issues.length,
+      items: source.take(first).toList(growable: false),
+      totalCount: source.length,
       hasNextPage: false,
     );
   }
@@ -3029,10 +4887,31 @@ final class _FakeGithubClient
     required int first,
     String? after,
   }) async {
+    pullRequestsPageLoads++;
     return GithubPage(
       items: dashboard.pullRequests.take(first).toList(growable: false),
       totalCount: dashboard.pullRequests.length,
       hasNextPage: false,
+    );
+  }
+
+  @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    loadIssueCalls.add((repository, number));
+    return GithubIssueItem(
+      number: number,
+      title: 'Linked issue #$number',
+      body: 'Linked issue body.',
+      url: 'https://github.com/$repository/issues/$number',
+      author: 'octo',
+      labels: const [],
+      assignees: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      repository: repository,
     );
   }
 
@@ -3042,6 +4921,7 @@ final class _FakeGithubClient
     required int number,
   }) async {
     pullRequestLoads++;
+    loadPullRequestNumbers.add(number);
     return pullRequest;
   }
 
@@ -3051,6 +4931,7 @@ final class _FakeGithubClient
     required int first,
     required int page,
   }) async {
+    workflowRunsPageLoads++;
     return GithubPage(
       items: dashboard.workflowRuns.take(first).toList(growable: false),
       totalCount: dashboard.workflowRuns.length,
@@ -3089,6 +4970,257 @@ final class _FakeGithubClient
             createdAt: null,
           ),
     ];
+  }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return threadStates;
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {
+    resolvedThreadCalls.add((threadNodeId, resolved));
+  }
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    notificationLoads++;
+    return notifications;
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {
+    readNotificationThreads.add(threadId);
+  }
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {
+    doneNotificationThreads.add(threadId);
+  }
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {
+    submittedReviews.add((
+      repository: repository,
+      number: number,
+      event: event,
+      body: body,
+    ));
+  }
+
+  final rerunCalls =
+      <({String repository, int runDatabaseId, bool failedOnly})>[];
+  final cancelledRuns = <(String repository, int runDatabaseId)>[];
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {
+    rerunCalls.add((
+      repository: repository,
+      runDatabaseId: runDatabaseId,
+      failedOnly: failedOnly,
+    ));
+  }
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {
+    cancelledRuns.add((repository, runDatabaseId));
+  }
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return 'job $jobDatabaseId log line\nsecond line';
+  }
+
+  final dispatchedWorkflows =
+      <({String repository, String workflowId, String ref})>[];
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    return GithubCommitDetail(
+      sha: sha,
+      message: 'Add gh tui',
+      authorName: 'Octo Dev',
+      committedAt: DateTime.utc(2026, 5, 1, 10),
+      files: const [
+        GithubCommitFile(
+          filename: 'lib/main.dart',
+          status: 'modified',
+          additions: 1,
+          deletions: 0,
+          patch: '@@ -1 +1 @@\n+added line',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {
+    dispatchedWorkflows.add((
+      repository: repository,
+      workflowId: workflowId,
+      ref: ref,
+    ));
+  }
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const [GithubRelease(tagName: 'v1.2.3', name: 'First stable')];
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    if (path.isNotEmpty) {
+      return const [
+        GithubRepoEntry(name: 'main.dart', path: 'lib/main.dart', type: 'file'),
+      ];
+    }
+    return const [
+      GithubRepoEntry(name: 'README.md', path: 'README.md', type: 'file'),
+      GithubRepoEntry(name: 'lib', path: 'lib', type: 'dir'),
+    ];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return 'file body text\nsecond line';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const [
+      GithubCodeSearchItem(
+        repository: 'kingwill101/artisanal',
+        path: 'lib/main.dart',
+        snippet: 'ellipsize fn',
+      ),
+    ];
+  }
+
+  final createdIssues = <GithubIssueItem>[];
+  final assigneeCalls =
+      <
+        ({
+          String repository,
+          GithubItemKind kind,
+          int number,
+          List<String> add,
+          List<String> remove,
+        })
+      >[];
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const ['octo', 'hubot'];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {
+    assigneeCalls.add((
+      repository: repository,
+      kind: kind,
+      number: number,
+      add: add,
+      remove: remove,
+    ));
+  }
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    final issue = GithubIssueItem(
+      number: 99,
+      title: title,
+      body: body,
+      url: 'https://example.test/issues/99',
+      author: 'octo',
+      labels: labels,
+      assignees: assignees,
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      repository: repository,
+    );
+    createdIssues.add(issue);
+    return issue;
+  }
+
+  final editedItems =
+      <
+        ({
+          String repository,
+          GithubItemKind kind,
+          int number,
+          String? title,
+          String? body,
+        })
+      >[];
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {
+    editedItems.add((
+      repository: repository,
+      kind: kind,
+      number: number,
+      title: title,
+      body: body,
+    ));
   }
 
   @override
@@ -3227,6 +5359,76 @@ final class _FakeGithubClient
   }) async {}
 
   @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    loadBranchesCalls.add(repository);
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    createPullRequestCalls.add((
+      repository: repository,
+      headBranch: headBranch,
+      title: title,
+      body: body,
+      draft: draft,
+    ));
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {
+    toggleCommentReactionCalls.add((repository, commentId));
+  }
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {
+    closeIssueCalls.add((repository, number));
+  }
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {
+    reopenIssueCalls.add((repository, number));
+  }
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {
+    reopenPullRequestCalls.add((repository, number));
+  }
+
+  @override
   Future<void> togglePullRequestDraft({
     required String repository,
     required int number,
@@ -3243,6 +5445,8 @@ final class _FakeGithubClient
     ];
   }
 
+  final searchScopes = <GithubDashboardScope>[];
+
   @override
   Future<({GithubOverviewBucket bucket, bool hasMore})> searchIssuesAndPrs({
     required GithubDashboardScope scope,
@@ -3250,6 +5454,7 @@ final class _FakeGithubClient
     required int limit,
     required int page,
   }) async {
+    searchScopes.add(scope);
     return (
       bucket: GithubOverviewBucket(issues: const [], pullRequests: const []),
       hasMore: false,
@@ -3345,6 +5550,14 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<GithubPullRequestItem> loadPullRequest({
     required String repository,
     required int number,
@@ -3382,6 +5595,142 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
   }) async {
     return const <GithubPullRequestReviewComment>[];
   }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
+  }
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
@@ -3472,6 +5821,60 @@ final class _LazyPagingGithubClient implements GithubDashboardClient {
 
   @override
   Future<void> closePullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {}
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
     required String repository,
     required int number,
   }) async {}
@@ -3560,6 +5963,14 @@ final class _FlakyGithubClient implements GithubDashboardClient {
   }
 
   @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<GithubPullRequestItem> loadPullRequest({
     required String repository,
     required int number,
@@ -3606,6 +6017,142 @@ final class _FlakyGithubClient implements GithubDashboardClient {
   }) async {
     return const <GithubPullRequestReviewComment>[];
   }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    return const <String, GithubReviewThreadState>{};
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {}
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    return const <GithubNotificationItem>[];
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {}
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {}
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {}
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {}
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {}
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    return const <GithubRepoEntry>[];
+  }
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {}
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    return const <GithubRelease>[];
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    return '';
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    return const <GithubCodeSearchItem>[];
+  }
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    return const <String>[];
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {}
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {}
 
   @override
   Future<List<GithubPullRequestCommit>> loadPullRequestCommits({
@@ -3688,6 +6235,60 @@ final class _FlakyGithubClient implements GithubDashboardClient {
 
   @override
   Future<void> closePullRequest({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    return const ['main', 'feature/new-thing'];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    return GithubPullRequestItem(
+      number: 777,
+      title: title,
+      body: body,
+      url: 'https://example.test/pull/777',
+      repository: repository,
+      author: 'octo',
+      labels: const [],
+      commentCount: 0,
+      updatedAt: DateTime.utc(2026, 5, 1, 12),
+      reviewDecision: 'PENDING',
+      isDraft: draft,
+      checks: GithubCheckSummary.empty,
+      headRefOid: 'head-777',
+    );
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {}
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {}
+
+  @override
+  Future<void> reopenPullRequest({
     required String repository,
     required int number,
   }) async {}

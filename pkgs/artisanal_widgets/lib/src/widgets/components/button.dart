@@ -1,5 +1,5 @@
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Style, Border, Color;
+import 'package:artisanal/style.dart' show Style, Border, Color, blendColor;
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
@@ -47,12 +47,18 @@ class Button extends StatefulWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.onKey,
     super.key,
   });
 
   final String? label;
   final Widget? child;
   final CmdCallback? onPressed;
+
+  /// Optional key handler consulted before Enter/Space activation.
+  /// Return a command to consume the key (e.g. arrow-key cycling in
+  /// `Select`), or null to fall through to activation behavior.
+  final FocusKeyCallback? onKey;
   final ButtonVariant variant;
   final ButtonSize size;
   final EdgeInsets? padding;
@@ -67,6 +73,8 @@ class Button extends StatefulWidget {
 }
 
 class _ButtonState extends State<Button> {
+  static final _focusBorder = Border.none.copyWith(left: '▌', right: '▐');
+
   bool _hovered = false;
   bool _pressed = false;
   bool _focused = false;
@@ -101,6 +109,8 @@ class _ButtonState extends State<Button> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!_enabled) return null;
+    final custom = widget.onKey?.call(msg);
+    if (custom != null) return custom;
     final key = msg.key;
     final isActivate =
         key.type == terminal_keys.KeyType.enter ||
@@ -119,7 +129,7 @@ class _ButtonState extends State<Button> {
       enabled: _enabled,
     );
 
-    final padding = widget.padding ?? _defaultPadding(widget.size);
+    var padding = widget.padding ?? _defaultPadding(widget.size);
     final labelStyle = copyStyle(widget.textStyle ?? theme.labelMedium)
       ..foreground(colors.foreground);
 
@@ -134,26 +144,35 @@ class _ButtonState extends State<Button> {
     final label = widget.child ?? Text(widget.label ?? '', style: labelStyle);
     var frameBorder = colors.border;
     var frameBorderColor = colors.borderColor;
-    Style? frameStyle;
+    var background = colors.background;
 
-    if (widget.variant == ButtonVariant.outline) {
-      frameBorder = null;
-      frameBorderColor = null;
-      frameStyle = copyStyle(null)
-        ..border(
-          Border.normal,
-          top: false,
-          right: true,
-          bottom: false,
-          left: true,
-        )
-        ..borderForeground(colors.borderColor ?? theme.border);
+    // Child widgets own their styling. Draw focus on the frame, reusing
+    // existing border or padding cells so focus never moves the content.
+    final outlined = frameBorder != null;
+    final hasInset = padding.left >= 1 && padding.right >= 1;
+    final focusEdges = _enabled && _focused && (outlined || hasInset);
+    if (focusEdges) {
+      if (!outlined) {
+        padding = padding.copyWith(
+          left: padding.left - 1,
+          right: padding.right - 1,
+        );
+      }
+      frameBorder = _focusBorder;
+      frameBorderColor = colors.foreground;
+    }
+    if (_enabled && (_pressed || _hovered || (_focused && !focusEdges))) {
+      background = blendColor(
+        background ?? theme.background,
+        colors.foreground,
+        _pressed ? 0.25 : 0.12,
+        hasDarkBackground: hasDarkBackground,
+      );
     }
 
     final content = widget_frame.Frame(
-      style: frameStyle,
       padding: padding,
-      background: colors.background,
+      background: background,
       border: frameBorder,
       borderColor: frameBorderColor,
       child: label,
@@ -439,6 +458,11 @@ class IconButton extends StatelessWidget {
 }
 
 class _ButtonColors {
+  static final _outline = Border.none.copyWith(
+    left: Border.normal.left,
+    right: Border.normal.right,
+  );
+
   const _ButtonColors({
     required this.background,
     required this.foreground,
@@ -476,7 +500,7 @@ class _ButtonColors {
         break;
       case ButtonVariant.outline:
         foreground = theme.onSurface;
-        border = Border.normal;
+        border = _outline;
         borderColor = theme.border;
         break;
       case ButtonVariant.ghost:

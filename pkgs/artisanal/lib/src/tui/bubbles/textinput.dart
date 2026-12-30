@@ -2233,6 +2233,7 @@ class TextInputModel extends ViewComponent {
   }
 
   void _nextSuggestion() {
+    if (_matchedSuggestions.isEmpty) return;
     _currentSuggestionIndex = (_currentSuggestionIndex + 1);
     if (_currentSuggestionIndex >= _matchedSuggestions.length) {
       _currentSuggestionIndex = 0;
@@ -2240,6 +2241,7 @@ class TextInputModel extends ViewComponent {
   }
 
   void _previousSuggestion() {
+    if (_matchedSuggestions.isEmpty) return;
     _currentSuggestionIndex = (_currentSuggestionIndex - 1);
     if (_currentSuggestionIndex < 0) {
       _currentSuggestionIndex = _matchedSuggestions.length - 1;

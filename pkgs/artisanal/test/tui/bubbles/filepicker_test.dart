@@ -366,6 +366,24 @@ void main() {
       });
     });
   });
+  test('setWidth ellipsizes row names to fit the budget', () {
+    final model = FilePickerModel(currentDirectory: '/tmp').copyWith(
+      files: [
+        FileEntry(entity: File('/tmp/a_very_long_file_name_here.dart')),
+        FileEntry(entity: File('/tmp/short.txt')),
+      ],
+      selected: 0,
+      min: 0,
+      max: 1,
+    );
+    model.setWidth(24);
+    final plain = model.view().replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    for (final line in plain.split('\n')) {
+      expect(line.length, lessThanOrEqualTo(24), reason: line);
+    }
+    expect(plain, contains('a_\u2026'));
+    expect(plain, isNot(contains('a_very_long_file_name_here.dart')));
+  });
 }
 
 class _UnknownMsg extends Msg {}

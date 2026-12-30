@@ -116,7 +116,7 @@ class StepIndicator extends StatelessWidget {
         gap: 1,
         children: [
           Text(icon, style: iconStyle),
-          Text(step.label, style: labelStyle),
+          Expanded(child: Text(step.label, style: labelStyle)),
         ],
       );
 
@@ -129,7 +129,7 @@ class StepIndicator extends StatelessWidget {
             gap: 0,
             children: [
               Text('  ', style: descStyle),
-              Text(step.description!, style: descStyle),
+              Expanded(child: Text(step.description!, style: descStyle)),
             ],
           ),
         );

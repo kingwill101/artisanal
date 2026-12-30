@@ -1,0 +1,11 @@
+
+  Settings                         esc
+
+   / Search settings
+
+   › Color mode
+     Animations
+     Scroll speed
+     Sound
+
+  Esc close

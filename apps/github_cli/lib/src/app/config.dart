@@ -1,6 +1,7 @@
 import 'package:args/args.dart' show ArgParser, ArgParserException, ArgResults;
 import 'package:artisanal/tui.dart'
     show ReplayHarnessConfig, ReplayFlagsArgParser;
+import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../utils/repository_input.dart';
 import 'compile_time_flags.dart';
@@ -9,6 +10,7 @@ final class GithubCliConfig {
   const GithubCliConfig({
     this.repository,
     this.owner,
+    this.initialRoute,
     this.limit = 20,
     this.replay = const ReplayHarnessConfig(
       scenarioPath: null,
@@ -45,6 +47,10 @@ final class GithubCliConfig {
 
   final String? repository;
   final String? owner;
+
+  /// Deep-link route (`/pulls/9/comments`) parsed from the target
+  /// argument's suffix, when present.
+  final String? initialRoute;
   final int limit;
   final ReplayHarnessConfig replay;
   final bool help;
@@ -134,6 +140,7 @@ final class GithubCliConfig {
     return GithubCliConfig(
       repository: target.repository,
       owner: target.owner,
+      initialRoute: _initialRouteFromArg(targetInput),
       limit: limit,
       replay: replay,
     );
@@ -149,6 +156,36 @@ final class GithubCliConfig {
       return (error: error.message, results: null);
     }
   }
+}
+
+/// Extracts a tab/item route suffix (`pulls/9/comments`) from a
+/// positional target such as `dart-lang/sdk/pulls/9/comments` or a
+/// full github.com URL. Returns null for plain targets.
+String? _initialRouteFromArg(String arg) {
+  var path = arg.trim();
+  for (final prefix in const [
+    'https://github.com/',
+    'http://github.com/',
+    'github.com/',
+  ]) {
+    if (path.startsWith(prefix)) {
+      path = path.substring(prefix.length);
+      break;
+    }
+  }
+  for (final (pattern, kind, openComments) in const [
+    ('/:owner/:repo/pulls/:number/comments', 'pulls', true),
+    ('/:owner/:repo/issues/:number/comments', 'issues', true),
+    ('/:owner/:repo/pulls/:number', 'pulls', false),
+    ('/:owner/:repo/issues/:number', 'issues', false),
+  ]) {
+    final params = w.RouteSettings.matchPattern(pattern, '/$path');
+    final number = params == null ? null : int.tryParse(params['number']!);
+    if (number != null) {
+      return '/$kind/$number${openComments ? '/comments' : ''}';
+    }
+  }
+  return null;
 }
 
 extension GithubCliArgumentRegistration on ArgParser {

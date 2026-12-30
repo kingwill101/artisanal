@@ -532,6 +532,12 @@ abstract class Element {
       child.unmount();
     }
     _children.clear();
+    // Descendant teardown callbacks (e.g. focus-loss notifications)
+    // may have called setState on this element while it unmounts,
+    // re-registering it dirty after the unschedule above. The
+    // element is going away, so drop any final registration rather
+    // than stranding a detached entry in the dirty queue.
+    _owner?.unscheduleBuildFor(this);
     parent = null;
   }
 
@@ -883,6 +889,11 @@ class StatelessElement extends Element {
 
   @override
   void update(Widget newWidget) {
+    // Identical widget instances (const/cached children passed
+    // through rebuilds) must not dirty this element — otherwise
+    // InheritedWidget subtrees rebuild wholesale on every update
+    // regardless of updateShouldNotify.
+    if (identical(widget, newWidget)) return;
     super.update(newWidget);
     markNeedsBuild();
   }
@@ -953,6 +964,7 @@ class InheritedElement extends Element {
 
   @override
   void update(Widget newWidget) {
+    if (identical(widget, newWidget)) return;
     final oldWidget = widget as InheritedWidget;
     super.update(newWidget);
     markNeedsBuild();
@@ -1002,11 +1014,25 @@ class StatefulElement extends Element implements StateSetter {
 
   @override
   void update(Widget newWidget) {
+    // Identical widgets skip attach/didUpdateWidget/rebuild
+    // entirely, matching Element.update's contract.
+    if (identical(widget, newWidget)) return;
     final oldWidget = widget as StatefulWidget;
     super.update(newWidget);
     state.attach(this, context, newWidget as StatefulWidget);
     final cmd = state.didUpdateWidget(oldWidget);
-    if (cmd != null) _pendingUpdateCmds.add(cmd);
+    if (cmd != null) {
+      final owner = _owner;
+      // A frame can reconcile a new root without a message dispatch.
+      // Wake the host after rendering instead of waiting for more input.
+      if (owner != null &&
+          owner.isInFrame &&
+          owner._onDeferredCommandQueued != null) {
+        owner.queueDeferredCommand(cmd);
+      } else {
+        _pendingUpdateCmds.add(cmd);
+      }
+    }
     markNeedsBuild();
   }
 
@@ -1064,6 +1090,7 @@ class StatefulElement extends Element implements StateSetter {
         state.dispose();
       } finally {
         state.detach();
+        _owner?.unscheduleBuildFor(this);
       }
     }
   }
@@ -2037,6 +2064,15 @@ class _ElementBuildContext implements BuildContext {
   }
 
   @override
+  void dispatchToSubtree(Msg msg) {
+    final element = _element;
+    if (element == null) return;
+    for (final child in element.children.toList()) {
+      child.dispatch(msg);
+    }
+  }
+
+  @override
   Widget get widget {
     final element = _element;
     if (element == null) {
@@ -2084,6 +2120,19 @@ class _ElementBuildContext implements BuildContext {
       current = current.parent;
     }
     return null;
+  }
+
+  @override
+  T? findRootAncestorStateOfType<T extends State>() {
+    var current = _element?.parent;
+    T? found;
+    while (current != null) {
+      if (current is StatefulElement && current.state is T) {
+        found = current.state as T;
+      }
+      current = current.parent;
+    }
+    return found;
   }
 }
 

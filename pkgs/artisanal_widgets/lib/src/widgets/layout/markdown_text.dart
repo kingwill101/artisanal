@@ -10,6 +10,7 @@ import 'package:artisanal/markdown.dart'
 import 'geometry.dart';
 import '../core/element.dart' show elementOf;
 import '../core/framework.dart' show BuildContext, StatefulWidget, State;
+import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart';
 import '../core/widget.dart';
@@ -301,7 +302,22 @@ class MarkdownText extends StatefulWidget {
   }
 }
 
-class _MarkdownTextState extends State<MarkdownText> {
+class _MarkdownTextState extends State<MarkdownText>
+    implements MouseInputClaimant {
+  @override
+  bool claimsMouseInput(HitTestMouseMsg msg) {
+    final event = msg.event;
+    if (event.button != MouseButton.left) return false;
+    if (event.action != MouseAction.press &&
+        event.action != MouseAction.release) {
+      return false;
+    }
+    if (widget.onLinkTap == null && !widget.openLinksOnTap) return false;
+    final renderObject = _renderObject();
+    final url = renderObject?.linkAt(msg.localX.floor(), msg.localY.floor());
+    return url != null && url.isNotEmpty;
+  }
+
   @override
   Cmd? handleUpdate(Msg msg) {
     if (msg is! HitTestMouseMsg ||

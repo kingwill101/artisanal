@@ -86,6 +86,9 @@ class CodeEditor extends StatefulWidget {
     this.headerTrailing,
     this.footer,
     this.onChanged,
+    this.onGutterTap,
+    this.onHoverPosition,
+    this.onContextMenu,
     this.onSave,
     this.showSaveStatus = true,
     this.cleanLabel = 'saved',
@@ -100,6 +103,7 @@ class CodeEditor extends StatefulWidget {
     this.showPreviewScrollbar = true,
     this.syntaxTheme,
     this.adaptiveSyntaxTheme,
+    this.syntaxHighlightingEnabled = true,
     super.key,
   });
 
@@ -132,6 +136,15 @@ class CodeEditor extends StatefulWidget {
   final Widget? headerTrailing;
   final Widget? footer;
   final TextChangedCallback? onChanged;
+
+  /// Gutter-press callback forwarded to the editor.
+  final GutterTapCallback? onGutterTap;
+
+  /// Mouse-hover callback forwarded to the editor.
+  final HoverPositionCallback? onHoverPosition;
+
+  /// Right-click context callback forwarded to the editor.
+  final ContextMenuCallback? onContextMenu;
   final ValueCmdCallback<String>? onSave;
   final bool showSaveStatus;
   final String cleanLabel;
@@ -146,6 +159,14 @@ class CodeEditor extends StatefulWidget {
   final bool showPreviewScrollbar;
   final ChromaTheme? syntaxTheme;
   final AdaptiveChromaTheme? adaptiveSyntaxTheme;
+
+  /// Whether the built-in syntax highlighting session runs.
+  ///
+  /// Set to false when the host supplies its own decorations (for
+  /// example an external Tree-sitter layer): running both
+  /// highlighters makes colors flap between the two palettes on
+  /// every keystroke. Toggling off clears the built-in layer.
+  final bool syntaxHighlightingEnabled;
 
   @override
   State createState() => _CodeEditorState();
@@ -163,7 +184,6 @@ class _CodeEditorState extends State<CodeEditor> {
     'toggle block comment',
   );
   TextAreaController? _internalController;
-  late final TextDecorationLayerBinding _syntaxDecorationBinding;
   late final TextSyntaxSession<void> _syntaxSession;
   TextAreaController get _controller =>
       widget.controller ??
@@ -177,15 +197,10 @@ class _CodeEditorState extends State<CodeEditor> {
     _syntaxSession = TextSyntaxSession<void>(
       provider: _CodeEditorSyntaxProvider(),
     );
-    _syntaxDecorationBinding = TextDecorationLayerBinding(
-      controller: _controller,
-      layerKey: textSyntaxDecorationLayerKey,
-      buildDecorations: _buildSyntaxDecorations,
-      priority: textSyntaxDecorationLayerPriority,
-      syncImmediately: false,
-    );
     _controller.addListener(_handleControllerChanged);
-    _syntaxDecorationBinding.sync(force: true);
+    if (widget.syntaxHighlightingEnabled) {
+      _syncSyntaxDecorations();
+    }
   }
 
   @override
@@ -197,17 +212,20 @@ class _CodeEditorState extends State<CodeEditor> {
       if (!identical(oldController, _controller)) {
         oldController?.clearDecorationLayer(textSyntaxDecorationLayerKey);
       }
-      _syntaxDecorationBinding.controller = _controller;
       _controller.addListener(_handleControllerChanged);
     }
     if (oldWidget.model != widget.model && widget.model != null) {
       _controller.model = widget.model!;
     }
-    if (oldWidget.controller != widget.controller ||
-        oldWidget.model != widget.model ||
-        oldWidget.language != widget.language) {
+    if (!widget.syntaxHighlightingEnabled) {
       _syntaxSession.clear();
-      _syntaxDecorationBinding.sync(force: true);
+      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
+    } else if (oldWidget.controller != widget.controller ||
+        oldWidget.model != widget.model ||
+        oldWidget.language != widget.language ||
+        !oldWidget.syntaxHighlightingEnabled) {
+      _syntaxSession.clear();
+      _syncSyntaxDecorations();
     }
     return null;
   }
@@ -216,15 +234,35 @@ class _CodeEditorState extends State<CodeEditor> {
   void dispose() {
     final controller = widget.controller ?? _internalController;
     controller?.removeListener(_handleControllerChanged);
-    _syntaxDecorationBinding.clear();
-    _syntaxDecorationBinding.dispose();
+    controller?.clearDecorationLayer(textSyntaxDecorationLayerKey);
     _internalController?.dispose();
     super.dispose();
   }
 
+  /// Syncs the built-in syntax layer from the session. This
+  /// intentionally bypasses the string-based decoration binding:
+  /// the session already identity-checks the document storage,
+  /// while the binding materialized the whole text (join) on
+  /// every notification just to compare it — seconds per
+  /// keystroke on multi-MB documents.
+  void _syncSyntaxDecorations() {
+    final decorations = _buildSyntaxDecorations('');
+    if (decorations.isEmpty) {
+      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
+      return;
+    }
+    _controller.setDecorationLayer(
+      textSyntaxDecorationLayerKey,
+      decorations,
+      priority: textSyntaxDecorationLayerPriority,
+    );
+  }
+
   void _handleControllerChanged() {
     if (!mounted) return;
-    _syntaxDecorationBinding.sync();
+    if (widget.syntaxHighlightingEnabled) {
+      _syncSyntaxDecorations();
+    }
     setState(() {});
   }
 
@@ -303,7 +341,8 @@ class _CodeEditorState extends State<CodeEditor> {
     if (key.type == terminal_keys.KeyType.tab &&
         !key.ctrl &&
         !key.alt &&
-        !key.meta) {
+        !key.meta &&
+        !_controller.model.hasActiveSnippet) {
       if (key.shift) {
         _controller.outdentLines(width: indentWidth);
         return Cmd.none();
@@ -622,6 +661,9 @@ class _CodeEditorState extends State<CodeEditor> {
           headerTrailing: widget.headerTrailing,
           footer: widget.footer,
           onChanged: widget.onChanged,
+          onGutterTap: widget.onGutterTap,
+          onHoverPosition: widget.onHoverPosition,
+          onContextMenu: widget.onContextMenu,
           onSave: widget.onSave,
           onKey: _handleCodeEditorKey,
           extraHelpBindings: [
@@ -639,6 +681,10 @@ class _CodeEditorState extends State<CodeEditor> {
     );
   }
 }
+
+/// Above this many graphemes/characters the built-in syntax
+/// highlighter tokenizes nothing (see `build`/`buildDocument`).
+const _maxHighlightChars = 8000000;
 
 final class _CodeEditorSyntaxProvider implements TextSyntaxProvider<void> {
   _CodeEditorSyntaxProvider({SyntaxHighlighter? highlighter})
@@ -663,7 +709,13 @@ final class _CodeEditorSyntaxProvider implements TextSyntaxProvider<void> {
       );
     }
 
-    if (text.isEmpty) {
+    if (text.isEmpty || text.length > _maxHighlightChars) {
+      // Tokenizing a multi-MB document synchronously freezes
+      // the first frame (and the decoration list itself would
+      // hold millions of ranges in memory). Degrade to no
+      // built-in highlighting above the threshold, matching the
+      // editor app's large-document guards; incremental edits
+      // below the threshold still highlight their window.
       return const TextSyntaxBuildResult<void>(
         decorations: <TextDecorationRange>[],
       );
@@ -692,6 +744,11 @@ final class _CodeEditorSyntaxProvider implements TextSyntaxProvider<void> {
         previousDocument == null ||
         change == null ||
         change.isNoop) {
+      if (document.length > _maxHighlightChars) {
+        return const TextSyntaxBuildResult<void>(
+          decorations: <TextDecorationRange>[],
+        );
+      }
       final fullText = document.textBetweenLines(
         startLine: 0,
         endLine: document.lineCount,

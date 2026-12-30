@@ -69,9 +69,10 @@ class Text extends LeafRenderObjectWidget {
   /// Maximum width in columns for text truncation.
   ///
   /// When [overflow] is [TextOverflow.ellipsis], text lines wider than
-  /// [maxWidth] are truncated with an ellipsis. Without this, ellipsis
-  /// overflow has no effect because there is no width constraint to
-  /// truncate against.
+  /// [maxWidth] are truncated with an ellipsis. Without an explicit
+  /// [maxWidth], lines are ellipsized to the width allocated during
+  /// layout (e.g. inside a `Flexible`), so ellipsis overflow still
+  /// applies at the allocated constraint.
   final int? maxWidth;
 
   @override
@@ -82,6 +83,8 @@ class Text extends LeafRenderObjectWidget {
       constrainedTextBuilder: _usesConstraintAwareBoxStyle
           ? _renderWithin
           : null,
+      ellipsizeToConstraint:
+          overflow == TextOverflow.ellipsis && maxWidth == null,
     );
   }
 
@@ -93,7 +96,9 @@ class Text extends LeafRenderObjectWidget {
       ..softWrap = softWrap
       ..constrainedTextBuilder = _usesConstraintAwareBoxStyle
           ? _renderWithin
-          : null;
+          : null
+      ..ellipsizeToConstraint =
+          overflow == TextOverflow.ellipsis && maxWidth == null;
   }
 
   @override

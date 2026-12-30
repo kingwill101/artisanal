@@ -4,7 +4,7 @@ import '_component_foundation.dart';
 import 'button.dart';
 
 import 'package:artisanal/style.dart' show Style;
-import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal/terminal.dart' as terminal_keys;
 
 /// An option for use with [Select] or [DropdownButton].
 class SelectOption<T> {
@@ -48,6 +48,9 @@ class Select<T> extends StatelessWidget {
     this.variant = ButtonVariant.outline,
     this.textStyle,
     this.selectFirstWhenNull = true,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -60,6 +63,9 @@ class Select<T> extends StatelessWidget {
   final ButtonVariant variant;
   final Style? textStyle;
   final bool selectFirstWhenNull;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +88,10 @@ class Select<T> extends StatelessWidget {
       variant: variant,
       enabled: enabled && onChanged != null,
       onPressed: _nextValue == null ? null : _selectNext,
+      onKey: _handleKey,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
     );
   }
 
@@ -114,8 +124,45 @@ class Select<T> extends StatelessWidget {
 
   Cmd? _selectNext() {
     final next = _nextValue;
-    if (next == null) return null;
-    return onChanged?.call(next);
+    if (next == null || next == value) {
+      // No change (e.g. the current value is the only enabled option):
+      // don't invoke the callback or consume the key, so enclosing
+      // scroll views can still handle the arrow.
+      return null;
+    }
+    return onChanged?.call(next) ?? Cmd.none();
+  }
+
+  T? get _previousValue {
+    if (options.isEmpty) return null;
+    var startIndex = options.indexWhere((o) => o.value == value);
+    if (startIndex < 0) startIndex = 0;
+    for (var step = 1; step <= options.length; step++) {
+      final index = (startIndex - step) % options.length;
+      final candidate = options[index];
+      if (candidate.enabled) return candidate.value;
+    }
+    return null;
+  }
+
+  Cmd? _selectPrevious() {
+    final previous = _previousValue;
+    if (previous == null || previous == value) return null;
+    return onChanged?.call(previous) ?? Cmd.none();
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    if (!enabled || onChanged == null) return null;
+    switch (msg.key.type) {
+      case terminal_keys.KeyType.left:
+      case terminal_keys.KeyType.up:
+        return _selectPrevious();
+      case terminal_keys.KeyType.right:
+      case terminal_keys.KeyType.down:
+        return _selectNext();
+      default:
+        return null;
+    }
   }
 }
 

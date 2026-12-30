@@ -149,7 +149,9 @@ class FilePickerStyles {
        disabledFile = disabledFile ?? Style().foreground(AnsiColor(243)),
        disabledSelected =
            disabledSelected ?? Style().foreground(AnsiColor(247)),
-       fileSize = fileSize ?? Style().foreground(AnsiColor(240)).width(7),
+       // Width must cover the 8-cell padded size field, or the
+       // style wraps the size onto its own line mid-row.
+       fileSize = fileSize ?? Style().foreground(AnsiColor(240)).width(8),
        emptyDirectory =
            emptyDirectory ?? Style().foreground(AnsiColor(240)).italic();
 
@@ -305,6 +307,7 @@ class FilePickerModel extends ViewComponent {
     this._showPermissions = true,
     this._showSize = true,
     int height = 10,
+    this._width = 0,
     this._autoHeight = true,
     this._cursor = '> ',
     FilePickerKeyMap? keyMap,
@@ -340,6 +343,7 @@ class FilePickerModel extends ViewComponent {
     required this._selected,
     required this._min,
     required this._max,
+    required this._width,
     required this._selectedPath,
     required this._selectedStack,
     required this._id,
@@ -366,6 +370,7 @@ class FilePickerModel extends ViewComponent {
   final int _selected;
   int _min;
   int _max;
+  int _width;
   final String? _selectedPath;
   final List<ViewState> _selectedStack;
   final int _id;
@@ -401,6 +406,9 @@ class FilePickerModel extends ViewComponent {
 
   /// Whether the height is automatically adjusted.
   bool get autoHeight => _autoHeight;
+
+  /// Row width budget in cells; 0 means unbounded.
+  int get width => _width;
 
   /// The cursor string.
   String get cursor => _cursor;
@@ -440,6 +448,7 @@ class FilePickerModel extends ViewComponent {
     bool? showPermissions,
     bool? showSize,
     int? height,
+    int? width,
     bool? autoHeight,
     String? cursor,
     FilePickerKeyMap? keyMap,
@@ -464,6 +473,7 @@ class FilePickerModel extends ViewComponent {
       showPermissions: showPermissions ?? _showPermissions,
       showSize: showSize ?? _showSize,
       height: height ?? _height,
+      width: width ?? _width,
       autoHeight: autoHeight ?? _autoHeight,
       cursor: cursor ?? _cursor,
       keyMap: keyMap ?? _keyMap,
@@ -522,11 +532,15 @@ class FilePickerModel extends ViewComponent {
         return (copyWith(errorMessage: msg.error), null);
 
       case WindowSizeMsg():
+        final newWidth = msg.width > 0 ? msg.width : _width;
         if (_autoHeight) {
           final newHeight = msg.height - 5; // marginBottom = 5
-          return (copyWith(height: newHeight, max: newHeight - 1), null);
+          return (
+            copyWith(height: newHeight, width: newWidth, max: newHeight - 1),
+            null,
+          );
         }
-        return (copyWith(max: _height - 1), null);
+        return (copyWith(width: newWidth, max: _height - 1), null);
 
       case KeyMsg():
         return _handleKeyMsg(msg);
@@ -915,9 +929,10 @@ class FilePickerModel extends ViewComponent {
     }
   }
 
-  /// Sets the width of the file picker (currently no-op as it's dynamic).
+  /// Sets the row width budget in cells (0 = unbounded). Rows
+  /// ellipsize the file name (and symlink target) to fit.
   void setWidth(int w) {
-    // Width is currently handled during rendering based on content.
+    _width = w < 0 ? 0 : w;
   }
 
   @override
@@ -967,12 +982,20 @@ class FilePickerModel extends ViewComponent {
       content.write(_formatSize(file.size).padLeft(8));
     }
 
-    content.write(' ${file.name}');
+    final nameBudget = _nameBudget(_cursor.length + content.length + 1);
+    final truncatedName = _truncateToBudget(file.name, nameBudget);
+    content.write(' $truncatedName');
 
     if (file.isSymlink) {
       try {
         final target = Link(file.entity.path).targetSync();
-        content.write(' ${Arrows.right} $target');
+        final suffix = ' ${Arrows.right} $target';
+        final remaining = nameBudget < 0
+            ? -1
+            : nameBudget - Layout.visibleLength(truncatedName);
+        if (remaining < 0 || remaining >= 4) {
+          content.write(_truncateToBudget(suffix, remaining));
+        }
       } catch (_) {
         // Symlink target may be unreadable; just skip showing it.
       }
@@ -1012,16 +1035,39 @@ class FilePickerModel extends ViewComponent {
       style = _styles.file;
     }
 
-    buffer.write(style.render(file.name));
+    final prefixWidth =
+        _cursor.length +
+        (_showPermissions ? 1 + file.permissions.length : 0) +
+        (_showSize ? 8 : 0) +
+        1;
+    final nameBudget = _width > 0 ? _width - prefixWidth : -1;
+    final truncatedName = _truncateToBudget(file.name, nameBudget);
+    buffer.write(style.render(truncatedName));
 
     if (file.isSymlink) {
       try {
         final target = Link(file.entity.path).targetSync();
-        buffer.write(' ${Arrows.right} $target');
+        final suffix = ' ${Arrows.right} $target';
+        final remaining = nameBudget < 0
+            ? -1
+            : nameBudget - Layout.visibleLength(truncatedName);
+        if (remaining < 0 || remaining >= 4) {
+          buffer.write(_truncateToBudget(suffix, remaining));
+        }
       } catch (_) {
         // Symlink may be broken or inaccessible.
       }
     }
+  }
+
+  /// Remaining cells for the file name after [prefixCells] cells
+  /// of row prefix (cursor/permissions/size); -1 when unbounded.
+  int _nameBudget(int prefixCells) => _width > 0 ? _width - prefixCells : -1;
+
+  String _truncateToBudget(String text, int budget) {
+    if (budget < 0) return text;
+    if (budget == 0) return '';
+    return Layout.truncate(text, budget);
   }
 
   /// Formats a file size in human-readable form.

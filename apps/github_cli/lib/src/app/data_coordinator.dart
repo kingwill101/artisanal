@@ -32,7 +32,11 @@ final class GithubDashboardDataCoordinator {
         msg is GithubIssuesPageLoadedMsg ||
         msg is GithubPullRequestsPageLoadedMsg ||
         msg is GithubWorkflowRunsPageLoadedMsg ||
-        msg is GithubPageFailedMsg;
+        msg is GithubPageFailedMsg ||
+        msg is GithubNotificationsLoadedMsg ||
+        msg is GithubNotificationsFailedMsg ||
+        msg is GithubNotificationMarkedMsg ||
+        msg is GithubNotificationActionFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -48,7 +52,103 @@ final class GithubDashboardDataCoordinator {
       return _applyWorkflowRunsPage(msg);
     }
     if (msg is GithubPageFailedMsg) return _applyPageError(msg);
+    if (msg is GithubNotificationsLoadedMsg) {
+      return _applyNotifications(msg.notifications);
+    }
+    if (msg is GithubNotificationsFailedMsg) {
+      data.applyNotificationsError(msg.message);
+      queue.batchApply(
+        pageStatus: data.pageStatusForTab(
+          queue.tabIndex,
+          overviewFilter: queue.overviewFilter,
+        ),
+      );
+      return null;
+    }
+    if (msg is GithubNotificationMarkedMsg) {
+      if (msg.done) {
+        data.removeNotificationLocal(msg.threadId);
+        queue.removeNotificationItem(msg.threadId);
+      } else {
+        data.markNotificationReadLocal(msg.threadId);
+        final updated = data.notifications
+            .where((item) => item.id == msg.threadId)
+            .firstOrNull
+            ?.toDisplayItem();
+        if (updated != null) queue.updateNotificationItem(updated);
+      }
+      queue.batchApply(
+        pageStatus: data.pageStatusForTab(
+          queue.tabIndex,
+          overviewFilter: queue.overviewFilter,
+        ),
+      );
+      return null;
+    }
+    if (msg is GithubNotificationActionFailedMsg) {
+      detail.applyNotice('Notification update failed: ${msg.message}');
+      return null;
+    }
     return null;
+  }
+
+  /// Refreshes notifications for the tab-bar unread badge without
+  /// switching tabs (periodic poll).
+  tui.Cmd loadInboxBadge() => _loadNotifications(replace: false);
+
+  tui.Cmd _loadNotifications({required bool replace}) {
+    data.startNotificationsLoading(replace: replace);
+    queue.batchApply(
+      pageStatus: data.pageStatusForTab(
+        queue.tabIndex,
+        overviewFilter: queue.overviewFilter,
+      ),
+    );
+    return tui.Cmd(() async {
+      try {
+        return GithubNotificationsLoadedMsg(await client().loadNotifications());
+      } catch (error) {
+        return GithubNotificationsFailedMsg(error.toString());
+      }
+    });
+  }
+
+  tui.Cmd? _applyNotifications(List<GithubNotificationItem> notifications) {
+    data.applyNotificationsLoaded(notifications);
+    queue.applyNotifications([
+      for (final item in notifications) ?item.toDisplayItem(),
+    ]);
+    queue.batchApply(
+      pageStatus: data.pageStatusForTab(
+        queue.tabIndex,
+        overviewFilter: queue.overviewFilter,
+      ),
+    );
+    return null;
+  }
+
+  /// Marks [threadId] done (removed from inbox) via the client.
+  tui.Cmd markNotificationDone(String threadId) {
+    return tui.Cmd(() async {
+      try {
+        await client().markNotificationDone(threadId);
+        return GithubNotificationMarkedMsg(threadId, done: true);
+      } catch (error) {
+        return GithubNotificationActionFailedMsg(error.toString());
+      }
+    });
+  }
+
+  /// Marks [threadId] read via the client.
+  tui.Cmd markNotificationRead(String threadId) {
+    return tui.Cmd(() async {
+      try {
+        await client().markNotificationRead(threadId);
+        return GithubNotificationMarkedMsg(threadId, done: false);
+      } catch (error) {
+        return GithubNotificationActionFailedMsg(error.toString());
+      }
+    });
   }
 
   tui.Cmd loadDashboard({bool clearDashboard = false}) {
@@ -84,6 +184,8 @@ final class GithubDashboardDataCoordinator {
     final repository = data.effectiveRepository;
     final tabIndex = queue.tabIndex;
     if (tabIndex == 0) return _loadOverview(replace: replace);
+    // Inbox is user-scoped: no repository required.
+    if (tabIndex == 4) return _loadNotifications(replace: replace);
     if (repository == null) return tui.Cmd.none();
     if (!replace && !data.hasNextPageForTab(tabIndex)) return tui.Cmd.none();
     final cursor = replace ? null : data.cursorForTab(tabIndex);

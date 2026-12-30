@@ -6,6 +6,7 @@ import '../models/dashboard_data.dart';
 import '../models/item_kind.dart';
 import 'client.dart';
 import 'json.dart';
+import 'timeline.dart';
 
 // ignore_for_file: use_null_aware_elements
 final class GithubHttpClient
@@ -213,13 +214,25 @@ final class GithubHttpClient
     if ((owner ?? '').trim().isNotEmpty) {
       return _loadOwnerDashboard(owner!.trim(), limit: limit);
     }
-    final repoJson = ghMap(await _get('/repos/$repository'));
-    final parts = _repositoryParts(ghString(repoJson['full_name']));
+    // Repo metadata and counts are independent: run concurrently.
+    final repoFuture = _get('/repos/$repository');
+    final paramParts = repository == null ? null : _repositoryParts(repository);
+    final countsFuture = paramParts == null
+        ? null
+        : _graphql(repositoryCountsQuery, {
+            'owner': paramParts.owner,
+            'name': paramParts.name,
+          });
+    final repoJson = ghMap(await repoFuture);
     final counts = ghMap(
-      await _graphql(repositoryCountsQuery, {
-        'owner': parts.owner,
-        'name': parts.name,
-      }),
+      await (countsFuture ??
+          () {
+            final parts = _repositoryParts(ghString(repoJson['full_name']));
+            return _graphql(repositoryCountsQuery, {
+              'owner': parts.owner,
+              'name': parts.name,
+            });
+          }()),
     );
     return GithubDashboardData.fromJson(
       repository: {
@@ -418,12 +431,27 @@ final class GithubHttpClient
     required GithubItemKind kind,
     required int number,
   }) async {
-    final items = await _getAllPages(
-      '/repos/$repository/issues/$number/comments?per_page=100',
-    );
-    return items
-        .map((item) => GithubCommentItem.fromJson(ghMap(item)))
-        .toList(growable: false);
+    final parts = _repositoryParts(repository);
+    final isPull = kind == GithubItemKind.pullRequest;
+    final query = githubTimelineQueryFor(isPullRequest: isPull);
+    final items = <GithubCommentItem>[];
+    String? cursor;
+    for (var page = 0; page < 5; page++) {
+      final json = ghMap(
+        await _graphql(query, {
+          'owner': parts.owner,
+          'name': parts.name,
+          'number': number,
+          'cursor': cursor,
+        }),
+      );
+      final data = ghMap(json['data']);
+      items.addAll(parseGithubTimelinePage(data, isPullRequest: isPull));
+      final info = githubTimelinePageInfo(data, isPullRequest: isPull);
+      if (!info.hasNextPage || info.endCursor == null) break;
+      cursor = info.endCursor;
+    }
+    return items;
   }
 
   @override
@@ -440,6 +468,297 @@ final class GithubHttpClient
       if (comment != null) comments.add(comment);
     }
     return comments;
+  }
+
+  @override
+  Future<Map<String, GithubReviewThreadState>>
+  loadPullRequestReviewThreadStates({
+    required String repository,
+    required int number,
+  }) async {
+    final parts = _repositoryParts(repository);
+    final states = <String, GithubReviewThreadState>{};
+    String? after;
+    for (var page = 0; page < 10; page++) {
+      final json = ghMap(
+        await _graphql(reviewThreadStatesQuery, {
+          'owner': parts.owner,
+          'name': parts.name,
+          'number': number,
+          'first': 100,
+          'after': after,
+        }),
+      );
+      final connection = ghMap(
+        ghMap(
+          ghMap(ghMap(json['data'])['repository'])['pullRequest'],
+        )['reviewThreads'],
+      );
+      states.addAll(githubReviewThreadStatesFromConnection(connection));
+      final pageInfo = ghMap(connection['pageInfo']);
+      if (pageInfo['hasNextPage'] != true) break;
+      after = ghString(pageInfo['endCursor']);
+      if (after.isEmpty) break;
+    }
+    return states;
+  }
+
+  @override
+  Future<void> setReviewThreadResolved({
+    required String threadNodeId,
+    required bool resolved,
+  }) async {
+    await _graphql(
+      resolved ? resolveReviewThreadMutation : unresolveReviewThreadMutation,
+      {'threadId': threadNodeId},
+    );
+  }
+
+  @override
+  Future<List<GithubNotificationItem>> loadNotifications() async {
+    final json = await _get('/notifications?per_page=50');
+    return ghList(json)
+        .map((item) => GithubNotificationItem.fromJson(ghMap(item)))
+        .where((item) => item.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> markNotificationRead(String threadId) async {
+    await _patch('/notifications/threads/$threadId', const {});
+  }
+
+  @override
+  Future<void> markNotificationDone(String threadId) async {
+    await _delete('/notifications/threads/$threadId');
+  }
+
+  @override
+  Future<void> submitPullRequestReview({
+    required String repository,
+    required int number,
+    required GithubReviewEvent event,
+    required String body,
+  }) async {
+    await _post(
+      '/repos/$repository/pulls/$number/reviews',
+      body: {'event': event.apiValue, 'body': body},
+    );
+  }
+
+  @override
+  Future<void> rerunWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+    required bool failedOnly,
+  }) async {
+    await _post(
+      '/repos/$repository/actions/runs/$runDatabaseId/'
+      '${failedOnly ? 'rerun-failed-jobs' : 'rerun'}',
+    );
+  }
+
+  @override
+  Future<void> cancelWorkflowRun({
+    required String repository,
+    required int runDatabaseId,
+  }) async {
+    await _post('/repos/$repository/actions/runs/$runDatabaseId/cancel');
+  }
+
+  @override
+  Future<String> loadWorkflowRunJobLogs({
+    required String repository,
+    required int runDatabaseId,
+    required int jobDatabaseId,
+  }) async {
+    // The REST job-logs endpoint returns a zip archive; the HTTP
+    // client has no unzip support. The gh CLI client handles logs.
+    throw const GhCliException(
+      'Job logs are unavailable over the HTTP client; use the gh CLI client.',
+    );
+  }
+
+  @override
+  Future<List<String>> loadAssignableUsers({required String repository}) async {
+    final json = await _get('/repos/$repository/assignees');
+    return ghList(json)
+        .map((item) => ghString(ghMap(item)['login']))
+        .where((login) => login.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> setAssignees({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    required List<String> add,
+    required List<String> remove,
+  }) async {
+    // REST assignees are replace-only: read current, apply the delta.
+    // (The issues endpoint serves PRs too.) `kind` is accepted for
+    // parity with the CLI client.
+    final path = '/repos/$repository/issues/$number';
+    assert(kind == GithubItemKind.issue || kind == GithubItemKind.pullRequest);
+    final current = ghMap(await _get(path));
+    final logins = <String>{
+      for (final user in ghList(current['assignees']))
+        ghString(ghMap(user)['login']),
+      ...add,
+    }..removeAll(remove);
+    logins.remove('');
+    await _patch(path, {'assignees': logins.toList()});
+  }
+
+  @override
+  Future<void> editItem({
+    required String repository,
+    required GithubItemKind kind,
+    required int number,
+    String? title,
+    String? body,
+  }) async {
+    // The issues endpoint serves PRs too.
+    await _patch('/repos/$repository/issues/$number', {
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+    });
+  }
+
+  @override
+  Future<GithubCommitDetail> loadCommitDetail({
+    required String repository,
+    required String sha,
+  }) async {
+    return GithubCommitDetail.fromJson(
+      ghMap(await _get('/repos/$repository/commits/$sha')),
+    );
+  }
+
+  @override
+  Future<void> dispatchWorkflow({
+    required String repository,
+    required String workflowId,
+    required String ref,
+  }) async {
+    await _post(
+      '/repos/$repository/actions/workflows/$workflowId/dispatches',
+      body: {'ref': ref},
+    );
+  }
+
+  @override
+  Future<List<GithubRelease>> loadReleases({required String repository}) async {
+    final json = await _get('/repos/$repository/releases?per_page=20');
+    return ghList(json)
+        .map((item) => GithubRelease.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<GithubIssueItem> loadIssue({
+    required String repository,
+    required int number,
+  }) async {
+    final json = ghMap(await _get('/repos/$repository/issues/$number'));
+    return GithubIssueItem.fromJson(_issueToGhStyle(json, repository));
+  }
+
+  @override
+  Future<List<GithubRepoEntry>> loadRepoContents({
+    required String repository,
+    String path = '',
+    String ref = '',
+  }) async {
+    final encoded = _encodeRepoPath(path);
+    final json = await _get(
+      '/repos/$repository/contents'
+      '${encoded.isEmpty ? '' : '/$encoded'}'
+      '${ref.isEmpty ? '' : '?ref=${Uri.encodeQueryComponent(ref)}'}',
+    );
+    return ghList(json)
+        .map((item) => GithubRepoEntry.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<String> loadRepoFile({
+    required String repository,
+    required String path,
+    String ref = '',
+  }) async {
+    final encoded = _encodeRepoPath(path);
+    final json = ghMap(
+      await _get(
+        '/repos/$repository/contents/$encoded'
+        '${ref.isEmpty ? '' : '?ref=${Uri.encodeQueryComponent(ref)}'}',
+      ),
+    );
+    final encodedContent = ghString(json['content']).replaceAll('\n', '');
+    if (encodedContent.isEmpty) return '';
+    return utf8.decode(base64Decode(encodedContent), allowMalformed: true);
+  }
+
+  @override
+  Future<List<GithubCodeSearchItem>> searchCode({
+    required String query,
+    int limit = 20,
+  }) async {
+    final encoded = Uri.encodeQueryComponent(query);
+    final json = ghMap(await _get('/search/code?q=$encoded&per_page=$limit'));
+    return ghList(json['items'])
+        .map((item) => GithubCodeSearchItem.fromJson(ghMap(item)))
+        .toList(growable: false);
+  }
+
+  String _encodeRepoPath(String path) {
+    if (path.isEmpty) return '';
+    return path.split('/').map(Uri.encodeComponent).join('/');
+  }
+
+  @override
+  Future<GithubIssueItem> createIssue({
+    required String repository,
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    List<String> assignees = const [],
+  }) async {
+    final json = ghMap(
+      await _post(
+        '/repos/$repository/issues',
+        body: {
+          'title': title,
+          'body': body,
+          if (labels.isNotEmpty) 'labels': labels,
+          if (assignees.isNotEmpty) 'assignees': assignees,
+        },
+      ),
+    );
+    return GithubIssueItem.fromJson(_issueToGhStyle(json, repository));
+  }
+
+  Map<String, Object?> _issueToGhStyle(
+    Map<String, Object?> json,
+    String repository,
+  ) {
+    final author = ghMap(json['author']);
+    return <String, Object?>{
+      'number': json['number'],
+      'title': json['title'],
+      'body': json['body'],
+      'url': json['html_url'],
+      'author': <String, Object?>{
+        'login': author['login'],
+        'avatarUrl': author['avatar_url'],
+      },
+      'labels': json['labels'],
+      'assignees': json['assignees'],
+      'comments': json['comments'],
+      'updatedAt': json['updated_at'],
+      'repository': <String, Object?>{'nameWithOwner': repository},
+    };
   }
 
   @override
@@ -648,6 +967,97 @@ final class GithubHttpClient
   }) async {
     await _patch('/repos/$repository/pulls/$number', <String, Object?>{
       'state': 'closed',
+    });
+  }
+
+  @override
+  Future<List<String>> loadBranches({required String repository}) async {
+    final items = await _getAllPages(
+      '/repos/$repository/branches?per_page=100',
+    );
+    return [for (final item in items) ghString(ghMap(item)['name'])];
+  }
+
+  @override
+  Future<GithubPullRequestItem> createPullRequest({
+    required String repository,
+    required String headBranch,
+    required String title,
+    required String body,
+    bool draft = false,
+  }) async {
+    final repo = ghMap(await _get('/repos/$repository'));
+    final created = ghMap(
+      await _post(
+        '/repos/$repository/pulls',
+        body: {
+          'title': title,
+          'body': body,
+          'head': headBranch,
+          'base': ghString(repo['default_branch']),
+          'draft': draft,
+        },
+      ),
+    );
+    return GithubPullRequestItem.fromJson({
+      ...created,
+      'repository': {
+        'nameWithOwner': ghString(repo['full_name'], fallback: repository),
+      },
+      'author': ghMap(created['user']),
+    });
+  }
+
+  @override
+  Future<void> toggleCommentReaction({
+    required String repository,
+    required int commentId,
+  }) async {
+    final base = '/repos/$repository/issues/comments/$commentId/reactions';
+    final viewer = await _getAuthenticatedUser();
+    final reactions = await _getAllPages('$base?per_page=100');
+    int? existingId;
+    for (final item in reactions) {
+      final reaction = ghMap(item);
+      if (ghString(reaction['content']) == '+1' &&
+          ghString(ghMap(reaction['user'])['login']) == viewer) {
+        existingId = ghInt(reaction['id']);
+      }
+    }
+    if (existingId != null) {
+      await _delete('$base/$existingId');
+    } else {
+      await _post(base, body: {'content': '+1'});
+    }
+  }
+
+  @override
+  Future<void> closeIssue({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/issues/$number', <String, Object?>{
+      'state': 'closed',
+    });
+  }
+
+  @override
+  Future<void> reopenIssue({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/issues/$number', <String, Object?>{
+      'state': 'open',
+    });
+  }
+
+  @override
+  Future<void> reopenPullRequest({
+    required String repository,
+    required int number,
+  }) async {
+    await _patch('/repos/$repository/pulls/$number', <String, Object?>{
+      'state': 'open',
     });
   }
 

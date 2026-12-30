@@ -1,3 +1,5 @@
+import 'package:artisanal/layout.dart' show Layout;
+
 import '_component_foundation.dart';
 import 'button.dart';
 
@@ -50,17 +52,46 @@ class Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      gap: gap,
-      children: [for (var i = 0; i < tabs.length; i++) _tabButton(tabs[i], i)],
+    // Ellipsize labels instead of silently clipping whole tabs off the
+    // edge when the bar is wider than its constraints.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        final padH = switch (size) {
+          ButtonSize.small => 1,
+          ButtonSize.medium => 2,
+          ButtonSize.large => 3,
+        };
+        var chrome = tabs.isEmpty ? 0 : gap * (tabs.length - 1);
+        var labelsWidth = 0;
+        for (final tab in tabs) {
+          chrome += 2 * padH + (tab.icon == null ? 0 : 2);
+          labelsWidth += Layout.visibleLength(tab.label);
+        }
+        final budget = available - chrome;
+        final cap = labelsWidth > budget
+            ? (budget < tabs.length ? 1 : budget ~/ tabs.length)
+            : null;
+        return Row(
+          gap: gap,
+          children: [
+            for (var i = 0; i < tabs.length; i++) _tabButton(tabs[i], i, cap),
+          ],
+        );
+      },
     );
   }
 
-  Widget _tabButton(TabItem item, int tabIndex) {
+  Widget _tabButton(TabItem item, int tabIndex, int? labelCap) {
     final selected = tabIndex == index;
+    final text = labelCap == null
+        ? item.label
+        : Layout.truncate(item.label, labelCap);
     final label = item.icon == null
-        ? Text(item.label)
-        : Row(gap: 1, children: [item.icon!, Text(item.label)]);
+        ? Text(text)
+        : Row(gap: 1, children: [item.icon!, Text(text)]);
     return Button(
       child: label,
       size: size,

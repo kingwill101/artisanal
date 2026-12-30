@@ -1450,6 +1450,11 @@ Focusable(
 Focusable widgets request focus on click by default. Use `MouseMode.cellMotion`
 or `MouseMode.allMotion` for interactive focus with the mouse.
 
+When a focused widget does not consume Tab itself, Tab moves focus to the
+next focusable in the same controller (Shift+Tab moves back), respecting
+focus traps. Widgets that use Tab as an editing or navigation key return
+a command from their key handler and keep that behavior.
+
 ---
 
 ## Input Widgets
@@ -2182,6 +2187,11 @@ collisions with bubbles components that expose `Alert`, `Panel`, and `ListItem`.
 Each port has a focused example under `pkgs/artisanal_widgets/example/` and a
 dedicated component test file under `pkgs/artisanal_widgets/test/components/`.
 
+`PopupMenuButton` caps its menu to the rows available below the trigger
+(override with `menuMaxHeight`, in rows including border) and scrolls the
+highlighted item into view, so long menus stay keyboard-navigable on short
+terminals.
+
 ### Component catalog
 
 Implemented component widgets and companion types include:
@@ -2234,7 +2244,8 @@ filters or replaces the list. Set `filterThreshold` to opt into fuzzy relevance
 ranking; exact matching remains the default.
 By default, left/right stay with search-caret navigation until the row list is
 focused with Tab. Set `adjustWhileSearching` when the host intentionally routes
-left/right to the selected setting while filtering.
+left/right to the selected setting while filtering. The footer shows the
+available actions for the current focus and adjustment bounds.
 
 Use `onAdjust` for enum cycling or bounded numeric edits. Left/right requests
 the corresponding direction; Enter requests an increase by default. Set
@@ -2255,6 +2266,11 @@ set `filterThreshold` from `0` to `1` to filter and rank fuzzy matches.
 to the highlighted item. `onHighlightCleared` reports when a query has no
 results, allowing a host to restore a live preview. Selection and persistence
 remain host-owned.
+
+Both pickers scroll the selected row into view on open, keyboard navigation,
+filtering, and resize. If the description is taller than the viewport, the
+label stays visible. In `DialogSelect`, `●` marks the current value and `›`
+marks a different highlighted choice.
 
 ### Button
 
@@ -2277,6 +2293,10 @@ Button(
 | `size` | `ButtonSize` | small/medium/large |
 | `enabled` | `bool` | Whether button accepts input |
 | `onPressed` | `Cmd? Function()?` | Called on activation |
+
+Focus uses the button's existing side borders or horizontal padding, so a
+custom `child` keeps its own styling and position. A button with no space for
+side markers uses a background highlight instead.
 
 ### Badge
 
@@ -2319,6 +2339,11 @@ Tabs(
   onChanged: (i) => Cmd.message(TabSelectedMsg(i)),
 )
 ```
+
+When the tab bar is wider than its available width, labels are ellipsized
+to a fair share of that width rather than clipping whole tabs off the
+edge. The same applies to `Breadcrumbs` (middle items collapse behind an
+ellipsis first) and to plain-text `StatusBar` items.
 
 ### Tooltip
 
@@ -2379,6 +2404,11 @@ Pagination(page: 1, pageCount: 10, onChanged: (p) => Cmd.message(PageMsg(p)))
 Accordion(title: 'Details', expanded: true, child: Text('More info'))
 ```
 
+An interactive `ListTile` (`onTap` set) and an enabled `Accordion` header
+are keyboard-focusable: focus shows as an underlined title, and Enter or
+Space activates the tile / toggles the section. Both accept the usual
+`autofocus`, `focusId`, and `focusController` parameters.
+
 ### SplitView, Sidebar, ScrollArea
 
 ```dart
@@ -2408,6 +2438,37 @@ Navigator(
 
 // Later in a child widget:
 Navigator.of(context).push(PageRoute(builder: (_) => DetailsScreen()));
+```
+
+### Declarative routing (Navigator 2.0 style)
+
+For URL/location-driven navigation, the same `Navigator` accepts a
+declarative page list, and `Router` wires it to route information:
+
+- `Page` objects (`TerminalPage` is the ready-made one) with
+  `createRoute`, identity by `key`, plus `name`/`arguments`
+- `Navigator(pages: [...])` — rebuilds reconcile the stack (push,
+  remove, reorder) while retaining routes and State for same-key
+  pages; `onPopPage` can veto an imperative pop and
+  `onDidRemovePage` notifies when a page leaves the stack
+- `Router<T>` with a `RouterDelegate<T>` (owning the configuration
+  and building the `Navigator`), a `RouteInformationParser<T>`
+  (location `Uri` <-> configuration), and a
+  `RouteInformationProvider` ancestor
+  (`MemoryRouteInformationProvider` for in-memory locations)
+- `BackButtonDispatcher` — when passed to `Router`, Escape is
+  offered through the dispatcher priority stack to
+  `delegate.popRoute()` instead of the navigator's pop behavior
+
+```dart
+MemoryRouteInformationProvider(
+  initialRouteInformation: RouteInformation(uri: Uri.parse('/')),
+  child: Router<AppConfig>(
+    routerDelegate: delegate,
+    routeInformationParser: parser,
+    backButtonDispatcher: RootBackButtonDispatcher(),
+  ),
+)
 ```
 
 ---

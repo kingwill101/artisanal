@@ -1,9 +1,44 @@
 import 'package:artisanal/style.dart' show Colors, Layout;
 import 'package:artisanal/uv.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_utils.dart';
+import 'package:artisanal_widgets/src/widgets/layout/spacing.dart'
+    show EdgeInsets;
 import 'package:test/test.dart';
 
 void main() {
+  test('stack padding preserves full rows and clips only by height', () {
+    const styled = '\x1b[31m界\x1b[0m';
+    const content = '$styled\nlonger\n';
+    expect(padToStackSize(content, 3, 4), '$styled \nlonger\n   \n   ');
+    expect(padToStackSize(content, 2, 2), '$styled\nlonger');
+    expect(padToStackSize(content, 2, 0), '');
+    expect(padToStackSize('', 0, 3), '\n\n');
+    expect(padToStackSize('$styled\nab', 2, 2), '$styled\nab');
+  });
+
+  test('background fill leaves asymmetric margins untouched', () {
+    final rendered = renderContainerContent(
+      contentStr: '',
+      width: 3,
+      height: 2,
+      margin: const EdgeInsets.only(left: 2, right: 1, top: 1, bottom: 2),
+      background: Colors.blue,
+    );
+    final canvas = Canvas(6, 5);
+    addTearDown(canvas.dispose);
+    StyledString(rendered).draw(canvas, canvas.bounds());
+    for (var y = 0; y < 5; y++) {
+      for (var x = 0; x < 6; x++) {
+        final inside = x >= 2 && x < 5 && y >= 1 && y < 3;
+        expect(
+          canvas.cellAt(x, y)!.style.bg,
+          inside ? colorToUvColor(Colors.blue) : null,
+          reason: 'cell ($x, $y)',
+        );
+      }
+    }
+  });
+
   const width = 12;
   const height = 2;
   final cases = <String, String>{

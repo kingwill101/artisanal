@@ -187,6 +187,10 @@ UvStyle _mergeGridStyle(
   return style.copyWith(bg: bg);
 }
 
+final _ansiEscapePattern = RegExp(r'\x1B\[[0-9;]*[A-Za-z]');
+
+String _stripAnsi(String text) => text.replaceAll(_ansiEscapePattern, '');
+
 /// Draws axis labels along the X and/or Y edges of [area].
 void drawAxisLabels(
   Screen screen,
@@ -194,28 +198,51 @@ void drawAxisLabels(
   List<String>? xLabels,
   List<String>? yLabels,
   UvStyle style = const UvStyle(),
+  bool reserveBottomRow = false,
 }) {
   final width = area.width;
   final height = area.height;
   if (width <= 0 || height <= 0) return;
 
   if (xLabels != null && xLabels.isNotEmpty) {
-    final step = xLabels.length <= 1 ? 0 : width / (xLabels.length - 1);
-    for (var i = 0; i < xLabels.length; i++) {
-      final label = xLabels[i];
-      var x = area.minX + (i * step).round();
-      x -= (label.length / 2).floor();
-      x = math.max(area.minX, math.min(x, area.maxX - 1));
-      putText(screen, area, x, area.maxY - 1, label, style);
+    final count = xLabels.length;
+    final step = count <= 1 ? 0 : width / (count - 1);
+    for (var i = 0; i < count; i++) {
+      final anchor = (i * step).round();
+      // Non-overlapping intervals around each anchor (endpoints get
+      // half-slots at the edges); truncate to the interval first so a
+      // clamped label can never overwrite its neighbour.
+      final leftBound = i == 0 ? 0 : (anchor - step / 2).floor();
+      final rightBound = i == count - 1
+          ? width
+          : math.min(width, (anchor + step / 2).ceil());
+      final slot = math.max(1, rightBound - leftBound);
+      // Layout.truncate appends an ANSI reset; putText writes raw
+      // graphemes, so strip escapes before measuring and writing.
+      final label = _stripAnsi(Layout.truncate(xLabels[i], slot));
+      final labelWidth = Layout.visibleLength(label);
+      var x = anchor - (labelWidth / 2).floor();
+      x = math.max(
+        leftBound,
+        math.min(x, math.max(leftBound, rightBound - labelWidth)),
+      );
+      putText(screen, area, area.minX + x, area.maxY - 1, label, style);
     }
   }
 
   if (yLabels != null && yLabels.isNotEmpty) {
-    final step = yLabels.length <= 1 ? 0 : height / (yLabels.length - 1);
+    // Reserve the bottom row for x labels when present: distribute
+    // y ticks over the reduced range instead of squeezing the last
+    // tick into a collision with its neighbour.
+    final hasX = reserveBottomRow || (xLabels != null && xLabels.isNotEmpty);
+    final bottom = math.max(area.minY, hasX ? area.maxY - 2 : area.maxY - 1);
+    final top = area.minY;
+    final step = yLabels.length <= 1
+        ? 0
+        : (bottom - top) / (yLabels.length - 1);
     for (var i = 0; i < yLabels.length; i++) {
       final label = yLabels[i];
-      var y = area.maxY - 1 - (i * step).round();
-      y = math.max(area.minY, math.min(y, area.maxY - 1));
+      final y = bottom - (i * step).round();
       putText(screen, area, area.minX, y, label, style);
     }
   }

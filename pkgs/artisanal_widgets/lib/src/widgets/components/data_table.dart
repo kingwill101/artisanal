@@ -1,3 +1,4 @@
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Color, Style;
 
 import '_component_foundation.dart';
@@ -86,7 +87,7 @@ class DataTable extends StatelessWidget {
 
     // Calculate column widths.
     final colCount = columns.length;
-    final widths = List<int>.filled(colCount, 0);
+    var widths = List<int>.filled(colCount, 0);
     _measureCells(_headerCells, widths);
     for (final row in _cellRows) {
       _measureCells(row, widths);
@@ -95,6 +96,10 @@ class DataTable extends StatelessWidget {
     for (final row in _cellRows) {
       _expandWidthsForSpans(row, widths);
     }
+    // Pristine measurements: each layout pass copies these before
+    // fitting, so a constraints-only relayout at a wider size regains
+    // the natural widths instead of keeping an earlier shrink.
+    final naturalWidths = List<int>.from(widths);
 
     final chars = _borderChars();
     final hasOuterBorder = chars.topLeft != null;
@@ -113,6 +118,36 @@ class DataTable extends StatelessWidget {
       return parts.join();
     }
 
+    // Shrink columns proportionally (floor of 1 cell each) when the
+    // natural content width exceeds the available constraint, so the
+    // table fits narrow panes instead of painting past the edge.
+    void fitWidths(int available) {
+      if (colCount == 0) return;
+      final overhead = (hasOuterBorder ? 4 : 0) + 3 * (colCount - 1);
+      final budget = available - overhead;
+      if (budget < colCount) return;
+      var total = widths.fold<int>(0, (a, b) => a + b);
+      if (total <= budget) return;
+      for (var i = 0; i < colCount; i++) {
+        final scaled = widths[i] * budget ~/ total;
+        widths[i] = scaled < 1 ? 1 : scaled;
+      }
+      total = widths.fold<int>(0, (a, b) => a + b);
+      // Remove the full remaining excess in one pass (each column can
+      // give up to width-1). The budget >= colCount guard above
+      // guarantees the columns can absorb it; a fixed pass limit
+      // could stop while still over budget (e.g. one very wide
+      // column plus many narrow ones).
+      var excess = total - budget;
+      for (var idx = 0; idx < colCount && excess > 0; idx++) {
+        final reducible = widths[idx] - 1;
+        if (reducible <= 0) continue;
+        final take = reducible < excess ? reducible : excess;
+        widths[idx] -= take;
+        excess -= take;
+      }
+    }
+
     // Build a content row (header or data).
     Widget buildRow(List<DataTableCell> values, Style textStyle) {
       final cells = <Widget>[];
@@ -127,7 +162,11 @@ class DataTable extends StatelessWidget {
             : const DataTableCell('');
         final span = cell.columnSpan.clamp(1, colCount - column);
         final width = _spannedWidth(widths, column, span);
-        final value = _align(cell.value, width, cell.textAlign);
+        final value = _align(
+          Layout.truncate(cell.value, width),
+          width,
+          cell.textAlign,
+        );
         cells.add(Text(value, style: cell.style ?? textStyle));
         column += span;
         cellIndex++;
@@ -141,55 +180,69 @@ class DataTable extends StatelessWidget {
       return Row(gap: 0, children: cells);
     }
 
-    final children = <Widget>[];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        widths = List<int>.from(naturalWidths);
+        fitWidths(available);
+        final children = <Widget>[];
 
-    // Top border (only for styles with outer borders).
-    if (hasOuterBorder) {
-      children.add(
-        Text(
-          buildHRule(chars.h, chars.topCross!, chars.topLeft, chars.topRight),
-          style: bStyle,
-        ),
-      );
-    }
+        // Top border (only for styles with outer borders).
+        if (hasOuterBorder) {
+          children.add(
+            Text(
+              buildHRule(
+                chars.h,
+                chars.topCross!,
+                chars.topLeft,
+                chars.topRight,
+              ),
+              style: bStyle,
+            ),
+          );
+        }
 
-    // Header row.
-    children.add(buildRow(_headerCells, hStyle));
+        // Header row.
+        children.add(buildRow(_headerCells, hStyle));
 
-    // Header separator.
-    children.add(
-      Text(
-        buildHRule(
-          chars.h,
-          chars.cross,
-          hasOuterBorder ? chars.leftCross : null,
-          hasOuterBorder ? chars.rightCross : null,
-        ),
-        style: bStyle,
-      ),
-    );
-
-    // Data rows.
-    for (final row in _cellRows) {
-      children.add(buildRow(row, cStyle));
-    }
-
-    // Bottom border (only for styles with outer borders).
-    if (hasOuterBorder) {
-      children.add(
-        Text(
-          buildHRule(
-            chars.h,
-            chars.bottomCross!,
-            chars.bottomLeft,
-            chars.bottomRight,
+        // Header separator.
+        children.add(
+          Text(
+            buildHRule(
+              chars.h,
+              chars.cross,
+              hasOuterBorder ? chars.leftCross : null,
+              hasOuterBorder ? chars.rightCross : null,
+            ),
+            style: bStyle,
           ),
-          style: bStyle,
-        ),
-      );
-    }
+        );
 
-    return Column(gap: 0, children: children);
+        // Data rows.
+        for (final row in _cellRows) {
+          children.add(buildRow(row, cStyle));
+        }
+
+        // Bottom border (only for styles with outer borders).
+        if (hasOuterBorder) {
+          children.add(
+            Text(
+              buildHRule(
+                chars.h,
+                chars.bottomCross!,
+                chars.bottomLeft,
+                chars.bottomRight,
+              ),
+              style: bStyle,
+            ),
+          );
+        }
+
+        return Column(gap: 0, children: children);
+      },
+    );
   }
 
   _TableBorderChars _borderChars() {
@@ -234,8 +287,9 @@ class DataTable extends StatelessWidget {
     var column = 0;
     for (final cell in cells) {
       if (column >= widths.length) break;
-      if (cell.columnSpan == 1 && cell.value.length > widths[column]) {
-        widths[column] = cell.value.length;
+      final cellWidth = Layout.visibleLength(cell.value);
+      if (cell.columnSpan == 1 && cellWidth > widths[column]) {
+        widths[column] = cellWidth;
       }
       column += cell.columnSpan;
     }
@@ -250,7 +304,7 @@ class DataTable extends StatelessWidget {
       if (column >= widths.length) break;
       final span = cell.columnSpan.clamp(1, widths.length - column);
       final available = _spannedWidth(widths, column, span);
-      final deficit = cell.value.length - available;
+      final deficit = Layout.visibleLength(cell.value) - available;
       if (deficit > 0) {
         widths[column + span - 1] += deficit;
       }
@@ -269,13 +323,15 @@ class DataTable extends StatelessWidget {
   }
 
   static String _align(String value, int width, TextAlign alignment) {
-    final remaining = width - value.length;
+    // Padding is computed in terminal cells, not code units, so wide
+    // characters and truncation resets keep separators aligned.
+    final remaining = width - Layout.visibleLength(value);
     if (remaining <= 0) return value;
     return switch (alignment) {
       TextAlign.right => '${' ' * remaining}$value',
       TextAlign.center =>
         '${' ' * (remaining ~/ 2)}$value${' ' * (remaining - remaining ~/ 2)}',
-      TextAlign.left || TextAlign.justify => value.padRight(width),
+      TextAlign.left || TextAlign.justify => '$value${' ' * remaining}',
     };
   }
 }

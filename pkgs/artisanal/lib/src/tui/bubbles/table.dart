@@ -394,7 +394,7 @@ class TableModel extends ViewComponent {
       if (col.width <= 0) continue;
 
       final content = truncate(col.title, col.width, EllipsisChars.horizontal);
-      final padded = content.padRight(col.width);
+      final padded = Layout.pad(content, col.width);
       cells.add(styles.header.render(padded));
     }
     return Layout.joinHorizontal(VerticalAlign.top, cells);
@@ -408,7 +408,7 @@ class TableModel extends ViewComponent {
 
       final value = _rows[r][i];
       final content = truncate(value, col.width, EllipsisChars.horizontal);
-      final padded = content.padRight(col.width);
+      final padded = Layout.pad(content, col.width);
       cells.add(styles.cell.render(padded));
     }
 
@@ -455,7 +455,13 @@ class TableModel extends ViewComponent {
 
   @override
   String view() {
-    return '${_headersView()}\n${_viewport.view()}';
+    final header = _headersView();
+    // The viewport clips rows to the table width; clip the header
+    // the same way so columns+padding cannot paint past it.
+    final clipped = width > 0 && Layout.visibleLength(header) > width
+        ? Layout.truncate(header, width)
+        : header;
+    return '$clipped\n${_viewport.view()}';
   }
 
   /// Returns the help view for the keymap.

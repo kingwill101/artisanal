@@ -1213,7 +1213,9 @@ int _stringWidth(String s) {
   var w = 0;
   for (var i = 0; i < s.length; i++) {
     final c = s.codeUnitAt(i);
-    w += c > 127 ? 2 : 1;
+    // The ellipsis is one cell in terminal rendering (and in
+    // Layout widths); other non-ASCII code units count double.
+    w += c == 0x2026 ? 1 : (c > 127 ? 2 : 1);
   }
   return w;
 }
@@ -2178,28 +2180,50 @@ SequenceDiagram _fitSequenceDiagramToWidth(
   SequenceDiagramOptions options,
 ) {
   if (_sequenceGeometry(diagram, options).width <= maxWidth) return diagram;
-  var best = _wrapSequenceLabels(diagram, 1, maxWidth);
-  var low = 2;
-  var high = maxWidth;
-  while (low <= high) {
-    final budget = (low + high) ~/ 2;
-    final candidate = _wrapSequenceLabels(diagram, budget, maxWidth);
-    if (_sequenceGeometry(candidate, options).width <= maxWidth) {
-      best = candidate;
-      low = budget + 1;
-    } else {
-      high = budget - 1;
+  // Participant and message budgets shrink independently:
+  // participant names stay whole while message labels wrap first,
+  // and names ellipsize only when even 1-wide messages overflow.
+  final fullParticipantBudget = diagram.participants.fold<int>(
+    1,
+    (budget, p) =>
+        math.max(budget, _stringWidth(p.label.replaceAll('\n', ' '))),
+  );
+  for (
+    var participantBudget = fullParticipantBudget;
+    participantBudget >= 1;
+    participantBudget--
+  ) {
+    var best = _wrapSequenceLabels(diagram, participantBudget, 1, maxWidth);
+    if (_sequenceGeometry(best, options).width > maxWidth) continue;
+    var low = 2;
+    var high = maxWidth;
+    while (low <= high) {
+      final messageBudget = (low + high) ~/ 2;
+      final candidate = _wrapSequenceLabels(
+        diagram,
+        participantBudget,
+        messageBudget,
+        maxWidth,
+      );
+      if (_sequenceGeometry(candidate, options).width <= maxWidth) {
+        best = candidate;
+        low = messageBudget + 1;
+      } else {
+        high = messageBudget - 1;
+      }
     }
+    return best;
   }
-  return best;
+  return _wrapSequenceLabels(diagram, 1, 1, maxWidth);
 }
 
 SequenceDiagram _wrapSequenceLabels(
   SequenceDiagram diagram,
   int participantBudget,
+  int messageBudget,
   int maxWidth,
 ) {
-  final textBudget = participantBudget;
+  final textBudget = messageBudget;
   final participants = [
     for (final p in diagram.participants)
       SequenceParticipant(
@@ -2214,7 +2238,7 @@ SequenceDiagram _wrapSequenceLabels(
       SequenceMessage(
         from: m.from,
         to: m.to,
-        label: _wrapText(m.label, textBudget).join('\n'),
+        label: _wrapText(m.label, messageBudget).join('\n'),
         style: m.style,
         head: m.head,
         number: m.number,

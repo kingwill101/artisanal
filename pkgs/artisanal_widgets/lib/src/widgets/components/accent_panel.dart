@@ -1,4 +1,6 @@
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
+import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
 import 'package:artisanal_widgets/src/widgets/framework.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:artisanal_widgets/src/widgets/style.dart' hide Padding;
@@ -31,7 +33,7 @@ enum AccentSide {
 ///   child: Text('File saved successfully'),
 /// )
 /// ```
-class AccentPanel extends StatelessWidget {
+class AccentPanel extends StatefulWidget {
   AccentPanel({
     required this.child,
     this.accentColor,
@@ -45,6 +47,9 @@ class AccentPanel extends StatelessWidget {
     this.titleStyle,
     this.expanded,
     this.onExpandChanged,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -89,17 +94,47 @@ class AccentPanel extends StatelessWidget {
   /// Called when the expand/collapse toggle is tapped.
   final ValueCmdCallback<bool>? onExpandChanged;
 
+  /// Whether the header requests keyboard focus on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across panels.
+  final FocusController? focusController;
+
+  @override
+  State createState() => _AccentPanelState();
+}
+
+class _AccentPanelState extends State<AccentPanel> {
+  bool _focused = false;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isActivate =
+        key.type == .enter || key.type == .space || key.char == ' ';
+    if (!isActivate || widget.onExpandChanged == null) return null;
+    return widget.onExpandChanged!.call(!(widget.expanded ?? false));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final apTheme = theme.accentPanelTheme;
 
-    final color = accentColor ?? apTheme?.accentColor ?? theme.primary;
-    final width = accentWidth ?? apTheme?.accentWidth ?? 1;
-    final char = accentChar ?? '│';
-    final bg = background ?? apTheme?.background;
-    final fg = foreground ?? apTheme?.foreground ?? theme.onSurface;
-    final pad = padding ?? apTheme?.padding ?? const EdgeInsets.only(left: 1);
+    final color = widget.accentColor ?? apTheme?.accentColor ?? theme.primary;
+    final width = widget.accentWidth ?? apTheme?.accentWidth ?? 1;
+    final char = widget.accentChar ?? '│';
+    final bg = widget.background ?? apTheme?.background;
+    final fg = widget.foreground ?? apTheme?.foreground ?? theme.onSurface;
+    final pad =
+        widget.padding ?? apTheme?.padding ?? const EdgeInsets.only(left: 1);
 
     // Build the accent stripe
     final accentStyle = copyStyle(null)..foreground(color);
@@ -108,38 +143,49 @@ class AccentPanel extends StatelessWidget {
 
     // Build the content
     Widget content;
-    final isCollapsible = expanded != null;
+    final isCollapsible = widget.expanded != null;
 
-    if (title != null) {
-      final tStyle = copyStyle(titleStyle ?? theme.titleSmall)
+    if (widget.title != null) {
+      final tStyle = copyStyle(widget.titleStyle ?? theme.titleSmall)
         ..foreground(fg)
         ..bold();
+      if (_focused) tStyle.underline();
 
       Widget header;
       if (isCollapsible) {
         final chevronStyle = copyStyle(theme.labelMedium)
           ..foreground(theme.muted);
         header = GestureDetector(
-          onTap: () => onExpandChanged?.call(!expanded!),
+          onTap: () => widget.onExpandChanged?.call(!widget.expanded!),
           child: Row(
             gap: 1,
             children: [
-              Text(expanded! ? 'v' : '>', style: chevronStyle),
-              Text(title!, style: tStyle),
+              Text(widget.expanded! ? 'v' : '>', style: chevronStyle),
+              Text(widget.title!, style: tStyle),
             ],
           ),
         );
+        if (widget.onExpandChanged != null) {
+          header = Focusable(
+            controller: widget.focusController ?? FocusScope.of(context),
+            focusId: widget.focusId,
+            autofocus: widget.autofocus,
+            onKey: _handleKey,
+            onFocusChange: _setFocused,
+            child: header,
+          );
+        }
       } else {
-        header = Text(title!, style: tStyle);
+        header = Text(widget.title!, style: tStyle);
       }
 
-      if (isCollapsible && !expanded!) {
+      if (isCollapsible && !widget.expanded!) {
         content = header;
       } else {
-        content = Column(gap: 1, children: [header, child]);
+        content = Column(gap: 1, children: [header, widget.child]);
       }
     } else {
-      content = child;
+      content = widget.child;
     }
 
     // Wrap content with padding and optional background
@@ -152,7 +198,7 @@ class AccentPanel extends StatelessWidget {
     }
 
     // Compose accent + body
-    final children = side == AccentSide.left
+    final children = widget.side == AccentSide.left
         ? [accent, Expanded(child: body)]
         : [Expanded(child: body), accent];
 

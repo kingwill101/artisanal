@@ -324,6 +324,13 @@ void main() {
       expect(msg.tag, 2);
     });
   });
+  test('percentage format renders a single percent sign', () {
+    final (model, _) = ProgressModel(width: 20)
+        .setPercent(0.62, animate: false);
+    final view = model.view().replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    expect(view, contains('62%'));
+    expect(view, isNot(contains('62%%')));
+  });
 }
 
 class _MockMsg implements Msg {

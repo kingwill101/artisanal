@@ -557,7 +557,9 @@ class ProgressModel extends ViewComponent {
     // Simple format replacement
     var result = percentFormat;
     final value = (clamped * 100).toStringAsFixed(0);
-    result = result.replaceFirst('%3.0f', value.padLeft(3));
+    result = result
+        .replaceFirst('%3.0f', value.padLeft(3))
+        .replaceAll('%%', '%');
     return percentageStyle.inline(true).render(result);
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:artisanal/editor_core.dart' show TextDocument;
 import 'package:path/path.dart' as p;
 
 /// A discoverable source file in an editor workspace.
@@ -44,9 +45,15 @@ class EditorFileRepository {
     '.java': 'java',
     '.js': 'javascript',
     '.json': 'json',
+    '.kt': 'kotlin',
+    '.kts': 'kotlin',
+    '.lua': 'lua',
     '.md': 'markdown',
+    '.php': 'php',
     '.py': 'python',
+    '.rb': 'ruby',
     '.rs': 'rust',
+    '.scala': 'scala',
     '.sh': 'bash',
     '.toml': 'toml',
     '.ts': 'typescript',
@@ -106,6 +113,28 @@ class EditorFileRepository {
 
   Future<void> write(EditorFileEntry file, String contents) =>
       File(file.path).writeAsString(contents, flush: true);
+
+  /// Streams [document] to disk in bounded line chunks instead
+  /// of joining the whole text into one string first (multi-MB
+  /// saves previously paid a full join + copy, seconds at
+  /// 594 MB, and held two full copies in memory).
+  Future<void> writeDocument(EditorFileEntry file, TextDocument document) async {
+    final sink = File(file.path).openWrite();
+    try {
+      const chunkLines = 8192;
+      for (var start = 0; start < document.lineCount; start += chunkLines) {
+        final end = (start + chunkLines).clamp(start, document.lineCount);
+        final chunk = document.textBetweenLines(
+          startLine: start,
+          endLine: end,
+        );
+        sink.write(start == 0 ? chunk : '\n$chunk');
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+  }
 
   EditorFileEntry entryForPath(String path, {required String root}) {
     final canonicalPath = p.canonicalize(path);

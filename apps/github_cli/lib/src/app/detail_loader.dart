@@ -2,9 +2,9 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../client/client.dart';
+import '../models/dashboard_data.dart';
 import '../models/display_item.dart';
 import '../models/item_kind.dart';
-import '../models/pull_request_diff.dart';
 import '../state/notifiers.dart';
 import 'layout_mode.dart';
 import 'messages.dart';
@@ -17,7 +17,19 @@ final class GithubDashboardDetailLoader {
     required this.detail,
     required this.detailScrollController,
     required this.setLayoutMode,
+    this.onItemRoutePush,
   });
+
+  /// Called after a fetched linked item is selected/opened so the host
+  /// can push its item route (with the pre-jump selection for Back).
+  final void Function({
+    required int tabIndex,
+    required int number,
+    required bool openComments,
+    required int prevTabIndex,
+    required int? prevNumber,
+  })?
+  onItemRoutePush;
 
   final GithubDashboardClient Function() client;
   final GithubDataNotifier data;
@@ -32,10 +44,15 @@ final class GithubDashboardDetailLoader {
     return (msg is GithubActionCompletedMsg && msg.reviewItem != null) ||
         msg is GithubCommentsLoadedMsg ||
         msg is GithubCommentsFailedMsg ||
+        msg is GithubCommentReactionToggledMsg ||
+        msg is GithubCommentReactionFailedMsg ||
         msg is GithubCommitsLoadedMsg ||
         msg is GithubCommitsFailedMsg ||
         msg is GithubReviewCommentsLoadedMsg ||
         msg is GithubReviewCommentsFailedMsg ||
+        msg is GithubReviewThreadStatesLoadedMsg ||
+        msg is GithubReviewThreadResolvedMsg ||
+        msg is GithubReviewThreadFailedMsg ||
         msg is GithubDiffLoadedMsg ||
         msg is GithubDiffChunkLoadedMsg ||
         msg is GithubDiffFinishedMsg ||
@@ -49,7 +66,9 @@ final class GithubDashboardDetailLoader {
         msg is GithubRunDetailLoadedMsg ||
         msg is GithubRunDetailFailedMsg ||
         msg is GithubSearchLoadedMsg ||
-        msg is GithubSearchFailedMsg;
+        msg is GithubSearchFailedMsg ||
+        msg is GithubLinkedItemLoadedMsg ||
+        msg is GithubLinkedItemFailedMsg;
   }
 
   tui.Cmd? handleMessage(tui.Msg msg) {
@@ -59,6 +78,13 @@ final class GithubDashboardDetailLoader {
     }
     if (msg is GithubCommentsFailedMsg) {
       detail.applyCommentsError(msg.message);
+      return null;
+    }
+    if (msg is GithubCommentReactionToggledMsg) {
+      return reloadComments();
+    }
+    if (msg is GithubCommentReactionFailedMsg) {
+      detail.applyNotice('Reaction failed: ${msg.message}');
       return null;
     }
     if (msg is GithubCommitsLoadedMsg) {
@@ -71,6 +97,21 @@ final class GithubDashboardDetailLoader {
     }
     if (msg is GithubReviewCommentsLoadedMsg) {
       detail.applyReviewCommentsLoaded(msg.comments);
+      return _loadReviewThreadStates();
+    }
+    if (msg is GithubReviewThreadStatesLoadedMsg) {
+      detail.applyReviewThreadStates(msg.states);
+      return null;
+    }
+    if (msg is GithubReviewThreadResolvedMsg) {
+      detail.applyReviewThreadResolved(msg.rootId, msg.resolved);
+      detail.applyNotice(
+        msg.resolved ? 'Thread resolved.' : 'Thread reopened.',
+      );
+      return null;
+    }
+    if (msg is GithubReviewThreadFailedMsg) {
+      detail.applyNotice('Thread update failed: ${msg.message}');
       return null;
     }
     if (msg is GithubReviewCommentsFailedMsg) {
@@ -111,7 +152,7 @@ final class GithubDashboardDetailLoader {
     if (msg is GithubDiffReviewCommentsLoadedMsg) {
       if (!_isCurrentReviewRequest(msg.token, msg.requestId)) return null;
       detail.applyDiffReviewCommentsLoaded(msg.comments);
-      return null;
+      return _loadReviewThreadStates();
     }
     if (msg is GithubDiffReviewCommentsFailedMsg) {
       if (!_isCurrentReviewRequest(msg.token, msg.requestId)) return null;
@@ -150,6 +191,41 @@ final class GithubDashboardDetailLoader {
       queue.applySearchError(msg.query, msg.message);
       return null;
     }
+    if (msg is GithubLinkedItemLoadedMsg) {
+      final isPull = msg.pullRequest != null;
+      final number = isPull ? msg.pullRequest!.number : msg.issue!.number;
+      final prevTabIndex = queue.tabIndex;
+      final prevNumber = queue.selectedItem?.number;
+      if (isPull) {
+        data.applyLinkedPullRequest(msg.pullRequest!);
+      } else {
+        data.applyLinkedIssue(msg.issue!);
+      }
+      // The queue caches its own dashboard reference; re-point it at
+      // the updated data before selecting (same sync as page loads).
+      queue.batchApply(dashboard: () => data.dashboard);
+      queue.switchTab(isPull ? 2 : 1);
+      final index = queue.visibleItems.indexWhere(
+        (item) => item.number == number,
+      );
+      if (index >= 0) queue.moveToSettled(index);
+      final result = openSelectedComments();
+      onItemRoutePush?.call(
+        tabIndex: isPull ? 2 : 1,
+        number: number,
+        openComments: true,
+        prevTabIndex: prevTabIndex,
+        prevNumber: prevNumber,
+      );
+      return result;
+    }
+    if (msg is GithubLinkedItemFailedMsg) {
+      detail.applyNotice(
+        'Could not open linked ${msg.isPullRequest ? 'PR' : 'issue'} '
+        '#${msg.number}: ${msg.message}',
+      );
+      return null;
+    }
     return null;
   }
 
@@ -158,12 +234,20 @@ final class GithubDashboardDetailLoader {
     return item != null && _isActiveDetailItem(item, detail.diffItem);
   }
 
+  bool get runTabActive {
+    final item = queue.selectedItem;
+    return item != null && _isActiveDetailItem(item, detail.runDetailItem);
+  }
+
   tui.Cmd openSelectedUrl() {
     final item = queue.selectedItem;
     final url = item?.url ?? data.dashboard?.repository.url;
     if (url == null || url.isEmpty) return tui.Cmd.none();
     return _openUrl(url);
   }
+
+  /// Opens an arbitrary URL in the system browser.
+  tui.Cmd openUrl(String url) => _openUrl(url);
 
   tui.Cmd _openUrl(String url) {
     return tui.Cmd.openUrl(
@@ -215,6 +299,53 @@ final class GithubDashboardDetailLoader {
           token: token,
           requestId: requestId,
         );
+      }
+    });
+  }
+
+  /// Best-effort thread-state load for the currently open PR (diff or
+  /// review tab). Failures degrade to an empty map: badges/toggle hide.
+  tui.Cmd? _loadReviewThreadStates() {
+    final item = detail.diffItem ?? detail.reviewCommentsItem;
+    final repository = data.repositoryFor(item);
+    if (item == null ||
+        repository == null ||
+        item.target != GithubDisplayTarget.pullRequest) {
+      return null;
+    }
+    return tui.Cmd(() async {
+      try {
+        return GithubReviewThreadStatesLoadedMsg(
+          await client().loadPullRequestReviewThreadStates(
+            repository: repository,
+            number: item.number,
+          ),
+        );
+      } catch (_) {
+        return const GithubReviewThreadStatesLoadedMsg(
+          <String, GithubReviewThreadState>{},
+        );
+      }
+    });
+  }
+
+  /// Toggles resolution for the thread rooted at [rootCommentId].
+  tui.Cmd toggleReviewThreadResolved(String rootCommentId) {
+    final state = detail.reviewThreadStates[rootCommentId];
+    if (state == null) {
+      detail.applyNotice('Thread state unavailable.');
+      return tui.Cmd.none();
+    }
+    final resolved = !state.isResolved;
+    return tui.Cmd(() async {
+      try {
+        await client().setReviewThreadResolved(
+          threadNodeId: state.nodeId,
+          resolved: resolved,
+        );
+        return GithubReviewThreadResolvedMsg(rootCommentId, resolved);
+      } catch (error) {
+        return GithubReviewThreadFailedMsg(error.toString());
       }
     });
   }
@@ -285,6 +416,29 @@ final class GithubDashboardDetailLoader {
         return GithubRunDetailLoadedMsg(runDetail);
       } catch (error) {
         return GithubRunDetailFailedMsg(error.toString());
+      }
+    });
+  }
+
+  /// Reloads the open comments pane without toggling it closed
+  /// (used after reaction toggles).
+  tui.Cmd reloadComments() {
+    final item = detail.commentsItem;
+    final repository = data.repositoryFor(item);
+    final kind = _kindFor(item);
+    if (item == null || repository == null || kind == null) {
+      return tui.Cmd.none();
+    }
+    return tui.Cmd(() async {
+      try {
+        final comments = await client().loadComments(
+          repository: repository,
+          kind: kind,
+          number: item.number,
+        );
+        return GithubCommentsLoadedMsg(comments);
+      } catch (error) {
+        return GithubCommentsFailedMsg(error.toString());
       }
     });
   }
@@ -470,13 +624,48 @@ final class GithubDashboardDetailLoader {
     return tui.Cmd.none();
   }
 
-  tui.Cmd submitSearch(String query) {
+  tui.Cmd openHelp() {
+    detail.openHelp();
+    return tui.Cmd.none();
+  }
+
+  tui.Cmd closeHelp() {
+    detail.closeHelp();
+    return tui.Cmd.none();
+  }
+
+  GithubSearchScopeMode _searchScopeMode = GithubSearchScopeMode.target;
+
+  GithubDashboardScope _scopeForMode(
+    GithubSearchScopeMode mode,
+    GithubDashboardData dashboard,
+  ) {
+    final resolved = dashboard.resolvedScope;
+    return switch (mode) {
+      GithubSearchScopeMode.target => resolved,
+      GithubSearchScopeMode.owner => switch (resolved.kind) {
+        GithubDashboardScopeKind.repository =>
+          GithubDashboardScope.organization(
+            resolved.repository!.split('/').first,
+          ),
+        GithubDashboardScopeKind.user ||
+        GithubDashboardScopeKind.organization => resolved,
+      },
+      GithubSearchScopeMode.global => const GithubDashboardScope.user('@me'),
+    };
+  }
+
+  tui.Cmd submitSearch(
+    String query, {
+    GithubSearchScopeMode mode = GithubSearchScopeMode.target,
+  }) {
     detail.closeSearch();
     final trimmed = query.trim();
     if (trimmed.isEmpty) return tui.Cmd.none();
     final dashboard = data.dashboard;
     if (dashboard == null) return tui.Cmd.none();
-    final scope = dashboard.resolvedScope;
+    _searchScopeMode = mode;
+    final scope = _scopeForMode(mode, dashboard);
     queue.openSearch(trimmed);
     detailScrollController.jumpTo(0);
     return tui.Cmd(() async {
@@ -499,7 +688,7 @@ final class GithubDashboardDetailLoader {
     if (trimmed == null || trimmed.isEmpty) return tui.Cmd.none();
     final dashboard = data.dashboard;
     if (dashboard == null) return tui.Cmd.none();
-    final scope = dashboard.resolvedScope;
+    final scope = _scopeForMode(_searchScopeMode, dashboard);
     if (!queue.searchHasMore || queue.searchPageLoading) return tui.Cmd.none();
     queue.startSearchNextPage();
     return tui.Cmd(() async {

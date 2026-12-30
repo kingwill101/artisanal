@@ -297,33 +297,32 @@ bool terminalGraphicsControlsDisplayImage(String controls) {
 /// return true for malformed payloads, but it must not return false for any
 /// sequence recognized by the parsing helpers in this library.
 bool mayContainTerminalGraphics(String value) {
-  if (value.length <= 3) {
-    // Short strings (most common cell content).  Terminal graphics introducers
-    // are 0x1B (ESC), 0x90 (DCS), or 0x9F (APC) — none are printable ASCII.
-    var hasControlOrHigh = false;
-    for (var i = 0; i < value.length; i++) {
-      final cu = value.codeUnitAt(i);
-      if (cu < 0x20 || cu >= 0x80) {
-        hasControlOrHigh = true;
-        break;
+  // Single pass over code units. The previous implementation ran
+  // up to three native scans (an indexOf loop per ESC plus two
+  // contains checks); styled lines carry many SGR escapes, so the
+  // per-ESC indexOf calls dominated profiles. Semantics are
+  // unchanged: true iff ESC_G, ESC_Pq, \x9fG, or \x90q appears.
+  // Short plain-ASCII strings (most cell content) exit on the
+  // first pass without ever matching a trigger.
+  final length = value.length;
+  for (var i = 0; i < length; i++) {
+    final cu = value.codeUnitAt(i);
+    if (cu == 0x1B) {
+      if (i + 2 < length) {
+        final next = value.codeUnitAt(i + 1);
+        final third = value.codeUnitAt(i + 2);
+        if ((next == 0x5F && third == 0x47) ||
+            (next == 0x50 && third == 0x71)) {
+          return true;
+        }
       }
+    } else if (cu == 0x9F) {
+      if (i + 1 < length && value.codeUnitAt(i + 1) == 0x47) return true;
+    } else if (cu == 0x90) {
+      if (i + 1 < length && value.codeUnitAt(i + 1) == 0x71) return true;
     }
-    if (!hasControlOrHigh) return false;
   }
-
-  var escIndex = value.indexOf('\x1b');
-  while (escIndex != -1) {
-    if (escIndex + 2 < value.length) {
-      final next = value.codeUnitAt(escIndex + 1);
-      final third = value.codeUnitAt(escIndex + 2);
-      if ((next == 0x5F && third == 0x47) || (next == 0x50 && third == 0x71)) {
-        return true;
-      }
-    }
-    escIndex = value.indexOf('\x1b', escIndex + 1);
-  }
-
-  return value.contains('\x9fG') || value.contains('\x90q');
+  return false;
 }
 
 /// Removes graphics displays that would paint outside [viewportHeight].

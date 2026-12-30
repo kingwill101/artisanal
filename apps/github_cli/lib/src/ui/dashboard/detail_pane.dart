@@ -31,6 +31,7 @@ w.Widget githubDetailPane({
   required List<GithubPullRequestReviewComment> reviewComments,
   required bool reviewCommentsLoading,
   required String? reviewCommentsError,
+  Map<String, GithubReviewThreadState> reviewThreadStates = const {},
   required GithubDisplayItem? diffItem,
   required String diff,
   required List<GithubPullRequestDiffFile> diffFiles,
@@ -56,6 +57,10 @@ w.Widget githubDetailPane({
   required tui.Cmd? Function(int index) onTabChanged,
   required int height,
   required int width,
+  bool showDiffFiles = true,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
   if (selectedItem == null) {
     return _repositorySummary(theme, dashboard);
@@ -100,6 +105,8 @@ w.Widget githubDetailPane({
           viewMode: diffViewMode,
           diffReviewSession: diffReviewSession,
           onDiffFileSelected: onDiffFileSelected,
+          showFiles: showDiffFiles,
+          onMarkdownLinkTap: onMarkdownLinkTap,
           height: detailBodyHeight,
           width: width,
         )
@@ -136,7 +143,9 @@ w.Widget githubDetailPane({
           comments: reviewComments,
           loading: reviewCommentsLoading,
           error: reviewCommentsError,
+          threadStates: reviewThreadStates,
           controller: controller,
+          onMarkdownLinkTap: onMarkdownLinkTap,
         )
       else if (showingCommits)
         _inlineCommits(
@@ -146,6 +155,7 @@ w.Widget githubDetailPane({
           loading: commitsLoading,
           error: commitsError,
           controller: controller,
+          onCommitTap: onCommitTap,
         )
       else if (navigating)
         // While the user scrolls rapidly, skip the expensive markdown /
@@ -162,6 +172,8 @@ w.Widget githubDetailPane({
           comments: comments,
           commentsLoading: commentsLoading,
           commentsError: commentsError,
+          onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
         ),
     ],
   );
@@ -223,6 +235,8 @@ w.Widget _inlineBody(
   List<GithubCommentItem> comments = const [],
   bool commentsLoading = false,
   String? commentsError,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   return w.Expanded(
@@ -241,9 +255,11 @@ w.Widget _inlineBody(
             author: item.author,
             avatarUrl: item.authorAvatarUrl,
             metadata:
-                '${item.author} / updated ${relativeGithubTime(item.updatedAt)}',
+                '${item.author} / ${relativeGithubTime(item.updatedAt)}'
+                '${item.assignees.isEmpty ? '' : ' · assigned ${item.assignees.join(', ')}'}',
             fallbackMarkdown: '_No description provided._',
             rawText: item.body,
+            onMarkdownLinkTap: onMarkdownLinkTap,
           ),
           if (showingComments) ...[
             w.Divider(
@@ -263,7 +279,13 @@ w.Widget _inlineBody(
               w.Text('Loading comments from gh...', style: hint),
             if (!commentsLoading && comments.isEmpty && commentsError == null)
               w.Text('No comments returned by gh.', style: hint),
-            for (final comment in comments) _commentCard(theme, comment),
+            for (final comment in comments)
+              _commentCard(
+                theme,
+                comment,
+                onMarkdownLinkTap: onMarkdownLinkTap,
+                onCommentThumbTap: onCommentThumbTap,
+              ),
           ],
         ],
       ),
@@ -340,7 +362,9 @@ w.Widget _inlineReviewComments({
   required List<GithubPullRequestReviewComment> comments,
   required bool loading,
   required String? error,
+  required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final content = w.Scrollbar(
     controller: controller,
@@ -350,7 +374,9 @@ w.Widget _inlineReviewComments({
       comments: comments,
       loading: loading,
       error: error,
+      threadStates: threadStates,
       controller: controller,
+      onMarkdownLinkTap: onMarkdownLinkTap,
     ),
   );
   return w.Expanded(child: content);
@@ -363,6 +389,7 @@ w.Widget _inlineCommits({
   required bool loading,
   required String? error,
   required w.ScrollController controller,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   return w.Expanded(
     child: w.Scrollbar(
@@ -374,6 +401,7 @@ w.Widget _inlineCommits({
         loading: loading,
         error: error,
         controller: controller,
+        onCommitTap: onCommitTap,
       ),
     ),
   );
@@ -386,6 +414,7 @@ w.Widget _commitList({
   required bool loading,
   required String? error,
   required w.ScrollController controller,
+  tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap,
 }) {
   final statusCount =
       (error == null ? 0 : 1) +
@@ -415,9 +444,13 @@ w.Widget _commitList({
       if (!loading && commits.isEmpty && index == cursor++) {
         return w.Text('No commits returned by gh.', style: hint);
       }
+      final commit = commits[index - cursor];
+      final row = _commitRow(theme, commit);
       return w.SizedBox(
         height: 4,
-        child: _commitRow(theme, commits[index - cursor]),
+        child: onCommitTap == null
+            ? row
+            : w.GestureDetector(onTap: () => onCommitTap(commit), child: row),
       );
     },
   );
@@ -468,7 +501,9 @@ w.Widget _reviewCommentList({
   required List<GithubPullRequestReviewComment> comments,
   required bool loading,
   required String? error,
+  required Map<String, GithubReviewThreadState> threadStates,
   required w.ScrollController controller,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final statusCount =
       (error == null ? 0 : 1) +
@@ -503,14 +538,22 @@ w.Widget _reviewCommentList({
         return w.Text('No file review comments returned by gh.', style: hint);
       }
       final comment = comments[index - cursor];
+      final rootId = comment.replyToId ?? comment.id;
+      final threadState = threadStates[rootId];
+      final resolutionSuffix = threadState == null
+          ? ''
+          : threadState.isResolved
+          ? ' · resolved'
+          : ' · unresolved';
       return _timelineCard(
         theme: theme,
         author: comment.author,
         avatarUrl: comment.avatarUrl,
         metadata:
-            '${comment.path}:${comment.line} ${comment.side} / ${comment.author} / ${relativeGithubTime(comment.createdAt)}',
+            '${comment.path}:${comment.line} ${comment.side} / ${comment.author} / ${relativeGithubTime(comment.createdAt)}$resolutionSuffix',
         fallbackMarkdown: '_Empty comment._',
         rawText: comment.body,
+        onMarkdownLinkTap: onMarkdownLinkTap,
       );
     },
   );
@@ -654,14 +697,55 @@ w.Widget _inlineRepositoryLabels({
   );
 }
 
-w.Widget _commentCard(w.Theme theme, GithubCommentItem comment) {
-  return _timelineCard(
+w.Widget _commentCard(
+  w.Theme theme,
+  GithubCommentItem comment, {
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
+  tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
+}) {
+  final eventText = comment.eventText;
+  if (eventText != null) {
+    final hint = theme.bodySmall.copy()..foreground(theme.muted);
+    return w.Container(
+      padding: const w.EdgeInsets.symmetric(horizontal: 1, vertical: 1),
+      child: w.Text('• $eventText', style: hint),
+    );
+  }
+  final card = _timelineCard(
     theme: theme,
     author: comment.author,
     avatarUrl: comment.avatarUrl,
     metadata: '${comment.author} / ${relativeGithubTime(comment.createdAt)}',
     fallbackMarkdown: '_Empty comment._',
     rawText: comment.body,
+    onMarkdownLinkTap: onMarkdownLinkTap,
+  );
+  if (comment.reactions.isEmpty) return card;
+  final entries = comment.reactions.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final hint = theme.bodySmall.copy()..foreground(theme.muted);
+  final thumbStyle = theme.bodySmall.copy()..foreground(theme.warning);
+  return w.Column(
+    crossAxisAlignment: w.CrossAxisAlignment.start,
+    children: [
+      card,
+      w.Row(
+        gap: 1,
+        children: [
+          for (final entry in entries)
+            if (entry.key == '+1' &&
+                comment.databaseId > 0 &&
+                onCommentThumbTap != null)
+              // Thumb-up chip toggles the viewer's reaction.
+              w.GestureDetector(
+                onTap: () => onCommentThumbTap(comment),
+                child: w.Text('+1 ×${entry.value}', style: thumbStyle),
+              )
+            else
+              w.Text('${entry.key} ×${entry.value}', style: hint),
+        ],
+      ),
+    ],
   );
 }
 
@@ -675,6 +759,7 @@ w.Widget _timelineCard({
   bool showImageGallery = githubCliNetworkImagesEnabled,
   int bodyMaxWidth = 82,
   int metadataMaxWidth = 100,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   return w.Frame(
@@ -700,6 +785,7 @@ w.Widget _timelineCard({
                 fallbackMarkdown: fallbackMarkdown,
                 maxWidth: bodyMaxWidth,
                 textStyle: theme.bodyMedium,
+                onLinkTap: onMarkdownLinkTap,
               ),
               if (showImageGallery) ..._imageGallery(theme, rawText),
             ],
@@ -825,9 +911,14 @@ w.Widget _inlineDiff({
   tui.Cmd? Function(int index)? onDiffFileSelected,
   required int height,
   required int width,
+  bool showFiles = true,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   final targetWidth = width.clamp(40, 180).toInt();
+  // The files sidebar is only useful when the pane is wide enough for
+  // distinguishable rows; below that the diff takes the full width.
+  final showSidebar = showFiles && diffFiles.isNotEmpty && targetWidth >= 100;
   if (loading && diff.isEmpty) {
     return w.Expanded(
       child: w.Text('Loading PR files from GitHub...', style: hint),
@@ -850,9 +941,9 @@ w.Widget _inlineDiff({
   final selectedFile = diffFiles.isEmpty
       ? null
       : diffFiles[diffFileIndex.clamp(0, diffFiles.length - 1)];
-  final rightWidth = diffFiles.isEmpty
-      ? targetWidth
-      : (targetWidth - _diffFileListWidth(targetWidth) - 2).clamp(40, 180);
+  final rightWidth = showSidebar
+      ? (targetWidth - _diffFileListWidth(targetWidth) - 2).clamp(40, 180)
+      : targetWidth;
   return w.Expanded(
     child: w.Column(
       crossAxisAlignment: w.CrossAxisAlignment.stretch,
@@ -864,19 +955,22 @@ w.Widget _inlineDiff({
           files: diffFiles,
           selectedIndex: diffFileIndex,
           viewMode: viewMode,
+          showFiles: showSidebar,
         ),
         if (loading) w.Text('Loading more PR files...', style: hint),
         w.Expanded(
-          child: diffFiles.isEmpty
+          child: !showSidebar
               ? _selectedFileDiff(
                   theme: theme,
                   diff: diff,
+                  selectedFile: selectedFile,
                   width: rightWidth,
                   height: viewportHeight,
                   viewMode: viewMode,
                   reviewSession: diffReviewSession,
                   item: item,
                   diffReviewComments: diffReviewComments,
+                  onMarkdownLinkTap: onMarkdownLinkTap,
                 )
               : w.Row(
                   crossAxisAlignment: w.CrossAxisAlignment.stretch,
@@ -904,6 +998,7 @@ w.Widget _inlineDiff({
                         reviewSession: diffReviewSession,
                         item: item,
                         diffReviewComments: diffReviewComments,
+                        onMarkdownLinkTap: onMarkdownLinkTap,
                       ),
                     ),
                   ],
@@ -920,6 +1015,7 @@ w.Widget _diffHeader({
   required List<GithubPullRequestDiffFile> files,
   required int selectedIndex,
   required w.DiffViewMode viewMode,
+  required bool showFiles,
 }) {
   final hint = theme.bodySmall.copy()..foreground(theme.muted);
   final addStyle = theme.bodySmall.copy()
@@ -955,7 +1051,8 @@ w.Widget _diffHeader({
       ],
       w.Spacer(),
       w.Text(
-        '${_diffViewModeLabel(viewMode)} · [/] files · s layout',
+        '${_diffViewModeLabel(viewMode)} · [/] files · s layout · '
+        'F ${showFiles ? 'hide' : 'show'} files',
         style: hint,
       ),
     ],
@@ -1002,7 +1099,7 @@ final class _DiffFileSidebar extends w.StatefulWidget {
 }
 
 final class _DiffFileSidebarState extends w.State<_DiffFileSidebar> {
-  static const _rowHeight = 2;
+  static const _rowHeight = 3;
   static const _wheelRows = _rowHeight * 3;
 
   final _controller = w.WidgetScrollController();
@@ -1115,7 +1212,15 @@ w.Widget _diffFileRow({
     );
   final statusStyle = theme.bodySmall.copy()
     ..foreground(selected ? theme.listRowSelectedMutedForeground : theme.muted);
-  final title = _ellipsizePath(file.filename, (width - 2).clamp(8, 80));
+  final rowWidth = (width - 2).clamp(8, 80);
+  final slash = file.filename.lastIndexOf('/');
+  final basename = slash < 0
+      ? file.filename
+      : file.filename.substring(slash + 1);
+  final title = _ellipsizePath(basename, rowWidth);
+  final parent = slash > 0
+      ? _ellipsizeParent(file.filename.substring(0, slash), rowWidth)
+      : '';
   final child = w.Container(
     color: bg,
     padding: const w.EdgeInsets.symmetric(horizontal: 1),
@@ -1123,6 +1228,8 @@ w.Widget _diffFileRow({
       w.TextSpan(
         children: [
           w.TextSpan(text: title, style: titleStyle),
+          const w.TextSpan(text: '\n'),
+          w.TextSpan(text: parent.isEmpty ? ' ' : parent, style: metaStyle),
           const w.TextSpan(text: '\n'),
           w.TextSpan(text: '+${file.additions}', style: addStyle),
           const w.TextSpan(text: ' '),
@@ -1152,6 +1259,7 @@ w.Widget _selectedFileDiff({
   required GithubDiffReviewSession reviewSession,
   required GithubDisplayItem item,
   required List<GithubPullRequestReviewComment> diffReviewComments,
+  tui.Cmd? Function(String url)? onMarkdownLinkTap,
 }) {
   reviewSession.synchronize(
     item: item,
@@ -1187,7 +1295,11 @@ w.Widget _selectedFileDiff({
                     in reviewSession.threads!.bodiesByThreadId[placement
                         .thread
                         .id]!)
-                  _commentCard(theme, _reviewCommentToItem(comment)),
+                  _commentCard(
+                    theme,
+                    _reviewCommentToItem(comment),
+                    onMarkdownLinkTap: onMarkdownLinkTap,
+                  ),
               ],
             ),
           ),
@@ -1208,9 +1320,8 @@ GithubCommentItem _reviewCommentToItem(GithubPullRequestReviewComment c) {
 }
 
 int _diffFileListWidth(int width) {
-  if (width < 90) return 24;
-  if (width < 130) return 32;
-  return 42;
+  if (width < 140) return 30;
+  return 38;
 }
 
 String _fileCountLabel(GithubDisplayItem item) {
@@ -1244,6 +1355,25 @@ String _fileStateLabel(GithubPullRequestDiffFile file) {
   if (file.isBinary) return 'binary';
   if (file.status.isEmpty) return 'modified';
   return file.status;
+}
+
+/// Tail-ellipsizes a directory path, keeping the last segments that
+/// fit (`pkg/fe_analyzer_shared/lib/src/scanner` → `…/lib/src/scanner`)
+/// so sibling directories stay distinguishable in narrow sidebars.
+String _ellipsizeParent(String parent, int maxWidth) {
+  if (maxWidth <= 0) return '';
+  if (parent.length <= maxWidth) return parent;
+  if (maxWidth <= 1) return '…';
+  var tail = parent;
+  while (tail.length > maxWidth - 1) {
+    final next = tail.indexOf('/');
+    if (next < 0) break;
+    tail = tail.substring(next + 1);
+  }
+  if (tail.length > maxWidth - 1) {
+    return '…${tail.substring(tail.length - (maxWidth - 1))}';
+  }
+  return '…/$tail';
 }
 
 String _ellipsizePath(String value, int maxWidth) {

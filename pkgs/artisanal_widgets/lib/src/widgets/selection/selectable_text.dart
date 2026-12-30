@@ -8,6 +8,7 @@ class RenderSelectableText extends RenderBox {
     this.selectionHighlightRangesByLine,
     this.selectionStart,
     this.selectionEnd,
+    this.participatesInGlobalSelection = false,
   });
 
   String text;
@@ -15,6 +16,12 @@ class RenderSelectableText extends RenderBox {
   List<List<StyleRange>>? selectionHighlightRangesByLine;
   SelectionPoint? selectionStart;
   SelectionPoint? selectionEnd;
+
+  /// Whether this widget opts into the app-wide global selection controller.
+  ///
+  /// False when the widget is inside a [SelectionArea], has an explicit
+  /// controller, or the app is not in global selection mode.
+  bool participatesInGlobalSelection;
   int _cachedMaxWidth = -1;
   String? _cachedTextKey;
   List<String>? _cachedBaseLines;
@@ -219,6 +226,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   SelectionController? _ownController;
   SelectionController? _registeredController;
   SelectionController? _listeningController;
+  SelectionController? _globalListeningController;
   bool _hitTestedThisFrame = false;
   bool _isDragging = false;
   bool _justFinishedDrag = false;
@@ -241,6 +249,12 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   bool get _usingSharedController {
     final area = _SelectionScope.maybeOf(context);
     return area != null && identical(area, _effectiveController);
+  }
+
+  bool get _participatesInGlobalSelection {
+    if (widget.controller != null) return false;
+    if (_SelectionScope.maybeOf(context) != null) return false;
+    return GlobalSelectionScope.maybeOf(context) != null;
   }
 
   ScrollController? get _sharedScrollController =>
@@ -281,14 +295,50 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
     return text.isEmpty ? null : () => callback(text);
   }
 
+  String _selectedGlobalText(SelectionController ctrl) {
+    final ro = _firstRenderObjectForWidget(widget);
+    if (ro == null) return '';
+    return ctrl.getSelectedTextForParticipant(ro);
+  }
+
+  void _handleGlobalControllerChanged() {
+    final ctrl = _globalListeningController;
+    if (ctrl == null) return;
+    widget.onSelectionChanged?.call(_selectedGlobalText(ctrl));
+  }
+
+  void Function()? _handleGlobalSelectionEnd() {
+    final callback = widget.onSelectionEnd;
+    final ctrl = _globalListeningController;
+    if (callback == null || ctrl == null) return null;
+    final text = _selectedGlobalText(ctrl);
+    return text.isEmpty ? null : () => callback(text);
+  }
+
   void _syncControllerListener() {
     final ctrl = _effectiveController;
-    if (identical(ctrl, _listeningController)) return;
-    _listeningController?.removeListener(_handleControllerChanged);
-    _listeningController?._completionListeners.remove(_handleSelectionEnd);
-    _listeningController = ctrl;
-    ctrl.addListener(_handleControllerChanged);
-    ctrl._completionListeners.add(_handleSelectionEnd);
+    if (!identical(ctrl, _listeningController)) {
+      _listeningController?.removeListener(_handleControllerChanged);
+      _listeningController?._completionListeners.remove(_handleSelectionEnd);
+      _listeningController = ctrl;
+      ctrl.addListener(_handleControllerChanged);
+      ctrl._completionListeners.add(_handleSelectionEnd);
+    }
+
+    final globalCtrl = _participatesInGlobalSelection
+        ? GlobalSelectionScope.maybeOf(context)
+        : null;
+    if (!identical(globalCtrl, _globalListeningController)) {
+      _globalListeningController?.removeListener(
+        _handleGlobalControllerChanged,
+      );
+      _globalListeningController?._completionListeners.remove(
+        _handleGlobalSelectionEnd,
+      );
+      _globalListeningController = globalCtrl;
+      globalCtrl?.addListener(_handleGlobalControllerChanged);
+      globalCtrl?._completionListeners.add(_handleGlobalSelectionEnd);
+    }
   }
 
   void _emitSelectionChanged(SelectionController ctrl) {
@@ -515,12 +565,49 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
     _stopAutoScroll();
     _listeningController?.removeListener(_handleControllerChanged);
     _listeningController?._completionListeners.remove(_handleSelectionEnd);
+    _globalListeningController?.removeListener(_handleGlobalControllerChanged);
+    _globalListeningController?._completionListeners.remove(
+      _handleGlobalSelectionEnd,
+    );
     _registeredController?._unregisterParticipant(this);
     super.dispose();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cancelDragIfModeInvalidated();
+  }
+
+  bool _dragModeInvalidated() {
+    final mode =
+        context.findAncestorWidgetOfExactType<GlobalSelectionScope>()?.mode ??
+        TextSelectionMode.scopedOnly;
+    return mode == TextSelectionMode.disabled ||
+        (mode == TextSelectionMode.global && _participatesInGlobalSelection);
+  }
+
+  void _cancelDragIfModeInvalidated() {
+    if (!_isDragging || !_dragModeInvalidated()) return;
+    _stopAutoScroll();
+    final ctrl = _effectiveController;
+    ctrl._selecting = false;
+    ctrl.clearSelection();
+    _isDragging = false;
+    _justFinishedDrag = false;
+    _hitTestedThisFrame = false;
+    _dragPointer = null;
+    elementOf(widget)?.releaseMouse();
+  }
+
+  @override
   Cmd? handleUpdate(Msg msg) {
+    _cancelDragIfModeInvalidated();
+    if (textSelectionDisabledFor(context)) return null;
+    if ((msg is HitTestMouseMsg || msg is MouseMsg) &&
+        _participatesInGlobalSelection) {
+      return null;
+    }
     if (msg is _SelectionAutoScrollTick && identical(msg.owner, this)) {
       if (msg.generation != _autoScrollGeneration) return null;
       _autoScrollScheduled = false;
@@ -675,6 +762,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
 
   @override
   Widget build(BuildContext context) {
+    GlobalSelectionScope.modeOf(context);
     _syncControllerListener();
     _refreshParticipantRegistration();
 
@@ -689,6 +777,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
       selectionStart: _localSelectionPoint(ctrl.selectionStart),
       selectionEnd: _localSelectionPoint(ctrl.selectionEnd),
       selectionHighlightStyle: selectionHighlightStyle,
+      participatesInGlobalSelection: _participatesInGlobalSelection,
     );
   }
 }
@@ -701,6 +790,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
     this.selectionHighlightRangesByLine,
     this.selectionStart,
     this.selectionEnd,
+    this.participatesInGlobalSelection = false,
   });
 
   final String text;
@@ -708,6 +798,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
   final List<List<StyleRange>>? selectionHighlightRangesByLine;
   final SelectionPoint? selectionStart;
   final SelectionPoint? selectionEnd;
+  final bool participatesInGlobalSelection;
 
   @override
   RenderObject createRenderObject() {
@@ -717,6 +808,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
       selectionHighlightRangesByLine: selectionHighlightRangesByLine,
       selectionStart: selectionStart,
       selectionEnd: selectionEnd,
+      participatesInGlobalSelection: participatesInGlobalSelection,
     );
   }
 
@@ -728,7 +820,8 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
       ..selectionHighlightStyle = selectionHighlightStyle
       ..selectionHighlightRangesByLine = selectionHighlightRangesByLine
       ..selectionStart = selectionStart
-      ..selectionEnd = selectionEnd;
+      ..selectionEnd = selectionEnd
+      ..participatesInGlobalSelection = participatesInGlobalSelection;
   }
 
   @override
@@ -1043,6 +1136,9 @@ double _renderObjectGlobalX(RenderObject ro) {
   RenderObject? current = ro;
   while (current != null) {
     x += current.offset.dx;
+    if (!identical(current, ro)) {
+      x += current.descendantPaintOffset.dx;
+    }
     current = current.parent;
   }
   return x;
@@ -1053,6 +1149,9 @@ double _renderObjectGlobalY(RenderObject ro) {
   RenderObject? current = ro;
   while (current != null) {
     y += current.offset.dy;
+    if (!identical(current, ro)) {
+      y += current.descendantPaintOffset.dy;
+    }
     y -= _renderObjectScrollYOffset(current);
     final parent = current.parent;
     if (parent is RenderListViewport) {

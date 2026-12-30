@@ -62,6 +62,9 @@ Compare trace-enabled profiles only with runs using the same trace and capture
 settings. Use the full trace command separately when layout, paint, queue, or
 replay evidence is the goal.
 
+For document edit and soft-wrap timings, see the
+[scaling probe and performance roadmap](PERFORMANCE.md).
+
 Use the offline workload for repeatable measurements. It mounts the real
 `EditorScreen` with the production Ultraviolet renderer, generates a fixed
 2,000-line Dart document outside the timed section, warms up, and checks that
@@ -164,8 +167,16 @@ Key bindings:
 | `h`, `j`, `k`, `l`, `w`, `b`, `0`, `$`, `gg`, `G` | Move |
 | `v`, `V` | Character/line visual mode |
 | `x`, `dd`, `dw`, `d$`, `cc`, `cw`, `c$` | Edit |
+| `/`, `n`, `N` | Search in buffer, next/previous match |
+| `yy`, `yw`, `yb`, `y0`, `y$`, `p`, `P` | Yank to register, put after/before |
 | `u`, `Ctrl+Z`, `Ctrl+R` | Undo/undo/redo |
 | `K` | Show hover documentation |
+| `gd` | Go to definition (Dart LSP) |
+| `Ctrl+.` | Show code actions (Dart LSP) |
+| `gr` / `Shift+F12` | Find references (Dart LSP) |
+| `Shift+Alt+F` | Format document (Dart LSP) |
+| `F2` | Rename symbol (Dart LSP) |
+| `Ctrl+Shift+O` | Document symbols outline (Dart LSP) |
 | `Ctrl+P` | Open the command and file palette |
 | `Ctrl+Space` | Request completion |
 | `Up`/`Down`, `Enter`/`Tab`, `Esc` | Select, accept, or dismiss completion |
@@ -215,8 +226,21 @@ lib/src/lsp/            pro_lsp adapter and coordinate conversion
 lib/src/syntax/         tree_sitter_language_pack adapter and styling
 lib/src/workspace/      files, buffers, persistence, diagnostics
 lib/src/modal/          product-owned Vim interaction policy
+lib/src/navigation/     Navigator 2.0 route config/delegate and
+                        KeymapHub shortcut bindings/actions
 lib/src/ui/             Artisanal widget workbench
 ```
+
+Navigation and shortcuts are declarative: `EditorRouterDelegate`
+owns the route configuration (palette, explorer, bottom panel) and
+builds the workbench page through a `Router`, while chrome chords
+(`ctrl+p`, `ctrl+b`, `ctrl+j`, ``ctrl+` ``, …) are `ShortcutBinding`s
+on KeymapHub surfaces — `editor-app` at the bottom, `editor-terminal`
+on top while a terminal is focused (it claims every other key
+unchanged so the shell receives them). The same binding table
+resolves raw keys on hosts without a hub interceptor. Buffer-local
+modal editing stays in `ModalEditingController` because its counts
+and operator composition cannot be expressed as fixed sequences.
 
 The Dart adapter delegates typed LSP 3.18 messages, JSON-RPC, cancellation, and
 stdio framing to [`pro_lsp`](https://pub.dev/packages/pro_lsp). Artisanal's
@@ -250,5 +274,5 @@ workbench to forcibly close the focused terminal. An application interrupt
 terminates every owned PTY and waits briefly for their worker isolates before
 the editor exits.
 
-Planned next layers are code-action and definition surfaces, recursive split
-trees, and workspace text search.
+Planned next layers are recursive split trees. Workspace text search is
+currently literal and case-sensitive.

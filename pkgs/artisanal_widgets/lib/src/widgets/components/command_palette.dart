@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:artisanal/style.dart' show Layout;
+
 import '_component_foundation.dart';
+import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -67,6 +70,8 @@ class CommandPalette extends StatefulWidget {
     this.width,
     this.maxHeight,
     this.backdropOpacity = 0.6,
+    this.previewBuilder,
+    this.previewWidth = 44,
     super.key,
   });
 
@@ -115,6 +120,13 @@ class CommandPalette extends StatefulWidget {
   /// Opacity used to dim the background while open.
   final double backdropOpacity;
 
+  /// Optional preview pane rendered beside the list for the
+  /// selected item. Returning null hides the preview for that item.
+  final Widget? Function(CommandPaletteItem item)? previewBuilder;
+
+  /// Width of the preview pane when [previewBuilder] is provided.
+  final int previewWidth;
+
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
 
@@ -130,7 +142,7 @@ class CommandPalette extends StatefulWidget {
 
 class _CommandPaletteState extends State<CommandPalette> {
   late final core.CommandPaletteController _paletteController;
-  final _listController = WidgetScrollController();
+  final _listController = PickerScrollController();
 
   int get _selectedIndex => _paletteController.selectedIndex;
   set _selectedIndex(int value) => _paletteController.selectedIndex = value;
@@ -160,53 +172,16 @@ class _CommandPaletteState extends State<CommandPalette> {
     });
   }
 
-  void _setSelectedIndex(
-    int nextIndex, {
-    required List<CommandPaletteItem> items,
-  }) {
-    if (items.isEmpty) {
+  void _setSelectedIndex(int nextIndex) {
+    if (_filteredItems.isEmpty) {
       _selectedIndex = 0;
       return;
     }
 
     _paletteController.selectIndex(nextIndex);
-    _scrollSelectedItemIntoView(items);
-  }
-
-  void _scrollSelectedItemIntoView(List<CommandPaletteItem> items) {
-    if (items.isEmpty) return;
-    if (_selectedIndex < 0 || _selectedIndex >= items.length) return;
-
-    final viewportExtent = _listController.viewportExtent;
-    if (viewportExtent <= 0) return;
-
-    // Widget scrolling is measured in rendered rows, including group headers.
-    // Keep the selected row visible directly instead of applying the shared
-    // controller's item-only viewport window to different row geometry.
-    final selectedRow = _itemRowOffset(items, _selectedIndex);
-    final offset = _listController.offset;
-    final viewportEnd = offset + viewportExtent;
-    if (selectedRow < offset) {
-      _listController.jumpTo(selectedRow);
-    } else if (selectedRow >= viewportEnd) {
-      _listController.jumpTo(selectedRow - viewportExtent + 1);
-    }
-  }
-
-  int _itemRowOffset(List<CommandPaletteItem> items, int itemIndex) {
-    var row = 0;
-    String? lastGroup;
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      if (item.group != null && item.group != lastGroup) {
-        lastGroup = item.group;
-        if (row > 0) row += 1;
-        row += 1;
-      }
-      if (i == itemIndex) return row;
-      row += 1;
-    }
-    return row;
+    // The measured selected row (assigned in build) drives the reveal on
+    // the next layout, including any group headers above it.
+    _listController.revealSelection();
   }
 
   Cmd? _highlightHoveredIndex(int index) {
@@ -215,7 +190,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     if (_selectedIndex == index) return null;
     setState(() {
       _selectedIndex = index;
-      _scrollSelectedItemIntoView(items);
+      _listController.revealSelection();
     });
     return Cmd.none();
   }
@@ -247,18 +222,16 @@ class _CommandPaletteState extends State<CommandPalette> {
     // Arrow navigation
     if (key.type == terminal_keys.KeyType.up) {
       setState(() {
-        final items = _filteredItems;
-        if (items.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex - 1, items: items);
+        if (_filteredItems.isNotEmpty) {
+          _setSelectedIndex(_selectedIndex - 1);
         }
       });
       return Cmd.none();
     }
     if (key.type == terminal_keys.KeyType.down) {
       setState(() {
-        final items = _filteredItems;
-        if (items.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex + 1, items: items);
+        if (_filteredItems.isNotEmpty) {
+          _setSelectedIndex(_selectedIndex + 1);
         }
       });
       return Cmd.none();
@@ -330,6 +303,7 @@ class _CommandPaletteState extends State<CommandPalette> {
 
     // Build grouped item list
     final rows = <Widget>[];
+    _listController.selectedRow = null;
     String? lastGroup;
 
     for (var i = 0; i < items.length; i++) {
@@ -356,16 +330,57 @@ class _CommandPaletteState extends State<CommandPalette> {
           ? selectedShortcutStyle
           : shortcutStyle;
 
+      // Allocate the row label-first: the label is the primary scan
+      // target, so it gets its natural width (ellipsized only when
+      // the row itself cannot hold it) and the description takes
+      // whatever remains, ellipsizing — or hiding when fewer than
+      // four cells remain — instead of starving the label to a stub
+      // like "Sea" while a long description renders in full.
+      // Row padding (3+3) + list container padding (1+1) + frame border.
+      final innerWidth = paletteWidth.toInt() - 8 - (bdr == null ? 0 : 2);
+      final shortcutWidth = item.shortcut == null
+          ? 0
+          : Layout.visibleLength(item.shortcut!) + 2;
+      final hasDescription =
+          item.description != null && item.description!.isNotEmpty;
+      final descriptionWidth = hasDescription
+          ? Layout.visibleLength(item.description!) + 1
+          : 0;
+      final labelNatural = Layout.visibleLength(item.label);
+      final labelMaxAvailable = innerWidth - shortcutWidth;
+      final labelBudget = math.max(
+        0,
+        math.min(labelNatural, labelMaxAvailable),
+      );
+      final labelMaxWidth = labelBudget > 3 ? labelBudget : null;
+      final descBudget = labelMaxAvailable - labelBudget - 1;
+      final showDescription = hasDescription && descBudget >= 4;
+
       Widget row = Row(
         children: [
-          Expanded(child: Text(item.label, style: itemStyle, softWrap: false)),
-          if (item.description != null && item.description!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 1),
-              child: Text(
-                item.description!,
-                style: itemShortcutStyle,
-                softWrap: false,
+          Expanded(
+            child: Text(
+              item.label,
+              style: itemStyle,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              maxWidth: labelMaxWidth,
+            ),
+          ),
+          if (showDescription)
+            SizedBox(
+              // Explicit bound (not Flexible, which would reserve half
+              // the row even for a one-character description).
+              width: math.min(descriptionWidth, descBudget + 1).toDouble(),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 1),
+                child: Text(
+                  item.description!,
+                  style: itemShortcutStyle,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  maxWidth: descBudget > 3 ? descBudget : null,
+                ),
               ),
             ),
           if (item.shortcut != null)
@@ -383,10 +398,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       row = GestureDetector(
         onEnter: (_) => _highlightHoveredIndex(i),
         onTap: () {
-          setState(() {
-            _selectedIndex = i;
-            _scrollSelectedItemIntoView(items);
-          });
+          setState(() => _selectedIndex = i);
           return _selectCurrent();
         },
         child: Container(
@@ -396,8 +408,16 @@ class _CommandPaletteState extends State<CommandPalette> {
         ),
       );
 
+      if (isSelected) _listController.selectedRow = row;
       rows.add(row);
     }
+
+    final selectedItem = items.isEmpty
+        ? null
+        : items[_selectedIndex.clamp(0, items.length - 1)];
+    final previewWidget = widget.previewBuilder != null && selectedItem != null
+        ? widget.previewBuilder!(selectedItem)
+        : null;
 
     // Build the palette dialog
     final titleRow = widget.title != null
@@ -446,7 +466,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     // FocusScope trap (via Modal) + autofocus so search steals from prompt.
     final dialog = ClipRect(
       child: SizedBox(
-        width: paletteWidth,
+        width: paletteWidth + (previewWidget == null ? 0 : widget.previewWidth + 1),
         child: Container(
           color: bg,
           child: widget_frame.Frame(
@@ -477,14 +497,36 @@ class _CommandPaletteState extends State<CommandPalette> {
                   ),
                 ),
                 SizedBox(height: 1),
-                SizedBox(
-                  height: listHeight,
-                  child: Container(
-                    color: bg,
-                    padding: const EdgeInsets.only(left: 1, right: 1),
-                    child: listBody,
+                if (previewWidget == null)
+                  SizedBox(
+                    height: listHeight,
+                    child: Container(
+                      color: bg,
+                      padding: const EdgeInsets.only(left: 1, right: 1),
+                      child: listBody,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: listHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            color: bg,
+                            padding: const EdgeInsets.only(left: 1, right: 1),
+                            child: listBody,
+                          ),
+                        ),
+                        Text('│'),
+                        SizedBox(
+                          width: widget.previewWidth,
+                          child: previewWidget,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),

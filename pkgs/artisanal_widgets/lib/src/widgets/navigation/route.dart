@@ -4,16 +4,30 @@
 /// and [ModalRoute] (dialog/modal overlay with barrier).
 library;
 
+// ignore_for_file: prefer_initializing_formals
+// Route/PageRoute constructors keep public parameter names backed
+// by private fields (settings/builder refresh on page updates), so
+// initializing formals would rename public API parameters.
+
 import 'dart:async' show Completer;
+
+import 'package:artisanal/runtime.dart' show Cmd;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 
+import '../animation/animation_controller.dart' show AnimationController;
+import '../animation/animation_mixin.dart' show AnimationMixin;
+import '../animation/animations.dart' show Animation;
+import '../animation/curves.dart' show Curves;
+import 'animation_style.dart' show AnimationStyle;
 import '../components/component_style.dart' show CmdCallback;
 import '../components/fade_modal_barrier.dart' show FadeModalBarrier;
 import '../components/overlay.dart';
-import '../core/framework.dart' show BuildContext;
+import '../core/framework.dart'
+    show BuildContext, InheritedWidget, State, StatefulWidget;
 import '../core/widget.dart';
 import '../layout/_layout_core.dart';
+import 'restoration.dart' show RestorationScope;
 import 'route_settings.dart';
 
 /// A builder that creates a widget for a route.
@@ -23,6 +37,30 @@ typedef RouteWidgetBuilder = Widget Function(BuildContext context);
 ///
 /// Returns `null` if the factory cannot create a route for the given settings.
 typedef RouteFactory = Route<dynamic>? Function(RouteSettings settings);
+
+/// Generates the initial route stack for a deep-link [initialRoute]
+/// (bottom-first), used instead of the default incremental segment
+/// stack when provided to `Navigator.onGenerateInitialRoutes`.
+typedef OnGenerateInitialRoutes = List<Route<dynamic>> Function(
+  String initialRoute,
+);
+
+/// Exposes the nearest enclosing [Route] to descendants, so route
+/// builders can read `Route.of(context).settings` (including
+/// `pathParameters` captured by pattern routes). Installed by
+/// `Navigator` around each route entry's subtree.
+final class RouteScope extends InheritedWidget {
+  RouteScope({required this.route, required super.child});
+
+  final Route<dynamic> route;
+
+  static Route<dynamic>? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RouteScope>()?.route;
+
+  @override
+  bool updateShouldNotify(covariant RouteScope oldWidget) =>
+      route != oldWidget.route;
+}
 
 /// Abstract base class for routes managed by a [Navigator].
 ///
@@ -35,10 +73,23 @@ typedef RouteFactory = Route<dynamic>? Function(RouteSettings settings);
 abstract class Route<T> {
   /// Creates a route with the given [settings].
   Route({RouteSettings? settings})
-    : settings = settings ?? const RouteSettings();
+    : _settings = settings ?? const RouteSettings();
+
+  RouteSettings _settings;
 
   /// Metadata for this route (name, arguments).
-  final RouteSettings settings;
+  RouteSettings get settings => _settings;
+
+  /// Replaces this route's metadata. Called by the navigator when
+  /// a declarative page is retained with a new [Page] instance
+  /// (same key), so `settings` reflects the latest page instead of
+  /// the instance that created the route.
+  void updateSettings(RouteSettings newSettings) => _settings = newSettings;
+
+  /// The nearest enclosing route for [context], or null outside a
+  /// navigator route subtree. Use `.settings.pathParameters` to read
+  /// parameters captured by pattern routes (e.g. `/pulls/:number`).
+  static Route<dynamic>? of(BuildContext context) => RouteScope.of(context);
 
   /// The overlay entries this route contributes to the navigator's overlay.
   final List<OverlayEntry> _overlayEntries = [];
@@ -55,6 +106,14 @@ abstract class Route<T> {
   ///
   /// Set by the navigator during route push.
   Completer<T?>? completer;
+
+  /// Creates a correctly-typed completer for this route's [T].
+  ///
+  /// The navigator erases routes to `Route<dynamic>` when installing
+  /// declarative pages, where `Completer<dynamic>()` is not
+  /// assignable to `Completer<T?>` for concrete `T` — virtual
+  /// dispatch here yields the right type.
+  Completer<T?> createCompleter() => Completer<T?>();
 
   /// Installs this route, creating its overlay entries.
   ///
@@ -117,16 +176,162 @@ enum RoutePopDisposition {
 ///   settings: RouteSettings(name: '/settings'),
 /// ));
 /// ```
+/// Builds a page's [child] transformed by [animation] progress
+/// (0→1 entrance). Mirrors Flutter's `transitionsBuilder` minus the
+/// secondary animation.
+typedef PageTransitionBuilder = Widget Function(
+  BuildContext context,
+  Animation<double> animation,
+  Widget child,
+);
+
 class PageRoute<T> extends Route<T> {
   /// Creates a page route with the given [builder].
-  PageRoute({required this.builder, super.settings});
+  ///
+  /// When [animationStyle] or [transitionBuilder] is provided, the
+  /// page animates in via an animation controller forwarded on
+  /// install (pop is instantaneous; there is no reverse animation).
+  PageRoute({
+    required RouteWidgetBuilder builder,
+    super.settings,
+    AnimationStyle? animationStyle,
+    PageTransitionBuilder? transitionBuilder,
+  }) : _builder = builder,
+       _animationStyle = animationStyle,
+       _transitionBuilder = transitionBuilder;
 
   /// Builds the page content.
-  final RouteWidgetBuilder builder;
+  ///
+  RouteWidgetBuilder _builder;
+
+  /// Builds the page content. Refreshed on declarative page updates
+  /// via [updateContent]; there is no public setter.
+  RouteWidgetBuilder get builder => _builder;
+
+  AnimationStyle? _animationStyle;
+
+  /// Entrance animation style (duration/curve); defaults apply when
+  /// only [transitionBuilder] is provided.
+  AnimationStyle? get animationStyle => _animationStyle;
+
+  PageTransitionBuilder? _transitionBuilder;
+
+  /// Customizes the entrance transition around the built page.
+  PageTransitionBuilder? get transitionBuilder => _transitionBuilder;
+
+  /// Refreshes the content of this (retained) route from an updated
+  /// declarative page. Without this, the route's overlay entry keeps
+  /// invoking the builder captured at creation time and the page
+  /// content is frozen at its first build.
+  void updateContent({
+    required RouteWidgetBuilder builder,
+    AnimationStyle? animationStyle,
+    PageTransitionBuilder? transitionBuilder,
+  }) {
+    _builder = builder;
+    _animationStyle = animationStyle;
+    _transitionBuilder = transitionBuilder;
+  }
+
+  /// Wraps [child] in a RestorationScope when the route carries a
+  /// restorationId (from Page.restorationId via settings).
+  Widget _withRestorationScope(Widget child) {
+    final id = settings.restorationId;
+    return id == null
+        ? child
+        : RestorationScope(restorationId: id, child: child);
+  }
 
   @override
   Iterable<OverlayEntry> createOverlayEntries() {
-    return [OverlayEntry(opaque: true, maintainState: true, builder: builder)];
+    // One entry whose builder re-reads the current animation
+    // config each build, so transition changes applied via
+    // updateContent take effect on retained routes instead of
+    // being frozen by the branch chosen at install time.
+    return [
+      OverlayEntry(
+        opaque: true,
+        maintainState: true,
+        builder: (context) => _buildContent(context),
+      ),
+    ];
+  }
+
+  Widget _buildContent(BuildContext context) {
+    if (_animationStyle == null && _transitionBuilder == null) {
+      return _withRestorationScope(_builder(context));
+    }
+    return _AnimatedPageFrame(
+      animationStyle: _animationStyle,
+      transitionBuilder: _transitionBuilder,
+      builder: (c) => _withRestorationScope(_builder(c)),
+    );
+  }
+}
+
+/// Forward-only entrance animation frame for [PageRoute].
+class _AnimatedPageFrame extends StatefulWidget {
+  _AnimatedPageFrame({
+    required this.builder,
+    required this.animationStyle,
+    required this.transitionBuilder,
+  });
+
+  final RouteWidgetBuilder builder;
+  final AnimationStyle? animationStyle;
+  final PageTransitionBuilder? transitionBuilder;
+
+  @override
+  State<_AnimatedPageFrame> createState() => _AnimatedPageFrameState();
+}
+
+class _AnimatedPageFrameState extends State<_AnimatedPageFrame>
+    with AnimationMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = createAnimationController(
+      duration:
+          widget.animationStyle?.duration ?? const Duration(milliseconds: 150),
+      reverseDuration: widget.animationStyle?.reverseDuration,
+    );
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  Cmd? didUpdateWidget(_AnimatedPageFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A retained route's animation config may have been refreshed
+    // via PageRoute.updateContent: durations apply live; curve
+    // only affects an in-flight forward(), so it is not swapped.
+    if (widget.animationStyle?.duration != oldWidget.animationStyle?.duration) {
+      _controller.duration =
+          widget.animationStyle?.duration ?? const Duration(milliseconds: 150);
+    }
+    if (widget.animationStyle?.reverseDuration !=
+        oldWidget.animationStyle?.reverseDuration) {
+      _controller.reverseDuration = widget.animationStyle?.reverseDuration;
+    }
+    return null;
+  }
+
+  @override
+  Cmd? handleInit() {
+    return _controller.forward(
+      curve: widget.animationStyle?.curve ?? Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Builder(builder: widget.builder);
+    final transitionBuilder = widget.transitionBuilder;
+    if (transitionBuilder != null) {
+      return transitionBuilder(context, _controller, child);
+    }
+    return Opacity(opacity: _controller.value.clamp(0.0, 1.0), child: child);
   }
 }
 

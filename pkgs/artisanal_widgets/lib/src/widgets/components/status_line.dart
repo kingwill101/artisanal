@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, Layout, Style;
 
 import '_component_foundation.dart';
 
@@ -42,18 +42,7 @@ sealed class StatusItem {
   bool get isSpacer => this is _SpacerStatusItem;
 
   /// Calculate the display width of this item in terminal cells.
-  int get displayWidth => switch (this) {
-    _TextStatusItem(:final text) => text.length,
-    _KeyHintStatusItem(:final key, :final action) =>
-      key.length + 1 + action.length,
-    _ProgressStatusItem(:final current, :final total) => _progressText(
-      current,
-      total,
-    ).length,
-    _SpinnerStatusItem() => 1,
-    _SpacerStatusItem() => 0,
-    _WidgetStatusItem() => 0,
-  };
+  int get displayWidth => Style.visibleLength(renderToString());
 
   /// Render this item to a display string.
   String renderToString() => switch (this) {
@@ -188,11 +177,100 @@ class StatusLine extends StatelessWidget {
       padding:
           padding ?? const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
       color: bg,
-      child: _buildLayout(fgStyle, fg),
+      child: LayoutBuilder(
+        builder: (context, constraints) => _buildLayout(
+          fgStyle,
+          fg,
+          constraints.maxWidth.isFinite
+              ? constraints.maxWidth.toInt()
+              : (1 << 30),
+        ),
+      ),
     );
   }
 
-  Widget _buildLayout(Style fgStyle, Color fg) {
+  bool get _allTextItems => [
+    ...left,
+    ...center,
+    ...right,
+  ].every((item) => item is! _WidgetStatusItem && !item.isSpacer);
+
+  int _regionNaturalWidth(List<StatusItem> items) {
+    var width = 0;
+    var prevNonSpacer = false;
+    for (final item in items) {
+      if (item.isSpacer) {
+        prevNonSpacer = false;
+        continue;
+      }
+      if (prevNonSpacer) {
+        width += separator != null ? Layout.visibleLength(separator!) : gap;
+      }
+      width += item.displayWidth;
+      prevNonSpacer = true;
+    }
+    return width;
+  }
+
+  Widget _regionText(List<StatusItem> items, Style fgStyle, int maxWidth) {
+    final sep = separator ?? ' ' * gap;
+    final joined = items.map((i) => i.renderToString()).join(sep);
+    return Text(
+      Layout.truncate(joined, maxWidth > 0 ? maxWidth : 0),
+      style: fgStyle,
+      softWrap: false,
+    );
+  }
+
+  Widget _buildLayout(Style fgStyle, Color fg, int availWidth) {
+    if (_allTextItems && availWidth < (1 << 29)) {
+      // Priority: left, then right, then center gets the remainder;
+      // each region ellipsizes inside its allocation.
+      final leftNatural = _regionNaturalWidth(left);
+      final rightNatural = _regionNaturalWidth(right);
+      final centerNatural = _regionNaturalWidth(center);
+      // Spacer() cells (one per gap between present regions) come
+      // out of the same budget before text allocations.
+      final presentRegions =
+          (left.isNotEmpty ? 1 : 0) +
+          (center.isNotEmpty ? 1 : 0) +
+          (right.isNotEmpty ? 1 : 0);
+      final spacerCells = presentRegions > 0 ? presentRegions - 1 : 0;
+      final textAvail = availWidth - spacerCells > 0
+          ? availWidth - spacerCells
+          : 0;
+      final total = leftNatural + centerNatural + rightNatural;
+      if (total > textAvail) {
+        final leftAlloc = leftNatural < textAvail ? leftNatural : textAvail;
+        final rightAlloc = rightNatural < textAvail - leftAlloc
+            ? rightNatural
+            : textAvail - leftAlloc;
+        final centerAlloc = textAvail - leftAlloc - rightAlloc;
+        return Row(
+          gap: 0,
+          children: [
+            if (left.isNotEmpty)
+              SizedBox(
+                width: leftAlloc.toDouble(),
+                child: _regionText(left, fgStyle, leftAlloc),
+              ),
+            if (left.isNotEmpty && (center.isNotEmpty || right.isNotEmpty))
+              Spacer(),
+            if (center.isNotEmpty)
+              SizedBox(
+                width: centerAlloc.toDouble(),
+                child: _regionText(center, fgStyle, centerAlloc),
+              ),
+            if (center.isNotEmpty && right.isNotEmpty) Spacer(),
+            if (right.isNotEmpty)
+              SizedBox(
+                width: rightAlloc.toDouble(),
+                child: _regionText(right, fgStyle, rightAlloc),
+              ),
+          ],
+        );
+      }
+    }
     final leftWidget = _buildRegion(left, fgStyle, fg);
     final rightWidget = _buildRegion(right, fgStyle, fg);
     final centerWidget = _buildRegion(center, fgStyle, fg);

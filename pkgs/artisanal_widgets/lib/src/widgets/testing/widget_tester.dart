@@ -466,6 +466,11 @@ class WidgetTester {
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
+  bool _mountScanZones = false;
+  bool _mountUseHitTesting = true;
+  bool _mountDebugOverlay = false;
+  DebugOverlayPosition? _mountDebugOverlayPosition;
+  ImageAutoMode _mountImageAutoMode = ImageAutoMode.portableFallback;
   String _lastView = '';
   String _lastRendererOutput = '';
   int _rendererWriteOffset = 0;
@@ -481,6 +486,14 @@ class WidgetTester {
 
   /// The underlying [WidgetApp], or `null` if [pumpWidget] hasn't been called.
   WidgetApp? get app => _app;
+
+  /// The text selected by the app-wide global selection, or `''`.
+  String get globalSelectedText => _app?.globalSelectedText ?? '';
+
+  /// Clears the app-wide global selection.
+  void clearGlobalSelection() {
+    _app?.clearGlobalSelection();
+  }
 
   /// The most recently rendered view string.
   String get view => _lastView;
@@ -544,6 +557,12 @@ class WidgetTester {
     return _app!.debugElementsWhere(predicate);
   }
 
+  /// Whether the tree still has pending build work scheduled.
+  bool get hasPendingBuilds {
+    _ensureRunning();
+    return _app!.debugHasPendingBuilds();
+  }
+
   /// Returns all mounted elements in depth-first order.
   List<Element> get elements {
     _ensureRunning();
@@ -555,7 +574,10 @@ class WidgetTester {
   // -------------------------------------------------------------------------
 
   /// Mounts [widget] in a [WidgetApp] wrapped by a [Program] and performs
-  /// the initial render.
+  /// the initial render. Subsequent calls with unchanged mount options and
+  /// dimensions reuse the program and reconcile the root in place. Renderer
+  /// capture accumulates across these updates. Changing the mount options
+  /// or dimensions starts a new program and resets the capture.
   ///
   /// This is the TUI equivalent of Flutter's `tester.pumpWidget(widget)`.
   /// It is async because the [Program] requires async initialisation.
@@ -566,16 +588,40 @@ class WidgetTester {
     bool debugOverlay = false,
     DebugOverlayPosition? debugOverlayPosition,
     ImageAutoMode imageAutoMode = ImageAutoMode.portableFallback,
+    TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
+    bool copySelectionOnRelease = false,
     int? width,
     int? height,
   }) async {
-    final start = DateTime.now();
+    // Flutter semantics: when a Program is already mounted with the
+    // same mount configuration, update the root widget in place so
+    // element subtree and State identity are preserved across calls.
+    if (_program != null && _app != null) {
+      final sameMount =
+          scanZones == _mountScanZones &&
+          useHitTesting == _mountUseHitTesting &&
+          debugOverlay == _mountDebugOverlay &&
+          debugOverlayPosition == _mountDebugOverlayPosition &&
+          imageAutoMode == _mountImageAutoMode &&
+          (width == null || width == screenWidth) &&
+          (height == null || height == screenHeight);
+      if (sameMount) {
+        _app!.updateRoot(widget);
+        pump();
+        return;
+      }
+    }
     // A tester has one active Program at a time. Dispose the previous one
     // before replacing its terminal and model so that its event loop cannot
     // continue writing into resources owned by the new mount.
     if (_program != null || _app != null) {
       await dispose();
     }
+    _mountScanZones = scanZones;
+    _mountUseHitTesting = useHitTesting;
+    _mountDebugOverlay = debugOverlay;
+    _mountDebugOverlayPosition = debugOverlayPosition;
+    _mountImageAutoMode = imageAutoMode;
     if (width != null) screenWidth = width;
     if (height != null) screenHeight = height;
     // Renderer output offsets belong to a terminal instance. A remount gets
@@ -583,13 +629,14 @@ class WidgetTester {
     // mount's output (or expose stale output as its latest frame).
     _lastRendererOutput = '';
     _rendererWriteOffset = 0;
-    print('tester.pumpWidget.start');
 
     _app = WidgetApp(
       widget,
       scanZones: scanZones,
       useHitTesting: useHitTesting,
       imageAutoMode: imageAutoMode,
+      textSelectionMode: textSelectionMode,
+      copySelectionOnRelease: copySelectionOnRelease,
     );
 
     try {
@@ -633,16 +680,13 @@ class WidgetTester {
       // Start the program.  run() is a long-lived future that resolves when
       // the program quits; we keep it around for cleanup.
       _runFuture = _program!.run();
-      print('program.run started after ${DateTime.now().difference(start)}');
 
       // Give the async initialisation (_setup + _initialize) a chance to
       // complete.  With the mock terminal this resolves almost immediately.
       await _yieldToEventLoop();
-      print('yield complete after ${DateTime.now().difference(start)}');
 
       // Capture the initial view.
       _syncView(trigger: 'pumpWidget');
-      print('syncView complete after ${DateTime.now().difference(start)}');
       _pumpCount++;
     } catch (_) {
       // A failed startup must not strand the partially mounted tree.
@@ -949,6 +993,40 @@ class WidgetTester {
       ),
     );
     _syncView(trigger: 'mouseMove($x,$y)');
+  }
+
+  /// Sends mouse wheel pulses at (x, y).
+  ///
+  /// [delta] is signed like a scrollbar: positive values emit wheel-down
+  /// pulses, negative values emit wheel-up pulses, one pulse per unit —
+  /// matching how terminals report wheel events (direction lives in the
+  /// button, amount in the pulse count). Modifiers pass through for
+  /// modified-wheel behaviors.
+  void mouseWheel(
+    int x,
+    int y,
+    int delta, {
+    bool shift = false,
+    bool ctrl = false,
+    bool alt = false,
+  }) {
+    _ensureRunning();
+    if (delta == 0) return;
+    final button = delta > 0 ? MouseButton.wheelDown : MouseButton.wheelUp;
+    for (var i = 0; i < delta.abs(); i++) {
+      _program!.send(
+        MouseMsg(
+          action: MouseAction.wheel,
+          button: button,
+          x: x,
+          y: y,
+          shift: shift,
+          ctrl: ctrl,
+          alt: alt,
+        ),
+      );
+      _syncView(trigger: 'mouseWheel(${button.name}@$x,$y)');
+    }
   }
 
   /// Sends a drag gesture from the start coordinates to the end coordinates.

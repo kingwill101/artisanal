@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import '_component_foundation.dart';
 import 'frame.dart';
 
-import 'package:artisanal/style.dart' show Color, Border, Style;
+import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
 import 'package:artisanal/runtime.dart'
     show KeyChordBinding, ShortcutContinuation;
 
@@ -247,10 +247,11 @@ class WhichKeyPanel extends StatelessWidget {
         // Aim for ~28–36 char columns like OpenCode which-key.
         const minCol = 28;
         final cols = math.max(1, math.min(3, maxW ~/ (minCol + columnGap)));
-        final colWidth = math.max(
-          minCol,
-          (maxW - columnGap * (cols - 1)) ~/ cols,
-        );
+
+        // Never wider than the available width: at tiny widths the
+        // minCol floor would push the column past the frame and clip
+        // rows (including their ellipses) at the edge.
+        final colWidth = math.max(1, (maxW - columnGap * (cols - 1)) ~/ cols);
 
         final perCol = (items.length + cols - 1) ~/ cols;
         final columns = <Widget>[];
@@ -314,12 +315,9 @@ class _WhichKeyRow extends StatelessWidget {
     final keyStyle = theme.labelSmall.copy()..foreground(keyForeground);
     final descStyle = theme.bodySmall.copy()..foreground(descriptionForeground);
 
-    final keyW = entry.keyLabel.length + 2; // frame padding
+    final keyW = Layout.visibleLength(entry.keyLabel) + 2; // frame padding
     final descBudget = math.max(4, maxWidth - keyW - 1);
-    var desc = entry.description;
-    if (desc.length > descBudget) {
-      desc = '${desc.substring(0, descBudget - 1)}…';
-    }
+    final desc = Layout.truncate(entry.description, descBudget);
 
     return Row(
       gap: 1,

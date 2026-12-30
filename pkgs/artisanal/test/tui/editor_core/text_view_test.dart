@@ -1132,6 +1132,85 @@ void main() {
 
       expect(lines.single.text, '🇺🇸');
     });
+
+    test('lazy visual lines resolve a deep cursor without wrapping', () {
+      // >50000 lines engages the lazy (non-materializing) visual
+      // list; cursor/viewport math must match the eager path.
+      final text = List<String>.generate(50002, (i) => 'line $i').join('\n');
+      final document = TextDocument(text: text);
+      final state = EditorState(line: 50001, column: 4);
+      final view = TextView(width: 20, height: 5, softWrap: false);
+
+      final visual = view.resolveCursorVisualPosition(document, state);
+      expect(visual, isNotNull);
+      expect(visual!.visualRow, 50001);
+      expect(visual.column, 4);
+
+      expect(view.ensureCursorVisible(document, state), 49997);
+      final slice = view.buildViewportLines(document, state);
+      expect(slice.first.logicalLine, 49997);
+      expect(slice.first.text, 'line 49997');
+      expect(slice.last.text, 'line 50001');
+    });
+
+    test('lazy visual lines count wrapped segments for huge documents', () {
+      // Each 10-char line wraps to 3 segments at width 4
+      // (4+4+2); the lazy prefix pass must reproduce eager
+      // segment rows, including segment-boundary cursors.
+      final text = List<String>.filled(50001, 'abcdefghij').join('\n');
+      final document = TextDocument(text: text);
+      final view = TextView(width: 4, height: 5, softWrap: true);
+
+      final mid = view.resolveCursorVisualPosition(
+        document,
+        EditorState(line: 50000, column: 5),
+      );
+      expect(mid, isNotNull);
+      expect(mid!.visualRow, 50000 * 3 + 1);
+      expect(mid.column, 1);
+      expect(mid.startOffset, 50000 * 11 + 4);
+      expect(mid.endOffset, 50000 * 11 + 8);
+
+      final boundary = view.resolveCursorVisualPosition(
+        document,
+        EditorState(line: 50000, column: 4),
+      );
+      expect(boundary, isNotNull);
+      expect(boundary!.visualRow, 50000 * 3 + 1);
+      expect(boundary.column, 0);
+
+      expect(view.totalVisualRows(document), 50001 * 3);
+      view.ensureCursorVisible(
+        document,
+        EditorState(line: 50000, column: 5),
+      );
+      final slice = view.buildViewportLines(
+        document,
+        EditorState(line: 50000, column: 5),
+      );
+      expect(slice.first.visualRow, 50000 * 3 + 1 - 4);
+      expect(slice.first.logicalLine, 49999);
+      expect(slice.first.charOffset, 0);
+      expect(slice.first.text, 'abcd');
+    });
+
+    test('lazy visual lines skip collapsed fold ranges', () {
+      final text = List<String>.generate(50002, (i) => 'line $i').join('\n');
+      final document = TextDocument(text: text);
+      final folds =
+          FoldState(ranges: const [
+            FoldRange(startLine: 10, endLine: 20),
+          ])..toggle(10);
+      final view = TextView(width: 20, height: 5, softWrap: false, folds: folds);
+
+      expect(view.totalVisualRows(document), 50002 - 10);
+      final visual = view.resolveCursorVisualPosition(
+        document,
+        EditorState(line: 21, column: 2),
+      );
+      expect(visual, isNotNull);
+      expect(visual!.visualRow, 11);
+    });
   });
 
   group('TextNavigation', () {

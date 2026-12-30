@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart' show Color, Layout;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -70,17 +70,55 @@ class PromptFooterBar extends StatelessWidget {
         children: [
           // Left: action buttons
           Row(gap: 1, children: actions),
-          // Right: keyboard hints
-          Row(
-            gap: 2,
-            children: [
-              for (final hint in hints)
-                _FooterHint(
-                  keyLabel: hint.key,
-                  description: hint.description,
-                  foreground: hintFg,
-                ),
-            ],
+          // Right: keyboard hints. Greedy allocation: hints render
+          // at natural width in order until the budget runs out;
+          // the first overflowing hint ellipsizes its description
+          // and the rest drop. (Proportional flex shrinking made
+          // every hint a fragment at moderate widths.)
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final avail = constraints.maxWidth.isFinite
+                    ? constraints.maxWidth.toInt()
+                    : 1 << 30;
+                final hintWidgets = <Widget>[];
+                var used = 0;
+                for (final hint in hints) {
+                  final keyW = Layout.visibleLength(hint.key);
+                  final descW = Layout.visibleLength(hint.description);
+                  final gap = hintWidgets.isEmpty ? 0 : 2;
+                  final remaining = avail - used - gap;
+                  final natural = keyW + 1 + descW;
+                  if (natural <= remaining) {
+                    hintWidgets.add(
+                      _FooterHint(
+                        keyLabel: hint.key,
+                        description: hint.description,
+                        foreground: hintFg,
+                      ),
+                    );
+                    used += gap + natural;
+                  } else if (remaining >= keyW + 1 + 4) {
+                    hintWidgets.add(
+                      _FooterHint(
+                        keyLabel: hint.key,
+                        description: hint.description,
+                        foreground: hintFg,
+                        descBudget: remaining - keyW - 1,
+                      ),
+                    );
+                    break;
+                  } else {
+                    break;
+                  }
+                }
+                return Row(
+                  gap: 2,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: hintWidgets,
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -97,11 +135,15 @@ class _FooterHint extends StatelessWidget {
     required this.keyLabel,
     required this.description,
     this.foreground,
+    this.descBudget,
   });
 
   final String keyLabel;
   final String description;
   final Color? foreground;
+
+  /// Cell budget for [description]; null renders it at natural width.
+  final int? descBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +157,13 @@ class _FooterHint extends StatelessWidget {
       gap: 1,
       children: [
         Text(keyLabel, style: keyStyle),
-        Text(description, style: descStyle),
+        Text(
+          description,
+          style: descStyle,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          maxWidth: descBudget != null && descBudget! > 3 ? descBudget : null,
+        ),
       ],
     );
   }

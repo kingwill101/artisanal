@@ -4,7 +4,10 @@ import 'package:artisanal/args.dart';
 import 'package:path/path.dart' as p;
 
 import '../lsp/dart_language_service.dart';
+import '../lsp/editor_language_service.dart';
+import '../lsp/generic_language_service.dart';
 import '../syntax/tree_sitter_highlighter.dart';
+import '../settings/editor_settings.dart';
 import '../ui/editor_app.dart';
 import '../workspace/editor_file_repository.dart';
 import '../workspace/editor_workspace.dart';
@@ -176,12 +179,45 @@ Future<void> launchEditor(EditorLaunchRequest request) async {
       // Syntax highlighting is an enhancement. CodeEditor retains its built-in
       // highlighter if the native runtime is unavailable on this platform.
     }
+    final bootSettings = EditorSettings.load(
+      EditorSettings.pathFor(request.workspace),
+    );
+    final dartLspCommand = bootSettings.languages['dart']?.lspCommand;
+    final dartLspParts = dartLspCommand
+        ?.split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final genericServices = <String, EditorLanguageService>{
+      for (final entry in bootSettings.languages.entries)
+        if (entry.key != 'dart' && entry.value.lspCommand != null)
+          entry.key: GenericLanguageService(
+            workspaceRoot: request.workspace,
+            snippetVariables: bootSettings.snippetVariables,
+            languageId: entry.key,
+            commandParts: entry.value.lspCommand!
+                .split(RegExp(r'\s+'))
+                .where((part) => part.isNotEmpty)
+                .toList(),
+          ),
+    };
     final workspace = EditorWorkspace(
       root: request.workspace,
       files: List.unmodifiable(files),
       repository: repository,
+      includeHidden: request.includeHidden,
+      languageServices: genericServices,
       languageService: request.enableLsp
-          ? DartLanguageService(workspaceRoot: request.workspace)
+          ? DartLanguageService(
+              workspaceRoot: request.workspace,
+              snippetVariables: bootSettings.snippetVariables,
+              startProcess: (dartLspParts == null || dartLspParts.isEmpty)
+                  ? null
+                  : () => Process.start(
+                      dartLspParts.first,
+                      dartLspParts.sublist(1),
+                      workingDirectory: request.workspace,
+                    ),
+            )
           : null,
       syntaxHighlighter: syntaxHighlighter,
     );

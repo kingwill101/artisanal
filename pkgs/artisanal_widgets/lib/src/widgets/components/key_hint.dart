@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, Layout, Style;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -22,6 +22,7 @@ class KeyHint extends StatelessWidget {
     this.keyStyle,
     this.descriptionStyle,
     this.gap = 1,
+    this.onTap,
     super.key,
   });
 
@@ -52,6 +53,12 @@ class KeyHint extends StatelessWidget {
   /// Gap between the key badge and description (default: 1).
   final int gap;
 
+  /// Optional mouse activation. When non-null the hint is clickable
+  /// (whole badge + description) and runs this callback — the same
+  /// handler the keyboard shortcut would trigger — without taking
+  /// keyboard focus. Null (default) renders a passive label.
+  final CmdCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
@@ -67,16 +74,35 @@ class KeyHint extends StatelessWidget {
       descriptionStyle ?? sbTheme?.labelStyle ?? theme.bodySmall,
     )..foreground(dFg);
 
-    return Row(
-      gap: gap,
-      children: [
-        Frame(
-          padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
-          background: kBg,
-          child: Text(keyLabel, style: kStyle),
-        ),
-        Text(description, style: dStyle),
-      ],
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30));
+        // Key frame padding (2) + gap.
+        final descBudget = width - (Layout.visibleLength(keyLabel) + 2) - gap;
+        return Row(
+          gap: gap,
+          children: [
+            Frame(
+              padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
+              background: kBg,
+              child: Text(keyLabel, style: kStyle),
+            ),
+            Expanded(
+              child: Text(
+                description,
+                style: dStyle,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: descBudget > 3 ? descBudget : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
+    if (onTap == null) return content;
+    return GestureDetector(onTap: onTap, child: content);
   }
 }

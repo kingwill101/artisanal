@@ -29,6 +29,7 @@ const ghPullRequestFields = <String>[
   'body',
   'url',
   'author',
+  'assignees',
   'headRefOid',
   'additions',
   'deletions',

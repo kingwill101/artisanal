@@ -1,0 +1,40 @@
+
+  ★ Widget + Zone Demo                                                               Preset: Adaptive core  Counter: 0
+
+
+
+  Layout      Theme      Stack      Components
+
+
+                                                                                                               tap
+  Row + Column                                                                                        Clicks
+
+  ──────────────────────────────                                                                      0
+
+
+     A             Fixed             C
+
+                                                                                                Mouse
+  Align + Padding + SizedBox
+                                                                                                Click tabs
+
+   Pad                      Box                                                                 Hover buttons
+
+
+                     BR
+
+  Wrap
+
+   Wrap   fits   to   width   nicely
+
+  Spacing uses gap + padding
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+1-4: tabs  ↑↓ scroll  ctrl+p: commands    Theme prev      Theme next    q: quit

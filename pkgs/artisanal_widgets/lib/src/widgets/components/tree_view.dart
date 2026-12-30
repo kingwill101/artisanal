@@ -257,6 +257,14 @@ class _TreeViewState<T> extends State<TreeView<T>> {
     );
   }
 
+  T _nodeValue(TreeViewNode<T> node) {
+    if (node is T) return node as T;
+    throw StateError(
+      'TreeViewNode.value must be provided when the TreeView value '
+      'type is not TreeViewNode<T> (node label: "${node.label}").',
+    );
+  }
+
   List<bubbles.TreeItem<T>> _compatibilityItems(List<TreeViewNode<T>> nodes) {
     final byId = <String, TreeViewNode<T>>{};
 
@@ -274,7 +282,7 @@ class _TreeViewState<T> extends State<TreeView<T>> {
             return bubbles.TreeItem<T>(
               id: id,
               label: node.label,
-              value: (node.value ?? node) as T,
+              value: node.value ?? _nodeValue(node),
               children: convert(node.children, path),
               icon: node.icon,
               initiallyExpanded: node.expanded,

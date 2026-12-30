@@ -26,9 +26,394 @@
   unchanged, reduced motion snaps changes to their target, and implicit
   animation ticks are scheduled after widget reconciliation so a single
   property change advances without waiting for another event.
+- `_RenderTextArea.layout` reuses the cached view when a
+  fingerprint of view-relevant model state (document identity/
+  revision, cursor/selection, folds, viewport, dimensions,
+  virtual/inline versions) is unchanged, instead of rebuilding
+  `model.view()` on every layout pass. Model/config assignment
+  in `updateRenderObject` invalidates unconditionally as a
+  backstop for state outside the fingerprint (decorations,
+  styles, completions).
+
+- `TextAreaController.replaceTextRange` exposes the model's
+  range-local edit (one undoable edit, no whole-text join) with
+  listener notification.
+
+- `CodeEditor` built-in syntax highlighting no longer
+  materializes the whole text per notification: the syntax
+  session syncs directly (it already identity-checks the
+  document storage), and tokenization is skipped above 8M
+  graphemes instead of freezing the first frame on multi-MB
+  files. `TextArea` change snapshots track document storage
+  identity/revision instead of joined text, so `onChanged`
+  fires only on real text changes without joining the document
+  on cursor moves or notifications. `TextAreaController` gained
+  a non-consuming `lastDocumentChange` peek.
+
+- `TextEditor` no longer joins and rescans the whole document on
+  every build: dirty state is tracked by document revision
+  (reverting content by editing back still counts as dirty until
+  saved, matching VS Code), the header is only constructed when
+  chrome is shown, and the character count uses the model's
+  grapheme length instead of iterating all runes.
+
+- Commands returned by `didUpdateWidget` during a hosted render frame
+  now run without waiting for input. Replacing a `FutureBuilder` future
+  through `pumpWidget` starts the new subscription on the reused state.
+- Removed unconditional timing prints from `WidgetTester.pumpWidget`.
+
+- Stack and container padding measure each row once and reuse content
+  that already fits. Containers use a bulk fill for fresh backgrounds.
+- `WidgetApp.updateRoot` replaces the root widget in place
+  (preserving element/`State` identity where types and keys match).
+  `WidgetTester.pumpWidget` now uses it when mount options and
+  terminal size are unchanged — matching Flutter test semantics —
+  instead of disposing and remounting the whole program per call.
+  Renderer capture accumulates across in-place updates and resets
+  when a change in mount options or dimensions starts a new program.
+- `RenderDelegateBox` reuses its last measured size when the paint
+  delegate and layout constraints are unchanged, instead of
+  re-measuring the whole painted string on every layout pass.
+  The delegate setter still invalidates the cache.
+
+
+- Navigator 2.0 (declarative routing) parity: `Navigator.pages` with
+  `Page` objects (`createRoute` cached by page key; rebuilds
+  reconcile push/remove/reorder while retaining routes and State),
+  `onPopPage` pop veto, and `onDidRemovePage`; new `Router<T>`
+  widget wiring `RouterDelegate<T>` + `RouteInformationParser<T>` +
+  `RouteInformationProvider` (with `MemoryRouteInformationProvider`
+  and `RouteInformation`); and `BackButtonDispatcher` /
+  `RootBackButtonDispatcher` / `ChildBackButtonDispatcher` priority
+  stack — when a dispatcher is provided to `Router`, Escape routes
+  through it to `delegate.popRoute()` instead of the navigator's
+  pop behavior. Concrete page type: `TerminalPage` (the
+  `MaterialPage` analog, with optional entrance animation).
+  Restoration (`Page.restorationId`) is carried but not yet honored.
+
+- Navigator 2.0 review fixes: page routes for concrete result types
+  (e.g. `TerminalPage<String>`) install correctly — route completers
+  are created with the route's own type argument instead of
+  `Completer<dynamic>`; back-button dispatch snapshots the priority
+  stack and offers each dispatcher at most once per invocation, so
+  a callback that claims priority mid-dispatch terminates instead
+  of looping forever; `Router` drops stale async parse results
+  when a newer location has already applied, and a pre-configured
+  delegate renders even without a `RouteInformationProvider`
+  ancestor (missing both is now a debug assertion).
+
+- Navigator 2.0 follow-up fixes: duplicate page keys now throw a
+  `StateError` in release mode too (previously assert-only, with
+  silent stack corruption in release); unkeyed pages match as a
+  subsequence by runtime type (Flutter-style) instead of
+  positionally, so removing one unkeyed page no longer reshuffles
+  survivors' routes; Escape declined by every back-button callback
+  now falls through to the routed subtree (new
+  `BuildContext.dispatchToSubtree`) instead of being swallowed;
+  `Router` defers/coalesces setState when a delegate notifies
+  synchronously during build; and `Page.restorationId` is honored
+  via `RestorationScope`/`RestorationBucketScope` +
+  `RestorableStateMixin` (in-memory buckets), with the id carried
+  on `RouteSettings.restorationId`.
+
+- Fixed retained declarative page routes freezing at their first
+  child builder: `PageRoute.updateContent` now refreshes
+  builder/animation from the updated `TerminalPage` during page
+  reconciliation, so same-key page rebuilds repaint with new
+  content while keeping route State.
+
+- Page refresh generalized: new `Page.updateRoute` hook (implemented
+  by `TerminalPage`) refreshes retained routes for custom pages too;
+  `PageRoute` builder/animation fields are private with getters
+  (`updateContent` is the only mutator); retained route settings
+  refresh on reconcile (`Route.updateSettings`); page-route entries
+  choose animated/plain per build and frame durations sync live, so
+  transition changes apply to retained routes.
+
+- Navigator Flutter-parity additions: pattern routes capture path
+  parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
+  read via the new `Route.of(context)` accessor backed by a route
+  scope installed around every entry); `onGenerateInitialRoutes` for
+  deep-link stacks; `pushAndRemoveUntil`/`pushNamedAndRemoveUntil`,
+  `removeRoute`/`removeRouteBelow`, and `maybePop`; `Navigator.of(
+  rootNavigator:)` / new `BuildContext.findRootAncestorStateOfType`;
+  `RouteAware` + `RouteObserver` lifecycle forwarding; and animated
+  `PageRoute`s via `animationStyle`/`transitionBuilder` (forward-only
+  fade/custom transition, no reverse or secondary animation).
+  Pattern matching is a go_router-style extension beyond Flutter
+  (Flutter named routes are exact-match only).
+
+
+- Fixed element identity handling: `StatelessElement`,
+  `StatefulElement`, and `InheritedElement` now skip update
+  entirely for identical widget instances. Previously they
+  marked themselves dirty (and fired `didUpdateWidget`)
+  regardless, so `InheritedWidget` subtrees rebuilt wholesale
+  on every ancestor update and `updateShouldNotify: false`
+  scopes still rebuilt their dependents with fresh values.
+  Dependents now rebuild only when notified, and identical
+  children short-circuit reconciliation.
+
+
+- `KeyHint` gained an optional `onTap` callback: when set, the
+  whole hint (badge + description) is clickable and runs the
+  callback — the same handler the keyboard shortcut triggers —
+  without taking keyboard focus. This matches OpenCode/OpenTUI
+  footer hints and Textual's clickable `FooterKey`, and applies
+  to `StatusBar` items built from `KeyHint`s.
+
+- `PromptFooterBar` hints now allocate greedily: early hints
+  render whole at natural width, the first overflowing hint
+  ellipsizes, and later hints drop — instead of proportional
+  flex shrinking every hint to fragments (or dropping nearly
+  all of them) at moderate widths. `StatusBar` likewise drops
+  `KeyHint` items that overflow whole instead of clipping them
+  mid-hint, and reserves measurable leading/trailing widths.
+  Row/Column layout snapshots its children so layout-time
+  rebuilds cannot corrupt flex allocation.
+
+- `NavigatorObserver.didReplace` now fires on `pushReplacement`
+  (a single replace event instead of remove + push). `PanelBox`
+  titles ellipsize within the header instead of clipping
+  mid-word, and `Text` with ellipsis overflow but no `maxWidth`
+  now ellipsizes to its allocated constraint at paint time.
+  `ReloadFileWatcher`'s hidden-file filtering only applies to
+  segments below the watched root, so roots inside hidden
+  directories (e.g. `~/.config/app`) receive events again.
+
+- Escape dispatch hardening: `DialogStack` pops via a guard around
+  the dialog subtree (a dialog callback that already popped the
+  stack is not popped twice, and Escape no longer falls through
+  the modal blocker into the frozen background), `Drawer` dismisses
+  via a guard around its panel so nested/covered drawers cannot
+  steal Escape from the visible one, and `Modal`'s input blocker
+  consumes Escape to keep the background shielded. Tab recovery no
+  longer steals Tab from a focused control in a sibling controller
+  (recovery requires that no controller holds focus), removing a
+  focused control no longer strands a dirty registration in the
+  build queue, and `PromptFooterBar` renders short hints that
+  already fit instead of dropping them under the truncation budget.
+
+- Opt-in global text selection: `WidgetApp` now accepts
+  `textSelectionMode` (`global`, `scopedOnly` default, `disabled`) and
+  `copySelectionOnRelease`. In `global` mode `WidgetApp` owns a
+  `SelectionController` exposed through `GlobalSelectionScope`, registers
+  plain `Text`/rich text renderables from the render tree, supports
+  cross-widget drag selection with Ctrl+press extension, highlights selected
+  cells in the final frame, and copies on release when configured. Existing
+  `SelectionArea` subtrees shadow global selection and the default
+  `scopedOnly` mode preserves prior behavior. Global selection respects
+  clipping/occlusion, clears when content scrolls, preserves link, menu, and
+  focused-input interactions, and honors widget/rich-text selection highlight
+  style overrides over the app theme fallback. The active mode can be changed at runtime
+  through `WidgetApp.textSelectionMode`, and `GlobalSelectionScope.modeOf`
+  exposes it to descendants. The selection demo (`example/selection/main.dart`)
+  switches between all three modes.
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
-  backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
+  backed by `ProgramStatusStore` or `ProgramStatusPresentation`. Preserve
+  complete percentages in narrow panes and measure status text in cells.
+
+- Keep `DialogSelect` and `SettingsList` selections visible on open, after
+  filtering, and when wrapped descriptions reflow on resize. Settings hints
+  reflect keyboard focus and adjustment bounds.
+- Show focus on the button frame even for custom children, without shifting
+  nearby controls. Keep the widget gallery's controls visible while scrolling.
+
+- Distinguish keyboard focus from mouse hover on `Checkbox`, `Radio`,
+  `Switch`, `InputChip`, `Slider`, and `RangeSlider` by underlining the
+  indicator/thumb on focus (hover stays bold). `ListTile` and the
+  `Accordion` header now activate with Enter/Space when focused, with a
+  matching focus underline and optional `autofocus`/`focusId`/
+  `focusController` parameters.
+- Ellipsize `Tabs` labels, collapse `Breadcrumbs` middles, and ellipsize
+  `StatusBar` text items when they exceed the available width, instead of
+  clipping tabs/items off the edge. `CommandPalette` now reveals its
+  selection through the shared measured-bounds picker scrolling used by
+  `DialogSelect` and `SettingsList`; the gallery demo gains a working
+  Ctrl+P command palette and the standalone palette demo now wraps its
+  scroller so palette keys are not shadowed.
+
+- Keep `PopupMenuButton` menus on screen: cap the menu to the rows
+  available below the trigger (or the new `menuMaxHeight`) and scroll the
+  highlighted item into view with measured picker scrolling, including
+  scroll-aware hit testing in floating overlay mode. Dim disabled
+  `Accordion` headers and disabled breadcrumb items so they no longer
+  render identically to enabled ones.
+
+- Fix `PopupMenuButton` hover lag in floating mode: stop clearing the
+  row/line caches and marking the floating entry dirty on every host
+  rebuild (mouse motion in `MouseMode.allMotion` made every motion event
+  pay a full menu rebuild plus geometry walk). Caches now key on item
+  values and invalidate only when entries actually change; measured
+  floating hover cost dropped from ~46ms to ~0.6ms per motion event.
+- Add default Tab traversal: when a focused widget does not consume Tab
+  itself, Tab moves focus to the next focusable (Shift+Tab: previous)
+  within its `FocusController`, respecting traps. Components that treat
+  Tab as an editing/navigation key (`SettingsList`, editors,
+  `DialogConfirm`, command palette) keep their behavior.
+- Budget `Tabs`, `Breadcrumbs`, and `StatusBar` ellipsizing against the
+  widget's own layout constraints (via `LayoutBuilder`) instead of the
+  whole terminal, so they collapse correctly inside panels and split
+  panes. The widget gallery now exercises sliders, range slider, input
+  chip, disabled controls, a tall scrolling popup menu, long collapsing
+  breadcrumbs, ellipsizing tabs, and a status bar.
+
+- `Select` cycles backward as well as forward: ←/→/↑/↓ now move between
+  options when focused (Enter/Space still cycles forward), and `Select`
+  accepts `autofocus`/`focusId`/`focusController`. `Button` gains an
+  additive `onKey` hook consulted before activation.
+- Wrap long `Tooltip` messages to the viewport width instead of
+  truncating them mid-sentence, tint focused `ListTile` row backgrounds
+  so widget titles (which cannot be underlined) still show focus, fail
+  `TreeView` compatibility conversion with an actionable message when a
+  node value is required but missing, and add a `TreeView` demo to the
+  widget gallery.
+- Add `WidgetTester.mouseWheel(x, y, delta)` for scripted wheel pulses
+  (signed like scrollbars, with shift/ctrl/alt modifiers), so wheel
+  scrolling — including over popup menus — is directly testable.
+- Fit `DataTable` columns to the available width: shrink columns
+  proportionally and ellipsize cell text instead of painting past the
+  edge of narrow panes. Make the `ResizableSplitView` separator
+  keyboard-adjustable (focus it, then arrows resize by one cell, Shift
+  by five, Home/End jump to the extremes; additive
+  `autofocus`/`focusId`/`focusController`). The gallery gains
+  `DataTable` and `ResizableSplitView` demos.
+- Consume arrow keys that change `Slider`/`RangeSlider`/`Select`
+  values (and split-view drag deltas) so enclosing scroll views don't
+  also scroll; `Checkbox`/`Radio`/`Switch` gain a `registerFocus`
+  opt-out so list-tile variants expose a single Tab stop owned by the
+  tile. `DataTable` fitting now copies pristine measured widths per
+  layout pass and truncates/pads by terminal cells. `PopupMenuButton`
+  no longer applies a stale scroll offset when the menu fits, resets
+  its offset on close, and rebuilds the floating menu when appearance
+  properties change. `Tooltip` wrap width accounts for custom
+  padding.
+- Make `SubagentRow` keyboard-openable: the row is now focusable
+  (Enter/Space opens it, title underlines on focus) with additive
+  `autofocus`/`focusId`/`focusController`.
+- `GitDiffViewer` now jumps to the top/bottom with Home/End (via new
+  viewport goto bindings in core).
+- `Drawer` dismisses with Escape when dismissible (previously
+  backdrop-tap only), handled post-child so nested content keeps
+  first claim on Escape and `onDismiss`'s command is returned;
+  width now comes from layout constraints with a MediaQuery
+  fallback. `Sidebar` clamps its width to the available space minus
+  the gap instead of painting past the edge.
+- Focus disable paths drop navigation membership before clearing
+  focus (a synchronous `onBlur: controller.next` can no longer
+  re-select the just-disabled control), and explicitly-controlled
+  `Focusable`s recover Tab traversal without a `FocusScope`.
+- `PromptFooterBar` hints allocate proportionally to natural width
+  (hints that fit together render in full); `StatusLine` reserves
+  spacer cells inside its width budget.
+- More narrow-width ellipsizing: `KeyHint` descriptions,
+  `ProgressIndicator`/`LinearProgressIndicator` bar cells clamp to
+  the available width including label/borders, `StatusLine` text
+  regions allocate by priority (left, right, center) and ellipsize,
+  `DiffReviewPane` header path and file names ellipsize, and
+  `PromptFooterBar` hints shrink/drop cleanly instead of clipping
+  key labels mid-word. `DebugConsole` rows now pass an explicit
+  `maxWidth` so their ellipsis overflow actually engages.
+- `FadeModalBarrier` dismisses on unconsumed Escape (post-child,
+  returning `onDismiss`'s command); `DialogStack` pops on Escape
+  only after the top dialog's own Escape handling runs, so
+  `DialogConfirm.onCancel` fires before the pop. `Modal`'s input
+  blocker lets Escape fall through to post-child handlers instead
+  of consuming it mid-dispatch.
+- Heatmap x labels align to their cells (truncated to cell width)
+  over a reserved label row instead of running together across the
+  full width.
+- Focus recovery moved to scope/input boundaries (`FocusController.
+  recoverTabTraversal`): Tab resumes after disable/re-enable in
+  Focusable and input-only scopes without an idle sibling scope
+  stealing Tab from a focused control elsewhere. `Focusable`
+  controller transfers unregister from the previous controller.
+  Deletable `Chip` only deletes on primary focus (nested controls
+  keep their activation).
+- LayoutBuilder width lookups fall back to intrinsic sizing when no
+  MediaQuery ancestor exists instead of throwing.
+- `CommandPalette` descriptions get an explicit bounded width so
+  short descriptions no longer reserve half the row; `Pagination`
+  compact label budget matches the actual compact controls;
+  `ToolCard` flex weights use usable natural widths so short headings
+  don't starve long file paths.
+- `StatusSection` headers are now keyboard-focusable toggles
+  (Enter/Space) with a focus underline, and long titles ellipsize
+  inside the row. `Chip` delete is keyboard-operable (Enter/Space/
+  Delete/Backspace) with focus styling when `onDeleted` is set.
+- Narrow-width fixes: `PermissionDock` title ellipsizes and its
+  action chips wrap with the hint stacked below; `ToolCard` heading
+  and file path ellipsize against layout width (a long path no longer
+  starves the heading to invisibility) and `ToolCardInline` labels
+  ellipsize; `Pagination` compacts to icon prev/next around an
+  ellipsized page label below 48 columns; `WhichKeyPanel` columns
+  never exceed the available width and descriptions ellipsize by
+  display width; `SubagentRow`, `ConnectionBadge`, `PromptStashPanel`,
+  and `CommandPalette` descriptions ellipsize against layout budgets
+  instead of clipping mid-word.
+- Focus traversal hardening: disabled `Focusable`/`TextField`/`TextArea`
+  nodes keep their ancestry entry (only navigation membership follows
+  `enabled`, clearing focus on disable) so enabled descendants stay
+  reachable inside trapped scopes; Tab/Shift+Tab resume traversal when
+  nothing holds focus (disable → re-enable recovery); disabled text
+  fields are skipped by Tab instead of stranding focus.
+- Preserve model-supplied `TextField` suggestion settings when neither
+  `suggestions` nor `showSuggestions` is passed as a widget property.
+- `Select` arrow keys propagate when the value cannot change (single
+  enabled option), matching `Slider` at-bound behavior.
+- `ListTile` row activation only fires on primary row focus (nested
+  trailing actions keep their Enter/Space), and selected tiles with
+  widget titles tint on focus.
+- `PopupMenuButton` detects in-place `items` mutations via a retained
+  snapshot, caps never shrink below border + one row, and the
+  scrolling menu frame is constrained to the placement/hit-test width.
+- `DataTable` width correction removes the full excess in one pass
+  instead of stopping at a fixed pass limit over budget.
+- `TextEditor` find/goto bars flow below a body that shrinks by the
+  bar height, keeping the revealed match visible above the bar.
+- `AutocompleteOverlay` now windows around the selected item (the
+  highlighted row stays visible when `selectedIndex` is past the first
+  page, with above/below overflow counts) and ellipsizes header query,
+  labels, and descriptions against its actual layout width instead of
+  clipping mid-word.
+- Ellipsize `CommandPalette` item labels against the palette width
+  (accounting for row/list padding, frame border, and the trailing
+  description/shortcut columns) instead of clipping them mid-word at
+  narrow widths. The label is allocated first and the description
+  takes the remainder (ellipsized, or hidden when fewer than four
+  cells remain), so a long description can no longer starve the
+  label to a stub.
+- Overlay the `TextEditor` find/goto bars on the bottom of the editor
+  instead of extending its height, so at full-screen sizes the bar and
+  its match status stay on-screen instead of rendering below the fold.
+  Toggling the bar no longer remounts the editor subtree.
+- Show `TextField` suggestions when only `suggestions` is passed
+  (previously they stayed hidden unless `showSuggestions: true` was
+  also set, because the core model defaults to hidden).
+- Wrap `StepIndicator` labels/descriptions within the available width
+  instead of overflowing narrow panes, and add
+  `autofocus`/`focusId`/`focusController` passthrough to `ActionChip`,
+  `ChoiceChip`, and `FilterChip` (matching `Button`, `InputChip`, and
+  `Select`). The gallery's Forms panel gains an action/choice/filter
+  chip row.
+- Clamp `DialogSelect`/`SettingsList` dialog size and `Drawer` width to
+  the viewport (with a 1-cell backdrop strip preserved for drawers), and
+  ellipsize the `DialogSelect` footer hints instead of colliding with
+  the item count at narrow widths.
+- Add a visual regression gallery (`test/visual_gallery_test.dart`):
+  native-frame text goldens for focused buttons, dialogs, settings,
+  popup menus, tables, palettes, tabs, and the main gallery demo at
+  representative sizes (including sparkline legends and the git diff
+  viewer). Regenerate with `UPDATE_VISUAL_GOLDENS=1`.
+- Make `AccentPanel` headers and `ActionButton` keyboard-focusable:
+  both were pointer-only (no focus registration, Enter/Space did
+  nothing). Headers toggle expansion and buttons activate from the
+  keyboard, with visible focus (title underline / background tint +
+  label underline) and additive `autofocus`/`focusId`/
+  `focusController`. Stack `MetricDisplay` label over value when the
+  row exceeds its available width. The gallery gains `AccentPanel` and
+  `ActionButton` demos.
 
 - Repaint asynchronous state and listenable changes without waiting for input
   or enabling periodic frame ticks.

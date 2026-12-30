@@ -13,6 +13,7 @@ w.Widget githubDashboardTopBar({
   required int issueCount,
   required int pullRequestCount,
   required int workflowRunCount,
+  int notificationCount = 0,
   required GithubPageStatus pageStatus,
   required int width,
   required tui.Cmd? Function(int index) onTabChanged,
@@ -42,6 +43,7 @@ w.Widget githubDashboardTopBar({
               issueCount: issueCount,
               pullRequestCount: pullRequestCount,
               workflowRunCount: workflowRunCount,
+              notificationCount: notificationCount,
               onTabChanged: onTabChanged,
             ),
           if (width >= 92) w.Spacer(size: 2),
@@ -66,6 +68,7 @@ w.Widget githubDashboardTopBar({
           issueCount: issueCount,
           pullRequestCount: pullRequestCount,
           workflowRunCount: workflowRunCount,
+          notificationCount: notificationCount,
           onTabChanged: onTabChanged,
         ),
       w.Divider(
@@ -81,6 +84,7 @@ w.Widget _topTabs({
   required int issueCount,
   required int pullRequestCount,
   required int workflowRunCount,
+  int notificationCount = 0,
   required tui.Cmd? Function(int index) onTabChanged,
 }) {
   return w.Tabs(
@@ -93,6 +97,7 @@ w.Widget _topTabs({
       w.TabItem('2 Issues $issueCount'),
       w.TabItem('3 PRs $pullRequestCount'),
       w.TabItem('4 Actions $workflowRunCount'),
+      w.TabItem('5 Inbox $notificationCount'),
     ],
   );
 }

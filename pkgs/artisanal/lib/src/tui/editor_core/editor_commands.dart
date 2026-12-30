@@ -92,6 +92,8 @@ abstract final class EditorCommandIds {
   static const moveLineUp = 'editor.action.moveLineUp';
   static const moveLineDown = 'editor.action.moveLineDown';
   static const toggleFold = 'editor.action.toggleFold';
+  static const collapseFold = 'editor.action.collapseFold';
+  static const expandFold = 'editor.action.expandFold';
   static const foldAll = 'editor.action.foldAll';
   static const unfoldAll = 'editor.action.unfoldAll';
   static const goToMatchingBracket = 'editor.action.jumpToBracket';

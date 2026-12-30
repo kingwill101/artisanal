@@ -16,6 +16,31 @@ class _ValueScope extends InheritedWidget {
   }
 }
 
+class _GatedScope extends InheritedWidget {
+  _GatedScope({
+    required this.value,
+    required this.notify,
+    required super.child,
+  });
+
+  final int value;
+  final bool notify;
+
+  @override
+  bool updateShouldNotify(covariant _GatedScope oldWidget) => notify;
+}
+
+class _CountingReader extends StatelessWidget {
+  static int builds = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    builds++;
+    final v = context.dependOnInheritedWidgetOfExactType<_GatedScope>()?.value;
+    return Text('v=$v');
+  }
+}
+
 class _Dependent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -50,6 +75,31 @@ void main() {
       tree.render();
       expect(owner.hasDirty, isFalse);
     }
+
+    tree.unmount();
+  });
+
+  test('notify=false keeps dependents stale; identical children skip', () {
+    _CountingReader.builds = 0;
+    final reader = _CountingReader();
+    final owner = BuildOwner();
+    final tree = ElementTree(
+      _GatedScope(value: 1, notify: true, child: reader),
+      owner: owner,
+    );
+    tree.render();
+    final afterMount = _CountingReader.builds;
+
+    // Same child instance, new scope value, notify suppressed:
+    // the dependent must not rebuild.
+    tree.update(_GatedScope(value: 2, notify: false, child: reader));
+    tree.render();
+    expect(_CountingReader.builds, afterMount);
+
+    // Notify enabled: the dependent rebuilds exactly once.
+    tree.update(_GatedScope(value: 3, notify: true, child: reader));
+    tree.render();
+    expect(_CountingReader.builds, afterMount + 1);
 
     tree.unmount();
   });

@@ -31,6 +31,21 @@ abstract class RenderObject {
   /// Whether this render object (or a descendant in its subtree) needs paint.
   bool get paintDirty => _paintDirty;
 
+  /// Whether descendants are clipped to this render object's bounds when
+  /// painted.
+  bool get clipsDescendantsToBounds => false;
+
+  /// Translation applied to descendants when this render object paints them.
+  Offset get descendantPaintOffset => Offset.zero;
+
+  /// Clip rectangle applied to descendants, in this render object's
+  /// coordinate space, or `null` when descendants are not clipped.
+  ({double left, double top, double right, double bottom})?
+  get descendantClipBounds {
+    if (!clipsDescendantsToBounds) return null;
+    return (left: 0, top: 0, right: size.width, bottom: size.height);
+  }
+
   /// Whether all pending invalidations explicitly preserve layout geometry.
   ///
   /// A generic invalidation takes precedence over a later paint-only request.
@@ -88,8 +103,9 @@ abstract class RenderObject {
     // Test children in reverse order (last painted = on top).
     for (var i = children.length - 1; i >= 0; i--) {
       final child = children[i];
-      final childX = localX - child.offset.dx;
-      final childY = localY - child.offset.dy;
+      final paintOffset = descendantPaintOffset;
+      final childX = localX - child.offset.dx - paintOffset.dx;
+      final childY = localY - child.offset.dy - paintOffset.dy;
       if (childX < 0 ||
           childY < 0 ||
           childX >= child.size.width ||
@@ -156,20 +172,38 @@ class RenderDelegateBox extends RenderBox {
 
   Object Function() _paintDelegate;
   String? _lastPaint;
+  BoxConstraints? _lastLayoutConstraints;
+  Size? _lastMeasuredSize;
 
   set paintDelegate(Object Function() value) {
     _paintDelegate = value;
     _lastPaint = null;
+    _lastMeasuredSize = null;
   }
 
   @override
   void layout(BoxConstraints constraints) {
+    final lastPaint = _lastPaint;
+    final lastSize = _lastMeasuredSize;
+    if (lastPaint != null &&
+        lastSize != null &&
+        _lastLayoutConstraints == constraints) {
+      // Delegate output and constraints are unchanged since the
+      // last measurement (the setter above invalidates on
+      // replacement), so the cached size is still exact. This
+      // skips re-measuring the whole painted string per frame.
+      this.constraints = constraints;
+      size = constraints.constrain(lastSize);
+      return;
+    }
     super.layout(constraints);
     final content = _viewToString(_paintDelegate());
     _lastPaint = content;
     final width = Layout.getWidth(content).toDouble();
     final height = Layout.getHeight(content).toDouble();
     size = constraints.constrain(Size(width, height));
+    _lastLayoutConstraints = constraints;
+    _lastMeasuredSize = size;
   }
 
   @override

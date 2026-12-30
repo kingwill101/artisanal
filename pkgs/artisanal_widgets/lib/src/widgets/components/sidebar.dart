@@ -39,13 +39,26 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bar = SizedBox(width: width, child: sidebar);
-    final spacer = gap > 0 ? SizedBox(width: gap) : SizedBox.shrink();
-    return Row(
-      gap: 0,
-      children: side == SidebarSide.left
-          ? [bar, spacer, Expanded(child: child)]
-          : [Expanded(child: child), spacer, bar],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Never wider than the available space (minus the gap), so
+        // the main content keeps at least zero cells instead of the
+        // row painting past the edge.
+        final avail = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : width + gap;
+        final barWidth = width < avail - gap
+            ? width
+            : (avail - gap > 0 ? avail - gap : 0);
+        final bar = SizedBox(width: barWidth, child: sidebar);
+        final spacer = gap > 0 ? SizedBox(width: gap) : SizedBox.shrink();
+        return Row(
+          gap: 0,
+          children: side == SidebarSide.left
+              ? [bar, spacer, Expanded(child: child)]
+              : [Expanded(child: child), spacer, bar],
+        );
+      },
     );
   }
 }

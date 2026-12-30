@@ -1,5 +1,9 @@
 library;
 
+// Initializing formals cannot be used for _RenderTextArea's
+// getter/setter-backed fields (see its constructor).
+// ignore_for_file: prefer_initializing_formals
+
 import 'package:artisanal/runtime.dart'
     show
         Cmd,
@@ -12,6 +16,7 @@ import 'package:artisanal/runtime.dart'
         View,
         TuiTrace;
 import 'package:artisanal/style.dart' show Layout, Style;
+import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:listen/listen.dart' show ChangeNotifier, ValueListenable;
 
 import '../animation/animated_builder.dart' show ListenableBuilder;
@@ -51,6 +56,9 @@ import 'package:artisanal/text_editing.dart'
         TextDiagnosticRange,
         TextPositionDiagnosticRange,
         TextLineDecoration,
+        TextSelectionSet,
+        InlineHint,
+        textInlayHintDecorationKey,
         textActiveLineDecorationKey,
         textActiveLineNumberDecorationKey,
         textDefaultDecorationLayerPriority,
@@ -71,8 +79,96 @@ import 'package:artisanal/text_editing.dart'
         textSearchMatchDecorationKey;
 import 'package:artisanal/uv.dart' show CursorShape;
 
+import '../core/element.dart' show Element, StatefulElement;
+
+/// Whether a [TextField] or [TextArea] in [root]'s subtree currently has
+/// focus.
+///
+/// Used by WidgetApp so global selection copy does not steal Ctrl+C from a
+/// focused text input.
+bool hasFocusedTextInput(Element root) {
+  var focused = false;
+  void visit(Element element) {
+    if (focused) return;
+    if (element is StatefulElement) {
+      final state = element.state;
+      if ((state is _TextFieldState && state._focused) ||
+          (state is _TextAreaState && state._focused)) {
+        focused = true;
+        return;
+      }
+    }
+    for (final child in element.children) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return focused;
+}
+
+/// Clears focus if a [TextField] or [TextArea] in [root]'s subtree is focused.
+///
+/// Used when a pointer press starts global selection so a previously focused
+/// input does not keep Ctrl+C or subsequent keys.
+bool blurFocusedTextInput(Element root) {
+  var blurred = false;
+  void blur(
+    FocusController? controller,
+    void Function() sync,
+    void Function() fallback,
+  ) {
+    if (controller != null) {
+      controller.clearFocus();
+      sync();
+    } else {
+      fallback();
+    }
+  }
+
+  void visit(Element element) {
+    if (element is StatefulElement) {
+      final state = element.state;
+      if (state is _TextFieldState && state._focused) {
+        blur(state._focusController, state._syncFocusFromController, () {
+          state._focused = false;
+          state._model.blur();
+          state.setState(() {});
+        });
+        blurred = true;
+      } else if (state is _TextAreaState && state._focused) {
+        blur(state._focusController, state._syncFocusFromController, () {
+          state._focused = false;
+          state._model.blur();
+          state.setState(() {});
+        });
+        blurred = true;
+      }
+    }
+    for (final child in element.children) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return blurred;
+}
+
 /// Signature for text change notifications from [TextField].
 typedef TextChangedCallback = void Function(String value);
+
+/// Called when the line-number gutter is pressed; the returned
+/// [Cmd] runs as part of the same update.
+typedef GutterTapCallback = Cmd? Function(int lineIndex);
+
+/// Called with the document (line, column) under the mouse on
+/// hover motion; the returned [Cmd] runs as part of the same update.
+typedef HoverPositionCallback = Cmd? Function(int line, int column);
+
+/// Called on right-button press over content with the document
+/// (line, column) hit; the returned [Cmd] runs as part of the
+/// same update (e.g. code actions at that position).
+typedef ContextMenuCallback = Cmd? Function(int line, int column);
 
 /// Range of text that is selected.
 class TextSelection {
@@ -153,7 +249,33 @@ class TextEditingValue {
 /// Whenever the user modifies a text field with an associated
 /// [TextEditingController], the text field updates [model] and the controller
 /// notifies its listeners.
+/// Makes [ChangeNotifier.notifyListeners] a no-op after disposal.
+///
+/// Retained widget elements can legitimately update (for example
+/// `CodeEditor.didUpdateWidget` clearing the old controller's
+/// decoration layer) in the same frame their owner disposed the
+/// controller — e.g. closing the active buffer disposes it before
+/// the pane reconciles to the next buffer. Notifying a disposed
+/// notifier asserts in package:listen, so post-dispose notifies
+/// are dropped instead of crashing the build.
+mixin _DisposeSafeNotifier on ChangeNotifier {
+  bool _notifierDisposed = false;
+
+  @override
+  void dispose() {
+    _notifierDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_notifierDisposed) return;
+    super.notifyListeners();
+  }
+}
+
 class TextEditingController extends ChangeNotifier
+    with _DisposeSafeNotifier
     implements ValueListenable<TextEditingValue> {
   TextEditingController({String? text, TextInputModel? model})
     : _model =
@@ -419,6 +541,9 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           theme.muted,
         ),
+        textInlayHintDecorationKey: theme.labelSmall.copy().foreground(
+          theme.muted,
+        ),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().background(
@@ -470,6 +595,9 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           theme.muted,
         ),
+        textInlayHintDecorationKey: theme.labelSmall.copy().foreground(
+          theme.muted,
+        ),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().background(
@@ -514,6 +642,7 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
 
 /// Controls the state of a [TextArea].
 class TextAreaController extends ChangeNotifier
+    with _DisposeSafeNotifier
     implements ValueListenable<String> {
   TextAreaController({String? text, TextAreaModel? model})
     : _model = model ?? TextAreaModel() {
@@ -543,6 +672,30 @@ class TextAreaController extends ChangeNotifier
     _model.value = value;
     notifyListeners();
   }
+
+  /// Sets virtual lines below [logicalLine] (see
+  /// `TextAreaModel.setVirtualLines`) and notifies listeners so the
+  /// render object repaints.
+  void setVirtualLines(int logicalLine, List<String> lines) {
+    _model.setVirtualLines(logicalLine, lines);
+    notifyListeners();
+  }
+
+  /// Removes virtual lines below [logicalLine] and notifies.
+  void clearVirtualLines(int logicalLine) {
+    _model.clearVirtualLines(logicalLine);
+    notifyListeners();
+  }
+
+  /// Removes all virtual lines and notifies.
+  void clearAllVirtualLines() {
+    _model.clearAllVirtualLines();
+    notifyListeners();
+  }
+
+  /// Virtual lines currently set below [logicalLine].
+  List<String> virtualLinesAt(int logicalLine) =>
+      _model.virtualLinesAt(logicalLine);
 
   /// Current cursor line.
   int get line => _model.line;
@@ -582,6 +735,28 @@ class TextAreaController extends ChangeNotifier
   /// Returns and clears the most recent document-aware text change, if any.
   TextDocumentChange? consumeLastDocumentChange() {
     return _model.consumeLastDocumentChange();
+  }
+
+  /// The most recent document-aware text change without consuming
+  /// it (see [consumeLastDocumentChange]).
+  TextDocumentChange? get lastDocumentChange => _model.lastDocumentChange;
+
+  /// Replaces a grapheme range as one undoable edit without
+  /// materializing the whole text (see
+  /// `TextAreaModel.replaceTextRange`) and notifies listeners
+  /// when the text changed.
+  TextDocumentChange replaceTextRange({
+    required int startOffset,
+    required int endOffset,
+    String replacement = '',
+  }) {
+    final change = _model.replaceTextRange(
+      startOffset: startOffset,
+      endOffset: endOffset,
+      replacement: replacement,
+    );
+    if (!change.isNoop) notifyListeners();
+    return change;
   }
 
   /// Applies an offset-based editor-core command result.
@@ -675,6 +850,15 @@ class TextAreaController extends ChangeNotifier
       extentLine: extentLine,
       extentColumn: extentColumn,
     );
+    if (!before.matches(_model)) {
+      notifyListeners();
+    }
+  }
+
+  /// Replaces all selections (multi-cursor sets included).
+  void setSelections(TextSelectionSet selections) {
+    final before = _TextAreaControllerSnapshot.capture(_model);
+    _model.setSelections(selections);
     if (!before.matches(_model)) {
       notifyListeners();
     }
@@ -819,6 +1003,13 @@ class TextAreaController extends ChangeNotifier
     if (changed) {
       notifyListeners();
     }
+  }
+
+  /// Replaces one inline-hint layer and notifies on change.
+  bool setInlineVirtualLayer(String key, Iterable<InlineHint> hints) {
+    final changed = _model.setInlineVirtualLayer(key, hints);
+    if (changed) notifyListeners();
+    return changed;
   }
 
   /// Applies whole-line decorations to a named layer.
@@ -1116,7 +1307,8 @@ class TextAreaController extends ChangeNotifier
 
 class _TextAreaControllerSnapshot {
   const _TextAreaControllerSnapshot({
-    required this.text,
+    required this.storageIdentity,
+    required this.revision,
     required this.line,
     required this.column,
     required this.focused,
@@ -1126,7 +1318,13 @@ class _TextAreaControllerSnapshot {
     required this.selectedText,
   });
 
-  final String text;
+  /// Document storage identity + revision at capture time. Text
+  /// equality is tracked through these (persistent storages
+  /// change identity/revision exactly when the text does) so
+  /// capturing/matching never joins the whole document — on
+  /// multi-MB buffers that join cost seconds per keystroke.
+  final Object storageIdentity;
+  final int revision;
   final int line;
   final int column;
   final bool focused;
@@ -1136,8 +1334,10 @@ class _TextAreaControllerSnapshot {
   final String selectedText;
 
   static _TextAreaControllerSnapshot capture(TextAreaModel model) {
+    final document = model.document;
     return _TextAreaControllerSnapshot(
-      text: model.value,
+      storageIdentity: document.storageIdentity,
+      revision: document.revision,
       line: model.line,
       column: model.column,
       focused: model.focused,
@@ -1148,8 +1348,14 @@ class _TextAreaControllerSnapshot {
     );
   }
 
+  bool hasSameText(TextAreaModel model) {
+    final document = model.document;
+    return identical(storageIdentity, document.storageIdentity) &&
+        revision == document.revision;
+  }
+
   bool matches(TextAreaModel model) {
-    return text == model.value &&
+    return hasSameText(model) &&
         line == model.line &&
         column == model.column &&
         focused == model.focused &&
@@ -1304,7 +1510,8 @@ class TextField extends StatefulWidget {
   /// Maximum characters allowed (0 = unlimited).
   final int? charLimit;
 
-  /// Whether to show suggestions.
+  /// Whether to show suggestions. Defaults to true when [suggestions]
+  /// are provided; pass false to keep them hidden.
   final bool? showSuggestions;
 
   /// Suggestions for autocomplete.
@@ -1420,6 +1627,22 @@ class _TextFieldState extends State<TextField> {
 
     _applyConfig();
 
+    if (oldWidget.enabled != widget.enabled) {
+      // Disabled fields leave traversal (ancestry kept) and release
+      // focus so Tab cannot strand on them.
+      // Register non-focusable before clearing focus so a synchronous
+      // blur listener cannot re-select this field.
+      _focusController?.register(
+        _focusId,
+        parentId: FocusScope.nearestScopeId(context),
+        focusable: widget.enabled,
+      );
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
+      _syncFocusFromController();
+    }
+
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
       _resolveFocusController();
@@ -1469,7 +1692,11 @@ class _TextFieldState extends State<TextField> {
     if (TuiTrace.enabled) {
       TuiTrace.log('tf.resolve parentScopeId=$parentScopeId');
     }
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
 
     _syncFocusFromController();
   }
@@ -1488,7 +1715,11 @@ class _TextFieldState extends State<TextField> {
     _focusController?.addListener(_handleFocusChange);
 
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
 
     _autofocusSent = false;
 
@@ -1543,8 +1774,19 @@ class _TextFieldState extends State<TextField> {
       model.echoCharacter = widget.echoCharacter!;
     }
     if (widget.charLimit != null) model.charLimit = widget.charLimit!;
-    if (widget.showSuggestions != null) {
-      model.showSuggestions = widget.showSuggestions!;
+    // Effective flag first: the suggestions setter runs matching
+    // immediately, so it must see the final visibility (prefilled
+    // values complete without needing a keystroke first). Passing
+    // suggestions implies showing them unless explicitly opted out;
+    // hiding clears cached matches so stale completions neither render
+    // nor accept via Tab. When neither widget property is supplied,
+    // model-supplied suggestion settings are preserved untouched.
+    final effectiveShowSuggestions = widget.showSuggestions ?? true;
+    if (widget.showSuggestions != null || widget.suggestions != null) {
+      model.showSuggestions = effectiveShowSuggestions;
+      if (!effectiveShowSuggestions) {
+        model.suggestions = const [];
+      }
     }
     if (widget.collapseLargePaste != null) {
       model.collapseLargePaste = widget.collapseLargePaste!;
@@ -1558,7 +1800,7 @@ class _TextFieldState extends State<TextField> {
     if (widget.useVirtualCursor != null) {
       model.useVirtualCursor = widget.useVirtualCursor!;
     }
-    if (widget.suggestions != null) {
+    if (widget.suggestions != null && effectiveShowSuggestions) {
       model.suggestions = widget.suggestions!;
     }
     if (widget.styles != null) {
@@ -1597,6 +1839,7 @@ class _TextFieldState extends State<TextField> {
     final beforeFocused = _model.focused;
     final beforeSelStart = _model.selectionStart;
     final beforeSelEnd = _model.selectionEnd;
+    final beforeSuggestionIndex = _model.currentSuggestionIndex;
     final cmd = _controller.update(msg);
 
     _ensureStaticCursor();
@@ -1613,6 +1856,7 @@ class _TextFieldState extends State<TextField> {
         beforeFocused != _model.focused ||
         beforeSelStart != _model.selectionStart ||
         beforeSelEnd != _model.selectionEnd ||
+        beforeSuggestionIndex != _model.currentSuggestionIndex ||
         (focusCmd != null);
     if (changed) {
       setState(() {});
@@ -1628,12 +1872,24 @@ class _TextFieldState extends State<TextField> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!widget.enabled) return null;
-    if (!_isFocused) return null;
+    if (!_isFocused) {
+      // Input-boundary recovery: in an input-only scope whose focus
+      // was cleared (focused field disabled/re-enabled), Tab resumes
+      // traversal instead of being dropped (TextFields have no
+      // Focusable wrapper to recover at the scope boundary).
+      if (msg.key.type == KeyType.tab &&
+          (_focusController?.recoverTabTraversal(backwards: msg.key.shift) ??
+              false)) {
+        return Cmd.none();
+      }
+      return null;
+    }
     final beforeValue = _model.value;
     final beforePos = _model.position;
     final beforeSelStart = _model.selectionStart;
     final beforeSelEnd = _model.selectionEnd;
     final beforeFocused = _model.focused;
+    final beforeSuggestionIndex = _model.currentSuggestionIndex;
 
     final cmd = _applyUpdate(msg);
     if (cmd != null) return cmd;
@@ -1643,13 +1899,26 @@ class _TextFieldState extends State<TextField> {
         beforePos != _model.position ||
         beforeSelStart != _model.selectionStart ||
         beforeSelEnd != _model.selectionEnd ||
-        beforeFocused != _model.focused;
+        beforeFocused != _model.focused ||
+        beforeSuggestionIndex != _model.currentSuggestionIndex;
 
     // Key events use one-winner bubbling in Element.dispatch. If the focused
     // text model handled a key but produced no command, return Cmd.none() so
     // the event is still considered consumed and does not traverse the rest
     // of large sibling subtrees (which is expensive while typing).
     if (handledByModel) {
+      return Cmd.none();
+    }
+
+    // The field registers with the shared controller but builds no
+    // Focusable, so give unconsumed Tab the same traversal fallback
+    // (Tab acceptance of a completion is handled above and wins).
+    if (msg.key.type == KeyType.tab) {
+      if (msg.key.shift) {
+        _focusController?.previous();
+      } else {
+        _focusController?.next();
+      }
       return Cmd.none();
     }
 
@@ -1882,6 +2151,9 @@ class TextArea extends StatefulWidget {
     this.keyMap,
     this.cursor,
     this.onChanged,
+    this.onGutterTap,
+    this.onHoverPosition,
+    this.onContextMenu,
     this.focusController,
     this.focusId,
     this.autofocus = false,
@@ -1933,6 +2205,15 @@ class TextArea extends StatefulWidget {
   /// Called when the text changes.
   final TextChangedCallback? onChanged;
 
+  /// Gutter-press callback (see [GutterTapCallback]).
+  final GutterTapCallback? onGutterTap;
+
+  /// Mouse-hover callback receiving document (line, column).
+  final HoverPositionCallback? onHoverPosition;
+
+  /// Right-click context callback receiving document (line, column).
+  final ContextMenuCallback? onContextMenu;
+
   /// Optional focus controller for focus coordination.
   final FocusController? focusController;
 
@@ -1963,7 +2244,8 @@ class _TextAreaState extends State<TextArea> {
 
   TextAreaModel get _model => _controller.model;
 
-  String _lastValue = '';
+  Object? _lastStorageIdentity;
+  int _lastRevision = -1;
   FocusController? _focusController;
   FocusController? _localController;
   // Widget configurations get new IDs on rebuild; focus belongs to this state.
@@ -1975,10 +2257,22 @@ class _TextAreaState extends State<TextArea> {
   Theme? _themeFromContext;
   bool _themeResolved = false;
 
+  void _captureTextIdentity() {
+    final document = _controller.document;
+    _lastStorageIdentity = document.storageIdentity;
+    _lastRevision = document.revision;
+  }
+
+  bool get _textUnchangedSinceCapture {
+    final document = _controller.document;
+    return identical(_lastStorageIdentity, document.storageIdentity) &&
+        _lastRevision == document.revision;
+  }
+
   @override
   void initState() {
     super.initState();
-    _lastValue = _model.value;
+    _captureTextIdentity();
     _controller.addListener(_handleControllerChanged);
     _applyConfig();
     _resolveFocusController();
@@ -1999,6 +2293,20 @@ class _TextAreaState extends State<TextArea> {
     }
 
     _applyConfig();
+
+    if (oldWidget.enabled != widget.enabled) {
+      // Register non-focusable before clearing focus so a synchronous
+      // blur listener cannot re-select this field.
+      _focusController?.register(
+        _focusId,
+        parentId: FocusScope.nearestScopeId(context),
+        focusable: widget.enabled,
+      );
+      if (!widget.enabled && _focusController?.focusedId == _focusId) {
+        _focusController?.clearFocus();
+      }
+      _syncFocusFromController();
+    }
 
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
@@ -2021,8 +2329,10 @@ class _TextAreaState extends State<TextArea> {
   void _handleControllerChanged() {
     if (!mounted) return;
     setState(() {});
-    if (_lastValue != _controller.text) {
-      _lastValue = _controller.text;
+    if (!_textUnchangedSinceCapture) {
+      _captureTextIdentity();
+      // Only materialize the text when a callback will consume
+      // it; reading it here joins the whole document.
       widget.onChanged?.call(_controller.text);
     }
   }
@@ -2037,7 +2347,11 @@ class _TextAreaState extends State<TextArea> {
         (_localController ??= FocusController());
     _focusController?.addListener(_handleFocusChange);
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
     _syncFocusFromController();
   }
 
@@ -2050,7 +2364,11 @@ class _TextAreaState extends State<TextArea> {
     _focusController = scope;
     _focusController?.addListener(_handleFocusChange);
     final parentScopeId = FocusScope.nearestScopeId(context);
-    _focusController?.register(_focusId, parentId: parentScopeId);
+    _focusController?.register(
+      _focusId,
+      parentId: parentScopeId,
+      focusable: widget.enabled,
+    );
     _autofocusSent = false;
     _syncFocusFromController();
   }
@@ -2090,6 +2408,9 @@ class _TextAreaState extends State<TextArea> {
 
   void _applyConfig() {
     final model = _model;
+    model.onGutterTap = widget.onGutterTap;
+    model.onHoverPosition = widget.onHoverPosition;
+    model.onContextMenu = widget.onContextMenu;
     if (widget.prompt != null) model.prompt = widget.prompt!;
     if (widget.placeholder != null) model.placeholder = widget.placeholder!;
     if (widget.width != null) model.setWidth(widget.width!);
@@ -2147,8 +2468,8 @@ class _TextAreaState extends State<TextArea> {
     if (changed) {
       setState(() {});
     }
-    if (before.text != _model.value && _lastValue != _model.value) {
-      _lastValue = _model.value;
+    if (!before.hasSameText(_model) && !_textUnchangedSinceCapture) {
+      _captureTextIdentity();
       widget.onChanged?.call(_model.value);
     }
     if (cmd == null) return focusCmd;
@@ -2158,7 +2479,18 @@ class _TextAreaState extends State<TextArea> {
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!widget.enabled) return null;
-    if (!_isFocused) return null;
+    if (!_isFocused) {
+      // Input-boundary recovery: in an input-only scope whose focus
+      // was cleared (focused field disabled/re-enabled), Tab resumes
+      // traversal instead of being dropped (TextFields have no
+      // Focusable wrapper to recover at the scope boundary).
+      if (msg.key.type == KeyType.tab &&
+          (_focusController?.recoverTabTraversal(backwards: msg.key.shift) ??
+              false)) {
+        return Cmd.none();
+      }
+      return null;
+    }
     final before = _snapshot();
     final cmd = _applyUpdate(msg);
     if (cmd != null) return cmd;
@@ -2274,11 +2606,102 @@ class _TextAreaRender extends LeafRenderObjectWidget {
 }
 
 class _RenderTextArea extends RenderBox {
-  _RenderTextArea({required this.model, required this.configuredHeight});
+  _RenderTextArea({required TextAreaModel model, required int configuredHeight})
+    : _model = model,
+      _configuredHeight = configuredHeight;
 
-  TextAreaModel model;
-  int configuredHeight;
+  TextAreaModel _model;
+  int _configuredHeight;
+
+  /// Assigning a new model/config invalidates the cached view:
+  /// element rebuilds (every controller notification) funnel
+  /// through here, which backs up the fingerprint below for
+  /// state the fingerprint cannot see (decorations, styles
+  /// mutated in place, completion session internals).
+  set model(TextAreaModel value) {
+    _model = value;
+    _fingerprintValid = false;
+  }
+
+  TextAreaModel get model => _model;
+
+  set configuredHeight(int value) {
+    _configuredHeight = value;
+    _fingerprintValid = false;
+  }
+
+  int get configuredHeight => _configuredHeight;
+
   String _cachedContent = '';
+  int _cachedVirtualVersion = -1;
+  int _cachedInlineVersion = -1;
+
+  // Fingerprint of the model state _cachedContent was built
+  // from. layout() runs on every frame pass over the tree, and
+  // model.view() is the expensive part (viewport slice + string
+  // assembly); when nothing view-relevant changed, reuse the
+  // cached content instead of rebuilding it.
+  bool _fingerprintValid = false;
+  Object? _fpDocumentIdentity;
+  int _fpDocumentRevision = -1;
+  int _fpCursorOffset = -1;
+  ({int line, int column})? _fpSelectionBase;
+  ({int line, int column})? _fpSelectionExtent;
+  int _fpFoldsRevision = -1;
+  int _fpViewportStartRow = -1;
+  int _fpWidth = -1;
+  int _fpHeight = -1;
+  bool _fpSoftWrap = false;
+  bool _fpShowLineNumbers = false;
+  String _fpPrompt = '';
+  String _fpPlaceholder = '';
+  bool _fpCompletionVisible = false;
+  Object? _fpCompletionItems;
+  Object? _fpStyles;
+
+  bool _fingerprintMatches(TextAreaModel model) {
+    if (!_fingerprintValid) return false;
+    final document = model.document;
+    return identical(_fpDocumentIdentity, document.storageIdentity) &&
+        _cachedVirtualVersion == model.virtualLinesVersion &&
+        _cachedInlineVersion == model.inlineHintsVersion &&
+        _fpDocumentRevision == document.revision &&
+        _fpCursorOffset == model.cursorOffset &&
+        _fpSelectionBase == model.selectionBase &&
+        _fpSelectionExtent == model.selectionExtent &&
+        _fpFoldsRevision == model.folds.revision &&
+        _fpViewportStartRow == model.viewportStartRow &&
+        _fpWidth == model.width &&
+        _fpHeight == model.height &&
+        _fpSoftWrap == model.softWrap &&
+        _fpShowLineNumbers == model.showLineNumbers &&
+        _fpPrompt == model.prompt &&
+        _fpPlaceholder == model.placeholder &&
+        _fpCompletionVisible == model.completionVisible &&
+        identical(_fpCompletionItems, model.completionItems) &&
+        identical(_fpStyles, model.styles);
+  }
+
+  void _captureFingerprint(TextAreaModel model) {
+    final document = model.document;
+    _fpDocumentIdentity = document.storageIdentity;
+    _fpDocumentRevision = document.revision;
+    _fpCursorOffset = model.cursorOffset;
+    _fpSelectionBase = model.selectionBase;
+    _fpSelectionExtent = model.selectionExtent;
+    _fpFoldsRevision = model.folds.revision;
+    _fpViewportStartRow = model.viewportStartRow;
+    _fpWidth = model.width;
+    _fpHeight = model.height;
+    _fpSoftWrap = model.softWrap;
+    _fpShowLineNumbers = model.showLineNumbers;
+    _fpPrompt = model.prompt;
+    _fpPlaceholder = model.placeholder;
+    _fpCompletionVisible = model.completionVisible;
+    _fpCompletionItems = model.completionItems;
+    _fpStyles = model.styles;
+    _fingerprintValid = true;
+  }
 
   @override
   void layout(BoxConstraints constraints) {
@@ -2302,8 +2725,13 @@ class _RenderTextArea extends RenderBox {
       model.setHeight(effectiveHeight);
     }
 
-    final viewResult = model.view();
-    _cachedContent = _modelViewString(viewResult);
+    if (!_fingerprintMatches(model)) {
+      final viewResult = model.view();
+      _cachedContent = _modelViewString(viewResult);
+      _captureFingerprint(model);
+    }
+    _cachedVirtualVersion = model.virtualLinesVersion;
+    _cachedInlineVersion = model.inlineHintsVersion;
 
     final width = constraints.hasBoundedWidth
         ? constraints.maxWidth
@@ -2313,5 +2741,15 @@ class _RenderTextArea extends RenderBox {
   }
 
   @override
-  String paint() => _cachedContent;
+  String paint() {
+    // Virtual-line changes don't necessarily relayout; repaint from
+    // a fresh view when they changed since the cache was built.
+    if (model.virtualLinesVersion != _cachedVirtualVersion ||
+        model.inlineHintsVersion != _cachedInlineVersion) {
+      _cachedVirtualVersion = model.virtualLinesVersion;
+      _cachedInlineVersion = model.inlineHintsVersion;
+      _cachedContent = _modelViewString(model.view());
+    }
+    return _cachedContent;
+  }
 }

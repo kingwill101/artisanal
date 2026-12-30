@@ -1,0 +1,11 @@
+
+  Choose region            esc
+
+   / Search
+
+   › Region 0
+     Region 1
+     Region 2
+     Region 3
+
+  ↑↓ navigate · ente…    10/10

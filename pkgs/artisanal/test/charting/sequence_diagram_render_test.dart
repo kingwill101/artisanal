@@ -22,6 +22,23 @@ sequenceDiagram
       expect(output, contains('World'));
     });
 
+    test('narrow fit wraps names and messages without losing text', () {
+      final output = renderSequenceDiagram('''
+sequenceDiagram
+  Alice->>Bob: Hello there friend
+  Bob->>Alice: General Kenobi
+''', maxWidth: 18);
+      // Message words stay whole at their own budget even though
+      // participant names must wrap at a narrower budget, and no
+      // text is lost to ellipsizing.
+      expect(output, contains('Hello'));
+      expect(output, contains('friend'));
+      expect(output, isNot(contains('\u2026')));
+      final stripped = Style.stripAnsi(output);
+      expect(stripped, contains('Ali'));
+      expect(stripped, contains('ce'));
+    });
+
     test('renders participant labels', () {
       final output = renderSequenceDiagram('''
 sequenceDiagram

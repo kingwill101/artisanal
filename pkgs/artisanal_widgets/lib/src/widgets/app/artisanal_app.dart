@@ -72,6 +72,8 @@ final class ArtisanalApp extends WidgetApp {
     super.handleFrameTick = false,
     super.enableRenderMetrics = true,
     super.enableRenderMetricsInjection = true,
+    super.textSelectionMode = TextSelectionMode.scopedOnly,
+    super.copySelectionOnRelease = false,
     super.debugRebuilds = false,
   }) : assert(
          child != null ||

@@ -2,10 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:artisanal/editor_core.dart'
-    show EditorCommandIds, TextDecorationRange, TextDocument;
+    show
+        EditorCommandIds,
+        TextDecorationRange,
+        TextDiagnosticSeverity,
+        TextDocument,
+        TextPositionDiagnosticRange;
 import 'package:artisanal_editor/artisanal_editor.dart';
+import 'package:artisanal_editor/src/lsp/generic_language_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+
+import '../lsp/fake_language_server_process.dart';
 
 void main() {
   late Directory sandbox;
@@ -151,7 +159,220 @@ void main() {
       expect(decorations.single.styleKey, 'syntax.keyword');
     },
   );
+
+  test(
+    'edits shift syntax decorations and keep diagnostics until republish',
+    () async {
+      final path = p.join(sandbox.path, 'main.dart');
+      await File(path).writeAsString('void main() {}\n');
+      final files = await repository.discover(sandbox.path);
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: const _FakeSyntaxHighlighter(),
+      );
+      addTearDown(workspace.dispose);
+
+      final buffer = await workspace.open(files.single);
+      await Future<void>.delayed(Duration.zero);
+      buffer.setLanguageDiagnostics(const [
+        TextPositionDiagnosticRange(
+          startLine: 0,
+          startColumn: 5,
+          endLine: 0,
+          endColumn: 9,
+          severity: TextDiagnosticSeverity.warning,
+          message: 'unused',
+        ),
+      ]);
+      expect(buffer.controller.diagnostics, hasLength(1));
+
+      // Insert two graphemes at the start (through the command
+      // path real typing uses): the 0..4 keyword range shifts to
+      // 2..6 instead of going stale until the reparse.
+      buffer.controller.setCursor(0, 0);
+      buffer.controller.dispatch(
+        EditorCommandIds.insertText,
+        argument: 'ab',
+      );
+      final shifted = buffer.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(shifted, hasLength(1));
+      expect(shifted.single.startOffset, 2);
+      expect(shifted.single.endOffset, 6);
+      // Diagnostics are kept (not cleared) until the server
+      // republishes, so underlines don't flicker per keystroke.
+      expect(buffer.controller.diagnostics, hasLength(1));
+    },
+  );
+  test('createFile creates nested files and refreshes discovery', () async {
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString('void main() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+
+    final entry = await workspace.createFile('lib/deep/new.dart');
+    expect(await File(entry.path).readAsString(), '');
+    expect(entry.relativePath, 'lib/deep/new.dart');
+    expect(workspace.files.map((f) => f.relativePath), contains('lib/deep/new.dart'));
+
+    await expectLater(
+      workspace.createFile('lib/deep/new.dart'),
+      throwsStateError,
+    );
+    await expectLater(
+      workspace.createFile('../escape.dart'),
+      throwsArgumentError,
+    );
+  });
+
+  test('renameFile moves the open buffer identity', () async {
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString('void main() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+    final buffer = await workspace.open(files.single);
+
+    final entry = await workspace.renameFile(buffer, 'renamed.dart');
+
+    expect(buffer.file.path, entry.path);
+    expect(buffer.file.name, 'renamed.dart');
+    expect(workspace.activeBuffer, same(buffer));
+    expect(await File(path).exists(), isFalse);
+    expect(await File(entry.path).exists(), isTrue);
+    expect(workspace.files.map((f) => f.name), contains('renamed.dart'));
+  });
+
+  test('saveAs writes a copy and repoints the buffer', () async {
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString('void main() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+    final buffer = await workspace.open(files.single);
+    buffer.controller.text = 'void main() { changed(); }\n';
+    expect(buffer.isDirty, isTrue);
+
+    final entry = await workspace.saveAs(buffer, 'sub/copy.dart');
+
+    expect(buffer.file.path, entry.path);
+    expect(buffer.file.name, 'copy.dart');
+    expect(buffer.isDirty, isFalse);
+    expect(
+      await File(entry.path).readAsString(),
+      'void main() { changed(); }\n',
+    );
+    // Original file untouched; still discoverable.
+    expect(await File(path).readAsString(), 'void main() {}\n');
+    expect(workspace.openBuffers, [same(buffer)]);
+    expect(workspace.files.map((f) => f.name), contains('copy.dart'));
+  });
+
+  test('saveAll persists every dirty buffer', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('a\n');
+    await File(p.join(sandbox.path, 'b.dart')).writeAsString('b\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+    final a = await workspace.open(
+      files.firstWhere((f) => f.name == 'a.dart'),
+    );
+    final b = await workspace.open(
+      files.firstWhere((f) => f.name == 'b.dart'),
+    );
+    a.controller.text = 'a2\n';
+    b.controller.text = 'b2\n';
+
+    await workspace.saveAll();
+
+    expect(a.isDirty, isFalse);
+    expect(b.isDirty, isFalse);
+    expect(
+      await File(p.join(sandbox.path, 'a.dart')).readAsString(),
+      'a2\n',
+    );
+    expect(
+      await File(p.join(sandbox.path, 'b.dart')).readAsString(),
+      'b2\n',
+    );
+  });
+
+  test('deleteFile removes the file and closes its buffer', () async {
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString('void main() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+    final buffer = await workspace.open(files.single);
+
+    await workspace.deleteFile(buffer.file);
+
+    expect(await File(path).exists(), isFalse);
+    expect(workspace.openBuffers, isEmpty);
+    expect(workspace.files, isEmpty);
+  });
+
+  test('routes language requests to the per-language service', () async {
+    await File(p.join(sandbox.path, 'main.py')).writeAsString('print(1)\n');
+    await File(p.join(sandbox.path, 'main.dart')).writeAsString('void main() {}\n');
+    final process = FakeLanguageServerProcess(
+      hoverResult: {
+        'contents': {'kind': 'markdown', 'value': 'python hover'},
+      },
+    );
+    final python = GenericLanguageService(
+      workspaceRoot: sandbox.path,
+      languageId: 'python',
+      commandParts: const ['fake-lsp'],
+      processStarter: () async => process,
+    );
+    addTearDown(python.dispose);
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+      languageServices: {'python': python},
+    );
+    addTearDown(workspace.dispose);
+
+    final pyBuffer = await workspace.open(
+      files.firstWhere((f) => f.name == 'main.py'),
+    );
+    final hover = await workspace.requestHoverAt(pyBuffer, 1);
+    expect(hover?.contents, contains('python hover'));
+
+    final dartBuffer = await workspace.open(
+      files.firstWhere((f) => f.name == 'main.dart'),
+    );
+    expect(await workspace.requestHoverAt(dartBuffer, 1), isNull);
+  });
 }
+
 
 final class _FakeSyntaxHighlighter implements EditorSyntaxHighlighter {
   const _FakeSyntaxHighlighter();
@@ -183,6 +404,17 @@ final class _DelayedWriteRepository extends EditorFileRepository {
     writes.add(pending);
     await pending.allowed.future;
     await super.write(file, contents);
+  }
+
+  @override
+  Future<void> writeDocument(
+    EditorFileEntry file,
+    TextDocument document,
+  ) async {
+    final pending = _PendingWrite(document.text);
+    writes.add(pending);
+    await pending.allowed.future;
+    await super.writeDocument(file, document);
   }
 
   Future<void> waitForWriteCount(int count) async {

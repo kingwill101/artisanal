@@ -204,6 +204,11 @@ Demonstrates `drawHorizontal`, `drawVertical`, `drawStroke`, `Buffer.draw` with 
 ## Performance Tips
 
 - Prefer incremental updates over full-screen redraws.
+- For a text view that owns the entire alternate screen, enable
+  `setScrollOptim(true)` and `setExactScrollOnly(true)` on
+  `UvTerminalRenderer` to reuse rows on verified one-line shifts.
+  Keep scrolling disabled for panes that share the terminal with other
+  content. Cursor offsets cannot restrict a terminal-wide scroll.
 - For resize-heavy or animation-heavy apps, consider:
   - `terminal.setScrollOptim(false)`
   - `terminal.setSynchronizedOutput(true)`

@@ -122,21 +122,6 @@ class DialogStackState extends State<DialogStack> {
   }
 
   @override
-  Cmd? handleIntercept(Msg msg) {
-    if (_stack.isEmpty) return null;
-
-    // Esc pops the top dialog
-    if (msg is KeyMsg) {
-      final key = msg.key;
-      if (key.type == terminal_keys.KeyType.escape) {
-        pop();
-        return Cmd.none();
-      }
-    }
-    return null;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scope = _DialogStackScope(state: this, child: _buildStack(context));
     return scope;
@@ -156,7 +141,7 @@ class DialogStackState extends State<DialogStack> {
         pop();
         return null;
       },
-      dialog: topDialog,
+      dialog: _DialogEscapeGuard(state: this, child: topDialog),
       child: widget.child,
     );
   }
@@ -172,4 +157,50 @@ class _DialogStackScope extends InheritedWidget {
   bool updateShouldNotify(covariant _DialogStackScope oldWidget) {
     return state != oldWidget.state;
   }
+}
+
+/// Wraps the top dialog so Escape falls back to popping the stack
+/// only after the dialog's own Escape handling declines.
+///
+/// Dispatch visits the dialog subtree before the modal's frozen
+/// background branch, so the guard keeps Escape inside the dialog:
+/// the background never sees it. The stack depth is captured
+/// before child dispatch; if the dialog's callback already
+/// changed the stack (e.g. an `onCancel` that pops itself), the
+/// fallback does not pop again for the same keypress.
+class _DialogEscapeGuard extends StatefulWidget {
+  _DialogEscapeGuard({required this.state, required this.child});
+
+  final DialogStackState state;
+  final Widget child;
+
+  @override
+  State createState() => _DialogEscapeGuardState();
+}
+
+class _DialogEscapeGuardState extends State<_DialogEscapeGuard> {
+  int _depthBeforeEscape = -1;
+
+  @override
+  Cmd? handleIntercept(Msg msg) {
+    if (msg is KeyMsg && msg.key.type == terminal_keys.KeyType.escape) {
+      _depthBeforeEscape = widget.state.depth;
+    }
+    return null;
+  }
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is KeyMsg && msg.key.type == terminal_keys.KeyType.escape) {
+      if (widget.state.depth == _depthBeforeEscape) {
+        widget.state.pop();
+      }
+      _depthBeforeEscape = -1;
+      return Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

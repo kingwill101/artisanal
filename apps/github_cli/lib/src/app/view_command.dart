@@ -176,16 +176,21 @@ Future<void> runGithubPullRequestView(
   if (target == null) {
     throw ArgumentError('A pull request target is required.');
   }
+  var options = replayPlan == null
+      ? defaultWidgetProgramOptions
+      : defaultWidgetProgramOptions.copyWith(
+          replay: replayPlan.replay,
+          blockInputWhileReplay: replayPlan.blockInput,
+        );
+  final replayInterceptor = replayPlan?.interceptor;
+  final hub = tui.KeymapHub(base: [?replayInterceptor]);
+  options = options.copyWith(interceptor: hub);
   await runWidgetApp(
-    WidgetApp(GithubPullRequestView(client: client, target: target)),
+    WidgetApp(
+      GithubPullRequestView(client: client, target: target, keymapHub: hub),
+    ),
     imageAutoMode: ImageAutoMode.sessionCapabilities,
-    options: replayPlan == null
-        ? null
-        : defaultWidgetProgramOptions.copyWith(
-            replay: replayPlan.replay,
-            interceptor: replayPlan.interceptor,
-            blockInputWhileReplay: replayPlan.blockInput,
-          ),
+    options: options,
   );
 }
 
