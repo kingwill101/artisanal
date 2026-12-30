@@ -17,6 +17,7 @@ environment:
 
 dependencies:
   ultraviolet: ^0.7.0
+  ack: ^1.7.1
   acanthis: ^1.5.1
   args: ^2.7.0
   liquify: ^1.5.1
