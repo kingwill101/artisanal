@@ -121,10 +121,10 @@ export 'src/style/theme.dart';
 // Style - Verbosity
 export 'src/style/verbosity.dart' show Verbosity;
 export 'src/terminal/backend_io_impl.dart'
-    if (dart.library.html) 'src/terminal/backend_io_stub.dart'
+    if (dart.library.js_interop) 'src/terminal/backend_io_stub.dart'
     show StdioTerminalBackend, SocketTerminalBackend;
 export 'src/terminal/bridge_protocol.dart'
-    if (dart.library.html) 'src/terminal/bridge_protocol_stub.dart'
+    if (dart.library.js_interop) 'src/terminal/bridge_protocol_stub.dart'
     show
         TerminalBridgeMessageType,
         TerminalBridgeMessage,
@@ -132,10 +132,10 @@ export 'src/terminal/bridge_protocol.dart'
         JsonTerminalBackend,
         WebSocketTerminalBackend;
 export 'src/terminal/browser_host.dart'
-    if (dart.library.html) 'src/terminal/browser_host_stub.dart'
+    if (dart.library.js_interop) 'src/terminal/browser_host_stub.dart'
     show BrowserTerminalSessionHandler, BrowserTerminalHostServer;
 export 'src/terminal/socket_host.dart'
-    if (dart.library.html) 'src/terminal/socket_host_stub.dart'
+    if (dart.library.js_interop) 'src/terminal/socket_host_stub.dart'
     show SocketTerminalSessionHandler, SocketTerminalHostServer;
 // Terminal utilities
 export 'src/terminal/terminal.dart'

@@ -143,7 +143,9 @@ example/               # demo apps (log_viewer_demo, command_center_demo, args/,
   **not** exist — that surface is exported through `artisanal.dart` and
   `tui.dart`. Trust the actual `lib/*.dart` files.
 - **Platform splitting**: io/web/stub splits via conditional imports, e.g.
-  `export 'cmd_impl.dart' if (dart.library.html) 'cmd_stub.dart';`. Patterns:
+  `export 'cmd_impl.dart' if (dart.library.js_interop) 'cmd_stub.dart';`.
+  Use `dart.library.js_interop` (not `dart.library.html`) so both `dart2js`
+  and `dart2wasm` select the browser variant. Patterns:
   `cmd`, `writer`, `trace`, `evidence`, `hot_reload_mixin`, `filepicker`,
   terminal backends, and hosts. Keep IO-specific behavior out of
   shared code; web and stub variants must keep compiling.

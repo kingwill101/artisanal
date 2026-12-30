@@ -108,8 +108,10 @@ doc when public behavior changes.
   entrypoints that do not exist as separate files (e.g. `runtime.dart`,
   `hosts.dart` in `artisanal`) — trust the actual `lib/*.dart` files.
 - **Platform splitting**: io/web/stub splits via conditional imports
-  (`if (dart.library.io)` / `if (dart.library.html)`); web and stub variants
-  must keep compiling.
+  (`if (dart.library.io)` for native, `if (dart.library.js_interop)` for
+  browser/stub variants); web and stub variants must keep compiling. Use
+  `dart.library.js_interop` rather than `dart.library.html` so `dart2wasm`
+  selects the browser variant too.
 - **Doc comments**: public APIs get `///` docs; major types carry
   `{@category ...}` tags and `{@template}` / `{@macro}` blocks.
 - **Parity**: this is a port of Charm's Go libraries — where behavior mirrors

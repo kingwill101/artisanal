@@ -1,1 +1,1 @@
-export 'platform_io.dart' if (dart.library.html) 'platform_stub.dart';
+export 'platform_io.dart' if (dart.library.js_interop) 'platform_stub.dart';

@@ -7,4 +7,4 @@ library;
 
 export 'run_app_stub.dart'
     if (dart.library.io) 'run_app_io.dart'
-    if (dart.library.html) 'run_app_web.dart';
+    if (dart.library.js_interop) 'run_app_web.dart';
