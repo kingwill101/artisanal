@@ -692,6 +692,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
   /// Offset the current hover popup is anchored to.
   int? _hoverOffset;
 
+  /// Memoized status-line subtree, keyed by every value it
+  /// renders. Rebuilding it on unrelated state changes repainted
+  /// the whole status row (visible flash on clicks).
+  String? _statusLineCacheKey;
+  w.Widget? _statusLineCacheWidget;
+
+  /// Fallback listenable for the status line when no buffer is
+  /// open (never notified; buffer-open rebuilds re-subscribe).
+  final w.ValueNotifier<int> _statusFallback = w.ValueNotifier<int>(0);
+
   /// Memoized markdown preview subtree: rebuilding + laying out
   /// the full rendered document on every keystroke dominated
   /// frame time while the preview was open (see trace analysis:
@@ -1013,6 +1023,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   @override
   void dispose() {
+    _statusFallback.dispose();
     _focus.removeListener(_onFocusChanged);
     _searchController.dispose();
     _renameController.dispose();
@@ -6686,7 +6697,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
                           )
                         : editorArea,
                   ),
-                  _buildStatusLine(context),
+                  // Rebuilds from controller notifications
+                  // (cursor/diagnostics/text) without going
+                  // through whole-screen setState; the memoized
+                  // builder still returns the identical widget
+                  // when no status input changed.
+                  w.ListenableBuilder(
+                    listenable: _buffer?.controller ?? _statusFallback,
+                    builder: (context, _) => _buildStatusLine(context),
+                  ),
                 ],
               ),
               if (_renameOpen)
@@ -7521,9 +7540,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   runtime.Cmd _showInlineDiagnostic(EditorBuffer buffer) {
     final diagnostic = buffer.controller.activeDiagnostic;
+    final hadInline = _inlineDiagnostic != null;
     _dismissInlineDiagnostic();
     if (diagnostic == null) {
-      setState(() {});
+      // No-op click: avoid a full workbench rebuild (which
+      // repaints the status bar and reads as a flash).
+      if (hadInline) setState(() {});
       return runtime.Cmd.none();
     }
     final position = buffer.controller.document.positionForOffset(
@@ -8871,7 +8893,24 @@ class _EditorScreenState extends w.State<EditorScreen> {
             ModalEditingMode.operatorPending => theme.warning,
             ModalEditingMode.normal || null => theme.primary,
           };
-    return w.StatusLine(
+    final cacheKey = [
+      mode,
+      _activity,
+      p.basename(_workspace.root),
+      buffer?.file.relativePath,
+      errors,
+      warnings,
+      _workspace.languageReady,
+      buffer?.controller.line,
+      buffer?.controller.column,
+      buffer?.file.language,
+      _terminalHasFocus,
+      _settings.theme,
+    ].join('\u0000');
+    if (_statusLineCacheWidget != null && _statusLineCacheKey == cacheKey) {
+      return _statusLineCacheWidget!;
+    }
+    final built = w.StatusLine(
       left: [
         w.StatusItem.widget(
           w.Container(
@@ -8915,6 +8954,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
       foreground: theme.muted,
       separator: ' │ ',
     );
+    _statusLineCacheKey = cacheKey;
+    _statusLineCacheWidget = built;
+    return built;
   }
 
   bool _isOpen(EditorFileEntry file) =>

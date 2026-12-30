@@ -832,6 +832,39 @@ void main() {
     expect(hoverRow - cursorRow, lessThanOrEqualTo(3));
   });
 
+  test('clicking editor places cursor and updates status line', () async {
+    final sandbox = await Directory.systemTemp.createTemp('editor-click-');
+    addTearDown(() async => sandbox.delete(recursive: true));
+    await File(
+      p.join(sandbox.path, 'main.dart'),
+    ).writeAsString('void helper() {}\nvoid main() { helper(); }\n');
+    const repository = EditorFileRepository();
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    final buffer = await workspace.open(files.single);
+
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(EditorScreen(workspace: workspace));
+
+    final helper = tester.locateText('helper();');
+    expect(helper, isNotNull);
+    tester.mouseDown(helper!.x + 1, helper.y);
+    tester.mouseUp(helper.x + 1, helper.y);
+    tester.pump();
+    tester.pump();
+
+    expect(buffer.controller.line, 1);
+    expect(
+      Layout.stripAnsi(tester.view).split('\n').last,
+      contains('Ln 2, Col'),
+    );
+  });
+
   test('gd jumps to the symbol definition', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-def-');
     addTearDown(() async => sandbox.delete(recursive: true));
