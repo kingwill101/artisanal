@@ -8,20 +8,68 @@ import '../uv/cell.dart';
 import '../uv/cell_paint.dart';
 import '../uv/renderer/renderer.dart';
 
+/// The Canvas 2D subset shared by `CanvasRenderingContext2D` and
+/// `OffscreenCanvasRenderingContext2D`.
+///
+/// Both browser context types are distinct extension types over the same
+/// underlying JS object shape. Viewing either through this private extension
+/// type lets the renderer paint on a DOM canvas or a worker's OffscreenCanvas
+/// without casts at the call site.
+extension type _Canvas2DContext._(JSObject _) implements JSObject {
+  external void save();
+  external void restore();
+  external void fillRect(num x, num y, num w, num h);
+  external void beginPath();
+  external void stroke();
+  external void fillText(String text, num x, num y);
+  external web.TextMetrics measureText(String text);
+  external void moveTo(num x, num y);
+  external void lineTo(num x, num y);
+  external double get globalAlpha;
+  external set globalAlpha(num value);
+  external bool get imageSmoothingEnabled;
+  external set imageSmoothingEnabled(bool value);
+  external JSAny get strokeStyle;
+  external set strokeStyle(JSAny value);
+  external JSAny get fillStyle;
+  external set fillStyle(JSAny value);
+  external double get lineWidth;
+  external set lineWidth(num value);
+  external String get font;
+  external set font(String value);
+  external web.CanvasTextAlign get textAlign;
+  external set textAlign(web.CanvasTextAlign value);
+  external web.CanvasTextBaseline get textBaseline;
+  external set textBaseline(web.CanvasTextBaseline value);
+}
+
 /// Renders a UV [Buffer] to an HTML5 Canvas 2D context.
+///
+/// [context] may be either a DOM `CanvasRenderingContext2D` or an
+/// `OffscreenCanvasRenderingContext2D` (both expose the same Canvas 2D API and
+/// are accepted as a [JSObject]).
 ///
 /// Each cell in the buffer is drawn as a filled background rectangle plus
 /// a text glyph. Supports foreground/background colors (16-color, 256-color,
 /// true color), bold, italic, faint, underline, and strikethrough.
 final class CanvasTerminalRenderer extends TerminalRenderer {
   CanvasTerminalRenderer(
-    this.context, {
+    JSObject context, {
     this.fontSize = 14,
     this.fontFamily = 'monospace',
     UvPaintPolicy? paintPolicy,
-  }) : _paintPolicy = paintPolicy ?? UvPaintPolicy();
+  }) : _context = context as _Canvas2DContext,
+       _paintPolicy = paintPolicy ?? UvPaintPolicy();
 
-  final web.CanvasRenderingContext2D context;
+  /// The underlying 2D context (DOM or OffscreenCanvas).
+  final _Canvas2DContext _context;
+
+  /// The 2D context being rendered into.
+  ///
+  /// Accepts either a DOM `CanvasRenderingContext2D` or an
+  /// `OffscreenCanvasRenderingContext2D`.
+  JSObject get context => _context;
+
   final double fontSize;
   final String fontFamily;
   final UvPaintPolicy _paintPolicy;
@@ -38,8 +86,8 @@ final class CanvasTerminalRenderer extends TerminalRenderer {
 
   /// Measure font metrics so cells are sized correctly.
   void measureFont() {
-    context.font = '${fontSize}px $fontFamily';
-    final m = context.measureText('M');
+    _context.font = '${fontSize}px $fontFamily';
+    final m = _context.measureText('M');
     _cellWidth = m.width;
     if (_cellWidth <= 0) _cellWidth = 8;
     _cellWidth = _cellWidth.ceilToDouble();
@@ -85,13 +133,13 @@ final class CanvasTerminalRenderer extends TerminalRenderer {
     final canvasH =
         (_viewportHeight > 0 ? _viewportHeight : _rows * _cellHeight) * scale;
 
-    context.save();
+    _context.save();
 
-    context.imageSmoothingEnabled = false;
-    context.textAlign = 'left';
-    context.textBaseline = 'alphabetic';
-    context.fillStyle = _colorToCss(_paintPolicy.background).toJS;
-    context.fillRect(0, 0, canvasW, canvasH);
+    _context.imageSmoothingEnabled = false;
+    _context.textAlign = 'left';
+    _context.textBaseline = 'alphabetic';
+    _context.fillStyle = _colorToCss(_paintPolicy.background).toJS;
+    _context.fillRect(0, 0, canvasW, canvasH);
 
     _paintBackgroundRuns(buf, w, h, scale);
 
@@ -140,42 +188,42 @@ final class CanvasTerminalRenderer extends TerminalRenderer {
           var fontStr = '${_scaledFontSize(scale)}px $fontFamily';
           if (isItalic) fontStr = 'italic $fontStr';
           if (isBold) fontStr = 'bold $fontStr';
-          context.font = fontStr;
+          _context.font = fontStr;
 
-          context.fillStyle = drawFgCss.toJS;
-          context.globalAlpha = alpha;
-          context.fillText(c, px, baseline);
+          _context.fillStyle = drawFgCss.toJS;
+          _context.globalAlpha = alpha;
+          _context.fillText(c, px, baseline);
           if (isBold) {
             final boldOffset = math.min(1.0, math.max(0.5, scale * 0.12));
-            context.fillText(c, px + boldOffset, baseline);
+            _context.fillText(c, px + boldOffset, baseline);
           }
-          context.globalAlpha = 1.0;
+          _context.globalAlpha = 1.0;
 
           if (style.underline != UnderlineStyle.none) {
-            context.lineWidth = math.max(1.0, scale);
-            context.strokeStyle =
+            _context.lineWidth = math.max(1.0, scale);
+            _context.strokeStyle =
                 (style.underlineColor != null
                         ? _colorToCss(paint.underlineColor)
                         : _colorToCss(drawFg))
                     .toJS;
-            context.beginPath();
-            context.moveTo(px, py + cellHeight - scale);
-            context.lineTo(px + cellWidth, py + cellHeight - scale);
-            context.stroke();
+            _context.beginPath();
+            _context.moveTo(px, py + cellHeight - scale);
+            _context.lineTo(px + cellWidth, py + cellHeight - scale);
+            _context.stroke();
           }
 
           if ((attrs & Attr.strikethrough) != 0) {
-            context.lineWidth = math.max(1.0, scale);
-            context.beginPath();
-            context.moveTo(px, py + cellHeight * 0.45);
-            context.lineTo(px + cellWidth, py + cellHeight * 0.45);
-            context.stroke();
+            _context.lineWidth = math.max(1.0, scale);
+            _context.beginPath();
+            _context.moveTo(px, py + cellHeight * 0.45);
+            _context.lineTo(px + cellWidth, py + cellHeight * 0.45);
+            _context.stroke();
           }
         }
       }
     }
 
-    context.restore();
+    _context.restore();
   }
 
   @override
@@ -223,8 +271,8 @@ final class CanvasTerminalRenderer extends TerminalRenderer {
           final bottom = ((y + 1) * _cellHeight * scale).roundToDouble();
           final left = (runStart * _cellWidth * scale).roundToDouble();
           final right = (x * _cellWidth * scale).roundToDouble();
-          context.fillStyle = runColorCss.toJS;
-          context.fillRect(
+          _context.fillStyle = runColorCss.toJS;
+          _context.fillRect(
             left,
             top,
             math.max(1, right - left).toDouble(),
@@ -256,20 +304,20 @@ final class CanvasTerminalRenderer extends TerminalRenderer {
       return false;
     }
 
-    final previousAlpha = context.globalAlpha;
-    context.globalAlpha = alpha;
-    context.fillStyle = colorCss.toJS;
+    final previousAlpha = _context.globalAlpha;
+    _context.globalAlpha = alpha;
+    _context.fillStyle = colorCss.toJS;
 
     if (fullBlock) {
-      context.fillRect(px, py, cellWidth, cellHeight);
+      _context.fillRect(px, py, cellWidth, cellHeight);
     } else if (vertical) {
       final factor = ch == '┃' ? 0.24 : 0.14;
       final barWidth = math.max(1.0, (cellWidth * factor).roundToDouble());
       final barX = px + ((cellWidth - barWidth) / 2).floorToDouble();
-      context.fillRect(barX, py, barWidth, cellHeight);
+      _context.fillRect(barX, py, barWidth, cellHeight);
     }
 
-    context.globalAlpha = previousAlpha;
+    _context.globalAlpha = previousAlpha;
     return true;
   }
 

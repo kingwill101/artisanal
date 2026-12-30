@@ -2,6 +2,37 @@
 
 ## 0.7.0
 
+- Added a scoped browser host API: `startBrowserProgram(model, options:)`
+  returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
+  `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a
+  compatibility wrapper awaiting `exited`. `BrowserRunOptions` gains
+  `container`/`containerId` for container-sized canvases via `ResizeObserver`
+  (element content box, not `window.inner*`), `frameTick` (default `false`, so
+  idle demos no longer run a 60 Hz loop), `fps`, `mouse` (default `false`, no
+  wheel scroll trap), `bracketedPaste`, `autofocus`, and `captureTab`.
+  Hosting is focus-scoped: key/mouse/paste listeners live on the canvas and
+  only capture while focused, with click-to-focus, no document/window key
+  `preventDefault`, a `ready` future plus `data-artisanal-ready` attribute and
+  bubbling `artisanal-ready` DOM event on first paint, and canvas teardown on
+  stop/exit. Added a browser input encoder covering modifiers, special keys,
+  astral characters, and bracketed paste.
+
+- Browser conditional imports now gate on `dart.library.js_interop` instead
+  of `dart.library.html`, so `dart compile wasm` selects the web/stub
+  implementations and `runBrowserProgram` works under `dart2wasm`.
+
+- Added shared clock-free motion primitives to the TUI runtime (`runtime.dart`
+  and `tui.dart`): `Motion`, `SpringMotion`, `TransitionMotion`, and cubic
+  easings (`linear`, `easeIn`, `easeOut`, `easeInOut`). `SpringMotion` reuses
+  the harmonica integrator via stiffness/damping/mass conversion with 4 ms
+  sub-stepping, a 64 ms catch-up clamp, and settle precision. The progress
+  bubble now advances through `SpringMotion` instead of its private `_Spring`
+  wrapper.
+
+- Extended `FrameLayout` constraints (`FrameLength`, `FramePercentage`, and
+  `FrameFill.bounded`) with `min`/`max` limits and combined `grow` shares,
+  backed by Ultraviolet's `splitRect` allocator. Overflow now shrinks later
+  parts from the end instead of clipping allocations by kind.
 - `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
   graceful shutdown: the model receives an `InterruptMsg`, then the program
   quits and restores terminal modes (mouse, focus reporting, bracketed

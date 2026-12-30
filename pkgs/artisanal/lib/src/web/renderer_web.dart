@@ -15,10 +15,20 @@ final class WebUltravioletRenderer extends UltravioletTuiRenderer {
     required super.terminal,
     super.options,
     required this.canvasRenderer,
+    this.onPainted,
   });
 
   /// The canvas renderer that draws cell frames to a 2D canvas context.
   final CanvasTerminalRenderer canvasRenderer;
+
+  /// Called once after the first cell buffer has been drawn to the canvas.
+  ///
+  /// A 2D canvas draw is immediate, so this fires once the first frame is
+  /// actually present in the backing store (used for the host's first-frame
+  /// ready signal).
+  final void Function()? onPainted;
+
+  bool _paintedOnce = false;
 
   @override
   Future<void> flush() async {
@@ -26,6 +36,10 @@ final class WebUltravioletRenderer extends UltravioletTuiRenderer {
     final buf = screenBuffer;
     if (buf != null) {
       canvasRenderer.render(buf.buffer);
+      if (!_paintedOnce) {
+        _paintedOnce = true;
+        onPainted?.call();
+      }
     }
   }
 }

@@ -8,13 +8,44 @@
   <style>
     html, body {
       margin: 0;
-      width: 100%;
-      height: 100%;
-      background: #000;
+      background: #0b0e14;
+      color: #c9d1d9;
+      font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    body {
+      min-height: 100vh;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    #hint {
+      color: #8a8f98;
+      max-width: 720px;
+      text-align: center;
+    }
+    #demo {
+      position: relative;
+      box-sizing: border-box;
+      width: min(720px, calc(100vw - 48px));
+      height: 420px;
+      border: 1px solid #30363d;
+      border-radius: 8px;
       overflow: hidden;
+      background: #000;
+    }
+    /* The host sizes the canvas from #demo's content box via ResizeObserver. */
+    #demo canvas {
+      display: block;
+    }
+    #demo canvas:focus {
+      outline: 2px solid #58a6ff;
+      outline-offset: -2px;
     }
     #loading {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 1;
       display: flex;
@@ -22,19 +53,28 @@
       justify-content: center;
       background: #000;
       color: #8a8f98;
-      font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
     }
   </style>
 </head>
 <body>
-  <div id="loading">Loading counter…</div>
+  <div id="hint">Click the demo to focus; keys are only captured while it is focused.</div>
+  <div id="demo">
+    <div id="loading">Loading counter…</div>
+  </div>
   <script type="module">
-    // Minimal host page for a `dart compile wasm` entrypoint using
-    // `runBrowserProgram`. The demo itself runs client-side: no PTY, no Dart
-    // server, no streaming backend.
+    // Minimal host page for a `dart compile wasm` entrypoint using the scoped
+    // `startBrowserProgram` host (`?legacy=1` exercises `runBrowserProgram`).
+    // The demo itself runs client-side: no PTY, no Dart server, no streaming
+    // backend.
     import { compileStreaming } from './counter.mjs';
 
+    const demo = document.getElementById('demo');
     const loading = document.getElementById('loading');
+
+    // The host dispatches a bubbling `artisanal-ready` event (and sets
+    // `data-artisanal-ready="true"` on its canvas) after the first painted
+    // frame; no rAF heuristics needed.
+    demo.addEventListener('artisanal-ready', () => loading?.remove());
 
     try {
       if (typeof WebAssembly === 'undefined' || !WebAssembly.compileStreaming) {
@@ -46,17 +86,9 @@
       const app = await compileStreaming(fetch('./counter.wasm'));
       const instance = await app.instantiate();
       instance.invokeMain();
-
-      // `runBrowserProgram` appends the canvas synchronously and paints its
-      // first frame on a microtask. Hide the loading overlay after that paint
-      // has had a chance to run. A core `onFirstFrame` hook would remove this
-      // heuristic; see browser_demos_spike.md at the repo root.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => loading.remove());
-      });
     } catch (error) {
       console.error(error);
-      loading.textContent = `Failed to start demo: ${error}`;
+      if (loading) loading.textContent = `Failed to start demo: ${error}`;
     }
   </script>
 </body>
