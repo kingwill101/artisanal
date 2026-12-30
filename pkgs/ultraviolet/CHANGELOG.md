@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Recover from an interrupted CSI sequence without treating the next
+  mouse report's coordinates as typed text.
+
 - Added `UvTerminalRenderer.setExactScrollOnly` to restrict enabled
   scrolling to verified single-row fullscreen shifts. It rotates existing
   rows and diffs the exposed row. The default matcher is unchanged.
