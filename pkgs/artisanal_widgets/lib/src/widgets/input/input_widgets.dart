@@ -658,6 +658,10 @@ class TextAreaController extends ChangeNotifier
     return _model.consumeLastDocumentChange();
   }
 
+  /// The most recent document-aware text change without consuming
+  /// it (see [consumeLastDocumentChange]).
+  TextDocumentChange? get lastDocumentChange => _model.lastDocumentChange;
+
   /// Applies an offset-based editor-core command result.
   void applyTextCommandResult(
     TextCommandResult result, {
@@ -1206,7 +1210,8 @@ class TextAreaController extends ChangeNotifier
 
 class _TextAreaControllerSnapshot {
   const _TextAreaControllerSnapshot({
-    required this.text,
+    required this.storageIdentity,
+    required this.revision,
     required this.line,
     required this.column,
     required this.focused,
@@ -1216,7 +1221,13 @@ class _TextAreaControllerSnapshot {
     required this.selectedText,
   });
 
-  final String text;
+  /// Document storage identity + revision at capture time. Text
+  /// equality is tracked through these (persistent storages
+  /// change identity/revision exactly when the text does) so
+  /// capturing/matching never joins the whole document — on
+  /// multi-MB buffers that join cost seconds per keystroke.
+  final Object storageIdentity;
+  final int revision;
   final int line;
   final int column;
   final bool focused;
@@ -1226,8 +1237,10 @@ class _TextAreaControllerSnapshot {
   final String selectedText;
 
   static _TextAreaControllerSnapshot capture(TextAreaModel model) {
+    final document = model.document;
     return _TextAreaControllerSnapshot(
-      text: model.value,
+      storageIdentity: document.storageIdentity,
+      revision: document.revision,
       line: model.line,
       column: model.column,
       focused: model.focused,
@@ -1238,8 +1251,14 @@ class _TextAreaControllerSnapshot {
     );
   }
 
+  bool hasSameText(TextAreaModel model) {
+    final document = model.document;
+    return identical(storageIdentity, document.storageIdentity) &&
+        revision == document.revision;
+  }
+
   bool matches(TextAreaModel model) {
-    return text == model.value &&
+    return hasSameText(model) &&
         line == model.line &&
         column == model.column &&
         focused == model.focused &&
@@ -2128,7 +2147,8 @@ class _TextAreaState extends State<TextArea> {
 
   TextAreaModel get _model => _controller.model;
 
-  String _lastValue = '';
+  Object? _lastStorageIdentity;
+  int _lastRevision = -1;
   FocusController? _focusController;
   FocusController? _localController;
   // Widget configurations get new IDs on rebuild; focus belongs to this state.
@@ -2140,10 +2160,22 @@ class _TextAreaState extends State<TextArea> {
   Theme? _themeFromContext;
   bool _themeResolved = false;
 
+  void _captureTextIdentity() {
+    final document = _controller.document;
+    _lastStorageIdentity = document.storageIdentity;
+    _lastRevision = document.revision;
+  }
+
+  bool get _textUnchangedSinceCapture {
+    final document = _controller.document;
+    return identical(_lastStorageIdentity, document.storageIdentity) &&
+        _lastRevision == document.revision;
+  }
+
   @override
   void initState() {
     super.initState();
-    _lastValue = _model.value;
+    _captureTextIdentity();
     _controller.addListener(_handleControllerChanged);
     _applyConfig();
     _resolveFocusController();
@@ -2200,8 +2232,10 @@ class _TextAreaState extends State<TextArea> {
   void _handleControllerChanged() {
     if (!mounted) return;
     setState(() {});
-    if (_lastValue != _controller.text) {
-      _lastValue = _controller.text;
+    if (!_textUnchangedSinceCapture) {
+      _captureTextIdentity();
+      // Only materialize the text when a callback will consume
+      // it; reading it here joins the whole document.
       widget.onChanged?.call(_controller.text);
     }
   }
@@ -2337,8 +2371,8 @@ class _TextAreaState extends State<TextArea> {
     if (changed) {
       setState(() {});
     }
-    if (before.text != _model.value && _lastValue != _model.value) {
-      _lastValue = _model.value;
+    if (!before.hasSameText(_model) && !_textUnchangedSinceCapture) {
+      _captureTextIdentity();
       widget.onChanged?.call(_model.value);
     }
     if (cmd == null) return focusCmd;

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `CodeEditor` built-in syntax highlighting no longer
+  materializes the whole text per notification: the syntax
+  session syncs directly (it already identity-checks the
+  document storage), and tokenization is skipped above 8M
+  graphemes instead of freezing the first frame on multi-MB
+  files. `TextArea` change snapshots track document storage
+  identity/revision instead of joined text, so `onChanged`
+  fires only on real text changes without joining the document
+  on cursor moves or notifications. `TextAreaController` gained
+  a non-consuming `lastDocumentChange` peek.
+
 - `TextEditor` no longer joins and rescans the whole document on
   every build: dirty state is tracked by document revision
   (reverting content by editing back still counts as dirty until
