@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Cascade constraints to the coordinated 0.7.0 release set:
+  `artisanal` ^0.7.0, `artisanal_widgets` ^0.5.0, and
+  `ultraviolet` ^0.7.0. No code changes since 0.2.1; this package
+  remains `publish_to: none` and is not published to pub.dev.
+
 ## 0.2.1
 
 ### Changed

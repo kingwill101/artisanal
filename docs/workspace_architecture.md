@@ -12,6 +12,15 @@ with app-level behavior built on top.
 4. `ultraviolet`: low-level UV terminal renderer and graphics primitives.
 5. `artisanal_capture`: consumer APIs and CLI for deterministic cell snapshots
    and native image exports. Pixel rendering remains in `ultraviolet`.
+6. `artisanal_pty`: embeddable ANSI terminal emulation (`VirtualTerminal`,
+   `TerminalInputEncoder`) and the `pty2`-backed `PseudoTerminalView` widget
+   for `artisanal_widgets` apps. Local-process ownership stays here; the
+   transport-independent screen model has no PTY dependency.
+7. `artisanal_signals`: optional lifecycle hooks and Signals reactive state
+   built on `artisanal_widgets`. The widget framework itself must not depend
+   on this package.
+8. `flutter_artisanal`: Flutter rendering, input bridge, and app shell for
+   Ultraviolet terminal buffers (`publish_to: none`; workspace-only).
 
 ## Core Principles
 

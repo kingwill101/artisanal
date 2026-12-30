@@ -113,7 +113,7 @@ example/               # demo apps (raycast_maze, conway_life, metaballs, ...)
 - **Doc comments**: public APIs get `///` docs; major types carry
   `{@category Ultraviolet}` / `{@subCategory ...}` tags and `{@macro ...}`
   references. Match that style for new public surface.
-- **API stability**: package is versioned (`CHANGELOG.md` at 0.5.0) and
+- **API stability**: package is versioned (`CHANGELOG.md` at 0.7.0) and
   depended on by `artisanal` and `flutter_artisanal`. Prefer additive,
   backwards-compatible changes; document behavior changes in CHANGELOG.
 - **Performance**: this package is hot-path optimized. Before changing core

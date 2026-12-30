@@ -65,6 +65,10 @@ Most applications can stay at the TUI or widget layer.
   graphics.
 - `artisanal_capture` captures terminal cells and exports native PNG images
   or self-contained HTML previews.
+- `artisanal_pty` embeds a terminal emulator (`VirtualTerminal`) and a
+  `pty2`-backed terminal widget for interactive shells and TUIs.
+- `artisanal_signals` adds optional lifecycle hooks and Signals reactive
+  state on top of `artisanal_widgets`.
 
 ## Advanced and experimental topics
 
