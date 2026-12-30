@@ -1,1 +1,1 @@
-export 'evidence_impl.dart' if (dart.library.html) 'evidence_stub.dart';
+export 'evidence_impl.dart' if (dart.library.js_interop) 'evidence_stub.dart';

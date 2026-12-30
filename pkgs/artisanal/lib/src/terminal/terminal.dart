@@ -34,10 +34,10 @@ export 'terminal_base.dart'
     show Terminal, SplitTerminal, StringTerminal, RawModeGuard;
 
 // Io-dependent terminal implementations (native only)
-export 'terminal_io_impl.dart' if (dart.library.html) 'terminal_io_stub.dart';
+export 'terminal_io_impl.dart' if (dart.library.js_interop) 'terminal_io_stub.dart';
 
 // Report probe (probe function is io-dependent, snapshot type is io-free)
-export 'report_probe.dart' if (dart.library.html) 'report_probe_stub.dart';
+export 'report_probe.dart' if (dart.library.js_interop) 'report_probe_stub.dart';
 
 // Backend interface and io-free implementations
 export 'backend.dart'
@@ -49,11 +49,11 @@ export 'backend.dart'
         TerminalBridge;
 
 // Io-dependent backends (native only)
-export 'backend_io_impl.dart' if (dart.library.html) 'backend_io_stub.dart';
+export 'backend_io_impl.dart' if (dart.library.js_interop) 'backend_io_stub.dart';
 
 // Io-dependent bridge protocol, hosts, and stdin stream (native only)
 export 'bridge_protocol.dart'
-    if (dart.library.html) 'bridge_protocol_stub.dart';
-export 'browser_host.dart' if (dart.library.html) 'browser_host_stub.dart';
-export 'socket_host.dart' if (dart.library.html) 'socket_host_stub.dart';
-export 'stdin_stream.dart' if (dart.library.html) 'stdin_stream_stub.dart';
+    if (dart.library.js_interop) 'bridge_protocol_stub.dart';
+export 'browser_host.dart' if (dart.library.js_interop) 'browser_host_stub.dart';
+export 'socket_host.dart' if (dart.library.js_interop) 'socket_host_stub.dart';
+export 'stdin_stream.dart' if (dart.library.js_interop) 'stdin_stream_stub.dart';

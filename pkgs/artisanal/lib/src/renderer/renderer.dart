@@ -12,12 +12,12 @@ library;
 
 import '../style/color.dart';
 import 'renderer_default_io.dart'
-    if (dart.library.html) 'renderer_default_stub.dart'
+    if (dart.library.js_interop) 'renderer_default_stub.dart'
     as renderer_default;
 
 export '../style/color.dart' show ColorProfile;
 
-export 'renderer_impl.dart' if (dart.library.html) 'renderer_stub.dart';
+export 'renderer_impl.dart' if (dart.library.js_interop) 'renderer_stub.dart';
 
 /// Abstract interface for rendering styled output.
 ///

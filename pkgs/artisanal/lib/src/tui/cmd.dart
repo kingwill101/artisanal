@@ -1,1 +1,1 @@
-export 'cmd_impl.dart' if (dart.library.html) 'cmd_stub.dart';
+export 'cmd_impl.dart' if (dart.library.js_interop) 'cmd_stub.dart';

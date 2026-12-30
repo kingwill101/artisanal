@@ -1,1 +1,1 @@
-export 'writer_impl.dart' if (dart.library.html) 'writer_stub.dart';
+export 'writer_impl.dart' if (dart.library.js_interop) 'writer_stub.dart';

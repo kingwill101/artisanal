@@ -1,1 +1,1 @@
-export 'link_impl.dart' if (dart.library.html) 'link_stub.dart';
+export 'link_impl.dart' if (dart.library.js_interop) 'link_stub.dart';
