@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added `tool/document_scaling.dart` to measure document construction,
+  edits and visual row counts separately across large-file thresholds.
+
 - Very large documents (sampled at 618MB/18M lines) open and
   edit without freezing: open ~6s, first frame ~0.3s, typing
   ~40ms/keystroke, wheel/jump ~30ms. Buffer change tracking now

@@ -62,6 +62,9 @@ Compare trace-enabled profiles only with runs using the same trace and capture
 settings. Use the full trace command separately when layout, paint, queue, or
 replay evidence is the goal.
 
+For document edit and soft-wrap timings, see the
+[scaling probe and performance roadmap](PERFORMANCE.md).
+
 Use the offline workload for repeatable measurements. It mounts the real
 `EditorScreen` with the production Ultraviolet renderer, generates a fixed
 2,000-line Dart document outside the timed section, warms up, and checks that
