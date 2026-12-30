@@ -49,12 +49,17 @@ class _DisplayLine {
     this.hasCursor = false,
     this.rowIndex = 0,
     this.charOffset = 0,
+    this.isVirtual = false,
   });
 
   final String text;
   final bool hasCursor;
   final int rowIndex;
   final int charOffset;
+
+  /// Virtual (non-document) line injected below [rowIndex]; renders
+  /// without a line number and ignores selections/decorations.
+  final bool isVirtual;
 }
 
 final class _IndexedTextDecoration {
@@ -410,6 +415,7 @@ TextAreaStyles defaultTextAreaStyles() {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           const AnsiColor(4),
         ),
+        textInlayHintDecorationKey: Style().foreground(const AnsiColor(242)),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().background(const AnsiColor(0)),
@@ -462,6 +468,7 @@ TextAreaStyles defaultTextAreaStyles() {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           const AnsiColor(4),
         ),
+        textInlayHintDecorationKey: Style().foreground(const AnsiColor(242)),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().foreground(const AnsiColor(245)),
@@ -536,6 +543,13 @@ final class TextAreaCodeActionsErrorMsg extends Msg {
 
 class _TextAreaPasteChunkMsg extends Msg {
   const _TextAreaPasteChunkMsg();
+}
+
+/// Fires when an OSC 52 clipboard read for a pending completion
+/// request exceeds [TextAreaModel.osc52ClipboardTimeout] without
+/// a terminal reply.
+final class TextAreaOsc52ClipboardTimeoutMsg extends Msg {
+  const TextAreaOsc52ClipboardTimeoutMsg();
 }
 
 class _TextAreaEditState {
@@ -920,6 +934,25 @@ class TextAreaModel extends ViewComponent {
   String placeholder;
   bool showLineNumbers;
 
+  /// Called when the line-number gutter is pressed (and no
+  /// diagnostic was selected there). Return a [Cmd] to run it as
+  /// part of the same update. Used by hosts for gutter actions
+  /// such as breakpoint toggling.
+  Cmd? Function(int lineIndex)? onGutterTap;
+
+  /// Optional clipboard source resolved into completion requests
+  /// for snippet `$CLIPBOARD` expansion (see
+  /// [EditorCompletionRequest.clipboardText]). Null leaves
+  /// `$CLIPBOARD` unresolved (expands empty) unless the completion
+  /// provider resolves it itself.
+  EditorClipboardProvider? clipboardProvider;
+
+  /// How long an OSC 52 clipboard read (see
+  /// [requestCompletions] with `osc52Clipboard: true`) waits for
+  /// the terminal reply before the completion request proceeds
+  /// with unresolved `$CLIPBOARD`.
+  Duration osc52ClipboardTimeout = const Duration(milliseconds: 250);
+
   /// Minimum width reserved for line numbers.
   ///
   /// Set this when an editor should not shift horizontally as its line count
@@ -929,6 +962,28 @@ class TextAreaModel extends ViewComponent {
 
   int charLimit;
   bool softWrap;
+
+  /// Whether rendering keeps the cursor visible by adjusting the
+  /// viewport on every frame (default), or renders the viewport as
+  /// last scrolled to (see [scrollToRow]) and only reveals the cursor
+  /// when it moves through an editing/navigation operation. Set to
+  /// false for editors where wheel/scrollbar scrolling must be able
+  /// to scroll the cursor off-screen (VS Code/Vim behavior).
+  bool followCursor = true;
+
+  /// Whether [view] paints the completion list itself (at the
+  /// bottom of the viewport, replacing document lines). Set to
+  /// false when the host renders its own completion popup, so the
+  /// list is not drawn twice.
+  bool showCompletionPopup = true;
+
+  /// Viewport pinned by [scrollToRow] while [followCursor] is false:
+  /// syncs keep the scrolled viewport until the cursor itself moves
+  /// (at which point the cursor is revealed again).
+  bool _viewportPinned = false;
+  int _pinnedCursorRow = -1;
+  int _pinnedCursorColumn = -1;
+
   TextAreaKeyMap keyMap;
 
   /// Whether to use a virtual cursor. If false, use [terminalCursor] to return
@@ -964,6 +1019,11 @@ class TextAreaModel extends ViewComponent {
       _createCommandRegistry();
   final TextPasteController _pasteController = TextPasteController();
   final EditorCompletionSession _completionSession = EditorCompletionSession();
+
+  /// Completion request held while an OSC 52 clipboard read is in
+  /// flight; resumed by the matching [ClipboardMsg] or timeout.
+  ({EditorCompletionProvider provider, EditorCompletionRequest request})?
+  _pendingOsc52Completion;
   final EditorCodeActionSession _codeActionSession = EditorCodeActionSession();
   final Map<
     String,
@@ -983,8 +1043,37 @@ class TextAreaModel extends ViewComponent {
         String,
         ({List<TextLineDecoration> decorations, int order, int priority})
       >{};
+  final Map<String, List<InlineHint>> _inlineHintLayers = {};
+  int _inlineHintsVersion = 0;
+
+  /// Bumped whenever inline hint layers change (paint invalidation).
+  int get inlineHintsVersion => _inlineHintsVersion;
+
+  /// Called with the document (line, column) under the mouse on
+  /// motion events while not selecting. Hosts use this for hover;
+  /// the returned [Cmd] runs as part of the same update.
+  Cmd? Function(int line, int column)? onHoverPosition;
+
+  /// Called on right-button press over content with the document
+  /// (line, column) hit. Return a [Cmd] to run it (e.g. open a
+  /// context menu / code actions at that position).
+  Cmd? Function(int line, int column)? onContextMenu;
   List<TextDiagnosticRange> _diagnostics = const [];
   TextSelectionSet? _selections;
+  SnippetSession? _snippetSession;
+  List<({int start, int end})> _snippetRanges = const [];
+
+  /// Every tabstop occurrence (first occurrences and mirrors) in
+  /// document order, for live mirror syncing.
+  List<({int index, int start, int end, bool isMirror})>
+  _snippetOccurrences = const [];
+  final Map<int, int> _snippetChoiceIndexes = {};
+
+  /// Whether a snippet tabstop session is active.
+  bool get hasActiveSnippet => _snippetSession != null;
+
+  /// Index of the active snippet stop, or -1 when inactive.
+  int get snippetStopIndex => _snippetSession?.index ?? -1;
   int _selectionGeneration = 0;
   int _verticalMotionGeneration = -1;
   bool _verticalMotionSoftWrap = false;
@@ -1221,6 +1310,7 @@ class TextAreaModel extends ViewComponent {
         _recordUndoSnapshot();
       }
       _selections = null;
+      _clearSnippetSession();
       final limited = _applyCharLimit(v);
       _replaceText(limited);
       _collapseLineState(
@@ -1251,6 +1341,97 @@ class TextAreaModel extends ViewComponent {
     _moveLineCursor(TextPosition(line: row, column: col));
     _lastDocumentChange = null;
     _syncCoreState();
+  }
+
+  /// First visible logical line of the viewport.
+  ///
+  /// Independent of the cursor: scrolling changes this without
+  /// moving the cursor, until a cursor movement calls
+  /// `ensureCursorVisible` (via [_syncCoreState]) and pulls the
+  /// viewport back to the cursor.
+  int get viewportStartRow => _textView.viewportStartRow;
+
+  /// Scrolls the viewport so [row] is the first visible logical
+  /// line, clamped to the scrollable range. The cursor is not moved.
+  void scrollToRow(int row) {
+    _configureTextView();
+    _textView.scrollToRow(row, _document);
+    if (!followCursor) {
+      _viewportPinned = true;
+      _pinnedCursorRow = _row;
+      _pinnedCursorColumn = _col;
+    }
+  }
+
+  /// Scrolls the viewport by [delta] logical lines (positive =
+  /// towards the end of the document). The cursor is not moved.
+  void scrollByRows(int delta) => scrollToRow(viewportStartRow + delta);
+
+  /// Scrolls the viewport down by one page (the model height in
+  /// lines). The cursor is not moved.
+  void scrollPageDown() => scrollByRows(height > 0 ? height : 1);
+
+  /// Scrolls the viewport up by one page. The cursor is not moved.
+  void scrollPageUp() => scrollByRows(-(height > 0 ? height : 1));
+
+  /// Largest legal [viewportStartRow] for the current document and
+  /// viewport height.
+  int get maxViewportStartRow {
+    _configureTextView();
+    return _textView.maxViewportStartRow(_document);
+  }
+
+  final Map<int, List<String>> _virtualLines = {};
+
+  /// Sets virtual lines rendered below [logicalLine] (e.g. inline
+  /// diagnostic details). They occupy visual rows and scroll with
+  /// the document; the cursor is unaffected. Empty clears.
+  void setVirtualLines(int logicalLine, List<String> lines) {
+    if (lines.isEmpty) {
+      _virtualLines.remove(logicalLine);
+    } else {
+      _virtualLines[logicalLine] = List.unmodifiable(lines);
+    }
+    _virtualLinesVersion++;
+    _wireVirtualLines();
+  }
+
+  /// Removes virtual lines below [logicalLine].
+  void clearVirtualLines(int logicalLine) {
+    if (_virtualLines.remove(logicalLine) != null) {
+      _virtualLinesVersion++;
+      _wireVirtualLines();
+    }
+  }
+
+  /// Removes all virtual lines.
+  void clearAllVirtualLines() {
+    if (_virtualLines.isEmpty) return;
+    _virtualLines.clear();
+    _virtualLinesVersion++;
+    _wireVirtualLines();
+  }
+
+  /// Virtual lines currently set below [logicalLine].
+  List<String> virtualLinesAt(int logicalLine) =>
+      _virtualLines[logicalLine] ?? const [];
+
+  void _wireVirtualLines() {
+    _textView.virtualLines = _virtualLines.isEmpty
+        ? null
+        : (line) => _virtualLines[line] ?? const [];
+  }
+
+  /// Monotonic counter bumped whenever virtual lines change, so
+  /// render caches can invalidate without a full model diff.
+  int get virtualLinesVersion => _virtualLinesVersion;
+
+  int _virtualLinesVersion = 0;
+
+  /// Whether the cursor is inside the current viewport.
+  bool get isCursorVisible {
+    _configureTextView();
+    return _textView.isCursorVisible(_document, _editorState);
   }
 
   /// Sets the current selection and places the cursor at the extent.
@@ -1775,6 +1956,66 @@ class TextAreaModel extends ViewComponent {
     return true;
   }
 
+  /// Replaces one inline-hint layer. Hints are clamped to the
+  /// document and sorted by (line, column). Returns whether the
+  /// layer changed.
+  bool setInlineVirtualLayer(String key, Iterable<InlineHint> hints) {
+    _refreshDocumentSnapshot();
+    final normalized = <InlineHint>[];
+    for (final hint in hints) {
+      if (hint.text.isEmpty) continue;
+      final line = hint.lineIndex.clamp(0, lineCount <= 0 ? 0 : lineCount - 1).toInt();
+      final column = hint.column.clamp(0, _document.lineLength(line));
+      normalized.add(
+        InlineHint(
+          lineIndex: line,
+          column: column,
+          text: hint.text,
+          styleKey: hint.styleKey,
+        ),
+      );
+    }
+    normalized.sort((a, b) {
+      final byLine = a.lineIndex.compareTo(b.lineIndex);
+      return byLine != 0 ? byLine : a.column.compareTo(b.column);
+    });
+    final existing = _inlineHintLayers[key];
+    if (existing != null && _inlineHintListsEqual(existing, normalized)) {
+      return false;
+    }
+    if (normalized.isEmpty) {
+      if (existing == null) return false;
+      _inlineHintLayers.remove(key);
+    } else {
+      _inlineHintLayers[key] = normalized;
+    }
+    _inlineHintsVersion++;
+    return true;
+  }
+
+  static bool _inlineHintListsEqual(
+    List<InlineHint> a,
+    List<InlineHint> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// All inline hints on [line] across layers, in paint order.
+  List<InlineHint> inlineHintsForLine(int line) {
+    final result = <InlineHint>[];
+    for (final layer in _inlineHintLayers.values) {
+      for (final hint in layer) {
+        if (hint.lineIndex == line) result.add(hint);
+      }
+    }
+    result.sort((a, b) => a.column.compareTo(b.column));
+    return result;
+  }
+
   bool clearLineDecorations() {
     if (_lineDecorationLayers.isEmpty) {
       return false;
@@ -2128,7 +2369,14 @@ class TextAreaModel extends ViewComponent {
   void _syncCoreState() {
     _refreshEditorStateSnapshot();
     _configureTextView();
-    _textView.ensureCursorVisible(_document, _editorState);
+    final pinned =
+        _viewportPinned &&
+        _row == _pinnedCursorRow &&
+        _col == _pinnedCursorColumn;
+    if (!pinned) {
+      _viewportPinned = false;
+      _textView.ensureCursorVisible(_document, _editorState);
+    }
     _syncImplicitLineDecorations();
   }
 
@@ -2201,6 +2449,15 @@ class TextAreaModel extends ViewComponent {
       );
     }
     _lastDocumentChange = result.documentChange;
+    if (result.documentChange != null) {
+      final activeBefore = _snippetSession == null
+          ? null
+          : _snippetRanges[_snippetSession!.index];
+      _adjustSnippetStops(result.documentChange!);
+      if (activeBefore != null) {
+        _syncSnippetMirrors(activeBefore, result.documentChange!);
+      }
+    }
     _applyLineStateSnapshot(
       lineSnapshotFromOffsets(
         _document,
@@ -2443,6 +2700,13 @@ class TextAreaModel extends ViewComponent {
     return marker;
   }
 
+  /// Fold indicator for a fold header line: `▾` when expanded,
+  /// `▸` when collapsed; null for non-header lines.
+  String? _foldMarkerForLine(int line) {
+    if (folds.foldStartingAt(line) == null) return null;
+    return folds.isCollapsedAt(line) ? '▸' : '▾';
+  }
+
   String _normalizedLineNumberMarker(String? marker) {
     if (marker == null || marker.isEmpty) {
       return ' ';
@@ -2626,6 +2890,15 @@ class TextAreaModel extends ViewComponent {
 
   /// Moves the selected lines, or the current line, one row upward.
   bool moveLinesUp() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textMoveSelectedLinesDocument(
+          document: doc,
+          state: state,
+          direction: -1,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textMoveSelectedLinesDocument(
@@ -2645,6 +2918,15 @@ class TextAreaModel extends ViewComponent {
 
   /// Moves the selected lines, or the current line, one row downward.
   bool moveLinesDown() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textMoveSelectedLinesDocument(
+          document: doc,
+          state: state,
+          direction: 1,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textMoveSelectedLinesDocument(
@@ -2665,6 +2947,14 @@ class TextAreaModel extends ViewComponent {
   /// Duplicates the selected lines, or the current line, above the current
   /// block and moves the selection/cursor to the duplicate.
   bool duplicateLinesAbove() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textDuplicateSelectedLinesAboveDocument(
+          document: doc,
+          state: state,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textDuplicateSelectedLinesAboveDocument(
@@ -2683,6 +2973,14 @@ class TextAreaModel extends ViewComponent {
   /// Duplicates the selected lines, or the current line, below the current
   /// block and moves the selection/cursor to the duplicate.
   bool duplicateLinesBelow() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textDuplicateSelectedLinesBelowDocument(
+          document: doc,
+          state: state,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textDuplicateSelectedLinesBelowDocument(
@@ -2704,6 +3002,15 @@ class TextAreaModel extends ViewComponent {
   /// When operating on the entire buffer, this also removes extra trailing
   /// blank lines from the end of the document while keeping at least one line.
   bool cleanupWhitespace({bool trimTrailingBlankLines = true}) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textCleanupWhitespaceDocument(
+          document: doc,
+          state: state,
+          trimTrailingBlankLines: trimTrailingBlankLines,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textCleanupWhitespaceDocument(
@@ -2723,6 +3030,11 @@ class TextAreaModel extends ViewComponent {
 
   /// Deletes the selected lines, or the current line if there is no selection.
   bool deleteLines() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textDeleteLinesDocument(document: doc, state: state),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textDeleteLinesDocument(
@@ -2739,9 +3051,156 @@ class TextAreaModel extends ViewComponent {
     });
   }
 
+  /// Applies an offset-oriented document op to every selection as
+  /// one undoable edit (descending offset order; see
+  /// [_applyLineOpToEachSelection]). Returns false when
+  /// multi-selection is inactive.
+  bool _applyOffsetOpToEachSelection(
+    TextCommandResult Function(TextDocument, TextOffsetStateSnapshot) op,
+  ) {
+    final active = _selections;
+    if (active == null || active.ranges.length <= 1) return false;
+    return _runEditFrame(() {
+      _beginHistoryAction(
+        _TextAreaHistoryAction.transform,
+        breakChain: true,
+      );
+      _recordUndoSnapshot();
+      _refreshDocumentSnapshot();
+      final originalText = _document.text;
+      var document = _document;
+      var anyChanged = false;
+      final newRanges = <TextSelectionRange>[];
+      int? primaryOffset;
+      final primary = active.primary;
+      for (final range in active.ranges.reversed) {
+        final state = TextOffsetStateSnapshot(
+          cursorOffset: range.activeOffset,
+          selectionBaseOffset: range.anchorOffset,
+          selectionExtentOffset: range.activeOffset,
+        );
+        final result = op(document, state);
+        if (!result.changed) {
+          newRanges.add(range);
+          continue;
+        }
+        anyChanged = true;
+        document =
+            result.document ?? TextDocument(text: result.graphemes.join());
+        final newRange = TextSelectionRange.directional(
+          anchorOffset: result.selectionBaseOffset ?? result.cursorOffset,
+          activeOffset: result.selectionExtentOffset ?? result.cursorOffset,
+        );
+        newRanges.add(newRange);
+        if (primary != null &&
+            range.startOffset == primary.startOffset &&
+            range.endOffset == primary.endOffset &&
+            range.isReversed == primary.isReversed) {
+          primaryOffset = newRange.activeOffset;
+        }
+      }
+      if (!anyChanged) return false;
+      _replaceText(document.text);
+      _selections = TextSelectionSet(
+        newRanges,
+        primaryOffset: primaryOffset,
+      );
+      _lastDocumentChange = computeTextDocumentChange(
+        originalText,
+        document.text,
+      );
+      _applyLineStateSnapshot(
+        lineSnapshotFromOffsets(
+          _document,
+          cursorOffset: _selections!.primary!.activeOffset,
+        ),
+      );
+      return true;
+    });
+  }
+
+  /// Applies a line-oriented document op to every selection as one
+  /// undoable edit. Selections are processed in descending offset
+  /// order so earlier ranges stay valid in the evolving document.
+  /// Returns false when multi-selection is inactive (callers fall
+  /// back to their single-selection path).
+  bool _applyLineOpToEachSelection(
+    TextCommandResult Function(TextDocument, TextLineStateSnapshot) op,
+  ) {
+    final active = _selections;
+    if (active == null || active.ranges.length <= 1) return false;
+    return _runEditFrame(() {
+      _beginHistoryAction(
+        _TextAreaHistoryAction.transform,
+        breakChain: true,
+      );
+      _recordUndoSnapshot();
+      _refreshDocumentSnapshot();
+      final originalText = _document.text;
+      var document = _document;
+      var anyChanged = false;
+      final newRanges = <TextSelectionRange>[];
+      int? primaryOffset;
+      final primary = active.primary;
+      for (final range in active.ranges.reversed) {
+        final base = document.positionForOffset(range.anchorOffset);
+        final extent = document.positionForOffset(range.activeOffset);
+        final state = range.isCollapsed
+            ? TextLineStateSnapshot.collapsed(cursor: extent)
+            : TextLineStateSnapshot.selection(
+                base: base,
+                extent: extent,
+                cursor: extent,
+                preserveCollapsedSelection: true,
+              );
+        final result = op(document, state);
+        if (!result.changed) {
+          newRanges.add(range);
+          continue;
+        }
+        anyChanged = true;
+        document =
+            result.document ?? TextDocument(text: result.graphemes.join());
+        final newRange = TextSelectionRange.directional(
+          anchorOffset: result.selectionBaseOffset ?? result.cursorOffset,
+          activeOffset: result.selectionExtentOffset ?? result.cursorOffset,
+        );
+        newRanges.add(newRange);
+        if (primary != null &&
+            range.startOffset == primary.startOffset &&
+            range.endOffset == primary.endOffset &&
+            range.isReversed == primary.isReversed) {
+          primaryOffset = newRange.activeOffset;
+        }
+      }
+      if (!anyChanged) return false;
+      _replaceText(document.text);
+      _selections = TextSelectionSet(
+        newRanges,
+        primaryOffset: primaryOffset,
+      );
+      _lastDocumentChange = computeTextDocumentChange(
+        originalText,
+        document.text,
+      );
+      _applyLineStateSnapshot(
+        lineSnapshotFromOffsets(
+          _document,
+          cursorOffset: _selections!.primary!.activeOffset,
+        ),
+      );
+      return true;
+    });
+  }
+
   /// Joins the current line with the next line, or joins the selected block
   /// into a single line.
   bool joinLines() {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textJoinLinesDocument(document: doc, state: state),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textJoinLinesDocument(
@@ -2761,6 +3220,11 @@ class TextAreaModel extends ViewComponent {
   /// Splits the current line at the cursor, or replaces the selected range
   /// with a newline and places the cursor at the start of the new line.
   bool splitLine() {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textSplitLine(document: doc, state: state),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       _refreshDocumentSnapshot();
@@ -2802,6 +3266,16 @@ class TextAreaModel extends ViewComponent {
     bool descending = false,
     bool caseSensitive = false,
   }) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textSortSelectedLinesDocument(
+          document: doc,
+          state: state,
+          descending: descending,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textSortSelectedLinesDocument(
@@ -2830,6 +3304,17 @@ class TextAreaModel extends ViewComponent {
     bool skipBlankLinesWhenChecking = true,
   }) {
     if (prefix.isEmpty) return false;
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textToggleLinePrefixDocument(
+          document: doc,
+          state: state,
+          prefix: prefix,
+          addSpaceWhenNonEmpty: addSpaceWhenNonEmpty,
+          skipBlankLinesWhenChecking: skipBlankLinesWhenChecking,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textToggleLinePrefixDocument(
@@ -2854,6 +3339,15 @@ class TextAreaModel extends ViewComponent {
   /// When adding numbering, non-blank lines are numbered sequentially starting
   /// at [startAt]. Blank lines are left unchanged.
   bool toggleNumberedList({int startAt = 1}) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textToggleNumberedListDocument(
+          document: doc,
+          state: state,
+          startAt: startAt,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textToggleNumberedListDocument(
@@ -2877,6 +3371,15 @@ class TextAreaModel extends ViewComponent {
   /// Only lines that already begin with a numbered list prefix are rewritten.
   /// Other lines are left unchanged.
   bool renumberNumberedList({int startAt = 1}) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textRenumberNumberedListDocument(
+          document: doc,
+          state: state,
+          startAt: startAt,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textRenumberNumberedListDocument(
@@ -2900,6 +3403,15 @@ class TextAreaModel extends ViewComponent {
   /// prefix is removed. Otherwise, existing heading prefixes are normalized to
   /// the requested level and missing prefixes are added.
   bool toggleHeadingPrefix({int level = 1}) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textToggleHeadingPrefixDocument(
+          document: doc,
+          state: state,
+          level: level,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textToggleHeadingPrefixDocument(
@@ -2923,6 +3435,15 @@ class TextAreaModel extends ViewComponent {
   /// unchecked state. Otherwise all relevant items are marked with
   /// [checkedMarker].
   bool toggleChecklistState({String checkedMarker = 'x'}) {
+    if (hasMultipleSelections) {
+      return _applyLineOpToEachSelection(
+        (doc, state) => textToggleChecklistStateDocument(
+          document: doc,
+          state: state,
+          checkedMarker: checkedMarker,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       final result = textToggleChecklistStateDocument(
@@ -2945,6 +3466,16 @@ class TextAreaModel extends ViewComponent {
   /// If [after] is omitted, [before] is used for both sides.
   /// Returns `false` when there is no active selection.
   bool wrapSelection(String before, {String? after}) {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textWrapSelection(
+          document: doc,
+          state: state,
+          before: before,
+          after: after,
+        ),
+      );
+    }
     if (!_hasSelection()) return false;
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
@@ -2971,6 +3502,15 @@ class TextAreaModel extends ViewComponent {
   /// Returns `false` when there is no active selection, the selection is
   /// empty, or the surrounding graphemes do not form a known delimiter pair.
   bool unwrapSelection() {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textUnwrapSelection(
+          document: doc,
+          state: state,
+          surroundPairs: _selectionSurroundPairs,
+        ),
+      );
+    }
     if (!_hasSelection()) return false;
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
@@ -3536,6 +4076,18 @@ class TextAreaModel extends ViewComponent {
         execute: (model) => model.toggleFoldAtCursor(),
       ),
       EditorCommand(
+        id: EditorCommandIds.collapseFold,
+        label: 'Collapse Fold',
+        category: 'View',
+        execute: (model) => model.collapseFoldAtCursor(),
+      ),
+      EditorCommand(
+        id: EditorCommandIds.expandFold,
+        label: 'Expand Fold',
+        category: 'View',
+        execute: (model) => model.expandFoldAtCursor(),
+      ),
+      EditorCommand(
         id: EditorCommandIds.foldAll,
         label: 'Fold All',
         category: 'View',
@@ -3587,16 +4139,68 @@ class TextAreaModel extends ViewComponent {
   }
 
   /// Starts an asynchronous completion request for the current document.
-  Cmd requestCompletions(EditorCompletionProvider provider, {String? trigger}) {
+  ///
+  /// With [osc52Clipboard] (and no [clipboardProvider] set), the
+  /// request is held while the terminal is asked for its clipboard
+  /// via OSC 52 (`Cmd.requestClipboard`); the matching
+  /// [ClipboardMsg] resumes it with `$CLIPBOARD` resolved, or the
+  /// request proceeds unresolved after [osc52ClipboardTimeout].
+  Cmd requestCompletions(
+    EditorCompletionProvider provider, {
+    String? trigger,
+    bool osc52Clipboard = false,
+  }) {
     _completionError = null;
+    final primary = selections.primary;
     final request = EditorCompletionRequest(
       documentText: value,
       cursorOffset: cursorOffset,
       documentVersion: _documentVersion,
       trigger: trigger,
+      selectionStartOffset: primary?.startOffset,
+      selectionEndOffset: primary?.endOffset,
+      selectionRanges: [
+        for (final range in selections.ranges)
+          if (!range.isCollapsed) range,
+      ],
     );
+    if (osc52Clipboard && clipboardProvider == null) {
+      _pendingOsc52Completion = (provider: provider, request: request);
+      return Cmd.batch([
+        Cmd.requestClipboard(),
+        Cmd.tick(
+          osc52ClipboardTimeout,
+          (_) => const TextAreaOsc52ClipboardTimeoutMsg(),
+        ),
+      ]);
+    }
+    _pendingOsc52Completion = null;
+    return _runCompletionRequest(provider, request);
+  }
+
+  /// Resolves `$CLIPBOARD` through [clipboardProvider] when the
+  /// request does not already carry text, then runs the provider
+  /// through the completion session.
+  Cmd _runCompletionRequest(
+    EditorCompletionProvider provider,
+    EditorCompletionRequest request,
+  ) {
     return Cmd.perform(
-      () => _completionSession.request(provider, request),
+      () async {
+        var effective = request;
+        final clipboard = clipboardProvider;
+        if (effective.clipboardText == null && clipboard != null) {
+          try {
+            final text = await clipboard.readText();
+            if (text != null) {
+              effective = effective.copyWith(clipboardText: text);
+            }
+          } catch (_) {
+            // Clipboard unavailable: `$CLIPBOARD` expands empty.
+          }
+        }
+        return _completionSession.request(provider, effective);
+      },
       onSuccess: TextAreaCompletionMsg.new,
       onError: (error, _) => TextAreaCompletionErrorMsg(error),
     );
@@ -3626,11 +4230,277 @@ class TextAreaModel extends ViewComponent {
         ? null
         : item.additionalEdits;
     cancelCompletions();
+    if (item.snippetTabstops.isNotEmpty) {
+      _startSnippetSession(item, start);
+    }
     return true;
+  }
+
+  void _startSnippetSession(EditorCompletionItem item, int baseOffset) {
+    final session = SnippetSession(
+      ParsedSnippet(text: item.insertText, tabstops: item.snippetTabstops),
+    );
+    _snippetSession = session;
+    _snippetRanges = [
+      for (final stop in session.stops)
+        (
+          start: baseOffset + stop.startOffset,
+          end: baseOffset + stop.endOffset,
+        ),
+    ];
+    _snippetOccurrences =
+        [
+          for (final stop in item.snippetTabstops)
+            (
+              index: stop.index,
+              start: baseOffset + stop.startOffset,
+              end: baseOffset + stop.endOffset,
+              isMirror: stop.isMirror,
+            ),
+        ]..sort((a, b) => a.start.compareTo(b.start));
+    final first = session.next();
+    if (first == null) {
+      _clearSnippetSession();
+      return;
+    }
+    _selectSnippetRange(_snippetRanges[session.index]);
+  }
+
+  void _selectSnippetRange(({int start, int end}) range) {
+    setSelections(
+      TextSelectionSet([
+        TextSelectionRange(startOffset: range.start, endOffset: range.end),
+      ], primaryOffset: range.end),
+    );
+  }
+
+  void _clearSnippetSession() {
+    _snippetSession = null;
+    _snippetRanges = const [];
+    _snippetOccurrences = const [];
+    _snippetChoiceIndexes.clear();
+  }
+
+  /// Replaces the active choice stop (and its mirrors) with
+  /// choice [choiceIndex], keeping the stop selected.
+  void _applySnippetChoice(int stopIndex, int choiceIndex) {
+    final session = _snippetSession;
+    final stop = session?.current;
+    if (session == null || stop == null || stop.index != stopIndex) return;
+    final choices = stop.choices;
+    if (choices == null || choices.isEmpty) return;
+    _snippetChoiceIndexes[stopIndex] = choiceIndex;
+    final choiceText = choices[choiceIndex];
+    _runEditFrame(() {
+      _beginHistoryAction(
+        _TextAreaHistoryAction.transform,
+        breakChain: true,
+      );
+      _recordUndoSnapshot();
+      _refreshDocumentSnapshot();
+      final flat = _document.flattenWithNewlines();
+      final replacement = TextDocument(
+        text: choiceText,
+      ).flattenWithNewlines();
+      final occurrences =
+          [
+            for (final occurrence in _snippetOccurrences)
+              if (occurrence.index == stopIndex) occurrence,
+          ]..sort((a, b) => b.start.compareTo(a.start));
+      for (final occurrence in occurrences) {
+        final delta = replacement.length - (occurrence.end - occurrence.start);
+        flat.replaceRange(occurrence.start, occurrence.end, replacement);
+        _shiftSnippetRangesAfter(occurrence.end, delta);
+        final at = _snippetOccurrences.indexOf(occurrence);
+        if (at >= 0) {
+          _snippetOccurrences[at] = (
+            index: occurrence.index,
+            start: occurrence.start,
+            end: occurrence.start + replacement.length,
+            isMirror: occurrence.isMirror,
+          );
+          if (!occurrence.isMirror) {
+            _snippetRanges[session.index] = (
+              start: occurrence.start,
+              end: occurrence.start + replacement.length,
+            );
+          }
+        }
+      }
+      _replaceText(flat.join());
+      _selectSnippetRange(_snippetRanges[session.index]);
+    });
+  }
+
+  ({int start, int end}) _mapRangeThroughChange(
+    ({int start, int end}) range,
+    TextDocumentChange change,
+    int delta,
+  ) {
+    if (range.end < change.startOffset) return range;
+    if (range.start > change.oldEndOffset) {
+      return (start: range.start + delta, end: range.end + delta);
+    }
+    if (range.start == change.oldEndOffset &&
+        change.oldEndOffset > change.startOffset) {
+      // Deletion ends exactly at the range start: shift it.
+      return (start: range.start + delta, end: range.end + delta);
+    }
+    if (range.start >= change.startOffset) {
+      // The range begins inside the replaced region.
+      if (range.start == change.startOffset &&
+          range.end == change.oldEndOffset) {
+        // Exact replacement of the range tracks the inserted text.
+        return (start: change.startOffset, end: change.newEndOffset);
+      }
+      if (change.oldEndOffset == change.startOffset) {
+        // Pure insertion at the range start grows it.
+        return (start: range.start, end: range.end + delta);
+      }
+      return (start: change.newEndOffset, end: change.newEndOffset);
+    }
+    // The range starts before the edit and contains it (including
+    // insertion at its end): grow or shrink by the length delta.
+    return (start: range.start, end: range.end + delta);
+  }
+
+  /// Replaces every mirror of the active stop with the stop's new
+  /// text after an edit touched the active stop.
+  void _syncSnippetMirrors(
+    ({int start, int end}) activeBefore,
+    TextDocumentChange change,
+  ) {
+    final session = _snippetSession;
+    final current = session?.current;
+    if (session == null || current == null) return;
+    if (change.oldEndOffset < activeBefore.start ||
+        change.startOffset > activeBefore.end) {
+      return;
+    }
+    final mirrors = [
+      for (final occurrence in _snippetOccurrences)
+        if (occurrence.index == current.index && occurrence.isMirror)
+          occurrence,
+    ];
+    if (mirrors.isEmpty) return;
+    final activeRange = _snippetRanges[session.index];
+    final newText = _document.textInRange(
+      startOffset: activeRange.start,
+      endOffset: activeRange.end,
+    );
+    final newGraphemes = TextDocument(
+      text: newText,
+    ).flattenWithNewlines();
+    final flat = _document.flattenWithNewlines();
+    final descending = [...mirrors]
+      ..sort((a, b) => b.start.compareTo(a.start));
+    for (final mirror in descending) {
+      final delta = newGraphemes.length - (mirror.end - mirror.start);
+      flat.replaceRange(mirror.start, mirror.end, newGraphemes);
+      _shiftSnippetRangesAfter(mirror.end, delta);
+      final occurrenceIndex = _snippetOccurrences.indexOf(mirror);
+      if (occurrenceIndex >= 0) {
+        _snippetOccurrences[occurrenceIndex] = (
+          index: mirror.index,
+          start: mirror.start,
+          end: mirror.start + newGraphemes.length,
+          isMirror: true,
+        );
+      }
+    }
+    _replaceText(flat.join());
+  }
+
+  void _shiftSnippetRangesAfter(int oldEnd, int delta) {
+    if (delta == 0) return;
+    _snippetRanges = [
+      for (final range in _snippetRanges)
+        range.start >= oldEnd
+            ? (start: range.start + delta, end: range.end + delta)
+            : range,
+    ];
+    _snippetOccurrences = [
+      for (final occurrence in _snippetOccurrences)
+        occurrence.start >= oldEnd
+            ? (
+                index: occurrence.index,
+                start: occurrence.start + delta,
+                end: occurrence.end + delta,
+                isMirror: occurrence.isMirror,
+              )
+            : occurrence,
+    ];
+  }
+
+  /// Advances (or steps back) the snippet session. Returns true
+  /// when the key was consumed by snippet navigation.
+  bool _advanceSnippetStop({required bool backwards}) {
+    final session = _snippetSession;
+    if (session == null) return false;
+    // Choice tabstops cycle on Tab/Shift-Tab; tabbing past the
+    // last choice (or back past the first) moves to the
+    // neighboring stop instead of wrapping.
+    final current = session.current;
+    final choices = current?.choices;
+    if (current != null && choices != null && choices.length > 1) {
+      final at = _snippetChoiceIndexes[current.index] ?? 0;
+      if (!backwards && at + 1 < choices.length) {
+        _applySnippetChoice(current.index, at + 1);
+        return true;
+      }
+      if (backwards && at > 0) {
+        _applySnippetChoice(current.index, at - 1);
+        return true;
+      }
+    }
+    if (backwards) {
+      if (session.previous() == null) {
+        // At (or before) the first stop: stay on the first stop.
+        if (_snippetRanges.isEmpty) {
+          _clearSnippetSession();
+          return false;
+        }
+        session.next();
+      }
+    } else if (session.next() == null) {
+      _clearSnippetSession();
+      return false;
+    }
+    _selectSnippetRange(_snippetRanges[session.index]);
+    return true;
+  }
+
+  /// Shifts tabstop ranges by an applied document change so the
+  /// session survives edits at the active stop.
+  void _adjustSnippetStops(TextDocumentChange change) {
+    if (_snippetSession == null) return;
+    final delta = change.newEndOffset - change.oldEndOffset;
+    _snippetRanges = [
+      for (final stop in _snippetRanges)
+        _mapRangeThroughChange(stop, change, delta),
+    ];
+    _snippetOccurrences = [
+      for (final occurrence in _snippetOccurrences)
+        (
+          index: occurrence.index,
+          start: _mapRangeThroughChange(
+            (start: occurrence.start, end: occurrence.end),
+            change,
+            delta,
+          ).start,
+          end: _mapRangeThroughChange(
+            (start: occurrence.start, end: occurrence.end),
+            change,
+            delta,
+          ).end,
+          isMirror: occurrence.isMirror,
+        ),
+    ];
   }
 
   /// Hides candidates and invalidates any in-flight provider response.
   void cancelCompletions() {
+    _pendingOsc52Completion = null;
     _completionSession.cancel();
     _completionItems = const [];
     _completionIndex = -1;
@@ -3638,6 +4508,7 @@ class TextAreaModel extends ViewComponent {
   }
 
   void _invalidateCompletionsForDocumentChange() {
+    _pendingOsc52Completion = null;
     _completionSession.cancel();
     _completionItems = const [];
     _completionIndex = -1;
@@ -3857,6 +4728,22 @@ class TextAreaModel extends ViewComponent {
           _codeActionIndex = -1;
           _codeActionError = error;
           return (this, null);
+        case ClipboardMsg(:final content):
+          final pending = _pendingOsc52Completion;
+          if (pending == null) return (this, null);
+          _pendingOsc52Completion = null;
+          return (
+            this,
+            _runCompletionRequest(
+              pending.provider,
+              pending.request.copyWith(clipboardText: content),
+            ),
+          );
+        case TextAreaOsc52ClipboardTimeoutMsg():
+          final pending = _pendingOsc52Completion;
+          if (pending == null) return (this, null);
+          _pendingOsc52Completion = null;
+          return (this, _runCompletionRequest(pending.provider, pending.request));
         case KeyMsg(key: final key):
           if (completionVisible) {
             switch (key.type) {
@@ -3875,6 +4762,15 @@ class TextAreaModel extends ViewComponent {
               default:
                 break;
             }
+          }
+          if (_snippetSession != null && key.type == KeyType.tab) {
+            if (_advanceSnippetStop(backwards: key.shift)) {
+              return (this, null);
+            }
+          }
+          if (_snippetSession != null && key.type == KeyType.escape) {
+            _clearSnippetSession();
+            return (this, null);
           }
           if (key.matchesSingle(keyMap.undo)) {
             executeCommand(EditorCommandIds.undo);
@@ -4142,6 +5038,28 @@ class TextAreaModel extends ViewComponent {
           return (this, null);
         }
 
+        if (action == MouseAction.press && button == MouseButton.right) {
+          final contextMenu = onContextMenu;
+          if (contextMenu != null) {
+            final promptW = _getPromptWidth(y);
+            final lineNumberW = showLineNumbers
+                ? (lineNumberDigits + 1)
+                : 0;
+            if (x >= promptW + lineNumberW &&
+                !displayLines[y].isVirtual) {
+              final resolved = _resolveContentHit(
+                displayLines[y],
+                y,
+                x - promptW - lineNumberW,
+              );
+              if (resolved != null) {
+                return (this, contextMenu(resolved.line, resolved.column));
+              }
+            }
+          }
+          return (this, null);
+        }
+
         if (action == MouseAction.press && button == MouseButton.left) {
           _focused = true;
           final promptW = _getPromptWidth(y);
@@ -4157,18 +5075,40 @@ class TextAreaModel extends ViewComponent {
             _mouseSelecting = false;
             return (this, null);
           }
-          final hit = _textView.hitTestContent(
-            _document,
-            _editorState,
-            localX: x - promptW - lineNumberW,
-            visualRow: y,
+          // The marker column (just past the digits) toggles the
+          // fold starting at or containing the pressed line.
+          if (showLineNumbers &&
+              x == promptW + lineNumberDigits &&
+              displayLine.charOffset == 0) {
+            final range = _foldRangeForLine(displayLine.rowIndex);
+            if (range != null) {
+              folds.toggle(range.startLine);
+              if (!_moveHiddenCursorsToFoldHeaders()) _syncCoreState();
+              _mouseSelecting = false;
+              return (this, null);
+            }
+          }
+          if (showLineNumbers &&
+              x < promptW + lineNumberW &&
+              displayLine.charOffset == 0 &&
+              onGutterTap != null) {
+            _mouseSelecting = false;
+            return (this, onGutterTap!(displayLine.rowIndex));
+          }
+          final resolvedHit = _resolveContentHit(
+            displayLine,
+            y,
+            x - promptW - lineNumberW,
           );
-          if (hit == null) {
+          if (resolvedHit == null) {
             _mouseSelecting = false;
             return (this, null);
           }
-          final contentX = hit.column;
-          final contentY = hit.line;
+          final contentX = resolvedHit.column.clamp(
+            0,
+            _document.lineLength(resolvedHit.line),
+          );
+          final contentY = resolvedHit.line;
           final now = _nowProvider();
 
           final clickCount =
@@ -4216,22 +5156,44 @@ class TextAreaModel extends ViewComponent {
           return (this, null);
         }
 
+        if (action == MouseAction.motion && !_mouseSelecting) {
+          final hover = onHoverPosition;
+          if (hover != null && button == MouseButton.none) {
+            final promptW = _getPromptWidth(y);
+            final lineNumberW = showLineNumbers
+                ? (lineNumberDigits + 1)
+                : 0;
+            if (x >= promptW + lineNumberW) {
+              final resolved = _resolveContentHit(
+                displayLines[y],
+                y,
+                x - promptW - lineNumberW,
+              );
+              if (resolved != null && !displayLines[y].isVirtual) {
+                return (this, hover(resolved.line, resolved.column));
+              }
+            }
+          }
+        }
+
         if (action == MouseAction.motion &&
             _mouseSelecting &&
             _selectionStart != null) {
           final promptW = _getPromptWidth(y);
           final lineNumberW = showLineNumbers ? (lineNumberDigits + 1) : 0;
-          final hit = _textView.hitTestContent(
-            _document,
-            _editorState,
-            localX: x - promptW - lineNumberW,
-            visualRow: y,
+          final resolvedHit = _resolveContentHit(
+            displayLines[y],
+            y,
+            x - promptW - lineNumberW,
           );
-          if (hit == null) {
+          if (resolvedHit == null) {
             return (this, null);
           }
-          final contentX = hit.column;
-          final contentY = hit.line;
+          final contentX = resolvedHit.column.clamp(
+            0,
+            _document.lineLength(resolvedHit.line),
+          );
+          final contentY = resolvedHit.line;
           _selectLineState(
             base: TextPosition(
               line: _selectionStart!.$2,
@@ -4659,20 +5621,42 @@ class TextAreaModel extends ViewComponent {
     if (!_moveHiddenCursorsToFoldHeaders()) _syncCoreState();
   }
 
+  /// The fold starting at [line], or the first fold containing
+  /// it; null when [line] is in no fold.
+  FoldRange? _foldRangeForLine(int line) {
+    final starting = folds.foldStartingAt(line);
+    if (starting != null) return starting;
+    for (final candidate in folds.ranges) {
+      if (line >= candidate.startLine && line <= candidate.endLine) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
   /// Toggles the fold at the primary cursor, moving onto the header if hidden.
   bool toggleFoldAtCursor() {
     _refreshEditorStateSnapshot();
-    final line = _editorState.cursor.line;
-    var range = folds.foldStartingAt(line);
-    if (range == null) {
-      for (final candidate in folds.ranges) {
-        if (line >= candidate.startLine && line <= candidate.endLine) {
-          range = candidate;
-          break;
-        }
-      }
-    }
+    final range = _foldRangeForLine(_editorState.cursor.line);
     if (range == null) return false;
+    folds.toggle(range.startLine);
+    if (!_moveHiddenCursorsToFoldHeaders()) _syncCoreState();
+    return true;
+  }
+
+  /// Collapses the fold at the primary cursor (no-op when already
+  /// collapsed or when the cursor is in no fold).
+  bool collapseFoldAtCursor() => _setFoldAtCursor(collapsed: true);
+
+  /// Expands the fold at the primary cursor (no-op when already
+  /// expanded or when the cursor is in no fold).
+  bool expandFoldAtCursor() => _setFoldAtCursor(collapsed: false);
+
+  bool _setFoldAtCursor({required bool collapsed}) {
+    _refreshEditorStateSnapshot();
+    final range = _foldRangeForLine(_editorState.cursor.line);
+    if (range == null) return false;
+    if (folds.isCollapsedAt(range.startLine) == collapsed) return false;
     folds.toggle(range.startLine);
     if (!_moveHiddenCursorsToFoldHeaders()) _syncCoreState();
     return true;
@@ -5154,7 +6138,8 @@ class TextAreaModel extends ViewComponent {
             _lineNumberDecorationStyleForDecorations(style, lineDecorations);
         final lineNumberMarker = _normalizedLineNumberMarker(
           displayLine.charOffset == 0
-              ? _lineNumberMarkerForDecorations(lineDecorations)
+              ? _lineNumberMarkerForDecorations(lineDecorations) ??
+                    _foldMarkerForLine(displayLine.rowIndex)
               : null,
         );
         final p =
@@ -5168,7 +6153,9 @@ class TextAreaModel extends ViewComponent {
 
         String lnNumber = '';
         if (showLineNumbers) {
-          final lnText = displayLine.charOffset == 0
+          final lnText = displayLine.isVirtual
+              ? ' ' * (lineNumberDigits + 1)
+              : displayLine.charOffset == 0
               ? '${(displayLine.rowIndex + 1).toString().padLeft(lineNumberDigits)}$lineNumberMarker'
               : ' ' * (lineNumberDigits + 1);
           lnNumber = (lineNumberDecorationStyle ?? style.computedLineNumber)
@@ -5177,7 +6164,9 @@ class TextAreaModel extends ViewComponent {
         // Compute selection overlap for this visual segment.
         int? selStart;
         int? selEnd;
-        if (_selectionStart != null && _selectionEnd != null) {
+        if (!displayLine.isVirtual &&
+            _selectionStart != null &&
+            _selectionEnd != null) {
           final (x1, y1) = _selectionStart!;
           final (x2, y2) = _selectionEnd!;
           final startY = math.min(y1, y2);
@@ -5224,13 +6213,25 @@ class TextAreaModel extends ViewComponent {
         final segmentStart =
             _document.lineStartOffset(displayLine.rowIndex) +
             displayLine.charOffset;
-        final decorationRanges = _segmentDecorationRanges(
-          segmentStart,
-          segmentStart + gs.length,
-        );
+        final List<({int end, int start, String styleKey})> decorationRanges =
+            displayLine.isVirtual
+            ? const []
+            : _segmentDecorationRanges(
+                segmentStart,
+                segmentStart + gs.length,
+              );
         final cursorCol = displayLine.hasCursor
             ? (_col - displayLine.charOffset)
             : -1;
+        final lineHints = displayLine.isVirtual
+            ? const <InlineHint>[]
+            : inlineHintsForLine(displayLine.rowIndex)
+                  .where(
+                    (hint) =>
+                        hint.column >= displayLine.charOffset &&
+                        hint.column <= displayLine.charOffset + gs.length,
+                  )
+                  .toList(growable: false);
 
         final renderedBody = StringBuffer();
         final run = StringBuffer();
@@ -5254,7 +6255,22 @@ class TextAreaModel extends ViewComponent {
           run.clear();
         }
 
+        void writeHint(InlineHint hint) {
+          flushRun();
+          final hintStyle = _textCellStyle(
+            style,
+            lineDecorationStyle: lineDecorationStyle,
+            decorationStyle: style.computedDecorationStyle(hint.styleKey),
+            isSelected: false,
+            useCursorStyle: false,
+          );
+          renderedBody.write(hintStyle.render(hint.text));
+        }
+
         for (var j = 0; j < gs.length; j++) {
+          for (final hint in lineHints) {
+            if (hint.column == displayLine.charOffset + j) writeHint(hint);
+          }
           final documentOffset = segmentStart + j;
           final isSelected =
               (selStart != null &&
@@ -5289,6 +6305,12 @@ class TextAreaModel extends ViewComponent {
           if (mustRenderAlone) flushRun();
         }
         flushRun();
+
+        for (final hint in lineHints) {
+          if (hint.column == displayLine.charOffset + gs.length) {
+            writeHint(hint);
+          }
+        }
 
         final hasCursorAtEnd =
             (displayLine.hasCursor && cursorCol >= gs.length) ||
@@ -5327,7 +6349,9 @@ class TextAreaModel extends ViewComponent {
   }
 
   String _renderCompletionPopup(String content) {
-    if (_completionItems.isEmpty || _height <= 0) return content;
+    if (!showCompletionPopup || _completionItems.isEmpty || _height <= 0) {
+      return content;
+    }
     const maxVisible = 5;
     final visibleCount = math.min(maxVisible, _completionItems.length);
     final maxStart = math.max(0, _completionItems.length - visibleCount);
@@ -5363,12 +6387,75 @@ class TextAreaModel extends ViewComponent {
   // Helpers
   // ─────────────────────────────────────────────────────────────────────────
 
+  /// Maps a content-relative display column on [displayLine] to a
+  /// document column, skipping inline hint widths. Returns null
+  /// when the line has no hints (caller falls back to the text
+  /// view's hit test).
+  int? _columnForDisplayX(_DisplayLine displayLine, int localX) {
+    if (displayLine.isVirtual) return null;
+    final hints = inlineHintsForLine(displayLine.rowIndex);
+    if (hints.isEmpty) return null;
+    final segmentEnd = displayLine.charOffset + uni.graphemes(displayLine.text).length;
+    final segmentHints = [
+      for (final hint in hints)
+        if (hint.column >= displayLine.charOffset && hint.column <= segmentEnd)
+          hint,
+    ];
+    if (segmentHints.isEmpty) return null;
+    final graphemes = uni.graphemes(displayLine.text).toList(growable: false);
+    var acc = 0;
+    var hintIndex = 0;
+    for (var j = 0; j <= graphemes.length; j++) {
+      final column = displayLine.charOffset + j;
+      while (hintIndex < segmentHints.length &&
+          segmentHints[hintIndex].column == column) {
+        for (final hg in uni.graphemes(segmentHints[hintIndex].text)) {
+          final width = runeWidth(uni.firstCodePoint(hg));
+          if (localX < acc + width) return column;
+          acc += width;
+        }
+        hintIndex++;
+      }
+      if (j >= graphemes.length) break;
+      final width = runeWidth(uni.firstCodePoint(graphemes[j]));
+      if (localX < acc + width) return column;
+      acc += width;
+    }
+    return displayLine.charOffset + graphemes.length;
+  }
+
+  /// Resolves a content hit (line, column) for [displayLine] at
+  /// content-relative [localX], accounting for inline hints.
+  ({int line, int column})? _resolveContentHit(
+    _DisplayLine displayLine,
+    int visualRow,
+    int localX,
+  ) {
+    final hintColumn = _columnForDisplayX(displayLine, localX);
+    if (hintColumn != null) {
+      return (line: displayLine.rowIndex, column: hintColumn);
+    }
+    final hit = _textView.hitTestContent(
+      _document,
+      _editorState,
+      localX: localX,
+      visualRow: visualRow,
+    );
+    return hit == null ? null : (line: hit.line, column: hit.column);
+  }
+
   List<_DisplayLine> _softWrappedLines(int lineNumberDigits) {
     _textView
       ..leadingColumns =
           _getPromptWidth(_row) + (showLineNumbers ? lineNumberDigits + 1 : 0)
       ..folds = folds;
-    final lines = _textView.buildViewportLines(_document, _editorState);
+    // followCursor renders the viewport as scrolled (cursor moves
+    // still reveal it via _syncCoreState); otherwise each frame
+    // resolves the viewport around the cursor.
+    final lines = followCursor
+        ? _textView.buildViewportLines(_document, _editorState)
+        : _textView.buildLinesForCurrentViewport(_document, _editorState);
+
     return lines
         .map(
           (line) => _DisplayLine(
@@ -5376,6 +6463,7 @@ class TextAreaModel extends ViewComponent {
             hasCursor: line.hasCursor,
             rowIndex: line.logicalLine,
             charOffset: line.charOffset,
+            isVirtual: line.isVirtual,
           ),
         )
         .toList(growable: false);
@@ -5399,6 +6487,11 @@ class TextAreaModel extends ViewComponent {
 
   /// Transposes the grapheme before the cursor with its predecessor.
   bool transposeCharactersBackward() {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textTransposeBackward(document: doc, state: state),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       _refreshDocumentSnapshot();
@@ -5429,6 +6522,15 @@ class TextAreaModel extends ViewComponent {
   }
 
   bool _transformWordForward(String Function(String text) transform) {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textTransformWordOrAdjacent(
+          document: doc,
+          state: state,
+          transform: transform,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       _refreshDocumentSnapshot();
@@ -5445,6 +6547,15 @@ class TextAreaModel extends ViewComponent {
   }
 
   bool _transformSelectionOrLineShared(String Function(String text) transform) {
+    if (hasMultipleSelections) {
+      return _applyOffsetOpToEachSelection(
+        (doc, state) => textTransformSelectionOrLine(
+          document: doc,
+          state: state,
+          transform: transform,
+        ),
+      );
+    }
     return _runEditFrame(() {
       _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
       _refreshDocumentSnapshot();

@@ -91,6 +91,9 @@ class TextEditor extends StatefulWidget {
     this.headerTrailing,
     this.footer,
     this.onChanged,
+    this.onGutterTap,
+    this.onHoverPosition,
+    this.onContextMenu,
     this.onSave,
     this.onKey,
     this.extraHelpBindings = const [],
@@ -178,6 +181,15 @@ class TextEditor extends StatefulWidget {
 
   /// Called when the text changes.
   final TextChangedCallback? onChanged;
+
+  /// Gutter-press callback forwarded to the textarea.
+  final GutterTapCallback? onGutterTap;
+
+  /// Mouse-hover callback forwarded to the textarea.
+  final HoverPositionCallback? onHoverPosition;
+
+  /// Right-click context callback forwarded to the editor.
+  final ContextMenuCallback? onContextMenu;
 
   /// Called when the user saves the current editor contents with `Ctrl+S`.
   final ValueCmdCallback<String>? onSave;
@@ -655,7 +667,8 @@ class _TextEditorState extends State<TextEditor> {
         key.shift &&
         !key.ctrl &&
         !key.alt &&
-        !key.meta) {
+        !key.meta &&
+        !_controller.model.hasActiveSnippet) {
       final width = widget.indentWidth < 1 ? 1 : widget.indentWidth;
       _applyLineEdit(
         (document, state) => textOutdentLinesDocument(
@@ -671,7 +684,8 @@ class _TextEditorState extends State<TextEditor> {
         !key.shift &&
         !key.ctrl &&
         !key.alt &&
-        !key.meta) {
+        !key.meta &&
+        !_controller.model.hasActiveSnippet) {
       final width = widget.indentWidth < 1 ? 1 : widget.indentWidth;
       if (_controller.hasSelection) {
         _applyLineEdit(
@@ -1293,6 +1307,9 @@ class _TextEditorState extends State<TextEditor> {
       styles: bodyStyles,
       cursor: widget.cursor,
       onChanged: widget.onChanged,
+      onGutterTap: widget.onGutterTap,
+      onHoverPosition: widget.onHoverPosition,
+      onContextMenu: widget.onContextMenu,
     );
     final editorBody = FocusScope(
       controller: _focusController,

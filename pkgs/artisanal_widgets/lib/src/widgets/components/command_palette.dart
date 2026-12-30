@@ -70,6 +70,8 @@ class CommandPalette extends StatefulWidget {
     this.width,
     this.maxHeight,
     this.backdropOpacity = 0.6,
+    this.previewBuilder,
+    this.previewWidth = 44,
     super.key,
   });
 
@@ -117,6 +119,13 @@ class CommandPalette extends StatefulWidget {
 
   /// Opacity used to dim the background while open.
   final double backdropOpacity;
+
+  /// Optional preview pane rendered beside the list for the
+  /// selected item. Returning null hides the preview for that item.
+  final Widget? Function(CommandPaletteItem item)? previewBuilder;
+
+  /// Width of the preview pane when [previewBuilder] is provided.
+  final int previewWidth;
 
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
@@ -403,6 +412,13 @@ class _CommandPaletteState extends State<CommandPalette> {
       rows.add(row);
     }
 
+    final selectedItem = items.isEmpty
+        ? null
+        : items[_selectedIndex.clamp(0, items.length - 1)];
+    final previewWidget = widget.previewBuilder != null && selectedItem != null
+        ? widget.previewBuilder!(selectedItem)
+        : null;
+
     // Build the palette dialog
     final titleRow = widget.title != null
         ? Row(
@@ -450,7 +466,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     // FocusScope trap (via Modal) + autofocus so search steals from prompt.
     final dialog = ClipRect(
       child: SizedBox(
-        width: paletteWidth,
+        width: paletteWidth + (previewWidget == null ? 0 : widget.previewWidth + 1),
         child: Container(
           color: bg,
           child: widget_frame.Frame(
@@ -481,14 +497,36 @@ class _CommandPaletteState extends State<CommandPalette> {
                   ),
                 ),
                 SizedBox(height: 1),
-                SizedBox(
-                  height: listHeight,
-                  child: Container(
-                    color: bg,
-                    padding: const EdgeInsets.only(left: 1, right: 1),
-                    child: listBody,
+                if (previewWidget == null)
+                  SizedBox(
+                    height: listHeight,
+                    child: Container(
+                      color: bg,
+                      padding: const EdgeInsets.only(left: 1, right: 1),
+                      child: listBody,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: listHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            color: bg,
+                            padding: const EdgeInsets.only(left: 1, right: 1),
+                            child: listBody,
+                          ),
+                        ),
+                        Text('│'),
+                        SizedBox(
+                          width: widget.previewWidth,
+                          child: previewWidget,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),

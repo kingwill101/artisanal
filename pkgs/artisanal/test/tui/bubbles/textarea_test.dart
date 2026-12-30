@@ -1109,6 +1109,69 @@ void main() {
         expect(v2.getSelectedText(), equals('Hello'));
       });
 
+      test('gutter press fires onGutterTap with the document line', () {
+        final textarea = TextAreaModel(width: 30, height: 6);
+        textarea.value = 'one\ntwo\nthree\n';
+        final tapped = <int>[];
+        textarea.onGutterTap = (line) {
+          tapped.add(line);
+          return null;
+        };
+
+        // Prompt '│ ' (2) + digits+space (2): x=3 is the digit '2'.
+        var (updated, cmd) = textarea.update(
+          const MouseMsg(
+            action: MouseAction.press,
+            button: MouseButton.left,
+            x: 3,
+            y: 1,
+          ),
+        );
+        expect(tapped, [1]);
+        expect(cmd, isNull);
+
+        // Content presses do not fire the callback.
+        (updated, cmd) = updated.update(
+          const MouseMsg(
+            action: MouseAction.press,
+            button: MouseButton.left,
+            x: 6,
+            y: 1,
+          ),
+        );
+        expect(tapped, [1]);
+      });
+
+      test('gutter press prefers diagnostic selection over onGutterTap', () {
+        final textarea = TextAreaModel(width: 30, height: 6);
+        textarea.value = 'one\ntwo\nthree\n';
+        textarea.setDiagnostics(const [
+          TextDiagnosticRange(
+            startOffset: 4,
+            endOffset: 7,
+            severity: TextDiagnosticSeverity.error,
+            code: 'E1',
+            message: 'bad',
+          ),
+        ]);
+        var calls = 0;
+        textarea.onGutterTap = (line) {
+          calls++;
+          return null;
+        };
+
+        textarea.update(
+          const MouseMsg(
+            action: MouseAction.press,
+            button: MouseButton.left,
+            x: 3,
+            y: 1,
+          ),
+        );
+        expect(calls, 0);
+        expect(textarea.activeDiagnostic?.code, 'E1');
+      });
+
       test('selects text when line numbers are enabled', () {
         var textarea = TextAreaModel(
           prompt: '│ ',

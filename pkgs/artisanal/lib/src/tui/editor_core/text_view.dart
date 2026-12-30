@@ -10,6 +10,12 @@ import 'editor_state.dart';
 import 'text_document.dart';
 import 'text_folding.dart';
 
+/// Supplies virtual (non-document) lines rendered directly below
+/// the given logical line, e.g. inline diagnostic details. Virtual
+/// lines occupy visual rows (shifting following lines down) but map
+/// back to their logical line for cursor/hit-test resolution.
+typedef VirtualLinesProvider = List<String> Function(int logicalLine);
+
 final class TextViewLine {
   const TextViewLine({
     required this.visualRow,
@@ -19,6 +25,7 @@ final class TextViewLine {
     required this.graphemeCount,
     required this.displayWidth,
     required this.hasCursor,
+    this.isVirtual = false,
   });
 
   final int visualRow;
@@ -28,6 +35,10 @@ final class TextViewLine {
   final int graphemeCount;
   final int displayWidth;
   final bool hasCursor;
+
+  /// Whether this is a virtual line injected below [logicalLine]
+  /// (see [VirtualLinesProvider]) rather than document text.
+  final bool isVirtual;
 }
 
 final class TextHitResult {
@@ -99,6 +110,10 @@ final class TextView {
   /// Optional fold projection. Hidden lines are skipped; headers remain.
   FoldState? folds;
 
+  /// Optional virtual lines injected below logical lines (see
+  /// [VirtualLinesProvider]). Null/empty means none.
+  VirtualLinesProvider? virtualLines;
+
   List<layout.VisualLine>? _cachedVisualLines;
   Object? _cachedDocumentIdentity;
   int? _cachedDocumentRevision;
@@ -151,11 +166,62 @@ final class TextView {
       );
     }
 
-    return result;
+    final provider = virtualLines;
+    if (provider == null) return result;
+    final expanded = <TextViewLine>[];
+    for (var i = 0; i < result.length; i++) {
+      final line = result[i];
+      expanded.add(line);
+      final isLastSegment =
+          i == result.length - 1 || result[i + 1].logicalLine != line.logicalLine;
+      if (!isLastSegment) continue;
+      for (final virtualText in provider(line.logicalLine)) {
+        final graphemes = uni.graphemes(virtualText).toList(growable: false);
+        expanded.add(
+          TextViewLine(
+            visualRow: expanded.length,
+            logicalLine: line.logicalLine,
+            charOffset: 0,
+            text: virtualText,
+            graphemeCount: graphemes.length,
+            displayWidth: graphemes.fold(
+              0,
+              (sum, g) => sum + runeWidth(uni.firstCodePoint(g)),
+            ),
+            hasCursor: false,
+            isVirtual: true,
+          ),
+        );
+      }
+    }
+    if (expanded.length == result.length) return result;
+    return [
+      for (var i = 0; i < expanded.length; i++)
+        TextViewLine(
+          visualRow: i,
+          logicalLine: expanded[i].logicalLine,
+          charOffset: expanded[i].charOffset,
+          text: expanded[i].text,
+          graphemeCount: expanded[i].graphemeCount,
+          displayWidth: expanded[i].displayWidth,
+          hasCursor: expanded[i].hasCursor,
+          isVirtual: expanded[i].isVirtual,
+        ),
+    ];
   }
 
   int totalVisualRows(TextDocument document) {
-    return _buildVisualLines(document).length;
+    final visual = _buildVisualLines(document);
+    final provider = virtualLines;
+    if (provider == null) return visual.length;
+    var total = visual.length;
+    final seen = <int>{};
+    for (final line in visual) {
+      if (seen.add(line.rowIndex)) {
+        total += provider(line.rowIndex).length;
+      }
+    }
+    return total;
   }
 
   int maxViewportStartRow(TextDocument document) {

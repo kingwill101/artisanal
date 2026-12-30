@@ -52,6 +52,9 @@ import 'package:artisanal/text_editing.dart'
         TextDiagnosticRange,
         TextPositionDiagnosticRange,
         TextLineDecoration,
+        TextSelectionSet,
+        InlineHint,
+        textInlayHintDecorationKey,
         textActiveLineDecorationKey,
         textActiveLineNumberDecorationKey,
         textDefaultDecorationLayerPriority,
@@ -74,6 +77,19 @@ import 'package:artisanal/uv.dart' show CursorShape;
 
 /// Signature for text change notifications from [TextField].
 typedef TextChangedCallback = void Function(String value);
+
+/// Called when the line-number gutter is pressed; the returned
+/// [Cmd] runs as part of the same update.
+typedef GutterTapCallback = Cmd? Function(int lineIndex);
+
+/// Called with the document (line, column) under the mouse on
+/// hover motion; the returned [Cmd] runs as part of the same update.
+typedef HoverPositionCallback = Cmd? Function(int line, int column);
+
+/// Called on right-button press over content with the document
+/// (line, column) hit; the returned [Cmd] runs as part of the
+/// same update (e.g. code actions at that position).
+typedef ContextMenuCallback = Cmd? Function(int line, int column);
 
 /// Range of text that is selected.
 class TextSelection {
@@ -154,7 +170,33 @@ class TextEditingValue {
 /// Whenever the user modifies a text field with an associated
 /// [TextEditingController], the text field updates [model] and the controller
 /// notifies its listeners.
+/// Makes [ChangeNotifier.notifyListeners] a no-op after disposal.
+///
+/// Retained widget elements can legitimately update (for example
+/// `CodeEditor.didUpdateWidget` clearing the old controller's
+/// decoration layer) in the same frame their owner disposed the
+/// controller — e.g. closing the active buffer disposes it before
+/// the pane reconciles to the next buffer. Notifying a disposed
+/// notifier asserts in package:listen, so post-dispose notifies
+/// are dropped instead of crashing the build.
+mixin _DisposeSafeNotifier on ChangeNotifier {
+  bool _notifierDisposed = false;
+
+  @override
+  void dispose() {
+    _notifierDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_notifierDisposed) return;
+    super.notifyListeners();
+  }
+}
+
 class TextEditingController extends ChangeNotifier
+    with _DisposeSafeNotifier
     implements ValueListenable<TextEditingValue> {
   TextEditingController({String? text, TextInputModel? model})
     : _model =
@@ -420,6 +462,9 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           theme.muted,
         ),
+        textInlayHintDecorationKey: theme.labelSmall.copy().foreground(
+          theme.muted,
+        ),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().background(
@@ -471,6 +516,9 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
         textDiagnosticHintDecorationKey: Style().underline().underlineColor(
           theme.muted,
         ),
+        textInlayHintDecorationKey: theme.labelSmall.copy().foreground(
+          theme.muted,
+        ),
       },
       lineDecorationStyles: <String, Style>{
         textActiveLineDecorationKey: Style().background(
@@ -515,6 +563,7 @@ TextAreaStyles textAreaStylesFromTheme(Theme theme) {
 
 /// Controls the state of a [TextArea].
 class TextAreaController extends ChangeNotifier
+    with _DisposeSafeNotifier
     implements ValueListenable<String> {
   TextAreaController({String? text, TextAreaModel? model})
     : _model = model ?? TextAreaModel() {
@@ -544,6 +593,30 @@ class TextAreaController extends ChangeNotifier
     _model.value = value;
     notifyListeners();
   }
+
+  /// Sets virtual lines below [logicalLine] (see
+  /// `TextAreaModel.setVirtualLines`) and notifies listeners so the
+  /// render object repaints.
+  void setVirtualLines(int logicalLine, List<String> lines) {
+    _model.setVirtualLines(logicalLine, lines);
+    notifyListeners();
+  }
+
+  /// Removes virtual lines below [logicalLine] and notifies.
+  void clearVirtualLines(int logicalLine) {
+    _model.clearVirtualLines(logicalLine);
+    notifyListeners();
+  }
+
+  /// Removes all virtual lines and notifies.
+  void clearAllVirtualLines() {
+    _model.clearAllVirtualLines();
+    notifyListeners();
+  }
+
+  /// Virtual lines currently set below [logicalLine].
+  List<String> virtualLinesAt(int logicalLine) =>
+      _model.virtualLinesAt(logicalLine);
 
   /// Current cursor line.
   int get line => _model.line;
@@ -676,6 +749,15 @@ class TextAreaController extends ChangeNotifier
       extentLine: extentLine,
       extentColumn: extentColumn,
     );
+    if (!before.matches(_model)) {
+      notifyListeners();
+    }
+  }
+
+  /// Replaces all selections (multi-cursor sets included).
+  void setSelections(TextSelectionSet selections) {
+    final before = _TextAreaControllerSnapshot.capture(_model);
+    _model.setSelections(selections);
     if (!before.matches(_model)) {
       notifyListeners();
     }
@@ -820,6 +902,13 @@ class TextAreaController extends ChangeNotifier
     if (changed) {
       notifyListeners();
     }
+  }
+
+  /// Replaces one inline-hint layer and notifies on change.
+  bool setInlineVirtualLayer(String key, Iterable<InlineHint> hints) {
+    final changed = _model.setInlineVirtualLayer(key, hints);
+    if (changed) notifyListeners();
+    return changed;
   }
 
   /// Applies whole-line decorations to a named layer.
@@ -1946,6 +2035,9 @@ class TextArea extends StatefulWidget {
     this.keyMap,
     this.cursor,
     this.onChanged,
+    this.onGutterTap,
+    this.onHoverPosition,
+    this.onContextMenu,
     this.focusController,
     this.focusId,
     this.autofocus = false,
@@ -1996,6 +2088,15 @@ class TextArea extends StatefulWidget {
 
   /// Called when the text changes.
   final TextChangedCallback? onChanged;
+
+  /// Gutter-press callback (see [GutterTapCallback]).
+  final GutterTapCallback? onGutterTap;
+
+  /// Mouse-hover callback receiving document (line, column).
+  final HoverPositionCallback? onHoverPosition;
+
+  /// Right-click context callback receiving document (line, column).
+  final ContextMenuCallback? onContextMenu;
 
   /// Optional focus controller for focus coordination.
   final FocusController? focusController;
@@ -2176,6 +2277,9 @@ class _TextAreaState extends State<TextArea> {
 
   void _applyConfig() {
     final model = _model;
+    model.onGutterTap = widget.onGutterTap;
+    model.onHoverPosition = widget.onHoverPosition;
+    model.onContextMenu = widget.onContextMenu;
     if (widget.prompt != null) model.prompt = widget.prompt!;
     if (widget.placeholder != null) model.placeholder = widget.placeholder!;
     if (widget.width != null) model.setWidth(widget.width!);
@@ -2376,6 +2480,8 @@ class _RenderTextArea extends RenderBox {
   TextAreaModel model;
   int configuredHeight;
   String _cachedContent = '';
+  int _cachedVirtualVersion = -1;
+  int _cachedInlineVersion = -1;
 
   @override
   void layout(BoxConstraints constraints) {
@@ -2401,6 +2507,8 @@ class _RenderTextArea extends RenderBox {
 
     final viewResult = model.view();
     _cachedContent = _modelViewString(viewResult);
+    _cachedVirtualVersion = model.virtualLinesVersion;
+    _cachedInlineVersion = model.inlineHintsVersion;
 
     final width = constraints.hasBoundedWidth
         ? constraints.maxWidth
@@ -2410,5 +2518,15 @@ class _RenderTextArea extends RenderBox {
   }
 
   @override
-  String paint() => _cachedContent;
+  String paint() {
+    // Virtual-line changes don't necessarily relayout; repaint from
+    // a fresh view when they changed since the cache was built.
+    if (model.virtualLinesVersion != _cachedVirtualVersion ||
+        model.inlineHintsVersion != _cachedInlineVersion) {
+      _cachedVirtualVersion = model.virtualLinesVersion;
+      _cachedInlineVersion = model.inlineHintsVersion;
+      _cachedContent = _modelViewString(model.view());
+    }
+    return _cachedContent;
+  }
 }

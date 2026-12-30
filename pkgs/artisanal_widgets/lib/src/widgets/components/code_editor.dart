@@ -86,6 +86,9 @@ class CodeEditor extends StatefulWidget {
     this.headerTrailing,
     this.footer,
     this.onChanged,
+    this.onGutterTap,
+    this.onHoverPosition,
+    this.onContextMenu,
     this.onSave,
     this.showSaveStatus = true,
     this.cleanLabel = 'saved',
@@ -100,6 +103,7 @@ class CodeEditor extends StatefulWidget {
     this.showPreviewScrollbar = true,
     this.syntaxTheme,
     this.adaptiveSyntaxTheme,
+    this.syntaxHighlightingEnabled = true,
     super.key,
   });
 
@@ -132,6 +136,15 @@ class CodeEditor extends StatefulWidget {
   final Widget? headerTrailing;
   final Widget? footer;
   final TextChangedCallback? onChanged;
+
+  /// Gutter-press callback forwarded to the editor.
+  final GutterTapCallback? onGutterTap;
+
+  /// Mouse-hover callback forwarded to the editor.
+  final HoverPositionCallback? onHoverPosition;
+
+  /// Right-click context callback forwarded to the editor.
+  final ContextMenuCallback? onContextMenu;
   final ValueCmdCallback<String>? onSave;
   final bool showSaveStatus;
   final String cleanLabel;
@@ -146,6 +159,14 @@ class CodeEditor extends StatefulWidget {
   final bool showPreviewScrollbar;
   final ChromaTheme? syntaxTheme;
   final AdaptiveChromaTheme? adaptiveSyntaxTheme;
+
+  /// Whether the built-in syntax highlighting session runs.
+  ///
+  /// Set to false when the host supplies its own decorations (for
+  /// example an external Tree-sitter layer): running both
+  /// highlighters makes colors flap between the two palettes on
+  /// every keystroke. Toggling off clears the built-in layer.
+  final bool syntaxHighlightingEnabled;
 
   @override
   State createState() => _CodeEditorState();
@@ -185,7 +206,9 @@ class _CodeEditorState extends State<CodeEditor> {
       syncImmediately: false,
     );
     _controller.addListener(_handleControllerChanged);
-    _syntaxDecorationBinding.sync(force: true);
+    if (widget.syntaxHighlightingEnabled) {
+      _syntaxDecorationBinding.sync(force: true);
+    }
   }
 
   @override
@@ -203,9 +226,13 @@ class _CodeEditorState extends State<CodeEditor> {
     if (oldWidget.model != widget.model && widget.model != null) {
       _controller.model = widget.model!;
     }
-    if (oldWidget.controller != widget.controller ||
+    if (!widget.syntaxHighlightingEnabled) {
+      _syntaxSession.clear();
+      _syntaxDecorationBinding.clear();
+    } else if (oldWidget.controller != widget.controller ||
         oldWidget.model != widget.model ||
-        oldWidget.language != widget.language) {
+        oldWidget.language != widget.language ||
+        !oldWidget.syntaxHighlightingEnabled) {
       _syntaxSession.clear();
       _syntaxDecorationBinding.sync(force: true);
     }
@@ -224,7 +251,9 @@ class _CodeEditorState extends State<CodeEditor> {
 
   void _handleControllerChanged() {
     if (!mounted) return;
-    _syntaxDecorationBinding.sync();
+    if (widget.syntaxHighlightingEnabled) {
+      _syntaxDecorationBinding.sync();
+    }
     setState(() {});
   }
 
@@ -303,7 +332,8 @@ class _CodeEditorState extends State<CodeEditor> {
     if (key.type == terminal_keys.KeyType.tab &&
         !key.ctrl &&
         !key.alt &&
-        !key.meta) {
+        !key.meta &&
+        !_controller.model.hasActiveSnippet) {
       if (key.shift) {
         _controller.outdentLines(width: indentWidth);
         return Cmd.none();
@@ -622,6 +652,9 @@ class _CodeEditorState extends State<CodeEditor> {
           headerTrailing: widget.headerTrailing,
           footer: widget.footer,
           onChanged: widget.onChanged,
+          onGutterTap: widget.onGutterTap,
+          onHoverPosition: widget.onHoverPosition,
+          onContextMenu: widget.onContextMenu,
           onSave: widget.onSave,
           onKey: _handleCodeEditorKey,
           extraHelpBindings: [

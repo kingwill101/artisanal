@@ -407,6 +407,85 @@ void main() {
       );
     });
 
+    test('collapse/expand fold at cursor are state-directed', () {
+      final model = TextAreaModel()
+        ..setText('header\n  inner\nnext', recordHistory: false)
+        ..setSelections(TextSelectionSet.collapsed(9));
+      model.refreshIndentFolds();
+
+      // Cursor is inside the fold body; collapse finds it.
+      expect(
+        model.executeCommand(EditorCommandIds.collapseFold),
+        EditorCommandDispatchResult.handled,
+      );
+      expect(model.folds.isLineHidden(1), isTrue);
+      expect(
+        model.executeCommand(EditorCommandIds.collapseFold),
+        EditorCommandDispatchResult.noChange,
+      );
+
+      expect(
+        model.executeCommand(EditorCommandIds.expandFold),
+        EditorCommandDispatchResult.handled,
+      );
+      expect(model.folds.isLineHidden(1), isFalse);
+      expect(
+        model.executeCommand(EditorCommandIds.expandFold),
+        EditorCommandDispatchResult.noChange,
+      );
+    });
+
+    test('gutter shows fold markers on fold headers', () {
+      final model = TextAreaModel(width: 30, height: 8)
+        ..setText('header\n  inner\nnext', recordHistory: false);
+      model.refreshIndentFolds();
+
+      String rendered() => model.view().toString().replaceAll(
+        RegExp(r'\x1B\[[0-9;]*m'),
+        '',
+      );
+      expect(rendered(), contains('▾'));
+
+      model.setSelections(TextSelectionSet.collapsed(0));
+      model.executeCommand(EditorCommandIds.collapseFold);
+      expect(rendered(), contains('▸'));
+      expect(rendered(), isNot(contains('inner')));
+    });
+
+    test('pressing the fold marker toggles without gutter tap', () {
+      final model = TextAreaModel(width: 30, height: 6)
+        ..setText('header\n  inner\nnext', recordHistory: false);
+      model.refreshIndentFolds();
+      final tapped = <int>[];
+      model.onGutterTap = (line) {
+        tapped.add(line);
+        return null;
+      };
+
+      // Prompt '│ ' (2) + 1 digit: x=3 is the marker column.
+      var (updated, _) = model.update(
+        const tui.MouseMsg(
+          action: tui.MouseAction.press,
+          button: tui.MouseButton.left,
+          x: 3,
+          y: 0,
+        ),
+      );
+      expect(updated.folds.isCollapsedAt(0), isTrue);
+      expect(tapped, isEmpty);
+
+      (updated, _) = updated.update(
+        const tui.MouseMsg(
+          action: tui.MouseAction.press,
+          button: tui.MouseButton.left,
+          x: 3,
+          y: 0,
+        ),
+      );
+      expect(updated.folds.isCollapsedAt(0), isFalse);
+      expect(tapped, isEmpty);
+    });
+
     test('dispatch observes contextual availability', () {
       final model = TextAreaModel();
 
