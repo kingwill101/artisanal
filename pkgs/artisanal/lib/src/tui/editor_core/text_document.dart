@@ -1272,6 +1272,9 @@ abstract base class _TextDocumentSource {
     );
   }
 
+  /// Dense typed copy of a document index: 32-bit lanes while
+  /// every value fits (offsets/lengths bounded by text length),
+  /// 64-bit otherwise.
   static List<int> _typedIndex(List<int> values, int maxValue) =>
       maxValue < 0x80000000
       ? Int32List.fromList(values)

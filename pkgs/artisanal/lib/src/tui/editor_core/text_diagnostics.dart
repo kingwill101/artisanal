@@ -77,6 +77,9 @@ List<TextPositionDiagnosticRange> textPatternDiagnosticsForDocument({
   return List<TextPositionDiagnosticRange>.unmodifiable(diagnostics);
 }
 
+/// ASCII-only pattern diagnostics via native string search
+/// (see the call site for rationale); null when the document
+/// or any pattern is non-ASCII, signalling grapheme fallback.
 List<TextPositionDiagnosticRange>? _asciiPatternDiagnostics(
   TextDocument document,
   Iterable<TextPatternDiagnosticRule> rules,
