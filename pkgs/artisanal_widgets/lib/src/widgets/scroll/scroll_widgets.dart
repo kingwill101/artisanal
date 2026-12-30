@@ -2557,6 +2557,26 @@ class RenderScrollbar extends RenderBox {
   int gap;
   String zoneId;
 
+  /// Whether the terminal cell at ([globalX], [globalY]) is on this
+  /// scrollbar's track or thumb.
+  bool isPointOnTrack(double globalX, double globalY) {
+    if (!size.width.isFinite || !size.height.isFinite) return false;
+    final width = size.width.round();
+    final height = size.height.round();
+    if (width <= 0 || height <= 0) return false;
+    final origin = globalOffset(this);
+    final left = origin.x.round();
+    final top = origin.y.round();
+    final trackWidth = math
+        .max(thickness, gutterWidth ?? thickness)
+        .clamp(1, width);
+    final startX = left + width - trackWidth;
+    return globalX >= startX &&
+        globalX < left + width &&
+        globalY >= top &&
+        globalY < top + height;
+  }
+
   @override
   void layout(BoxConstraints constraints) {
     // Repeating the full-width/gutter-width measurement on every offset

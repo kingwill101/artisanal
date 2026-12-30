@@ -8,6 +8,7 @@ class RenderSelectableText extends RenderBox {
     this.selectionHighlightRangesByLine,
     this.selectionStart,
     this.selectionEnd,
+    this.participatesInGlobalSelection = false,
   });
 
   String text;
@@ -15,6 +16,12 @@ class RenderSelectableText extends RenderBox {
   List<List<StyleRange>>? selectionHighlightRangesByLine;
   SelectionPoint? selectionStart;
   SelectionPoint? selectionEnd;
+
+  /// Whether this widget opts into the app-wide global selection controller.
+  ///
+  /// False when the widget is inside a [SelectionArea], has an explicit
+  /// controller, or the app is not in global selection mode.
+  bool participatesInGlobalSelection;
   int _cachedMaxWidth = -1;
   String? _cachedTextKey;
   List<String>? _cachedBaseLines;
@@ -241,6 +248,12 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   bool get _usingSharedController {
     final area = _SelectionScope.maybeOf(context);
     return area != null && identical(area, _effectiveController);
+  }
+
+  bool get _participatesInGlobalSelection {
+    if (widget.controller != null) return false;
+    if (_SelectionScope.maybeOf(context) != null) return false;
+    return GlobalSelectionScope.maybeOf(context) != null;
   }
 
   ScrollController? get _sharedScrollController =>
@@ -521,6 +534,11 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    if (textSelectionDisabledFor(context)) return null;
+    if ((msg is HitTestMouseMsg || msg is MouseMsg) &&
+        _participatesInGlobalSelection) {
+      return null;
+    }
     if (msg is _SelectionAutoScrollTick && identical(msg.owner, this)) {
       if (msg.generation != _autoScrollGeneration) return null;
       _autoScrollScheduled = false;
@@ -689,6 +707,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
       selectionStart: _localSelectionPoint(ctrl.selectionStart),
       selectionEnd: _localSelectionPoint(ctrl.selectionEnd),
       selectionHighlightStyle: selectionHighlightStyle,
+      participatesInGlobalSelection: _participatesInGlobalSelection,
     );
   }
 }
@@ -701,6 +720,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
     this.selectionHighlightRangesByLine,
     this.selectionStart,
     this.selectionEnd,
+    this.participatesInGlobalSelection = false,
   });
 
   final String text;
@@ -708,6 +728,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
   final List<List<StyleRange>>? selectionHighlightRangesByLine;
   final SelectionPoint? selectionStart;
   final SelectionPoint? selectionEnd;
+  final bool participatesInGlobalSelection;
 
   @override
   RenderObject createRenderObject() {
@@ -717,6 +738,7 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
       selectionHighlightRangesByLine: selectionHighlightRangesByLine,
       selectionStart: selectionStart,
       selectionEnd: selectionEnd,
+      participatesInGlobalSelection: participatesInGlobalSelection,
     );
   }
 
@@ -728,7 +750,8 @@ class _SelectableTextRender extends LeafRenderObjectWidget {
       ..selectionHighlightStyle = selectionHighlightStyle
       ..selectionHighlightRangesByLine = selectionHighlightRangesByLine
       ..selectionStart = selectionStart
-      ..selectionEnd = selectionEnd;
+      ..selectionEnd = selectionEnd
+      ..participatesInGlobalSelection = participatesInGlobalSelection;
   }
 
   @override

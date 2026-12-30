@@ -171,19 +171,21 @@ class SelectionController {
     SelectionPoint point,
   ) {
     _RegisteredSelectionTarget? best;
-    var bestDistance = 1 << 30;
+    var bestDistanceY = 1 << 30;
+    var bestDistanceX = 1 << 30;
 
     for (final fragment in _participants.values) {
       final origin = fragment.globalOrigin;
       final lines = fragment.getContentLines();
       for (var localY = 0; localY < lines.length; localY++) {
         final rowY = origin.y + localY;
-        final distance = (point.y - rowY).abs();
-        if (distance > bestDistance) continue;
+        final distanceY = (point.y - rowY).abs();
+        if (distanceY > bestDistanceY) continue;
 
         final line = Style.stripAnsi(lines[localY]);
         final maxX = Style.visibleLength(line);
         final snappedGlobalX = point.x.clamp(origin.x, origin.x + maxX);
+        final distanceX = (point.x - snappedGlobalX).abs();
         final target = _RegisteredSelectionTarget(
           globalPoint: (x: snappedGlobalX, y: rowY),
           localX: snappedGlobalX - origin.x,
@@ -191,13 +193,19 @@ class SelectionController {
           lines: lines,
         );
 
-        if (distance < bestDistance ||
+        final isBetter =
             best == null ||
-            target.globalPoint.y < best.globalPoint.y ||
-            (target.globalPoint.y == best.globalPoint.y &&
-                target.globalPoint.x < best.globalPoint.x)) {
+            distanceY < bestDistanceY ||
+            (distanceY == bestDistanceY &&
+                (distanceX < bestDistanceX ||
+                    (distanceX == bestDistanceX &&
+                        (target.globalPoint.y < best.globalPoint.y ||
+                            (target.globalPoint.y == best.globalPoint.y &&
+                                target.globalPoint.x < best.globalPoint.x)))));
+        if (isBetter) {
           best = target;
-          bestDistance = distance;
+          bestDistanceY = distanceY;
+          bestDistanceX = distanceX;
         }
       }
     }
@@ -211,6 +219,113 @@ class SelectionController {
 
   void _unregisterParticipant(Object owner) {
     _participants.remove(owner);
+  }
+
+  /// Registers a text fragment for selection extraction.
+  ///
+  /// [getGlobalOrigin] returns the fragment's current screen-space origin and
+  /// [getContentLines] returns its styled lines. Used by global text
+  /// selection, where participants are generated from the render tree.
+  void registerParticipant({
+    required Object owner,
+    required SelectionPoint Function() getGlobalOrigin,
+    required List<String> Function() getContentLines,
+  }) {
+    _registerParticipant(
+      _SelectionParticipant(
+        owner: owner,
+        getGlobalOrigin: getGlobalOrigin,
+        getContentLines: getContentLines,
+      ),
+    );
+  }
+
+  /// Removes a participant previously added with [registerParticipant].
+  void unregisterParticipant(Object owner) => _unregisterParticipant(owner);
+
+  /// Whether [owner] is currently registered as a participant.
+  bool hasParticipant(Object owner) => _participants.containsKey(owner);
+
+  /// Snaps [point] to the nearest registered participant row.
+  SelectionPoint? snapToParticipantRow(SelectionPoint point) {
+    return _snapGlobalPointToRegisteredRow(point)?.globalPoint;
+  }
+
+  /// Starts a global drag selection at [start].
+  ///
+  /// When [extend] is true and a selection already exists, the existing
+  /// selection start stays anchored and [start] becomes the new endpoint.
+  void beginGlobalDragSelection(SelectionPoint start, {bool extend = false}) {
+    if (extend && _selectionStart != null) {
+      _selectionEnd = start;
+    } else {
+      _selectionStart = start;
+      _selectionEnd = start;
+    }
+    _selecting = true;
+    _notifyListeners();
+  }
+
+  /// Updates the endpoint of an active global drag selection.
+  void updateGlobalDragSelection(SelectionPoint end) {
+    if (!_selecting || _selectionStart == null) return;
+    if (_selectionEnd == end) return;
+    _selectionEnd = end;
+    _notifyListeners();
+  }
+
+  /// Completes an active global drag selection and notifies completion
+  /// listeners.
+  void finishGlobalDragSelection() {
+    final wasSelecting = _selecting;
+    _selecting = false;
+    _notifyListeners();
+    if (wasSelecting) {
+      _notifySelectionEnd();
+    }
+  }
+
+  /// Selects the word at [point] (double-click) and completes the selection.
+  bool selectGlobalWordAt(SelectionPoint point) {
+    final target = _snapGlobalPointToRegisteredRow(point);
+    if (target == null) return false;
+    final (startX, endX) = findWordAt(
+      target.lines,
+      target.localX,
+      target.localY,
+    );
+    _selectionStart = (
+      x: target.globalPoint.x - target.localX + startX,
+      y: target.globalPoint.y,
+    );
+    _selectionEnd = (
+      x: target.globalPoint.x - target.localX + endX,
+      y: target.globalPoint.y,
+    );
+    _selecting = false;
+    _notifyListeners();
+    _notifySelectionEnd();
+    return true;
+  }
+
+  /// Selects the full line at [point] (triple-click) and completes the
+  /// selection.
+  bool selectGlobalLineAt(SelectionPoint point) {
+    final target = _snapGlobalPointToRegisteredRow(point);
+    if (target == null) return false;
+    final (startX, endX) = findLineAt(target.lines, target.localY);
+    _selectionStart = (
+      x: target.globalPoint.x - target.localX + startX,
+      y: target.globalPoint.y,
+    );
+    _selectionEnd = (
+      x: target.globalPoint.x - target.localX + endX,
+      y: target.globalPoint.y,
+    );
+    _selecting = false;
+    _notifyListeners();
+    _notifySelectionEnd();
+    return true;
   }
 }
 

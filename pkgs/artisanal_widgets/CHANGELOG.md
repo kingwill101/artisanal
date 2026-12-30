@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Opt-in global text selection: `WidgetApp` now accepts
+  `textSelectionMode` (`global`, `scopedOnly` default, `disabled`) and
+  `copySelectionOnRelease`. In `global` mode `WidgetApp` owns a
+  `SelectionController` exposed through `GlobalSelectionScope`, registers
+  plain `Text`/rich text renderables from the render tree, supports
+  cross-widget drag selection with Ctrl+press extension, highlights selected
+  cells in the final frame, and copies on release when configured. Existing
+  `SelectionArea` subtrees shadow global selection and the default
+  `scopedOnly` mode preserves prior behavior.
+
 ## 0.5.0
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget

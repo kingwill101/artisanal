@@ -315,6 +315,7 @@ class _SelectionAreaState extends State<SelectionArea> {
   /// selectable children.
   @override
   Cmd? handleUpdate(Msg msg) {
+    if (textSelectionDisabledFor(context)) return null;
     if (msg is HitTestMouseMsg) {
       if (msg.event.action == MouseAction.motion) {
         _maybeAutoScrollSelection(msg.event);

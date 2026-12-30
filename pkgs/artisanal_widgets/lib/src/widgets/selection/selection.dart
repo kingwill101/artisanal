@@ -29,9 +29,11 @@ import '../core/widget.dart';
 import '../layout/_layout_core.dart';
 import '../layout/markdown_text.dart';
 import '../rendering/render_object.dart';
+import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart';
 import 'selection_text_utils.dart';
 import '../style.dart';
+import '../theme/theme.dart' show Theme, currentTheme;
 import '../theme/theme_scope.dart';
 part 'selectable_markdown_text.dart';
 part 'selectable_rich_text.dart';
@@ -40,6 +42,7 @@ part 'selectable_view.dart';
 part 'selection_adapters.dart';
 part 'selection_area.dart';
 part 'selection_controller.dart';
+part 'global_selection.dart';
 
 int? _selectionLayoutWidth(BoxConstraints constraints, int? requestedWidth) {
   if (!constraints.hasBoundedWidth) return requestedWidth;
