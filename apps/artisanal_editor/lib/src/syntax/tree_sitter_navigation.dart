@@ -6,7 +6,14 @@ import 'package:tree_sitter_language_pack/tree_sitter_language_pack.dart'
 import 'tree_sitter_highlighter.dart';
 
 /// Structural navigation operations over the syntax tree.
-enum TreeSitterNav { expand, shrink, parent, child, nextSibling, previousSibling }
+enum TreeSitterNav {
+  expand,
+  shrink,
+  parent,
+  child,
+  nextSibling,
+  previousSibling,
+}
 
 /// A selected syntax node range in grapheme offsets.
 final class TreeSitterNodeRange {
@@ -137,14 +144,12 @@ final class _FoldQueryParser {
         while (j < query.length && query[j] != '"') {
           if (query[j] == '\\' && j + 1 < query.length) {
             final escaped = query[j + 1];
-            buf.write(
-              switch (escaped) {
-                'n' => '\n',
-                't' => '\t',
-                'r' => '\r',
-                _ => escaped,
-              },
-            );
+            buf.write(switch (escaped) {
+              'n' => '\n',
+              't' => '\t',
+              'r' => '\r',
+              _ => escaped,
+            });
             j += 2;
           } else {
             buf.write(query[j]);
@@ -188,7 +193,8 @@ final class _FoldQueryParser {
   }
 
   String? get _peek => _pos < _tokens.length ? _tokens[_pos] : null;
-  String? _peekAt(int n) => _pos + n < _tokens.length ? _tokens[_pos + n] : null;
+  String? _peekAt(int n) =>
+      _pos + n < _tokens.length ? _tokens[_pos + n] : null;
   String? _next() => _pos < _tokens.length ? _tokens[_pos++] : null;
 
   List<_FoldPattern> _parseAll() {
@@ -228,18 +234,16 @@ final class _FoldQueryParser {
         _next(); // (
         final inner = _parseNode();
         if (inner == null) return null;
-        if (_peek == ')') _next();
         node = _FoldGroupNode(inner);
+        // Predicates may appear inside the group parens, e.g.
+        // `([ (block) ] @fold (#trim! @fold))`.
+        node.predicates.addAll(_parsePredicates());
+        if (_peek == ')') _next();
       } else {
         _next(); // (
         final kindTok = _next() ?? '';
-        final kind = kindTok.startsWith('S:')
-            ? kindTok.substring(2)
-            : kindTok;
-        final kindNode = _FoldKindNode(
-          kind,
-          namedWildcard: kind == '_',
-        );
+        final kind = kindTok.startsWith('S:') ? kindTok.substring(2) : kindTok;
+        final kindNode = _FoldKindNode(kind, namedWildcard: kind == '_');
         while (_peek != null && _peek != ')') {
           if (_peek == '(' && (_peekAt(1)?.startsWith('#') ?? false)) {
             kindNode.predicates.addAll(_parsePredicates());
@@ -389,9 +393,8 @@ final class _FoldMatcher {
       if (args.isEmpty) continue;
       final first = args[0];
       bool anyMatch(bool Function(String text) test) {
-        final bound = bindings[first.startsWith('@')
-            ? first.substring(1)
-            : first];
+        final bound =
+            bindings[first.startsWith('@') ? first.substring(1) : first];
         if (bound == null || bound.isEmpty) {
           return !predicate.name.contains('not');
         }
@@ -431,13 +434,11 @@ final class _FoldMatcher {
             return false;
           }
         case '#match?':
-          if (args.length > 1 &&
-              !regexMatches(firstText, argText(args[1]))) {
+          if (args.length > 1 && !regexMatches(firstText, argText(args[1]))) {
             return false;
           }
         case '#not-match?':
-          if (args.length > 1 &&
-              regexMatches(firstText, argText(args[1]))) {
+          if (args.length > 1 && regexMatches(firstText, argText(args[1]))) {
             return false;
           }
         case '#any-of?':
@@ -446,16 +447,12 @@ final class _FoldMatcher {
           }
         case '#any-match?':
           if (args.length > 1 &&
-              !anyMatch(
-                (text) => regexMatches(text, argText(args[1])),
-              )) {
+              !anyMatch((text) => regexMatches(text, argText(args[1])))) {
             return false;
           }
         case '#not-any-match?':
           if (args.length > 1 &&
-              anyMatch(
-                (text) => regexMatches(text, argText(args[1])),
-              )) {
+              anyMatch((text) => regexMatches(text, argText(args[1])))) {
             return false;
           }
         case '#any-eq?':
@@ -465,9 +462,7 @@ final class _FoldMatcher {
             return false;
           }
         case '#not-any-eq?':
-          if (anyMatch(
-            (text) => args.skip(1).any((a) => argText(a) == text),
-          )) {
+          if (anyMatch((text) => args.skip(1).any((a) => argText(a) == text))) {
             return false;
           }
         case '#strip!':
@@ -530,11 +525,7 @@ final class _FoldMatcher {
     }
   }
 
-  bool match(
-    _FoldNode node,
-    int idx,
-    Map<String, List<int>> bindings,
-  ) {
+  bool match(_FoldNode node, int idx, Map<String, List<int>> bindings) {
     switch (node) {
       case _FoldAltNode(:final options, :final captures):
         for (final option in options) {
@@ -561,7 +552,13 @@ final class _FoldMatcher {
             ? (namedWildcard ? info.isNamed : true)
             : info.kind == kind;
         if (!kindMatches) return false;
-        if (!_matchChildren(children, 0, _childrenOf[idx] ?? const [], 0, bindings)) {
+        if (!_matchChildren(
+          children,
+          0,
+          _childrenOf[idx] ?? const [],
+          0,
+          bindings,
+        )) {
           return false;
         }
         _addCaptures(captures, idx, bindings);
@@ -774,8 +771,7 @@ final class TreeSitterNavigator {
     final nodes = parsed.nodes;
     int startOf(_NodeInfo info) =>
         coordinates.offsetForByteOffset(info.startByte);
-    int endOf(_NodeInfo info) =>
-        coordinates.offsetForByteOffset(info.endByte);
+    int endOf(_NodeInfo info) => coordinates.offsetForByteOffset(info.endByte);
 
     int? anchor;
     var bestSpan = 1 << 62;
@@ -852,195 +848,344 @@ final class TreeSitterNavigator {
   static bool isFoldableNodeKind(String kind) =>
       _foldableKinds.contains(kind) || kind.contains('block');
 
-  /// Bundled `folds.scm` queries for major grammars whose packs
-  /// ship no folds query (verified against
-  /// tree_sitter_language_pack 1.29: most languages bundle none;
-  /// Swift does). Authored against the grammars' node kinds and
-  /// evaluated by [_FoldQueryParser]/[_FoldMatcher] below.
+  /// Bundled `folds.scm` queries vendored from nvim-treesitter
+  /// (`queries/<lang>/folds.scm` at master, MIT licensed), with
+  /// `; inherits:` chains resolved (javascript/typescript from
+  /// ecma, php from php_only, cpp from c). The language pack
+  /// bundles folds queries for almost no languages (Swift is the
+  /// probed exception), so these are evaluated by
+  /// [_FoldQueryParser]/[_FoldMatcher] below.
   static const _bundledFoldQueries = <String, String>{
-    'dart': '''
-[
+    'dart': r'''[
+  (class_definition)
+  (enum_declaration)
+  (extension_declaration)
+  (arguments)
+  (function_body)
   (block)
   (switch_block)
-] @fold
-''',
-    'python': '''
-[
+  (list_literal)
+  (set_or_map_literal)
+  (string_literal)
+  (import_or_export)+
+] @fold''',
+    'python': r'''[
   (function_definition)
   (class_definition)
-  (if_statement)
-  (elif_clause)
-  (else_clause)
-  (for_statement)
   (while_statement)
-  (try_statement)
-  (except_clause)
-  (finally_clause)
+  (for_statement)
+  (if_statement)
   (with_statement)
+  (try_statement)
+  (match_statement)
+  (import_from_statement)
+  (parameters)
+  (argument_list)
   (parenthesized_expression)
+  (generator_expression)
+  (list_comprehension)
+  (set_comprehension)
+  (dictionary_comprehension)
+  (tuple)
   (list)
   (set)
   (dictionary)
+  (string)
 ] @fold
-''',
-    'rust': '''
+
 [
-  (block)
-  (impl_item)
-  (trait_item)
+  (import_statement)
+  (import_from_statement)
+]+ @fold''',
+    'rust': r'''[
   (mod_item)
+  (foreign_mod_item)
+  (function_item)
+  (struct_item)
+  (trait_item)
+  (enum_item)
+  (impl_item)
+  (type_item)
+  (union_item)
+  (const_item)
+  (let_declaration)
+  (loop_expression)
+  (for_expression)
+  (while_expression)
+  (if_expression)
+  (match_expression)
+  (call_expression)
+  (array_expression)
   (macro_definition)
-  (match_block)
-] @fold
-(struct_item body: (field_declaration_list) @fold)
-(enum_item body: (enum_variant_list) @fold)
-(union_item body: (field_declaration_list) @fold)
-''',
-    'c': '''
-[
-  (compound_statement)
-  (field_declaration_list)
-  (enumerator_list)
-  (declaration_list)
-] @fold
-''',
-    'go': '''
-[
+  (macro_invocation)
+  (attribute_item)
   (block)
-  (composite_literal)
-  (field_declaration_list)
-  (switch_statement)
-  (select_statement)
-] @fold
-''',
-    'java': '''
-[
-  (block)
-  (switch_block)
-] @fold
-(class_declaration body: (class_body) @fold)
-(interface_declaration body: (interface_body) @fold)
-(enum_declaration body: (enum_constant_list) @fold)
-''',
-    'javascript': '''
-[
-  (statement_block)
-  (switch_statement)
-  (array)
-  (object)
-] @fold
-(class_declaration body: (class_body) @fold)
-''',
-    'cpp': '''
-[
-  (compound_statement)
-  (field_declaration_list)
-  (enumerator_list)
-] @fold
-(namespace_definition body: (declaration_list) @fold)
-''',
-    'ruby': '''
-[
-  (method)
-  (class)
-  (module)
-  (singleton_method)
-  (do_block)
-  (lambda)
-  (body_statement)
-] @fold
-''',
-    'lua': '''
-[
-  (function_declaration)
-  (function_definition)
-  (do_statement)
-  (table_constructor)
-] @fold
-''',
-    'kotlin': '''
-[
-  (function_declaration)
-  (class_body)
-] @fold
-''',
-    'php': '''
-[
-  (function_definition)
-  (method_declaration)
-  (class_declaration)
-  (compound_statement)
-  (declaration_list)
-] @fold
-''',
-    'scala': '''
-[
-  (class_definition)
-  (object_definition)
-  (trait_definition)
-  (template_body)
-  (block)
-] @fold
-''',
-    'typescript': '''
-[
-  (statement_block)
-  (switch_statement)
-  (array)
-  (object)
-] @fold
-(class_declaration body: (class_body) @fold)
-''',
-    'bash': '''
-[
-  (function_definition)
-  (compound_statement)
+  (use_declaration)+
+] @fold''',
+    'c': r'''[
+  (for_statement)
   (if_statement)
+  (while_statement)
+  (do_statement)
+  (switch_statement)
+  (case_statement)
+  (function_definition)
+  (struct_specifier)
+  (enum_specifier)
+  (comment)
+  (preproc_if)
+  (preproc_elif)
+  (preproc_else)
+  (preproc_ifdef)
+  (preproc_function_def)
+  (initializer_list)
+  (gnu_asm_expression)
+  (preproc_include)+
+] @fold
+
+(compound_statement
+  (compound_statement) @fold)''',
+    'go': r'''[
+  (const_declaration)
+  (expression_switch_statement)
+  (expression_case)
+  (default_case)
+  (type_switch_statement)
+  (type_case)
+  (for_statement)
+  (func_literal)
+  (function_declaration)
+  (if_statement)
+  (import_declaration)
+  (method_declaration)
+  (type_declaration)
+  (var_declaration)
+  (composite_literal)
+  (literal_element)
+  (block)
+] @fold''',
+    'java': r'''[
+  (block)
+  (class_body)
+  (constructor_declaration)
+  (argument_list)
+  (annotation_argument_list)
+  (import_declaration)+
+] @fold''',
+    'javascript': r'''[
+  (arguments)
+  (for_in_statement)
   (for_statement)
   (while_statement)
+  (arrow_function)
+  (function_expression)
+  (function_declaration)
+  (class_declaration)
+  (method_definition)
+  (do_statement)
+  (with_statement)
+  (switch_statement)
+  (switch_case)
+  (switch_default)
+  (import_statement)+
+  (if_statement)
+  (try_statement)
+  (catch_clause)
+  (array)
+  (object)
+  (generator_function)
+  (generator_function_declaration)
+] @fold
+(jsx_element) @fold''',
+    'cpp': r'''[
+  (for_statement)
+  (if_statement)
+  (while_statement)
+  (do_statement)
+  (switch_statement)
   (case_statement)
+  (function_definition)
+  (struct_specifier)
+  (enum_specifier)
+  (comment)
+  (preproc_if)
+  (preproc_elif)
+  (preproc_else)
+  (preproc_ifdef)
+  (preproc_function_def)
+  (initializer_list)
+  (gnu_asm_expression)
+  (preproc_include)+
 ] @fold
-''',
-    'html': '''
+
+(compound_statement
+  (compound_statement) @fold)
+; inherits: c
+
 [
+  (for_range_loop)
+  (class_specifier)
+  (field_declaration
+    type: (enum_specifier)
+    default_value: (initializer_list))
+  (template_declaration)
+  (namespace_definition)
+  (try_statement)
+  (catch_clause)
+  (lambda_expression)
+] @fold''',
+    'ruby': r'''[
+  (method)
+  (singleton_method)
+  (class)
+  (module)
+  (if)
+  (else)
+  (case)
+  (do_block)
+  (singleton_class)
+  (lambda)
+] @fold''',
+    'lua': r'''[
+  (do_statement)
+  (while_statement)
+  (repeat_statement)
+  (if_statement)
+  (for_statement)
+  (function_declaration)
+  (function_definition)
+  (parameters)
+  (arguments)
+  (table_constructor)
+] @fold''',
+    'kotlin': r'''[
+  (import_list)
+  (when_expression)
+  (control_structure_body)
+  (lambda_literal)
+  (function_body)
+  (primary_constructor)
+  (secondary_constructor)
+  (anonymous_initializer)
+  (class_body)
+  (enum_class_body)
+  (interpolated_expression)
+] @fold''',
+    'php': r'''[
+  (if_statement)
+  (switch_statement)
+  (while_statement)
+  (do_statement)
+  (for_statement)
+  (foreach_statement)
+  (try_statement)
+  (function_definition)
+  (class_declaration)
+  (interface_declaration)
+  (trait_declaration)
+  (enum_declaration)
+  (function_static_declaration)
+  (method_declaration)
+  (namespace_use_declaration)+
+] @fold''',
+    'scala': r'''(call_expression
+  (block) @fold)
+
+[
+  (class_definition)
+  (trait_definition)
+  (object_definition)
+  (function_definition)
+  (val_definition)
+  (import_declaration)
+  (while_expression)
+  (do_while_expression)
+  (for_expression)
+  (try_expression)
+  (match_expression)
+] @fold''',
+    'typescript': r'''[
+  (arguments)
+  (for_in_statement)
+  (for_statement)
+  (while_statement)
+  (arrow_function)
+  (function_expression)
+  (function_declaration)
+  (class_declaration)
+  (method_definition)
+  (do_statement)
+  (with_statement)
+  (switch_statement)
+  (switch_case)
+  (switch_default)
+  (import_statement)+
+  (if_statement)
+  (try_statement)
+  (catch_clause)
+  (array)
+  (object)
+  (generator_function)
+  (generator_function_declaration)
+] @fold
+; inherits: ecma
+
+[
+  (interface_declaration)
+  (internal_module)
+  (type_alias_declaration)
+  (enum_declaration)
+] @fold''',
+    'bash': r'''[
+  (function_definition)
+  (if_statement)
+  (case_statement)
+  (for_statement)
+  (while_statement)
+  (c_style_for_statement)
+  (heredoc_redirect)
+] @fold''',
+    'html': r'''[
   (element)
-] @fold
-''',
-    'css': '''
-[
+  (style_element)
+  (script_element)
+] @fold''',
+    'css': r'''[
+  ; top-level block statements from https://github.com/tree-sitter/tree-sitter-css/blob/master/grammar.js
+  ; note: (block) is not used due to unideal behavior when node before block node spans multiple lines
   (rule_set)
+  (at_rule)
+  (supports_statement)
   (media_statement)
-  (block)
-] @fold
-''',
-    'json': '''
-[
+  (keyframe_block)
+  (import_statement)+
+] @fold''',
+    'json': r'''[
+  (pair)
   (object)
   (array)
-] @fold
-''',
-    'yaml': '''
-[
-  (block_mapping)
-  (block_sequence)
-  (flow_mapping)
-  (flow_sequence)
-] @fold
-''',
-    'markdown': '''
-[
-  (list)
+] @fold''',
+    'yaml': r'''[
+  (block_mapping_pair)
+  (block_sequence_item)
+] @fold''',
+    'markdown': r'''([
   (fenced_code_block)
-  (block_quote)
+  (indented_code_block)
+  (list_item
+    (list))
+  (section)
 ] @fold
-''',
-    'toml': '''
-[
+  (#trim! @fold))
+
+(section
+  (list) @fold
+  (#trim! @fold))''',
+    'toml': r'''[
   (table)
   (array)
-  (inline_table)
-] @fold
-''',
+  (table_array_element)
+] @fold''',
   };
 
   static final Map<String, Future<String?>> _foldQueryTextCache = {};
@@ -1132,10 +1277,14 @@ final class TreeSitterNavigator {
             }
           }
         default:
-          if (tok.startsWith('@') || tok.startsWith('"') || tok.startsWith('#')) {
+          if (tok.startsWith('@') ||
+              tok.startsWith('"') ||
+              tok.startsWith('#')) {
             break;
           }
-          if (stack.isNotEmpty && !stack.last.bracket && stack.last.kind == null) {
+          if (stack.isNotEmpty &&
+              !stack.last.bracket &&
+              stack.last.kind == null) {
             if (tok != '_') {
               final top = stack.last;
               stack[stack.length - 1] = (
@@ -1216,6 +1365,24 @@ final class TreeSitterNavigator {
     );
   }
 
+  /// Trims blank lines from both ends of [range] (`#trim!`).
+  FoldRange? _trimFoldRange(FoldRange range, TextDocument document) {
+    var start = range.startLine;
+    var end = range.endLine;
+    bool blank(int line) =>
+        line < 0 ||
+        line >= document.lineCount ||
+        document.lineAt(line).trim().isEmpty;
+    while (end > start && blank(end)) {
+      end--;
+    }
+    while (start < end && blank(start)) {
+      start++;
+    }
+    if (end <= start) return null;
+    return FoldRange(startLine: start, endLine: end, kind: FoldKind.syntax);
+  }
+
   List<FoldRange> _sortedFolds(Iterable<FoldRange> folds) {
     final sorted = folds.toList()
       ..sort((a, b) {
@@ -1233,20 +1400,28 @@ final class TreeSitterNavigator {
     final patterns = _FoldQueryParser.parseAll(query);
     if (patterns.isEmpty) return const [];
     final matcher = _FoldMatcher(parsed, document);
-    final captured = <int>{};
+    final byRange = <(int, int), FoldRange>{};
     for (var i = 0; i < parsed.nodes.length; i++) {
       for (final pattern in patterns) {
         final bindings = <String, List<int>>{};
-        if (matcher.match(pattern.node, i, bindings) &&
-            matcher.predicatesPass(pattern.predicates, bindings)) {
-          captured.addAll(bindings['fold'] ?? const []);
+        if (!matcher.match(pattern.node, i, bindings) ||
+            !matcher.predicatesPass(pattern.predicates, bindings)) {
+          continue;
+        }
+        // `#trim! @fold` trims blank lines from the captured
+        // node's range (upstream markdown folds rely on it to
+        // exclude trailing blank lines from sections).
+        final trim = pattern.predicates.any(
+          (p) => p.name == '#trim!' && p.args.contains('@fold'),
+        );
+        for (final idx in bindings['fold'] ?? const <int>[]) {
+          var range = _foldRangeForNode(idx, parsed, document);
+          if (range != null && trim) {
+            range = _trimFoldRange(range, document);
+          }
+          if (range != null) byRange[(range.startLine, range.endLine)] = range;
         }
       }
-    }
-    final byRange = <(int, int), FoldRange>{};
-    for (final idx in captured) {
-      final range = _foldRangeForNode(idx, parsed, document);
-      if (range != null) byRange[(range.startLine, range.endLine)] = range;
     }
     return _sortedFolds(byRange.values);
   }
@@ -1312,8 +1487,7 @@ final class TreeSitterNavigator {
 
     int startOf(_NodeInfo info) =>
         coordinates.offsetForByteOffset(info.startByte);
-    int endOf(_NodeInfo info) =>
-        coordinates.offsetForByteOffset(info.endByte);
+    int endOf(_NodeInfo info) => coordinates.offsetForByteOffset(info.endByte);
     int span(_NodeInfo info) => info.endByte - info.startByte;
 
     int? smallestContaining(int start, int end, {bool strict = false}) {
@@ -1401,8 +1575,7 @@ final class TreeSitterNavigator {
         final anchor = anchorIndex();
         if (anchor != null) {
           for (var i = 0; i < nodes.length; i++) {
-            if (nodes[i].parentIndex == anchor &&
-                span(nodes[i]) > 0) {
+            if (nodes[i].parentIndex == anchor && span(nodes[i]) > 0) {
               resultIndex = i;
               break;
             }

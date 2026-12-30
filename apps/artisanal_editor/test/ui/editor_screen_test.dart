@@ -761,6 +761,41 @@ void main() {
     expect(tester.view, isNot(contains('Fake')));
   });
 
+  test('hover popup anchors below the cursor line', () async {
+    final sandbox = await Directory.systemTemp.createTemp('editor-hoverpos-');
+    addTearDown(() async => sandbox.delete(recursive: true));
+    await File(p.join(sandbox.path, 'main.dart')).writeAsString(
+      [for (var i = 0; i < 30; i++) 'void f$i() {}'].join('\n'),
+    );
+    const repository = EditorFileRepository();
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+      languageService: _CompletionLanguageService(),
+    );
+    final buffer = await workspace.open(files.single);
+    buffer.controller.setCursor(20, 5);
+
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(EditorScreen(workspace: workspace));
+
+    tester.sendKey('K');
+    await _waitFor(
+      () => tester.view.contains('Fake'),
+      tester: tester,
+      description: 'hover popup',
+    );
+
+    final lines = Layout.stripAnsi(tester.view).split('\n');
+    final hoverRow = lines.indexWhere((l) => l.contains('HOVER'));
+    final cursorRow = lines.indexWhere((l) => l.contains('f20()'));
+    expect(hoverRow, greaterThan(cursorRow));
+    expect(hoverRow - cursorRow, lessThanOrEqualTo(3));
+  });
+
   test('gd jumps to the symbol definition', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-def-');
     addTearDown(() async => sandbox.delete(recursive: true));
@@ -1237,7 +1272,7 @@ void main() {
 
     await _waitFor(
       () => buffer.controller.model.folds.ranges.any(
-        (r) => r.startLine == 2 && r.endLine == 4,
+        (r) => r.startLine == 2 && r.endLine == 3,
       ),
       tester: tester,
       description: 'markdown list syntax fold',

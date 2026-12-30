@@ -688,6 +688,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
   EditorLanguageHover? _hover;
   String? _syntaxInfo;
   EditorBuffer? _hoverBuffer;
+
+  /// Offset the current hover popup is anchored to.
+  int? _hoverOffset;
   int _hoverGeneration = 0;
   Future<TreeSitterNavigator>? _navigatorFuture;
   int _highlightGeneration = 0;
@@ -2260,6 +2263,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           return runtime.Cmd.none();
         }
         _hoverBuffer = buffer;
+        _hoverOffset = cursorOffset;
         setState(() {
           _hover = hover;
           _activity = hover == null
@@ -2603,6 +2607,34 @@ class _EditorScreenState extends w.State<EditorScreen> {
     return buffer == null
         ? runtime.Cmd.none()
         : _requestGotoLocation(buffer, () => request(buffer), activity);
+  }
+
+  /// Anchors a popup at [offset]'s visual position in [buffer]:
+  /// just below the anchor line, or above it when the popup
+  /// (estimated [popupHeight] rows) would overflow the pane.
+  ({int left, int top}) _popupAnchor(
+    EditorBuffer buffer,
+    int offset,
+    int popupHeight,
+    int paneHeight, {
+    int popupWidth = 40,
+  }) {
+    final visual = buffer.controller.model.visualPositionForOffset(offset);
+    final row = visual?.row ?? 0;
+    var column = visual?.column ?? (7 + buffer.controller.column);
+    // Keep the popup inside the pane horizontally (clamped to
+    // the left edge when the pane is narrower than the popup).
+    final paneWidth = buffer.controller.model.width;
+    if (paneWidth > 0) {
+      final maxLeft = paneWidth - popupWidth;
+      column = column > maxLeft ? (maxLeft < 0 ? 0 : maxLeft) : column;
+    }
+    if (column < 0) column = 0;
+    final below = row + 1;
+    final top = below + popupHeight > paneHeight && row - popupHeight >= 0
+        ? row - popupHeight
+        : below;
+    return (left: column, top: top < 0 ? 0 : top);
   }
 
   /// Dispatches a fold [commandId] on [buffer] and reports the
@@ -7264,6 +7296,27 @@ class _EditorScreenState extends w.State<EditorScreen> {
     bool focused = true,
     String splitLeafId = 'leaf-0',
   }) {
+    // Popups anchor at the cursor (or hover target), below the
+    // anchor line unless that would overflow the pane.
+    final cursorOffset = buffer.controller.model.cursorOffset;
+    final completionCount = buffer.controller.model.completionItems.length;
+    final completionAnchor = _popupAnchor(
+      buffer,
+      cursorOffset,
+      (completionCount > 10 ? 10 : completionCount) + 3,
+      editorHeight,
+      popupWidth: 42,
+    );
+    final simpleAnchor = _popupAnchor(buffer, cursorOffset, 6, editorHeight);
+    final hoverAnchor = _popupAnchor(
+      buffer,
+      _hoverOffset ?? cursorOffset,
+      _hover == null
+          ? 6
+          : _boundedHoverContents(_hover!.contents).split('\n').length + 3,
+      editorHeight,
+      popupWidth: 52,
+    );
     return w.Stack(
       height: editorHeight,
       fit: w.StackFit.expand,
@@ -7326,46 +7379,46 @@ class _EditorScreenState extends w.State<EditorScreen> {
         ),
         if (buffer.controller.model.completionVisible)
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: completionAnchor.left,
+            top: completionAnchor.top,
             child: _buildCompletionPopup(context, buffer),
           ),
         if (_codeActions != null)
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: simpleAnchor.left,
+            top: simpleAnchor.top,
             child: _buildCodeActionsPopup(context),
           ),
         if (_references != null)
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: simpleAnchor.left,
+            top: simpleAnchor.top,
             child: _buildReferencesPopup(context),
           ),
         if (_documentSymbols != null)
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: simpleAnchor.left,
+            top: simpleAnchor.top,
             child: _buildSymbolsPopup(context),
           ),
         // Rename/buffer-search/file prompts overlay the workbench
         // (see _buildWorkbench) so they mount even with no buffer.
         if (_hover case final hover? when identical(buffer, _hoverBuffer))
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: hoverAnchor.left,
+            top: hoverAnchor.top,
             child: _buildHoverPopup(hover),
           ),
         if (_syntaxInfo case final info? when identical(buffer, _buffer))
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: simpleAnchor.left,
+            top: simpleAnchor.top,
             child: _buildSyntaxInfoPopup(context, info),
           ),
         if (_signatureHelp?.active != null)
           w.Positioned(
-            left: 7 + buffer.controller.column,
-            top: 2,
+            left: simpleAnchor.left,
+            top: simpleAnchor.top,
             child: _buildSignaturePopup(context),
           ),
       ],

@@ -488,9 +488,9 @@ void main() {
           'yaml',
           'root:\n- name: x\n  tags:\n  - a\n  - b\n- name: y\nother: 1\n',
         ),
-        // block_sequence spans both list items (indent folds stop
-        // at the second item's first line).
-        contains((1, 5)),
+        // Upstream folds capture block_mapping_pair (0,5) and
+        // block_sequence_item ranges, not the whole sequence.
+        containsAll([(0, 5), (1, 4)]),
       );
     });
 
@@ -540,7 +540,10 @@ void main() {
           'markdown',
           '# Title\n\n- item one\n- item two\n\n```dart\ncode\nmore\n```\n\n> quote line\n> more quote\n',
         ),
-        containsAll([(2, 4), (5, 8), (10, 11)]),
+        // Upstream: section (trimmed), the list under it (trimmed
+        // to line 3 by #trim!), and the fenced code block. No
+        // block_quote capture upstream.
+        containsAll([(0, 11), (2, 3), (5, 8)]),
       );
       expect(
         await spans(
