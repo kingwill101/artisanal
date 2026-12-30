@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `TextEditor` no longer joins and rescans the whole document on
+  every build: dirty state is tracked by document revision
+  (reverting content by editing back still counts as dirty until
+  saved, matching VS Code), the header is only constructed when
+  chrome is shown, and the character count uses the model's
+  grapheme length instead of iterating all runes.
+
 - Commands returned by `didUpdateWidget` during a hosted render frame
   now run without waiting for input. Replacing a `FutureBuilder` future
   through `pumpWidget` starts the new subscription on the reused state.

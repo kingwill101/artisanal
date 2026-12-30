@@ -397,7 +397,9 @@ class _TextEditorState extends State<TextEditor> {
   TextFieldController? _internalGotoController;
   FocusController? _internalFocusController;
   late final TextDecorationLayerBinding _searchDecorationBinding;
-  String? _lastSavedText;
+
+  /// Document revision at last save (see [_isDirty]).
+  int _savedRevision = -1;
   bool _searchVisible = false;
   bool _gotoVisible = false;
   List<TextHighlightRange> _searchMatches = const [];
@@ -421,7 +423,7 @@ class _TextEditorState extends State<TextEditor> {
   @override
   void initState() {
     super.initState();
-    _lastSavedText = _controller.text;
+    _savedRevision = _controller.document.revision;
     _controller.addListener(_handleControllerChanged);
     _searchController.addListener(_handleSearchChanged);
     _searchDecorationBinding = TextDecorationLayerBinding(
@@ -447,11 +449,11 @@ class _TextEditorState extends State<TextEditor> {
       _activeSearchMatchIndex = -1;
       _searchDecorationBinding.controller = _controller;
       _controller.addListener(_handleControllerChanged);
-      _lastSavedText = _controller.text;
+      _savedRevision = _controller.document.revision;
     }
     if (oldWidget.model != widget.model && widget.model != null) {
       _controller.model = widget.model!;
-      _lastSavedText = _controller.text;
+      _savedRevision = _controller.document.revision;
     }
     if (oldWidget.controller != widget.controller ||
         oldWidget.model != widget.model) {
@@ -486,7 +488,12 @@ class _TextEditorState extends State<TextEditor> {
     setState(() {});
   }
 
-  bool get _isDirty => _controller.text != (_lastSavedText ?? '');
+  /// Dirty means edited since last save, tracked by document
+  /// revision (not whole-text comparison): reverting content by
+  /// editing back still counts as dirty until saved, matching
+  /// VS Code's dirty-dot semantics and avoiding an O(document)
+  /// join + compare on every build.
+  bool get _isDirty => _controller.document.revision != _savedRevision;
   bool get _isSearchFocused => _focusController.isFocused(_searchFocusId);
   bool get _isGotoFocused => _focusController.isFocused(_gotoFocusId);
   bool get _isUtilityFocused => _isSearchFocused || _isGotoFocused;
@@ -933,7 +940,7 @@ class _TextEditorState extends State<TextEditor> {
     final text = _controller.text;
     _controller.pushHistoryBoundary();
     setState(() {
-      _lastSavedText = text;
+      _savedRevision = _controller.document.revision;
     });
     return widget.onSave!(text) ?? Cmd.none();
   }
@@ -1254,31 +1261,36 @@ class _TextEditorState extends State<TextEditor> {
         ? (editorTheme?.shellBackground ?? theme.resolvedSurfaceVariant)
         : (editorTheme?.inactiveShellBackground ?? theme.surface);
 
-    final header = Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(widget.title, style: titleStyle),
-        Row(
-          gap: 2,
-          children: [
-            if (widget.showSaveStatus && widget.onSave != null)
-              Text(
-                _isDirty ? widget.dirtyLabel : widget.cleanLabel,
-                style: statusStyle,
+    // The header (including its character count) is only built
+    // when chrome is shown; constructing it unconditionally made
+    // every build join + scan the whole document.
+    final header = widget.showChrome
+        ? Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(widget.title, style: titleStyle),
+              Row(
+                gap: 2,
+                children: [
+                  if (widget.showSaveStatus && widget.onSave != null)
+                    Text(
+                      _isDirty ? widget.dirtyLabel : widget.cleanLabel,
+                      style: statusStyle,
+                    ),
+                  Text(
+                    'Ln ${bodyController.line + 1}, Col ${bodyController.column + 1}',
+                    style: statsStyle,
+                  ),
+                  Text(
+                    '${bodyController.model.length} chars',
+                    style: statsStyle,
+                  ),
+                  if (widget.headerTrailing != null) widget.headerTrailing!,
+                ],
               ),
-            Text(
-              'Ln ${bodyController.line + 1}, Col ${bodyController.column + 1}',
-              style: statsStyle,
-            ),
-            Text(
-              '${bodyController.text.runes.length} chars',
-              style: statsStyle,
-            ),
-            if (widget.headerTrailing != null) widget.headerTrailing!,
-          ],
-        ),
-      ],
-    );
+            ],
+          )
+        : SizedBox.shrink();
 
     final activeDiagnosticSummary = activeDiagnostic == null
         ? null

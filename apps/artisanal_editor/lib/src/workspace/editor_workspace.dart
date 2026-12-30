@@ -74,8 +74,11 @@ final class EditorTextController extends TextAreaController {
     // model's built-in list so completions are not shown twice.
     model.showCompletionPopup = false;
     // Indent folds are derived from the initial text; edits
-    // refresh them via the workspace change handler.
-    model.refreshIndentFolds();
+    // refresh them via the workspace change handler. Very large
+    // documents skip the O(lines) derivation at open.
+    if (model.lineCount <= 100000) {
+      model.refreshIndentFolds();
+    }
   }
 
   EditorCommandDispatchResult dispatch(String commandId, {Object? argument}) {
@@ -538,8 +541,13 @@ final class EditorWorkspace {
 
   void _handleBufferTextChanged(EditorBuffer buffer) {
     // Keep fold ranges in step with edits (collapse state is
-    // retained for headers that still start a fold).
-    buffer.controller.model.refreshIndentFolds();
+    // retained for headers that still start a fold). On very
+    // large documents the O(lines) fold recomputation per
+    // keystroke would freeze typing, so folds stay as they were
+    // (computed once at open) above the threshold.
+    if (buffer.controller.model.lineCount <= 100000) {
+      buffer.controller.model.refreshIndentFolds();
+    }
     _scheduleSyntaxFolds(buffer);
     _serviceFor(buffer.file.language)?.changeDocument(
       path: buffer.file.path,
@@ -563,6 +571,9 @@ final class EditorWorkspace {
   Future<void> _applySyntaxFolds(EditorBuffer buffer) async {
     if (_disposed) return;
     final text = buffer.controller.text;
+    // Tree-sitter parses the whole document; skip syntax folds on
+    // very large files rather than stalling edits for seconds.
+    if (text.length > 8000000) return;
     final List<FoldRange> syntaxFolds;
     try {
       final navigator = await TreeSitterNavigator.initialize();
