@@ -4,6 +4,7 @@ import 'dart:io' as io;
 import '../models/dashboard_data.dart';
 import '../models/item_kind.dart';
 import 'client.dart';
+import 'timeline.dart';
 import 'fields.dart';
 import 'json.dart';
 
@@ -226,15 +227,36 @@ final class GhCliClient
     required GithubItemKind kind,
     required int number,
   }) async {
-    final json = await _runJson([
-      'api',
-      '--paginate',
-      '--slurp',
-      'repos/$repository/issues/$number/comments',
-    ]);
-    return _flattenGhPages(json)
-        .map((item) => GithubCommentItem.fromJson(ghMap(item)))
-        .toList(growable: false);
+    // Conversation timeline (comments interleaved with events),
+    // paginated up to 5 x 100 items.
+    final parts = _repositoryParts(repository);
+    final isPull = kind == GithubItemKind.pullRequest;
+    final query = githubTimelineQueryFor(isPullRequest: isPull);
+    final items = <GithubCommentItem>[];
+    String? cursor;
+    for (var page = 0; page < 5; page++) {
+      final json = ghMap(
+        await _runJson([
+          'api',
+          'graphql',
+          '-f',
+          'query=$query',
+          '-F',
+          'owner=${parts.owner}',
+          '-F',
+          'name=${parts.name}',
+          '-F',
+          'number=$number',
+          if (cursor != null) ...['-f', 'cursor=$cursor'],
+        ]),
+      );
+      final data = ghMap(json['data']);
+      items.addAll(parseGithubTimelinePage(data, isPullRequest: isPull));
+      final info = githubTimelinePageInfo(data, isPullRequest: isPull);
+      if (!info.hasNextPage || info.endCursor == null) break;
+      cursor = info.endCursor;
+    }
+    return items;
   }
 
   @override

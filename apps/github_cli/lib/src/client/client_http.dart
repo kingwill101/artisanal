@@ -6,6 +6,7 @@ import '../models/dashboard_data.dart';
 import '../models/item_kind.dart';
 import 'client.dart';
 import 'json.dart';
+import 'timeline.dart';
 
 // ignore_for_file: use_null_aware_elements
 final class GithubHttpClient
@@ -430,12 +431,27 @@ final class GithubHttpClient
     required GithubItemKind kind,
     required int number,
   }) async {
-    final items = await _getAllPages(
-      '/repos/$repository/issues/$number/comments?per_page=100',
-    );
-    return items
-        .map((item) => GithubCommentItem.fromJson(ghMap(item)))
-        .toList(growable: false);
+    final parts = _repositoryParts(repository);
+    final isPull = kind == GithubItemKind.pullRequest;
+    final query = githubTimelineQueryFor(isPullRequest: isPull);
+    final items = <GithubCommentItem>[];
+    String? cursor;
+    for (var page = 0; page < 5; page++) {
+      final json = ghMap(
+        await _graphql(query, {
+          'owner': parts.owner,
+          'name': parts.name,
+          'number': number,
+          'cursor': cursor,
+        }),
+      );
+      final data = ghMap(json['data']);
+      items.addAll(parseGithubTimelinePage(data, isPullRequest: isPull));
+      final info = githubTimelinePageInfo(data, isPullRequest: isPull);
+      if (!info.hasNextPage || info.endCursor == null) break;
+      cursor = info.endCursor;
+    }
+    return items;
   }
 
   @override

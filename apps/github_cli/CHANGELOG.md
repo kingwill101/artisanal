@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Conversation timelines: comments now load via GraphQL timeline
+  (both clients, paginated) interleaving label/assign/close/
+  reopen/cross-reference/milestone events as muted event rows,
+  with reaction groups mapped to the existing chip counts.
 - Comment reactions: counts parsed from REST reaction summaries
   and shown as chips on comment cards; the thumbs-up chip toggles
   your reaction (REST list + add/remove in both clients) and the

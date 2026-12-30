@@ -9,6 +9,7 @@ final class GithubCommentItem {
     this.avatarUrl = '',
     this.databaseId = 0,
     this.reactions = const <String, int>{},
+    this.eventText,
   });
 
   final String author;
@@ -23,6 +24,11 @@ final class GithubCommentItem {
 
   /// Reaction counts by content key (`+1`, `-1`, `heart`, ...).
   final Map<String, int> reactions;
+
+  /// When non-null, this item is a timeline event (labelled,
+  /// assigned, closed, ...) rendered as a muted event line instead
+  /// of a comment card; [body] is unused then.
+  final String? eventText;
 
   static GithubCommentItem fromJson(Map<String, Object?> json) {
     final author = ghMap(json['author']);

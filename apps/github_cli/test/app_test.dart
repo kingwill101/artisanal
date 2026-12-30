@@ -13,6 +13,8 @@ import 'package:github_cli/src/app/messages.dart' as messages;
 import 'package:github_cli/src/app/theme.dart';
 import 'package:github_cli/src/app/persistence.dart';
 import 'package:github_cli/src/app/shortcuts.dart' show githubDashboardBindings;
+import 'package:github_cli/src/client/timeline.dart'
+    show parseGithubTimelinePage;
 import 'package:github_cli/src/client/fields.dart';
 import 'package:github_cli/src/ui/markdown/body.dart';
 import 'package:image/image.dart' as img;
@@ -1832,6 +1834,105 @@ void main() {
       );
     },
   );
+
+  test('timeline parser interleaves comments and events', () async {
+    final items = parseGithubTimelinePage({
+      'repository': {
+        'issueOrPullRequest': {
+          'timelineItems': {
+            'pageInfo': {'hasNextPage': false, 'endCursor': null},
+            'nodes': [
+              {
+                '__typename': 'IssueComment',
+                'databaseId': 5,
+                'body': 'hi there',
+                'url': 'https://example.test/c/5',
+                'createdAt': '2026-05-01T12:00:00Z',
+                'author': {'login': 'octo', 'avatarUrl': ''},
+                'reactions': {
+                  'totalCount': 3,
+                  'groups': [
+                    {
+                      'content': 'THUMBS_UP',
+                      'reactors': {'totalCount': 3},
+                    },
+                  ],
+                },
+              },
+              {
+                '__typename': 'LabeledEvent',
+                'createdAt': '2026-05-01T13:00:00Z',
+                'actor': {'login': 'alice'},
+                'label': {'name': 'bug'},
+              },
+              {
+                '__typename': 'ClosedEvent',
+                'createdAt': '2026-05-01T14:00:00Z',
+                'actor': {'login': 'bob'},
+                'stateReason': 'NOT_PLANNED',
+              },
+              {
+                '__typename': 'CrossReferencedEvent',
+                'createdAt': '2026-05-01T15:00:00Z',
+                'actor': {'login': 'carol'},
+                'source': {
+                  '__typename': 'Issue',
+                  'number': 42,
+                  'title': 'Other thing',
+                },
+              },
+              {
+                '__typename': 'SomethingUnknown',
+                'createdAt': '2026-05-01T16:00:00Z',
+                'actor': {'login': 'dave'},
+              },
+            ],
+          },
+        },
+      },
+    }, isPullRequest: false);
+
+    expect(items, hasLength(4));
+    expect(items[0].body, 'hi there');
+    expect(items[0].databaseId, 5);
+    expect(items[0].reactions, {'+1': 3});
+    expect(items[1].eventText, 'alice labelled bug');
+    expect(items[2].eventText, 'bob closed this issue as not planned');
+    expect(items[3].eventText, 'carol referenced this in #42 Other thing');
+  });
+
+  test('timeline event rows render in the comments pane', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 50);
+    addTearDown(() => tester.dispose());
+    final client = _FakeGithubClient(
+      _sampleDashboard(),
+      comments: [
+        GithubCommentItem(
+          author: 'alice',
+          body: '',
+          url: '',
+          createdAt: DateTime.utc(2026, 5, 1, 13),
+          eventText: 'alice labelled bug',
+        ),
+        GithubCommentItem(
+          author: 'octo',
+          body: 'A real comment.',
+          url: 'https://example.test/comments/1',
+          createdAt: DateTime.utc(2026, 5, 1, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+    tester.sendKey('c');
+    await _pumpUntil(tester, () => tester.view.contains('alice labelled bug'));
+    expect(tester.view, contains('A real comment.'));
+  });
 
   test('thumb-up chip on a comment toggles the reaction', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 60);

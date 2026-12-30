@@ -703,6 +703,14 @@ w.Widget _commentCard(
   tui.Cmd? Function(String url)? onMarkdownLinkTap,
   tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap,
 }) {
+  final eventText = comment.eventText;
+  if (eventText != null) {
+    final hint = theme.bodySmall.copy()..foreground(theme.muted);
+    return w.Container(
+      padding: const w.EdgeInsets.symmetric(horizontal: 1, vertical: 1),
+      child: w.Text('• $eventText', style: hint),
+    );
+  }
   final card = _timelineCard(
     theme: theme,
     author: comment.author,
