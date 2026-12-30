@@ -15,10 +15,10 @@ import 'input_encoder.dart'
     show BrowserKeyInput, encodeBrowserKey, encodeBrowserPaste;
 import 'renderer_web.dart' show WebUltravioletRenderer;
 
-// Phase 1 hosts the program on the main thread. Deferred follow-ups:
-// - Worker-per-demo host using an OffscreenCanvas transferred from a DOM
-//   canvas. `CanvasTerminalRenderer` already accepts either 2D context type;
-//   the worker host still needs a DOM bridge for input/resize/focus.
+// Main-thread scoped host. Worker-per-demo hosting lives in
+// `browser_worker.dart` (Worker side) and `browser_worker_client.dart`
+// (main-thread bridge) and reuses the same runtime/renderer stack.
+// Deferred follow-ups:
 // - Device-pixel-ratio changes that do not resize the container (browser zoom)
 //   keep the previous backing scale until the next resize or restart.
 // - IME composition commits, touch/pointer input, and screen-reader semantics

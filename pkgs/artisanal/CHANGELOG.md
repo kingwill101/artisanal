@@ -2,6 +2,15 @@
 
 ## 0.7.0
 
+- Added a Worker-hosted browser demo path: `runBrowserProgramInWorker(model)`
+  runs a TEA model inside a dedicated module Worker against a transferred
+  `OffscreenCanvas` (same `Program`/`WebTerminalBackend`/
+  `WebUltravioletRenderer` stack, no DOM access). `startBrowserWorkerProgram(
+  workerScriptUrl, options:)` builds on the scoped `BrowserProgramHandle` API
+  from the main thread: container/`ResizeObserver` sizing, focus-scoped input
+  via the shared browser input encoder, `artisanal-ready` first-frame signal,
+  and `stop()` terminating the Worker and removing the canvas.
+
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
   `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a

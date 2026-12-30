@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Artisanal Worker browser counter</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body {
+      margin: 0;
+      background: #0b0e14;
+      color: #c9d1d9;
+      font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    body {
+      min-height: 100vh;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    #hint {
+      color: #8a8f98;
+      max-width: 720px;
+      text-align: center;
+    }
+    #demo {
+      position: relative;
+      box-sizing: border-box;
+      width: min(720px, calc(100vw - 48px));
+      height: 420px;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+    }
+    /* The host sizes the canvas from #demo's content box via ResizeObserver. */
+    #demo canvas {
+      display: block;
+    }
+    #demo canvas:focus {
+      outline: 2px solid #58a6ff;
+      outline-offset: -2px;
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      color: #8a8f98;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">Click the demo to focus; keys are only captured while it is focused.</div>
+  <div id="demo">
+    <div id="loading">Loading Worker counter…</div>
+  </div>
+  <script type="module">
+    // Minimal host page for a Worker-hosted demo: the main-thread entrypoint
+    // starts a module Worker with `startBrowserWorkerProgram` and the demo
+    // logic runs entirely in that Worker against a transferred OffscreenCanvas.
+    // There is still no PTY, no Dart app server, and no streaming backend.
+    import { compileStreaming } from './counter_worker_host.mjs';
+
+    const demo = document.getElementById('demo');
+    const loading = document.getElementById('loading');
+
+    // The host dispatches a bubbling `artisanal-ready` event (and sets
+    // `data-artisanal-ready="true"` on its canvas) after the first painted
+    // frame; no rAF heuristics needed.
+    demo.addEventListener('artisanal-ready', () => loading?.remove());
+
+    try {
+      if (typeof WebAssembly === 'undefined' || !WebAssembly.compileStreaming) {
+        throw new Error('This browser does not support WebAssembly streaming compilation.');
+      }
+
+      // The wasm module itself uses WasmGC + js-string builtins. Browsers that
+      // lack them reject compilation here; surface that instead of a blank page.
+      const app = await compileStreaming(fetch('./counter_worker_host.wasm'));
+      const instance = await app.instantiate();
+      instance.invokeMain();
+    } catch (error) {
+      console.error(error);
+      if (loading) loading.textContent = `Failed to start demo: ${error}`;
+    }
+  </script>
+</body>
+</html>
