@@ -397,6 +397,42 @@ void main() {
     expect(tester.view, isNot(contains('MARKDOWN PREVIEW')));
   });
 
+  test('markdown preview refreshes after edits, survives moves', () async {
+    final sandbox = await Directory.systemTemp.createTemp(
+      'editor-markdown-refresh-',
+    );
+    addTearDown(() async => sandbox.delete(recursive: true));
+    final readme = File(p.join(sandbox.path, 'README.md'));
+    await readme.writeAsString('# Preview heading\n\nA paragraph.\n');
+    const repository = EditorFileRepository();
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    await workspace.open(files.single);
+
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 30);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(EditorScreen(workspace: workspace));
+    expect(tester.view, contains('MARKDOWN PREVIEW'));
+
+    // Edit the document: the memoized preview must rebuild.
+    tester.sendKey('i');
+    tester.typeText('prelude ');
+    tester.sendSpecialKey(KeyType.escape);
+    tester.pump();
+    expect(Layout.stripAnsi(tester.view), contains('prelude'));
+
+    // Cursor movement alone keeps the (cached) preview intact.
+    tester.sendSpecialKey(KeyType.down);
+    tester.sendSpecialKey(KeyType.down);
+    tester.pump();
+    expect(tester.view, contains('MARKDOWN PREVIEW'));
+    expect(Layout.stripAnsi(tester.view), contains('prelude'));
+  });
+
   test('file tree and editor respond to mouse wheel scrolling', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-scroll-');
     addTearDown(() async => sandbox.delete(recursive: true));

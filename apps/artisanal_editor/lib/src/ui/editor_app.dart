@@ -691,6 +691,18 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   /// Offset the current hover popup is anchored to.
   int? _hoverOffset;
+
+  /// Memoized markdown preview subtree: rebuilding + laying out
+  /// the full rendered document on every keystroke dominated
+  /// frame time while the preview was open (see trace analysis:
+  /// 93x66 preview column layout on every Down-arrow frame).
+  /// Returning the identical widget instance lets the element
+  /// tree skip the subtree when nothing it depends on changed.
+  String? _markdownPreviewCachePath;
+  String? _markdownPreviewCacheText;
+  int _markdownPreviewCacheWidth = -1;
+  String? _markdownPreviewCacheTheme;
+  w.Widget? _markdownPreviewCacheWidget;
   int _hoverGeneration = 0;
   Future<TreeSitterNavigator>? _navigatorFuture;
   int _highlightGeneration = 0;
@@ -7466,7 +7478,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
                     ? constraints.maxHeight.toInt()
                     : editorHeight - 1;
                 final markdownWidth = width - 4;
-                return w.ScrollArea(
+                final text = buffer.controller.text;
+                if (_markdownPreviewCacheWidget != null &&
+                    _markdownPreviewCachePath == buffer.file.path &&
+                    _markdownPreviewCacheText == text &&
+                    _markdownPreviewCacheWidth == width &&
+                    _markdownPreviewCacheTheme == _settings.theme) {
+                  return _markdownPreviewCacheWidget!;
+                }
+                final built = w.ScrollArea(
                   key: w.ValueKey('markdown-preview:${buffer.file.path}'),
                   width: width,
                   height: height,
@@ -7477,7 +7497,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                     bottom: 1,
                   ),
                   child: w.MarkdownText(
-                    data: buffer.controller.text,
+                    data: text,
                     maxWidth: markdownWidth < 48 ? 48 : markdownWidth,
                     softWrap: true,
                     textStyle: theme.bodyMedium.copy().foreground(
@@ -7485,6 +7505,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
                     ),
                   ),
                 );
+                _markdownPreviewCachePath = buffer.file.path;
+                _markdownPreviewCacheText = text;
+                _markdownPreviewCacheWidth = width;
+                _markdownPreviewCacheTheme = _settings.theme;
+                _markdownPreviewCacheWidget = built;
+                return built;
               },
             ),
           ),
