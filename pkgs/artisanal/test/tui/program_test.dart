@@ -6,6 +6,7 @@ import 'package:artisanal/src/tui/cmd.dart';
 import 'package:artisanal/src/tui/model.dart';
 import 'package:artisanal/src/tui/msg.dart';
 import 'package:artisanal/src/tui/program.dart';
+import 'package:artisanal/src/platform/platform_io.dart' as platformio;
 import 'package:artisanal/src/tui/program_host_io.dart'
     show jsonChannelHost, webSocketHost, socketHost;
 import 'package:artisanal/src/tui/terminal.dart';
@@ -6272,6 +6273,115 @@ Future<void> main() async {
       program.quit();
       await runFuture;
     });
+
+    // Regression: a monitor/`kill` SIGTERM or a SIGHUP from a closed
+    // pane must take the graceful shutdown path (interrupt, forced
+    // quit, terminal-mode restore) instead of the VM dying mid-frame
+    // with mouse reporting and the alternate screen still enabled.
+    // SIGKILL cannot be caught by any process (see Bubble Tea #945);
+    // that case is covered by shell-prompt reset hooks, not code here.
+    // The SIGTERM watcher itself is covered by registration below: a
+    // self-sent SIGTERM cannot be used here because the test runner
+    // intercepts SIGTERM and terminates the suite isolate regardless of
+    // in-process watchers. Both signals route to the same shutdown
+    // handler exercised by the SIGHUP test.
+    test('SIGTERM watcher registers on Unix', () async {
+      final termWatcher = platformio.watchSigterm(() {});
+      final hupWatcher = platformio.watchSighup(() {});
+      addTearDown(() async {
+        await termWatcher?.cancel();
+        await hupWatcher?.cancel();
+      });
+      if (!io.Platform.isWindows) {
+        expect(termWatcher, isNotNull);
+        expect(hupWatcher, isNotNull);
+      }
+    });
+
+    for (final (name, signal) in [('SIGHUP', io.ProcessSignal.sighup)]) {
+      test(
+        '$name interrupts, quits, and restores terminal modes',
+        () async {
+          final terminal = StringTerminal();
+          final received = <Msg>[];
+          final program = Program(
+            _CallbackModel(
+              onUpdate: (msg) {
+                received.add(msg);
+                return null; // Model ignores interrupts; shutdown must force quit.
+              },
+            ),
+            options: const ProgramOptions(
+              altScreen: true,
+              mouseMode: MouseMode.allMotion,
+              frameTick: false,
+            ),
+            terminal: terminal,
+          );
+
+          final runFuture = program.run();
+          // WindowSizeMsg is dispatched by _initialize, which only runs
+          // after signal handlers are installed — synchronizing on it
+          // guarantees the SIGTERM/SIGHUP watchers are already live.
+          await _waitUntil(() => received.any((msg) => msg is WindowSizeMsg));
+          await _waitUntil(
+            () => terminal.operations.contains('enableMouseAllMotion'),
+          );
+
+          io.Process.killPid(io.pid, signal);
+          await runFuture.timeout(const Duration(seconds: 5));
+
+          expect(received.whereType<InterruptMsg>(), isNotEmpty, reason: name);
+          expect(terminal.operations, contains('disableMouse'), reason: name);
+        },
+        skip: io.Platform.isWindows
+            ? '$name watch is not available on Windows'
+            : false,
+      );
+    }
+
+    // Regression (PR #63 review): quit() sends a filterable QuitMsg, so
+    // a prevent-quit MessageFilter could swallow the forced shutdown
+    // and leave the program running (rendering suppressed, repeat
+    // signals ignored). The forced path must escalate to kill().
+    test(
+      'forced shutdown escalates to kill when QuitMsg is filtered',
+      () async {
+        final terminal = StringTerminal();
+        final received = <Msg>[];
+        final program = Program(
+          _CallbackModel(
+            onUpdate: (msg) {
+              received.add(msg);
+              return null; // Model ignores interrupts.
+            },
+          ),
+          options: ProgramOptions(
+            altScreen: true,
+            mouseMode: MouseMode.allMotion,
+            frameTick: false,
+            filter: (model, msg) => msg is QuitMsg ? null : msg,
+          ),
+          terminal: terminal,
+        );
+
+        final runFuture = program.run();
+        await _waitUntil(() => received.any((msg) => msg is WindowSizeMsg));
+        await _waitUntil(
+          () => terminal.operations.contains('enableMouseAllMotion'),
+        );
+
+        io.Process.killPid(io.pid, io.ProcessSignal.sighup);
+        await runFuture.timeout(const Duration(seconds: 5));
+
+        expect(received.whereType<InterruptMsg>(), isNotEmpty);
+        expect(program.wasKilled, isTrue);
+        expect(terminal.operations, contains('disableMouse'));
+      },
+      skip: io.Platform.isWindows
+          ? 'SIGHUP watch is not available on Windows'
+          : false,
+    );
   });
 
   group('Program kill() method', () {

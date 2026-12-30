@@ -83,12 +83,17 @@
 
 ## 0.7.0
 
-- `Program` now watches SIGTERM and SIGHUP (where supported) and
-  routes them through the graceful quit path, so teardown disables
-  mouse reporting, bracketed paste, and alt screen and flushes those
-  sequences instead of leaking terminal modes into the shell when a
-  TUI is killed (`kill`, IDE stop, terminal close). Disable with
-  `ProgramOptions.withoutSignalHandlers()` as before.
+- `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
+  graceful shutdown: the model receives an `InterruptMsg`, then the program
+  quits and restores terminal modes (mouse, focus reporting, bracketed
+  paste, kitty keyboard flags, cursor, alternate screen) instead of dying
+  mid-frame when a monitor/`kill` terminates it. Signal handlers are
+  installed before terminal modes are enabled, and early signals during
+  startup are latched and honored at init. The forced shutdown escalates
+  past `QuitMsg` filters (to `kill()`) so termination and terminal
+  restore are guaranteed even for prevent-quit filters. SIGKILL cannot
+  be caught; see
+  `docs/terminal.md` for the prompt-hook recovery pattern.
 
 - `FilePickerModel.setWidth` now actually truncates rows
   (previously a no-op); `WindowSizeMsg` also carries the width,
@@ -104,7 +109,6 @@
   from fractional column centers so adjacent labels cannot
   overwrite each other at widths where cells divide evenly.
 
-
 - Core bubbles narrow-width fixes: the list `DefaultItemDelegate`
   truncates items to the list width (and the status line clips to
   width), table cells pad by display width so wide characters
@@ -117,20 +121,6 @@
   width), instead of running labels together across the full width
   on top of the data.
 
-- Fixed `drawAxisLabels` at narrow widths: x labels allocate
-  non-overlapping intervals (truncated with ANSI escapes stripped
-  before writing into cells) so endpoint clamping can't overwrite
-  neighbours, y ticks distribute over the range above the x-label
-  row instead of colliding at the bottom, and centering/clamping use
-  display width. Line charts now plot inside the same reduced area
-  (grid, braille line, and markers), keeping y ticks aligned with
-  their data rows.
-
-- Added `gotoTop`/`gotoBottom` bindings (`g`/Home, `G`/End) to the
-  viewport keymap and wired them in `ViewportModel.update` (the
-  `gotoTop()`/`gotoBottom()` methods existed but were unreachable from
-  the keyboard). Suggestion navigation in `TextInputModel` no-ops on
-  empty matches instead of wrapping the index to -1.
 
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,

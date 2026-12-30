@@ -1750,6 +1750,19 @@ class Program<M extends Model> with HotReloadMixin {
       fixedViewport: _options.fixedViewport,
     );
 
+    // Install backend/signal listeners before enabling any terminal
+    // modes: a SIGTERM/SIGHUP arriving after mouse/alt-screen setup but
+    // before handlers exist would kill the VM mid-frame and leave the
+    // terminal garbled. Early shutdown requests are latched in
+    // _handleBackendShutdown and honored by _initialize.
+    _setupBackendLifecycleListeners();
+    if (_options.signalHandlers) {
+      _setupSignalHandlers(
+        handleInterrupt: _backendShutdownSubscription == null,
+        handleResize: _backendResizeSubscription == null,
+      );
+    }
+
     _setupRenderer(rendererOptions);
 
     // Enable mouse tracking if requested
@@ -1761,16 +1774,6 @@ class Program<M extends Model> with HotReloadMixin {
     // Enable bracketed paste if requested
     if (_options.bracketedPaste) {
       _setDesiredBracketedPaste(true);
-    }
-
-    _setupBackendLifecycleListeners();
-
-    // Set up signal handlers (if enabled and not provided by the backend).
-    if (_options.signalHandlers) {
-      _setupSignalHandlers(
-        handleInterrupt: _backendShutdownSubscription == null,
-        handleResize: _backendResizeSubscription == null,
-      );
     }
 
     // Start listening for input
@@ -2131,8 +2134,14 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _handleBackendShutdown() {
-    if (_backendShutdownRequested || !_running) return;
+    if (_backendShutdownRequested) return;
     _backendShutdownRequested = true;
+    if (!_running) {
+      // Shutdown arrived during setup, before the model exists. The
+      // request stays latched: _initialize aborts before first render
+      // and run() proceeds straight to terminal cleanup/restore.
+      return;
+    }
 
     if (_options.sendInterrupt) {
       send(const InterruptMsg());
@@ -2141,8 +2150,19 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     scheduleMicrotask(() {
-      if (_running) {
-        quit();
+      if (!_running) return;
+      quit();
+      // quit() sends a QuitMsg through the normal pipeline, where a
+      // MessageFilter (e.g. prevent-quit guards for unsaved changes)
+      // can swallow it — after send() drains synchronously, _running
+      // is still true in that case. A forced shutdown (SIGTERM/
+      // SIGHUP/backend disconnect) must nevertheless terminate and
+      // restore terminal modes, so escalate to the unfilterable
+      // kill() path (same teardown, no final render, wasKilled=true).
+      // _quitAfterInitialRender means the quit was accepted during
+      // init-message draining and will complete gracefully.
+      if (_running && !_quitAfterInitialRender) {
+        kill();
       }
     });
   }
@@ -2160,6 +2180,13 @@ class Program<M extends Model> with HotReloadMixin {
           send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
         }
       });
+      // SIGTERM (kill/monitors/timeout) and SIGHUP (terminal close,
+      // pane kill) take the backend-shutdown path: the model first
+      // receives an InterruptMsg, then the program quits on the next
+      // microtask if the model does not, so the normal cleanup restores
+      // terminal modes instead of the VM dying mid-frame.
+      _sigtermSubscription = platform.watchSigterm(_handleBackendShutdown);
+      _sighupSubscription = platform.watchSighup(_handleBackendShutdown);
     }
 
     // SIGTERM/SIGHUP (e.g. `kill`, IDE stop, terminal close) must take
