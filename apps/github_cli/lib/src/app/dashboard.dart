@@ -148,6 +148,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   final _queueScrollController = w.WidgetScrollController();
   final _diffReview = GithubDiffReviewSession();
   final _queueScrollEvents = StreamController<tui.Msg>();
+  final _inboxPollEvents = StreamController<tui.Msg>();
+  Timer? _inboxPollTimer;
 
   bool get _atQueueEnd =>
       _queueScrollController.maxOffset > 0 &&
@@ -173,6 +175,11 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     _hub.push(tui.ShortcutSurface(id: 'github-run'));
     _hub.push(tui.ShortcutSurface(id: 'github-diff'));
     _queueScrollController.addListener(_onQueueScroll);
+    _inboxPollTimer = Timer.periodic(githubInboxPollInterval, (_) {
+      if (mounted && !_data.loading) {
+        _inboxPollEvents.add(const GithubInboxBadgePollMsg());
+      }
+    });
     final saved = GithubCliPersistence.load();
     _uiState = GithubDashboardUiState();
     if (saved?.themeIndex != null) {
@@ -333,6 +340,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   void dispose() {
+    _inboxPollTimer?.cancel();
+    _inboxPollEvents.close();
     _hub.pop('github-diff');
     _hub.pop('github-run');
     _hub.pop('github-focused');
@@ -371,6 +380,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     // dashboard; every other tab/detail section loads on first visit.
     _dataCoordinator.loadCurrentPage(replace: true),
     tui.Cmd.listen(_queueScrollEvents.stream, onData: (msg) => msg),
+    tui.Cmd.listen(_inboxPollEvents.stream, onData: (msg) => msg),
   ]);
 
   @override
@@ -875,7 +885,14 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ...githubDashboardBindings,
       ]);
 
+  /// How often the inbox unread badge refreshes in the background.
+  static const githubInboxPollInterval = Duration(minutes: 1);
+
   tui.Cmd? _handleUpdateInner(tui.Msg msg) {
+    if (msg is GithubInboxBadgePollMsg) {
+      if (_queue.tabIndex == 4 || _data.loading) return null;
+      return _dataCoordinator.loadInboxBadge();
+    }
     if (msg is tui.BatchMsg) {
       final cmds = <tui.Cmd>[];
       for (final m in msg.messages) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inbox unread badge refreshes in the background (one-minute poll
+  that skips while the inbox tab is visible or a load is running).
 - Leader chords via the keymap hub: `ctrl+x` sequences for close,
   reopen, merge, and dispatch (2s pending timeout), with a
   `ctrl+x …` pending hint pinned first in the footer while a

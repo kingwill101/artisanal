@@ -92,6 +92,10 @@ final class GithubDashboardDataCoordinator {
     return null;
   }
 
+  /// Refreshes notifications for the tab-bar unread badge without
+  /// switching tabs (periodic poll).
+  tui.Cmd loadInboxBadge() => _loadNotifications(replace: false);
+
   tui.Cmd _loadNotifications({required bool replace}) {
     data.startNotificationsLoading(replace: replace);
     queue.batchApply(

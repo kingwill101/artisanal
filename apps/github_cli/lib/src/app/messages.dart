@@ -7,6 +7,11 @@ final class GithubQueueEndReachedMsg extends tui.Msg {
   const GithubQueueEndReachedMsg();
 }
 
+/// Periodic inbox-badge refresh tick (dashboard timer).
+final class GithubInboxBadgePollMsg extends tui.Msg {
+  const GithubInboxBadgePollMsg();
+}
+
 final class GithubDashboardLoadedMsg extends tui.Msg {
   const GithubDashboardLoadedMsg(this.dashboard);
 

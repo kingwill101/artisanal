@@ -670,6 +670,42 @@ void main() {
     expect(tester.view, contains('Focus'));
   });
 
+  test(
+    'inbox badge poll loads notifications without visiting the tab',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
+      addTearDown(() => tester.dispose());
+      final client = _FakeGithubClient(
+        _sampleDashboard(),
+        notifications: [
+          GithubNotificationItem(
+            id: 'thread-42',
+            repository: 'kingwill101/artisanal',
+            reason: 'mention',
+            unread: true,
+            updatedAt: DateTime.utc(2026, 5, 1, 12),
+            subjectTitle: 'Notification subject title',
+            subjectType: 'PullRequest',
+            subjectNumber: 9,
+            subjectUrl: 'https://github.com/kingwill101/artisanal/pull/9',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        GithubCliDashboard(client: client, repository: 'kingwill101/artisanal'),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+      expect(client.notificationLoads, 0);
+      expect(tester.find.text('5 Inbox 0'), isTrue);
+
+      tester.sendMsg(const messages.GithubInboxBadgePollMsg());
+      await _pumpUntil(tester, () => client.notificationLoads == 1);
+      await _pumpUntil(tester, () => tester.find.text('5 Inbox 1'));
+    },
+  );
+
   test('5 opens the notifications inbox and x marks done', () async {
     final tester = WidgetTester(screenWidth: 120, screenHeight: 34);
     addTearDown(() => tester.dispose());
