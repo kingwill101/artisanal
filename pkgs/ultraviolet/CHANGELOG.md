@@ -2,6 +2,26 @@
 
 ## 0.7.0
 
+- Gate the web stdin-stream conditional import on `dart.library.js_interop`
+  instead of `dart.library.html` so `dart2wasm` builds select the web/stub
+  implementation too.
+- Added `splitRect`, `SplitSize`, and `SplitDirection` for multi-part rectangle
+  allocation with cells, percentages, grow shares, min/max limits, and gaps;
+  `Rectangle.split` is the extension-method entry point. Grow rounding uses
+  deterministic largest-remainder allocation and overflowing parts shrink from
+  the end.
+- Improved Unicode text handling: grapheme clusters (ZWJ emoji, flags, keycaps,
+  combining marks, skin tones, variation selectors) now measure and wrap
+  atomically; added configurable East Asian ambiguous width
+  (`ambiguousWidth`/`setAmbiguousWidth`, default 1); added `wrapText`,
+  `wrapTextLines`, and `truncateText`; `wrapAnsiPreserving` now breaks at CJK
+  opportunities and tabs while keeping NBSP/narrow-NBSP/word-joiner attachments.
+- Added drawing painters exported from `core.dart`, `rendering.dart`,
+  `ultraviolet.dart`, and `uv.dart`: `PixelCanvas` (`blocks` half-block and
+  `braille` modes with pixel drawing helpers and `Screen`/`Buffer` blitting),
+  `drawSparklineRow`, `drawMeter`, multi-series `drawBrailleChart` (`BrailleChartSeries`,
+  `ChartValueFormatter`), and `drawShader` (per-pixel half-block shader with
+  optional palette quantization and Bayer ordered dithering).
 - Added optional clipped `Buffer.draw` so out-of-bounds destinations write the
   overlapping cells instead of no-opping. The default remains all-or-nothing.
 - Added `skipEmpty` to `Buffer.draw` so space cells can be skipped when

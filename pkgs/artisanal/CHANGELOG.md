@@ -2,6 +2,22 @@
 
 ## 0.7.0
 
+- Browser conditional imports now gate on `dart.library.js_interop` instead
+  of `dart.library.html`, so `dart compile wasm` selects the web/stub
+  implementations and `runBrowserProgram` works under `dart2wasm`.
+
+- Added shared clock-free motion primitives to the TUI runtime (`runtime.dart`
+  and `tui.dart`): `Motion`, `SpringMotion`, `TransitionMotion`, and cubic
+  easings (`linear`, `easeIn`, `easeOut`, `easeInOut`). `SpringMotion` reuses
+  the harmonica integrator via stiffness/damping/mass conversion with 4 ms
+  sub-stepping, a 64 ms catch-up clamp, and settle precision. The progress
+  bubble now advances through `SpringMotion` instead of its private `_Spring`
+  wrapper.
+
+- Extended `FrameLayout` constraints (`FrameLength`, `FramePercentage`, and
+  `FrameFill.bounded`) with `min`/`max` limits and combined `grow` shares,
+  backed by Ultraviolet's `splitRect` allocator. Overflow now shrinks later
+  parts from the end instead of clipping allocations by kind.
 - `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
   graceful shutdown: the model receives an `InterruptMsg`, then the program
   quits and restores terminal modes (mouse, focus reporting, bracketed

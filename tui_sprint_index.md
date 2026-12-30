@@ -1,0 +1,254 @@
+# TUI 1.0 Sprint Index — vercel-labs/tui mining
+
+LIVE working list. Every agent working this sprint updates this file:
+check items off, set Status, link your thread/PR. Do not create parallel
+todo lists.
+
+Documentation policy (settled): `docs/` is USER-FACING documentation only —
+keep it straightforward, no scratchpad/planning/decision prose there. This
+index lives at repo root for that reason. Design decisions and rationale go
+in inline code comments at the relevant code, not in user docs. Worker
+branches that touched `docs/` for sprint purposes get those hunks dropped
+at merge time; genuine user-facing API docs stay minimal.
+
+Source of truth for research: thread synthesis of 7 scout reports
+(concepts, behaviors, components, API/CLI, examples/dashboard,
+agent/MCP, browser runtime) over the local clone in
+`third_party/vercel-tui/` (gitignored, shallow @ `908ff8e`).
+
+## Decisions settled (do not relitigate)
+
+- [x] **No immediate-mode replacement.** TEA remains the runtime. We already
+  have `FrameView`/`FrameArea`/`FrameRenderable` inside TEA
+  (`pkgs/artisanal/lib/src/tui/view.dart`); immediate-mode primitives are
+  enriched there only where genuinely needed.
+- [x] **Ports land in Bubbles + `artisanal_widgets` first.** Primitives go
+  to `ultraviolet` when they are renderer/cell/unicode/draw level.
+  Placement follows layer, not package loyalty.
+- [x] **Motion core lives in `artisanal`**, reused across the board;
+  widgets prove it first, then Bubbles adopt.
+- [x] **Browser demos must run with no server** (no PTY/app server;
+  static artifacts only).
+- [x] **Catalog before implementation dispatch** — research complete.
+- [x] **Improve, don't replace.** Where a platform already exists
+  (`artisanal_test`, `ultraviolet`, widgets, harmonics/animation,
+  `FrameView`), ported ideas land as additions/improvements to it —
+  never as a parallel replacement. Heavy DX focus throughout:
+  every item should leave the daily developer experience better.
+
+## Status legend
+
+`not-started` · `ready` (parallel-safe, no deps) · `in-progress` ·
+`blocked: <item>` · `done`
+
+---
+
+## A. Catalog & decisions — `done` (persist = todo)
+
+- [x] A1. Research all tui docs/src/examples (7 scouts) — synthesis in thread
+- [ ] A2. Persist catalog as a repo doc (this file's companion) — `not-started`
+- [ ] A3. Behavior contract decision record (see E1) — `blocked: E1`
+
+## B. Browser demos (no server) — docs-site critical path
+
+Owner: browser-prototype worker — delta://thread/ksQQRvnNxsGnRsCQBFs7IlNvtJLOAX24oZIBxBBQvgOYtP9M4ohvAS3HMsjG (in flight, B1).
+
+- [x] B1. Spike: PROVEN — `web_canvas` unmodified + TEA counter demo run
+  fully client-side via `dart2wasm` (340KB raw/116KB gzip per standalone
+  entry; deferred-loading dispatcher measured 385KB base + ~0.5KB/demo
+  chunks); headless-Chrome verified keys/resize/quit, no console errors;
+  wrapped widget example also compiles+renders (522KB/182KB gzip)
+- [x] B2. Findings: `browser_demos_spike.md` (repo root) — build commands,
+  sizes, blockers; key fix: browser conditionals gated on
+  `dart.library.html` break under wasm (`html=false`), replaced with
+  `dart.library.js_interop` in 15 files merged
+- [x] B3. Verdict: MAIN-THREAD first (scoped host + deferred chunks);
+  Worker-per-demo feasible as phase 2 (OffscreenCanvas works, renderer
+  needs only a context-type widening; DOM-free backend split required)
+- [ ] B4. Scoped host in `artisanal/web.dart`: start/stop/ready/exited/
+  focus handle, container sizing, focus-scoped listeners, input encoder
+  (modifiers/paste/IME), idle frame-tick opt-out — `ready`
+- [ ] B5. `ultraviolet`: `CanvasTerminalRenderer` accepts Offscreen 2D
+  context (1-2h, worker-phase-2 enabler) — `ready`
+- [ ] B6. Docs demo pipeline: registry in `website/scripts/`, generated
+  dispatcher entry w/ deferred imports, `dart compile wasm -O4
+  --no-source-maps` to `website/static/live-demos/` — `blocked: B4`
+
+Existing proven pieces: `CanvasTerminalRenderer`
+(`pkgs/ultraviolet/lib/src/web/`), `runBrowserProgram`
+(`pkgs/artisanal/lib/src/web/`), `ultraviolet/example/web_canvas`.
+
+## C. Motion unification (`artisanal` core, widgets first)
+
+- [x] C1. Audit: harmonica `Spring`, `progress.dart` private `_Spring`,
+  widgets animation stack (`AnimationController`/Curves/Tween/Timeline),
+  example-local copies — done (motion worker; example copies deferred to C6)
+- [x] C2. Core in `artisanal`: `SpringMotion`/`TransitionMotion` +
+  `Motion` interface + 4 easings in `lib/src/tui/motion.dart`, reusing the
+  harmonica integrator (ω=√(k/m), ζ=c/2√(km)), 4ms sub-step / 64ms clamp,
+  settle precision — done, merged
+- [ ] C3. Widgets: `AnimationController.animateWith(Motion)` simulation
+  mode — done, merged (tested); `ImplicitlyAnimatedWidget` on core
+  simulations remains (needs target-change adapter decision)
+- [ ] C4. Prove in widgets: tui `motion`/`glide` ports — `blocked: C3`
+- [ ] C5. Bubbles/`FrameView`: `progress` migrated off `_Spring` onto
+  `SpringMotion` — done, merged; `FrameView` tick-`Cmd` adapter remains
+- [ ] C6. Delete duplicates (example-local Spring/easing); deterministic
+  `dt` tests — `blocked: C4, C5` (core motion deterministic dt tests landed
+  under C2; example-local copies remain)
+
+## D. Primitives in `ultraviolet` (parallel-safe)
+
+- [x] D1. `split` geometry allocator — merged: `splitRect`/`SplitSize`/`SplitDirection` in
+  `ultraviolet` (`src/uv/layout.dart`), `FrameLayout.split` delegates to
+  it, `FrameConstraint` gained grow/min/max; `FrameArea` unchanged;
+  504 ultraviolet tests passed in worker
+- [x] D2. Draw painters — done, merged:
+  `PixelCanvas` (blocks/braille, `Drawable`), `drawSparklineRow`,
+  `drawMeter`, `drawBrailleChart`, `drawShader` (Bayer dither) in
+  `ultraviolet/src/uv/`; collision-safe names vs artisanal charting;
+  dashboard example; 536 UV tests pass in worker
+- [x] D3. Unicode audit + fixes — merged:
+  zero-width/format coverage, VS15/VS16 + ZWJ cluster widths, configurable
+  ambiguous width, wrong `1F100-1F1FF` wide range removed, plain
+  `wrapText`/`truncateText` added with CJK/NBSP/no-break rules (500 UV
+  tests pass). Follow-ups: full Unicode-17 table generation (needs pinned
+  UCD data + generator), migrate `artisanal` consumers (`runeutil`,
+  textinput, editor) from first-code-point width to cluster width — `ready`
+- [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `ready`
+- [ ] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
+  `ultraviolet` input vs `artisanal`) — `ready` (design), impl `blocked: D4`
+
+## E. Behaviors layer (Bubbles first, widgets reuse)
+
+- [x] E1. **Decision:** Dart behavior contract — design done (behavior-
+  contract scout): typed stateful behaviors in `artisanal` with narrow
+  capabilities (`KeyHandling`/`PointerHandling`/`MessageHandling`,
+  `DispatchResult` Handled/Bubble), per-dispatch `BehaviorContext`
+  capability object (never global), explicit host ordering (innermost
+  first), behaviour owns mechanics only, host owns value/selection;
+  effects via `Emit(Msg)`/`Run(Cmd)`, behaviours never launch Cmds.
+  Immediate next: ListNavigationBehavior vertical slice (Bubbles +
+  widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
+  app-global vs subtree-scoped (default app-level + scope IDs).
+- [ ] E2. List engine: `ListSource`, collection/tree-collection — `blocked: E1`
+- [ ] E3. Selection + typeahead + list-navigation + scroll primitives — `blocked: E1`
+- [ ] E4. Popup stack: dismiss + focus-trap + position; layers — `blocked: E1`
+- [ ] E5. Pointer: capture, drag, press, resize — `blocked: E1`
+- [ ] E6. Text: text-editing core, input-history, range, grid-navigation — `blocked: E1`
+- [ ] E7. Incremental filter (`createFilter` parity: budgeted scan,
+  match reuse, match highlighting) — `blocked: E1` (logs/million proof)
+
+## F. Components (Bubbles + widgets)
+
+- [ ] F1. Controlled/`defaultValue`/change-callback contract translated to
+  TEA bubbles and widget props — `blocked: E1`
+- [ ] F2. List family on E2/E3: listbox, select, radio, checkbox,
+  table, tree — `blocked: E2, E3, F1`
+- [ ] F3. Text family: input, textarea, form (validate→focus-first-invalid),
+  text marks, text selection — `blocked: E6, F1`
+- [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `blocked: E4, E5, F1`
+- [ ] F5. Parts/custom-body adaptation for widgets (interaction kept,
+  drawing replaced) — `blocked: F2-F4`
+
+## G. Agent / MCP subsystem
+
+- [x] G1. Snapshot/act DTOs: stable refs/labels, state/items/actions/focus,
+  screen text; `secret` redaction + `hidden` omission — design done
+  (agent-design scout report; impl pending)
+- [x] G2. `allow()` policy + focus-transaction design — design done:
+  preflight policy only, NO general model rollback claimed (TEA models
+  mutable/Cmd effects irreversible); widget-focus restore unsafe until
+  proven callback-safe
+- [ ] G3. Stdio MCP bridge (`initialize/ping/tools/list/tools/call`,
+  `snapshot`+`act`) — `blocked: G1/G2 impl dispatch` (design ready:
+  bridge never owns the TTY; diagnostics to stderr only)
+- [x] G4. **Decision:** Windows transport — loopback TCP on all native
+  platforms, ephemeral port + per-run bearer token in private rendezvous
+  file (design recommendation; Unix sockets optional later, named pipes
+  rejected: no portable dart:io API)
+- [ ] G5. Tests: semantic API w/o PTY, refusal/rollback, ambiguity — `blocked: G3`
+
+## H. Prompts & CLI DX
+
+- [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `ready`
+- [ ] H2. `doctor` (toolchain/terminal/project report) — `ready`
+- [ ] H3. `init` scaffold (workspace-compatible) — `ready`
+- [ ] H4. `check` (analyze/wrapper separation) — `ready`
+- [ ] H5. Example launcher/gallery in terminal (previews optional) — `ready`
+  (richer version `blocked: B4`)
+- [ ] H6. `run`/`build` thin wrapper over `dart run`/`dart compile` — `ready`
+
+## I. Testing platform improvements (`artisanal_test` — improve, don't replace)
+
+Existing: `PtyHarness`/`PtySession` with backend-pluggable PTY sessions,
+byte/event capture, output waits, replayable JSONL traces.
+
+- [x] I1. Gap audit vs `createTestApp` — design done (testing scout):
+  major gap is a virtual-screen model (`outputText` is raw ANSI history,
+  not current screen); deterministic clock does NOT belong in the PTY
+  backend (cannot step a child process's timers — live PTY waits stay
+  wall-clock; manual-clock seam, if ever, belongs at runtime scheduling)
+- [ ] I2. First slice inside `artisanal_test`: narrow screen driver
+  (cursor/erase/SGR/wrap/scroll subset, parser state across chunks),
+  immutable `PtyScreenSnapshot` (`text`/`cellAt`/`findText`),
+  `PtyTrace.screenSnapshot()` replay, `hasText`/`findsText`/`cellAt`
+  matchers with diff diagnostics, `waitForScreenText` — `ready`
+  (parser logic placement: API in `artisanal_test`; move parser to
+  `ultraviolet` only if it becomes a reusable ANSI->screen capability)
+- [ ] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`
+  SGR helpers, `waitForCell`/style matchers; enhance existing PTY tests
+  where screen assertions are strictly stronger — `blocked: I2`
+
+## J. Game helpers (lower priority)
+
+- [ ] J1. Sprite/tilemap/camera/fixed-step (`draw*` in `ultraviolet`,
+  simulation in `artisanal`) — `ready`
+- [ ] J2. Proof port: `ember` — `blocked: J1, D2`
+
+## K. Documentation site (worker; gated on B)
+
+- [ ] K1. Stack spike recommendation: stay Docusaurus vs Next/fumadocs —
+  `ready` (research only; build `blocked: B3`)
+- [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
+  guides/reference/examples — `blocked: K1`
+- [ ] K3. Live demo embedding (per B4 host) — `blocked: B4, K2`
+- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — `blocked: K2`
+- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — `blocked: K2`
+- [ ] K6. Example gallery with source view — `blocked: K3`
+
+## L. Example ports (proofs, 45 total — track per wave)
+
+- [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
+  `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
+- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `blocked: E7, F2`
+- [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
+  `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
+  `markdown`, `chat`, `hello` — `blocked: D, C`
+- [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
+  `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
+  `maze`, `runner`, `disk`, `rollout`, `trace` — `blocked: D2, J`
+- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `blocked: G`
+- [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
+
+---
+
+## Parallel lanes RIGHT NOW
+
+| Lane | Items | Why safe |
+|---|---|---|
+| Browser spike (running) | B1–B3 | Worker dispatched; no deps |
+| Motion audit → core design | C1, C2 design | Independent of B/E |
+| `ultraviolet` audits/primitives | D1–D4 | Leaf-level, no contract deps |
+| Behavior contract decision | E1 (+A3) | Gates E/F/L1 but nothing else |
+| Agent design | G1, G2, G4 | DTO/policy/transport research |
+| DX quick wins | H1–H4, I1 design | Independent |
+| Docs-site stack research | K1 | Research only until B3 lands |
+
+## Decision gates (human)
+
+1. E1 behavior contract shape — gates E/F/L1/L2
+2. G4 Windows agent transport — gates G3 impl
+3. D5 keymap home package — gates D5 impl
+4. B3 browser architecture (main-thread vs Worker) — gates B4/K3
+5. K1 docs stack — gates K2+

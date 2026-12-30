@@ -2,6 +2,16 @@
 
 ## 0.5.0
 
+- Gate the browser `runWidgetApp` export on `dart.library.js_interop` so
+  `dart compile wasm` builds select the canvas/DOM entrypoint instead of the
+  unsupported stub.
+
+- Add `AnimationController.animateWith(Motion)` to drive animations from the
+  shared `artisanal` motion core (`SpringMotion` / `TransitionMotion`). The
+  controller advances the simulation by frame delta, snaps to target under
+  reduced motion, and hands back to duration playback when other play methods
+  are called. Motion types and cubic easings are re-exported from `widgets.dart`.
+
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
 
