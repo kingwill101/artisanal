@@ -2150,8 +2150,19 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     scheduleMicrotask(() {
-      if (_running) {
-        quit();
+      if (!_running) return;
+      quit();
+      // quit() sends a QuitMsg through the normal pipeline, where a
+      // MessageFilter (e.g. prevent-quit guards for unsaved changes)
+      // can swallow it — after send() drains synchronously, _running
+      // is still true in that case. A forced shutdown (SIGTERM/
+      // SIGHUP/backend disconnect) must nevertheless terminate and
+      // restore terminal modes, so escalate to the unfilterable
+      // kill() path (same teardown, no final render, wasKilled=true).
+      // _quitAfterInitialRender means the quit was accepted during
+      // init-message draining and will complete gracefully.
+      if (_running && !_quitAfterInitialRender) {
+        kill();
       }
     });
   }

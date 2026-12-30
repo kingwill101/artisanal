@@ -8,7 +8,10 @@
   paste, kitty keyboard flags, cursor, alternate screen) instead of dying
   mid-frame when a monitor/`kill` terminates it. Signal handlers are
   installed before terminal modes are enabled, and early signals during
-  startup are latched and honored at init. SIGKILL cannot be caught; see
+  startup are latched and honored at init. The forced shutdown escalates
+  past `QuitMsg` filters (to `kill()`) so termination and terminal
+  restore are guaranteed even for prevent-quit filters. SIGKILL cannot
+  be caught; see
   `docs/terminal.md` for the prompt-hook recovery pattern.
 
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
