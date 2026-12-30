@@ -15,6 +15,18 @@ import 'shortcut.dart';
 /// These catalogs are the single source for the scoped `?` help:
 /// [githubHelpRowsFromBindings] renders the hub's active bindings.
 
+/// Leader-chord pending timeout for dashboard/PR surfaces.
+const githubLeaderSequenceTimeout = Duration(seconds: 2);
+
+tui.ShortcutBinding _chord(String id, String key, String description) =>
+    tui.ShortcutBinding.chord(
+      id: id,
+      leader: 'ctrl+x',
+      key: key,
+      description: description,
+      group: 'Leader',
+    );
+
 tui.ShortcutBinding _single(
   String id,
   String key,
@@ -124,6 +136,10 @@ final githubDashboardBindings = <tui.ShortcutBinding>[
   _single('dispatchWorkflow', 'W', 'dispatch workflow'),
   _single('closeItem', 'X', 'close issue / PR'),
   _single('reopenItem', 'O', 'reopen issue / PR'),
+  _chord('closeItem', 'c', 'close issue / PR'),
+  _chord('reopenItem', 'r', 'reopen issue / PR'),
+  _chord('mergeItem', 'm', 'merge pull request'),
+  _chord('dispatchWorkflow', 'd', 'dispatch workflow'),
 ];
 
 /// Single-PR view surface bindings.
@@ -162,6 +178,8 @@ final githubPullRequestShortcutBindings = <tui.ShortcutBinding>[
   _single('nextTab', 'tab', 'next detail tab', group: 'Tabs'),
   _single('nextTab', 'right', 'next detail tab', group: 'Tabs'),
   _single('previousTab', 'left', 'previous detail tab', group: 'Tabs'),
+  _chord('closeItem', 'c', 'close pull request'),
+  _chord('mergeItem', 'm', 'merge pull request'),
 ];
 
 /// Maps a hub action id to the dashboard shortcut enum, when the id

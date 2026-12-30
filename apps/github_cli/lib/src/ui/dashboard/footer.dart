@@ -100,6 +100,7 @@ w.Widget githubDashboardFooter(
   required String themeName,
   String? notice,
   GithubFooterActions? actions,
+  String chordPendingPrefix = '',
 }) {
   final noticeStyle = theme.bodySmall.copy()..foreground(theme.success);
   final focused = layoutMode.isFocused;
@@ -109,6 +110,7 @@ w.Widget githubDashboardFooter(
     noticeStyle: noticeStyle,
     notice: notice,
     hints: [
+      if (chordPendingPrefix.isNotEmpty) (chordPendingPrefix, '…', null),
       ('↑↓/j/k', focused ? 'scroll' : 'move', null),
       ('pg/ctrl+d/u', 'page', null),
       if (!focused) ('n', 'more', actions?.loadNextPage),

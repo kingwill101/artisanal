@@ -220,6 +220,10 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
 
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
+    if (msg is tui.KeymapSequencePrefixMsg ||
+        msg is tui.KeymapSequenceCancelledMsg) {
+      setState(() {});
+    }
     final cmd = _handleUpdateInner(msg);
     _syncDialogs();
     return cmd;
@@ -235,6 +239,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         tui.ShortcutSurface(
           id: 'github-pr',
           bindings: modal ? const [] : githubPullRequestShortcutBindings,
+          sequenceTimeout: githubLeaderSequenceTimeout,
         ),
       );
     }
@@ -467,6 +472,10 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       'nextPr' => _navigatePr(1),
       'previousPr' => _navigatePr(-1),
       'openDashboard' => _openDashboard(),
+      'closeItem' => _actions.openActionPrompt(
+        GithubActionPromptKind.closePullRequest,
+      ),
+      'mergeItem' => _detailLoader.openSelectedMergeInfo(),
       'goToTop' => _scrollToEdge(false),
       'goToBottom' => _scrollToEdge(true),
       'nextItem' => _scrollDetailBy(1),
@@ -994,6 +1003,8 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
           noticeStyle: noticeStyle,
           notice: _detail.notice,
           hints: [
+            if (_hub.pendingPrefixLabel.isNotEmpty)
+              (_hub.pendingPrefixLabel, '…', null),
             ('↑↓/j/k', 'scroll', null),
             ('tab/←→', 'tabs', () => _cycleDetailTab(1)),
             if (diffActive)

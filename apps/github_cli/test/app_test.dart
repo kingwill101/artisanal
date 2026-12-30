@@ -1704,6 +1704,42 @@ void main() {
   });
 
   test(
+    'leader chord ctrl+x c opens close prompt; footer shows pending',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final hub = tui.KeymapHub();
+
+      await tester.pumpWidget(
+        GithubCliDashboard(
+          client: _FakeGithubClient(_sampleDashboard()),
+          repository: 'kingwill101/artisanal',
+          keymapHub: hub,
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+
+      final prefix = hub.onSend(tui.KeyMsg(tui.Keys.ctrl('x')));
+      expect(prefix, isA<tui.KeymapSequencePrefixMsg>());
+      tester.sendMsg(prefix!);
+      await _pumpUntil(tester, () => tester.find.text('ctrl+x'));
+
+      final action = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'c'.codeUnits)),
+      );
+      expect(action, isA<tui.KeymapActionMsg>());
+      final resolved = action! as tui.KeymapActionMsg;
+      expect(resolved.id, 'closeItem');
+      tester.sendMsg(resolved);
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('Close pull request'),
+      );
+    },
+  );
+
+  test(
     'hub does not claim keys in dialogs; commit diff page owns its keys',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 40);

@@ -387,6 +387,11 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
+    if (msg is tui.KeymapSequencePrefixMsg ||
+        msg is tui.KeymapSequenceCancelledMsg) {
+      // Rebuild so the footer pending-chord hint appears/clears.
+      setState(() {});
+    }
     _applyPendingTabSync();
     var cmd = _handleUpdateInner(msg);
     final pending = _pendingSelection;
@@ -761,6 +766,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         tui.ShortcutSurface(
           id: 'github-dashboard',
           bindings: modal ? const [] : githubDashboardBindings,
+          sequenceTimeout: githubLeaderSequenceTimeout,
         ),
       );
     }
@@ -1161,6 +1167,8 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         return _actions.openEditTitle();
       case 'dispatchWorkflow':
         return _actions.openDispatchWorkflow();
+      case 'mergeItem':
+        return _detailLoader.openSelectedMergeInfo();
     }
     final shortcut = githubShortcutForActionId(msg.id);
     if (shortcut == null) return null;
@@ -1397,6 +1405,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   w.Widget _buildHomeContent() {
     return GithubDashboardContent(
+      chordPendingPrefix: _hub.pendingPrefixLabel,
       footerActions: _footerActions(),
       onMarkdownLinkTap: _handleMarkdownLink,
       onCommitTap: _actions.openCommitDetail,

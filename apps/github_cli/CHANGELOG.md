@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Leader chords via the keymap hub: `ctrl+x` sequences for close,
+  reopen, merge, and dispatch (2s pending timeout), with a
+  `ctrl+x …` pending hint pinned first in the footer while a
+  sequence is in flight (dashboard and PR view).
 - Close/reopen issues and PRs: `X`/`O` keys, hub bindings, and
   palette commands with typed confirmation (`close`/`reopen`),
   backed by new client calls in both clients; issue/PR models now

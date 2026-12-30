@@ -32,6 +32,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.onOverviewFilterChanged,
     required this.onItemSelected,
     this.footerActions,
+    this.chordPendingPrefix = '',
     super.key,
   });
 
@@ -52,6 +53,10 @@ final class GithubDashboardContent extends w.StatelessWidget {
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
   final void Function(int index) onItemSelected;
   final GithubFooterActions? footerActions;
+
+  /// Active leader-chord prefix (`ctrl+x`) while a sequence is
+  /// pending on the keymap hub, or '' when idle.
+  final String chordPendingPrefix;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -111,6 +116,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
               uiState: uiState,
               themeName: themeChoice.label,
               footerActions: footerActions,
+              chordPendingPrefix: chordPendingPrefix,
             ),
           ],
         ),
@@ -496,12 +502,14 @@ final class _FooterRegion extends w.StatelessWidget {
     required this.uiState,
     required this.themeName,
     this.footerActions,
+    this.chordPendingPrefix = '',
   });
 
   final GithubDetailNotifier detail;
   final GithubDashboardUiState uiState;
   final String themeName;
   final GithubFooterActions? footerActions;
+  final String chordPendingPrefix;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -515,6 +523,7 @@ final class _FooterRegion extends w.StatelessWidget {
           layoutMode: uiState.layoutMode,
           themeName: themeName,
           actions: footerActions,
+          chordPendingPrefix: chordPendingPrefix,
         );
       },
     );
