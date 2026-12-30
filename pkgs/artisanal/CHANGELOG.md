@@ -26,6 +26,17 @@
   explicit `advance(Duration)` returning `(steps, alpha)`), `Body` with
   `moveBody` (X-then-Y axis collision, half-cell sub-steps, `Hit` flags),
   `overlaps`, `touches`, and `lerp`. Added the `game_room_demo` example.
+- Added a Worker-hosted browser demo path: `runBrowserProgramInWorker(model)`
+  runs a TEA model inside a dedicated module Worker against a transferred
+  `OffscreenCanvas` (same `Program`/`WebTerminalBackend`/
+  `WebUltravioletRenderer` stack, no DOM access). `startBrowserWorkerProgram(
+  workerScriptUrl, options:)` builds on the scoped `BrowserProgramHandle` API
+  from the main thread: container/`ResizeObserver` sizing, focus-scoped input
+  via the shared browser input encoder, `artisanal-ready` first-frame signal,
+  and `stop()` terminating the Worker and removing the canvas. The main-thread
+  host and the Worker bridge now share their DOM element resolution, sizing,
+  focus-gated input, mouse/paste encoding, ResizeObserver, and teardown wiring
+  via an internal `browser_host_binding.dart` (public API unchanged).
 
 - Added headless `TextEditingBehavior` (exported from `behaviors.dart` and
   re-exported from `runtime.dart`/`tui.dart`) for single/multi-line editing

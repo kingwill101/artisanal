@@ -171,10 +171,21 @@ async function pressKey(key, modifiers = 0) {
   await sleep(200);
 }
 
-async function screenshotHash() {
+async function captureScreenshot() {
   const response = await send('Page.captureScreenshot', { format: 'png' });
-  const data = response.result?.data ?? '';
-  return crypto.createHash('sha256').update(data).digest('hex');
+  return response.result?.data ?? '';
+}
+
+async function screenshotHash() {
+  return crypto.createHash('sha256').update(await captureScreenshot()).digest('hex');
+}
+
+function pngDimensions(base64) {
+  const buffer = Buffer.from(base64.slice(0, 33), 'base64');
+  if (buffer.length >= 24 && buffer.toString('ascii', 12, 16) === 'IHDR') {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+  }
+  return null;
 }
 
 const GEOMETRY_EXPR = `(() => {
@@ -436,6 +447,117 @@ try {
   assert((await evaluate('window.counterDemo.exited().then(() => true)')) === true, 'exited future did not resolve after worker q quit');
   await pressKey('ArrowUp');
   summary.checks.push('q quits the worker program via exit message, removes canvas, resolves exited');
+
+  // 9. Worker mouse mode: click/drag/wheel forwarded to the Worker program.
+  await send('Page.navigate', { url: `http://127.0.0.1:${serverPort}/worker.html?mouse=1` });
+  await waitFor(async () => {
+    return await evaluate(`(() => {
+      const canvas = document.querySelector('#demo canvas');
+      return !!canvas && canvas.getAttribute('data-artisanal-ready') === 'true';
+    })()`);
+  }, 'worker mouse-mode ready');
+  await sleep(180);
+  await evaluate('window.counterDemo.focus()');
+  await sleep(100);
+  const mouseBase = await screenshotHash();
+  const mouseCenter = await evaluate(`(() => {
+    const r = document.querySelector('#demo canvas').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: mouseCenter.x, y: mouseCenter.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mouseCenter.x, y: mouseCenter.y, button: 'left', clickCount: 1 });
+  await sleep(250);
+  const afterClick = await screenshotHash();
+  assert(afterClick !== mouseBase, 'mouse click was not forwarded to the Worker model');
+  const mouseLine = await evaluate(`(() => {
+    const canvas = document.querySelector('#demo canvas');
+    return { focusedAttr: canvas.getAttribute('data-artisanal-focused') };
+  })()`);
+  assert(mouseLine.focusedAttr === 'true', 'mouse-mode canvas lost focus attribute');
+
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: mouseCenter.x, y: mouseCenter.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mouseCenter.x + 24, y: mouseCenter.y + 16, button: 'left', buttons: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mouseCenter.x + 24, y: mouseCenter.y + 16, button: 'left', clickCount: 1 });
+  await sleep(250);
+  const afterDrag = await screenshotHash();
+  assert(afterDrag !== afterClick, 'mouse drag was not forwarded to the Worker model');
+
+  await send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x: mouseCenter.x,
+    y: mouseCenter.y,
+    deltaX: 0,
+    deltaY: 120,
+  });
+  await sleep(250);
+  const afterWheel = await screenshotHash();
+  assert(afterWheel !== afterDrag, 'mouse wheel was not forwarded to the Worker model');
+
+  const focusedWheel = await evaluate(`(() => {
+    const canvas = document.querySelector('#demo canvas');
+    const event = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true, clientX: 20, clientY: 20 });
+    const notCanceled = canvas.dispatchEvent(event);
+    return { notCanceled, prevented: event.defaultPrevented };
+  })()`);
+  assert(focusedWheel.notCanceled === false && focusedWheel.prevented === true, `focused mouse-mode wheel was not captured: ${JSON.stringify(focusedWheel)}`);
+  await sleep(200);
+  const afterSyntheticWheel = await screenshotHash();
+  assert(afterSyntheticWheel !== afterWheel, 'synthetic focused wheel did not reach the Worker model');
+
+  await evaluate('window.counterDemo.blur()');
+  await sleep(80);
+  const unfocusedWheel = await evaluate(`(() => {
+    const canvas = document.querySelector('#demo canvas');
+    const event = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true, clientX: 20, clientY: 20 });
+    const notCanceled = canvas.dispatchEvent(event);
+    return { notCanceled, prevented: event.defaultPrevented };
+  })()`);
+  assert(unfocusedWheel.notCanceled === true && unfocusedWheel.prevented === false, `blurred mouse-mode wheel was captured: ${JSON.stringify(unfocusedWheel)}`);
+  summary.checks.push('mouse:true forwards click/drag/wheel to Worker model and gates wheel on focus');
+
+  // 10. Device-pixel-ratio 2 emulation before load: worker still sizes from the
+  // container CSS box and repaints through a DPR-2 backing store.
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 900,
+    height: 700,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
+  await send('Page.navigate', { url: `http://127.0.0.1:${serverPort}/worker.html` });
+  await waitFor(async () => {
+    return await evaluate(`(() => {
+      const canvas = document.querySelector('#demo canvas');
+      return !!canvas && canvas.getAttribute('data-artisanal-ready') === 'true';
+    })()`);
+  }, 'worker DPR=2 ready');
+  await sleep(200);
+  const dprValue = await evaluate('devicePixelRatio');
+  assert(dprValue === 2, 'CDP DPR=2 emulation did not take effect');
+  const dprGeometry = await evaluate(GEOMETRY_EXPR);
+  assert(dprGeometry, 'DPR=2 worker canvas missing');
+  assert(
+    dprGeometry.width === dprGeometry.demoClientWidth && dprGeometry.height === dprGeometry.demoClientHeight,
+    `DPR=2 canvas CSS size ${dprGeometry.width}x${dprGeometry.height} != container ${dprGeometry.demoClientWidth}x${dprGeometry.demoClientHeight}`,
+  );
+  await evaluate('window.counterDemo.focus()');
+  await sleep(100);
+  const dprPng = pngDimensions(await captureScreenshot());
+  const dprBase = await screenshotHash();
+  await pressKey('ArrowUp');
+  const dprUp = await screenshotHash();
+  assert(dprUp !== dprBase, 'DPR=2 ArrowUp did not repaint the worker canvas');
+  await pressKey('ArrowDown');
+  assert((await screenshotHash()) === dprBase, 'DPR=2 ArrowDown did not return to baseline');
+  summary.dpr2 = {
+    devicePixelRatio: dprValue,
+    cssWidth: dprGeometry.width,
+    cssHeight: dprGeometry.height,
+    screenshotWidth: dprPng?.width ?? null,
+    screenshotHeight: dprPng?.height ?? null,
+  };
+  summary.checks.push('devicePixelRatio=2 emulation: worker sizes from container CSS box and repaints round-trip');
+  await send('Emulation.clearDeviceMetricsOverride');
+  await sleep(150);
 
   assert(consoleErrors.length === 0, 'console errors: ' + consoleErrors.join(' | '));
   assert(exceptions.length === 0, 'uncaught exceptions: ' + exceptions.join(' | '));

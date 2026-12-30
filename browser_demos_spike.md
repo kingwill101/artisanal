@@ -492,15 +492,22 @@ and `CanvasTerminalRenderer` now accepts DOM and Offscreen 2D contexts via a
   first frame. It never touches `document`/`window`.
 - **Main-thread bridge** — `pkgs/artisanal/lib/src/web/browser_worker_client.dart`
   exports `startBrowserWorkerProgram(workerScriptUrl, options:)`, returning the
-  same `BrowserProgramHandle` surface as B4. It mirrors B4's container content-box
-  sizing (`ResizeObserver`), focus gating, input encoder, mouse/paste rules,
-  `artisanal-ready` event/attribute, and teardown semantics. The canvas is
-  transferred with `transferControlToOffscreen()`; input bytes (base64 JSON),
-  resize messages, and pointer metrics travel over `postMessage`. `stop()`
-  terminates the Worker immediately and removes the canvas, so restart in the
-  same container is clean. Before transferring, the Worker posts a
-  `worker-ready` handshake; the bridge waits for it before sending init/canvas
-  so messages cannot race module evaluation / top-level-await wasm loading.
+  same `BrowserProgramHandle` surface as B4. The canvas is transferred with
+  `transferControlToOffscreen()`; input bytes (base64 JSON), resize messages,
+  and pointer metrics travel over `postMessage`. `stop()` terminates the Worker
+  immediately and removes the canvas, so restart in the same container is
+  clean. Before transferring, the Worker posts a `worker-ready` handshake; the
+  bridge waits for it before sending init/canvas so messages cannot race module
+  evaluation / top-level-await wasm loading.
+- **Shared host binding** — `pkgs/artisanal/lib/src/web/browser_host_binding.dart`
+  is the single internal owner of DOM element resolution, content-box
+  measurement, canvas mounting, focus tracking/`data-artisanal-focused`, the
+  focus-gated key/paste/mouse/wheel listeners and encoder calls,
+  `ResizeObserver`, `beforeunload`, and teardown for both hosts. The main-thread
+  host (`run_program_web.dart`) and Worker bridge (`browser_worker_client.dart`)
+  keep only their transport/layout policy (backend/renderer vs `postMessage`
+  protocol) and the public `BrowserProgramHandle`/`BrowserRunOptions` API is
+  unchanged. This removes the previously duplicated sizing/focus/input wiring.
 - **Protocol** — JSON strings (fast, debuggable): `worker-ready`,
   `init` config (`width`, `height`, `devicePixelRatio`, font, `fps`,
   `frameTick`, `mouse`, `bracketedPaste`), transferred canvas (separate message),
@@ -517,14 +524,20 @@ and `CanvasTerminalRenderer` now accepts DOM and Offscreen 2D contexts via a
 
 | File | Default (-O1 + maps) raw | gzip | `-O4 --no-source-maps` raw | gzip |
 |---|---:|---:|---:|---:|
-| `counter_worker.wasm` (Worker) | 353,003 B | 121,662 B | 311,124 B | 108,074 B |
-| `counter_worker_host.wasm` (main bridge) | 118,149 B | 37,282 B | 102,177 B | 32,130 B |
-| `counter.wasm` (B4 main-thread host) | 383,441 B | 131,260 B | 337,702 B | 116,768 B |
-| `counter_worker.mjs` / `counter_worker_host.mjs` | 10,066 / 12,530 B | 3,182 / 3,398 B (O4) | — | — |
+| `counter_worker.wasm` (Worker) | 353,218 B | 121,708 B | 310,927 B | 108,161 B |
+| `counter_worker_host.wasm` (main bridge) | 123,089 B | 38,906 B | 107,308 B | 33,886 B |
+| `counter.wasm` (B4 main-thread host) | 387,651 B | 132,407 B | 342,005 B | 118,089 B |
+| `counter_worker.mjs` / `counter_worker_host.mjs` | 10,058 / 12,640 B | 3,182 / 3,416 B (O4) | — | — |
 | `counter_worker_boot.js` | 416 B | 291 B | — | — |
 
+The shared binding adds ~1.6 KB gzip to the Worker bridge (O4: 33,886 B vs
+32,130 B before the refactor). Avoid `Uri.base` in a minimal host entry: the
+`?mouse=1` verification hook first used `Uri.base.queryParameters` and pulled
+~35 KB raw / ~12 KB gzip of URI parsing into `counter_worker_host.wasm`; reading
+`location.search` via the existing JS interop keeps it small.
+
 Per-demo Worker isolation therefore costs one Worker module instance (~108 KB
-gzip at O4) plus the main-thread bridge wasm (~32 KB gzip at O4) if the bridge
+gzip at O4) plus the main-thread bridge wasm (~34 KB gzip at O4) if the bridge
 is compiled from Dart; a JS-side bridge in the docs host would remove the latter
 and let one main-thread dispatch module host many Worker demos.
 
@@ -539,24 +552,64 @@ and let one main-thread dispatch module host many Worker demos.
   captured by default, focused paste intercepted, `ResizeObserver` container
   resize propagated into the Worker viewport and repainted, `stop()` terminating
   the Worker + removing the canvas + resolving `exited`, `start()` restarting
-  fresh, `q` exit handling, and zero console errors/exceptions.
+  fresh, `q` exit handling, mouse mode (`worker.html?mouse=1`), DPR=2, and zero
+  console errors/exceptions.
+- **Worker mouse mode** (`?mouse=1` → `BrowserRunOptions(mouse: true)`): CDP
+  real mouse click/drag plus a CDP wheel event each change the model view
+  (screenshot hashes change); a focused synthetic wheel is `preventDefault`ed
+  and forwarded, while a blurred wheel is left un-prevented. This exercises the
+  Worker mouse path from DOM event through `postMessage` to `MouseMsg` and the
+  repainted canvas.
+- **DPR>1** (`Emulation.setDeviceMetricsOverride` width 900, height 700,
+  `deviceScaleFactor: 2`, before navigation): `window.devicePixelRatio === 2`,
+  the Worker sizes the canvas CSS box from the container (`718×418`, not the
+  window), CDP screenshots are `1800×1400`, and focused ArrowUp/ArrowDown
+  repaint round-trips stay deterministic. (The OffscreenCanvas backing size is
+  inside the Worker and not directly readable from the main thread; this
+  verifies the DPR-2 config enters the Worker and renders correctly.)
+- **Real keyboard paste path** — verified after temporarily applying upstream
+  commit `0bc5134d`'s Ctrl/Cmd+V pass-through in `input_encoder.dart` (this
+  follow-up commit itself does not contain the encoder fix; it is based on
+  `58f0999d`). Headless Chrome 159, both main-thread `/` and Worker
+  `/worker.html`: `Page.bringToFront` + focus emulation, then
+  `navigator.clipboard.writeText('clipboard-hello')` succeeded on the focused
+  canvas. CDP `Input.dispatchKeyEvent` rawKeyDown `Ctrl+V` (modifiers 2) with
+  `commands: ['paste']` (and `Meta+V`, modifiers 4), followed by keyUp:
+  - the keydown reached the focused `CANVAS` with `defaultPrevented === false`
+    (encoder returned null → binding did not `preventDefault`);
+  - a DOM `paste` event fired with target `CANVAS` and `clipboardData` text
+    `clipboard-hello`;
+  - the binding's canvas `paste` listener saw `defaultPrevented === true`,
+    proving it intercepted and forwarded the paste;
+  - identical results on the main-thread host and the Worker bridge.
+  Synthetic `ClipboardEvent('paste', ...)` with `DataTransfer` text remains
+  intercepted as well. A CDP rawKeyDown without `commands: ['paste']` produces
+  no `paste` event (CDP does not execute the browser paste command for a bare
+  synthetic key); Chrome's real Ctrl/Cmd+V path is what `commands: ['paste']`
+  models.
 - `node pkgs/artisanal/example/web_demos/tool/verify_headless.mjs` (B4 main
-  host checks including legacy wrapper) still passes after adding the Worker
-demo build.
+  host checks including legacy wrapper) passes after the shared-binding
+  refactor, the Worker demo build, and the counter's optional mouse-event
+  display.
 - `dart analyze` and the package test suites: see final report.
 
 ### 5.3 Limits / notes
 
 - Headless Chrome only (Firefox/Safari unverified).
-- Worker demo is verified with keyboard/paste interception; mouse mode (`mouse:
-  true`) uses the same bridge path and worker protocol but is not exercised by
-  the headless Worker script; the example defaults to `mouse: false` as in B4.
+- Worker mouse mode is verified through the example's `?mouse=1` hook; the
+  default remains `mouse: false` as in B4.
+- DPR>1 is verified on initial load with CDP emulation. A DPR change without a
+  container resize (e.g. browser zoom) keeps the previous backing scale until
+  the next resize/restart, matching B4's existing `ResizeObserver`-driven
+  behavior.
+- Real keyboard paste was verified against upstream `0bc5134d`; the default
+  committed verification scripts still use synthetic paste so they pass on the
+  `58f0999d` base as well as after merge with the encoder pass-through.
 - `stop()` is an immediate Worker terminate (no graceful final flush); final
   frame may be dropped, as expected for a terminated Worker.
-- The main-thread bridge duplicates B4's DOM sizing/focus/input wiring in a
-  separate file for hand-merge clarity; a follow-up could extract shared DOM
-  helpers from `run_program_web.dart` to avoid the duplicated wiring.
 - Browser-reserved shortcuts, IME composition commits, and non-editable-canvas
-  clipboard edge cases remain the same known gaps as B4's input encoder.
+  clipboard edge cases remain known gaps. IME `compositionend` forwarding was
+  not added (it would need document-level composition listeners rather than
+  canvas-scoped wiring); `blurOnEscape` was dropped as API sprawl.
 
 ---
