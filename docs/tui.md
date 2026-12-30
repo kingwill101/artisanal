@@ -172,11 +172,14 @@ result to the source area.
 
 Available constraints are:
 
-- `FrameLength(cells)` for a fixed size;
-- `FramePercentage(percent)` for a percentage of available space;
-- `FrameFill(flex)` for a weighted share of remaining space.
+- `FrameLength(cells, {grow, min, max})` for a fixed size;
+- `FramePercentage(percent, {grow, min, max})` for a percentage of the
+  gap-adjusted space;
+- `FrameFill(flex)` or `FrameFill.bounded(flex:, min:, max:)` for a weighted
+  share of remaining space.
 
-Insets and gaps are optional:
+`grow` adds a weighted share on top of a length or percentage, and `min`/`max`
+clamp each part. Insets and gaps are optional:
 
 ```dart
 final rows = FrameLayout.vertical(
@@ -191,9 +194,11 @@ final rows = FrameLayout.vertical(
 );
 ```
 
-Fixed lengths are allocated first, then percentages, then weighted fills.
-Later allocations are clipped when the viewport is too small. Select a
-responsive arrangement in the view:
+Gaps are removed first, then fixed lengths and percentages resolve against
+that axis and fills divide what remains. If parts overflow the viewport, the
+last parts shrink first (clamped to their minima and to the viewport).
+Ultraviolet's `splitRect` and `SplitSize` expose the same allocation directly
+on `Rectangle` geometry. Select a responsive arrangement in the view:
 
 ```dart
 if (frame.area.width >= 60) {

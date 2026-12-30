@@ -46,32 +46,57 @@ final class FrameInsets {
 }
 
 /// A requested size along one axis of a [FrameLayout].
+///
+/// Constraints support optional [min]/[max] limits and a [grow] weight that
+/// adds a share of the leftover space on top of a length or percentage.
 sealed class FrameConstraint {
-  const FrameConstraint();
+  const FrameConstraint({this.grow = 0, this.min = 0, this.max})
+    : assert(grow >= 0),
+      assert(min >= 0),
+      assert(max == null || max >= min);
+
+  /// Relative share of space left after fixed sizes and percentages.
+  final int grow;
+
+  /// Smallest size this constraint may receive, in cells.
+  final int min;
+
+  /// Largest size this constraint may receive, in cells, or `null`.
+  final int? max;
 }
 
 /// A fixed number of terminal cells.
 final class FrameLength extends FrameConstraint {
   /// Creates a fixed-length constraint.
-  const FrameLength(this.cells) : assert(cells >= 0);
+  const FrameLength(this.cells, {super.grow, super.min, super.max})
+    : assert(cells >= 0);
 
   /// Requested cells.
   final int cells;
 }
 
-/// A percentage of the available axis before fixed sizes are allocated.
+/// A percentage of the axis left after gaps.
 final class FramePercentage extends FrameConstraint {
   /// Creates a percentage constraint between zero and 100.
-  const FramePercentage(this.percent) : assert(percent >= 0 && percent <= 100);
+  const FramePercentage(this.percent, {super.grow, super.min, super.max})
+    : assert(percent >= 0 && percent <= 100);
 
   /// Requested percentage.
   final int percent;
 }
 
-/// A weighted share of space left after fixed and percentage constraints.
+/// A weighted share of space left after fixed sizes and percentages.
 final class FrameFill extends FrameConstraint {
   /// Creates a weighted fill constraint.
-  const FrameFill([this.flex = 1]) : assert(flex > 0);
+  const FrameFill([int flex = 1]) : this._(flex, 0, null);
+
+  /// Creates a weighted fill constraint with minimum and maximum limits.
+  const FrameFill.bounded({int flex = 1, int min = 0, int? max})
+    : this._(flex, min, max);
+
+  const FrameFill._(this.flex, int min, int? max)
+    : assert(flex > 0),
+      super(grow: flex, min: min, max: max);
 
   /// Relative share of remaining cells.
   final int flex;
@@ -79,10 +104,13 @@ final class FrameFill extends FrameConstraint {
 
 /// Pure helpers for splitting terminal frame areas.
 ///
-/// Length constraints are allocated first, followed by percentages and fills.
-/// If requests exceed the available space, later allocations are clipped.
-/// Weighted-fill rounding remainders are assigned deterministically in
-/// declaration order.
+/// Gaps are removed from the available axis first. Fixed lengths take their
+/// cells and percentages take that percentage of the gap-adjusted axis;
+/// fills then divide what remains. Limits clamp each part, and if parts
+/// overflow the available space, the later parts shrink first. Allocation is
+/// delegated to Ultraviolet's [ultraviolet.splitRect] so frame layout and
+/// rectangle geometry share one algorithm. Weighted-fill rounding remainders
+/// are assigned deterministically in declaration order.
 abstract final class FrameLayout {
   /// Splits [area] into left-to-right columns.
   static List<FrameArea> horizontal(
@@ -126,67 +154,45 @@ abstract final class FrameLayout {
     if (constraints.isEmpty) return const <FrameArea>[];
 
     final inner = _inset(area, insets);
-    final mainSize = axis == FrameAxis.horizontal ? inner.width : inner.height;
-    final requestedGap = gap * (constraints.length - 1);
-    final gapBudget = requestedGap.clamp(0, mainSize);
-    final available = mainSize - gapBudget;
-    final sizes = List<int>.filled(constraints.length, 0);
-    var remaining = available;
-
-    for (var i = 0; i < constraints.length; i++) {
-      if (constraints[i] case FrameLength(:final cells)) {
-        final allocated = ultraviolet.Fixed(cells).apply(remaining);
-        sizes[i] = allocated;
-        remaining -= allocated;
-      }
-    }
-
-    for (var i = 0; i < constraints.length; i++) {
-      if (constraints[i] case FramePercentage(:final percent)) {
-        final requested = ultraviolet.Percent(percent).apply(available);
-        final allocated = ultraviolet.Fixed(requested).apply(remaining);
-        sizes[i] = allocated;
-        remaining -= allocated;
-      }
-    }
-
-    final fillIndices = <int>[];
-    final fillWeights = <int>[];
-    for (var i = 0; i < constraints.length; i++) {
-      if (constraints[i] case FrameFill(:final flex)) {
-        fillIndices.add(i);
-        fillWeights.add(flex);
-      }
-    }
-    if (fillIndices.isNotEmpty && remaining > 0) {
-      final allocations = ultraviolet.splitByLargestRemainder(
-        remaining,
-        fillWeights,
-      );
-      for (var i = 0; i < fillIndices.length; i++) {
-        sizes[fillIndices[i]] = allocations[i];
-      }
-    }
-
-    final gapSizes = constraints.length <= 1
-        ? const <int>[]
-        : ultraviolet.splitByLargestRemainder(
-            gapBudget,
-            List<int>.filled(constraints.length - 1, 1),
-          );
-    var cursor = axis == FrameAxis.horizontal ? inner.x : inner.y;
-    return List<FrameArea>.generate(constraints.length, (index) {
-      final size = sizes[index];
-      final rectangle = axis == FrameAxis.horizontal
-          ? ultraviolet.rect(cursor, inner.y, size, inner.height)
-          : ultraviolet.rect(inner.x, cursor, inner.width, size);
-      final result = _fromUltraviolet(rectangle);
-      cursor += size;
-      if (index < gapSizes.length) cursor += gapSizes[index];
-      final end = axis == FrameAxis.horizontal ? inner.right : inner.bottom;
-      if (cursor > end) cursor = end;
-      return result;
-    }, growable: false);
+    final sizes = <ultraviolet.SplitSize>[
+      for (final constraint in constraints)
+        switch (constraint) {
+          FrameLength(:final cells, :final grow, :final min, :final max) =>
+            ultraviolet.SplitSize(cells: cells, grow: grow, min: min, max: max),
+          FramePercentage(
+            :final percent,
+            :final grow,
+            :final min,
+            :final max,
+          ) =>
+            ultraviolet.SplitSize(
+              percent: percent,
+              grow: grow,
+              min: min,
+              max: max,
+            ),
+          FrameFill(:final flex, :final min, :final max) =>
+            ultraviolet.SplitSize(grow: flex, min: min, max: max),
+        },
+    ];
+    final parts = ultraviolet.splitRect(
+      ultraviolet.Rectangle(
+        minX: inner.x,
+        minY: inner.y,
+        maxX: inner.right,
+        maxY: inner.bottom,
+      ),
+      axis == FrameAxis.horizontal
+          ? ultraviolet.SplitDirection.columns
+          : ultraviolet.SplitDirection.rows,
+      sizes,
+      gap: gap,
+    );
+    return List<FrameArea>.generate(
+      parts.length,
+      (index) => _fromUltraviolet(parts[index]),
+      growable: false,
+    );
   }
 
   static FrameArea _inset(FrameArea area, FrameInsets insets) {

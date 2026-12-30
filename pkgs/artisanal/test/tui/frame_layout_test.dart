@@ -111,6 +111,94 @@ void main() {
       expect(areas, const [FrameArea(3, 2, 0, 0)]);
     });
 
+    test('applies percentage min and max before filling remaining space', () {
+      final narrow = FrameLayout.horizontal(
+        const FrameArea(0, 0, 40, 1),
+        const [FramePercentage(30, min: 18, max: 32), FrameFill()],
+      );
+      expect(narrow.map((area) => area.width), [18, 22]);
+
+      final wide = FrameLayout.horizontal(const FrameArea(0, 0, 60, 1), const [
+        FramePercentage(30, min: 18, max: 32),
+        FrameFill(),
+      ]);
+      expect(wide.map((area) => area.width), [18, 42]);
+
+      final capped = FrameLayout.horizontal(
+        const FrameArea(0, 0, 20, 1),
+        const [FramePercentage(50, max: 4), FrameFill()],
+      );
+      expect(capped.map((area) => area.width), [4, 16]);
+    });
+
+    test('supports limits and combined grow shares on length constraints', () {
+      final limited = FrameLayout.horizontal(
+        const FrameArea(0, 0, 20, 1),
+        const [FrameLength(20, max: 8), FrameLength(1, min: 5), FrameFill()],
+      );
+      expect(limited.map((area) => area.width), [8, 5, 7]);
+
+      final combined = FrameLayout.horizontal(
+        const FrameArea(0, 0, 20, 1),
+        const [FrameLength(4, grow: 1), FrameFill()],
+      );
+      expect(combined.map((area) => area.width), [12, 8]);
+    });
+
+    test('shrinks overflowing parts from the end regardless of kind order', () {
+      final parts = FrameLayout.horizontal(const FrameArea(0, 0, 10, 1), const [
+        FramePercentage(50),
+        FrameLength(8),
+      ]);
+
+      expect(parts, const [FrameArea(0, 0, 5, 1), FrameArea(5, 0, 5, 1)]);
+
+      final cells = FrameLayout.horizontal(const FrameArea(0, 0, 10, 1), const [
+        FrameLength(8),
+        FrameLength(8),
+        FrameLength(8),
+      ]);
+      expect(cells.map((area) => area.width), [8, 2, 0]);
+    });
+
+    test('supports bounded fills with min and max limits', () {
+      final bounded = FrameLayout.horizontal(
+        const FrameArea(0, 0, 8, 1),
+        const [FrameFill.bounded(flex: 1, min: 5), FrameFill()],
+      );
+      expect(bounded.map((area) => area.width), [5, 3]);
+
+      final capped = FrameLayout.horizontal(
+        const FrameArea(0, 0, 10, 1),
+        const [FrameFill.bounded(flex: 1, max: 3), FrameFill()],
+      );
+      expect(capped.map((area) => area.width), [3, 7]);
+    });
+
+    test('resolves percentages against the gap-adjusted axis', () {
+      final parts = FrameLayout.horizontal(const FrameArea(0, 0, 20, 1), const [
+        FrameLength(2),
+        FramePercentage(50),
+        FrameFill(),
+      ], gap: 2);
+
+      expect(parts, const [
+        FrameArea(0, 0, 2, 1),
+        FrameArea(4, 0, 8, 1),
+        FrameArea(14, 0, 6, 1),
+      ]);
+    });
+
+    test('empty constraints produce no areas', () {
+      expect(
+        FrameLayout.vertical(
+          const FrameArea(0, 0, 10, 5),
+          const <FrameConstraint>[],
+        ),
+        isEmpty,
+      );
+    });
+
     test('rejects negative gaps', () {
       expect(
         () => FrameLayout.horizontal(const FrameArea(0, 0, 10, 1), const [
