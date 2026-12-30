@@ -32,6 +32,8 @@ jobs:
     with:
       checks: "publish"
       fail_on: "publish"
+      # fail_on and warn_on must be disjoint; publish is failing, not warning.
+      warn_on: ""
       # The workspace contains Flutter packages, so health checks need
       # Flutter installed to resolve the workspace when validating.
       flutter_packages: "pkgs/flutter_artisanal"
