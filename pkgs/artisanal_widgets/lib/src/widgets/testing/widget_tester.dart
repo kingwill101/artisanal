@@ -487,6 +487,14 @@ class WidgetTester {
   /// The underlying [WidgetApp], or `null` if [pumpWidget] hasn't been called.
   WidgetApp? get app => _app;
 
+  /// The text selected by the app-wide global selection, or `''`.
+  String get globalSelectedText => _app?.globalSelectedText ?? '';
+
+  /// Clears the app-wide global selection.
+  void clearGlobalSelection() {
+    _app?.clearGlobalSelection();
+  }
+
   /// The most recently rendered view string.
   String get view => _lastView;
 
@@ -580,6 +588,8 @@ class WidgetTester {
     bool debugOverlay = false,
     DebugOverlayPosition? debugOverlayPosition,
     ImageAutoMode imageAutoMode = ImageAutoMode.portableFallback,
+    TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
+    bool copySelectionOnRelease = false,
     int? width,
     int? height,
   }) async {
@@ -625,6 +635,8 @@ class WidgetTester {
       scanZones: scanZones,
       useHitTesting: useHitTesting,
       imageAutoMode: imageAutoMode,
+      textSelectionMode: textSelectionMode,
+      copySelectionOnRelease: copySelectionOnRelease,
     );
 
     try {

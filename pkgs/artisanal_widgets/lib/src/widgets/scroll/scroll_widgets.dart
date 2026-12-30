@@ -40,6 +40,7 @@ import '../core/widget.dart';
 import '../theme/theme.dart' show hasDarkBackground;
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../layout/_layout_core.dart' show EdgeInsets, Padding;
+import '../selection/selection.dart' show textSelectionDisabledFor;
 import '../selection/selection_text_utils.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -715,6 +716,8 @@ class _ViewportState extends State<Viewport> {
 
   /// Handles a mouse event using local coordinates (from hit-testing or zone).
   Cmd? _handleLocalMouse(MouseMsg local) {
+    final selectionEnabled =
+        widget.enableSelection && !textSelectionDisabledFor(context);
     if (widget.mouseWheelEnabled &&
         !(local.shift && !widget.softWrap && widget.horizontalStep > 0) &&
         (local.button == MouseButton.wheelUp ||
@@ -736,7 +739,7 @@ class _ViewportState extends State<Viewport> {
       );
       pane.originX = 0;
       pane.originY = 0;
-      if (!widget.enableSelection && !pane.consumesMouse(local)) {
+      if (!selectionEnabled && !pane.consumesMouse(local)) {
         return null;
       }
       final prev = pane.viewport;
@@ -754,7 +757,7 @@ class _ViewportState extends State<Viewport> {
       }
       return cmd;
     }
-    if (!widget.enableSelection && !_isWheelEvent(local)) {
+    if (!selectionEnabled && !_isWheelEvent(local)) {
       return null;
     }
     final prev = _controller.model;
@@ -800,6 +803,11 @@ class _ViewportState extends State<Viewport> {
     }
 
     if (widget.handleKeys && msg is KeyMsg) {
+      if (!(widget.enableSelection && !textSelectionDisabledFor(context)) &&
+          msg.key.char == 'c' &&
+          msg.key.ctrl) {
+        return null;
+      }
       final prev = _controller.model;
       final (next, cmd) = _controller.update(msg);
       if (!identical(prev, next) || cmd != null) {
@@ -968,6 +976,8 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    final selectionEnabled =
+        widget.enableSelection && !textSelectionDisabledFor(context);
     // Render-tree hit-test dispatch (mouse wheel + selection).
     if (msg is HitTestMouseMsg) {
       final local = msg.event.copyWith(
@@ -993,7 +1003,7 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         return Cmd.none();
       }
       // Handle selection via mouse press/drag/release.
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         final cmd = _handleSelectionMouse(msg);
         if (cmd != null) return cmd;
       }
@@ -1001,7 +1011,7 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
 
     // Keyboard scrolling and copy.
     if (msg is KeyMsg) {
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         final cmd = _handleSelectionKey(msg);
         if (cmd != null) return cmd;
       }
@@ -1219,6 +1229,9 @@ class RenderSingleChildViewport extends RenderBox {
     required this._controller,
     required this.selectionHighlightStyle,
   });
+
+  @override
+  bool get clipsDescendantsToBounds => true;
 
   ScrollController _controller;
   Style selectionHighlightStyle;
@@ -1552,8 +1565,10 @@ class _ScrollViewState extends State<ScrollView> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    final selectionEnabled =
+        widget.enableSelection && !textSelectionDisabledFor(context);
     if (msg is HitTestMouseMsg) {
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         _lastSelectionHitMouse = msg.event;
       }
       final local = msg.event.copyWith(
@@ -1579,14 +1594,12 @@ class _ScrollViewState extends State<ScrollView> {
         return Cmd.none();
       }
       // Handle selection via mouse press/drag/release.
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         final cmd = _handleSelectionMouse(msg);
         if (cmd != null) return cmd;
       }
     }
-    if (msg is MouseMsg &&
-        widget.enableSelection &&
-        widget.autoCopySelectionOnExit) {
+    if (msg is MouseMsg && selectionEnabled && widget.autoCopySelectionOnExit) {
       final ctrl = _effectiveController;
       if (ctrl is WidgetScrollController && ctrl._selecting) {
         final sameAsHit =
@@ -1602,7 +1615,7 @@ class _ScrollViewState extends State<ScrollView> {
       }
     }
     if (msg is KeyMsg) {
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         final cmd = _handleSelectionKey(msg);
         if (cmd != null) return cmd;
       }
@@ -2557,6 +2570,31 @@ class RenderScrollbar extends RenderBox {
   int gap;
   String zoneId;
 
+  /// Whether the terminal cell at ([globalX], [globalY]) is on this
+  /// scrollbar's track or thumb.
+  bool isPointOnTrack(double globalX, double globalY) {
+    if (!size.width.isFinite || !size.height.isFinite) return false;
+    final width = size.width.round();
+    final height = size.height.round();
+    if (width <= 0 || height <= 0) return false;
+    final viewportExtent = controller.viewportExtent;
+    final contentExtent = controller.contentExtent;
+    if (viewportExtent <= 0 || contentExtent <= 0) return false;
+    final effectiveViewport = math.min(height, viewportExtent);
+    if (contentExtent <= effectiveViewport) return false;
+    final origin = globalOffset(this);
+    final left = origin.x.round();
+    final top = origin.y.round();
+    final trackWidth = math
+        .max(thickness, gutterWidth ?? thickness)
+        .clamp(1, width);
+    final startX = left + width - trackWidth;
+    return globalX >= startX &&
+        globalX < left + width &&
+        globalY >= top &&
+        globalY < top + height;
+  }
+
   @override
   void layout(BoxConstraints constraints) {
     // Repeating the full-width/gutter-width measurement on every offset
@@ -3480,6 +3518,9 @@ class RenderListViewScrollViewport extends RenderBox {
     required this.separator,
   });
 
+  @override
+  bool get clipsDescendantsToBounds => true;
+
   ScrollController controller;
 
   String separator;
@@ -4047,10 +4088,12 @@ class _VirtualListViewState extends State<VirtualListView> {
   @override
   Cmd? handleUpdate(Msg msg) {
     Cmd? cmd;
+    final selectionEnabled =
+        widget.enableSelection && !textSelectionDisabledFor(context);
 
     // ---- New: render-tree hit-test dispatch ----
     if (msg is HitTestMouseMsg) {
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         _lastSelectionHitMouse = msg.event;
       }
       if (widget.mouseWheelEnabled) {
@@ -4079,14 +4122,12 @@ class _VirtualListViewState extends State<VirtualListView> {
           return cmd ?? Cmd.none();
         }
       }
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         cmd = _handleSelectionMouse(msg) ?? cmd;
       }
     }
 
-    if (msg is MouseMsg &&
-        widget.enableSelection &&
-        widget.autoCopySelectionOnExit) {
+    if (msg is MouseMsg && selectionEnabled && widget.autoCopySelectionOnExit) {
       final ctrl = _controller;
       if (ctrl is WidgetScrollController && ctrl._selecting) {
         final sameAsHit =
@@ -4103,7 +4144,7 @@ class _VirtualListViewState extends State<VirtualListView> {
     }
 
     if (msg is KeyMsg) {
-      if (widget.enableSelection) {
+      if (selectionEnabled) {
         final selectionCmd = _handleSelectionKey(msg);
         if (selectionCmd != null) return selectionCmd;
       }
@@ -4415,6 +4456,9 @@ class _VirtualListBuilderViewport extends LazyRenderObjectWidget {
 /// fixed-height and variable-height modes.
 class RenderListViewport extends RenderBox implements LazyRenderObjectHost {
   static const int _smallListExactResolutionLimit = 20_000;
+
+  @override
+  bool get clipsDescendantsToBounds => true;
 
   RenderListViewport({
     required this.controller,
@@ -5579,6 +5623,9 @@ class _ViewportRender extends LeafRenderObjectWidget {
 
 /// Render object backing [Viewport].
 class RenderViewport extends RenderBox {
+  @override
+  bool get clipsDescendantsToBounds => true;
+
   RenderViewport({
     required this.controller,
     required this.zoneId,

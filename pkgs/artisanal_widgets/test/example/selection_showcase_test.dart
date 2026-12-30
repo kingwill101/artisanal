@@ -296,6 +296,55 @@ void main() {
 
     expect(controller.getSelectedRegisteredText(), contains('Editor-backed'));
   });
+
+  test('selection showcase switches selection modes with keys', () async {
+    final tester = WidgetTester(screenWidth: 110, screenHeight: 90);
+    final controller = s.SelectionController();
+    addTearDown(() => tester.dispose());
+
+    await tester.pumpWidget(
+      example.SelectionShowcase(
+        controller: controller,
+        onModeChanged: (mode) {
+          tester.app!.textSelectionMode = mode;
+        },
+      ),
+      textSelectionMode: s.TextSelectionMode.global,
+    );
+
+    expect(tester.app!.textSelectionMode, s.TextSelectionMode.global);
+    expect(tester.view, contains('Mode: global'));
+
+    final plain = tester.locateText(
+      'This plain Text line is selectable only in global mode.',
+    )!;
+    tester.mouseDown(plain.x, plain.y);
+    tester.mouseMove(plain.x + 4, plain.y);
+    tester.mouseUp(plain.x + 4, plain.y);
+    expect(tester.app!.globalSelectedText, contains('This'));
+
+    tester.sendKey('m');
+    expect(tester.app!.textSelectionMode, s.TextSelectionMode.scopedOnly);
+    expect(tester.view, contains('Mode: scopedOnly'));
+    expect(tester.app!.globalSelectionController, isNull);
+
+    tester.mouseDown(plain.x, plain.y);
+    tester.mouseMove(plain.x + 4, plain.y);
+    tester.mouseUp(plain.x + 4, plain.y);
+    expect(controller.getSelectedRegisteredText(), '');
+
+    tester.sendKey('3');
+    expect(tester.app!.textSelectionMode, s.TextSelectionMode.disabled);
+    expect(tester.view, contains('Mode: disabled'));
+
+    tester.sendKey('2');
+    expect(tester.app!.textSelectionMode, s.TextSelectionMode.scopedOnly);
+    expect(tester.view, contains('Mode: scopedOnly'));
+
+    tester.sendKey('1');
+    expect(tester.app!.textSelectionMode, s.TextSelectionMode.global);
+    expect(tester.view, contains('Mode: global'));
+  });
 }
 
 s.SelectionController _multiClickController() {

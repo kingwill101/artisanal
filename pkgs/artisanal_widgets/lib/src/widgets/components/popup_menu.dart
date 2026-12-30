@@ -1,4 +1,5 @@
 import 'package:artisanal_widgets/src/widgets/core/element.dart';
+import 'package:artisanal_widgets/src/widgets/core/mouse_input_claim.dart';
 
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
@@ -814,7 +815,29 @@ class _PopupMenuFloatingMenu<T> extends StatefulWidget {
       _PopupMenuFloatingMenuState<T>();
 }
 
-class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>> {
+class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
+    implements MouseInputClaimant {
+  @override
+  bool claimsMouseInput(HitTestMouseMsg msg) {
+    final owner = widget.owner;
+    if (!owner._open) return false;
+    final event = msg.event;
+    if (event.button != MouseButton.left) return false;
+    if (event.action != MouseAction.press &&
+        event.action != MouseAction.release) {
+      return false;
+    }
+    final menuRect = owner._floatingMenuRect();
+    if (menuRect == null) return false;
+    final hoveredIndex = owner._menuIndexAtLocal(
+      localX: event.x - menuRect.left,
+      localY: event.y - menuRect.top,
+      menuWidth: menuRect.width,
+      menuHeight: menuRect.height,
+    );
+    return hoveredIndex != null;
+  }
+
   void rebuild() {
     if (!mounted) return;
     setState(() {});
