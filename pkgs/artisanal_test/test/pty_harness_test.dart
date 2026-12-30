@@ -153,6 +153,161 @@ void main() {
         ),
       );
     });
+
+    test('emulates the current screen from output chunks', () {
+      expect(session.screen.text, '');
+      expect(session.screenText(), '');
+      expect(session.cellAt(0, 0).char, ' ');
+
+      backend.emitText('he');
+      backend.emitText('llo ');
+      backend.emitText('\x1b[1;31mworld\x1b[0m');
+      expect(session.screenText(), 'hello world');
+      expect(session.outputText, contains('\x1b[1;31mworld'));
+
+      final matches = session.findText('world');
+      expect(matches, hasLength(1));
+      expect(matches.single.row, 0);
+      expect(matches.single.column, 6);
+      expect(session.cellAt(6, 0).char, 'w');
+      expect(session.cellAt(6, 0).style.bold, isTrue);
+      expect(session.cellAt(6, 0).style.foreground, const PtyBasicColor(1));
+
+      backend.emitText('\r\x1b[2K\x1b[32mnow\x1b[0m');
+      expect(session.screenText(), 'now');
+      expect(session.screen, allOf(hasText('now'), isNot(hasText('world'))));
+      expect(session.outputText, contains('world'));
+    });
+
+    test('resize updates the emulated screen dimensions', () async {
+      backend.emitText('abcdef');
+      await session.resize(columns: 3, rows: 2);
+
+      expect(session.screen.columns, 3);
+      expect(session.screen.rows, 2);
+      expect(session.screenText(), 'abc');
+
+      backend.emitText('\r\nX');
+      expect(session.screenText(), 'abc\nX');
+    });
+
+    test('trace screenSnapshot matches the live session screen', () async {
+      backend.emitText('\x1b[31mabc');
+      await session.resize(columns: 10, rows: 2);
+      backend.emitText('\x1b[0m\r\nxy');
+
+      expect(session.trace.screenSnapshot(), equals(session.screen));
+      expect(session.screenText(), 'abc\nxy');
+    });
+
+    test('waitForScreenText matches current screen with coordinates', () async {
+      final waiting = session.waitForScreenText(
+        'Count: 1',
+        timeout: const Duration(seconds: 2),
+      );
+      backend.emitText('Count');
+      backend.emitText(': ');
+      backend.emitText('\x1b[32m1\x1b[0m');
+
+      final match = await waiting;
+      expect(match.row, 0);
+      expect(match.column, 0);
+      expect(match.endRow, 0);
+      expect(match.endColumn, 8);
+      expect(match.text, 'Count: 1');
+      expect(match.screen.text, 'Count: 1');
+      expect(session.cellAt(7, 0).style.foreground, const PtyBasicColor(2));
+    });
+
+    test('waitForScreenText sees text already on screen', () async {
+      backend.emitText('ready');
+      final match = await session.waitForScreenText(
+        'ready',
+        timeout: const Duration(seconds: 2),
+      );
+      expect(match.row, 0);
+      expect(match.column, 0);
+      expect(match.screen.text, 'ready');
+    });
+
+    test(
+      'waitForScreenText ignores text erased from the current screen',
+      () async {
+        backend.emitText('old');
+        expect((await session.waitForText('old')).start, 0);
+        backend.emitText('\x1b[2J\x1b[1;1Hnew');
+
+        expect(session.outputText, contains('old'));
+        expect(session.screenText(), 'new');
+        expect(session.screen, isNot(hasText('old')));
+        await expectLater(
+          session.waitForScreenText(
+            'old',
+            timeout: const Duration(milliseconds: 20),
+          ),
+          throwsA(
+            isA<PtyTimeoutException>()
+                .having(
+                  (error) => error.operation,
+                  'operation',
+                  contains('screen'),
+                )
+                .having((error) => error.screen?.text, 'screen text', 'new'),
+          ),
+        );
+        // Historical waits still see the overwritten output.
+        expect((await session.waitForText('old')).start, 0);
+      },
+    );
+
+    test('waitForScreenText timeout carries the current screen', () async {
+      backend.emitText('partial');
+      try {
+        await session.waitForScreenText(
+          'complete',
+          timeout: const Duration(milliseconds: 20),
+        );
+        fail('Expected PtyTimeoutException.');
+      } on PtyTimeoutException catch (error) {
+        expect(error.operation, contains('screen'));
+        expect(error.output, isNotEmpty);
+        expect(error.screen, isNotNull);
+        expect(error.screen!.text, 'partial');
+        expect(error.toString(), contains('current screen'));
+      }
+    });
+
+    test('waitForScreenText fails when output closes before match', () async {
+      final waiting = session.waitForScreenText('never');
+      backend.emitText('partial');
+      await backend.finish(0);
+
+      await expectLater(
+        waiting,
+        throwsA(
+          isA<PtyOutputClosedException>().having(
+            (error) => error.screen?.text,
+            'screen',
+            'partial',
+          ),
+        ),
+      );
+    });
+
+    test('waitForScreenText validates input and closure', () async {
+      expect(() => session.waitForScreenText(''), throwsArgumentError);
+      expect(
+        () => session.waitForScreenText('x', timeout: Duration.zero),
+        throwsArgumentError,
+      );
+
+      await session.close(terminate: false);
+      expect(session.screen.text, '');
+      expect(
+        () => session.waitForScreenText('x'),
+        throwsA(isA<PtySessionClosedException>()),
+      );
+    });
   });
 
   group('PtyTrace', () {
@@ -204,6 +359,75 @@ void main() {
         'exit',
       ]);
       expect(decoded.duration, const Duration(microseconds: 40));
+    });
+
+    test('screenSnapshot replays output and resize events in order', () {
+      final trace = PtyTrace(
+        request: PtySpawnRequest(executable: 'dart', columns: 6, rows: 2),
+        events: <PtyEvent>[
+          PtyOutputEvent(
+            elapsed: const Duration(microseconds: 1),
+            bytes: utf8.encode('abcd'),
+          ),
+          const PtyResizeEvent(
+            elapsed: Duration(microseconds: 2),
+            columns: 3,
+            rows: 2,
+          ),
+          PtyOutputEvent(
+            elapsed: const Duration(microseconds: 3),
+            bytes: utf8.encode('\r\nX'),
+          ),
+          PtyInputEvent(
+            elapsed: const Duration(microseconds: 4),
+            bytes: const <int>[0x03],
+          ),
+          const PtyExitEvent(elapsed: Duration(microseconds: 5), exitCode: 0),
+        ],
+      );
+
+      final snapshot = trace.screenSnapshot();
+      expect(snapshot.columns, 3);
+      expect(snapshot.rows, 2);
+      expect(snapshot.text, 'abc\nX');
+      expect(trace.screenSnapshot(), equals(snapshot));
+    });
+
+    test('screenSnapshot replays across JSONL round-trip and chunk splits', () {
+      final trace = PtyTrace(
+        request: PtySpawnRequest(executable: 'dart', columns: 12, rows: 3),
+        events: <PtyEvent>[
+          PtyOutputEvent(
+            elapsed: const Duration(microseconds: 1),
+            bytes: utf8.encode('ab\x1b[3'),
+          ),
+          PtyOutputEvent(
+            elapsed: const Duration(microseconds: 2),
+            bytes: utf8.encode('1mcd\x1b[0m'),
+          ),
+          const PtyResizeEvent(
+            elapsed: Duration(microseconds: 3),
+            columns: 8,
+            rows: 2,
+          ),
+          PtyOutputEvent(
+            elapsed: const Duration(microseconds: 4),
+            bytes: utf8.encode('\r\n界!'),
+          ),
+        ],
+      );
+
+      final decoded = PtyTrace.fromJsonLines(trace.toJsonLines());
+      final live = trace.screenSnapshot();
+      final replayed = decoded.screenSnapshot();
+      expect(live.text, 'abcd\n界!');
+      expect(replayed, equals(live));
+      expect(replayed.columns, 8);
+      expect(replayed.rows, 2);
+      expect(replayed.cellAt(2, 0).style.foreground, const PtyBasicColor(1));
+      expect(replayed.cellAt(0, 1).char, '界');
+      expect(replayed.cellAt(0, 1).width, 2);
+      expect(replayed.cellAt(1, 1).width, 0);
     });
   });
 }

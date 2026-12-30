@@ -59,6 +59,9 @@ void main() {
           'echo: hello',
           timeout: const Duration(seconds: 15),
         );
+        // Strictly stronger than the historical substring wait above: the
+        // echoed line must also be present on the current emulated screen.
+        expect(session.screen, allOf(hasText('ready'), hasText('echo: hello')));
       } on PtyTimeoutException {
         // Surface what the child actually emitted (e.g. platform-specific
         // startup errors) instead of only the timeout summary.

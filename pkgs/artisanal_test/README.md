@@ -89,5 +89,13 @@ behind the same `PtyBackend` contract — its synchronous blocking read API
 needs an asynchronous read pump before it can accept writes and resize
 commands while output is idle.
 
-The next layer after native spawning is a virtual-terminal driver that consumes
-`PtyOutputEvent` bytes and exposes semantic screen assertions.
+## Screen model
+
+`PtySession` feeds every captured output chunk and resize into an internal
+virtual screen driver. Use `session.screen` (or `screenText`, `cellAt`,
+`findText`, and `waitForScreenText`) for assertions against the current screen;
+`outputText` and `waitForText` remain the cumulative raw-output view. Traces can
+be replayed deterministically with `trace.screenSnapshot()`, and the
+`hasText`, `findsText`, `cellAt`, and `matchesScreen` matchers produce plain-text
+diagnostics with excerpts, changed-cell coordinates, unified diffs, and bounded
+escaped raw-output tails.

@@ -2,15 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'pty_event.dart';
+import 'pty_screen.dart';
 import 'pty_spawn_request.dart';
 
 /// Immutable capture of a PTY scenario.
 final class PtyTrace {
   /// Creates a trace from [request] and ordered [events].
-  PtyTrace({
-    required this.request,
-    required Iterable<PtyEvent> events,
-  }) : events = List<PtyEvent>.unmodifiable(events);
+  PtyTrace({required this.request, required Iterable<PtyEvent> events})
+    : events = List<PtyEvent>.unmodifiable(events);
 
   /// Current trace schema version.
   static const int schemaVersion = 1;
@@ -52,6 +51,27 @@ final class PtyTrace {
   /// Elapsed time of the final event, or zero for an empty trace.
   Duration get duration => events.isEmpty ? Duration.zero : events.last.elapsed;
 
+  /// Replays output and resize events through a fresh screen driver at the
+  /// trace's [request] dimensions and returns the resulting immutable screen.
+  ///
+  /// Input and exit events do not affect the emulated screen. Calling this
+  /// repeatedly always starts from a blank terminal, so it is deterministic
+  /// and independent of any live session.
+  PtyScreenSnapshot screenSnapshot() {
+    final driver = PtyScreenDriver(
+      columns: request.columns,
+      rows: request.rows,
+    );
+    for (final event in events) {
+      if (event is PtyOutputEvent) {
+        driver.feed(event.bytes);
+      } else if (event is PtyResizeEvent) {
+        driver.resize(columns: event.columns, rows: event.rows);
+      }
+    }
+    return driver.snapshot();
+  }
+
   /// Serializes this trace as newline-delimited JSON.
   ///
   /// The first line contains schema and spawn metadata; subsequent lines are
@@ -92,7 +112,9 @@ final class PtyTrace {
 
     final spawn = metadata['spawn'];
     if (spawn is! Map) {
-      throw const FormatException('PTY trace spawn metadata must be an object.');
+      throw const FormatException(
+        'PTY trace spawn metadata must be an object.',
+      );
     }
 
     final events = <PtyEvent>[];
@@ -103,9 +125,7 @@ final class PtyTrace {
     }
 
     return PtyTrace(
-      request: PtySpawnRequest.fromTraceJson(
-        Map<String, Object?>.from(spawn),
-      ),
+      request: PtySpawnRequest.fromTraceJson(Map<String, Object?>.from(spawn)),
       events: events,
     );
   }
