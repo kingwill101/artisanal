@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Remappable keybindings: `keybinds.json` next to `state.json`
+  overrides bindings by action id (single keys, alternatives, or
+  `ctrl+x c` leader sequences); catalogs are now builders applying
+  overrides, and help/footer labels reflect them.
 - Inbox unread badge refreshes in the background (one-minute poll
   that skips while the inbox tab is visible or a load is running).
 - Leader chords via the keymap hub: `ctrl+x` sequences for close,

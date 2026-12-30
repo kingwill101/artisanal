@@ -92,6 +92,7 @@ final class GithubCliDashboard extends w.StatefulWidget {
     this.initialRoute,
     this.onQuitRequested,
     this.keymapHub,
+    this.keybindingOverrides,
     super.key,
   });
 
@@ -116,6 +117,10 @@ final class GithubCliDashboard extends w.StatefulWidget {
   /// directly (embedded/test contexts without an interceptor).
   final tui.KeymapHub? keymapHub;
 
+  /// User keybinding overrides by action id; when null, loaded from
+  /// `keybinds.json` via persistence ({} on web/tests).
+  final GithubKeybindingOverrides? keybindingOverrides;
+
   @override
   w.State<GithubCliDashboard> createState() => _GithubCliDashboardState();
 }
@@ -126,6 +131,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   late final GithubDetailNotifier _detail;
   late final GithubDashboardUiState _uiState;
   late final tui.KeymapHub _hub;
+  late final GithubKeybindingOverrides _keybindingOverrides;
   bool _appliedModalBlocking = false;
   bool _appliedFocused = false;
   bool _appliedRunTab = false;
@@ -165,10 +171,12 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
   void initState() {
     super.initState();
     _hub = widget.keymapHub ?? tui.KeymapHub();
+    _keybindingOverrides =
+        widget.keybindingOverrides ?? GithubCliPersistence.loadKeybindings();
     _hub.push(
       tui.ShortcutSurface(
         id: 'github-dashboard',
-        bindings: githubDashboardBindings,
+        bindings: githubDashboardBindings(_keybindingOverrides),
       ),
     );
     _hub.push(tui.ShortcutSurface(id: 'github-focused'));
@@ -775,7 +783,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-dashboard',
-          bindings: modal ? const [] : githubDashboardBindings,
+          bindings: modal
+              ? const []
+              : githubDashboardBindings(_keybindingOverrides),
           sequenceTimeout: githubLeaderSequenceTimeout,
         ),
       );
@@ -786,7 +796,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-focused',
-          bindings: focused ? githubFocusedShortcutBindings : const [],
+          bindings: focused
+              ? githubFocusedShortcutBindings(_keybindingOverrides)
+              : const [],
         ),
       );
     }
@@ -796,7 +808,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-run',
-          bindings: runTab ? githubRunShortcutBindings : const [],
+          bindings: runTab
+              ? githubRunShortcutBindings(_keybindingOverrides)
+              : const [],
         ),
       );
     }
@@ -806,7 +820,9 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-diff',
-          bindings: diffTab ? githubDiffShortcutBindings : const [],
+          bindings: diffTab
+              ? githubDiffShortcutBindings(_keybindingOverrides)
+              : const [],
         ),
       );
     }
@@ -879,10 +895,13 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       // Conditional groups first: they are the contextual shortcuts
       // for the current pane and must not fall below the fold.
       githubHelpRowsFromBindings([
-        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
-        if (_uiState.layoutMode.isFocused) ...githubFocusedShortcutBindings,
-        if (_detailLoader.runTabActive) ...githubRunShortcutBindings,
-        ...githubDashboardBindings,
+        if (_detailLoader.diffTabActive)
+          ...githubDiffShortcutBindings(_keybindingOverrides),
+        if (_uiState.layoutMode.isFocused)
+          ...githubFocusedShortcutBindings(_keybindingOverrides),
+        if (_detailLoader.runTabActive)
+          ...githubRunShortcutBindings(_keybindingOverrides),
+        ...githubDashboardBindings(_keybindingOverrides),
       ]);
 
   /// How often the inbox unread badge refreshes in the background.
@@ -1422,6 +1441,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   w.Widget _buildHomeContent() {
     return GithubDashboardContent(
+      keybindingOverrides: _keybindingOverrides,
       chordPendingPrefix: _hub.pendingPrefixLabel,
       footerActions: _footerActions(),
       onMarkdownLinkTap: _handleMarkdownLink,

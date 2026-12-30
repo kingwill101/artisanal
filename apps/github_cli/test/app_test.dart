@@ -12,6 +12,7 @@ import 'package:github_cli/src/app/app_io.dart';
 import 'package:github_cli/src/app/messages.dart' as messages;
 import 'package:github_cli/src/app/theme.dart';
 import 'package:github_cli/src/app/persistence.dart';
+import 'package:github_cli/src/app/shortcuts.dart' show githubDashboardBindings;
 import 'package:github_cli/src/client/fields.dart';
 import 'package:github_cli/src/ui/markdown/body.dart';
 import 'package:image/image.dart' as img;
@@ -1440,6 +1441,63 @@ void main() {
 
     tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
     await _pumpUntil(tester, () => !tester.view.contains('Keyboard shortcuts'));
+  });
+
+  test('keybindings file parses overrides and applies to catalogs', () async {
+    final dir = Directory.systemTemp.createTempSync('gh_cli_keys_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/keybinds.json')
+      ..writeAsStringSync(
+        '{"quit": "ctrl+q", "nextItem": ["j", "down"], '
+        '"closeItem": "ctrl+x c", "bogus": 42, "search": "/"}',
+      );
+
+    final overrides = GithubCliPersistence.loadKeybindings(path: file.path);
+    expect(overrides['quit'], ['ctrl+q']);
+    expect(overrides['nextItem'], ['j', 'down']);
+    expect(overrides['closeItem'], ['ctrl+x', 'c']);
+    expect(overrides.containsKey('bogus'), isFalse);
+
+    final bindings = githubDashboardBindings(overrides);
+    final quit = bindings.where((b) => b.id == 'quit').toList();
+    expect(quit, hasLength(1));
+    expect(quit.single.keys, ['ctrl+q']);
+
+    final next = bindings.where((b) => b.id == 'nextItem').toList();
+    expect(next, hasLength(1));
+    expect(next.single.keys, ['j', 'down']);
+  });
+
+  test('remapped keybinding dispatches through the hub', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: _FakeGithubClient(_sampleDashboard()),
+        repository: 'kingwill101/artisanal',
+        keymapHub: hub,
+        keybindingOverrides: const {
+          'viewComments': ['9'],
+        },
+      ),
+    );
+
+    await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
+    tester.sendKey('2');
+
+    final action = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: '9'.codeUnits)),
+    );
+    expect(action, isA<tui.KeymapActionMsg>());
+    expect((action! as tui.KeymapActionMsg).id, 'viewComments');
+
+    tester.sendMsg(action);
+    await _pumpUntil(
+      tester,
+      () => tester.view.contains('All comments ISSUE #7'),
+    );
   });
 
   test('hub action dispatch opens comments like the raw key', () async {

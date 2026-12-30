@@ -7,4 +7,6 @@ abstract final class GithubCliPersistence {
   static GithubCliSavedState? load() => null;
 
   static void save(GithubCliSavedState state) {}
+
+  static Map<String, List<String>> loadKeybindings({String? path}) => const {};
 }

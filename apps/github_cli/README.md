@@ -36,6 +36,25 @@ PAT is the supported web credential. The gh-CLI and HTTP clients now expose
 the same feature surface; the one exception is workflow job logs, which the
 HTTP client cannot fetch (the REST endpoint returns a zip archive).
 
+## Keybindings
+
+Press `?` in the app for the shortcuts of the current context. Bindings can
+be remapped per action id in `~/.config/github_cli/keybinds.json` (next to
+`state.json`); a string is one binding (space-separated = leader sequence),
+a list is alternative specs for the same action:
+
+```json
+{
+  "quit": "ctrl+q",
+  "nextItem": ["j", "down"],
+  "closeItem": "ctrl+x c"
+}
+```
+
+Action ids are the shortcut names shown in the `?` help (e.g. `viewDiff`,
+`submitReview`, `diffToggleFiles`). Unknown ids and malformed entries are
+ignored. The help dialog and footer labels reflect overrides.
+
 ## Development
 
 From the repository root:

@@ -31,6 +31,7 @@ final class GithubPullRequestView extends w.StatefulWidget {
     required this.client,
     required this.target,
     this.keymapHub,
+    this.keybindingOverrides,
     super.key,
   });
 
@@ -41,12 +42,17 @@ final class GithubPullRequestView extends w.StatefulWidget {
   /// `GithubCliDashboard.keymapHub`.
   final tui.KeymapHub? keymapHub;
 
+  /// User keybinding overrides by action id; see
+  /// `GithubCliDashboard.keybindingOverrides`.
+  final GithubKeybindingOverrides? keybindingOverrides;
+
   @override
   w.State<GithubPullRequestView> createState() => _GithubPullRequestViewState();
 }
 
 final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   late final tui.KeymapHub _hub;
+  late final GithubKeybindingOverrides _keybindingOverrides;
   bool _appliedPrModal = false;
   bool _appliedPrDiffTab = false;
   final _dialogs = GithubDialogNavigator();
@@ -99,10 +105,12 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         widget.keymapHub ??
         w.KeymapHubScope.maybeOf(context) ??
         tui.KeymapHub();
+    _keybindingOverrides =
+        widget.keybindingOverrides ?? GithubCliPersistence.loadKeybindings();
     _hub.push(
       tui.ShortcutSurface(
         id: 'github-pr',
-        bindings: githubPullRequestShortcutBindings,
+        bindings: githubPullRequestShortcutBindings(_keybindingOverrides),
       ),
     );
     _hub.push(tui.ShortcutSurface(id: 'github-pr-diff'));
@@ -238,7 +246,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-pr',
-          bindings: modal ? const [] : githubPullRequestShortcutBindings,
+          bindings: modal
+              ? const []
+              : githubPullRequestShortcutBindings(_keybindingOverrides),
           sequenceTimeout: githubLeaderSequenceTimeout,
         ),
       );
@@ -249,7 +259,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _hub.replace(
         tui.ShortcutSurface(
           id: 'github-pr-diff',
-          bindings: diffTab ? githubDiffShortcutBindings : const [],
+          bindings: diffTab
+              ? githubDiffShortcutBindings(_keybindingOverrides)
+              : const [],
         ),
       );
     }
@@ -421,8 +433,9 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
   List<(String key, String description)> _scopedHelpRows() =>
       // Diff group first (contextual), then the PR base bindings.
       githubHelpRowsFromBindings([
-        if (_detailLoader.diffTabActive) ...githubDiffShortcutBindings,
-        ...githubPullRequestShortcutBindings,
+        if (_detailLoader.diffTabActive)
+          ...githubDiffShortcutBindings(_keybindingOverrides),
+        ...githubPullRequestShortcutBindings(_keybindingOverrides),
       ]);
 
   /// Hub action dispatch for the PR view, mirroring [_handleKey].
@@ -1019,13 +1032,37 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
             if (diffActive) ('v', 'range', _toggleDiffRange),
             if (diffActive) ('s', 'layout', _cycleDiffLayout),
             ('m/l/x', 'merge/labels', _detailLoader.openSelectedMergeInfo),
-            ('o', 'open', _detailLoader.openSelectedUrl),
-            ('p', 'palette', _openCommandPalette),
-            ('r', 'refresh', () => _reload()),
-            ('?', 'help', _detailLoader.openHelp),
-            ('q', 'quit', () => tui.Cmd.quit()),
+            (
+              githubKeyLabel(_keybindingOverrides, 'openBrowser', 'o'),
+              'open',
+              _detailLoader.openSelectedUrl,
+            ),
+            (
+              githubKeyLabel(_keybindingOverrides, 'commandPalette', 'p'),
+              'palette',
+              _openCommandPalette,
+            ),
+            (
+              githubKeyLabel(_keybindingOverrides, 'refresh', 'r'),
+              'refresh',
+              () => _reload(),
+            ),
+            (
+              githubKeyLabel(_keybindingOverrides, 'help', '?'),
+              'help',
+              _detailLoader.openHelp,
+            ),
+            (
+              githubKeyLabel(_keybindingOverrides, 'quit', 'q'),
+              'quit',
+              () => tui.Cmd.quit(),
+            ),
             ('N/B', 'next/prev PR', () => _navigatePr(1)),
-            ('t', themeName, _cycleTheme),
+            (
+              githubKeyLabel(_keybindingOverrides, 'cycleTheme', 't'),
+              themeName,
+              _cycleTheme,
+            ),
           ],
         );
       },

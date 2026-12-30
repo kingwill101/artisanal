@@ -53,6 +53,51 @@ abstract final class GithubCliPersistence {
     }
   }
 
+  /// Loads user keybinding overrides (`actionId -> key specs`) from
+  /// `keybinds.json` next to `state.json`. Format:
+  /// `{"quit": "ctrl+q", "nextItem": ["j", "down"], "closeItem": "ctrl+x c"}`
+  /// — a string is one binding (space-separated = leader sequence),
+  /// a list is alternative specs for the same action. Invalid entries
+  /// are ignored. Returns {} when disabled/missing/on web.
+  static Map<String, List<String>> loadKeybindings({String? path}) {
+    if (path == null && !enabled) return const {};
+    try {
+      final file = path != null ? File(path) : _keybindingsFile();
+      if (file == null || !file.existsSync()) return const {};
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is! Map) return const {};
+      final result = <String, List<String>>{};
+      for (final entry in decoded.entries) {
+        final id = entry.key;
+        if (id is! String || id.isEmpty) continue;
+        final specs = <String>[];
+        void addSpec(String spec) {
+          for (final part in spec.trim().split(RegExp(r'\s+'))) {
+            if (part.isNotEmpty) specs.add(part);
+          }
+        }
+
+        if (entry.value is String) {
+          addSpec(entry.value as String);
+        } else if (entry.value is List) {
+          for (final item in entry.value as List) {
+            if (item is String) addSpec(item);
+          }
+        }
+        if (specs.isNotEmpty) result[id] = specs;
+      }
+      return result;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static File? _keybindingsFile() {
+    final state = _stateFile();
+    if (state == null) return null;
+    return File('${state.parent.path}/keybinds.json');
+  }
+
   static File? _stateFile() {
     final xdg = Platform.environment['XDG_CONFIG_HOME'];
     final home = Platform.environment['HOME'];

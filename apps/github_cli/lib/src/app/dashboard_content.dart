@@ -33,6 +33,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.onItemSelected,
     this.footerActions,
     this.chordPendingPrefix = '',
+    this.keybindingOverrides = const {},
     super.key,
   });
 
@@ -57,6 +58,9 @@ final class GithubDashboardContent extends w.StatelessWidget {
   /// Active leader-chord prefix (`ctrl+x`) while a sequence is
   /// pending on the keymap hub, or '' when idle.
   final String chordPendingPrefix;
+
+  /// User keybinding overrides shown in footer hint labels.
+  final Map<String, List<String>> keybindingOverrides;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -117,6 +121,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
               themeName: themeChoice.label,
               footerActions: footerActions,
               chordPendingPrefix: chordPendingPrefix,
+              keybindingOverrides: keybindingOverrides,
             ),
           ],
         ),
@@ -503,6 +508,7 @@ final class _FooterRegion extends w.StatelessWidget {
     required this.themeName,
     this.footerActions,
     this.chordPendingPrefix = '',
+    this.keybindingOverrides = const {},
   });
 
   final GithubDetailNotifier detail;
@@ -510,6 +516,7 @@ final class _FooterRegion extends w.StatelessWidget {
   final String themeName;
   final GithubFooterActions? footerActions;
   final String chordPendingPrefix;
+  final Map<String, List<String>> keybindingOverrides;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -524,6 +531,7 @@ final class _FooterRegion extends w.StatelessWidget {
           themeName: themeName,
           actions: footerActions,
           chordPendingPrefix: chordPendingPrefix,
+          keybindingOverrides: keybindingOverrides,
         );
       },
     );

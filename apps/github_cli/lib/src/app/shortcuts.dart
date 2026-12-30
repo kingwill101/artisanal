@@ -41,7 +41,7 @@ tui.ShortcutBinding _single(
 
 /// Focused-layout surface (detail pane focused): j/k/arrows scroll
 /// the detail instead of moving the queue selection.
-final githubFocusedShortcutBindings = <tui.ShortcutBinding>[
+final _defaultGithubFocusedShortcutBindings = <tui.ShortcutBinding>[
   _single('focusNextItem', 'j', 'scroll detail down', group: 'Focused'),
   _single('focusNextItem', 'down', 'scroll detail down', group: 'Focused'),
   _single('focusPreviousItem', 'k', 'scroll detail up', group: 'Focused'),
@@ -58,13 +58,13 @@ final githubFocusedShortcutBindings = <tui.ShortcutBinding>[
 ];
 
 /// Run-tab surface: overrides `l` (labels) with job logs.
-final githubRunShortcutBindings = <tui.ShortcutBinding>[
+final _defaultGithubRunShortcutBindings = <tui.ShortcutBinding>[
   _single('rerunRun', 'R', 'rerun failed jobs', group: 'Run'),
   _single('runLogs', 'l', 'job logs', group: 'Run'),
 ];
 
 /// Diff-tab surface (dashboard and PR view share these ids).
-final githubDiffShortcutBindings = <tui.ShortcutBinding>[
+final _defaultGithubDiffShortcutBindings = <tui.ShortcutBinding>[
   _single('diffToggleFiles', 'F', 'toggle diff files sidebar', group: 'Diff'),
   _single('diffResolveThread', 'X', 'resolve thread at line', group: 'Diff'),
   _single('diffAddComment', 'a', 'comment on diff line', group: 'Diff'),
@@ -88,7 +88,7 @@ final githubDiffShortcutBindings = <tui.ShortcutBinding>[
 ];
 
 /// Base dashboard bindings (const-constructible singles).
-final githubDashboardBindings = <tui.ShortcutBinding>[
+final _defaultGithubDashboardBindings = <tui.ShortcutBinding>[
   _single('quit', 'q', 'quit'),
   _single('refresh', 'r', 'refresh', group: 'Navigate'),
   _single('commandPalette', 'ctrl+p', 'command palette'),
@@ -143,7 +143,7 @@ final githubDashboardBindings = <tui.ShortcutBinding>[
 ];
 
 /// Single-PR view surface bindings.
-final githubPullRequestShortcutBindings = <tui.ShortcutBinding>[
+final _defaultGithubPullRequestShortcutBindings = <tui.ShortcutBinding>[
   _single('quit', 'q', 'quit'),
   _single('refresh', 'r', 'refresh', group: 'Navigate'),
   _single('commandPalette', 'ctrl+p', 'command palette'),
@@ -218,3 +218,61 @@ List<(String key, String description)> githubHelpRowsFromBindings(
     ],
   ];
 }
+
+/// User keybinding overrides by action id (from `keybinds.json`):
+/// each id maps to the key specs for its single replacement binding
+/// (space-separated specs in the file already split into steps).
+typedef GithubKeybindingOverrides = Map<String, List<String>>;
+
+/// Applies [overrides] to a default catalog: an overridden id's
+/// bindings are replaced by one binding with the override specs
+/// (keeping the default description/group).
+List<tui.ShortcutBinding> _applyKeybindingOverrides(
+  List<tui.ShortcutBinding> defaults,
+  GithubKeybindingOverrides overrides,
+) {
+  if (overrides.isEmpty) return defaults;
+  final seen = <String>{};
+  return [
+    for (final binding in defaults)
+      if (!overrides.containsKey(binding.id) || seen.add(binding.id))
+        overrides.containsKey(binding.id)
+            ? tui.ShortcutBinding(
+                id: binding.id,
+                keys: overrides[binding.id]!,
+                description: binding.description,
+                group: binding.group,
+                displayKeys: overrides[binding.id],
+              )
+            : binding,
+  ];
+}
+
+/// Dashboard base catalog, with optional user overrides.
+List<tui.ShortcutBinding> githubDashboardBindings([
+  GithubKeybindingOverrides overrides = const {},
+]) => _applyKeybindingOverrides(_defaultGithubDashboardBindings, overrides);
+
+/// Focused-layout catalog, with optional user overrides.
+List<tui.ShortcutBinding> githubFocusedShortcutBindings([
+  GithubKeybindingOverrides overrides = const {},
+]) =>
+    _applyKeybindingOverrides(_defaultGithubFocusedShortcutBindings, overrides);
+
+/// Run-tab catalog, with optional user overrides.
+List<tui.ShortcutBinding> githubRunShortcutBindings([
+  GithubKeybindingOverrides overrides = const {},
+]) => _applyKeybindingOverrides(_defaultGithubRunShortcutBindings, overrides);
+
+/// Diff-tab catalog, with optional user overrides.
+List<tui.ShortcutBinding> githubDiffShortcutBindings([
+  GithubKeybindingOverrides overrides = const {},
+]) => _applyKeybindingOverrides(_defaultGithubDiffShortcutBindings, overrides);
+
+/// Scalar PR-view catalog, with optional user overrides.
+List<tui.ShortcutBinding> githubPullRequestShortcutBindings([
+  GithubKeybindingOverrides overrides = const {},
+]) => _applyKeybindingOverrides(
+  _defaultGithubPullRequestShortcutBindings,
+  overrides,
+);

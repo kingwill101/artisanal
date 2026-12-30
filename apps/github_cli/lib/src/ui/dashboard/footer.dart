@@ -6,6 +6,15 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../../app/layout_mode.dart';
+import '../../app/shortcuts.dart' show GithubKeybindingOverrides;
+
+/// Footer key label for [id]: the user's remapped specs when an
+/// override exists, else [fallback].
+String githubKeyLabel(
+  GithubKeybindingOverrides overrides,
+  String id,
+  String fallback,
+) => overrides[id]?.join(' ') ?? fallback;
 
 /// Clickable footer actions, wired to the same handlers as the
 /// keyboard shortcuts. Any field left null renders a passive hint.
@@ -101,7 +110,10 @@ w.Widget githubDashboardFooter(
   String? notice,
   GithubFooterActions? actions,
   String chordPendingPrefix = '',
+  GithubKeybindingOverrides keybindingOverrides = const {},
 }) {
+  String label(String id, String fallback) =>
+      githubKeyLabel(keybindingOverrides, id, fallback);
   final noticeStyle = theme.bodySmall.copy()..foreground(theme.success);
   final focused = layoutMode.isFocused;
 
@@ -116,21 +128,21 @@ w.Widget githubDashboardFooter(
       if (!focused) ('n', 'more', actions?.loadNextPage),
       if (!focused) ('enter', 'focus/run', actions?.toggleFocus),
       (
-        focused ? 'f/esc' : 'f',
+        label('toggleFocusedView', focused ? 'f/esc' : 'f'),
         focused ? 'split' : 'focus',
         actions?.toggleFocus,
       ),
       if (focused) ('tab/←→', 'detail tabs', actions?.cycleDetailTab),
-      ('t', themeName, actions?.cycleTheme),
-      ('d', 'diff', actions?.openDiff),
-      ('c/v', 'comments/review', actions?.openComments),
+      (label('cycleTheme', 't'), themeName, actions?.cycleTheme),
+      (label('viewDiff', 'd'), 'diff', actions?.openDiff),
+      (label('viewComments', 'c/v'), 'comments/review', actions?.openComments),
       ('a/l/x', 'mutate', actions?.addComment),
-      ('o', 'open', actions?.openBrowser),
-      ('ctrl+o', 'repo', actions?.switchRepository),
-      ('p', 'palette', actions?.openPalette),
-      ('r', 'refresh', actions?.refresh),
-      ('?', 'help', actions?.help),
-      ('q', 'quit', actions?.quit),
+      (label('openBrowser', 'o'), 'open', actions?.openBrowser),
+      (label('switchRepository', 'ctrl+o'), 'repo', actions?.switchRepository),
+      (label('commandPalette', 'p'), 'palette', actions?.openPalette),
+      (label('refresh', 'r'), 'refresh', actions?.refresh),
+      (label('help', '?'), 'help', actions?.help),
+      (label('quit', 'q'), 'quit', actions?.quit),
     ],
   );
 }
