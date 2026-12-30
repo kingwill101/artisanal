@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - `_RenderTextArea.layout` reuses the cached view when a
   fingerprint of view-relevant model state (document identity/
@@ -52,7 +52,6 @@
   re-measuring the whole painted string on every layout pass.
   The delegate setter still invalidates the cache.
 
-## 0.5.0
 
 - Navigator 2.0 (declarative routing) parity: `Navigator.pages` with
   `Page` objects (`createRoute` cached by page key; rebuilds

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - `Layout.visibleLength` short-circuits ASCII strings up to 4
   code units before the width cache (cheaper than a hash-map
@@ -81,7 +81,6 @@
   C1 control bytes, skipping the regex in render-hot measurement
   loops. Output is unchanged for all inputs.
 
-## 0.7.0
 
 - `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
   graceful shutdown: the model receives an `InterruptMsg`, then the program

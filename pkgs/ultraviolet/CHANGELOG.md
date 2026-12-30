@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - `Cell.dispose` no longer recomputes packed content it just
   cleared (redundant `_updatePackedContent()` call removed;
@@ -29,7 +29,6 @@
 - `_visibleStringWidth` no longer re-expands tabs per line;
   `styledStringBounds` already expands tabs before splitting.
 
-## 0.7.0
 
 - Added optional clipped `Buffer.draw` so out-of-bounds destinations write the
   overlapping cells instead of no-opping. The default remains all-or-nothing.

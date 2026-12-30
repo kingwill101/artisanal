@@ -276,15 +276,14 @@ String _applySnippetTransform(
       return switch (op) {
         '+' => value.isNotEmpty ? expandFormat(body, match) : '',
         '-' || ':' => value.isEmpty ? expandFormat(body, match) : '',
-        '?' =>
-          () {
-            final sep = indexOfTopLevel(body, ':');
-            final ifText = sep < 0 ? body : body.substring(0, sep);
-            final elseText = sep < 0 ? '' : body.substring(sep + 1);
-            return value.isNotEmpty
-                ? expandFormat(ifText, match)
-                : expandFormat(elseText, match);
-          }(),
+        '?' => () {
+          final sep = indexOfTopLevel(body, ':');
+          final ifText = sep < 0 ? body : body.substring(0, sep);
+          final elseText = sep < 0 ? '' : body.substring(sep + 1);
+          return value.isNotEmpty
+              ? expandFormat(ifText, match)
+              : expandFormat(elseText, match);
+        }(),
         _ => value,
       };
     }
@@ -340,21 +339,24 @@ String _applySnippetTransform(
       : source.replaceFirstMapped(regex, expand);
 }
 
+// Variable names start with an uppercase letter or '_': lowercase
+// `$sequences` (e.g. `$b`, `${x}`) are not variables and emit
+// literally, while unknown uppercase variables expand to their
+// default or empty.
 bool _isSnippetVarStart(int codeUnit) =>
-    (codeUnit >= 0x41 && codeUnit <= 0x5a) ||
-    (codeUnit >= 0x61 && codeUnit <= 0x7a) ||
-    codeUnit == 0x5f;
+    (codeUnit >= 0x41 && codeUnit <= 0x5a) || codeUnit == 0x5f;
 
 bool _isSnippetVarChar(int codeUnit) =>
-    _isSnippetVarStart(codeUnit) ||
-    (codeUnit >= 0x30 && codeUnit <= 0x39);
+    _isSnippetVarStart(codeUnit) || (codeUnit >= 0x30 && codeUnit <= 0x39);
 
 /// Parses [source] into expanded text and tabstops. Never throws:
 /// malformed sequences (`${x}`, unterminated `${1:`) emit literally.
 ///
 /// Supported syntax: `$1`, `${1}`, `${1:default}`, `$0`/`${0:default}`
 /// (final stop), `$VAR`, `${VAR}`, `${VAR:default}` (variables resolved
-/// from [variables]; unknown names expand to the default or empty),
+/// from [variables]; variable names start uppercase or `_`
+/// (unknown names expand to the default or empty, while lowercase
+/// `$sequences` are not variables and emit literally),
 /// `${n|a,b}` choices, `${VAR/regex/format/flags}` transforms
 /// (applied to the variable/tabstop current text; format supports
 /// `$n`, `${n:/modifier}` case modifiers and the conditional
@@ -622,8 +624,7 @@ ParsedSnippet parseSnippet(
       continue;
     }
     // '$VAR'.
-    if (i + 1 < source.length &&
-        _isSnippetVarStart(source.codeUnitAt(i + 1))) {
+    if (i + 1 < source.length && _isSnippetVarStart(source.codeUnitAt(i + 1))) {
       var j = i + 1;
       while (j < source.length && _isSnippetVarChar(source.codeUnitAt(j))) {
         j++;
