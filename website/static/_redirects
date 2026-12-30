@@ -1,0 +1,27 @@
+# Legacy uppercase doc URLs (formerly @docusaurus/plugin-client-redirects;
+# moved here because generated redirect files collide with lowercase
+# doc pages on case-insensitive filesystems). Served by Cloudflare.
+/docs/ANIMATION /docs/animation 301
+/docs/ARCHITECTURE /docs/architecture 301
+/docs/ARGS /docs/args 301
+/docs/BUBBLES /docs/bubbles 301
+/docs/CHARTING /docs/charting 301
+/docs/COLORPROFILE /docs/colorprofile 301
+/docs/CONSOLE /docs/console 301
+/docs/DOCS_INDEX /docs/docs_index 301
+/docs/INLINE_TUI /docs/inline_tui 301
+/docs/IO_COMPONENTS /docs/io_components 301
+/docs/LAYOUT /docs/layout 301
+/docs/LIQUID /docs/liquid 301
+/docs/MARKDOWN /docs/markdown 301
+/docs/RENDERER /docs/renderer 301
+/docs/REPLAY /docs/replay 301
+/docs/STYLE /docs/style 301
+/docs/TERMINAL /docs/terminal 301
+/docs/TERMINAL_GRAPHICS /docs/terminal_graphics 301
+/docs/TESTING /docs/testing 301
+/docs/TUI /docs/tui 301
+/docs/UNICODE /docs/unicode 301
+/docs/UV /docs/uv 301
+/docs/WIDGETS /docs/widgets 301
+/docs/TUI_INLINE_SUPPORT_PLAN /docs/inline_tui 301

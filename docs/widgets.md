@@ -2453,7 +2453,7 @@ declarative page list, and `Router` wires it to route information:
   `onDidRemovePage` notifies when a page leaves the stack
 - `Router<T>` with a `RouterDelegate<T>` (owning the configuration
   and building the `Navigator`), a `RouteInformationParser<T>`
-  (location `Uri` <-> configuration), and a
+  (location `Uri` `<->` configuration), and a
   `RouteInformationProvider` ancestor
   (`MemoryRouteInformationProvider` for in-memory locations)
 - `BackButtonDispatcher` — when passed to `Router`, Escape is

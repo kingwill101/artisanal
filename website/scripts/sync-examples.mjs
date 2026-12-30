@@ -5,13 +5,16 @@
 //      so published code samples never drift from code that runs;
 //   2. copies the VHS-recorded GIF into website/static/gifs/;
 //   3. writes docs/examples/<category>/<slug>.md with Preview/Code tabs
-//      (Docusaurus <Tabs>) plus a "Run it" block.
+//      (Docusaurus <Tabs>) plus a "Run it" block. Entries with
+//      `browser.supported: true` render the live <LiveExample> component in
+//      the Preview tab (the GIF, when present, stays as a collapsed fallback).
 //
 // Generated output (docs/examples/, website/static/gifs/) is gitignored and
 // rebuilt by `npm run sync:examples`, which also runs automatically before
-// `npm run build` and `npm start` via prebuild/prestart hooks.
+// `npm run build` and `npm start` via prebuild/prestart hooks. `npm run
+// build:live-demos` compiles the browser demos from the same registry.
 // To add an example: record its GIF (see pkgs/*/example/.vhs/README.md),
-// then append one entry to examples.json.
+// then append one entry to examples.json (add `browser` for a live demo).
 import {
   copyFileSync,
   existsSync,
@@ -45,12 +48,36 @@ function frontmatterValue(text) {
 }
 
 function pageFor(entry, gifFile, fence, source) {
+  const live = entry.browser?.supported === true;
+  const liveImport = live
+    ? `import LiveExample from '@site/src/components/LiveExample';\n`
+    : '';
+  let preview;
+  if (live) {
+    const previewParts = [
+      `<LiveExample demoId={${JSON.stringify(entry.browser.entryId)}} title={${JSON.stringify(entry.title)}} />`,
+    ];
+    if (gifFile) {
+      previewParts.push(
+        '',
+        '<details>',
+        '<summary>Recorded preview (GIF)</summary>',
+        '',
+        `![${entry.title} demo](/gifs/${gifFile})`,
+        '',
+        '</details>',
+      );
+    }
+    preview = previewParts.join('\n');
+  } else {
+    preview = `![${entry.title} demo](/gifs/${gifFile})`;
+  }
   return `---
 title: ${frontmatterValue(entry.title)}
 description: ${frontmatterValue(entry.tagline)}
 sidebar_position: ${entry.order ?? 999}
 ---
-import Tabs from '@theme/Tabs';
+${liveImport}import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
 ${entry.tagline}
@@ -58,7 +85,7 @@ ${entry.tagline}
 <Tabs>
 <TabItem value="preview" label="Preview" default>
 
-![${entry.title} demo](/gifs/${gifFile})
+${preview}
 
 </TabItem>
 <TabItem value="code" label="Code">
@@ -101,19 +128,35 @@ for (const [index, slug] of categorySlugs.entries()) {
 let failures = 0;
 for (const entry of registry.entries) {
   const sourcePath = join(repoRoot, entry.source);
-  const gifPath = join(repoRoot, entry.gif);
   if (!existsSync(sourcePath)) {
     console.error(`missing source for ${entry.slug}: ${entry.source}`);
     failures += 1;
     continue;
   }
-  if (!existsSync(gifPath)) {
-    console.error(`missing GIF for ${entry.slug}: ${entry.gif}`);
+  const live = entry.browser?.supported === true;
+  let gifFile = null;
+  if (entry.gif) {
+    const gifPath = join(repoRoot, entry.gif);
+    if (!existsSync(gifPath)) {
+      console.error(`missing GIF for ${entry.slug}: ${entry.gif}`);
+      failures += 1;
+      continue;
+    }
+    gifFile = `${entry.category}_${entry.slug}.gif`;
+    copyFileSync(gifPath, join(gifsDir, gifFile));
+  } else if (!live) {
+    console.error(`missing GIF for ${entry.slug}: entry has no gif and no live demo`);
     failures += 1;
     continue;
   }
-  const gifFile = `${entry.category}_${entry.slug}.gif`;
-  copyFileSync(gifPath, join(gifsDir, gifFile));
+  if (live) {
+    const entryId = entry.browser.entryId;
+    if (typeof entryId !== 'string' || !/^[a-z][a-z0-9_]*$/.test(entryId)) {
+      console.error(`invalid browser.entryId for ${entry.slug}: ${JSON.stringify(entryId)}`);
+      failures += 1;
+      continue;
+    }
+  }
   const source = readFileSync(sourcePath, 'utf8').trimEnd();
   const fence = fenceFor(source);
   writeFileSync(

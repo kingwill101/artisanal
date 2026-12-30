@@ -1,0 +1,71 @@
+.card {
+  margin: 0 0 1.5rem;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 10px;
+  background: #0b0e14;
+  transition: border-color 120ms ease;
+}
+
+.stage:focus-within {
+  border-color: var(--ifm-color-primary);
+}
+
+.host {
+  position: absolute;
+  inset: 0;
+}
+
+.host :global(canvas) {
+  display: block;
+}
+
+.host :global(canvas:focus) {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(11, 14, 20, 0.93);
+  color: #9aa4b2;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.9rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.error {
+  color: #ff7b72;
+}
+
+.focusBadge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(20, 24, 31, 0.82);
+  color: #c9d1d9;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.caption {
+  margin-top: 0.5rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.85rem;
+}

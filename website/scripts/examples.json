@@ -682,7 +682,14 @@
       "source": "pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/linear_progress_indicator.gif",
       "run": "dart run pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
-      "order": 61
+      "order": 61,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "linear_progress_indicator",
+        "entrySource": "pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
+        "entrySymbol": "LinearProgressIndicatorShowcase"
+      }
     },
     {
       "slug": "list_accordion",
@@ -1783,6 +1790,22 @@
       "gif": "pkgs/artisanal_widgets/assets/scrollbar.gif",
       "run": "dart run pkgs/artisanal_widgets/example/scrollbar/main.dart",
       "order": 96
+    },
+    {
+      "slug": "counter",
+      "title": "Browser counter",
+      "tagline": "A TEA counter model running entirely in the browser — click to focus, then use arrows or +/-, r to reset, q to quit.",
+      "category": "core",
+      "order": 19,
+      "source": "pkgs/artisanal/example/web_demos/counter_model.dart",
+      "run": "cd pkgs/artisanal/example/web_demos && ./tool/build.sh && node tool/serve.mjs build/web 8080",
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "counter",
+        "entrySource": "pkgs/artisanal/example/web_demos/counter_browser.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     }
   ]
 }

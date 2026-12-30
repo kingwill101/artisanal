@@ -2,39 +2,10 @@ import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
-const legacyDocRedirects = [
-  'ANIMATION',
-  'ARCHITECTURE',
-  'ARGS',
-  'BUBBLES',
-  'CHARTING',
-  'COLORPROFILE',
-  'CONSOLE',
-  'DOCS_INDEX',
-  'INLINE_TUI',
-  'IO_COMPONENTS',
-  'LAYOUT',
-  'LIQUID',
-  'MARKDOWN',
-  'RENDERER',
-  'REPLAY',
-  'STYLE',
-  'TERMINAL',
-  'TERMINAL_GRAPHICS',
-  'TESTING',
-  'TUI',
-  'UNICODE',
-  'UV',
-  'WIDGETS',
-]
-  .map((docId) => ({
-    from: `/docs/${docId}`,
-    to: `/docs/${docId.toLowerCase()}`,
-  }))
-  .concat({
-    from: '/docs/TUI_INLINE_SUPPORT_PLAN',
-    to: '/docs/inline_tui',
-  });
+// Legacy uppercase doc URLs are redirected at the edge via
+// static/_redirects (Cloudflare). The client-redirects plugin wrote
+// per-path HTML files that collide with the lowercase doc pages on
+// case-insensitive filesystems (macOS APFS), breaking local builds.
 
 const config: Config = {
   title: 'Artisanal',
@@ -82,14 +53,7 @@ const config: Config = {
     ],
   ],
 
-  plugins: [
-    [
-      '@docusaurus/plugin-client-redirects',
-      {
-        redirects: legacyDocRedirects,
-      },
-    ],
-  ],
+  plugins: [],
 
   themeConfig: {
     colorMode: {

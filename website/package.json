@@ -5,8 +5,9 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "sync:examples": "node scripts/sync-examples.mjs",
-    "prestart": "npm run sync:examples",
-    "prebuild": "npm run sync:examples",
+    "build:live-demos": "node scripts/build-live-demos.mjs",
+    "prestart": "npm run sync:examples && npm run build:live-demos",
+    "prebuild": "npm run sync:examples && npm run build:live-demos",
     "start": "docusaurus start",
     "build": "docusaurus build",
     "swizzle": "docusaurus swizzle",
