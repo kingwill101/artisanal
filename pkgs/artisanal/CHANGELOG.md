@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Very large documents (50k+ lines) no longer materialize every
+  visual line up front: `TextView` builds a lazy visual-line
+  list whose row count comes from fold arithmetic (unwrapped)
+  or a width-only prefix pass (soft-wrapped), materializing
+  individual segments on access. Cursor/viewport resolution uses
+  direct index arithmetic instead of scanning preceding lines.
+  At 618MB/18M lines: open ~6s, first frame ~0.3s (was minutes).
+- Undo snapshots capture persistent document storage by
+  reference (`TextDocument.captureStorage`/`restoreStorage`)
+  instead of joining the whole text per edit; restoring is O(1).
+- Document edits no longer rebuild every line's pieces: the
+  piece-backed collapse in segment building is gated to
+  documents up to 100k lines (single-char edit at end of an
+  18M-line document: ~39s → ~33ms). `TextAreaModel` also gained
+  a non-consuming `lastDocumentChange` peek, O(1) `isDirty`
+  (storage identity + revision; manually retyping identical
+  content stays dirty until saved, undoing to the saved state
+  reads clean), and `view()` no longer joins the text to check
+  emptiness.
+- `textPatternDiagnostics` fast-paths ASCII documents/patterns
+  with native string search instead of per-line grapheme lists
+  (122s → ~5s at 618MB; non-ASCII keeps the exact grapheme path).
+
 - Document construction fast-paths pure-ASCII text: `fromText`
   scans code units instead of grapheme-segmenting the whole
   buffer (minutes saved on multi-MB files; non-ASCII/CR content

@@ -242,10 +242,43 @@ final class TextView {
   _findCursorSegment(
     TextDocument document,
     EditorState state,
-    List<layout.VisualLine> visual,
-  ) {
+    List<layout.VisualLine> visual, {
+    TextPosition? cursor,
+  }) {
     if (visual.isEmpty) return null;
-    final clampedCursor = document.clampPosition(state.cursor);
+    final clampedCursor = document.clampPosition(cursor ?? state.cursor);
+    if (visual is layout.LazyVisualLines) {
+      // Direct index arithmetic instead of scanning (and
+      // materializing) every preceding line.
+      final visibleLine = folds?.visibleLineFor(clampedCursor.line);
+      final resolved = visibleLine == null || visibleLine == clampedCursor.line
+          ? clampedCursor
+          : TextPosition(line: visibleLine, column: 0);
+      final firstRow = visual.visualIndexForLogical(resolved.line);
+      if (firstRow != null && firstRow < visual.length) {
+        var row = firstRow;
+        var line = visual[row];
+        // Soft-wrapped lines span several segments; advance to
+        // the segment containing the cursor (a cursor exactly at
+        // a segment end belongs to the next segment, matching
+        // the generic scan below).
+        while (row + 1 < visual.length &&
+            resolved.column >= line.charOffset + line.graphemeCount) {
+          final next = visual[row + 1];
+          if (next.rowIndex != resolved.line) break;
+          row++;
+          line = next;
+        }
+        return (
+          row: row,
+          line: line,
+          columnInSegment: (resolved.column - line.charOffset).clamp(
+            0,
+            line.graphemeCount,
+          ),
+        );
+      }
+    }
     final visibleCursorLine = folds?.visibleLineFor(clampedCursor.line);
     final resolved = visibleCursorLine == null || visibleCursorLine == clampedCursor.line
         ? clampedCursor
@@ -290,7 +323,9 @@ final class TextView {
     required bool followCursor,
   }) {
     final totalRows = visual.length;
-    final totalColumns = _cachedVisualMaxWidth;
+    final totalColumns = _cachedVisualMaxWidth < 0
+        ? (1 << 30)
+        : _cachedVisualMaxWidth;
     final viewportWidth = effectiveContentWidth();
     final cursor = _findCursorSegment(document, state, visual);
     final cursorRow = cursor?.row ?? 0;
@@ -596,9 +631,9 @@ final class TextView {
     EditorState state, {
     TextPosition? cursor,
   }) {
-    if (virtualLines == null && cursor == null) {
+    if (virtualLines == null) {
       final visual = _buildVisualLines(document);
-      final found = _findCursorSegment(document, state, visual);
+      final found = _findCursorSegment(document, state, visual, cursor: cursor);
       if (found == null) return null;
       final line = found.line;
       return TextVisualCursorPosition(
@@ -1012,6 +1047,34 @@ final class TextView {
       return cached;
     }
 
+    if (document.lineCount > 50000) {
+      // Very large documents: avoid materializing every visual
+      // line (substrings + segment objects) on first frame.
+      // The lazy list counts rows up front (fold arithmetic when
+      // unwrapped, a width-only prefix pass when wrapped) and
+      // materializes individual segments on index access.
+      final lazy = layout.LazyVisualLines(
+        lineCount: document.lineCount,
+        lineTextAt: document.lineAt,
+        lineLengthAt: document.lineLength,
+        lineDisplayWidthAt: (line) => _displayWidth(document.lineAt(line)),
+        lineGraphemesAt: softWrap ? document.lineGraphemesAt : null,
+        wrapWidthCells: effectiveWrapWidth(),
+        folds: folds,
+      );
+      _cachedVisualLines = lazy;
+      // Deferred: computing the true maximum would walk every
+      // line. -1 means "unknown/unbounded" for column clamping
+      // until something actually needs the real value.
+      _cachedVisualMaxWidth = -1;
+      _cachedDocumentIdentity = document.storageIdentity;
+      _cachedDocumentRevision = document.revision;
+      _cachedWidth = effectiveWrapWidth();
+      _cachedSoftWrap = softWrap;
+      _cachedFolds = folds;
+      _cachedFoldRevision = foldRevision;
+      return lazy;
+    }
     final visual = layout.buildVisualLinesFromReader(
       lineCount: document.lineCount,
       lineTextAt: document.lineAt,

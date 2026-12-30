@@ -554,7 +554,10 @@ final class TextAreaOsc52ClipboardTimeoutMsg extends Msg {
 
 class _TextAreaEditState {
   const _TextAreaEditState({
-    required this.value,
+    required this.storage,
+    required this.storageIdentity,
+    required this.revision,
+    required this.graphemeLength,
     required this.row,
     required this.col,
     required this.selectionStart,
@@ -562,7 +565,13 @@ class _TextAreaEditState {
     required this.selections,
   });
 
-  final String value;
+  /// Persistent document storage captured by reference (see
+  /// `TextDocument.captureStorage`); restoring it is O(1)
+  /// instead of re-joining the whole document text per edit.
+  final Object storage;
+  final Object storageIdentity;
+  final int revision;
+  final int graphemeLength;
   final int row;
   final int col;
   final (int, int)? selectionStart;
@@ -570,7 +579,8 @@ class _TextAreaEditState {
   final TextSelectionSet? selections;
 
   bool sameAs(_TextAreaEditState other) {
-    return value == other.value &&
+    return identical(storageIdentity, other.storageIdentity) &&
+        revision == other.revision &&
         row == other.row &&
         col == other.col &&
         selectionStart == other.selectionStart &&
@@ -907,6 +917,8 @@ class TextAreaModel extends ViewComponent {
        _height = height,
        _nowProvider = nowProvider ?? _defaultNowProvider {
     _document = TextDocument();
+    _savedStorageIdentity = _document.storageIdentity;
+    _savedRevision = _document.revision;
     _editorState = EditorState();
     _textView = TextView(width: width, height: height, softWrap: softWrap);
     _history =
@@ -921,7 +933,7 @@ class TextAreaModel extends ViewComponent {
           markerForState: (action, state) => (
             row: state.row,
             col: state.col,
-            length: uni.graphemes(state.value).length,
+            length: state.graphemeLength,
           ),
         );
     _editorStateDirty = true;
@@ -1085,7 +1097,8 @@ class TextAreaModel extends ViewComponent {
   Map<int, List<TextLineDecoration>> _lineDecorationsByRow = const {};
   TextDocumentChange? _lastDocumentChange;
   int _documentVersion = 0;
-  String _savedValue = '';
+  Object? _savedStorageIdentity;
+  int _savedRevision = -1;
   List<EditorCompletionItem> _completionItems = const [];
   int _completionIndex = -1;
   Object? _completionError;
@@ -1121,7 +1134,17 @@ class TextAreaModel extends ViewComponent {
   int get length => _totalGraphemeLength();
   bool get canUndo => _history.canUndo;
   bool get canRedo => _history.canRedo;
-  bool get isDirty => value != _savedValue;
+  /// Whether the text differs from the last [markSaved] baseline.
+  /// Tracked by storage identity + revision (persistent
+  /// storages), so this is O(1) — comparing joined texts made
+  /// every status-bar/close-check on a multi-MB buffer join and
+  /// compare the whole document. Undoing back to the saved
+  /// state restores its exact storage, so it reads clean again;
+  /// manually retyping identical content stays dirty until
+  /// saved (VS Code dirty-dot semantics).
+  bool get isDirty =>
+      !identical(_savedStorageIdentity, _document.storageIdentity) ||
+      _savedRevision != _document.revision;
   bool get hasSelection => _hasSelection();
 
   /// Limits for search, decorations, completions, and syntax work.
@@ -1230,6 +1253,12 @@ class TextAreaModel extends ViewComponent {
     return change;
   }
 
+  /// The most recent exact document change without consuming it
+  /// (see [consumeLastDocumentChange]). Lets tools that track
+  /// incremental edits (diagnostics shifting, syntax sessions)
+  /// read the change without racing the one-shot consumer.
+  TextDocumentChange? get lastDocumentChange => _lastDocumentChange;
+
   List<TextDecorationRange> decorationsForLayer(String layerKey) {
     return List.unmodifiable(
       _decorationLayers[layerKey]?.decorations ?? const <TextDecorationRange>[],
@@ -1258,7 +1287,8 @@ class TextAreaModel extends ViewComponent {
 
   /// Marks the current value as the persisted baseline.
   void markSaved() {
-    _savedValue = value;
+    _savedStorageIdentity = _document.storageIdentity;
+    _savedRevision = _document.revision;
   }
 
   /// Runs every edit invoked by [body] as one undoable transaction.
@@ -2267,7 +2297,10 @@ class TextAreaModel extends ViewComponent {
 
   _TextAreaEditState _captureEditState() {
     return _TextAreaEditState(
-      value: value,
+      storage: _document.captureStorage(),
+      storageIdentity: _document.storageIdentity,
+      revision: _document.revision,
+      graphemeLength: _document.length,
       row: _row,
       col: _col,
       selectionStart: _selectionStart,
@@ -2495,7 +2528,12 @@ class TextAreaModel extends ViewComponent {
   }
 
   void _restoreEditState(_TextAreaEditState state) {
-    _replaceText(state.value);
+    if (!identical(_document.storageIdentity, state.storageIdentity) ||
+        _document.revision != state.revision) {
+      _document.restoreStorage(state.storage);
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
+    }
     _selections = state.selections;
     _lastDocumentChange = null;
     _applyLineStateSnapshot(
@@ -2544,7 +2582,7 @@ class TextAreaModel extends ViewComponent {
     if (lastAction != action || lastMarker == null) return false;
     if (lastMarker.row != currentState.row) return false;
     if (lastMarker.col != currentState.col) return false;
-    if (lastMarker.length != uni.graphemes(currentState.value).length) {
+    if (lastMarker.length != currentState.graphemeLength) {
       return false;
     }
     return switch (action) {
@@ -6141,7 +6179,10 @@ class TextAreaModel extends ViewComponent {
     final displayLines = _softWrappedLines(lineNumberDigits);
     final buffer = StringBuffer();
 
-    if (value.isEmpty && placeholder.isNotEmpty) {
+    // Grapheme length, not value.isEmpty: reading .value here
+    // joins the whole document on the first frame after every
+    // edit (seconds at multi-MB scale).
+    if (_document.length == 0 && placeholder.isNotEmpty) {
       final p =
           promptFunc?.call((
             lineIndex: 0,
@@ -6642,7 +6683,11 @@ class TextAreaModel extends ViewComponent {
   }
 
   void _replaceDocumentSnapshot(TextDocument document) {
-    if (_document.text != document.text) {
+    // Storage identity + revision change exactly when the text
+    // does (persistent storages); comparing joined texts here
+    // materialized the whole document on every edit.
+    if (!identical(_document.storageIdentity, document.storageIdentity) ||
+        _document.revision != document.revision) {
       _documentVersion++;
       _invalidateCompletionsForDocumentChange();
     }

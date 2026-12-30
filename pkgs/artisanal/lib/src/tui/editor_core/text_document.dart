@@ -335,6 +335,19 @@ final class TextDocument {
     _appendSource = null;
   }
 
+  /// Captures the current storage for snapshot/restore (undo
+  /// history). Storages are persistent: edits build new storage
+  /// objects (sharing immutable line pieces) instead of mutating
+  /// captured ones, so holding the reference is O(1) even for
+  /// huge documents — unlike joining the whole text per snapshot.
+  Object captureStorage() => _storage;
+
+  /// Restores a storage obtained from [captureStorage].
+  void restoreStorage(Object storage) {
+    _storage = storage as _TextDocumentStorage;
+    _appendSource = null;
+  }
+
   TextDocumentChange replaceTextRange({
     required int startOffset,
     required int endOffset,
@@ -1020,10 +1033,17 @@ final class _ChunkedTextDocumentStorageBuilder
       0,
       (total, segment) => total + segment.lineCount,
     );
+    // Piece-backed collapse iterates every line of every segment
+    // to build per-line piece lists — O(lines) materialization
+    // per edit. That coalescing is only affordable for modest
+    // documents; large documents keep the balanced composite
+    // shape built from the existing slices (which is also how
+    // they were constructed at load time).
     final shouldCollapseIntoPieceBacked =
-        totalLineCount <= _TextDocumentStorage._maxLeafLineCount ||
-        nonEmpty.length >
-            _TextDocumentStorage._pieceBackedCollapseSegmentThreshold;
+        totalLineCount <= 100000 &&
+        (totalLineCount <= _TextDocumentStorage._maxLeafLineCount ||
+            nonEmpty.length >
+                _TextDocumentStorage._pieceBackedCollapseSegmentThreshold);
     if (shouldCollapseIntoPieceBacked) {
       final pieceBacked =
           _TextDocumentStorage._buildStorageFromNormalizedSegmentPieces(
