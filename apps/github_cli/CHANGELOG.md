@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Stale-while-revalidate snapshot: the last dashboard (metadata,
+  counts, first pages) is cached to `~/.cache/github_cli/` and
+  painted instantly on launch for the same target, then replaced
+  by the live parallel loads. Model serializers round-trip through
+  the existing fromJson parsers.
 - Conversation timelines: comments now load via GraphQL timeline
   (both clients, paginated) interleaving label/assign/close/
   reopen/cross-reference/milestone events as muted event rows,

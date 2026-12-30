@@ -6,12 +6,11 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../client/client.dart';
 import '../models/action_prompt.dart';
-import '../models/diff_comment_target.dart';
+import '../models/dashboard_data.dart';
 import '../models/display_item.dart';
 import '../state/notifiers.dart';
 import '../ui/dashboard/dialog_navigator.dart';
 import '../ui/dashboard/footer.dart' show GithubFooterActions;
-import '../models/pull_request_commit.dart';
 import '../ui/dialogs/commit_diff_page.dart';
 import 'link_router.dart';
 import 'persistence.dart';
@@ -93,6 +92,7 @@ final class GithubCliDashboard extends w.StatefulWidget {
     this.onQuitRequested,
     this.keymapHub,
     this.keybindingOverrides,
+    this.initialSnapshot,
     super.key,
   });
 
@@ -120,6 +120,11 @@ final class GithubCliDashboard extends w.StatefulWidget {
   /// User keybinding overrides by action id; when null, loaded from
   /// `keybinds.json` via persistence ({} on web/tests).
   final GithubKeybindingOverrides? keybindingOverrides;
+
+  /// Pre-applied snapshot painted before the first network load
+  /// finishes (stale-while-revalidate). When null, the persisted
+  /// snapshot for the current target is used when available.
+  final GithubDashboardData? initialSnapshot;
 
   @override
   w.State<GithubCliDashboard> createState() => _GithubCliDashboardState();
@@ -219,6 +224,16 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
             widget.owner ?? (widget.repository == null ? saved?.owner : null),
       );
     _lastTarget = (repository: _data.repository, owner: _data.owner);
+    // Stale-while-revalidate: paint the last snapshot for this
+    // target immediately; the parallel dashboard/page loads replace
+    // it with fresh data moments later.
+    final snapshotTarget = _data.effectiveRepository ?? _data.owner;
+    final snapshot =
+        widget.initialSnapshot ??
+        (snapshotTarget == null
+            ? null
+            : GithubCliPersistence.loadSnapshot(targetKey: snapshotTarget));
+    if (snapshot != null) _data.applyLoaded(snapshot);
     // Assign after the initial setTarget so merely launching the
     // dashboard does not rewrite the saved state.
     _data.onTargetChanged = (repository, owner) {
@@ -431,6 +446,13 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
     }
     _syncDialogs();
     _syncTabRoute();
+    if (msg is GithubDashboardLoadedMsg ||
+        msg is GithubIssuesPageLoadedMsg ||
+        msg is GithubPullRequestsPageLoadedMsg ||
+        msg is GithubWorkflowRunsPageLoadedMsg) {
+      final dash = _data.dashboard;
+      if (dash != null) GithubCliPersistence.saveSnapshot(dash);
+    }
     return cmd;
   }
 

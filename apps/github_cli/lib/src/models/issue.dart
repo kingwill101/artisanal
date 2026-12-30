@@ -64,3 +64,25 @@ List<GithubRepositoryLabel> _labelsFromJson(Object? value) {
       .where((label) => label.name.isNotEmpty)
       .toList(growable: false);
 }
+
+extension GithubIssueItemSnapshot on GithubIssueItem {
+  /// Snapshot serialization compatible with [GithubIssueItem.fromJson].
+  Map<String, Object?> toSnapshotJson() => {
+    'number': number,
+    'title': title,
+    'body': body,
+    'url': url,
+    'state': state,
+    'repository': {'nameWithOwner': repository},
+    'author': {'login': author, 'avatarUrl': authorAvatarUrl},
+    'labels': labelDetails.isNotEmpty
+        ? [
+            for (final label in labelDetails)
+              {'name': label.name, 'color': label.color},
+          ]
+        : labels,
+    'assignees': assignees,
+    'commentsCount': commentCount,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+  };
+}

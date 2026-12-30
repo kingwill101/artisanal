@@ -89,3 +89,43 @@ List<GithubRepositoryLabel> _labelsFromJson(Object? value) {
       .where((label) => label.name.isNotEmpty)
       .toList(growable: false);
 }
+
+extension GithubPullRequestItemSnapshot on GithubPullRequestItem {
+  /// Snapshot serialization compatible with [GithubPullRequestItem.fromJson].
+  Map<String, Object?> toSnapshotJson() => {
+    'number': number,
+    'title': title,
+    'body': body,
+    'url': url,
+    'state': state,
+    'repository': {'nameWithOwner': repository},
+    'author': {'login': author, 'avatarUrl': authorAvatarUrl},
+    'assignees': assignees,
+    'headRefOid': headRefOid,
+    'labels': labelDetails.isNotEmpty
+        ? [
+            for (final label in labelDetails)
+              {'name': label.name, 'color': label.color},
+          ]
+        : labels,
+    'commentsCount': commentCount,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+    'reviewDecision': reviewDecision,
+    'isDraft': isDraft,
+    'statusCheckRollup': {
+      'contexts': [
+        for (final item in checks.items)
+          {
+            '__typename': 'CheckRun',
+            'name': item.name,
+            'status': item.status.toUpperCase(),
+            'conclusion': item.conclusion.toUpperCase(),
+          },
+      ],
+    },
+    'additions': additions,
+    'deletions': deletions,
+    'changedFiles': changedFiles,
+    'commits': commitCount,
+  };
+}

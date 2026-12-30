@@ -1,6 +1,7 @@
 // ignore_for_file: unused_element
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -1932,6 +1933,49 @@ void main() {
     tester.sendKey('c');
     await _pumpUntil(tester, () => tester.view.contains('alice labelled bug'));
     expect(tester.view, contains('A real comment.'));
+  });
+
+  test('dashboard snapshot round-trips through JSON', () async {
+    final sample = _sampleDashboard('dart-lang/sdk');
+    final encoded = jsonEncode(
+      sample.toSnapshotJson(targetKey: 'dart-lang/sdk'),
+    );
+    final parsed = githubDashboardFromSnapshotJson(jsonDecode(encoded));
+
+    expect(parsed, isNotNull);
+    expect(parsed!.targetKey, 'dart-lang/sdk');
+    final data = parsed.data;
+    expect(data.repository.nameWithOwner, 'dart-lang/sdk');
+    expect(data.issues.single.title, 'Wire dashboard');
+    expect(data.pullRequests.single.title, 'Add gh tui');
+    expect(data.pullRequests.single.checks.label, 'checks 1/1');
+    expect(data.workflowRuns.single.workflowName, 'CI');
+  });
+
+  test('snapshot paints before the gated dashboard load completes', () async {
+    final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final gate = Completer<void>();
+    final client = _FakeGithubClient(_sampleDashboard(), loadGate: gate.future);
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'kingwill101/artisanal',
+        initialSnapshot: _sampleDashboard(),
+      ),
+    );
+
+    // Dashboard load is gated, but the snapshot already painted.
+    tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tester.pump();
+    expect(client.dashboardLoads, 1);
+    // Snapshot painted the PRs tab even though the load is gated.
+    expect(tester.view, contains('Add gh tui'));
+
+    gate.complete();
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
   });
 
   test('thumb-up chip on a comment toggles the reaction', () async {

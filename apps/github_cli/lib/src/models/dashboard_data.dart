@@ -124,3 +124,80 @@ final class GithubDashboardData {
     );
   }
 }
+
+extension GithubDashboardDataSnapshot on GithubDashboardData {
+  /// Serializes this dashboard for the stale-while-revalidate
+  /// snapshot cache (see GithubCliPersistence).
+  Map<String, Object?> toSnapshotJson({required String targetKey}) => {
+    'version': 1,
+    'targetKey': targetKey,
+    'savedAt': loadedAt.toIso8601String(),
+    'repository': repository.toSnapshotJson(),
+    'scope': scope == null
+        ? null
+        : {
+            'kind': scope!.kind.name,
+            'repository': scope!.repository,
+            'owner': scope!.owner,
+          },
+    'counts': {
+      'issue': repositoryIssueCount,
+      'pullRequest': repositoryPullRequestCount,
+    },
+    'repositories': [for (final r in repositories) r.toSnapshotJson()],
+    'issues': [for (final i in issues) i.toSnapshotJson()],
+    'pullRequests': [for (final p in pullRequests) p.toSnapshotJson()],
+    'workflowRuns': [for (final r in workflowRuns) r.toSnapshotJson()],
+  };
+}
+
+/// Parses a snapshot written by [GithubDashboardDataSnapshot.toSnapshotJson].
+/// Returns null for malformed/unknown-version payloads.
+({GithubDashboardData data, String targetKey})? githubDashboardFromSnapshotJson(
+  Object? value,
+) {
+  final map = ghMap(value);
+  if (map['version'] != 1) return null;
+  final scopeMap = ghMap(map['scope']);
+  final GithubDashboardScope? scope = switch (ghString(scopeMap['kind'])) {
+    'user' => GithubDashboardScope.user(ghString(scopeMap['owner'])),
+    'organization' => GithubDashboardScope.organization(
+      ghString(scopeMap['owner']),
+    ),
+    'repository' => GithubDashboardScope.repository(
+      ghString(scopeMap['repository']),
+    ),
+    _ => null,
+  };
+  final counts = ghMap(map['counts']);
+  return (
+    targetKey: ghString(map['targetKey']),
+    data: GithubDashboardData(
+      repository: GithubRepositorySummary.fromJson(ghMap(map['repository'])),
+      scope: scope,
+      repositories: [
+        for (final r in ghList(map['repositories']))
+          GithubRepositorySummary.fromJson(ghMap(r)),
+      ],
+      issues: [
+        for (final i in ghList(map['issues']))
+          GithubIssueItem.fromJson(ghMap(i)),
+      ],
+      pullRequests: [
+        for (final pr in ghList(map['pullRequests']))
+          GithubPullRequestItem.fromJson(ghMap(pr)),
+      ],
+      workflowRuns: [
+        for (final r in ghList(map['workflowRuns']))
+          GithubWorkflowRunItem.fromJson(ghMap(r)),
+      ],
+      loadedAt: ghDate(map['savedAt']) ?? DateTime.now(),
+      repositoryIssueCount: counts['issue'] == null
+          ? null
+          : ghInt(counts['issue']),
+      repositoryPullRequestCount: counts['pullRequest'] == null
+          ? null
+          : ghInt(counts['pullRequest']),
+    ),
+  );
+}

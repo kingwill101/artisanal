@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../models/dashboard_data.dart';
 import 'persistence.dart';
 
 /// JSON-file persistence at `$XDG_CONFIG_HOME/github_cli/state.json`
@@ -90,6 +91,55 @@ abstract final class GithubCliPersistence {
     } catch (_) {
       return const {};
     }
+  }
+
+  /// Loads the stale-while-revalidate snapshot when its target key
+  /// matches [targetKey] (repository `owner/repo` or owner login).
+  static GithubDashboardData? loadSnapshot({
+    String? path,
+    required String targetKey,
+  }) {
+    if (path == null && !enabled) return null;
+    try {
+      final file = path != null ? File(path) : _snapshotFile();
+      if (file == null || !file.existsSync()) return null;
+      final parsed = githubDashboardFromSnapshotJson(
+        jsonDecode(file.readAsStringSync()),
+      );
+      if (parsed == null || parsed.targetKey != targetKey) return null;
+      return parsed.data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists [data] as the first-paint snapshot for its target.
+  static void saveSnapshot(GithubDashboardData data, {String? path}) {
+    if (path == null && !enabled) return;
+    try {
+      final file = path != null ? File(path) : _snapshotFile();
+      if (file == null) return;
+      final scope = data.resolvedScope;
+      final targetKey = scope.isRepository
+          ? (scope.repository ?? data.repository.nameWithOwner)
+          : (scope.owner ?? scope.label);
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(
+        jsonEncode(data.toSnapshotJson(targetKey: targetKey)),
+      );
+    } catch (_) {
+      // Best-effort cache; never break the dashboard over it.
+    }
+  }
+
+  static File? _snapshotFile() {
+    final xdg = Platform.environment['XDG_CACHE_HOME'];
+    final home = Platform.environment['HOME'];
+    final base = (xdg != null && xdg.isNotEmpty)
+        ? xdg
+        : (home == null || home.isEmpty ? null : '$home/.cache');
+    if (base == null) return null;
+    return File('$base/github_cli/snapshot.json');
   }
 
   static File? _keybindingsFile() {
