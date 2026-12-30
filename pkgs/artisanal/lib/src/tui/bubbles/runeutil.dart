@@ -5,7 +5,6 @@
 library;
 
 import 'package:ultraviolet/unicode.dart' as uni;
-import 'package:ultraviolet/unicode.dart' as uv_width;
 
 /// Function type for sanitizing rune lists.
 typedef RuneSanitizer = List<int> Function(List<int> runes);
@@ -84,28 +83,28 @@ bool _isControl(int rune) {
   return false;
 }
 
-/// Calculates the display width of a string, accounting for wide characters.
+/// Calculates the terminal display width of [s] per Unicode grapheme cluster.
 ///
-/// This is useful for terminal rendering where some characters (like CJK)
-/// take up two columns.
-int stringWidth(String s) {
-  var width = 0;
-  for (final g in uni.graphemes(s)) {
-    width += runeWidth(uni.firstCodePoint(g));
-  }
-  return width;
-}
+/// Each extended grapheme cluster is measured as a unit using ultraviolet's
+/// cluster rules: CJK clusters occupy 2 columns, emoji clusters occupy
+/// `emojiPresentationWidth` columns (2 by default), flags and ZWJ sequences
+/// count once, combining marks and variation selectors stay attached to their
+/// base, and East Asian ambiguous characters follow ultraviolet's
+/// `ambiguousWidth` setting. ASCII text measures one column per character.
+int stringWidth(String s) => uni.stringWidth(s);
 
 /// Calculates the display width of a single rune.
 ///
 /// Returns 2 for wide characters (CJK, etc.), 0 for zero-width characters,
 /// and 1 for normal characters.
-int runeWidth(int rune) => uv_width.runeWidth(rune);
+int runeWidth(int rune) => uni.runeWidth(rune);
 
-/// Truncates a string to fit within the given width.
+/// Truncates [s] to at most [width] terminal columns.
 ///
-/// If the string is longer than [width], it is truncated and [tail] is
-/// appended (if there's room).
+/// If [s] is longer than [width], whole grapheme clusters are kept up to the
+/// width left by [tail] and [tail] is appended when any room remains. Widths
+/// are measured by [stringWidth], so emoji sequences, flags, combining marks,
+/// and skin-tone modifiers are never split mid-cluster.
 String truncate(String s, int width, [String tail = '']) {
   if (width <= 0) return '';
 
@@ -119,7 +118,7 @@ String truncate(String s, int width, [String tail = '']) {
   final result = StringBuffer();
 
   for (final g in uni.graphemes(s)) {
-    final w = runeWidth(uni.firstCodePoint(g));
+    final w = stringWidth(g);
     if (currentWidth + w > targetWidth) break;
     currentWidth += w;
     result.write(g);
@@ -132,11 +131,9 @@ String truncate(String s, int width, [String tail = '']) {
   return result.toString();
 }
 
-/// Gets the first grapheme cluster from a string.
+/// Gets the first extended grapheme cluster from a string.
 ///
-/// Returns a record with the first grapheme and the remaining string.
-/// For simplicity, this treats each rune as a grapheme cluster.
-/// A proper implementation would use Unicode grapheme cluster breaking rules.
+/// Returns a record with the first grapheme cluster and the remaining string.
 ({String first, String rest}) firstGraphemeCluster(String s) {
   if (s.isEmpty) {
     return (first: '', rest: '');

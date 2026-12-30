@@ -1088,6 +1088,50 @@ void main() {
         expect(view.cursorVisualRow(document, state), 1);
       },
     );
+
+    test('soft wraps emoji and flag clusters by display cells', () {
+      final document = TextDocument(text: '🇺🇸a👨‍👩‍👧‍👦');
+      final state = EditorState(line: 0, column: 0);
+      final view = TextView(width: 2, height: 4, softWrap: true);
+
+      final lines = view.buildLines(document, state);
+
+      // Flag is 2 cells, 'a' is 1, family emoji is 2.
+      expect(lines.map((line) => line.text).toList(), [
+        '🇺🇸',
+        'a',
+        '👨‍👩‍👧‍👦',
+      ]);
+      expect(lines.map((line) => line.displayWidth).toList(), [2, 1, 2]);
+    });
+
+    test('visual cursor display column uses cluster widths', () {
+      final document = TextDocument(text: 'a🇺🇸👍🏽e\u0301');
+      final view = TextView(width: 20, height: 4, softWrap: true);
+
+      int columnAt(int column) => view
+          .resolveCursorVisualPosition(
+            document,
+            EditorState(line: 0, column: column),
+          )!
+          .displayColumn;
+
+      expect(columnAt(0), 0);
+      expect(columnAt(1), 1);
+      expect(columnAt(2), 3, reason: 'flag is 2 display cells');
+      expect(columnAt(3), 5, reason: 'skin-tone emoji is 2 display cells');
+      expect(columnAt(4), 6, reason: 'combining mark adds 0 cells');
+    });
+
+    test('non-wrapped viewport clipping uses cluster widths', () {
+      final document = TextDocument(text: '🇺🇸ab');
+      final state = EditorState(line: 0, column: 0);
+      final view = TextView(width: 2, height: 2, softWrap: false);
+
+      final lines = view.buildLinesForCurrentViewport(document, state);
+
+      expect(lines.single.text, '🇺🇸');
+    });
   });
 
   group('TextNavigation', () {

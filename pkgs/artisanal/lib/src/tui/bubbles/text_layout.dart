@@ -89,7 +89,7 @@ List<VisualLine> buildVisualLinesFromReader({
       var width = 0;
       var end = start;
       while (end < line.length) {
-        final w = runeWidth(uni.firstCodePoint(line[end]));
+        final w = stringWidth(line[end]);
         if (width + w > wrapWidthCells) break;
         width += w;
         end += 1;
@@ -128,13 +128,7 @@ List<VisualLine> buildVisualLinesFromReader({
   return out;
 }
 
-int _displayWidth(String text) {
-  var width = 0;
-  for (final grapheme in uni.graphemes(text)) {
-    width += runeWidth(uni.firstCodePoint(grapheme));
-  }
-  return width;
-}
+int _displayWidth(String text) => stringWidth(text);
 
 /// Maps a local X position (cells within a visual segment) to a grapheme index.
 ///
@@ -145,7 +139,7 @@ int localCellXToGraphemeIndex(String segmentText, int localXCells) {
   var cell = 0;
   var idx = 0;
   for (final g in uni.graphemes(segmentText)) {
-    final w = runeWidth(uni.firstCodePoint(g));
+    final w = stringWidth(g);
     if (cell + w > localXCells) break;
     cell += w;
     idx += 1;

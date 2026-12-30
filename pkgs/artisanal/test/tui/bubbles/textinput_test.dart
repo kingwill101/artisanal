@@ -388,6 +388,93 @@ void main() {
       });
     });
 
+    group('Grapheme cluster width and cursor', () {
+      const clusters = <String>[
+        'a',
+        '👨‍👩‍👧‍👦',
+        '🇺🇸',
+        '👍🏽',
+        'e\u0301',
+        'z',
+      ];
+
+      test('cursor steps by cluster over emoji, flags and combining marks', () {
+        final input = TextInputModel()..focus();
+        input.value = clusters.join();
+        expect(input.position, clusters.length);
+
+        for (var expected = clusters.length - 1; expected >= 0; expected--) {
+          input.update(const KeyMsg(Key(KeyType.left)));
+          expect(input.position, expected);
+          expect(input.document.graphemeAt(expected), clusters[expected]);
+        }
+        for (var expected = 1; expected <= clusters.length; expected++) {
+          input.update(const KeyMsg(Key(KeyType.right)));
+          expect(input.position, expected);
+        }
+      });
+
+      test('backspace and delete remove whole cluster sequences', () {
+        final input = TextInputModel()..focus();
+        input.value = 'x👨‍👩‍👧‍👦🇺🇸👍🏽e\u0301z';
+        input.position = 3; // after flag
+
+        input.update(const KeyMsg(Key(KeyType.backspace)));
+        expect(input.value, 'x👨‍👩‍👧‍👦👍🏽e\u0301z');
+        expect(input.position, 2);
+
+        input.position = 1; // before family emoji
+        input.update(const KeyMsg(Key(KeyType.delete)));
+        expect(input.value, 'x👍🏽e\u0301z');
+        expect(input.position, 1);
+      });
+
+      test('terminal cursor x uses display cells for clusters', () {
+        final input = TextInputModel(prompt: '> ', useVirtualCursor: false)
+          ..focus();
+        input.value = 'a👨‍👩‍👧‍👦🇺🇸👍🏽e\u0301';
+        // Prompt '> ' is 2 cells; clusters after it are 1 + 2 + 2 + 2 + 1.
+        expect(input.terminalCursor!.position.x, 2 + 1 + 2 + 2 + 2 + 1);
+
+        input.position = 2; // after 'a' and the family emoji
+        expect(input.terminalCursor!.position.x, 2 + 1 + 2);
+        input.position = 3; // after the flag
+        expect(input.terminalCursor!.position.x, 2 + 1 + 2 + 2);
+      });
+
+      test('multiline terminal cursor x uses display cells', () {
+        final input = TextInputModel(
+          multiline: true,
+          prompt: '',
+          useVirtualCursor: false,
+        )..focus();
+        input.value = '🇺🇸👍🏽x';
+        input.position = 2; // after flag + skin-tone thumbs up
+        expect(input.terminalCursor!.position.x, 4);
+      });
+
+      test('soft wrapping measures emoji clusters in cells', () {
+        final input = TextInputModel(multiline: true, width: 2);
+        input.value = '🇺🇸🇺🇸';
+        // Each flag is 2 columns, so two flags need two rows.
+        expect(input.lineCount, 2);
+      });
+
+      test('single-line horizontal offset scrolls by cluster width', () {
+        final input = TextInputModel(
+          prompt: '',
+          width: 3,
+          useVirtualCursor: true,
+        );
+        input.value = 'a🇺🇸b';
+        input.position = 3;
+        final stripped = Ansi.stripAnsi(input.view() as String);
+        // Total width is 4 > 3, so 'a' scrolls out; flag + b fit in 3.
+        expect(stripped, startsWith('🇺🇸b'));
+        expect(stripped.startsWith('a'), isFalse);
+      });
+    });
+
     group('Undo and redo', () {
       test('undo coalesces consecutive typed characters', () {
         final input = TextInputModel()..focus();

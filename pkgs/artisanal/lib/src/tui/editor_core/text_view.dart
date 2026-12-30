@@ -541,7 +541,7 @@ final class TextView {
       if (index >= column) {
         break;
       }
-      displayColumn += runeWidth(uni.firstCodePoint(grapheme));
+      displayColumn += stringWidth(grapheme);
       index += 1;
     }
 
@@ -605,9 +605,7 @@ final class TextView {
     var skippedGraphemes = 0;
     var skippedColumns = 0;
     while (skippedGraphemes < graphemes.length) {
-      final widthDelta = runeWidth(
-        uni.firstCodePoint(graphemes[skippedGraphemes]),
-      );
+      final widthDelta = stringWidth(graphemes[skippedGraphemes]);
       if (skippedColumns + widthDelta > startColumn) {
         break;
       }
@@ -618,7 +616,7 @@ final class TextView {
     var visibleColumns = 0;
     var visibleEnd = skippedGraphemes;
     while (visibleEnd < graphemes.length) {
-      final widthDelta = runeWidth(uni.firstCodePoint(graphemes[visibleEnd]));
+      final widthDelta = stringWidth(graphemes[visibleEnd]);
       if (visibleColumns + widthDelta > width) {
         break;
       }
@@ -635,13 +633,7 @@ final class TextView {
     );
   }
 
-  int _displayWidth(String text) {
-    var width = 0;
-    for (final grapheme in uni.graphemes(text)) {
-      width += runeWidth(uni.firstCodePoint(grapheme));
-    }
-    return width;
-  }
+  int _displayWidth(String text) => stringWidth(text);
 
   int _totalVisualColumnsFromLines(List<TextViewLine> lines) {
     var width = 0;

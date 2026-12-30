@@ -2506,7 +2506,14 @@ class TextAreaModel extends ViewComponent {
     // This is a simplified calculation. Real textarea would need to account
     // for scrolling, line numbers, and soft wrapping.
     final promptWidth = _getPromptWidth(0);
-    final x = _col + promptWidth;
+    var x = promptWidth;
+    if (_row >= 0 && _row < _document.lineCount) {
+      final graphemes = _document.lineGraphemesAt(_row);
+      final limit = math.min(_col, graphemes.length);
+      for (var i = 0; i < limit; i++) {
+        x += stringWidth(graphemes[i]);
+      }
+    }
     final y = _row;
 
     return Cursor(

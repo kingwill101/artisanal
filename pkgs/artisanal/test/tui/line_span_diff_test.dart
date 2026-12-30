@@ -118,5 +118,18 @@ void main() {
       expect(edit.column, 8);
       expect(Ansi.stripAnsi(edit.text), 'bar');
     });
+
+    test('uses cluster display width for emoji at the span boundary', () {
+      final flag = lineSpanEdit(_line('🇺🇸 a'), _line('🇺🇸 b'))!;
+      expect(flag.column, 3, reason: 'flag 2 cells + space');
+      expect(Ansi.stripAnsi(flag.text), 'b');
+
+      final family = lineSpanEdit(
+        _line('👨‍👩‍👧‍👦x'),
+        _line('👨‍👩‍👧‍👦y'),
+      )!;
+      expect(family.column, 2, reason: 'ZWJ family is one 2-cell cluster');
+      expect(Ansi.stripAnsi(family.text), 'y');
+    });
   });
 }

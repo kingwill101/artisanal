@@ -1249,7 +1249,7 @@ class TextInputModel extends ViewComponent {
       var xOffset = promptWidth;
       final graphemes = uni.graphemes(line.text).toList(growable: false);
       for (var i = 0; i < cursorCol && i < graphemes.length; i++) {
-        xOffset += runeWidth(uni.firstCodePoint(graphemes[i]));
+        xOffset += stringWidth(graphemes[i]);
       }
       final yOffset = cursorRow;
 
@@ -1261,7 +1261,11 @@ class TextInputModel extends ViewComponent {
       );
     }
 
-    var xOffset = _pos - _offset + promptWidth;
+    final visibleEnd = math.min(_pos, _value.length);
+    var xOffset = promptWidth;
+    for (var i = _offset; i < visibleEnd; i++) {
+      xOffset += stringWidth(_value[i]);
+    }
     if (width > 0) {
       xOffset = math.min(xOffset, width + promptWidth);
     }
@@ -1385,7 +1389,7 @@ class TextInputModel extends ViewComponent {
       var w = 0;
       var segEnd = segStart;
       while (segEnd < end) {
-        final rw = runeWidth(uni.firstCodePoint(_value[segEnd]));
+        final rw = stringWidth(_value[segEnd]);
         if (w + rw > wrapWidth) break;
         w += rw;
         segEnd++;
@@ -1843,12 +1847,12 @@ class TextInputModel extends ViewComponent {
 
     if (wrapWidth > 0) {
       for (var i = lineStart; i < lineEnd; i++) {
-        lineWidth += runeWidth(uni.firstCodePoint(_value[i]));
+        lineWidth += stringWidth(_value[i]);
       }
     }
 
     for (final grapheme in paste) {
-      final rw = runeWidth(uni.firstCodePoint(grapheme));
+      final rw = stringWidth(grapheme);
       if (wrapWidth <= 0 || lineWidth + rw <= wrapWidth) {
         lineEnd++;
         lineWidth += rw;
@@ -1945,7 +1949,7 @@ class TextInputModel extends ViewComponent {
       final gs = _value.sublist(_offset);
 
       while (i < gs.length && w <= width) {
-        w += runeWidth(uni.firstCodePoint(gs[i]));
+        w += stringWidth(gs[i]);
         if (w <= width + 1) i++;
       }
 
@@ -1957,7 +1961,7 @@ class TextInputModel extends ViewComponent {
       var i = gs.length - 1;
 
       while (i > 0 && w < width) {
-        w += runeWidth(uni.firstCodePoint(gs[i]));
+        w += stringWidth(gs[i]);
         if (w <= width) i--;
       }
 
@@ -2675,9 +2679,7 @@ class TextInputModel extends ViewComponent {
     for (var i = 0; i < visibleValue.length; i++) {
       final raw = visibleValue[i];
       final char = normalEcho ? raw : _echoTransform(raw);
-      valWidth += normalEcho
-          ? runeWidth(uni.firstCodePoint(raw))
-          : stringWidth(char);
+      valWidth += stringWidth(char);
       final isSelected =
           hasSelection && i >= visibleSelStart && i < visibleSelEnd;
 
@@ -2910,9 +2912,7 @@ class TextInputModel extends ViewComponent {
       for (var i = 0; i < graphemes.length; i++) {
         final raw = graphemes[i];
         final char = normalEcho ? raw : _echoTransform(raw);
-        rowContentWidth += normalEcho
-            ? runeWidth(uni.firstCodePoint(raw))
-            : stringWidth(char);
+        rowContentWidth += stringWidth(char);
         final flatIndex = line.charOffset + i;
         final isSelected =
             absSelStart != null &&

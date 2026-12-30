@@ -146,6 +146,24 @@ void main() {
       // Zero-width space
       expect(stringWidth('a\u200Bb'), 2);
     });
+
+    test('measures emoji clusters by cluster width, not first code point', () {
+      // Region indicators form one two-column flag cluster; the old
+      // first-code-point path measured the leading RI as width 1.
+      expect(stringWidth('🇺🇸'), 2, reason: 'flag is one 2-column cluster');
+      // ZWJ family sequence counts once at width 2, never per member.
+      expect(
+        stringWidth('👨‍👩‍👧‍👦'),
+        2,
+        reason: 'ZWJ family is one cluster',
+      );
+      // Skin-tone modifier stays attached to its base.
+      expect(stringWidth('👍🏽'), 2, reason: 'skin-tone modifier adds no cell');
+      // Combining sequence is one cell, not base + mark.
+      expect(stringWidth('e\u0301'), 1, reason: 'combining mark is zero width');
+      // VS16 upgrades a text-default pictograph to emoji presentation.
+      expect(stringWidth('❤️'), 2, reason: 'VS16 emoji presentation is 2');
+    });
   });
 
   group('runeWidth', () {
@@ -209,6 +227,19 @@ void main() {
 
     test('handles negative width', () {
       expect(truncate('hello', -1), '');
+    });
+
+    test('truncates on cluster boundaries for emoji and flags', () {
+      // A flag is 2 columns; old width accounting thought two flags fit in 2.
+      expect(truncate('🇺🇸🇺🇸', 2), '🇺🇸');
+      // ZWJ family is one 2-column cluster and must not split mid-sequence.
+      expect(truncate('👨‍👩‍👧‍👦x', 2), '👨‍👩‍👧‍👦');
+      // Skin-tone modifier stays with its base.
+      expect(truncate('👍🏽x', 2), '👍🏽');
+      // Combining mark stays attached to its base.
+      expect(truncate('e\u0301x', 1), 'e\u0301');
+      // VS16 makes the heart 2 columns, so the trailing x must be cut.
+      expect(truncate('❤️x', 2), '❤️');
     });
   });
 

@@ -895,6 +895,21 @@ void main() {
       });
     });
 
+    test('terminal cursor x uses cluster display width', () {
+      final textarea = TextAreaModel(
+        prompt: '',
+        showLineNumbers: false,
+        width: 20,
+        height: 3,
+        useVirtualCursor: false,
+      )..focus();
+      textarea.value = 'a🇺🇸👍🏽e\u0301';
+      textarea.setCursor(0, 3); // after a, flag and skin-tone emoji
+      expect(textarea.terminalCursor!.position.x, 1 + 2 + 2);
+      textarea.setCursor(0, 4); // after combining sequence
+      expect(textarea.terminalCursor!.position.x, 1 + 2 + 2 + 1);
+    });
+
     group('Navigation and deletion', () {
       test('delete word forward', () {
         final textarea = TextAreaModel();
