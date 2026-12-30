@@ -186,19 +186,25 @@ class StdioTerminalBackend implements TerminalBackend {
     // kill) must take the same graceful shutdown path as SIGINT so the
     // program restores mouse modes, alt screen, and cursor instead of
     // dying mid-frame with the terminal left garbled.
-    try {
-      _sigtermSubscription = io.ProcessSignal.sigterm.watch().listen((_) {
-        notifyShutdown();
-      });
-    } catch (_) {
-      _sigtermSubscription = null;
-    }
-    try {
-      _sighupSubscription = io.ProcessSignal.sighup.watch().listen((_) {
-        notifyShutdown();
-      });
-    } catch (_) {
-      _sighupSubscription = null;
+    // Windows only supports watching SIGINT; SIGTERM/SIGHUP watches
+    // fail there (asynchronously, errno 50), so skip them entirely.
+    if (!io.Platform.isWindows) {
+      try {
+        _sigtermSubscription = io.ProcessSignal.sigterm.watch().listen(
+          (_) => notifyShutdown(),
+          onError: (_, _) {},
+        );
+      } catch (_) {
+        _sigtermSubscription = null;
+      }
+      try {
+        _sighupSubscription = io.ProcessSignal.sighup.watch().listen(
+          (_) => notifyShutdown(),
+          onError: (_, _) {},
+        );
+      } catch (_) {
+        _sighupSubscription = null;
+      }
     }
   }
 

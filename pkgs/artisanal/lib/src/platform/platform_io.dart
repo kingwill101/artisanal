@@ -21,7 +21,13 @@ ProcessSignalWatcher _watchSignal(
   void Function() handler,
 ) {
   try {
-    return signal.watch().listen((_) => handler());
+    return signal.watch().listen(
+      (_) => handler(),
+      // Some platforms report unsupported signals asynchronously as
+      // stream errors instead of throwing from watch(); swallow them
+      // so a watcher subscription can never crash the host process.
+      onError: (_, _) {},
+    );
   } catch (_) {
     // Watch is unsupported for this signal/platform (e.g. SIGTERM or
     // SIGHUP on Windows): callers treat null as no watcher installed.
@@ -39,11 +45,18 @@ ProcessSignalWatcher watchSigint(void Function() handler) =>
 /// first. Without a watcher the VM terminates immediately and a TUI
 /// can never restore the terminal (mouse modes, alt screen, ...).
 ProcessSignalWatcher watchSigterm(void Function() handler) =>
-    _watchSignal(io.ProcessSignal.sigterm, handler);
+    // Dart only supports watching SIGINT on Windows; SIGTERM fails
+    // there with an asynchronous SignalException (errno 50), so skip
+    // the watch entirely instead of subscribing and swallowing errors.
+    io.Platform.isWindows
+    ? null
+    : _watchSignal(io.ProcessSignal.sigterm, handler);
 
 /// Watches SIGHUP (terminal close, SSH drop, monitor pane kill).
 ProcessSignalWatcher watchSighup(void Function() handler) =>
-    _watchSignal(io.ProcessSignal.sighup, handler);
+    io.Platform.isWindows
+    ? null
+    : _watchSignal(io.ProcessSignal.sighup, handler);
 
 void killProcess(int pid) {
   try {
