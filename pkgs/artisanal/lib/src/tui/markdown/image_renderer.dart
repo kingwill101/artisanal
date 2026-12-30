@@ -6,13 +6,13 @@ import '../../style/style.dart';
 import 'package:ultraviolet/rendering.dart'
     show ITerm2Image, KittyImage, SixelImage;
 
-// The io variant rasterizes SVG through pure_svg/pure_ui, which requires
-// dart:nativewrappers (via dart:ffi). Gate on dart.library.io here and let
-// the io entry file re-check nativewrappers: nativewrappers alone also
-// selects the io variant under dart2wasm, where dart:ffi is unavailable
-// and the compile fails. Targets failing either check use the stub.
+// The io variant rasterizes SVG through pure_svg/pure_ui (dart:ffi).
+// Gate on dart.library.io (the modern native/web platform split): VM and
+// Flutter select the io variant; web/wasm (io absent) use the stub. The
+// legacy dart.library.nativewrappers flag is not used — it also selects
+// the io variant under dart2wasm, where dart:ffi is unavailable.
 import 'image_renderer_platform_stub.dart'
-    if (dart.library.io) 'image_renderer_platform_io_entry.dart'
+    if (dart.library.io) 'image_renderer_platform_io.dart'
     as platform;
 
 /// Terminal image protocol for rendering images inline.

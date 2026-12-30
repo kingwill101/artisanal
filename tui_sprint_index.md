@@ -74,6 +74,7 @@ Owner: browser-prototype worker — delta://thread/ksQQRvnNxsGnRsCQBFs7IlNvtJLOA
   focus handle, container sizing, focus-scoped listeners, input encoder
   (modifiers/paste/IME), idle frame-tick opt-out — done, merged (wave-2 scoped-host worker finished + headless-verified before halt landed; spike worker redirected to Worker-phase only)
 - [x] B5. `ultraviolet`: `CanvasTerminalRenderer` accepts DOM + Offscreen 2D contexts (JSObject view) — done, merged with B4
+- [x] B7. Worker phase: `runBrowserProgramInWorker` + `startBrowserWorkerProgram` bridge (same handle surface), counter worker demo — done, merged + headless-verified (Ctrl/Cmd+V paste pass-through fix included)
 - [ ] B6. Docs demo pipeline: registry in `website/scripts/`, generated
   dispatcher entry w/ deferred imports, `dart compile wasm -O4
   --no-source-maps` to `website/static/live-demos/` — `blocked: B4`
@@ -92,7 +93,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   harmonica integrator (ω=√(k/m), ζ=c/2√(km)), 4ms sub-step / 64ms clamp,
   settle precision — done, merged
 - [x] C3. Widgets: `animateWith` + `ImplicitlyAnimatedWidget(motion:)` simulation factory — done in worker (merge pending)
-- [ ] C4. Prove in widgets: tui `motion`/`glide` ports — `blocked: C3`
+- [ ] C4. Prove in widgets: tui `motion`/`glide` ports — `in-progress` (proof-demos worker + FrameView glide)
 - [x] C5. Bubbles/`FrameView`: progress migrated (wave 1) + `MotionTicker`/`MotionTickMsg` tick adapter w/ demo proof — done in worker (merge pending)
 - [x] C6. Example duplicates deleted: cellbuffer on `SpringMotion`; views bounce kept local w/ equivalence comment (standalone TEA example can't import widgets)
 
@@ -123,7 +124,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   truncate, `border.dart` _maxRuneWidth.
 - [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `ready`
 - [ ] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
-  `ultraviolet` input vs `artisanal`) — `ready` (design), impl `blocked: D4`
+  `ultraviolet` input vs `artisanal`) — `in-progress` (keymap worker; D4 audit note first)
 
 ## E. Behaviors layer (Bubbles first, widgets reuse)
 
@@ -139,9 +140,9 @@ Existing proven pieces: `CanvasTerminalRenderer`
   app-global vs subtree-scoped (default app-level + scope IDs).
 - [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merge pending); collection/tree-collection adapters remain
 - [ ] E3. List-navigation + typeahead done in worker (merge pending, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection state + scroll/reveal behaviours remain
-- [ ] E4. Popup stack: dismiss + focus-trap + position; layers — `blocked: E1`
+- [ ] E4. Popup stack: dismiss + focus-trap + position; layers — `in-progress` (popup-stack worker: LayerHost + position/dismiss/focus-trap/popup)
 - [ ] E5. Pointer: capture, drag, press, resize — `blocked: E1`
-- [ ] E6. Text: text-editing core, input-history, range, grid-navigation — `blocked: E1`
+- [ ] E6. Text: text-editing core, input-history, range, grid-navigation — `in-progress` (text-editing behavior worker, first slice)
 - [ ] E7. Incremental filter (`createFilter` parity: budgeted scan,
   match reuse, match highlighting) — `blocked: E1` (logs/million proof)
 
@@ -150,7 +151,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
 - [ ] F1. Controlled/`defaultValue`/change-callback contract translated to
   TEA bubbles and widget props — `blocked: E1`
 - [ ] F2. List family on E2/E3: listbox, select, radio, checkbox,
-  table, tree — `blocked: E2, E3, F1`
+  table, tree — `in-progress` (select/table/tree delegation worker)
 - [ ] F3. Text family: input, textarea, form (validate→focus-first-invalid),
   text marks, text selection — `blocked: E6, F1`
 - [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `blocked: E4, E5, F1`
@@ -175,18 +176,18 @@ Existing proven pieces: `CanvasTerminalRenderer`
   agent layer (G1 pivot — schema-first codecs/validation/JSON-Schema
   export instead of hand-rolled DTO parsing).
 - [ ] G3. Stdio MCP bridge (`initialize/ping/tools/list/tools/call`,
-  `snapshot`+`act`) — `blocked: G1/G2 impl dispatch` (design ready:
+  `snapshot`+`act`) — `in-progress` (runtime/bridge worker)
   bridge never owns the TTY; diagnostics to stderr only)
 - [x] G4. **Decision:** Windows transport — loopback TCP on all native
   platforms, ephemeral port + per-run bearer token in private rendezvous
   file (design recommendation; Unix sockets optional later, named pipes
   rejected: no portable dart:io API)
-- [ ] G5. Tests: semantic API w/o PTY, refusal/rollback, ambiguity — `blocked: G3`
+- [ ] G5. Tests: semantic API w/o PTY, refusal/rollback, ambiguity — `in-progress` (runtime/bridge worker incl. tests)
 
 ## H. Prompts & CLI DX
 
 - [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `ready`
-- [ ] H2. `doctor` (toolchain/terminal/project report) — `ready`
+- [ ] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
 - [ ] H3. `init` scaffold (workspace-compatible) — `ready`
 - [ ] H4. `check` (analyze/wrapper separation) — `ready`
 - [ ] H5. Example launcher/gallery in terminal (previews optional) — `ready`
@@ -217,13 +218,13 @@ byte/event capture, output waits, replayable JSONL traces.
 ## J. Game helpers (lower priority)
 
 - [ ] J1. Sprite/tilemap/camera/fixed-step (`draw*` in `ultraviolet`,
-  simulation in `artisanal`) — `ready`
+  simulation in `artisanal`) — `in-progress` (game helpers worker)
 - [ ] J2. Proof port: `ember` — `blocked: J1, D2`
 
 ## K. Documentation site (worker; gated on B)
 
 - [ ] K1. Stack spike recommendation: stay Docusaurus vs Next/fumadocs —
-  `ready` (research only; build `blocked: B3`)
+  `done` (recommendation: STAY on Docusaurus and extend — live demos via registry+deferred dispatcher, snippet-parity CI, dartdoc link-out, llms.txt; build gated on B6)
 - [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
   guides/reference/examples — `blocked: K1`
 - [ ] K3. Live demo embedding (per B4 host) — `blocked: B4, K2`

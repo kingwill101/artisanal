@@ -24,12 +24,11 @@ import 'images.dart' show renderImage;
 
 import 'package:ultraviolet/rendering.dart' as uv_wrap;
 
-// See image_renderer.dart: the io variant needs dart:io and
-// dart:nativewrappers (via pure_svg/pure_ui); the io entry file re-checks
-// nativewrappers so dart2wasm (nativewrappers present, dart:ffi absent)
-// falls back to the stub loader.
+// See image_renderer.dart: gate on dart.library.io (not the legacy
+// dart.library.nativewrappers flag, which also matches under dart2wasm
+// where the io variant's dart:ffi dependency is unavailable).
 import 'image_bytes_loader_stub.dart'
-    if (dart.library.io) 'image_bytes_loader_io_entry.dart'
+    if (dart.library.io) 'image_bytes_loader_io.dart'
     as image_loader;
 import 'github_images.dart';
 import 'math.dart';
