@@ -605,6 +605,144 @@ void main() {
       expect(tester.app!.globalSelectedText, 'A\nfooter');
     });
 
+    test('transparent spaces let underlying text remain visible', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Stack(children: [Text('alpha'), Text('X    ', softWrap: false)]),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      expect(tester.view, contains('Xlpha'));
+
+      tester.mouseDown(1, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'lpha');
+    });
+
+    test('styled spaces still occlude underlying text', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Stack(
+          children: [
+            Text('alpha'),
+            Text(
+              'X    ',
+              softWrap: false,
+              style: Style()..background(const AnsiColor(160)),
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'X    ');
+    });
+
+    test('ClipRect paint translation applies to hit testing', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            ClipRect(top: 1, height: 1, child: Text('\nNEW')),
+            Text('footer'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(3, 0);
+      tester.mouseUp(3, 0);
+      expect(tester.app!.globalSelectedText, 'NEW');
+    });
+
+    test('cancelled global drag discards pending release', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      var opened = 0;
+      await tester.pumpWidget(
+        Column(
+          children: [
+            Text('alpha'),
+            MarkdownText(
+              data: '[link](https://example.com)',
+              onLinkTap: (_) {
+                opened++;
+                return null;
+              },
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      final link = tester.locateText('link');
+      expect(link, isNotNull);
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(3, 0);
+      tester.sendMsg(
+        const tui.MouseMsg(
+          action: tui.MouseAction.wheel,
+          button: tui.MouseButton.wheelDown,
+          x: 1,
+          y: 0,
+        ),
+      );
+      tester.mouseUp(link!.x + 1, link.y);
+      expect(opened, 0);
+
+      tester.tapAt(link.x + 1, link.y);
+      expect(opened, 1);
+    });
+
+    test('scroll-cancelled global drag discards pending release', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+      addTearDown(tester.dispose);
+      var opened = 0;
+      final scroll = WidgetScrollController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(
+              height: 2,
+              child: SingleChildScrollView(
+                controller: scroll,
+                child: Column(
+                  children: [for (var i = 0; i < 6; i++) Text('row$i')],
+                ),
+              ),
+            ),
+            MarkdownText(
+              data: '[link](https://example.com)',
+              onLinkTap: (_) {
+                opened++;
+                return null;
+              },
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      final link = tester.locateText('link');
+      expect(link, isNotNull);
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(3, 0);
+      scroll.jumpTo(1);
+      tester.pump();
+      tester.mouseUp(link!.x + 1, link.y);
+      expect(opened, 0);
+
+      tester.tapAt(link.x + 1, link.y);
+      expect(opened, 1);
+    });
+
     test('overlapping Stack text only selects the top text', () async {
       final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
       addTearDown(tester.dispose);
@@ -868,6 +1006,39 @@ void main() {
       expect(tester.app!.globalSelectedText, '');
     });
 
+    test(
+      'pointer-started global selection blurs every focused input',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+        addTearDown(tester.dispose);
+        final first = FocusController();
+        final second = FocusController();
+        await tester.pumpWidget(
+          Column(
+            children: [
+              TextField(focusController: first, focusId: 'first'),
+              TextField(focusController: second, focusId: 'second'),
+              Text('alpha'),
+            ],
+          ),
+          textSelectionMode: TextSelectionMode.global,
+        );
+        first.requestFocus('first');
+        second.requestFocus('second');
+        tester.pump();
+        expect(first.focusedId, 'first');
+        expect(second.focusedId, 'second');
+
+        final alpha = tester.locateText('alpha')!;
+        tester.mouseDown(alpha.x, alpha.y);
+        tester.mouseMove(alpha.x + 5, alpha.y);
+        tester.mouseUp(alpha.x + 5, alpha.y);
+        expect(first.focusedId, isNull);
+        expect(second.focusedId, isNull);
+        expect(tester.app!.globalSelectedText, 'alpha');
+      },
+    );
+
     test('pointer-started global selection blurs a focused input', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       addTearDown(tester.dispose);
@@ -899,6 +1070,36 @@ void main() {
         tester.terminalOutput.contains(base64.encode(utf8.encode('alpha'))),
         isTrue,
       );
+    });
+
+    test('scroll inside clipped multiline Text clears selection', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      final scroll = WidgetScrollController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(
+              height: 1,
+              child: SingleChildScrollView(
+                controller: scroll,
+                child: Text('alpha\nbravo\ncharlie'),
+              ),
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'alpha');
+
+      scroll.jumpTo(1);
+      tester.pump();
+      expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+      expect(tester.app!.globalSelectedText, '');
     });
 
     test('completed global selection clears when content scrolls', () async {

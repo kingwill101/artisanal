@@ -103,8 +103,9 @@ abstract class RenderObject {
     // Test children in reverse order (last painted = on top).
     for (var i = children.length - 1; i >= 0; i--) {
       final child = children[i];
-      final childX = localX - child.offset.dx;
-      final childY = localY - child.offset.dy;
+      final paintOffset = descendantPaintOffset;
+      final childX = localX - child.offset.dx - paintOffset.dx;
+      final childY = localY - child.offset.dy - paintOffset.dy;
       if (childX < 0 ||
           childY < 0 ||
           childX >= child.size.width ||

@@ -393,6 +393,7 @@ class _SelectionParticipant {
     required this.getGlobalOrigin,
     required this.getContentLines,
     this.getVisibleSpans,
+    this.contentOrigin,
     this.highlightStyle,
     this.highlightRangesByLine,
   });
@@ -401,6 +402,10 @@ class _SelectionParticipant {
   final SelectionPoint Function() getGlobalOrigin;
   final List<String> Function() getContentLines;
   final List<List<SelectionCellRange>>? Function()? getVisibleSpans;
+
+  /// Unclipped content origin in screen coordinates, used to detect scroll
+  /// movement even when clipping cancels the visible slice's translation.
+  final SelectionPoint? contentOrigin;
 
   /// Optional widget-local selection highlight style overriding the app
   /// theme style for this participant's cells.

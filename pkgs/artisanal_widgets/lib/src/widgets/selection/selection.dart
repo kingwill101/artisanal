@@ -12,6 +12,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:artisanal/markdown.dart' show AnsiRendererOptions;
+import 'package:artisanal/uv.dart'
+    show Canvas, Cell, StyledString, UnderlineStyle;
 import 'package:artisanal/runtime.dart'
     show
         Cmd,

@@ -119,7 +119,6 @@ bool blurFocusedTextInput(Element root) {
   }
 
   void visit(Element element) {
-    if (blurred) return;
     if (element is StatefulElement) {
       final state = element.state;
       if (state is _TextFieldState && state._focused) {
@@ -129,16 +128,13 @@ bool blurFocusedTextInput(Element root) {
           state.setState(() {});
         });
         blurred = true;
-        return;
-      }
-      if (state is _TextAreaState && state._focused) {
+      } else if (state is _TextAreaState && state._focused) {
         blur(state._focusController, state._syncFocusFromController, () {
           state._focused = false;
           state._model.blur();
           state.setState(() {});
         });
         blurred = true;
-        return;
       }
     }
     for (final child in element.children) {

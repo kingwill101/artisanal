@@ -228,7 +228,10 @@ class WidgetApp
       _globalSelectionController = null;
       previous.removeListener(_handleGlobalSelectionChanged);
       _globalSelectionParticipants.clear();
-      _globalDragActive = false;
+      if (_globalDragActive) {
+        _globalDragActive = false;
+        _globalCancelledReleasePending = true;
+      }
       previous.clearSelection();
     }
     _updateSelectionModeTree();
@@ -249,6 +252,7 @@ class WidgetApp
   SelectionController? _globalSelectionController;
   final Set<Object> _globalSelectionParticipants = <Object>{};
   bool _globalDragActive = false;
+  bool _globalCancelledReleasePending = false;
   bool _selectionOverlayDirty = false;
 
   /// The app-owned [SelectionController] in global selection mode, or `null`.
@@ -638,6 +642,22 @@ class WidgetApp
             (element) => !element.state.mounted,
           );
         }
+        if (msg.action == MouseAction.press &&
+            msg.button == MouseButton.left &&
+            _globalCancelledReleasePending) {
+          _globalCancelledReleasePending = false;
+        }
+        if (_globalCancelledReleasePending &&
+            msg.action == MouseAction.release &&
+            msg.button == MouseButton.left) {
+          // A global drag was cancelled before the button came up. Consume
+          // that release so it cannot activate a control that never got the
+          // matching press.
+          _globalCancelledReleasePending = false;
+          root = _currentRoot();
+          _dirty = _dirty || _tree.hasDirty || _tree.hasPaintDirty;
+          return (this, _coalesceCommands(cmds));
+        }
         final isWheel =
             msg.action == MouseAction.wheel ||
             msg.button == MouseButton.wheelUp ||
@@ -649,6 +669,7 @@ class WidgetApp
           // pointing at different content; cancel the drag and let the wheel
           // dispatch normally.
           _globalDragActive = false;
+          _globalCancelledReleasePending = true;
           _globalSelectionController?.clearSelection();
         } else if (_globalDragActive &&
             (msg.action == MouseAction.motion ||
@@ -1093,6 +1114,7 @@ class WidgetApp
     );
     if (_globalDragActive && !controller.selecting) {
       _globalDragActive = false;
+      _globalCancelledReleasePending = true;
     }
   }
 

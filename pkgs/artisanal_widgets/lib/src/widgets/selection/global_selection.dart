@@ -95,8 +95,10 @@ class _GlobalTextSnapshot {
     required this.renderObject,
     required this.originX,
     required this.originY,
+    required this.contentOrigin,
     required this.lines,
     required this.baseSpans,
+    required this.paintedSpans,
     this.highlightStyle,
     this.highlightRangesByLine,
   });
@@ -104,11 +106,81 @@ class _GlobalTextSnapshot {
   final RenderObject renderObject;
   final int originX;
   final int originY;
+  final SelectionPoint contentOrigin;
   final List<String> lines;
   final List<List<SelectionCellRange>> baseSpans;
+  final List<List<SelectionCellRange>> paintedSpans;
   final Style? highlightStyle;
   final List<List<StyleRange>>? highlightRangesByLine;
   List<List<SelectionCellRange>> visibleSpans = const [];
+}
+
+final Map<String, List<SelectionCellRange>> _paintedRangeCache = {};
+
+bool _isTransparentSpaceCell(Cell? cell) {
+  if (cell == null || cell.isZero) return true;
+  if (cell.content != ' ' || cell.width != 1) return false;
+  if (cell.isEmpty) return true;
+  final style = cell.style;
+  final hasVisibleSpaceAttrs = (style.attrs & 32) != 0;
+  return style.fg == null &&
+      style.bg == null &&
+      style.underlineColor == null &&
+      style.underline == UnderlineStyle.none &&
+      !hasVisibleSpaceAttrs &&
+      cell.link.isZero;
+}
+
+/// Returns the cell ranges a styled line actually paints.
+///
+/// Mirrors `drawStyledContent`'s rule that unstyled single-width spaces
+/// remain transparent instead of overwriting cells underneath.
+List<SelectionCellRange> _paintedCellRangesForLine(String line) {
+  final cached = _paintedRangeCache[line];
+  if (cached != null) return cached;
+  final width = Style.visibleLength(Style.stripAnsi(line));
+  if (width <= 0) {
+    const ranges = <SelectionCellRange>[];
+    _cachePaintedRanges(line, ranges);
+    return ranges;
+  }
+  if (!line.contains(' ') && !line.contains('\t')) {
+    final ranges = <SelectionCellRange>[(start: 0, end: width)];
+    _cachePaintedRanges(line, ranges);
+    return ranges;
+  }
+
+  final styled = StyledString(line);
+  final bounds = styled.bounds();
+  final ranges = <SelectionCellRange>[];
+  if (bounds.width > 0 && bounds.height > 0) {
+    final canvas = Canvas(bounds.width, bounds.height);
+    styled.draw(canvas, canvas.bounds());
+    int? runStart;
+    for (var x = 0; x < bounds.width; x++) {
+      final cell = canvas.cellAt(x, 0);
+      final painted = !_isTransparentSpaceCell(cell);
+      if (painted) {
+        runStart ??= x;
+      } else if (runStart != null) {
+        ranges.add((start: runStart, end: x));
+        runStart = null;
+      }
+    }
+    if (runStart != null) {
+      ranges.add((start: runStart, end: bounds.width));
+    }
+  }
+  final result = List<SelectionCellRange>.unmodifiable(ranges);
+  _cachePaintedRanges(line, result);
+  return result;
+}
+
+void _cachePaintedRanges(String line, List<SelectionCellRange> ranges) {
+  if (_paintedRangeCache.length >= 512) {
+    _paintedRangeCache.remove(_paintedRangeCache.keys.first);
+  }
+  _paintedRangeCache[line] = ranges;
 }
 
 /// Returns the screen-space bounds that clip [ro]'s paint output.
@@ -212,6 +284,19 @@ List<SelectionCellRange> _mergeCellRanges(List<SelectionCellRange> ranges) {
   return merged;
 }
 
+List<SelectionCellRange> _subtractCellRangeList(
+  List<SelectionCellRange> raw,
+  List<SelectionCellRange> covered,
+) {
+  if (raw.isEmpty) return const [];
+  if (covered.isEmpty) return raw;
+  final result = <SelectionCellRange>[];
+  for (final range in raw) {
+    result.addAll(_subtractCellRanges(range, covered));
+  }
+  return result;
+}
+
 List<SelectionCellRange> _subtractCellRanges(
   SelectionCellRange raw,
   List<SelectionCellRange> covered,
@@ -254,6 +339,7 @@ _GlobalTextSnapshot? _snapshotGlobalText(RenderObject ro) {
   final localClipRight = clip.right - rawOriginX;
   final lines = rawLines.sublist(visibleStart, visibleEnd);
   final baseSpans = <List<SelectionCellRange>>[];
+  final paintedSpans = <List<SelectionCellRange>>[];
   for (final line in lines) {
     final width = Style.visibleLength(Style.stripAnsi(line));
     final start = math.max(0, localClipLeft);
@@ -261,6 +347,17 @@ _GlobalTextSnapshot? _snapshotGlobalText(RenderObject ro) {
     baseSpans.add(
       end > start ? <SelectionCellRange>[(start: start, end: end)] : const [],
     );
+    final painted = <SelectionCellRange>[];
+    if (end > start) {
+      for (final range in _paintedCellRangesForLine(line)) {
+        final clippedStart = math.max(start, range.start);
+        final clippedEnd = math.min(end, range.end);
+        if (clippedEnd > clippedStart) {
+          painted.add((start: clippedStart, end: clippedEnd));
+        }
+      }
+    }
+    paintedSpans.add(painted);
   }
   Style? highlightStyle;
   List<List<StyleRange>>? highlightRangesByLine;
@@ -280,8 +377,10 @@ _GlobalTextSnapshot? _snapshotGlobalText(RenderObject ro) {
     renderObject: ro,
     originX: rawOriginX,
     originY: originY,
+    contentOrigin: (x: rawOriginX, y: rawOriginY),
     lines: List<String>.unmodifiable(lines),
     baseSpans: baseSpans,
+    paintedSpans: paintedSpans,
     highlightStyle: highlightStyle,
     highlightRangesByLine: highlightRangesByLine,
   );
@@ -320,40 +419,84 @@ void syncGlobalSelectionParticipants({
   visit(root);
 
   // Paint order is traversal order: later entries paint over earlier ones.
-  // Walk backwards, tracking cells already claimed by later text so hidden
-  // cells are removed from each participant's visible spans.
-  final coveredByRow = <int, List<SelectionCellRange>>{};
+  // Only cells actually painted by an entry occlude cells beneath it;
+  // transparent unstyled spaces let lower text show through.
+  final totalPaintedByRow = <int, List<SelectionCellRange>>{};
+  for (final entry in entries) {
+    for (var y = 0; y < entry.paintedSpans.length; y++) {
+      final painted = entry.paintedSpans[y];
+      if (painted.isEmpty) continue;
+      final globalY = entry.originY + y;
+      totalPaintedByRow[globalY] = _mergeCellRanges([
+        ...?totalPaintedByRow[globalY],
+        for (final span in painted)
+          (start: entry.originX + span.start, end: entry.originX + span.end),
+      ]);
+    }
+  }
+
+  final laterPaintedByRow = <int, List<SelectionCellRange>>{};
+  final claimedUnpaintedByRow = <int, List<SelectionCellRange>>{};
   for (var i = entries.length - 1; i >= 0; i--) {
     final entry = entries[i];
     final visibleRows = <List<SelectionCellRange>>[];
     var hasVisibleText = false;
-    final rawByRow = <int, List<SelectionCellRange>>{};
 
     for (var y = 0; y < entry.lines.length; y++) {
       final globalY = entry.originY + y;
-      final rawRow = <SelectionCellRange>[
+      final laterPainted =
+          laterPaintedByRow[globalY] ?? const <SelectionCellRange>[];
+      final totalPainted =
+          totalPaintedByRow[globalY] ?? const <SelectionCellRange>[];
+      final claimed =
+          claimedUnpaintedByRow[globalY] ?? const <SelectionCellRange>[];
+
+      final paintedGlobal = <SelectionCellRange>[
+        for (final span in entry.paintedSpans[y])
+          (start: entry.originX + span.start, end: entry.originX + span.end),
+      ];
+      final visiblePaintedGlobal = <SelectionCellRange>[];
+      for (final span in paintedGlobal) {
+        visiblePaintedGlobal.addAll(_subtractCellRanges(span, laterPainted));
+      }
+
+      final baseGlobal = <SelectionCellRange>[
         for (final span in entry.baseSpans[y])
           (start: entry.originX + span.start, end: entry.originX + span.end),
       ];
-      rawByRow[globalY] = rawRow;
-      final covered = coveredByRow[globalY] ?? const <SelectionCellRange>[];
-      final visibleRow = <SelectionCellRange>[];
-      for (final raw in rawRow) {
-        for (final visible in _subtractCellRanges(raw, covered)) {
-          final localStart = visible.start - entry.originX;
-          final localEnd = visible.end - entry.originX;
-          if (localEnd > localStart) {
-            visibleRow.add((start: localStart, end: localEnd));
-            hasVisibleText = true;
-          }
-        }
+      final visibleUnpaintedGlobal = _subtractCellRangeList(
+        _subtractCellRangeList(baseGlobal, totalPainted),
+        claimed,
+      );
+
+      final visibleLocal = <SelectionCellRange>[
+        for (final range in [
+          ...visiblePaintedGlobal,
+          ...visibleUnpaintedGlobal,
+        ])
+          (start: range.start - entry.originX, end: range.end - entry.originX),
+      ];
+      final mergedVisible = _mergeCellRanges(visibleLocal);
+      visibleRows.add(mergedVisible);
+      if (mergedVisible.isNotEmpty) hasVisibleText = true;
+
+      if (visibleUnpaintedGlobal.isNotEmpty) {
+        claimedUnpaintedByRow[globalY] = _mergeCellRanges([
+          ...?claimedUnpaintedByRow[globalY],
+          ...visibleUnpaintedGlobal,
+        ]);
       }
-      visibleRows.add(visibleRow);
     }
 
-    for (final row in rawByRow.entries) {
-      final existing = coveredByRow[row.key];
-      coveredByRow[row.key] = _mergeCellRanges([...?existing, ...row.value]);
+    for (var y = 0; y < entry.paintedSpans.length; y++) {
+      final painted = entry.paintedSpans[y];
+      if (painted.isEmpty) continue;
+      final globalY = entry.originY + y;
+      laterPaintedByRow[globalY] = _mergeCellRanges([
+        ...?laterPaintedByRow[globalY],
+        for (final span in painted)
+          (start: entry.originX + span.start, end: entry.originX + span.end),
+      ]);
     }
 
     entry.visibleSpans = hasVisibleText ? visibleRows : const [];
@@ -368,6 +511,7 @@ void syncGlobalSelectionParticipants({
     final ro = entry.renderObject;
     seen.add(ro);
     final origin = (x: entry.originX, y: entry.originY);
+    final contentOrigin = entry.contentOrigin;
     final lines = entry.lines;
     final spans = entry.visibleSpans;
     controller._registerParticipant(
@@ -376,6 +520,7 @@ void syncGlobalSelectionParticipants({
         getGlobalOrigin: () => origin,
         getContentLines: () => lines,
         getVisibleSpans: () => spans,
+        contentOrigin: contentOrigin,
         highlightStyle: entry.highlightStyle,
         highlightRangesByLine: entry.highlightRangesByLine,
       ),
@@ -388,7 +533,12 @@ void syncGlobalSelectionParticipants({
     final old = previous.remove(entry.renderObject);
     if (old == null) continue;
     final oldOrigin = old.globalOrigin;
-    if (oldOrigin.x != entry.originX || oldOrigin.y != entry.originY) {
+    final oldContentOrigin = old.contentOrigin;
+    if (oldOrigin.x != entry.originX ||
+        oldOrigin.y != entry.originY ||
+        (oldContentOrigin != null &&
+            (oldContentOrigin.x != entry.contentOrigin.x ||
+                oldContentOrigin.y != entry.contentOrigin.y))) {
       contentMoved = true;
     }
   }
