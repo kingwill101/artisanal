@@ -12,6 +12,7 @@ export 'cursor.dart';
 export 'decoder.dart';
 export 'drawable.dart';
 export 'effects.dart';
+export 'game.dart';
 export 'environ.dart';
 export 'event.dart';
 export 'event_stream.dart';

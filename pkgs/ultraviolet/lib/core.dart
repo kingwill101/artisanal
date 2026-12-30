@@ -26,6 +26,7 @@ export 'src/uv/cell.dart'
         UnderlineStyle;
 export 'src/uv/color_utils.dart';
 export 'src/uv/drawable.dart' show Drawable, EmptyDrawable;
+export 'src/uv/game.dart';
 export 'src/uv/geometry.dart' show Position, Rectangle, rect;
 export 'src/uv/layer.dart' show Layer, Compositor, newLayer, LayerHit;
 export 'src/uv/layout.dart';

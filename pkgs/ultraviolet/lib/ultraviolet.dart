@@ -91,6 +91,7 @@ export 'src/uv/filters.dart'
         GhostingFilter,
         CrtFilter,
         AtmosphereFilter;
+export 'src/uv/game.dart';
 export 'src/uv/effects.dart'
     show
         AmberTrailFilter,

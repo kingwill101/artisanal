@@ -1,5 +1,6 @@
 export 'motion.dart';
 export 'motion_ticker.dart';
+export 'game.dart';
 export 'behaviors/behaviors.dart';
 
 export 'terminal.dart'

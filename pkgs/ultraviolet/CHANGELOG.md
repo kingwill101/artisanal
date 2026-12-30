@@ -2,6 +2,13 @@
 
 ## 0.7.0
 
+- Added character-grid game painters exported from `core.dart`,
+  `rendering.dart`, `ultraviolet.dart`, and `uv.dart`: `Sprite` with
+  `Paint` palette entries and `drawSprite` (transparent spaces, wide glyphs
+  omitted, rect/screen clipping, rounded fractional positions) plus `Tilemap`
+  with `Tile` definitions and `drawTilemap` (camera-offset visible region,
+  tile queries/mutation/search, solid and outside-map rules).
+
 - Fixed grapheme width regressions: regional-indicator pairs measure as one
   flag cluster (pairing handled in `stringWidth`), single regional indicators
   and enclosed-alphanumeric emoji-presentation code points (🆎 🆑-🆚 etc.) are

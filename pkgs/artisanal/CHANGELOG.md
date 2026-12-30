@@ -20,6 +20,13 @@
   and `LayerHost`, with placement, Escape/outside dismissal, focus restore,
   and anchored overlay rendering) as the popup proof integration;
   `PopupOpenMsg`/`PopupCloseMsg`/`PopupToggleMsg` drive open state.
+- Added deterministic game simulation helpers exported from `runtime.dart`
+  and `tui.dart`: `Camera` (`follow` with map clamping), `FixedStep`
+  (fixed-rate accumulator with catch-up cap, `alpha` interpolation, and
+  explicit `advance(Duration)` returning `(steps, alpha)`), `Body` with
+  `moveBody` (X-then-Y axis collision, half-cell sub-steps, `Hit` flags),
+  `overlaps`, `touches`, and `lerp`. Added the `game_room_demo` example.
+
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
   `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a
