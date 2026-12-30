@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Diff-level keys are handled in the diff views: the dashboard/PR
+  diff surfaces claim diff keys (file cycling, layout, range,
+  sides, resolve) in the live hub path, the full-screen commit
+  diff page got its own `github-commit-diff` surface, and all
+  dialog states (action prompt, labels, commit detail, dispatch,
+  run logs, releases, detail/merge dialogs) now gate the hub so
+  their widgets keep the keyboard in the live program.
 - `?` now shows contextual help from inline panes: help is exempt
   from the detail-pane gate (except while typing a comment or in
   the labels dialog), in both the dashboard and PR view, and

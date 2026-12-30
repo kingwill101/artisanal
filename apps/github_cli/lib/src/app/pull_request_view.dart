@@ -238,7 +238,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         ),
       );
     }
-    final diffTab = _detailLoader.diffTabActive;
+    final diffTab = _detailLoader.diffTabActive && !modal;
     if (diffTab != _appliedPrDiffTab) {
       _appliedPrDiffTab = diffTab;
       _hub.replace(
@@ -434,7 +434,11 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
       _detail.repoBrowserOpen ||
       _detail.codeSearchOpen ||
       _detail.actionPrompt != null ||
-      _detail.repositoryLabelsItem != null;
+      _detail.repositoryLabelsItem != null ||
+      _detail.commitDetailOpen ||
+      _detail.dispatchOpen ||
+      _detail.runLogsOpen ||
+      _detail.releasesOpen;
 
   tui.Cmd? _dispatchPrAction(tui.KeymapActionMsg msg) {
     if (_prBlockingShortcuts) return null;

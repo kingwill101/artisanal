@@ -764,7 +764,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ),
       );
     }
-    final focused = _uiState.layoutMode.isFocused;
+    final focused = _uiState.layoutMode.isFocused && !modal;
     if (focused != _appliedFocused) {
       _appliedFocused = focused;
       _hub.replace(
@@ -774,7 +774,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ),
       );
     }
-    final runTab = _detailLoader.runTabActive;
+    final runTab = _detailLoader.runTabActive && !modal;
     if (runTab != _appliedRunTab) {
       _appliedRunTab = runTab;
       _hub.replace(
@@ -784,7 +784,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         ),
       );
     }
-    final diffTab = _detailLoader.diffTabActive;
+    final diffTab = _detailLoader.diffTabActive && !modal;
     if (diffTab != _appliedDiffTab) {
       _appliedDiffTab = diffTab;
       _hub.replace(
@@ -830,7 +830,17 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
       _detail.repoBrowserOpen ||
       _detail.codeSearchOpen ||
       _detail.createIssueOpen ||
-      _detail.repositoryListOpen;
+      _detail.repositoryListOpen ||
+      // Dialogs/prompts whose widgets own the keyboard: the hub must
+      // not claim their keys (bindings empty + dispatch gated).
+      _detail.actionPrompt != null ||
+      _detail.repositoryLabelsItem != null ||
+      _detail.commitDetailOpen ||
+      _detail.dispatchOpen ||
+      _detail.runLogsOpen ||
+      _detail.releasesOpen ||
+      _detail.detailItem != null ||
+      _detail.mergeInfoItem != null;
 
   /// An inline detail pane (comments/merge/labels/prompt) is open:
   /// most plain shortcuts are suppressed (load-next-page and the

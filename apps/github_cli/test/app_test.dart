@@ -1610,6 +1610,98 @@ void main() {
     await _pumpUntil(tester, () => tester.view.contains('Files changed PR #9'));
   });
 
+  test(
+    'hub does not claim keys in dialogs; commit diff page owns its keys',
+    () async {
+      final tester = WidgetTester(screenWidth: 120, screenHeight: 40);
+      addTearDown(() => tester.dispose());
+      final hub = tui.KeymapHub();
+      final client = _FakeGithubClient(_sampleDashboard());
+
+      await tester.pumpWidget(
+        GithubCliDashboard(
+          client: client,
+          repository: 'kingwill101/artisanal',
+          keymapHub: hub,
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+      tester.sendKey('f');
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.tab)));
+      await _pumpUntil(tester, () => tester.view.contains('Wire widgets'));
+      tester.tap(tester.find.textLocation('Wire widgets'));
+      await _pumpUntil(tester, () => tester.view.contains('+added line'));
+
+      // Commit detail dialog owns the keyboard: j passes through.
+      final dialogKey = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'j'.codeUnits)),
+      );
+      expect(dialogKey, isA<tui.KeyMsg>());
+
+      // Full-screen commit diff page claims diff keys on its surface.
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+      await _pumpUntil(tester, () => tester.view.contains('esc back'));
+      tester.pump();
+
+      final pageAction = hub.onSend(
+        tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 's'.codeUnits)),
+      );
+      expect(pageAction, isA<tui.KeymapActionMsg>());
+      final resolved = pageAction! as tui.KeymapActionMsg;
+      expect(resolved.id, 'commitCycleLayout');
+      expect(resolved.surfaceId, 'github-commit-diff');
+
+      tester.sendMsg(resolved);
+      await _pumpUntil(tester, () => tester.view.contains('side-by-side'));
+    },
+  );
+
+  test('hub diff surface claims diff keys in the dashboard diff tab', () async {
+    final tester = WidgetTester(screenWidth: 170, screenHeight: 40);
+    addTearDown(() => tester.dispose());
+    final hub = tui.KeymapHub();
+    final client = _FakeGithubClient(
+      _sampleDashboard('dart-lang/sdk'),
+      diffFiles: const [
+        GithubPullRequestDiffFile(
+          filename: 'lib/main.dart',
+          additions: 1,
+          patch:
+              "@@ -1,3 +1,4 @@\n void main() {\n"
+              "+  print('new terminal dashboard');\n}\n",
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      GithubCliDashboard(
+        client: client,
+        repository: 'dart-lang/sdk',
+        keymapHub: hub,
+      ),
+    );
+    await _pumpUntil(tester, () => tester.view.contains('Add gh tui'));
+
+    final openDiff = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'd'.codeUnits)),
+    );
+    expect(openDiff, isA<tui.KeymapActionMsg>());
+    tester.sendMsg(openDiff!);
+    await _pumpUntil(tester, () => tester.view.contains('modified'));
+
+    final toggleFiles = hub.onSend(
+      tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: 'F'.codeUnits)),
+    );
+    expect(toggleFiles, isA<tui.KeymapActionMsg>());
+    final resolved = toggleFiles! as tui.KeymapActionMsg;
+    expect(resolved.id, 'diffToggleFiles');
+    expect(resolved.surfaceId, 'github-diff');
+
+    tester.sendMsg(resolved);
+    await _pumpUntil(tester, () => !tester.view.contains('modified'));
+  });
+
   test('t cycles dashboard themes', () async {
     final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
     addTearDown(() => tester.dispose());
