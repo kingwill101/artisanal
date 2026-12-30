@@ -143,11 +143,18 @@ Compare visible output with full highlighting after jumps and edits
 inside multiline strings and comments. Keep the [Tree-sitter](lib/src/syntax/tree_sitter_highlighter.dart)
 full-parse guard until that provider supports bounded input with context.
 
-Audit LSP lifecycle separately. The workspace guards change notifications
-above 8 million graphemes, but open still passes full text to a configured
-service and queued save reads the entire controller text. Test above
-and below the limit, including crossing it in both directions. Ensure a
-server cannot apply stale results after sync stops. Keep disk saves exact.
+Audit LSP lifecycle separately. The workspace now guards every
+full-text send above 8 million graphemes through
+`EditorBuffer.canSyncLanguageDocument` — didOpen (open/rename/
+save-as), didChange, didSave, inlay refresh — and applies
+workspace edits to large open buffers as local range edits.
+Disk saves stream from a document snapshot in bounded line
+chunks (`EditorFileRepository.writeDocument`) instead of
+joining the whole text: at 594 MB a save measured 3.07 s before
+and 1.59 s after (disk flush bound), with byte-identical
+output. Still to test above and below the limit, including
+crossing it in both directions. Ensure a server cannot apply
+stale results after sync stops. Keep disk saves exact.
 
 ## 5. Improve scrolling without stale geometry
 

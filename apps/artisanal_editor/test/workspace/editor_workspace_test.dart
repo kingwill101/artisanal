@@ -406,6 +406,17 @@ final class _DelayedWriteRepository extends EditorFileRepository {
     await super.write(file, contents);
   }
 
+  @override
+  Future<void> writeDocument(
+    EditorFileEntry file,
+    TextDocument document,
+  ) async {
+    final pending = _PendingWrite(document.text);
+    writes.add(pending);
+    await pending.allowed.future;
+    await super.writeDocument(file, document);
+  }
+
   Future<void> waitForWriteCount(int count) async {
     final deadline = DateTime.now().add(const Duration(seconds: 2));
     while (writes.length < count) {

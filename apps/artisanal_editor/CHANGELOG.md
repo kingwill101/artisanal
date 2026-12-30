@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Saving a multi-MB buffer streams the document snapshot to
+  disk instead of joining and copying the whole text
+  (594 MB save: ~3.1 s → ~1.6 s). LSP didOpen/didSave full-text
+  sends now respect the same 8M-grapheme limit as change
+  sync, and workspace edits apply as local range edits on
+  large open buffers.
+
 - Fixed cursor-idle stalls after navigation and typing. Reference
   highlights read only the relevant lines. Automatic hover and reference
   requests respect the large-document language sync limit. Word yanks

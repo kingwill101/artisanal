@@ -591,11 +591,16 @@ final class EditorWorkspace {
     _activePath = file.path;
     _scheduleInlayRefresh(buffer);
     _scheduleSyntaxFolds(buffer);
-    _serviceFor(file.language)?.openDocument(
-      path: file.path,
-      languageId: file.language,
-      text: text,
-    );
+    // Full-text LSP sync is skipped above the large-document
+    // limit, including the initial didOpen (sending 594 MB to
+    // the server at open previously stalled startup).
+    if (buffer.canSyncLanguageDocument) {
+      _serviceFor(file.language)?.openDocument(
+        path: file.path,
+        languageId: file.language,
+        text: text,
+      );
+    }
     return buffer;
   }
 
@@ -1154,6 +1159,44 @@ final class EditorWorkspace {
     );
   }
 
+  /// Applies LSP edits to a large open buffer as descending
+  /// local range edits (UTF-16 positions converted per line), so
+  /// rename/code-action round-trips on multi-MB buffers do not
+  /// join and rebuild the whole text.
+  void _applyTextEditsToDocument(
+    EditorBuffer buffer,
+    List<EditorLanguageTextEdit> edits,
+  ) {
+    final sorted = [...edits]..sort((a, b) {
+      final byLine = b.startLine.compareTo(a.startLine);
+      return byLine != 0
+          ? byLine
+          : b.startCharacter.compareTo(a.startCharacter);
+    });
+    buffer.controller.model.editTransaction((model) {
+      int offsetFor(int line, int utf16Character) {
+        final document = model.document;
+        final clampedLine = line.clamp(0, document.lineCount - 1);
+        final column = lspUtf16ToGraphemeColumn(
+          document,
+          clampedLine,
+          utf16Character,
+          roundUp: false,
+        );
+        return document.lineStartOffset(clampedLine) + column;
+      }
+
+      for (final edit in sorted) {
+        model.replaceTextRange(
+          startOffset: offsetFor(edit.startLine, edit.startCharacter),
+          endOffset: offsetFor(edit.endLine, edit.endCharacter),
+          replacement: edit.newText,
+        );
+      }
+    });
+    buffer.controller.notifyModelChanged();
+  }
+
   /// Applies [edit]'s text edits, returning how many were applied
   /// and how many file operations were skipped (unsupported).
   Future<({int applied, int skippedFileOps})> applyWorkspaceEdit(
@@ -1165,7 +1208,14 @@ final class EditorWorkspace {
       if (edits.isEmpty) continue;
       final buffer = _bufferForPath(entry.key);
       if (buffer != null) {
-        buffer.controller.text = _applyTextEdits(buffer.controller.text, edits);
+        if (buffer.canSyncLanguageDocument) {
+          buffer.controller.text = _applyTextEdits(
+            buffer.controller.text,
+            edits,
+          );
+        } else {
+          _applyTextEditsToDocument(buffer, edits);
+        }
       } else {
         final file = _repository.entryForPath(entry.key, root: root);
         final text = await _repository.read(file);
@@ -1324,15 +1374,21 @@ final class EditorWorkspace {
       // A failed save must not permanently block later save attempts.
     }
     if (!_buffers.containsKey(buffer.file.path)) return;
-    final savedText = buffer.controller.text;
-    await _repository.write(buffer.file, savedText);
-    if (buffer.controller.text == savedText) {
+    // Stream the snapshot to disk (no whole-text join/copy);
+    // markSaved only if nothing changed while writing.
+    final snapshot = buffer.controller.document.copy();
+    await _repository.writeDocument(buffer.file, snapshot);
+    final current = buffer.controller.document;
+    if (identical(current.storageIdentity, snapshot.storageIdentity) &&
+        current.revision == snapshot.revision) {
       buffer.markSaved();
     }
-    _serviceFor(buffer.file.language)?.saveDocument(
-      path: buffer.file.path,
-      text: savedText,
-    );
+    if (buffer.canSyncLanguageDocument) {
+      _serviceFor(buffer.file.language)?.saveDocument(
+        path: buffer.file.path,
+        text: snapshot.text,
+      );
+    }
   }
 
   void close(EditorBuffer buffer) {
@@ -1416,11 +1472,13 @@ final class EditorWorkspace {
     _buffers[entry.path] = buffer;
     if (_activePath == oldPath) _activePath = entry.path;
     _serviceFor(oldLanguage)?.closeDocument(oldPath);
-    _serviceFor(entry.language)?.openDocument(
-      path: entry.path,
-      languageId: entry.language,
-      text: buffer.controller.text,
-    );
+    if (buffer.canSyncLanguageDocument) {
+      _serviceFor(entry.language)?.openDocument(
+        path: entry.path,
+        languageId: entry.language,
+        text: buffer.controller.text,
+      );
+    }
     await refreshFiles();
     return entry;
   }
@@ -1444,18 +1502,23 @@ final class EditorWorkspace {
     }
     await File(target).parent.create(recursive: true);
     final entry = _repository.entryForPath(target, root: root);
-    await _repository.write(entry, buffer.controller.text);
+    await _repository.writeDocument(
+      entry,
+      buffer.controller.document.copy(),
+    );
     _buffers.remove(oldPath);
     buffer.file = entry;
     _buffers[entry.path] = buffer;
     if (_activePath == oldPath) _activePath = entry.path;
     buffer.markSaved();
     _serviceFor(oldLanguage)?.closeDocument(oldPath);
-    _serviceFor(entry.language)?.openDocument(
-      path: entry.path,
-      languageId: entry.language,
-      text: buffer.controller.text,
-    );
+    if (buffer.canSyncLanguageDocument) {
+      _serviceFor(entry.language)?.openDocument(
+        path: entry.path,
+        languageId: entry.language,
+        text: buffer.controller.text,
+      );
+    }
     await refreshFiles();
     return entry;
   }
