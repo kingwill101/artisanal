@@ -156,7 +156,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   text marks, text selection — `in-progress` (form/marks worker)
 - [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `in-progress` (controls delegation worker)
 - [ ] F5. Parts/custom-body adaptation for widgets (interaction kept,
-  drawing replaced) — `in-progress` (custom item builders worker)
+  drawing replaced) — done, merged (NavigationList itemBuilder proof: NavigationListItemSpec + defaultItemBuilder delegation, behavior-owned interaction; generalization deferred)
 
 ## G. Agent / MCP subsystem
 
