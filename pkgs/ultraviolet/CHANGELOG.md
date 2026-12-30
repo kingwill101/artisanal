@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Cell.dispose` no longer recomputes packed content it just
+  cleared (redundant `_updatePackedContent()` call removed;
+  the dispose hot path in scrolling/painting profiles).
+
 - Recover from an interrupted CSI sequence without treating the next
   mouse report's coordinates as typed text.
 

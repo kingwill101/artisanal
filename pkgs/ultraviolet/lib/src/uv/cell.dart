@@ -566,7 +566,9 @@ final class Cell {
     _contentKind = _CellContentKind.empty;
     _contentValue = 0;
     _width = 0;
-    _updatePackedContent();
+    // No _updatePackedContent() here: the fields above already
+    // hold the exact empty state it would recompute via the
+    // content getter (matching resetToEmptyCell/resetToZeroCell).
   }
 
   /// Resets this cell to a canonical empty space cell.
