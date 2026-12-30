@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:artisanal/bubbles.dart';
-import 'package:artisanal/editor_core.dart'
     show
         EditorClipboardProvider,
         EditorCommandIds,
