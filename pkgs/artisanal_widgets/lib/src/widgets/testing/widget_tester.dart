@@ -466,6 +466,11 @@ class WidgetTester {
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
+  bool _mountScanZones = false;
+  bool _mountUseHitTesting = true;
+  bool _mountDebugOverlay = false;
+  DebugOverlayPosition? _mountDebugOverlayPosition;
+  ImageAutoMode _mountImageAutoMode = ImageAutoMode.portableFallback;
   String _lastView = '';
   String _lastRendererOutput = '';
   int _rendererWriteOffset = 0;
@@ -576,12 +581,37 @@ class WidgetTester {
     int? height,
   }) async {
     final start = DateTime.now();
+    // Flutter semantics: when a Program is already mounted with the
+    // same mount configuration, update the root widget in place so
+    // element subtree and State identity are preserved across calls.
+    if (_program != null && _app != null) {
+      final sameMount =
+          scanZones == _mountScanZones &&
+          useHitTesting == _mountUseHitTesting &&
+          debugOverlay == _mountDebugOverlay &&
+          debugOverlayPosition == _mountDebugOverlayPosition &&
+          imageAutoMode == _mountImageAutoMode &&
+          (width == null || width == screenWidth) &&
+          (height == null || height == screenHeight);
+      if (sameMount) {
+        print('tester.pumpWidget.update');
+        _app!.updateRoot(widget);
+        pump();
+        print('syncView complete after ${DateTime.now().difference(start)}');
+        return;
+      }
+    }
     // A tester has one active Program at a time. Dispose the previous one
     // before replacing its terminal and model so that its event loop cannot
     // continue writing into resources owned by the new mount.
     if (_program != null || _app != null) {
       await dispose();
     }
+    _mountScanZones = scanZones;
+    _mountUseHitTesting = useHitTesting;
+    _mountDebugOverlay = debugOverlay;
+    _mountDebugOverlayPosition = debugOverlayPosition;
+    _mountImageAutoMode = imageAutoMode;
     if (width != null) screenWidth = width;
     if (height != null) screenHeight = height;
     // Renderer output offsets belong to a terminal instance. A remount gets

@@ -1055,6 +1055,31 @@ class WidgetApp
     }
   }
 
+  /// Replaces the root widget in place, preserving element and
+  /// [State] identity where widget types and keys match (the
+  /// same update semantics Flutter's `testWidgets` pumpWidget
+  /// relies on). The next frame re-renders with the new root.
+  void updateRoot(Widget newRoot) {
+    root = newRoot;
+    final hostElement = _tree.root;
+    final current = hostElement.widget;
+    if (current is _MediaQueryHost) {
+      hostElement.update(
+        _MediaQueryHost(
+          key: _mediaQueryKey,
+          data: current.data,
+          metricsHolder: current.metricsHolder,
+          child: newRoot,
+        ),
+      );
+    } else {
+      hostElement.update(newRoot);
+    }
+    _dirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
+
   Widget _currentRoot() {
     final widget = _tree.root.widget;
     if (widget is _MediaQueryHost) {
