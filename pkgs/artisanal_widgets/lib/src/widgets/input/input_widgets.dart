@@ -1,5 +1,9 @@
 library;
 
+// Initializing formals cannot be used for _RenderTextArea's
+// getter/setter-backed fields (see its constructor).
+// ignore_for_file: prefer_initializing_formals
+
 import 'package:artisanal/runtime.dart'
     show
         Cmd,
@@ -2527,13 +2531,102 @@ class _TextAreaRender extends LeafRenderObjectWidget {
 }
 
 class _RenderTextArea extends RenderBox {
-  _RenderTextArea({required this.model, required this.configuredHeight});
+  _RenderTextArea({required TextAreaModel model, required int configuredHeight})
+    : _model = model,
+      _configuredHeight = configuredHeight;
 
-  TextAreaModel model;
-  int configuredHeight;
+  TextAreaModel _model;
+  int _configuredHeight;
+
+  /// Assigning a new model/config invalidates the cached view:
+  /// element rebuilds (every controller notification) funnel
+  /// through here, which backs up the fingerprint below for
+  /// state the fingerprint cannot see (decorations, styles
+  /// mutated in place, completion session internals).
+  set model(TextAreaModel value) {
+    _model = value;
+    _fingerprintValid = false;
+  }
+
+  TextAreaModel get model => _model;
+
+  set configuredHeight(int value) {
+    _configuredHeight = value;
+    _fingerprintValid = false;
+  }
+
+  int get configuredHeight => _configuredHeight;
+
   String _cachedContent = '';
   int _cachedVirtualVersion = -1;
   int _cachedInlineVersion = -1;
+
+  // Fingerprint of the model state _cachedContent was built
+  // from. layout() runs on every frame pass over the tree, and
+  // model.view() is the expensive part (viewport slice + string
+  // assembly); when nothing view-relevant changed, reuse the
+  // cached content instead of rebuilding it.
+  bool _fingerprintValid = false;
+  Object? _fpDocumentIdentity;
+  int _fpDocumentRevision = -1;
+  int _fpCursorOffset = -1;
+  ({int line, int column})? _fpSelectionBase;
+  ({int line, int column})? _fpSelectionExtent;
+  int _fpFoldsRevision = -1;
+  int _fpViewportStartRow = -1;
+  int _fpWidth = -1;
+  int _fpHeight = -1;
+  bool _fpSoftWrap = false;
+  bool _fpShowLineNumbers = false;
+  String _fpPrompt = '';
+  String _fpPlaceholder = '';
+  bool _fpCompletionVisible = false;
+  Object? _fpCompletionItems;
+  Object? _fpStyles;
+
+  bool _fingerprintMatches(TextAreaModel model) {
+    if (!_fingerprintValid) return false;
+    final document = model.document;
+    return identical(_fpDocumentIdentity, document.storageIdentity) &&
+        _cachedVirtualVersion == model.virtualLinesVersion &&
+        _cachedInlineVersion == model.inlineHintsVersion &&
+        _fpDocumentRevision == document.revision &&
+        _fpCursorOffset == model.cursorOffset &&
+        _fpSelectionBase == model.selectionBase &&
+        _fpSelectionExtent == model.selectionExtent &&
+        _fpFoldsRevision == model.folds.revision &&
+        _fpViewportStartRow == model.viewportStartRow &&
+        _fpWidth == model.width &&
+        _fpHeight == model.height &&
+        _fpSoftWrap == model.softWrap &&
+        _fpShowLineNumbers == model.showLineNumbers &&
+        _fpPrompt == model.prompt &&
+        _fpPlaceholder == model.placeholder &&
+        _fpCompletionVisible == model.completionVisible &&
+        identical(_fpCompletionItems, model.completionItems) &&
+        identical(_fpStyles, model.styles);
+  }
+
+  void _captureFingerprint(TextAreaModel model) {
+    final document = model.document;
+    _fpDocumentIdentity = document.storageIdentity;
+    _fpDocumentRevision = document.revision;
+    _fpCursorOffset = model.cursorOffset;
+    _fpSelectionBase = model.selectionBase;
+    _fpSelectionExtent = model.selectionExtent;
+    _fpFoldsRevision = model.folds.revision;
+    _fpViewportStartRow = model.viewportStartRow;
+    _fpWidth = model.width;
+    _fpHeight = model.height;
+    _fpSoftWrap = model.softWrap;
+    _fpShowLineNumbers = model.showLineNumbers;
+    _fpPrompt = model.prompt;
+    _fpPlaceholder = model.placeholder;
+    _fpCompletionVisible = model.completionVisible;
+    _fpCompletionItems = model.completionItems;
+    _fpStyles = model.styles;
+    _fingerprintValid = true;
+  }
 
   @override
   void layout(BoxConstraints constraints) {
@@ -2557,8 +2650,11 @@ class _RenderTextArea extends RenderBox {
       model.setHeight(effectiveHeight);
     }
 
-    final viewResult = model.view();
-    _cachedContent = _modelViewString(viewResult);
+    if (!_fingerprintMatches(model)) {
+      final viewResult = model.view();
+      _cachedContent = _modelViewString(viewResult);
+      _captureFingerprint(model);
+    }
     _cachedVirtualVersion = model.virtualLinesVersion;
     _cachedInlineVersion = model.inlineHintsVersion;
 

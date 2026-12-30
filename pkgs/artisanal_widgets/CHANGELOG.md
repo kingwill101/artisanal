@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `_RenderTextArea.layout` reuses the cached view when a
+  fingerprint of view-relevant model state (document identity/
+  revision, cursor/selection, folds, viewport, dimensions,
+  virtual/inline versions) is unchanged, instead of rebuilding
+  `model.view()` on every layout pass. Model/config assignment
+  in `updateRenderObject` invalidates unconditionally as a
+  backstop for state outside the fingerprint (decorations,
+  styles, completions).
+
 - `TextAreaController.replaceTextRange` exposes the model's
   range-local edit (one undoable edit, no whole-text join) with
   listener notification.
