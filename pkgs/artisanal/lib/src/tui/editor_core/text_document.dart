@@ -1222,18 +1222,50 @@ abstract base class _TextDocumentSource {
     var lineStart = 0;
     var graphemeLength = 0;
     var offset = 0;
-    for (final grapheme in text.characters) {
-      final graphemeWidth = grapheme.length;
-      if (grapheme == '\n') {
+    // Fast path: pure-ASCII text without CR has one grapheme per
+    // code unit, so line boundaries/lengths come from a simple
+    // code-unit scan. Grapheme segmentation over a multi-MB file
+    // otherwise dominates open time (minutes at 18M lines).
+    // Falls back to full grapheme iteration on the first
+    // non-ASCII or CR code unit.
+    var fast = true;
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit >= 0x80 || unit == 0x0D) {
+        fast = false;
+        break;
+      }
+      if (unit == 0x0A) {
         lineStarts.add(lineStart);
         lineEnds.add(offset);
         lineLengths.add(graphemeLength);
-        lineStart = offset + graphemeWidth;
+        lineStart = offset + 1;
         graphemeLength = 0;
       } else {
         graphemeLength += 1;
       }
-      offset += graphemeWidth;
+      offset += 1;
+    }
+    if (!fast) {
+      lineStarts.clear();
+      lineEnds.clear();
+      lineLengths.clear();
+      lineStart = 0;
+      graphemeLength = 0;
+      offset = 0;
+      for (final grapheme in text.characters) {
+        final graphemeWidth = grapheme.length;
+        if (grapheme == '\n') {
+          lineStarts.add(lineStart);
+          lineEnds.add(offset);
+          lineLengths.add(graphemeLength);
+          lineStart = offset + graphemeWidth;
+          graphemeLength = 0;
+        } else {
+          graphemeLength += 1;
+        }
+        offset += graphemeWidth;
+      }
     }
     lineStarts.add(lineStart);
     lineEnds.add(text.length);

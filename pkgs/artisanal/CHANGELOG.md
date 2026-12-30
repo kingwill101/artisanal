@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Document construction fast-paths pure-ASCII text: `fromText`
+  scans code units instead of grapheme-segmenting the whole
+  buffer (minutes saved on multi-MB files; non-ASCII/CR content
+  keeps the grapheme-accurate path). Visual-line display width
+  measurement likewise fast-paths printable ASCII.
+
 - `TextView` viewport builds now slice the cached visual-line list
   instead of materializing a `TextViewLine` for every document line
   on every frame (200k-line documents: ~94ms → ~14ms per scroll

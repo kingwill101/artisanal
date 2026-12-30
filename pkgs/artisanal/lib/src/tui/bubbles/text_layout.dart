@@ -129,7 +129,21 @@ List<VisualLine> buildVisualLinesFromReader({
 }
 
 int _displayWidth(String text) {
+  // Fast path: printable ASCII has width 1 per code unit and is
+  // its own grapheme segmentation. Most source lines qualify;
+  // anything else falls through to full grapheme measurement.
   var width = 0;
+  var asciiOnly = true;
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit < 0x20 || unit >= 0x7f) {
+      asciiOnly = false;
+      break;
+    }
+    width++;
+  }
+  if (asciiOnly) return width;
+  width = 0;
   for (final grapheme in uni.graphemes(text)) {
     width += runeWidth(uni.firstCodePoint(grapheme));
   }
