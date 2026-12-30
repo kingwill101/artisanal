@@ -1425,9 +1425,10 @@ Rectangle styledStringBounds(String text, WidthMethod method) {
 
 int _visibleStringWidth(String line, WidthMethod method) {
   final stripped = term_ansi.Ansi.stripAnsi(line);
-  final expanded = term_ansi.Ansi.expandTabs(stripped);
+  // Tabs were already expanded by styledStringBounds before the
+  // split, so the stripped line needs no second expansion.
   final graphicsWidth = terminal_graphics.mayContainTerminalGraphics(line)
       ? terminal_graphics.terminalGraphicsCellWidth(line)
       : 0;
-  return method.stringWidth(expanded) + graphicsWidth;
+  return method.stringWidth(stripped) + graphicsWidth;
 }
