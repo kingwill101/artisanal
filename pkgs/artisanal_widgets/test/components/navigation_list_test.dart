@@ -11,6 +11,7 @@ class _ControlledHost extends StatefulWidget {
     this.applyProposals = false,
     this.enabledOf,
     this.keywordsOf,
+    this.itemBuilder,
   });
 
   final List<String> items;
@@ -19,6 +20,7 @@ class _ControlledHost extends StatefulWidget {
   final bool applyProposals;
   final bool Function(String item)? enabledOf;
   final List<String> Function(String item)? keywordsOf;
+  final NavigationListItemBuilder<String>? itemBuilder;
 
   @override
   State<_ControlledHost> createState() => _ControlledHostState();
@@ -45,6 +47,7 @@ class _ControlledHostState extends State<_ControlledHost> {
       keyOf: (item) => item,
       enabledOf: widget.enabledOf,
       keywordsOf: widget.keywordsOf,
+      itemBuilder: widget.itemBuilder,
       focusId: 'navigation-list',
       onChanged: _onChanged,
     );
@@ -172,6 +175,210 @@ void main() {
       tester.sendSpecialKey(KeyType.up);
       expect(tester.find.text(' * Beta'), isTrue);
       expect(tester.find.text('>  Gamma'), isTrue);
+    });
+
+    test(
+      'custom item builder draws rich rows without changing interaction',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <String>[];
+        final specs = <String, NavigationListItemSpec<String>>{};
+        const icons = <String, String>{
+          'Deploy': '◆',
+          'Build': '▣',
+          'Legacy': '◇',
+          'Docs': '●',
+        };
+
+        Widget richBuilder(
+          BuildContext context,
+          NavigationListItemSpec<String> spec,
+        ) {
+          specs[spec.item] = spec;
+          final theme = ThemeScope.of(context);
+          final cursor = spec.highlighted ? (spec.focused ? '»' : '>') : ' ';
+          final selection = spec.selected ? '*' : ' ';
+          final icon = spec.enabled ? icons[spec.item]! : '⊘';
+          final titleStyle = theme.bodyMedium.copy()
+            ..foreground(
+              spec.enabled
+                  ? (spec.selected ? theme.primary : theme.onSurface)
+                  : theme.muted,
+            );
+          if (spec.highlighted) titleStyle.bold();
+          final subtitleStyle = theme.bodySmall.copy()..foreground(theme.muted);
+          return Row(
+            gap: 1,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$cursor$selection$icon', style: titleStyle),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(spec.label, style: titleStyle),
+                    Text('line 2 for ${spec.label}', style: subtitleStyle),
+                  ],
+                ),
+              ),
+              Badge(
+                spec.selected
+                    ? 'ACTIVE'
+                    : spec.disabled
+                    ? 'OFFLINE'
+                    : 'READY',
+              ),
+            ],
+          );
+        }
+
+        await tester.pumpWidget(
+          _ControlledHost(
+            items: const ['Deploy', 'Build', 'Legacy', 'Docs'],
+            initialValue: 'Deploy',
+            proposals: proposals,
+            applyProposals: true,
+            enabledOf: (item) => item != 'Legacy',
+            keywordsOf: (item) =>
+                item == 'Docs' ? const ['guidebook'] : const [],
+            itemBuilder: richBuilder,
+          ),
+        );
+
+        // The custom rows draw icon, two-line text, and trailing badge from
+        // the spec facts.
+        expect(tester.find.text('>*◆ Deploy'), isTrue);
+        expect(tester.find.text('line 2 for Deploy'), isTrue);
+        expect(tester.find.text('ACTIVE'), isTrue);
+        expect(tester.find.text('  ⊘ Legacy'), isTrue);
+        expect(tester.find.text('OFFLINE'), isTrue);
+        expect(specs['Deploy']!.label, 'Deploy');
+        expect(specs['Deploy']!.index, 0);
+        expect(specs['Deploy']!.enabled, isTrue);
+        expect(specs['Deploy']!.disabled, isFalse);
+        expect(specs['Deploy']!.highlighted, isTrue);
+        expect(specs['Deploy']!.selected, isTrue);
+        expect(specs['Deploy']!.focused, isFalse);
+        expect(specs['Legacy']!.enabled, isFalse);
+        expect(specs['Legacy']!.disabled, isTrue);
+
+        // Tapping focuses the list; the focused fact reaches the builder.
+        tester.tapAt(0, 0);
+        expect(tester.find.text('»*◆ Deploy'), isTrue);
+        expect(specs['Deploy']!.focused, isTrue);
+
+        // Arrows move the highlight and skip the disabled custom row.
+        tester.sendSpecialKey(KeyType.down);
+        expect(tester.find.text('» ▣ Build'), isTrue);
+        expect(specs['Build']!.highlighted, isTrue);
+        expect(specs['Deploy']!.highlighted, isFalse);
+
+        tester.sendSpecialKey(KeyType.down);
+        expect(tester.find.text('» ● Docs'), isTrue);
+        expect(tester.find.text('» ⊘ Legacy'), isFalse);
+        expect(specs['Legacy']!.highlighted, isFalse);
+        expect(specs['Docs']!.highlighted, isTrue);
+
+        // Typeahead matches labels and keywords, not the custom drawing.
+        tester.sendSpecialKey(KeyType.home);
+        expect(tester.find.text('»*◆ Deploy'), isTrue);
+        tester.sendKey('b');
+        expect(tester.find.text('» ▣ Build'), isTrue);
+        tester.sendSpecialKey(KeyType.home);
+        tester.sendKey('g');
+        expect(tester.find.text('» ● Docs'), isTrue);
+
+        // Activation still proposes through onChanged and the host commit
+        // updates the selected fact used by the custom row.
+        tester.sendSpecialKey(KeyType.enter);
+        expect(proposals, <String>['Docs']);
+        expect(specs['Docs']!.selected, isTrue);
+        expect(specs['Deploy']!.selected, isFalse);
+        expect(tester.find.text('»*● Docs'), isTrue);
+      },
+    );
+
+    test(
+      'custom item builder can delegate plain rows to defaultItemBuilder',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <String>[];
+
+        Widget mixedBuilder(
+          BuildContext context,
+          NavigationListItemSpec<String> spec,
+        ) {
+          if (spec.item != 'Featured') {
+            return NavigationList.defaultItemBuilder(context, spec);
+          }
+          final cursor = spec.highlighted ? '>' : ' ';
+          final selection = spec.selected ? '*' : ' ';
+          return Text('$cursor$selection★ ${spec.label}');
+        }
+
+        await tester.pumpWidget(
+          _ControlledHost(
+            items: const ['Alpha', 'Featured', 'Gamma'],
+            initialValue: 'Alpha',
+            proposals: proposals,
+            applyProposals: true,
+            itemBuilder: mixedBuilder,
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('  ★ Featured'), isTrue);
+        expect(tester.find.text('   Gamma'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.down);
+        expect(tester.find.text(' * Alpha'), isTrue);
+        expect(tester.find.text('> ★ Featured'), isTrue);
+
+        tester.sendSpecialKey(KeyType.enter);
+        expect(proposals, <String>['Featured']);
+        expect(tester.find.text('>*★ Featured'), isTrue);
+        expect(tester.find.text('   Alpha'), isTrue);
+        expect(tester.find.text('   Gamma'), isTrue);
+      },
+    );
+
+    test(
+      'defaultItemBuilder keeps default rendering when passed directly',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Alpha', 'Beta'],
+            value: 'Alpha',
+            itemBuilder: NavigationList.defaultItemBuilder,
+            onChanged: (_) => null,
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+      },
+    );
+
+    test('item builder errors reach the build error boundary', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha'],
+          itemBuilder: (context, spec) => throw StateError('row blew up'),
+        ),
+      );
+
+      expect(tester.find.byType<TUIErrorWidget>(), isNotEmpty);
+      expect(tester.find.text('Build failed in '), isTrue);
+      expect(tester.find.text('row blew up'), isTrue);
     });
 
     test('disposes its behavior when unmounted', () async {

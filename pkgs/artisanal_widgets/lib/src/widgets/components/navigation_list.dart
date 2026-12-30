@@ -3,12 +3,73 @@ import 'package:artisanal/runtime.dart';
 import '_component_foundation.dart';
 import 'widget_behavior_context.dart';
 
+/// Read-only facts about one row of a [NavigationList].
+///
+/// Passed to [NavigationList.itemBuilder] for each item on every build. The
+/// spec reflects the list's current state; do not cache it across frames.
+class NavigationListItemSpec<T> {
+  /// Creates a row spec snapshot.
+  const NavigationListItemSpec({
+    required this.item,
+    required this.index,
+    required this.label,
+    required this.enabled,
+    required this.highlighted,
+    required this.selected,
+    required this.focused,
+  });
+
+  /// The source item at [index].
+  final T item;
+
+  /// Zero-based position in [NavigationList.items].
+  final int index;
+
+  /// Label resolved from [NavigationList.labelOf], or `item.toString()`.
+  ///
+  /// Typeahead matches this label and [NavigationList.keywordsOf] regardless
+  /// of what the builder draws.
+  final String label;
+
+  /// Whether this item can be highlighted and activated.
+  final bool enabled;
+
+  /// Whether the behavior's highlight cursor is on this row.
+  final bool highlighted;
+
+  /// Whether this item equals the controlled [NavigationList.value].
+  final bool selected;
+
+  /// Whether the list currently owns keyboard focus.
+  ///
+  /// Focus belongs to the list as a whole, not to an individual row.
+  final bool focused;
+
+  /// Whether this item is disabled (`!enabled`).
+  bool get disabled => !enabled;
+}
+
+/// Builds the row body for one [NavigationList] item.
+///
+/// The builder controls drawing only. Interaction stays in [NavigationList]
+/// and [ListNavigationBehavior]: highlight movement, typeahead, disabled
+/// skipping, focus, activation proposals, and item order cannot be changed
+/// by returning a different widget. See [NavigationList.itemBuilder] for the
+/// full contract.
+typedef NavigationListItemBuilder<T> = Widget Function(
+  BuildContext context,
+  NavigationListItemSpec<T> spec,
+);
+
 /// A minimal controlled list driven by [ListNavigationBehavior].
 ///
 /// The shared behavior owns highlight mechanics (arrows, home/end, paging,
 /// typeahead, disabled skipping). The host widget owns [value]: activation is
 /// proposed through [onChanged] and the accepted selection only changes when
 /// the parent rebuilds with a new [value].
+///
+/// Rows draw a default marker + label unless [itemBuilder] replaces the row
+/// body while keeping the behavior-owned interaction intact.
 ///
 /// This is the widget-framework proof host for the behavior contract; it is
 /// intentionally small (no filtering, popups, or text editing).
@@ -22,6 +83,7 @@ class NavigationList<T> extends StatefulWidget {
     this.keyOf,
     this.keywordsOf,
     this.enabledOf,
+    this.itemBuilder,
     this.wrap = false,
     this.pageSize = 10,
     this.typeaheadTimeout = const Duration(milliseconds: 500),
@@ -57,6 +119,83 @@ class NavigationList<T> extends StatefulWidget {
 
   /// Whether an item can be highlighted and activated. Defaults to all.
   final bool Function(T item)? enabledOf;
+
+  /// Custom row body builder, or `null` for the default marker + label.
+  ///
+  /// Receives a [NavigationListItemSpec] with the row's item, index, resolved
+  /// label, enabled, highlighted, selected, and focused facts. The default
+  /// rendering is exposed as [defaultItemBuilder]; call it from a custom
+  /// builder to keep the default drawing for individual rows:
+  ///
+  /// ```dart
+  /// NavigationList<String>(
+  ///   items: const ['Alpha', 'Beta'],
+  ///   itemBuilder: (context, spec) => spec.item == 'Beta'
+  ///       ? Row(children: [Text('★ ${spec.label}')])
+  ///       : NavigationList.defaultItemBuilder(context, spec),
+  /// )
+  /// ```
+  ///
+  /// **Builder owns drawing:** any widget tree for the row body, including
+  /// markers, icons, badges, and styling derived from the spec. The builder
+  /// runs during the list's build with the list's `BuildContext`, so
+  /// inherited lookups such as `ThemeScope.of(context)` work. The list does
+  /// not wrap custom rows in a marker, highlight style, selection background,
+  /// or disabled opacity; the builder must draw disabled, highlighted, and
+  /// selected treatment itself.
+  ///
+  /// **The list keeps interaction:** item order, focus, key handling,
+  /// highlight movement, disabled skipping (`enabledOf`), activation
+  /// proposals (`onChanged`), and typeahead. Typeahead matches
+  /// [labelOf]/[keywordsOf], never the rendered builder output, so a custom
+  /// row may draw different text without changing search behavior. Nested
+  /// focusable widgets inside a custom row are ordinary focus stops and can
+  /// take keyboard focus away from the list; the builder must not install its
+  /// own key handling expecting to drive list activation.
+  ///
+  /// **Layout and height are intrinsic:** the component owns row order and
+  /// width — rows are stacked in source order as direct children of a stretch
+  /// `Column`, so each row receives the list's available width. The component
+  /// does not fix or cap row height: a custom row contributes its own
+  /// intrinsic height, allowing one-line default rows and multi-line custom
+  /// rows to be mixed in the same list. The row root must be a self-sizing
+  /// widget (for example `Row`, `Column`, or `Text`), not a flex child such
+  /// as `Expanded`, `Flexible`, or a flexible `Spacer`, because the component
+  /// supplies the outer `Column` layout.
+  ///
+  /// **Exceptions are not swallowed:** an exception thrown while calling the
+  /// builder propagates to the element build error boundary, replacing the
+  /// list with a `TUIErrorWidget` (matching other framework builders such as
+  /// `TreeView.itemBuilder`). Do not use exceptions for control flow or
+  /// per-row fallbacks; return a widget instead.
+  ///
+  /// **Performance:** the builder is called for every item on every build of
+  /// this widget, including each highlight move and host rebuild. There is no
+  /// memoization or caching of built rows. Keep the builder pure and cheap;
+  /// move heavy work into the host or into a stateful row widget, and give
+  /// stateful row widgets their own keys if they must survive reordering.
+  final NavigationListItemBuilder<T>? itemBuilder;
+
+  /// Builds the default row body: highlight/selection markers plus the
+  /// [NavigationListItemSpec.label].
+  ///
+  /// This is the exact rendering used when [itemBuilder] is `null`. Call it
+  /// from a custom builder to delegate plain rows back to the default:
+  ///
+  /// ```dart
+  /// itemBuilder: (context, spec) => spec.item.isPlain
+  ///     ? NavigationList.defaultItemBuilder(context, spec)
+  ///     : MyRichRow(spec),
+  /// ```
+  ///
+  /// It reads the ambient [ThemeScope] and respects the [spec] facts; it
+  /// performs no interaction logic.
+  static Widget defaultItemBuilder<T>(
+    BuildContext context,
+    NavigationListItemSpec<T> spec,
+  ) {
+    return _buildDefaultRow(spec, ThemeScope.of(context));
+  }
 
   /// Whether one-step navigation wraps past the ends.
   final bool wrap;
@@ -227,24 +366,25 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeScope.of(context);
+    final builder = widget.itemBuilder;
+    final theme = builder == null ? ThemeScope.of(context) : null;
     final rows = <Widget>[];
     for (var index = 0; index < widget.items.length; index++) {
       final item = widget.items[index];
-      final highlighted = index == _navigation.highlightIndex;
-      final selected = item == widget.value;
-      final enabled = widget.enabledOf?.call(item) ?? true;
-      final label = widget.labelOf?.call(item) ?? item.toString();
-      final style = copyStyle(theme.bodyMedium)
-        ..foreground(enabled ? theme.onSurface : theme.muted);
-      if (highlighted) {
-        style
-          ..foreground(theme.primary)
-          ..bold();
-      }
-      if (!enabled) style.dim();
-      final marker = '${highlighted ? '>' : ' '}${selected ? '*' : ' '}';
-      rows.add(Text('$marker $label', style: style));
+      final spec = NavigationListItemSpec<T>(
+        item: item,
+        index: index,
+        label: widget.labelOf?.call(item) ?? item.toString(),
+        enabled: widget.enabledOf?.call(item) ?? true,
+        highlighted: index == _navigation.highlightIndex,
+        selected: item == widget.value,
+        focused: _focused,
+      );
+      rows.add(
+        builder != null
+            ? builder(context, spec)
+            : _buildDefaultRow(spec, theme!),
+      );
     }
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,4 +399,17 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
       child: content,
     );
   }
+}
+
+Widget _buildDefaultRow<T>(NavigationListItemSpec<T> spec, Theme theme) {
+  final style = copyStyle(theme.bodyMedium)
+    ..foreground(spec.enabled ? theme.onSurface : theme.muted);
+  if (spec.highlighted) {
+    style
+      ..foreground(theme.primary)
+      ..bold();
+  }
+  if (!spec.enabled) style.dim();
+  final marker = '${spec.highlighted ? '>' : ' '}${spec.selected ? '*' : ' '}';
+  return Text('$marker ${spec.label}', style: style);
 }

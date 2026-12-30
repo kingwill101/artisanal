@@ -2,6 +2,16 @@
 
 ## 0.5.0
 
+- `NavigationList` gains an optional `itemBuilder` for custom row bodies
+  (icons, multi-line text, trailing badges, etc.) while keeping
+  `ListNavigationBehavior`-owned keyboard navigation, typeahead, focus,
+  disabled skipping, and activation proposals unchanged. The builder receives
+  a read-only `NavigationListItemSpec` snapshot (`item`, `index`, `label`,
+  `enabled`/`disabled`, `highlighted`, `selected`, `focused`), and
+  `NavigationList.defaultItemBuilder` exposes the default marker + label
+  drawing for delegation. Rows keep component-owned width and builder-owned
+  intrinsic height. Adds the `example/navigation_list_custom` showcase.
+
 - `Tabs` is now keyboard navigable through `ListNavigationBehavior` in
   horizontal mode: it is one focus stop, left/right (plus Home/End) move
   through enabled tabs and skip disabled ones, Enter/Space re-activate the

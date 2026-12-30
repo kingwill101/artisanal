@@ -24,6 +24,7 @@ import '../../example/hyperlink_text/main.dart' as hyperlink;
 import '../../example/inputs/main.dart' as inputs;
 import '../../example/list_accordion/main.dart' as accordion;
 import '../../example/metric_display/main.dart' as metrics;
+import '../../example/navigation_list_custom/main.dart' as nav_list;
 import '../../example/navigator/main.dart' as navigator;
 import '../../example/progress_styles/main.dart' as progress;
 import '../../example/range_slider/main.dart' as range;
@@ -70,6 +71,10 @@ final _examples = <({String name, w.Widget Function() create})>[
   (name: 'inputs', create: inputs.InputShowcase.new),
   (name: 'list_accordion', create: accordion.ListAccordionShowcase.new),
   (name: 'metric_display', create: metrics.MetricDisplayShowcase.new),
+  (
+    name: 'navigation_list_custom',
+    create: nav_list.NavigationListCustomShowcase.new,
+  ),
   (name: 'navigator', create: navigator.NavigatorDemo.new),
   (name: 'progress_styles', create: progress.ProgressStylesExample.new),
   (name: 'range_slider', create: range.RangeSliderShowcase.new),
