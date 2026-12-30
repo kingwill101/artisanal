@@ -138,8 +138,8 @@ Existing proven pieces: `CanvasTerminalRenderer`
   Immediate next: ListNavigationBehavior vertical slice (Bubbles +
   widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
   app-global vs subtree-scoped (default app-level + scope IDs).
-- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection/tree-collection adapters remain
-- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection state + scroll/reveal behaviours remain
+- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection adapters `in-progress` (wave-5 collection/selection worker); tree-collection delegated via F2
+- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection + scroll-reveal `in-progress` (same worker)
 - [ ] E4. Popup stack: dismiss + focus-trap + position; layers — done, merged (`LayerHost` + Position/Dismiss/FocusTrap/Popup behaviors, `PopupModel` proof; widget dialog adapter deferred)
 - [x] E5. Pointer: capture, drag, press, resize — done, merged (ViewportScrollPane proof; widget pointer adapter + RangeBehavior deferred)
 - [x] E6. Text: text-editing core, input-history, range, grid-navigation — done, merged (TextEditing + InputHistory behaviors; textarea/visual-line movement deferred)
@@ -156,7 +156,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   text marks, text selection — `in-progress` (form/marks worker)
 - [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `in-progress` (controls delegation worker)
 - [ ] F5. Parts/custom-body adaptation for widgets (interaction kept,
-  drawing replaced) — `blocked: F2-F4`
+  drawing replaced) — `in-progress` (custom item builders worker)
 
 ## G. Agent / MCP subsystem
 
@@ -186,12 +186,12 @@ Existing proven pieces: `CanvasTerminalRenderer`
 ## H. Prompts & CLI DX
 
 - [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `ready`
-- [ ] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
-  `in-progress` (CLI v1 worker: doctor/init/check/examples)
-- [ ] H4. `check` (analyze/wrapper separation) — `ready`
-- [ ] H5. Example launcher/gallery in terminal (previews optional) — `ready`
+- [x] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
+  done, merged (CLI v1)
+- [x] H4. `check` (analyze/wrapper separation) — done, merged (CLI v1)
+- [ ] H5. Example launcher/gallery in terminal (previews optional) — `in-progress` (picker worker; list/run done in CLI v1)
   (richer version `blocked: B4`)
-- [ ] H6. `run`/`build` thin wrapper over `dart run`/`dart compile` — `ready`
+- [ ] H6. `run`/`build` thin wrapper over `dart run`/`dart compile` — `in-progress` (CLI worker)
 
 ## I. Testing platform improvements (`artisanal_test` — improve, don't replace)
 
@@ -212,7 +212,7 @@ byte/event capture, output waits, replayable JSONL traces.
   `ultraviolet` only if it becomes a reusable ANSI->screen capability)
 - [ ] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`
   SGR helpers, `waitForCell`/style matchers; enhance existing PTY tests
-  where screen assertions are strictly stronger — `blocked: I2`
+  where screen assertions are strictly stronger — `in-progress` (PTY input helpers worker)
 
 ## J. Game helpers (lower priority)
 
@@ -226,16 +226,16 @@ byte/event capture, output waits, replayable JSONL traces.
   `done` (recommendation: STAY on Docusaurus and extend — live demos via registry+deferred dispatcher, snippet-parity CI, dartdoc link-out, llms.txt; build gated on B6)
 - [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
   guides/reference/examples — `blocked: K1`
-- [ ] K3. Live demo embedding (per B4 host) — `blocked: B4, K2`
-- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — `blocked: K2`
-- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — `blocked: K2`
+- [x] K3. Live demo embedding (per B4 host) — done, merged for seeded demos via B6 LiveExample (K6 gallery remains)
+- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — `in-progress` (snippet checker worker; K2 IA deferred)
+- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — `in-progress` (llms/dartdoc slice; search+MCP deferred)
 - [ ] K6. Example gallery with source view — `blocked: K3`
 
 ## L. Example ports (proofs, 45 total — track per wave)
 
 - [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
-- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `blocked: E7, F2`
+- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs demo worker; million/finder later)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
   `markdown`, `chat`, `hello` — `blocked: D, C`
