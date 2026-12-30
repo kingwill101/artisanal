@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:artisanal/src/style/blending.dart' as blending;
-import 'package:artisanal/src/tui/harmonica.dart' as hz;
 import 'package:artisanal/style.dart';
 
 import '../cmd.dart';
 import '../component.dart';
+import '../motion.dart';
 import '../msg.dart';
 
 DateTime _defaultProgressNowProvider() => DateTime.now();
@@ -31,6 +31,13 @@ const _defaultWidth = 40;
 const _defaultFrequency = 18.0;
 const _defaultDamping = 1.0;
 
+/// Integration step the progress spring has always used (1 / 60 s).
+const Duration _springStep = Duration(microseconds: 16667);
+
+/// Smaller than the progress bar's own settle threshold (distance < 0.001),
+/// so progress decides when it is done rather than snapping early.
+const double _springPrecision = 1e-4;
+
 /// Default character used to fill the progress bar.
 /// It is a half block, which allows more granular color blending control.
 const String defaultFullCharHalfBlock = BlockShades.left;
@@ -45,21 +52,6 @@ const String defaultEmptyCharBlock = BlockShades.light;
 /// [total] is the total filled percentage, and [current] is the current
 /// percentage that is actively being filled with a color.
 typedef ColorFunc = Color Function(double total, double current);
-
-/// A stable damped spring integrator matching charmbracelet/harmonica.
-class _Spring {
-  _Spring({this.frequency = _defaultFrequency, this.damping = _defaultDamping})
-    : _inner = hz.Spring(1 / _fps, frequency * 2 * math.pi, damping);
-
-  final double frequency;
-  final double damping;
-  final hz.Spring _inner;
-
-  /// Updates the spring state and returns (newValue, newVelocity).
-  (double, double) update(double current, double velocity, double target) {
-    return _inner.update(current, velocity, target);
-  }
-}
 
 /// A progress bar widget with optional animation support.
 ///
@@ -144,7 +136,6 @@ class ProgressModel extends ViewComponent {
     this._tag = 0,
   }) : percentageStyle = percentageStyle ?? Style(),
        _nowProvider = nowProvider ?? _defaultProgressNowProvider,
-       _spring = _Spring(frequency: frequency, damping: damping),
        _id = id ?? _nextProgressId();
 
   /// Total width of the progress bar, including percentage.
@@ -209,7 +200,6 @@ class ProgressModel extends ViewComponent {
   final DateTime? startTime;
   final DateTime Function() _nowProvider;
 
-  final _Spring _spring;
   final double _percentShown;
   final double _targetPercent;
   final double _velocity;
@@ -393,14 +383,23 @@ class ProgressModel extends ViewComponent {
       return (newModel, newModel._nextFrame());
     }
 
-    // Update spring animation
-    final (newPercent, newVelocity) = _spring.update(
-      _percentShown,
-      _velocity,
-      _targetPercent,
-    );
+    // Update spring animation with the shared motion core. Progress exposes
+    // frequency in Hz and damping as the harmonica damping ratio; convert to
+    // stiffness/damping coefficient for mass 1: k = ω² and c = 2ζω.
+    final omega = frequency * 2 * math.pi;
+    final motion = SpringMotion(
+      value: _percentShown,
+      velocity: _velocity,
+      target: _targetPercent,
+      stiffness: omega * omega,
+      damping: 2 * damping * omega,
+      precision: _springPrecision,
+    )..update(_springStep);
 
-    final newModel = copyWith(percentShown: newPercent, velocity: newVelocity);
+    final newModel = copyWith(
+      percentShown: motion.value,
+      velocity: motion.velocity,
+    );
 
     return (newModel, newModel._nextFrame());
   }

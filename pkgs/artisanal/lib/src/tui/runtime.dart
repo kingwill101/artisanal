@@ -1,3 +1,5 @@
+export 'motion.dart';
+
 export 'terminal.dart'
     show
         ProgramStatus,

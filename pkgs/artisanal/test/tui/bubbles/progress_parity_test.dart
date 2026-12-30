@@ -25,6 +25,26 @@ void main() {
       expect(progressed.percentShown, lessThan(1));
     });
 
+    test('animated progress settles near target through frame ticks', () {
+      final (targeted, cmd) = ProgressModel().setPercent(1.0);
+      expect(cmd, isNotNull);
+
+      var model = targeted;
+      var frames = 0;
+      while (frames < 300) {
+        final (next, nextCmd) = model.update(
+          ProgressFrameMsg(id: model.id, tag: model.tag),
+        );
+        model = next;
+        frames++;
+        if (nextCmd == null) break;
+      }
+
+      expect(frames, lessThan(300));
+      expect(model.percentShown, closeTo(1.0, 1e-3));
+      expect(model.isAnimating, isFalse);
+    });
+
     test('ColorFunc overrides static colors', () {
       final model = ProgressModel(
         width: 10,

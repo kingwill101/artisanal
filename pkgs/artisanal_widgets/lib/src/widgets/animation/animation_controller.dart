@@ -1,4 +1,4 @@
-import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal/runtime.dart' show Cmd, Motion;
 
 import 'package:listen/listen.dart';
 
@@ -22,6 +22,11 @@ import 'curves.dart';
 /// 4. [processTick] updates [value] and [status], notifies listeners, and
 ///    returns another [Cmd] to schedule the next tick — or `null` if done.
 /// 5. The animation self-terminates by not returning a [Cmd] when complete.
+///
+/// For physics-driven motion such as springs, pass a core `Motion`
+/// (`SpringMotion` or `TransitionMotion`) to [animateWith]. The controller
+/// then advances the simulation by the elapsed time between ticks instead of
+/// interpolating a fixed duration.
 ///
 /// ## Usage
 ///
@@ -111,6 +116,8 @@ class AnimationController extends Animation<double> with ChangeNotifier {
         _resumeRepeatPending = false;
         notifyListeners();
       } else if (isAnimating) {
+        _simulation?.set(_targetValue);
+        _clearSimulation();
         _value = _targetValue;
         _completeAnimation();
       }
@@ -189,6 +196,8 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   })?
   _suspendedRepeat;
   bool _resumeRepeatPending = false;
+  Motion? _simulation;
+  DateTime? _simulationLastTime;
 
   @override
   double get value => _value;
@@ -219,6 +228,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   /// synchronously and [processTick] is not required.
   Cmd forward({double? from, Curve curve = Curves.linear}) {
     _invalidatePendingTicks();
+    _clearSimulation();
     if (from != null) _value = from.clamp(lowerBound, upperBound);
     _targetValue = upperBound;
     _startValue = _value;
@@ -246,6 +256,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   /// the animation completes synchronously and [processTick] is not required.
   Cmd reverse({double? from, Curve curve = Curves.linear}) {
     _invalidatePendingTicks();
+    _clearSimulation();
     if (from != null) _value = from.clamp(lowerBound, upperBound);
     _targetValue = lowerBound;
     _startValue = _value;
@@ -277,6 +288,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
     Curve curve = Curves.linear,
   }) {
     _invalidatePendingTicks();
+    _clearSimulation();
     _targetValue = target.clamp(lowerBound, upperBound);
     _startValue = _value;
     _curve = curve;
@@ -309,6 +321,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
     Curve curve = Curves.linear,
   }) {
     _invalidatePendingTicks();
+    _clearSimulation();
     _targetValue = target.clamp(lowerBound, upperBound);
     _startValue = _value;
     _curve = curve;
@@ -332,6 +345,65 @@ class AnimationController extends Animation<double> with ChangeNotifier {
     return _scheduleTick();
   }
 
+  /// Drives this controller from a [Motion] simulation.
+  ///
+  /// The controller adopts [motion]'s current value and target, then advances
+  /// the simulation on each frame tick using the time elapsed since the
+  /// previous tick. The simulation target is clamped to [lowerBound] and
+  /// [upperBound] (a clamped target is reported back through `motion.to`).
+  ///
+  /// The first tick delivered by [processTick] establishes the time origin
+  /// (zero delta), matching the duration-based playback methods. While the
+  /// simulation reports `moving`, another tick is scheduled at [fps]. When it
+  /// settles, the controller value follows the simulation's final value and
+  /// the animation completes.
+  ///
+  /// When animations are disabled (`setMotionPolicy(true)` or reduced motion),
+  /// the simulation snaps to its target and completes immediately. Calling
+  /// [forward], [reverse], [animateTo], [animateBack], [repeat], [stop], or
+  /// [reset] ends the simulation.
+  ///
+  /// Returns a [Cmd] that schedules the first frame tick, or [Cmd.none] when
+  /// the simulation is already at rest or animations are disabled.
+  Cmd animateWith(Motion motion) {
+    _invalidatePendingTicks();
+    _clearSimulation();
+    _repeating = false;
+    _repeatSettings = null;
+    _suspendedRepeat = null;
+    _resumeRepeatPending = false;
+    _startTime = null;
+
+    final clampedTarget = motion.target.clamp(lowerBound, upperBound);
+    if (clampedTarget != motion.target) {
+      motion.to(clampedTarget);
+    }
+
+    final previousValue = _value;
+    _value = motion.value;
+    _targetValue = clampedTarget;
+    _status = _targetValue >= _value
+        ? AnimationStatus.forward
+        : AnimationStatus.reverse;
+    _notifyStatusListeners();
+
+    if (_disableAnimations) {
+      motion.set(_targetValue);
+      _value = motion.value;
+      _completeAnimation();
+      return Cmd.none();
+    }
+    if (!motion.moving) {
+      _completeAnimation();
+      return Cmd.none();
+    }
+
+    _simulation = motion;
+    _simulationLastTime = null;
+    if (_value != previousValue) notifyListeners();
+    return _scheduleTick();
+  }
+
   /// Repeats the animation indefinitely between [min] and [max].
   ///
   /// If [reverse] is true, alternates direction each cycle (ping-pong).
@@ -346,6 +418,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
     Curve curve = Curves.linear,
   }) {
     _invalidatePendingTicks();
+    _clearSimulation();
     final lo = min ?? lowerBound;
     final hi = max ?? upperBound;
     if (period != null) duration = period;
@@ -401,6 +474,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   /// the most recent direction.
   void stop({bool canceled = false}) {
     _invalidatePendingTicks();
+    _clearSimulation();
     _repeating = false;
     if (!isAnimating) {
       final suspended = _suspendedRepeat;
@@ -437,6 +511,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   /// Resets the animation to [lowerBound] with [AnimationStatus.dismissed].
   void reset() {
     _invalidatePendingTicks();
+    _clearSimulation();
     _value = lowerBound;
     _status = AnimationStatus.dismissed;
     _startTime = null;
@@ -454,6 +529,7 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   @override
   void dispose() {
     _invalidatePendingTicks();
+    _clearSimulation();
     // Clear value listeners first via super.dispose() so a failed dispose
     // (e.g. dispose() called from a value listener during notifyListeners(),
     // which package:listen rejects) leaves _statusListeners intact.
@@ -471,6 +547,23 @@ class AnimationController extends Animation<double> with ChangeNotifier {
   Cmd? processTick(DateTime now, {int? generation}) {
     if (generation != null && generation != _tickGeneration) return null;
     if (!isAnimating) return null;
+
+    final simulation = _simulation;
+    if (simulation != null) {
+      final last = _simulationLastTime;
+      var dt = last == null ? Duration.zero : now.difference(last);
+      if (dt.isNegative) dt = Duration.zero;
+      _simulationLastTime = now;
+      final stillMoving = simulation.update(dt);
+      _value = simulation.value;
+      if (!stillMoving) {
+        _clearSimulation();
+        _completeAnimation();
+        return null;
+      }
+      notifyListeners();
+      return _scheduleTick();
+    }
 
     // Record the start time on the very first tick.
     _startTime ??= now;
@@ -577,6 +670,11 @@ class AnimationController extends Animation<double> with ChangeNotifier {
 
   void _invalidatePendingTicks() {
     _tickGeneration++;
+  }
+
+  void _clearSimulation() {
+    _simulation = null;
+    _simulationLastTime = null;
   }
 
   /// Creates a [Cmd.tick] that will produce an [AnimationTickMsg] after

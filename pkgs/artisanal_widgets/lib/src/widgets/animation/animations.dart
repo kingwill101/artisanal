@@ -44,6 +44,19 @@
 ///   [Listenable] (typically an animation) notifies.
 library;
 
+// Shared clock-free motion core from `artisanal`.
+export 'package:artisanal/runtime.dart'
+    show
+        Motion,
+        SpringMotion,
+        TransitionMotion,
+        linear,
+        easeIn,
+        easeOut,
+        easeInOut,
+        springSubstep,
+        springMaxCatchUp;
+
 export 'animation.dart';
 export 'animation_controller.dart';
 export 'animation_mixin.dart';

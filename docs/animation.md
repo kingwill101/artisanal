@@ -51,6 +51,51 @@ Key features of `AnimationController`:
 - **Status Tracking**: Listen for status changes (dismissed, forward, reverse, completed).
 - **Reduced Motion**: `MotionScope(enabled: false)` completes transitions immediately and keeps repeats static.
 
+### Simulations: springs and transitions
+
+`AnimationController.animateWith` drives the controller from a clock-free
+`Motion` simulation instead of a fixed duration. The motion primitives live in
+`artisanal` (`package:artisanal/runtime.dart`, re-exported by
+`package:artisanal_widgets/widgets.dart`):
+
+- `SpringMotion` — damped spring configured with `stiffness` (default 170),
+  `damping` (26), `mass` (1), and settle `precision` (0.01). `to(target)`
+  preserves velocity when retargeted; `set(value)` snaps to rest. Each update
+  is sub-stepped at 4 ms and catch-up is clamped to 64 ms.
+- `TransitionMotion` — timed transition (default 250 ms, cubic `easeOut`).
+  `to(target)` restarts from the current value; `set(value)` snaps to rest.
+- Plain cubic easings: `linear`, `easeIn`, `easeOut`, `easeInOut`.
+
+Both motions expose `value`, `target`, `moving`, and are advanced by explicit
+`update(Duration dt)` calls. They are deterministic and can be stepped directly
+in tests.
+
+```dart
+class _SpringState extends State<MyWidget> with AnimationMixin {
+  late final AnimationController _controller;
+  final SpringMotion _spring = SpringMotion(value: 0.0);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = createAnimationController(fps: 60);
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  Cmd? handleInit() => _controller.animateWith(_spring..to(1.0));
+
+  @override
+  Widget build(BuildContext context) =>
+      Opacity(opacity: _controller.value, child: widget.child);
+}
+```
+
+The first tick after `animateWith` establishes the time origin (zero delta);
+subsequent ticks advance the simulation by their elapsed time. Reduced motion
+snaps the simulation to its target and completes; duration-based playback
+methods replace the simulation.
+
 ### AnimationMixin
 
 Integrating animations into a `StatefulWidget` is simplified using `AnimationMixin`. It automatically handles:
