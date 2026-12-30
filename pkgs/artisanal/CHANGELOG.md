@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep block widths in their own cache so large frames cannot evict
+  individual line measurements from the line cache. Both width caches now refresh when
+  the terminal emoji presentation width changes.
+
+- Horizontal placement measures each line once and skips splitting
+  single-line text. Plain space padding now uses string repetition.
+
 - `Ansi.stripAnsi` fast-paths strings containing neither ESC nor
   C1 control bytes, skipping the regex in render-hot measurement
   loops. Output is unchanged for all inputs.

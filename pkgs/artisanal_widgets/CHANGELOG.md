@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Commands returned by `didUpdateWidget` during a hosted render frame
+  now run without waiting for input. Replacing a `FutureBuilder` future
+  through `pumpWidget` starts the new subscription on the reused state.
+- Removed unconditional timing prints from `WidgetTester.pumpWidget`.
+
 - Stack and container padding measure each row once and reuse content
   that already fits. Containers use a bulk fill for fresh backgrounds.
 - `WidgetApp.updateRoot` replaces the root widget in place
@@ -9,6 +14,8 @@
   `WidgetTester.pumpWidget` now uses it when mount options and
   terminal size are unchanged — matching Flutter test semantics —
   instead of disposing and remounting the whole program per call.
+  Renderer capture accumulates across in-place updates and resets
+  when a change in mount options or dimensions starts a new program.
 
 ## 0.5.0
 

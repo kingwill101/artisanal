@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Line rendering writes ASCII directly and counts pending spaces without
+  a temporary buffer. Repeated hyperlinks skip redundant comparisons.
+  Dirty tracking now builds a mask per 32-bit word
+  without iterating over individual bits.
+
+- Styled string bounds reuse widths for repeated ANSI lines. The cache
+  retains at most 256 KiB of UTF-16 keys and clears when the emoji
+  presentation width changes.
+
 - `mayContainTerminalGraphics` is now a single-pass code-unit scan
   instead of up to three native string searches per measurement;
   it was the top self-time hotspot (11%) when profiling editor

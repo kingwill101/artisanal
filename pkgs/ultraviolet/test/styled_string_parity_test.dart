@@ -15,6 +15,24 @@ Buffer _bufferFromLines(List<List<Cell>> lines) {
 
 void main() {
   group('StyledString parity', () {
+    test('styled widths follow changes to emoji presentation width', () {
+      final original = emojiPresentationWidth;
+      addTearDown(() => setEmojiPresentationWidth(original));
+      const text = '\x1b[31m❤️\x1b[0m';
+      for (final width in [2, 1, 2]) {
+        setEmojiPresentationWidth(width);
+        expect(newStyledString(text).bounds().width, width);
+        expect(newStyledString(text).bounds().width, width);
+      }
+    });
+
+    test('bounds distinguish graphics with identical visible text', () {
+      for (final columns in [3, 4, 3]) {
+        final text = 'a\x1b_Ga=T,c=$columns;AAAA\x1b\\b';
+        expect(newStyledString(text).bounds().width, columns + 2);
+      }
+    });
+
     test('TestStyledString (upstream cases)', () {
       final cases =
           <

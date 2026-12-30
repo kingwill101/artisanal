@@ -566,7 +566,10 @@ class WidgetTester {
   // -------------------------------------------------------------------------
 
   /// Mounts [widget] in a [WidgetApp] wrapped by a [Program] and performs
-  /// the initial render.
+  /// the initial render. Subsequent calls with unchanged mount options and
+  /// dimensions reuse the program and reconcile the root in place. Renderer
+  /// capture accumulates across these updates. Changing the mount options
+  /// or dimensions starts a new program and resets the capture.
   ///
   /// This is the TUI equivalent of Flutter's `tester.pumpWidget(widget)`.
   /// It is async because the [Program] requires async initialisation.
@@ -580,7 +583,6 @@ class WidgetTester {
     int? width,
     int? height,
   }) async {
-    final start = DateTime.now();
     // Flutter semantics: when a Program is already mounted with the
     // same mount configuration, update the root widget in place so
     // element subtree and State identity are preserved across calls.
@@ -594,10 +596,8 @@ class WidgetTester {
           (width == null || width == screenWidth) &&
           (height == null || height == screenHeight);
       if (sameMount) {
-        print('tester.pumpWidget.update');
         _app!.updateRoot(widget);
         pump();
-        print('syncView complete after ${DateTime.now().difference(start)}');
         return;
       }
     }
@@ -619,7 +619,6 @@ class WidgetTester {
     // mount's output (or expose stale output as its latest frame).
     _lastRendererOutput = '';
     _rendererWriteOffset = 0;
-    print('tester.pumpWidget.start');
 
     _app = WidgetApp(
       widget,
@@ -669,16 +668,13 @@ class WidgetTester {
       // Start the program.  run() is a long-lived future that resolves when
       // the program quits; we keep it around for cleanup.
       _runFuture = _program!.run();
-      print('program.run started after ${DateTime.now().difference(start)}');
 
       // Give the async initialisation (_setup + _initialize) a chance to
       // complete.  With the mock terminal this resolves almost immediately.
       await _yieldToEventLoop();
-      print('yield complete after ${DateTime.now().difference(start)}');
 
       // Capture the initial view.
       _syncView(trigger: 'pumpWidget');
-      print('syncView complete after ${DateTime.now().difference(start)}');
       _pumpCount++;
     } catch (_) {
       // A failed startup must not strand the partially mounted tree.

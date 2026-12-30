@@ -1021,7 +1021,18 @@ class StatefulElement extends Element implements StateSetter {
     super.update(newWidget);
     state.attach(this, context, newWidget as StatefulWidget);
     final cmd = state.didUpdateWidget(oldWidget);
-    if (cmd != null) _pendingUpdateCmds.add(cmd);
+    if (cmd != null) {
+      final owner = _owner;
+      // A frame can reconcile a new root without a message dispatch.
+      // Wake the host after rendering instead of waiting for more input.
+      if (owner != null &&
+          owner.isInFrame &&
+          owner._onDeferredCommandQueued != null) {
+        owner.queueDeferredCommand(cmd);
+      } else {
+        _pendingUpdateCmds.add(cmd);
+      }
+    }
     markNeedsBuild();
   }
 

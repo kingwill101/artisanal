@@ -38,6 +38,7 @@ import 'screen.dart';
 import 'style_ops.dart' as style_ops;
 import 'terminal_graphics.dart' as terminal_graphics;
 import '../ansi.dart' as term_ansi;
+import '../unicode/bounded_string_int_cache.dart';
 import '../unicode/width.dart';
 
 /// Metadata for a touched line.
@@ -1244,19 +1245,17 @@ int _slotHash(int index, int value) {
   return hash;
 }
 
-int _bitMask(int from, int to) {
-  var mask = 0;
-  for (var bit = from; bit < to; bit++) {
-    mask |= 1 << bit;
-  }
-  return mask;
-}
+// The caller passes a nonempty range within a single 32-bit word.
+// Shift an existing mask so a full word never requires shifting by 32.
+int _bitMask(int from, int to) => (0xffffffff >>> (32 - to + from)) << from;
 
-void _renderLine(StringSink out, Line line, {bool trimTrailing = true}) {
+void _renderLine(StringBuffer out, Line line, {bool trimTrailing = true}) {
   var pen = const UvStyle();
   var penStyleId = 0;
   var link = const Link();
-  final pending = StringBuffer();
+  // Delay plain spaces until the next visible cell, but emit style and
+  // hyperlink resets immediately even when trailing spaces are trimmed.
+  var pendingSpaces = 0;
 
   for (final c in line.cells) {
     if (c.isZero) continue;
@@ -1271,13 +1270,13 @@ void _renderLine(StringSink out, Line line, {bool trimTrailing = true}) {
         out.write(UvAnsi.resetHyperlink());
         link = const Link();
       }
-      pending.write(' ');
+      pendingSpaces++;
       continue;
     }
 
-    if (pending.isNotEmpty) {
-      out.write(pending.toString());
-      pending.clear();
+    while (pendingSpaces > 0) {
+      out.writeCharCode(0x20);
+      pendingSpaces--;
     }
 
     final cellStyleId = c.styleId;
@@ -1292,20 +1291,30 @@ void _renderLine(StringSink out, Line line, {bool trimTrailing = true}) {
       penStyleId = cellStyleId;
     }
 
-    if (c.link != link && link.url.isNotEmpty) {
-      out.write(UvAnsi.resetHyperlink());
-      link = const Link();
-    }
-    if (c.link != link) {
-      out.write(UvAnsi.setHyperlink(c.link.url, c.link.params));
-      link = c.link;
+    final nextLink = c.link;
+    if (!identical(nextLink, link) && nextLink != link) {
+      if (link.url.isNotEmpty) {
+        out.write(UvAnsi.resetHyperlink());
+        link = const Link();
+      }
+      if (nextLink != link) {
+        out.write(UvAnsi.setHyperlink(nextLink.url, nextLink.params));
+        link = nextLink;
+      }
     }
 
-    out.write(c.content);
+    final ascii = c.asciiCodeUnit;
+    if (ascii == null) {
+      out.write(c.content);
+    } else {
+      out.writeCharCode(ascii);
+    }
   }
 
-  if (!trimTrailing && pending.isNotEmpty) {
-    out.write(pending.toString());
+  if (!trimTrailing) {
+    for (var i = 0; i < pendingSpaces; i++) {
+      out.writeCharCode(0x20);
+    }
   }
 
   if (link.url.isNotEmpty) {
@@ -1423,12 +1432,35 @@ Rectangle styledStringBounds(String text, WidthMethod method) {
   return rect(0, 0, maxWidth, lines.length);
 }
 
+// Cache complete styled lines so overlapping viewports can reuse the
+// measurement before stripping ANSI. Plain text already has a width cache.
+final _styledWidths = BoundedStringIntCache(
+  maxEntries: 2048,
+  maxKeyLength: 4096,
+  maxKeyBytes: 256 * 1024,
+);
+int _styledEmojiWidth = emojiPresentationWidth;
+
 int _visibleStringWidth(String line, WidthMethod method) {
+  final cacheable =
+      method == WidthMethod.grapheme &&
+      line.length <= _styledWidths.maxKeyLength &&
+      line.contains('\x1b');
+  if (cacheable) {
+    if (_styledEmojiWidth != emojiPresentationWidth) {
+      _styledWidths.clear();
+      _styledEmojiWidth = emojiPresentationWidth;
+    }
+    final cached = _styledWidths[line];
+    if (cached != null) return cached;
+  }
   final stripped = term_ansi.Ansi.stripAnsi(line);
   // Tabs were already expanded by styledStringBounds before the
   // split, so the stripped line needs no second expansion.
   final graphicsWidth = terminal_graphics.mayContainTerminalGraphics(line)
       ? terminal_graphics.terminalGraphicsCellWidth(line)
       : 0;
-  return method.stringWidth(stripped) + graphicsWidth;
+  final width = method.stringWidth(stripped) + graphicsWidth;
+  if (cacheable) _styledWidths[line] = width;
+  return width;
 }
