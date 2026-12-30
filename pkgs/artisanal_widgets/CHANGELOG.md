@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Stack and container padding measure each row once and reuse content
+  that already fits. Containers use a bulk fill for fresh backgrounds.
+- `WidgetApp.updateRoot` replaces the root widget in place
+  (preserving element/`State` identity where types and keys match).
+  `WidgetTester.pumpWidget` now uses it when mount options and
+  terminal size are unchanged — matching Flutter test semantics —
+  instead of disposing and remounting the whole program per call.
+
 ## 0.5.0
 
 - Navigator 2.0 (declarative routing) parity: `Navigator.pages` with
