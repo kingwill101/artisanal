@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:artisanal/runtime.dart' show Cmd, Msg;
 import 'package:artisanal/style.dart' show AnsiColor;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/selection.dart';
@@ -705,5 +706,392 @@ void main() {
       tester.pump();
       expect(tester.app!.globalSelectedText, '');
     });
+
+    test('pointer-started global selection blurs a focused input', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            TextField(focusController: focus, focusId: 'field'),
+            Text('alpha'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      focus.requestFocus('field');
+      tester.pump();
+      expect(focus.focusedId, 'field');
+
+      final alpha = tester.locateText('alpha')!;
+      tester.mouseDown(alpha.x, alpha.y);
+      tester.mouseMove(alpha.x + 5, alpha.y);
+      tester.mouseUp(alpha.x + 5, alpha.y);
+      expect(focus.focusedId, isNull);
+      expect(tester.app!.globalSelectedText, 'alpha');
+
+      tester.clearRendererOutput();
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('c', ctrl: true)));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        tester.terminalOutput.contains(base64.encode(utf8.encode('alpha'))),
+        isTrue,
+      );
+    });
+
+    test('completed global selection clears when content scrolls', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      addTearDown(tester.dispose);
+      final scroll = WidgetScrollController();
+      await tester.pumpWidget(
+        SingleChildScrollView(
+          controller: scroll,
+          child: Column(
+            children: [for (var i = 0; i < 10; i++) Text('line$i')],
+          ),
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      scroll.jumpTo(5);
+      tester.pump();
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'line5');
+
+      scroll.jumpTo(6);
+      tester.pump();
+      expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+      expect(tester.app!.globalSelectedText, '');
+    });
+
+    test(
+      'wheel scroll during global drag cancels selection and scrolls',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+        addTearDown(tester.dispose);
+        final scroll = WidgetScrollController();
+        await tester.pumpWidget(
+          SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [for (var i = 0; i < 10; i++) Text('line$i')],
+            ),
+          ),
+          textSelectionMode: TextSelectionMode.global,
+        );
+
+        tester.mouseDown(0, 0);
+        tester.mouseMove(5, 0);
+        tester.sendMsg(
+          const tui.MouseMsg(
+            action: tui.MouseAction.wheel,
+            button: tui.MouseButton.wheelDown,
+            x: 1,
+            y: 0,
+          ),
+        );
+        expect(scroll.offset, greaterThan(0));
+        expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+        expect(tester.app!.globalSelectedText, '');
+        tester.mouseUp(5, 0);
+        expect(tester.app!.globalSelectedText, '');
+      },
+    );
+
+    test('Markdown link click keeps activation in global mode', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(tester.dispose);
+      String? opened;
+      await tester.pumpWidget(
+        MarkdownText(
+          data: '[link](https://example.com)',
+          onLinkTap: (url) {
+            opened = url;
+            return null;
+          },
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      final link = tester.locateText('link');
+      expect(link, isNotNull);
+
+      tester.tapAt(link!.x + 1, link.y);
+      expect(opened, 'https://example.com');
+      expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+    });
+
+    test('floating popup menu item activates in global mode', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+      addTearDown(tester.dispose);
+      String? selected;
+      await tester.pumpWidget(
+        Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (_) => PopupMenuButton<String>(
+                key: const ValueKey('global-popup'),
+                items: [PopupMenuItem(value: 'open', child: Text('Open'))],
+                onSelected: (value) {
+                  selected = value;
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.tap(tester.find.byKeyLocation(const ValueKey('global-popup')));
+      final item = tester.locateText('Open');
+      expect(item, isNotNull);
+      tester.tapAt(item!.x + 1, item.y);
+      expect(selected, 'open');
+      expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+    });
+
+    test('ClipRect top offset translates selection coordinates', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            ClipRect(top: 1, height: 1, child: Text('OLD\nNEW')),
+            Text('footer'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(3, 0);
+      tester.mouseUp(3, 0);
+      expect(tester.app!.globalSelectedText, 'NEW');
+    });
+
+    test('ClipRect explicit width limits selectable cells', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(width: 5, child: ClipRect(width: 1, child: Text('AB'))),
+            Text('footer'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(2, 0);
+      tester.mouseUp(2, 0);
+      expect(tester.app!.globalSelectedText, 'A');
+    });
+
+    test('SelectableText callbacks respect clipped global rows', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      final changes = <String>[];
+      final ends = <String>[];
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(
+              height: 1,
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  'A\nHIDDEN',
+                  onSelectionChanged: changes.add,
+                  onSelectionEnd: ends.add,
+                ),
+              ),
+            ),
+            Text('footer'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 1);
+      tester.mouseMove(6, 1);
+      tester.mouseUp(6, 1);
+      expect(tester.app!.globalSelectedText, 'footer');
+      expect(changes.last, '');
+      expect(ends, isEmpty);
+
+      changes.clear();
+      tester.mouseDown(0, 0);
+      tester.mouseMove(6, 1);
+      tester.mouseUp(6, 1);
+      expect(tester.app!.globalSelectedText, 'A\nfooter');
+      expect(changes.last, 'A');
+      expect(ends, ['A']);
+    });
+
+    test('mode switch releases standalone scoped drag capture', () async {
+      for (final nextMode in [
+        TextSelectionMode.disabled,
+        TextSelectionMode.global,
+      ]) {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+        addTearDown(tester.dispose);
+        var pressed = 0;
+        await tester.pumpWidget(
+          Column(
+            children: [
+              SelectableText('alpha'),
+              Button(
+                label: 'Click',
+                onPressed: () {
+                  pressed++;
+                  return null;
+                },
+              ),
+            ],
+          ),
+        );
+
+        tester.mouseDown(0, 0);
+        tester.mouseMove(2, 0);
+        tester.app!.textSelectionMode = nextMode;
+        tester.pump();
+        tester.mouseUp(2, 0);
+
+        final click = tester.locateText('Click');
+        expect(click, isNotNull);
+        tester.tapAt(click!.x + 1, click.y);
+        expect(pressed, 1, reason: 'mode transition $nextMode');
+      }
+    });
+
+    test('scroll during active global drag clears stale anchor', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      addTearDown(tester.dispose);
+      final scroll = WidgetScrollController();
+      await tester.pumpWidget(
+        SingleChildScrollView(
+          controller: scroll,
+          child: Column(
+            children: [for (var i = 0; i < 10; i++) Text('line$i')],
+          ),
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      expect(tester.app!.globalSelectedText, 'line0');
+      scroll.jumpTo(1);
+      tester.pump();
+      expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+      expect(tester.app!.globalSelectedText, '');
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, '');
+    });
+
+    test('disabled switch cancels SelectionArea-owned drag', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      var releases = 0;
+      final area = SelectionController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SelectionArea(controller: area, child: SelectableText('alpha')),
+            _RawReleaseProbe(onRelease: () => releases++),
+          ],
+        ),
+        useHitTesting: false,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(2, 0);
+      expect(area.hasSelection, isTrue);
+      tester.app!.textSelectionMode = TextSelectionMode.disabled;
+      tester.pump();
+      expect(area.hasSelection, isFalse);
+      tester.mouseUp(2, 0);
+      expect(releases, 1);
+    });
+
+    test('disabled switch releases SelectionArea drag capture', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      var pressed = 0;
+      final area = SelectionController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SelectionArea(controller: area, child: SelectableText('alpha')),
+            Button(
+              label: 'Click',
+              onPressed: () {
+                pressed++;
+                return null;
+              },
+            ),
+          ],
+        ),
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(2, 0);
+      expect(area.hasSelection, isTrue);
+      tester.app!.textSelectionMode = TextSelectionMode.disabled;
+      tester.pump();
+      expect(area.hasSelection, isFalse);
+      tester.mouseUp(2, 0);
+
+      final click = tester.locateText('Click');
+      expect(click, isNotNull);
+      tester.tapAt(click!.x + 1, click.y);
+      expect(pressed, 1);
+    });
+
+    test('double and triple click prefer containing participant', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Row(children: [Text('alpha'), Text('beta')]),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(5, 0);
+      tester.mouseUp(5, 0);
+      tester.mouseDown(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'beta');
+
+      tester.mouseDown(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'beta');
+    });
   });
+}
+
+class _RawReleaseProbe extends StatefulWidget {
+  _RawReleaseProbe({required this.onRelease});
+
+  final void Function() onRelease;
+
+  @override
+  State<_RawReleaseProbe> createState() => _RawReleaseProbeState();
+}
+
+class _RawReleaseProbeState extends State<_RawReleaseProbe> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is tui.MouseMsg &&
+        msg.action == tui.MouseAction.release &&
+        msg.button == tui.MouseButton.left) {
+      widget.onRelease();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('probe');
 }

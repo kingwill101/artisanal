@@ -128,8 +128,10 @@ class SelectionController {
 
   /// Extracts the selected text across all registered participants.
   ///
-  /// Registered fragments are joined in reading order: top-to-bottom and then
-  /// left-to-right, matching the behavior we want for shared drag selection
+  /// Registered fragments are joined in reading order: top-to-bottom and
+  /// then
+  /// left-to-right, matching the behavior we want for shared drag
+  /// selection
   /// inside a [SelectionArea].
   String getSelectedRegisteredText() {
     if (!hasSelection || _participants.isEmpty) return '';
@@ -145,21 +147,7 @@ class SelectionController {
 
     final selected = <String>[];
     for (final fragment in fragments) {
-      final origin = fragment.globalOrigin;
-      final localStart = (
-        x: _selectionStart!.x - origin.x,
-        y: _selectionStart!.y - origin.y,
-      );
-      final localEnd = (
-        x: _selectionEnd!.x - origin.x,
-        y: _selectionEnd!.y - origin.y,
-      );
-      final text = extractSelectedTextWithVisibility(
-        fragment.getContentLines(),
-        selectionStart: localStart,
-        selectionEnd: localEnd,
-        visibleRanges: fragment.visibleSpans,
-      );
+      final text = _extractSelectedTextForParticipant(fragment);
       if (text.isNotEmpty) {
         selected.add(text);
       }
@@ -168,12 +156,44 @@ class SelectionController {
     return selected.join('\n');
   }
 
+  /// Extracts the selected text for a single registered [owner].
+  ///
+  /// Returns `''` when [owner] is not registered or its visible range does
+  /// not intersect the current selection. Global participants use this so
+  /// widget callbacks respect viewport clipping and occlusion.
+  String getSelectedTextForParticipant(Object owner) {
+    if (!hasSelection) return '';
+    final fragment = _participants[owner];
+    if (fragment == null) return '';
+    return _extractSelectedTextForParticipant(fragment);
+  }
+
+  String _extractSelectedTextForParticipant(_SelectionParticipant fragment) {
+    final origin = fragment.globalOrigin;
+    final localStart = (
+      x: _selectionStart!.x - origin.x,
+      y: _selectionStart!.y - origin.y,
+    );
+    final localEnd = (
+      x: _selectionEnd!.x - origin.x,
+      y: _selectionEnd!.y - origin.y,
+    );
+    return extractSelectedTextWithVisibility(
+      fragment.getContentLines(),
+      selectionStart: localStart,
+      selectionEnd: localEnd,
+      visibleRanges: fragment.visibleSpans,
+    );
+  }
+
   _RegisteredSelectionTarget? _snapGlobalPointToRegisteredRow(
-    SelectionPoint point,
-  ) {
+    SelectionPoint point, {
+    bool preferContainment = false,
+  }) {
     _RegisteredSelectionTarget? best;
     var bestDistanceY = 1 << 30;
     var bestDistanceX = 1 << 30;
+    var bestContained = false;
 
     for (final fragment in _participants.values) {
       final origin = fragment.globalOrigin;
@@ -194,14 +214,21 @@ class SelectionController {
           final rangeStart = range.start.clamp(0, maxX);
           final rangeEnd = range.end.clamp(rangeStart, maxX);
           if (rangeEnd < rangeStart) continue;
+          final rangeGlobalStart = origin.x + rangeStart;
+          final rangeGlobalEnd = origin.x + rangeEnd;
           final snappedGlobalX = point.x.clamp(
-            origin.x + rangeStart,
-            origin.x + rangeEnd,
+            rangeGlobalStart,
+            rangeGlobalEnd,
           );
-          final distanceX = (point.x - snappedGlobalX).abs();
+          final contained =
+              preferContainment &&
+              point.x >= rangeGlobalStart &&
+              point.x < rangeGlobalEnd;
+          final distanceX = contained ? 0 : (point.x - snappedGlobalX).abs();
+          final effectiveX = contained ? point.x : snappedGlobalX;
           final target = _RegisteredSelectionTarget(
-            globalPoint: (x: snappedGlobalX, y: rowY),
-            localX: snappedGlobalX - origin.x,
+            globalPoint: (x: effectiveX, y: rowY),
+            localX: effectiveX - origin.x,
             localY: localY,
             lines: lines,
           );
@@ -210,16 +237,20 @@ class SelectionController {
               best == null ||
               distanceY < bestDistanceY ||
               (distanceY == bestDistanceY &&
-                  (distanceX < bestDistanceX ||
-                      (distanceX == bestDistanceX &&
-                          (target.globalPoint.y < best.globalPoint.y ||
-                              (target.globalPoint.y == best.globalPoint.y &&
-                                  target.globalPoint.x <
-                                      best.globalPoint.x)))));
+                  (contained && !bestContained ||
+                      (contained == bestContained &&
+                          (distanceX < bestDistanceX ||
+                              (distanceX == bestDistanceX &&
+                                  (target.globalPoint.y < best.globalPoint.y ||
+                                      (target.globalPoint.y ==
+                                              best.globalPoint.y &&
+                                          target.globalPoint.x <
+                                              best.globalPoint.x)))))));
           if (isBetter) {
             best = target;
             bestDistanceY = distanceY;
             bestDistanceX = distanceX;
+            bestContained = contained;
           }
         }
       }
@@ -304,7 +335,10 @@ class SelectionController {
 
   /// Selects the word at [point] (double-click) and completes the selection.
   bool selectGlobalWordAt(SelectionPoint point) {
-    final target = _snapGlobalPointToRegisteredRow(point);
+    final target = _snapGlobalPointToRegisteredRow(
+      point,
+      preferContainment: true,
+    );
     if (target == null) return false;
     final plain = Style.stripAnsi(target.lines[target.localY]);
     final charIndex = selectionCellColumnToCharIndex(plain, target.localX);
@@ -332,7 +366,10 @@ class SelectionController {
   /// Selects the full line at [point] (triple-click) and completes the
   /// selection.
   bool selectGlobalLineAt(SelectionPoint point) {
-    final target = _snapGlobalPointToRegisteredRow(point);
+    final target = _snapGlobalPointToRegisteredRow(
+      point,
+      preferContainment: true,
+    );
     if (target == null) return false;
     final (startX, endX) = findLineAt(target.lines, target.localY);
     _selectionStart = (

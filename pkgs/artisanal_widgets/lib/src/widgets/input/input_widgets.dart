@@ -99,6 +99,57 @@ bool hasFocusedTextInput(Element root) {
   return focused;
 }
 
+/// Clears focus if a [TextField] or [TextArea] in [root]'s subtree is focused.
+///
+/// Used when a pointer press starts global selection so a previously focused
+/// input does not keep Ctrl+C or subsequent keys.
+bool blurFocusedTextInput(Element root) {
+  var blurred = false;
+  void blur(
+    FocusController? controller,
+    void Function() sync,
+    void Function() fallback,
+  ) {
+    if (controller != null) {
+      controller.clearFocus();
+      sync();
+    } else {
+      fallback();
+    }
+  }
+
+  void visit(Element element) {
+    if (blurred) return;
+    if (element is StatefulElement) {
+      final state = element.state;
+      if (state is _TextFieldState && state._focused) {
+        blur(state._focusController, state._syncFocusFromController, () {
+          state._focused = false;
+          state._model.blur();
+          state.setState(() {});
+        });
+        blurred = true;
+        return;
+      }
+      if (state is _TextAreaState && state._focused) {
+        blur(state._focusController, state._syncFocusFromController, () {
+          state._focused = false;
+          state._model.blur();
+          state.setState(() {});
+        });
+        blurred = true;
+        return;
+      }
+    }
+    for (final child in element.children) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return blurred;
+}
+
 /// Signature for text change notifications from [TextField].
 typedef TextChangedCallback = void Function(String value);
 

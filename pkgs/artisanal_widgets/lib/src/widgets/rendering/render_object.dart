@@ -35,6 +35,17 @@ abstract class RenderObject {
   /// painted.
   bool get clipsDescendantsToBounds => false;
 
+  /// Translation applied to descendants when this render object paints them.
+  Offset get descendantPaintOffset => Offset.zero;
+
+  /// Clip rectangle applied to descendants, in this render object's
+  /// coordinate space, or `null` when descendants are not clipped.
+  ({double left, double top, double right, double bottom})?
+  get descendantClipBounds {
+    if (!clipsDescendantsToBounds) return null;
+    return (left: 0, top: 0, right: size.width, bottom: size.height);
+  }
+
   /// Whether all pending invalidations explicitly preserve layout geometry.
   ///
   /// A generic invalidation takes precedence over a later paint-only request.

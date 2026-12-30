@@ -296,18 +296,9 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   }
 
   String _selectedGlobalText(SelectionController ctrl) {
-    final start = ctrl.selectionStart;
-    final end = ctrl.selectionEnd;
-    if (start == null || end == null) return '';
     final ro = _firstRenderObjectForWidget(widget);
     if (ro == null) return '';
-    final originX = _renderObjectGlobalX(ro).toInt();
-    final originY = _renderObjectGlobalY(ro).toInt();
-    return extractSelectedText(
-      _getContentLines(),
-      selectionStart: (x: start.x - originX, y: start.y - originY),
-      selectionEnd: (x: end.x - originX, y: end.y - originY),
-    );
+    return ctrl.getSelectedTextForParticipant(ro);
   }
 
   void _handleGlobalControllerChanged() {
@@ -583,7 +574,35 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cancelDragIfModeInvalidated();
+  }
+
+  bool _dragModeInvalidated() {
+    final mode =
+        context.findAncestorWidgetOfExactType<GlobalSelectionScope>()?.mode ??
+        TextSelectionMode.scopedOnly;
+    return mode == TextSelectionMode.disabled ||
+        (mode == TextSelectionMode.global && _participatesInGlobalSelection);
+  }
+
+  void _cancelDragIfModeInvalidated() {
+    if (!_isDragging || !_dragModeInvalidated()) return;
+    _stopAutoScroll();
+    final ctrl = _effectiveController;
+    ctrl._selecting = false;
+    ctrl.clearSelection();
+    _isDragging = false;
+    _justFinishedDrag = false;
+    _hitTestedThisFrame = false;
+    _dragPointer = null;
+    elementOf(widget)?.releaseMouse();
+  }
+
+  @override
   Cmd? handleUpdate(Msg msg) {
+    _cancelDragIfModeInvalidated();
     if (textSelectionDisabledFor(context)) return null;
     if ((msg is HitTestMouseMsg || msg is MouseMsg) &&
         _participatesInGlobalSelection) {
@@ -743,6 +762,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
 
   @override
   Widget build(BuildContext context) {
+    GlobalSelectionScope.modeOf(context);
     _syncControllerListener();
     _refreshParticipantRegistration();
 
@@ -1116,6 +1136,9 @@ double _renderObjectGlobalX(RenderObject ro) {
   RenderObject? current = ro;
   while (current != null) {
     x += current.offset.dx;
+    if (!identical(current, ro)) {
+      x += current.descendantPaintOffset.dx;
+    }
     current = current.parent;
   }
   return x;
@@ -1126,6 +1149,9 @@ double _renderObjectGlobalY(RenderObject ro) {
   RenderObject? current = ro;
   while (current != null) {
     y += current.offset.dy;
+    if (!identical(current, ro)) {
+      y += current.descendantPaintOffset.dy;
+    }
     y -= _renderObjectScrollYOffset(current);
     final parent = current.parent;
     if (parent is RenderListViewport) {

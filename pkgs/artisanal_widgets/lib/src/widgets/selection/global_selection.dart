@@ -116,42 +116,48 @@ class _GlobalTextSnapshot {
   var right = 1 << 30;
   var bottom = 1 << 30;
 
-  void intersect(RenderObject clip, double clipLeft, double clipTop) {
-    if (!clip.size.width.isFinite || !clip.size.height.isFinite) return;
-    final width = clip.size.width.floor();
-    final height = clip.size.height.floor();
-    if (width <= 0 || height <= 0) {
-      left = 0;
-      right = 0;
-      top = 0;
-      bottom = 0;
-      return;
-    }
-    left = math.max(left, clipLeft.ceil());
-    right = math.min(right, clipLeft.floor() + width);
-    top = math.max(top, clipTop.ceil());
-    bottom = math.min(bottom, clipTop.floor() + height);
+  void intersect(
+    double clipLeft,
+    double clipTop,
+    double clipRight,
+    double clipBottom,
+  ) {
+    final leftEdge = clipLeft.isFinite ? clipLeft.ceil() : -1 << 30;
+    final rightEdge = clipRight.isFinite ? clipRight.floor() : 1 << 30;
+    final topEdge = clipTop.isFinite ? clipTop.ceil() : -1 << 30;
+    final bottomEdge = clipBottom.isFinite ? clipBottom.floor() : 1 << 30;
+    left = math.max(left, leftEdge);
+    right = math.min(right, rightEdge);
+    top = math.max(top, topEdge);
+    bottom = math.min(bottom, bottomEdge);
   }
 
   RenderObject? root = ro;
   while (root?.parent != null) {
     root = root!.parent;
   }
-  if (root != null) {
+  if (root != null && root.size.width.isFinite && root.size.height.isFinite) {
+    final rootLeft = _renderObjectGlobalX(root);
+    final rootTop = _renderObjectClipScreenTop(root);
     intersect(
-      root,
-      _renderObjectGlobalX(root),
-      _renderObjectClipScreenTop(root),
+      rootLeft,
+      rootTop,
+      rootLeft + root.size.width,
+      rootTop + root.size.height,
     );
   }
 
   RenderObject? current = ro.parent;
   while (current != null) {
-    if (current.clipsDescendantsToBounds) {
+    final clipBounds = current.descendantClipBounds;
+    if (clipBounds != null) {
+      final clipLeft = _renderObjectGlobalX(current);
+      final clipTop = _renderObjectClipScreenTop(current);
       intersect(
-        current,
-        _renderObjectGlobalX(current),
-        _renderObjectClipScreenTop(current),
+        clipLeft + clipBounds.left,
+        clipTop + clipBounds.top,
+        clipLeft + clipBounds.right,
+        clipTop + clipBounds.bottom,
       );
     }
     current = current.parent;
@@ -167,6 +173,7 @@ double _renderObjectClipScreenTop(RenderObject ro) {
   while (current != null) {
     y += current.offset.dy;
     if (!identical(current, ro)) {
+      y += current.descendantPaintOffset.dy;
       y -= _renderObjectScrollYOffset(current);
     }
     final parent = current.parent;
@@ -332,6 +339,9 @@ void syncGlobalSelectionParticipants({
     entry.visibleSpans = hasVisibleText ? visibleRows : const [];
   }
 
+  final previous = Map<Object, _SelectionParticipant>.from(
+    controller._participants,
+  );
   final seen = <RenderObject>{};
   for (final entry in entries) {
     if (entry.visibleSpans.isEmpty) continue;
@@ -348,6 +358,25 @@ void syncGlobalSelectionParticipants({
         getVisibleSpans: () => spans,
       ),
     );
+  }
+
+  var contentMoved = false;
+  for (final entry in entries) {
+    if (entry.visibleSpans.isEmpty) continue;
+    final old = previous.remove(entry.renderObject);
+    if (old == null) continue;
+    final oldOrigin = old.globalOrigin;
+    if (oldOrigin.x != entry.originX || oldOrigin.y != entry.originY) {
+      contentMoved = true;
+    }
+  }
+  if (previous.isNotEmpty) {
+    // A previously visible participant disappeared (scrolled out, clipped,
+    // unmounted, or occluded).
+    contentMoved = true;
+  }
+  if (contentMoved && controller.hasSelection) {
+    controller.clearSelection();
   }
 
   for (final owner in managedOwners.toList()) {

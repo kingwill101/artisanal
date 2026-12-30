@@ -56,7 +56,28 @@ class _RenderClipRect extends RenderBox {
   _RenderClipRect({this.clipWidth, this.clipHeight, this.clipTop});
 
   @override
-  bool get clipsDescendantsToBounds => true;
+  bool get clipsDescendantsToBounds =>
+      clipWidth != null ||
+      clipHeight != null ||
+      (clipTop != null && clipTop! > 0);
+
+  @override
+  Offset get descendantPaintOffset {
+    final top = clipTop;
+    return top != null && top > 0 ? Offset(0, -top.toDouble()) : Offset.zero;
+  }
+
+  @override
+  ({double left, double top, double right, double bottom})?
+  get descendantClipBounds {
+    if (!clipsDescendantsToBounds) return null;
+    return (
+      left: 0,
+      top: 0,
+      right: clipWidth?.toDouble() ?? double.infinity,
+      bottom: clipHeight?.toDouble() ?? double.infinity,
+    );
+  }
 
   int? clipWidth;
   int? clipHeight;

@@ -195,20 +195,27 @@ class _SelectionAreaState extends State<SelectionArea> {
     final ctrl = _effectiveController;
     if (ctrl.selecting) return false;
 
-    final target = ctrl._snapGlobalPointToRegisteredRow(
-      _selectionPointForEvent(event),
-    );
+    final point = _selectionPointForEvent(event);
+    final target = ctrl._snapGlobalPointToRegisteredRow(point);
     if (target == null) return false;
 
     final screenPos = target.globalPoint;
     final clickCount = ctrl.registerClick(screenPos);
 
     if (clickCount == 2) {
-      _selectRegisteredWordAt(ctrl, target);
+      _selectRegisteredWordAt(
+        ctrl,
+        ctrl._snapGlobalPointToRegisteredRow(point, preferContainment: true) ??
+            target,
+      );
       return true;
     }
     if (clickCount >= 3) {
-      _selectRegisteredLineAt(ctrl, target);
+      _selectRegisteredLineAt(
+        ctrl,
+        ctrl._snapGlobalPointToRegisteredRow(point, preferContainment: true) ??
+            target,
+      );
       return true;
     }
 
@@ -314,7 +321,26 @@ class _SelectionAreaState extends State<SelectionArea> {
   /// left-press without a preceding hit-test, the click landed outside our
   /// selectable children.
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cancelDragIfDisabled();
+  }
+
+  bool _selectionModeInvalidated() => textSelectionDisabledFor(context);
+
+  void _cancelDragIfDisabled() {
+    if (!_isDraggingFromArea || !_selectionModeInvalidated()) return;
+    _isDraggingFromArea = false;
+    final ctrl = _effectiveController;
+    ctrl._selecting = false;
+    ctrl.clearSelection();
+    _lastHitTestAction = null;
+    elementOf(widget)?.releaseMouse();
+  }
+
+  @override
   Cmd? handleUpdate(Msg msg) {
+    _cancelDragIfDisabled();
     if (textSelectionDisabledFor(context)) return null;
     if (msg is HitTestMouseMsg) {
       if (msg.event.action == MouseAction.motion) {
@@ -392,6 +418,7 @@ class _SelectionAreaState extends State<SelectionArea> {
 
   @override
   Widget build(BuildContext context) {
+    GlobalSelectionScope.modeOf(context);
     _syncSelectionCallbacks();
     return _SelectionScope(
       controller: _effectiveController,

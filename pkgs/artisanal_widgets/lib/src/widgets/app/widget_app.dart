@@ -72,7 +72,7 @@ import '../layout/gesture_detector.dart' show GestureDetector;
 import '../layout/image.dart' show ImageAutoMode, withImageAutoConfiguration;
 import '../layout/text.dart' show Text;
 import '../input/input_widgets.dart'
-    show TextArea, TextField, hasFocusedTextInput;
+    show TextArea, TextField, blurFocusedTextInput, hasFocusedTextInput;
 import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart'
     show RenderScrollbar, ScrollView, SingleChildScrollView, VirtualListView;
@@ -88,6 +88,7 @@ import '../selection/selection.dart'
         selectionPointHitsText,
         syncGlobalSelectionParticipants;
 import '../core/key.dart';
+import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../media/media_query.dart' show MediaQuery, MediaQueryData;
 import '../core/widget.dart';
 import '../core/accessibility.dart';
@@ -637,8 +638,19 @@ class WidgetApp
             (element) => !element.state.mounted,
           );
         }
-        // --- Global selection drag captures motion/release ---
-        if (_globalDragActive &&
+        final isWheel =
+            msg.action == MouseAction.wheel ||
+            msg.button == MouseButton.wheelUp ||
+            msg.button == MouseButton.wheelDown ||
+            msg.button == MouseButton.wheelLeft ||
+            msg.button == MouseButton.wheelRight;
+        if (_globalDragActive && isWheel) {
+          // Do not let a wheel scroll leave screen-space selection endpoints
+          // pointing at different content; cancel the drag and let the wheel
+          // dispatch normally.
+          _globalDragActive = false;
+          _globalSelectionController?.clearSelection();
+        } else if (_globalDragActive &&
             (msg.action == MouseAction.motion ||
                 msg.action == MouseAction.release ||
                 msg.action == MouseAction.press)) {
@@ -1079,6 +1091,9 @@ class WidgetApp
       root: _tree.root,
       managedOwners: _globalSelectionParticipants,
     );
+    if (_globalDragActive && !controller.selecting) {
+      _globalDragActive = false;
+    }
   }
 
   void _handleGlobalSelectionChanged() {
@@ -1133,6 +1148,11 @@ class WidgetApp
 
     if (hits.isNotEmpty) {
       final deepest = hits.first;
+      final hitMsg = HitTestMouseMsg(
+        event: event,
+        localX: deepest.localX,
+        localY: deepest.localY,
+      );
       final ro = deepest.element.renderObject;
       if (ro != null &&
           (ro is RenderText ||
@@ -1140,7 +1160,8 @@ class WidgetApp
                   ro.participatesInGlobalSelection)) &&
           ctrl.hasParticipant(ro) &&
           selectionPointHitsText(ro, deepest.localX, deepest.localY) &&
-          !_elementHasInteractiveClaim(deepest.element, event)) {
+          !_elementHasInteractiveClaim(deepest.element, hitMsg)) {
+        blurFocusedTextInput(_tree.root);
         final point =
             ctrl.snapToParticipantRow((
               x: event.x.toInt(),
@@ -1162,7 +1183,7 @@ class WidgetApp
         _globalDragActive = true;
         return _GlobalPressDecision.consumed;
       }
-      if (_elementHasInteractiveClaim(deepest.element, event)) {
+      if (_elementHasInteractiveClaim(deepest.element, hitMsg)) {
         return _GlobalPressDecision.notHandled;
       }
     }
@@ -1175,7 +1196,8 @@ class WidgetApp
     return _GlobalPressDecision.cleared;
   }
 
-  bool _elementHasInteractiveClaim(Element element, MouseMsg event) {
+  bool _elementHasInteractiveClaim(Element element, HitTestMouseMsg msg) {
+    final event = msg.event;
     if (selectionAreaShadowsElement(element)) return true;
     Element? current = element;
     while (current != null) {
@@ -1184,6 +1206,14 @@ class WidgetApp
           widget.enabled &&
           _gestureClaimsPointer(widget)) {
         return true;
+      }
+      if (current is StatefulElement) {
+        final state = current.state;
+        if (state is MouseInputClaimant) {
+          if ((state as MouseInputClaimant).claimsMouseInput(msg)) {
+            return true;
+          }
+        }
       }
       if (widget is TextField || widget is TextArea) {
         return true;
