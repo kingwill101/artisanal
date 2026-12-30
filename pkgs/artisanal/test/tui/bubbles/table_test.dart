@@ -1,3 +1,4 @@
+import 'package:artisanal/runtime.dart' show Key, KeyMsg, KeyType;
 import 'package:artisanal/src/tui/bubbles/table.dart';
 import 'package:artisanal/style.dart' show Layout;
 import 'package:test/test.dart';
@@ -448,5 +449,72 @@ void main() {
       lines[1].substring(0, lines[1].indexOf('OK')),
     );
     expect(rowOk, equals(headerStatus));
+  });
+
+  group('TableModel behavior delegation', () {
+    test('focused navigation and paging follow the shared behavior', () {
+      final table = TableModel(
+        columns: [Column(title: 'Name', width: 10)],
+        rows: [
+          ['a'],
+          ['b'],
+          ['c'],
+          ['d'],
+          ['e'],
+        ],
+        height: 3,
+        focused: true,
+      );
+      // Height 3 minus the single header row leaves a 2-row viewport page.
+      expect(table.height, 2);
+
+      table.update(const KeyMsg(Key(KeyType.down)));
+      expect(table.cursor, 1);
+      expect(table.selectedRow, ['b']);
+      table.update(const KeyMsg(Key(KeyType.pageDown)));
+      expect(table.cursor, 3);
+      table.update(const KeyMsg(Key(KeyType.pageUp)));
+      expect(table.cursor, 1);
+      table.update(const KeyMsg(Key(KeyType.end)));
+      expect(table.cursor, 4);
+      table.update(const KeyMsg(Key(KeyType.home)));
+      expect(table.cursor, 0);
+    });
+
+    test('blurred tables ignore keys but keep programmatic moves', () {
+      final table = TableModel(
+        rows: [
+          ['1'],
+          ['2'],
+          ['3'],
+        ],
+      );
+      table.update(const KeyMsg(Key(KeyType.down)));
+      expect(table.cursor, 0);
+
+      table.cursor = 1;
+      expect(table.cursor, 1);
+      table.moveDown(1);
+      expect(table.cursor, 2);
+      table.gotoTop();
+      expect(table.cursor, 0);
+    });
+
+    test('preserves cursor by row identity across reorder', () {
+      final rowA = ['A'];
+      final rowB = ['B'];
+      final rowC = ['C'];
+      final table = TableModel(
+        columns: [Column(title: 'Name', width: 10)],
+        rows: [rowA, rowB, rowC],
+        focused: true,
+      );
+      table.cursor = 1;
+      expect(table.selectedRow, same(rowB));
+
+      table.setRows([rowC, rowB, rowA]);
+      expect(table.cursor, 1);
+      expect(table.selectedRow, same(rowB));
+    });
   });
 }

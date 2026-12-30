@@ -8,6 +8,7 @@ library;
 
 import 'package:artisanal/style.dart';
 
+import '../behaviors/model_behavior_context.dart';
 import '../tui.dart';
 import 'runeutil.dart';
 import 'viewport.dart';
@@ -178,10 +179,15 @@ class TableModel extends ViewComponent {
     HelpModel? help,
   }) : _columns = columns ?? [],
        _rows = rows ?? [],
-       _cursor = 0,
        keyMap = keyMap ?? TableKeyMap(),
        styles = styles ?? TableStyles.defaults(),
        help = help ?? HelpModel() {
+    // Highlight/cursor mechanics live in the behavior; scrolling and viewport
+    // rendering remain table-owned as before.
+    _navigation = ListNavigationBehavior<Row>(
+      source: _createNavigationSource(_rows),
+    );
+    _navigationItems = List<Row>.of(_rows);
     _viewport = ViewportModel(width: 0, height: 20);
     if (height != null) setHeight(height);
     if (width != null) setWidth(width);
@@ -203,7 +209,8 @@ class TableModel extends ViewComponent {
 
   List<Column> _columns;
   List<Row> _rows;
-  int _cursor;
+  late final ListNavigationBehavior<Row> _navigation;
+  List<Row>? _navigationItems;
   bool _focused;
   late ViewportModel _viewport;
   int _start = 0;
@@ -229,9 +236,9 @@ class TableModel extends ViewComponent {
   /// Sets the rows.
   set rows(List<Row> value) {
     _rows = value;
-    if (_cursor > _rows.length - 1) {
-      _cursor = _rows.length - 1;
-    }
+    // updateSource preserves the highlighted row by stable key when it is
+    // still present and clamps the index otherwise, matching the old guard.
+    _syncNavigationSource();
     updateViewport();
   }
 
@@ -241,11 +248,17 @@ class TableModel extends ViewComponent {
   }
 
   /// Gets the cursor position.
-  int get cursor => _cursor;
+  int get cursor {
+    if (_rows.isEmpty) return 0;
+    final highlight = _navigation.highlightIndex;
+    if (highlight < 0) return 0;
+    return highlight.clamp(0, _rows.length - 1);
+  }
 
   /// Sets the cursor position.
   set cursor(int value) {
-    _cursor = value.clamp(0, _rows.length - 1);
+    _syncNavigationSource();
+    _navigation.setHighlightIndex(value);
     updateViewport();
   }
 
@@ -255,7 +268,7 @@ class TableModel extends ViewComponent {
   }
 
   /// Returns the current cursor position (parity with bubbles).
-  int getCursor() => _cursor;
+  int getCursor() => cursor;
 
   /// Returns the rows (parity with bubbles).
   List<Row> getRows() => _rows;
@@ -274,10 +287,10 @@ class TableModel extends ViewComponent {
 
   /// Gets the selected row, or null if none.
   Row? get selectedRow {
-    if (_cursor < 0 || _cursor >= _rows.length) {
-      return null;
-    }
-    return _rows[_cursor];
+    if (_rows.isEmpty) return null;
+    final index = cursor;
+    if (index < 0 || index >= _rows.length) return null;
+    return _rows[index];
   }
 
   /// Focus the table.
@@ -307,20 +320,22 @@ class TableModel extends ViewComponent {
 
   /// Move selection up by n rows.
   void moveUp(int n) {
-    _cursor = (_cursor - n).clamp(0, _rows.length - 1);
+    _moveHighlight(n, up: true);
+    final current = cursor;
+    final delta = n.abs();
     if (_start == 0) {
       _viewport = _viewport.copyWith(
-        yOffset: _viewport.yOffset.clamp(0, _cursor),
+        yOffset: _viewport.yOffset.clamp(0, current),
       );
     } else if (_start < (_viewport.height ?? 0)) {
       _viewport = _viewport.copyWith(
-        yOffset: (_viewport.yOffset + n)
-            .clamp(0, _cursor)
+        yOffset: (_viewport.yOffset + delta)
+            .clamp(0, current)
             .clamp(0, _viewport.height ?? 0),
       );
     } else if (_viewport.yOffset >= 1) {
       _viewport = _viewport.copyWith(
-        yOffset: (_viewport.yOffset + n).clamp(1, _viewport.height ?? 0),
+        yOffset: (_viewport.yOffset + delta).clamp(1, _viewport.height ?? 0),
       );
     }
     updateViewport();
@@ -328,20 +343,22 @@ class TableModel extends ViewComponent {
 
   /// Move selection down by n rows.
   void moveDown(int n) {
-    _cursor = (_cursor + n).clamp(0, _rows.length - 1);
+    _moveHighlight(n, up: false);
+    final current = cursor;
+    final delta = n.abs();
     updateViewport();
 
     if (_end == _rows.length && _viewport.yOffset > 0) {
       _viewport = _viewport.copyWith(
-        yOffset: (_viewport.yOffset - n).clamp(1, _viewport.height ?? 0),
+        yOffset: (_viewport.yOffset - delta).clamp(1, _viewport.height ?? 0),
       );
-    } else if (_cursor > (_end - _start) ~/ 2 && _viewport.yOffset > 0) {
+    } else if (current > (_end - _start) ~/ 2 && _viewport.yOffset > 0) {
       _viewport = _viewport.copyWith(
-        yOffset: (_viewport.yOffset - n).clamp(1, _cursor),
+        yOffset: (_viewport.yOffset - delta).clamp(1, current),
       );
     } else if (_viewport.yOffset > 1) {
       // Keep current offset
-    } else if (_cursor > (_viewport.yOffset + (_viewport.height ?? 0) - 1)) {
+    } else if (current > (_viewport.yOffset + (_viewport.height ?? 0) - 1)) {
       _viewport = _viewport.copyWith(
         yOffset: (_viewport.yOffset + 1).clamp(0, 1),
       );
@@ -350,12 +367,59 @@ class TableModel extends ViewComponent {
 
   /// Move selection to first row.
   void gotoTop() {
-    moveUp(_cursor);
+    moveUp(cursor);
   }
 
   /// Move selection to last row.
   void gotoBottom() {
     moveDown(_rows.length);
+  }
+
+  void _moveHighlight(int n, {required bool up}) {
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    final steps = n.abs();
+    final moveUpward = n.isNegative ? !up : up;
+    for (var i = 0; i < steps; i++) {
+      final before = _navigation.highlightIndex;
+      final result = moveUpward
+          ? _navigation.moveUp(context)
+          : _navigation.moveDown(context);
+      if (result is! Handled || _navigation.highlightIndex == before) break;
+    }
+  }
+
+  ListSource<Row> _createNavigationSource(List<Row> rows) {
+    return ListSourceAdapter<Row>(
+      rows,
+      // Row lists have identity equality; keeping the row object as the key
+      // preserves the cursor when the same rows are reordered.
+      keyOf: (row, index) => row,
+      labelOf: (row, index) => row.join(' '),
+      keywordsOf: (row, index) => const <String>[],
+      // TableModel has no disabled-row concept.
+      isEnabledOf: (row, index) => true,
+    );
+  }
+
+  bool _sameRows(List<Row> a, List<Row> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  void _syncNavigationSource() {
+    final current = List<Row>.of(_rows);
+    final previous = _navigationItems;
+    if (previous != null && _sameRows(previous, current)) return;
+    _navigationItems = current;
+    _navigation.updateSource(_createNavigationSource(current));
+  }
+
+  ModelBehaviorContext _createBehaviorContext() {
+    return ModelBehaviorContext(ownerId: 'TableModel');
   }
 
   /// Load rows from a string value.
@@ -372,14 +436,16 @@ class TableModel extends ViewComponent {
 
   /// Update the viewport content.
   void updateViewport() {
+    _syncNavigationSource();
     final renderedRows = <String>[];
+    final current = cursor;
 
-    if (_cursor >= 0) {
-      _start = (_cursor - (_viewport.height ?? 0)).clamp(0, _cursor);
+    if (current >= 0) {
+      _start = (current - (_viewport.height ?? 0)).clamp(0, current);
     } else {
       _start = 0;
     }
-    _end = (_cursor + (_viewport.height ?? 0)).clamp(_cursor, _rows.length);
+    _end = (current + (_viewport.height ?? 0)).clamp(current, _rows.length);
 
     for (var i = _start; i < _end; i++) {
       renderedRows.add(_renderRow(i));
@@ -414,7 +480,7 @@ class TableModel extends ViewComponent {
 
     final row = Layout.joinHorizontal(VerticalAlign.top, cells);
 
-    if (r == _cursor) {
+    if (r == cursor) {
       return styles.selected.render(row);
     }
 
@@ -426,6 +492,8 @@ class TableModel extends ViewComponent {
 
   @override
   (TableModel, Cmd?) update(Msg msg) {
+    // Focus gating stays host-owned; behavior programmatic methods always get
+    // a focused context so public moveUp/moveDown still work when blurred.
     if (!_focused) {
       return (this, null);
     }

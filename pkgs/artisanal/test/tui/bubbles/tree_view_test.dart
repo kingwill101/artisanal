@@ -198,4 +198,78 @@ void main() {
       expect(tree.selectedItem?.id, 'lib');
     });
   });
+
+  group('TreeModel behavior delegation', () {
+    test(
+      'skips unselectable rows and activates through the behavior',
+      () async {
+        final tree = TreeModel<String>(
+          items: [
+            TreeItem(
+              id: 'disabled-first',
+              label: 'disabled first',
+              value: 'x',
+              selectable: false,
+            ),
+            TreeItem(id: 'a', label: 'A', value: 'a'),
+            TreeItem(
+              id: 'disabled-mid',
+              label: 'disabled mid',
+              value: 'x',
+              selectable: false,
+            ),
+            TreeItem(id: 'b', label: 'B', value: 'b'),
+            TreeItem(
+              id: 'disabled-last',
+              label: 'disabled last',
+              value: 'x',
+              selectable: false,
+            ),
+          ],
+        );
+
+        expect(tree.cursor, 1);
+        expect(tree.selectedItem?.id, 'a');
+        expect(tree.select('disabled-mid'), isFalse);
+
+        tree.update(const KeyMsg(Key(KeyType.down)));
+        expect(tree.cursor, 3);
+        expect(tree.selectedItem?.id, 'b');
+        tree.update(const KeyMsg(Key(KeyType.down)));
+        expect(tree.selectedItem?.id, 'b');
+        tree.update(const KeyMsg(Key(KeyType.up)));
+        expect(tree.selectedItem?.id, 'a');
+        tree.update(const KeyMsg(Key(KeyType.end)));
+        expect(tree.selectedItem?.id, 'b');
+        tree.update(const KeyMsg(Key(KeyType.home)));
+        expect(tree.selectedItem?.id, 'a');
+
+        final (_, command) = tree.update(const KeyMsg(Key(KeyType.enter)));
+        expect(command, isNotNull);
+        final message = await command!.execute();
+        expect(message, isA<TreeItemActivatedMsg<String>>());
+        expect((message as TreeItemActivatedMsg<String>).item.id, 'a');
+      },
+    );
+
+    test('replacement preserves selection across reordered IDs', () {
+      final tree = TreeModel<String>(
+        items: [
+          TreeItem(id: 'a', label: 'A', value: 'a'),
+          TreeItem(id: 'b', label: 'B', value: 'b'),
+          TreeItem(id: 'c', label: 'C', value: 'c'),
+        ],
+      );
+      tree.select('b');
+      expect(tree.cursor, 1);
+
+      tree.replaceItems([
+        TreeItem(id: 'c', label: 'C', value: 'c'),
+        TreeItem(id: 'a', label: 'A', value: 'a'),
+        TreeItem(id: 'b', label: 'B', value: 'b'),
+      ]);
+      expect(tree.selectedItem?.id, 'b');
+      expect(tree.cursor, 2);
+    });
+  });
 }

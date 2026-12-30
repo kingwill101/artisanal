@@ -1,5 +1,7 @@
 import 'package:artisanal/style.dart';
 
+import '../behaviors/behaviors.dart';
+import '../behaviors/model_behavior_context.dart';
 import '../cmd.dart';
 import '../component.dart';
 import '../key_binding.dart';
@@ -250,19 +252,22 @@ final class TreeModel<T> extends ViewComponent {
        _items = List.unmodifiable(items) {
     _validateUniqueIds(_items);
     _seedExpansion(_items);
-    final projected = _projectRows();
-    final requestedIndex = initialSelectedId == null
-        ? -1
-        : projected.indexWhere((row) => row.item.id == initialSelectedId);
-    _cursor = requestedIndex >= 0
-        ? requestedIndex
-        : _firstSelectableIndex(projected);
+    // The source is the visible-row projection; expansion stays host state.
+    final projected = _projectRows(selectedIndex: -1);
+    _navigation = ListNavigationBehavior<TreeRow<T>>(
+      source: _createNavigationSource(projected),
+    );
+    _navigationRows = projected;
+    if (initialSelectedId != null) {
+      _navigation.setHighlightKey(initialSelectedId);
+    }
     _clampState();
   }
 
   List<TreeItem<T>> _items;
   final Set<String> _expandedIds = {};
-  int _cursor = -1;
+  late final ListNavigationBehavior<TreeRow<T>> _navigation;
+  List<TreeRow<T>>? _navigationRows;
   int _offset = 0;
   int _horizontalOffset = 0;
 
@@ -303,7 +308,7 @@ final class TreeModel<T> extends ViewComponent {
   }
 
   /// Selected projected row index.
-  int get cursor => _cursor;
+  int get cursor => _navigation.highlightIndex;
 
   /// Current viewport offset.
   int get offset => _offset;
@@ -328,8 +333,9 @@ final class TreeModel<T> extends ViewComponent {
   /// Currently selected item.
   TreeItem<T>? get selectedItem {
     final projected = _projectRows();
-    if (_cursor < 0 || _cursor >= projected.length) return null;
-    return projected[_cursor].item;
+    final index = cursor;
+    if (index < 0 || index >= projected.length) return null;
+    return projected[index].item;
   }
 
   /// Whether [id] is currently expanded.
@@ -349,24 +355,28 @@ final class TreeModel<T> extends ViewComponent {
     }
     _expandedIds.removeWhere((id) => !_containsId(replacement, id));
     final projected = _projectRows();
-    final selectedIndex = previousSelection == null
-        ? -1
-        : projected.indexWhere((row) => row.item.id == previousSelection);
-    _cursor = selectedIndex >= 0
-        ? selectedIndex
-        : _cursor.clamp(-1, projected.length - 1);
-    if (_cursor < 0) _cursor = _firstSelectableIndex(projected);
+    _syncNavigationSource();
+    if (previousSelection != null &&
+        projected.any((row) => row.item.id == previousSelection)) {
+      if (!_selectHighlightKey(previousSelection)) {
+        // The selected ID stayed visible but became unselectable; keep the
+        // existing clamp policy of selecting the first selectable row.
+        _selectFirstSelectable(projected);
+      }
+    }
     _clampState();
   }
 
   /// Selects the visible item with [id].
   bool select(String id) {
+    _syncNavigationSource();
     final projected = _projectRows();
     final index = projected.indexWhere(
       (row) => row.item.id == id && row.item.selectable,
     );
-    if (index < 0 || index == _cursor) return false;
-    _cursor = index;
+    if (index < 0 || index == cursor) return false;
+    final changed = _navigation.setHighlightKey(id);
+    if (!changed) return false;
     _ensureCursorVisible(projected.length);
     return true;
   }
@@ -424,31 +434,28 @@ final class TreeModel<T> extends ViewComponent {
   /// Moves selection by [delta] visible selectable rows.
   bool moveBy(int delta) {
     if (delta == 0) return false;
+    _syncNavigationSource();
     final projected = _projectRows();
     if (projected.isEmpty) return false;
+    final context = _createBehaviorContext();
+    final before = _navigation.highlightIndex;
     final direction = delta.sign;
     var remaining = delta.abs();
-    var next = _cursor < 0 ? (direction > 0 ? -1 : projected.length) : _cursor;
-    var lastSelectable = _cursor;
     while (remaining > 0) {
-      next += direction;
-      while (next >= 0 &&
-          next < projected.length &&
-          !projected[next].item.selectable) {
-        next += direction;
+      final stepBefore = _navigation.highlightIndex;
+      final result = direction > 0
+          ? _navigation.moveDown(context)
+          : _navigation.moveUp(context);
+      // At a boundary the behavior still handles the key but cannot move;
+      // stop stepping so large deltas stay O(distance), not O(delta).
+      if (result is! Handled || _navigation.highlightIndex == stepBefore) {
+        break;
       }
-      if (next < 0 || next >= projected.length) break;
-      lastSelectable = next;
       remaining--;
     }
-    if (lastSelectable < 0 ||
-        lastSelectable >= projected.length ||
-        lastSelectable == _cursor) {
-      return false;
-    }
-    _cursor = lastSelectable;
-    _ensureCursorVisible(projected.length);
-    return true;
+    final changed = _navigation.highlightIndex != before;
+    if (changed) _ensureCursorVisible(projected.length);
+    return changed;
   }
 
   /// Sets an absolute viewport offset.
@@ -507,10 +514,7 @@ final class TreeModel<T> extends ViewComponent {
           final selected = selectedItem;
           if (selected != null) toggle(selected.id);
         } else if (keyMatches(key, [keyMap.activate])) {
-          final selected = selectedItem;
-          if (selected != null) {
-            return (this, Cmd.message(TreeItemActivatedMsg<T>(selected)));
-          }
+          return (this, _activateSelected());
         }
       case MouseMsg(:final action, :final button)
           when action == MouseAction.wheel ||
@@ -565,8 +569,9 @@ final class TreeModel<T> extends ViewComponent {
 
   void _collapseOrSelectParent() {
     final projected = _projectRows();
-    if (_cursor < 0 || _cursor >= projected.length) return;
-    final row = projected[_cursor];
+    final index = cursor;
+    if (index < 0 || index >= projected.length) return;
+    final row = projected[index];
     if (row.item.hasChildren && row.isExpanded) {
       collapse(row.item.id);
       return;
@@ -577,8 +582,9 @@ final class TreeModel<T> extends ViewComponent {
 
   void _expandOrSelectChild() {
     final projected = _projectRows();
-    if (_cursor < 0 || _cursor >= projected.length) return;
-    final row = projected[_cursor];
+    final index = cursor;
+    if (index < 0 || index >= projected.length) return;
+    final row = projected[index];
     if (!row.item.hasChildren) return;
     if (!row.isExpanded) {
       expand(row.item.id);
@@ -591,27 +597,31 @@ final class TreeModel<T> extends ViewComponent {
   }
 
   void _moveToBoundary({required bool first}) {
-    final projected = _projectRows();
-    final indexes = Iterable<int>.generate(projected.length);
-    final candidates = first ? indexes : indexes.toList().reversed;
-    for (final index in candidates) {
-      if (projected[index].item.selectable) {
-        _cursor = index;
-        _ensureCursorVisible(projected.length);
-        return;
-      }
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    final result = first
+        ? _navigation.moveHome(context)
+        : _navigation.moveEnd(context);
+    if (result is Handled) {
+      _ensureCursorVisible(_navigation.source.length);
     }
   }
 
   void _restoreSelection(String preferredId, {required String? selectedId}) {
     final projected = _projectRows();
-    var index = selectedId == null
-        ? -1
-        : projected.indexWhere((row) => row.item.id == selectedId);
-    index = index >= 0
-        ? index
-        : projected.indexWhere((row) => row.item.id == preferredId);
-    _cursor = index >= 0 ? index : _firstSelectableIndex(projected);
+    bool exists(String id) => projected.any((row) => row.item.id == id);
+    String? targetId;
+    if (selectedId != null && exists(selectedId)) {
+      targetId = selectedId;
+    } else if (exists(preferredId)) {
+      targetId = preferredId;
+    }
+    _syncNavigationSource();
+    if (targetId == null || !_selectHighlightKey(targetId)) {
+      // Preserve the old clamp policy: an invisible or unselectable target
+      // falls back to the first selectable visible row.
+      _selectFirstSelectable(projected);
+    }
     _clampState();
   }
 
@@ -621,36 +631,115 @@ final class TreeModel<T> extends ViewComponent {
     final nearestVisibleId = path.reversed
         .where(visibleIds.contains)
         .firstOrNull;
-    _cursor = nearestVisibleId == null
-        ? _firstSelectableIndex(projected)
-        : projected.indexWhere((row) => row.item.id == nearestVisibleId);
+    _syncNavigationSource();
+    if (nearestVisibleId == null || !_selectHighlightKey(nearestVisibleId)) {
+      _selectFirstSelectable(projected);
+    }
     _clampState();
   }
 
+  bool _selectHighlightKey(String? id) {
+    if (id == null) return false;
+    if (_navigation.highlightKey == id) return true;
+    return _navigation.setHighlightKey(id);
+  }
+
+  void _selectFirstSelectable(List<TreeRow<T>> projected) {
+    for (final row in projected) {
+      if (row.item.selectable) {
+        _selectHighlightKey(row.item.id);
+        return;
+      }
+    }
+  }
+
   void _ensureCursorVisible(int rowCount) {
-    if (height <= 0 || _cursor < 0) return;
-    if (_cursor < _offset) {
-      _offset = _cursor;
-    } else if (_cursor >= _offset + height) {
-      _offset = _cursor - height + 1;
+    final current = cursor;
+    if (height <= 0 || current < 0) return;
+    if (current < _offset) {
+      _offset = current;
+    } else if (current >= _offset + height) {
+      _offset = current - height + 1;
     }
     _offset = _offset.clamp(0, _maxOffset(rowCount));
   }
 
   void _clampState() {
+    _syncNavigationSource();
     final projected = _projectRows();
     if (projected.isEmpty) {
-      _cursor = -1;
       _offset = 0;
       return;
-    }
-    _cursor = _cursor.clamp(0, projected.length - 1);
-    if (!projected[_cursor].item.selectable) {
-      _cursor = _firstSelectableIndex(projected);
     }
     _offset = _offset.clamp(0, _maxOffset(projected.length));
     _horizontalOffset = _horizontalOffset.clamp(0, maxHorizontalOffset);
     _ensureCursorVisible(projected.length);
+  }
+
+  ListSource<TreeRow<T>> _createNavigationSource(List<TreeRow<T>> rows) {
+    return ListSourceAdapter<TreeRow<T>>(
+      rows,
+      // Tree item IDs are the stable identity across expansion changes and
+      // replacements; expansion itself remains host-owned state.
+      keyOf: (row, index) => row.item.id,
+      labelOf: (row, index) => row.item.label,
+      keywordsOf: (row, index) => const <String>[],
+      isEnabledOf: (row, index) => row.item.selectable,
+    );
+  }
+
+  bool _sameProjectedRows(List<TreeRow<T>> a, List<TreeRow<T>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i].item, b[i].item)) return false;
+    }
+    return true;
+  }
+
+  void _syncNavigationSource() {
+    final current = _projectRows();
+    final previous = _navigationRows;
+    if (previous != null && _sameProjectedRows(previous, current)) return;
+    _navigationRows = current;
+    _navigation.updateSource(_createNavigationSource(current));
+  }
+
+  ModelBehaviorContext _createBehaviorContext() {
+    return ModelBehaviorContext(
+      ownerId: 'TreeModel',
+      layout: BehaviorLayout(
+        width: width < 0 ? 0 : width,
+        height: height < 0 ? 0 : height,
+        pageSize: height > 0 ? height : 1,
+      ),
+    );
+  }
+
+  Cmd? _activateSelected() {
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    final result = _navigation.activate(context);
+    if (result is! Handled) return null;
+    final cmds = <Cmd>[];
+    if (context.repaintRequested) cmds.add(Cmd.repaint());
+    for (final effect in <BehaviorEffect>[
+      ...context.effects,
+      ...result.effects,
+    ]) {
+      switch (effect) {
+        case Emit(:final message):
+          if (message is ListActivatedMsg<TreeRow<T>>) {
+            // Keep the tree's existing activation proposal message.
+            cmds.add(Cmd.message(TreeItemActivatedMsg<T>(message.item.item)));
+          } else {
+            cmds.add(Cmd.message(message));
+          }
+        case Run(:final command):
+          cmds.add(command);
+      }
+    }
+    if (cmds.isEmpty) return null;
+    return cmds.length == 1 ? cmds.first : Cmd.batch(cmds);
   }
 
   int _maxOffset(int rowCount) =>
@@ -668,9 +757,6 @@ final class TreeModel<T> extends ViewComponent {
       '$indicator$icon${row.item.label}',
     );
   }
-
-  int _firstSelectableIndex(List<TreeRow<T>> projected) =>
-      projected.indexWhere((row) => row.item.selectable);
 
   TreeItem<T>? _findItem(String id) {
     for (final item in _walkItems(_items)) {
@@ -703,8 +789,9 @@ final class TreeModel<T> extends ViewComponent {
     }
   }
 
-  List<TreeRow<T>> _projectRows() {
+  List<TreeRow<T>> _projectRows({int? selectedIndex}) {
     final rows = <TreeRow<T>>[];
+    final selected = selectedIndex ?? cursor;
     final effectiveIndent = indentSize < 2 ? 2 : indentSize;
 
     void append(
@@ -728,7 +815,7 @@ final class TreeModel<T> extends ViewComponent {
             connector: connector,
             parentId: parentId,
             isExpanded: isExpanded,
-            isSelected: rows.length == _cursor,
+            isSelected: rows.length == selected,
           ),
         );
         if (item.hasChildren && isExpanded) {

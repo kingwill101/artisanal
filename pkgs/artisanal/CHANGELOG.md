@@ -61,6 +61,18 @@
   from the main thread: container/`ResizeObserver` sizing, focus-scoped input
   via the shared browser input encoder, `artisanal-ready` first-frame signal,
   and `stop()` terminating the Worker and removing the canvas.
+- Extended `ListNavigationBehavior` delegation to the rest of the list family:
+  `SelectModel` and `MultiSelectModel` route keymap navigation, paging, and
+  select activation through the behavior while preserving pagination,
+  cancellation, and their existing `SelectionMadeMsg` /
+  `MultiSelectionMadeMsg` contracts; `SelectModel` gains `setItems` with stable
+  item-key highlight preservation across reorders. `TableModel` delegates cursor
+  movement and paging keys (keeping focus gating, viewport scrolling, and
+  row-identity highlight across row reorders). `TreeModel` delegates
+  visible-row navigation and activation over a flattened visible-row source
+  keyed by tree IDs, with disabled-row skipping from `selectable` and host-owned
+  expansion/selection restoration, viewport scrolling, and
+  `TreeItemActivatedMsg` unchanged.
 
 - Browser conditional imports now gate on `dart.library.js_interop` instead
   of `dart.library.html`, so `dart compile wasm` selects the web/stub

@@ -1,3 +1,5 @@
+import '../behaviors/behaviors.dart';
+import '../behaviors/model_behavior_context.dart';
 import '../cmd.dart';
 import '../component.dart';
 import '../msg.dart';
@@ -6,6 +8,10 @@ import 'package:artisanal/style.dart';
 
 import 'key_binding.dart';
 import 'paginator.dart';
+
+// ListSource keys are non-null; a nullable item value still needs a stable
+// key so a null entry can be tracked like any other item.
+const Object _nullSelectKey = Object();
 
 /// Message sent when an item is selected.
 class SelectionMadeMsg<T> extends Msg {
@@ -200,8 +206,16 @@ class SelectModel<T> extends ViewComponent {
     SelectStyles? styles,
   }) : _items = items,
        keyMap = keyMap ?? SelectKeyMap(),
-       styles = styles ?? SelectStyles.defaults(),
-       _cursor = initialIndex.clamp(0, items.isEmpty ? 0 : items.length - 1) {
+       styles = styles ?? SelectStyles.defaults() {
+    // The behavior owns highlight mechanics; this model keeps items, the
+    // cursor projection, pagination, and the existing selection messages.
+    _navigation = ListNavigationBehavior<T>(
+      source: _createNavigationSource(items),
+    );
+    _navigationItems = List<T>.of(items);
+    if (items.isNotEmpty) {
+      _navigation.setHighlightIndex(initialIndex);
+    }
     _paginator = PaginatorModel(
       type: PaginationType.dots,
       activeDot: PaginationDots.active,
@@ -232,9 +246,10 @@ class SelectModel<T> extends ViewComponent {
   final String Function(T)? display;
 
   // Internal state
-  final List<T> _items;
+  List<T> _items;
   late PaginatorModel _paginator;
-  int _cursor;
+  late final ListNavigationBehavior<T> _navigation;
+  List<T>? _navigationItems;
   final int _height;
   int _width;
 
@@ -256,13 +271,31 @@ class SelectModel<T> extends ViewComponent {
   /// Gets the items.
   List<T> get items => List.unmodifiable(_items);
 
+  /// Replaces the items while preserving the highlighted item when possible.
+  ///
+  /// Like [ListModel.setItems], the behavior tracks the highlight by stable
+  /// item key, so reordering the same items does not move the cursor to a
+  /// different entry.
+  void setItems(List<T> items) {
+    _items = items;
+    _syncNavigationSource();
+    _updatePagination();
+  }
+
   /// Gets the current cursor position.
-  int get cursor => _cursor;
+  int get cursor {
+    if (_items.isEmpty) return 0;
+    final highlight = _navigation.highlightIndex;
+    if (highlight < 0) return 0;
+    return highlight.clamp(0, _items.length - 1);
+  }
 
   /// Gets the currently highlighted item.
   T? get selectedItem {
-    if (_items.isEmpty || _cursor >= _items.length) return null;
-    return _items[_cursor];
+    if (_items.isEmpty) return null;
+    final index = cursor;
+    if (index >= _items.length) return null;
+    return _items[index];
   }
 
   /// Gets the visible height for items.
@@ -279,52 +312,87 @@ class SelectModel<T> extends ViewComponent {
     return display?.call(item) ?? item.toString();
   }
 
-  /// Move cursor up.
-  void _cursorUp() {
-    if (_cursor > 0) {
-      _cursor--;
-      _updatePagination();
+  ListSource<T> _createNavigationSource(List<T> items) {
+    return ListSourceAdapter<T>(
+      items,
+      // Item equality is the stable identity so highlight survives reorder;
+      // duplicate equal items share a key, matching ListModel's projection.
+      keyOf: (item, index) => item is Object ? item : _nullSelectKey,
+      labelOf: (item, index) => _displayItem(item),
+      keywordsOf: (item, index) => const <String>[],
+      // SelectModel has no disabled-item concept, so every item is enabled.
+      isEnabledOf: (item, index) => true,
+    );
+  }
+
+  bool _sameItems(List<T> a, List<T> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
     }
+    return true;
   }
 
-  /// Move cursor down.
-  void _cursorDown() {
-    if (_cursor < _items.length - 1) {
-      _cursor++;
-      _updatePagination();
+  void _syncNavigationSource() {
+    final current = List<T>.of(_items);
+    final previous = _navigationItems;
+    if (previous != null && _sameItems(previous, current)) return;
+    _navigationItems = current;
+    _navigation.updateSource(_createNavigationSource(current));
+  }
+
+  ModelBehaviorContext _createBehaviorContext() {
+    return ModelBehaviorContext(
+      ownerId: 'SelectModel',
+      layout: BehaviorLayout(
+        width: _width < 0 ? 0 : _width,
+        height: _height < 0 ? 0 : _height,
+        // Page keys move by the visible row count, matching the previous
+        // implementation; empty lists have no highlight so 1 is unused.
+        pageSize: _items.isEmpty ? 1 : _visibleHeight,
+      ),
+    );
+  }
+
+  void _runNavigation(
+    DispatchResult Function(BehaviorContext) action, {
+    List<Cmd>? cmds,
+  }) {
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    final result = action(context);
+    if (result is Handled) {
+      if (cmds != null && context.repaintRequested) {
+        cmds.add(Cmd.repaint());
+      }
+      for (final effect in <BehaviorEffect>[
+        ...context.effects,
+        ...result.effects,
+      ]) {
+        switch (effect) {
+          case Emit(:final message):
+            if (cmds == null) continue;
+            if (message is ListActivatedMsg<T>) {
+              // The behavior only proposes activation; the host keeps its
+              // existing SelectionMadeMsg contract.
+              cmds.add(
+                Cmd.message(SelectionMadeMsg<T>(message.item, message.index)),
+              );
+            } else {
+              cmds.add(Cmd.message(message));
+            }
+          case Run(:final command):
+            cmds?.add(command);
+        }
+      }
     }
-  }
-
-  /// Jump to first item.
-  void _goToStart() {
-    _cursor = 0;
-    _updatePagination();
-  }
-
-  /// Jump to last item.
-  void _goToEnd() {
-    _cursor = _items.isEmpty ? 0 : _items.length - 1;
-    _updatePagination();
-  }
-
-  /// Page up.
-  void _pageUp() {
-    final pageSize = _visibleHeight;
-    _cursor = (_cursor - pageSize).clamp(0, _items.length - 1);
-    _updatePagination();
-  }
-
-  /// Page down.
-  void _pageDown() {
-    final pageSize = _visibleHeight;
-    _cursor = (_cursor + pageSize).clamp(0, _items.length - 1);
     _updatePagination();
   }
 
   void _updatePagination() {
     if (_items.isEmpty) return;
     final pageSize = _visibleHeight;
-    final page = _cursor ~/ pageSize;
+    final page = cursor ~/ pageSize;
     final totalPages = (_items.length / pageSize).ceil();
     _paginator = PaginatorModel(
       page: page,
@@ -353,28 +421,24 @@ class SelectModel<T> extends ViewComponent {
         return (this, Cmd.message(const SelectionCancelledMsg()));
       }
 
+      final cmds = <Cmd>[];
       if (keyMatches(key, [keyMap.select])) {
-        if (_items.isNotEmpty) {
-          return (
-            this,
-            Cmd.message(SelectionMadeMsg<T>(_items[_cursor], _cursor)),
-          );
-        }
-        return (this, null);
-      }
-
-      if (keyMatches(key, [keyMap.up])) {
-        _cursorUp();
+        _runNavigation((context) => _navigation.activate(context), cmds: cmds);
+      } else if (keyMatches(key, [keyMap.up])) {
+        _runNavigation((context) => _navigation.moveUp(context));
       } else if (keyMatches(key, [keyMap.down])) {
-        _cursorDown();
+        _runNavigation((context) => _navigation.moveDown(context));
       } else if (keyMatches(key, [keyMap.home])) {
-        _goToStart();
+        _runNavigation((context) => _navigation.moveHome(context));
       } else if (keyMatches(key, [keyMap.end])) {
-        _goToEnd();
+        _runNavigation((context) => _navigation.moveEnd(context));
       } else if (keyMatches(key, [keyMap.pageUp])) {
-        _pageUp();
+        _runNavigation((context) => _navigation.movePageUp(context));
       } else if (keyMatches(key, [keyMap.pageDown])) {
-        _pageDown();
+        _runNavigation((context) => _navigation.movePageDown(context));
+      }
+      if (cmds.isNotEmpty) {
+        return (this, cmds.length == 1 ? cmds.first : Cmd.batch(cmds));
       }
     }
 
@@ -401,13 +465,14 @@ class SelectModel<T> extends ViewComponent {
 
     // Calculate visible range
     final pageSize = _visibleHeight;
-    final startIndex = (_cursor ~/ pageSize) * pageSize;
+    final current = cursor;
+    final startIndex = (current ~/ pageSize) * pageSize;
     final endIndex = (startIndex + pageSize).clamp(0, _items.length);
 
     // Render items
     for (var i = startIndex; i < endIndex; i++) {
       final item = _items[i];
-      final isSelected = i == _cursor;
+      final isSelected = i == current;
       final displayText = _displayItem(item);
 
       if (isSelected) {
@@ -657,8 +722,16 @@ class MultiSelectModel<T> extends ViewComponent {
   }) : _items = items,
        _selected = initialSelected ?? {},
        keyMap = keyMap ?? MultiSelectKeyMap(),
-       styles = styles ?? MultiSelectStyles.defaults(),
-       _cursor = initialIndex.clamp(0, items.isEmpty ? 0 : items.length - 1) {
+       styles = styles ?? MultiSelectStyles.defaults() {
+    // Highlight mechanics stay in the behavior; the model owns the checked
+    // index set and its confirm/cancel messages.
+    _navigation = ListNavigationBehavior<T>(
+      source: _createNavigationSource(items),
+    );
+    _navigationItems = List<T>.of(items);
+    if (items.isNotEmpty) {
+      _navigation.setHighlightIndex(initialIndex);
+    }
     _paginator = PaginatorModel(
       type: PaginationType.dots,
       activeDot: PaginationDots.active,
@@ -697,7 +770,8 @@ class MultiSelectModel<T> extends ViewComponent {
   // Internal state
   final List<T> _items;
   late PaginatorModel _paginator;
-  int _cursor;
+  late final ListNavigationBehavior<T> _navigation;
+  List<T>? _navigationItems;
   final int _height;
   int _width;
   final Set<int> _selected;
@@ -721,7 +795,12 @@ class MultiSelectModel<T> extends ViewComponent {
   List<T> get items => List.unmodifiable(_items);
 
   /// Gets the current cursor position.
-  int get cursor => _cursor;
+  int get cursor {
+    if (_items.isEmpty) return 0;
+    final highlight = _navigation.highlightIndex;
+    if (highlight < 0) return 0;
+    return highlight.clamp(0, _items.length - 1);
+  }
 
   /// Gets the selected indices.
   Set<int> get selectedIndices => Set.unmodifiable(_selected);
@@ -747,55 +826,62 @@ class MultiSelectModel<T> extends ViewComponent {
     return display?.call(item) ?? item.toString();
   }
 
-  /// Move cursor up.
-  void _cursorUp() {
-    if (_cursor > 0) {
-      _cursor--;
-      _updatePagination();
+  ListSource<T> _createNavigationSource(List<T> items) {
+    return ListSourceAdapter<T>(
+      items,
+      // Item equality is the stable identity so the cursor follows the
+      // highlighted item if the source list is replaced with the same items.
+      keyOf: (item, index) => item is Object ? item : _nullSelectKey,
+      labelOf: (item, index) => _displayItem(item),
+      keywordsOf: (item, index) => const <String>[],
+      // MultiSelectModel has no disabled-item concept.
+      isEnabledOf: (item, index) => true,
+    );
+  }
+
+  bool _sameItems(List<T> a, List<T> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
     }
+    return true;
   }
 
-  /// Move cursor down.
-  void _cursorDown() {
-    if (_cursor < _items.length - 1) {
-      _cursor++;
-      _updatePagination();
-    }
+  void _syncNavigationSource() {
+    final current = List<T>.of(_items);
+    final previous = _navigationItems;
+    if (previous != null && _sameItems(previous, current)) return;
+    _navigationItems = current;
+    _navigation.updateSource(_createNavigationSource(current));
   }
 
-  /// Jump to first item.
-  void _goToStart() {
-    _cursor = 0;
-    _updatePagination();
+  ModelBehaviorContext _createBehaviorContext() {
+    return ModelBehaviorContext(
+      ownerId: 'MultiSelectModel',
+      layout: BehaviorLayout(
+        width: _width < 0 ? 0 : _width,
+        height: _height < 0 ? 0 : _height,
+        // Page keys move by the visible row count, matching the old helper;
+        // an empty list has no highlight, so 1 is a safe placeholder.
+        pageSize: _items.isEmpty ? 1 : _visibleHeight,
+      ),
+    );
   }
 
-  /// Jump to last item.
-  void _goToEnd() {
-    _cursor = _items.isEmpty ? 0 : _items.length - 1;
-    _updatePagination();
-  }
-
-  /// Page up.
-  void _pageUp() {
-    final pageSize = _visibleHeight;
-    _cursor = (_cursor - pageSize).clamp(0, _items.length - 1);
-    _updatePagination();
-  }
-
-  /// Page down.
-  void _pageDown() {
-    final pageSize = _visibleHeight;
-    _cursor = (_cursor + pageSize).clamp(0, _items.length - 1);
+  void _runNavigation(DispatchResult Function(BehaviorContext) action) {
+    _syncNavigationSource();
+    action(_createBehaviorContext());
     _updatePagination();
   }
 
   /// Toggle selection of current item.
   void _toggleSelection() {
     if (_items.isEmpty) return;
-    if (_selected.contains(_cursor)) {
-      _selected.remove(_cursor);
+    final index = cursor;
+    if (_selected.contains(index)) {
+      _selected.remove(index);
     } else {
-      _selected.add(_cursor);
+      _selected.add(index);
     }
   }
 
@@ -811,7 +897,7 @@ class MultiSelectModel<T> extends ViewComponent {
   void _updatePagination() {
     if (_items.isEmpty) return;
     final pageSize = _visibleHeight;
-    final page = _cursor ~/ pageSize;
+    final page = cursor ~/ pageSize;
     final totalPages = (_items.length / pageSize).ceil();
     _paginator = PaginatorModel(
       page: page,
@@ -854,17 +940,17 @@ class MultiSelectModel<T> extends ViewComponent {
       } else if (keyMatches(key, [keyMap.toggleAll])) {
         _toggleAll();
       } else if (keyMatches(key, [keyMap.up])) {
-        _cursorUp();
+        _runNavigation((context) => _navigation.moveUp(context));
       } else if (keyMatches(key, [keyMap.down])) {
-        _cursorDown();
+        _runNavigation((context) => _navigation.moveDown(context));
       } else if (keyMatches(key, [keyMap.home])) {
-        _goToStart();
+        _runNavigation((context) => _navigation.moveHome(context));
       } else if (keyMatches(key, [keyMap.end])) {
-        _goToEnd();
+        _runNavigation((context) => _navigation.moveEnd(context));
       } else if (keyMatches(key, [keyMap.pageUp])) {
-        _pageUp();
+        _runNavigation((context) => _navigation.movePageUp(context));
       } else if (keyMatches(key, [keyMap.pageDown])) {
-        _pageDown();
+        _runNavigation((context) => _navigation.movePageDown(context));
       }
     }
 
@@ -896,13 +982,14 @@ class MultiSelectModel<T> extends ViewComponent {
 
     // Calculate visible range
     final pageSize = _visibleHeight;
-    final startIndex = (_cursor ~/ pageSize) * pageSize;
+    final current = cursor;
+    final startIndex = (current ~/ pageSize) * pageSize;
     final endIndex = (startIndex + pageSize).clamp(0, _items.length);
 
     // Render items
     for (var i = startIndex; i < endIndex; i++) {
       final item = _items[i];
-      final isHighlighted = i == _cursor;
+      final isHighlighted = i == current;
       final isSelected = _selected.contains(i);
       final displayText = _displayItem(item);
 
