@@ -1850,15 +1850,12 @@ void main() {
                 'url': 'https://example.test/c/5',
                 'createdAt': '2026-05-01T12:00:00Z',
                 'author': {'login': 'octo', 'avatarUrl': ''},
-                'reactions': {
-                  'totalCount': 3,
-                  'groups': [
-                    {
-                      'content': 'THUMBS_UP',
-                      'reactors': {'totalCount': 3},
-                    },
-                  ],
-                },
+                'reactionGroups': [
+                  {
+                    'content': 'THUMBS_UP',
+                    'reactors': {'totalCount': 3},
+                  },
+                ],
               },
               {
                 '__typename': 'LabeledEvent',

@@ -16,33 +16,81 @@ query(\$owner: String!, \$name: String!, \$number: Int!, \$cursor: String) {
         pageInfo { hasNextPage endCursor }
         nodes {
           __typename
-          createdAt
-          actor { login }
           ... on IssueComment {
+            createdAt
             databaseId
             body
             url
             author { login avatarUrl }
-            reactions {
-              totalCount
-              groups { content reactors { totalCount } }
+            reactionGroups { content reactors { totalCount } }
+          }
+          ... on LabeledEvent {
+            createdAt
+            actor { login }
+            label { name }
+          }
+          ... on UnlabeledEvent {
+            createdAt
+            actor { login }
+            label { name }
+          }
+          ... on AssignedEvent {
+            createdAt
+            actor { login }
+            assignee {
+              ... on User { login }
+              ... on Bot { login }
             }
           }
-          ... on LabeledEvent { label { name } }
-          ... on UnlabeledEvent { label { name } }
-          ... on AssignedEvent { assignee { login } }
-          ... on UnassignedEvent { assignee { login } }
-          ... on ClosedEvent { stateReason }
+          ... on UnassignedEvent {
+            createdAt
+            actor { login }
+            assignee {
+              ... on User { login }
+              ... on Bot { login }
+            }
+          }
+          ... on ClosedEvent {
+            createdAt
+            actor { login }
+            stateReason
+          }
+          ... on ReopenedEvent {
+            createdAt
+            actor { login }
+          }
           ... on CrossReferencedEvent {
+            createdAt
+            actor { login }
             source {
               __typename
               ... on Issue { number title }
               ... on PullRequest { number title }
             }
           }
-          ... on ReferencedEvent { commit { message } }
-          ... on MilestonedEvent { milestoneTitle }
-          ... on DemilestonedEvent { milestoneTitle }
+          ... on ReferencedEvent {
+            createdAt
+            actor { login }
+            commit { message }
+          }
+          ... on MilestonedEvent {
+            createdAt
+            actor { login }
+            milestoneTitle
+          }
+          ... on DemilestonedEvent {
+            createdAt
+            actor { login }
+            milestoneTitle
+          }
+          ... on LockedEvent {
+            createdAt
+            actor { login }
+          }
+          ... on UnlockedEvent {
+            createdAt
+            actor { login }
+          }
         }
       }
     }
@@ -57,33 +105,81 @@ query(\$owner: String!, \$name: String!, \$number: Int!, \$cursor: String) {
         pageInfo { hasNextPage endCursor }
         nodes {
           __typename
-          createdAt
-          actor { login }
           ... on IssueComment {
+            createdAt
             databaseId
             body
             url
             author { login avatarUrl }
-            reactions {
-              totalCount
-              groups { content reactors { totalCount } }
+            reactionGroups { content reactors { totalCount } }
+          }
+          ... on LabeledEvent {
+            createdAt
+            actor { login }
+            label { name }
+          }
+          ... on UnlabeledEvent {
+            createdAt
+            actor { login }
+            label { name }
+          }
+          ... on AssignedEvent {
+            createdAt
+            actor { login }
+            assignee {
+              ... on User { login }
+              ... on Bot { login }
             }
           }
-          ... on LabeledEvent { label { name } }
-          ... on UnlabeledEvent { label { name } }
-          ... on AssignedEvent { assignee { login } }
-          ... on UnassignedEvent { assignee { login } }
-          ... on ClosedEvent { stateReason }
+          ... on UnassignedEvent {
+            createdAt
+            actor { login }
+            assignee {
+              ... on User { login }
+              ... on Bot { login }
+            }
+          }
+          ... on ClosedEvent {
+            createdAt
+            actor { login }
+            stateReason
+          }
+          ... on ReopenedEvent {
+            createdAt
+            actor { login }
+          }
           ... on CrossReferencedEvent {
+            createdAt
+            actor { login }
             source {
               __typename
               ... on Issue { number title }
               ... on PullRequest { number title }
             }
           }
-          ... on ReferencedEvent { commit { message } }
-          ... on MilestonedEvent { milestoneTitle }
-          ... on DemilestonedEvent { milestoneTitle }
+          ... on ReferencedEvent {
+            createdAt
+            actor { login }
+            commit { message }
+          }
+          ... on MilestonedEvent {
+            createdAt
+            actor { login }
+            milestoneTitle
+          }
+          ... on DemilestonedEvent {
+            createdAt
+            actor { login }
+            milestoneTitle
+          }
+          ... on LockedEvent {
+            createdAt
+            actor { login }
+          }
+          ... on UnlockedEvent {
+            createdAt
+            actor { login }
+          }
         }
       }
     }
@@ -159,7 +255,7 @@ GithubCommentItem? _timelineNode(
         createdAt: createdAt,
         avatarUrl: ghString(author['avatarUrl']),
         databaseId: ghInt(node['databaseId']),
-        reactions: _reactionGroups(ghMap(node['reactions'])),
+        reactions: _reactionGroups(node['reactionGroups']),
       );
     case 'LabeledEvent':
       return event('$actor labelled ${ghString(ghMap(node['label'])['name'])}');
@@ -225,7 +321,7 @@ GithubCommentItem? _timelineNode(
 String _truncate(String text, int max) =>
     text.length <= max ? text : '${text.substring(0, max - 1)}…';
 
-Map<String, int> _reactionGroups(Map<String, Object?> reactions) {
+Map<String, int> _reactionGroups(Object? reactionGroups) {
   const contentKeys = {
     'THUMBS_UP': '+1',
     'THUMBS_DOWN': '-1',
@@ -237,7 +333,7 @@ Map<String, int> _reactionGroups(Map<String, Object?> reactions) {
     'EYES': 'eyes',
   };
   final result = <String, int>{};
-  for (final raw in ghList(reactions['groups'])) {
+  for (final raw in ghList(reactionGroups)) {
     final group = ghMap(raw);
     final key = contentKeys[ghString(group['content']).toUpperCase()];
     final count = ghInt(ghMap(group['reactors'])['totalCount']);
