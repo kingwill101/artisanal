@@ -1224,4 +1224,135 @@ void main() {
       expect(msg.error, error);
     });
   });
+
+  group('Text marks', () {
+    Style cellStyle(Style base, [Style? overlay]) {
+      final cell = base.copy()..inline(true);
+      if (overlay != null) {
+        cell.inherit(overlay.copy()..inline(true));
+      }
+      return cell;
+    }
+
+    TextInputStyles stylesFor(Style base, {Style? selection}) {
+      return TextInputStyles(
+        focused: TextInputStyleState(
+          text: base.copy(),
+          selection: (selection ?? Style()).copy(),
+        ),
+        blurred: TextInputStyleState(
+          text: base.copy(),
+          selection: (selection ?? Style()).copy(),
+        ),
+        cursor: TextInputCursorStyle(color: const AnsiColor(6), blink: false),
+      );
+    }
+
+    test('renders marks at grapheme offsets including emoji before range', () {
+      final base = Style().foreground(const AnsiColor(7));
+      final markStyle = Style().foreground(const AnsiColor(2));
+      final styles = stylesFor(base);
+
+      final plain = TextInputModel(prompt: '', styles: styles)
+        ..value = '😀 cmd';
+      final marked = TextInputModel(prompt: '', styles: styles)
+        ..value = '😀 cmd';
+      final positionBefore = marked.position;
+      marked.setMarks([TextMark(2, 5, markStyle)]);
+
+      expect(marked.position, positionBefore);
+      expect(marked.marks, hasLength(1));
+      expect(
+        Ansi.stripAnsi(marked.view() as String),
+        equals(Ansi.stripAnsi(plain.view() as String)),
+      );
+
+      final raw = marked.view() as String;
+      final markedCell = cellStyle(base, markStyle);
+      expect(raw, contains(markedCell.render('c')));
+      expect(raw, contains(markedCell.render('m')));
+      expect(raw, contains(markedCell.render('d')));
+      expect(raw, isNot(contains(markedCell.render('😀'))));
+      expect(raw, isNot(contains(markedCell.render(' '))));
+      expect(plain.view() as String, isNot(contains(markedCell.render('c'))));
+
+      final fixedPlain = TextInputModel(prompt: '', width: 10, styles: styles)
+        ..value = '😀 cmd';
+      final fixedMarked = TextInputModel(prompt: '', width: 10, styles: styles)
+        ..value = '😀 cmd';
+      fixedMarked.setMarks([TextMark(2, 5, markStyle)]);
+      expect(
+        Ansi.stripAnsi(fixedMarked.view() as String),
+        equals(Ansi.stripAnsi(fixedPlain.view() as String)),
+      );
+    });
+
+    test('selection highlight takes precedence over overlapping marks', () {
+      final base = Style().foreground(const AnsiColor(7));
+      final markStyle = Style().foreground(const AnsiColor(2)).bold();
+      final selectionStyle = Style()
+          .background(const AnsiColor(4))
+          .foreground(const AnsiColor(6));
+      final styles = stylesFor(base, selection: selectionStyle);
+
+      final input = TextInputModel(prompt: '', styles: styles)..value = 'abcd';
+      input.setMarks([TextMark(0, 3, markStyle)]);
+      input.selectionStart = 1;
+      input.selectionEnd = 3;
+
+      final raw = input.view() as String;
+      final markOnly = cellStyle(base, markStyle);
+      final markThenSelection = base.copy()
+        ..inline(true)
+        ..inherit(markStyle.copy()..inline(true))
+        ..inherit(selectionStyle.copy()..inline(true));
+      final plainCell = cellStyle(base);
+
+      expect(raw, contains(markOnly.render('a')));
+      expect(raw, contains(markThenSelection.render('b')));
+      expect(raw, contains(markThenSelection.render('c')));
+      expect(raw, contains(plainCell.render('d')));
+      // Selection foreground wins over the mark foreground where they overlap.
+    });
+
+    test('renders marks in multiline view at grapheme offsets', () {
+      final base = Style().foreground(const AnsiColor(7));
+      final markStyle = Style().foreground(const AnsiColor(2));
+      final styles = stylesFor(base);
+
+      final plain = TextInputModel(prompt: '', multiline: true, styles: styles)
+        ..value = '😀 hi\nthere';
+      final marked = TextInputModel(prompt: '', multiline: true, styles: styles)
+        ..value = '😀 hi\nthere';
+      marked.setMarks([TextMark(2, 4, markStyle), TextMark(5, 8, markStyle)]);
+
+      expect(
+        Ansi.stripAnsi(marked.view() as String),
+        equals(Ansi.stripAnsi(plain.view() as String)),
+      );
+      final raw = marked.view() as String;
+      final markedCell = cellStyle(base, markStyle);
+      expect(raw, contains(markedCell.render('h')));
+      expect(raw, contains(markedCell.render('t')));
+      expect(raw, contains(markedCell.render('e')));
+    });
+
+    test('setMarks copies ranges and clearMarks removes marking', () {
+      final base = Style().foreground(const AnsiColor(7));
+      final markStyle = Style().foreground(const AnsiColor(2));
+      final styles = stylesFor(base);
+      final input = TextInputModel(prompt: '', styles: styles)..value = 'abc';
+      final source = <TextMark>[TextMark(0, 1, markStyle)];
+
+      input.setMarks(source);
+      source.clear();
+      expect(input.marks, hasLength(1));
+      final markedCell = cellStyle(base, markStyle);
+      expect(input.view() as String, contains(markedCell.render('a')));
+
+      input.clearMarks();
+      expect(input.marks, isEmpty);
+      expect(input.view() as String, isNot(contains(markedCell.render('a'))));
+    });
+  });
 }

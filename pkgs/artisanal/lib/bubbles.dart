@@ -15,7 +15,8 @@
 /// - [PaginatorModel] - Pagination state and rendering
 /// - [ViewportModel] - Scrollable content viewport
 /// - [ProgressModel] - Animated progress bars
-/// - [TextInputModel] - Single-line text input
+/// - [TextInputModel] - Single-line text input (supports `TextMark` styled ranges)
+/// - [FormModel] - Multi-field form (Tab order, validation, focus-first-invalid)
 /// - [TextAreaModel] - Multi-line text editing
 /// - [TableModel] - Interactive tables
 /// - [ListModel] - Filterable list selection

@@ -38,6 +38,36 @@ enum EchoMode {
 /// Validation function that returns an error message if input is invalid.
 typedef ValidateFunc = String? Function(String value);
 
+/// A styled range painted over editable text in a [TextInputModel].
+///
+/// Offsets are grapheme indices into the current input value using a half-open
+/// range `[start, end)`, matching cursor/selection offsets. Marks are
+/// presentation-only: they never change the value, cursor position, selection,
+/// or width math, and they are not shifted when the text is edited. Callers
+/// that derive ranges from syntax (commands, mentions, search matches) should
+/// recompute marks after edits. Ranges outside the current value are clipped;
+/// empty or reversed ranges are ignored.
+///
+/// Precedence for overlapping styles: base text < marks in list order (later
+/// marks override earlier marks) < selection highlight
+/// ([TextInputStyleState.selection], matching upstream selection precedence)
+/// < cursor style. Selection styling therefore wins on conflicting attributes
+/// where a mark overlaps a selection, while non-conflicting mark attributes
+/// still compose.
+final class TextMark {
+  /// Creates a text mark covering grapheme indices `[start, end)`.
+  const TextMark(this.start, this.end, this.style);
+
+  /// Inclusive start grapheme offset.
+  final int start;
+
+  /// Exclusive end grapheme offset.
+  final int end;
+
+  /// Style painted over the covered graphemes.
+  final Style style;
+}
+
 /// Style state for focused and blurred states.
 ///
 /// Contains [Style] configurations for each visual element of a [TextInputModel].
@@ -703,10 +733,12 @@ class TextInputModel extends ViewComponent {
     TextInputKeyMap? keyMap,
     CursorModel? cursor,
     this.validate,
+    List<TextMark>? marks,
     TextInputStyles? styles,
     DateTime Function()? nowProvider,
   }) : keyMap = keyMap ?? TextInputKeyMap(),
        cursor = cursor ?? CursorModel(),
+       marks = marks == null ? const <TextMark>[] : List<TextMark>.of(marks),
        styles = styles ?? defaultTextInputStyles(),
        _nowProvider = nowProvider ?? _defaultNowProvider {
     _document = TextDocument();
@@ -795,11 +827,30 @@ class TextInputModel extends ViewComponent {
   /// Styles for the text input.
   TextInputStyles styles;
 
+  /// Styled grapheme ranges painted over the text (commands, mentions, etc.).
+  ///
+  /// Marks are presentation-only: they do not affect cursor/selection/width
+  /// math and are not shifted when the text changes. See [TextMark] for
+  /// overlap precedence (selection styling wins over marks).
+  List<TextMark> marks;
+
   /// Validation function.
   ValidateFunc? validate;
 
   /// Current validation error.
   String? error;
+
+  /// Replaces [marks] with styled grapheme ranges.
+  ///
+  /// Marks are render metadata only; callers recompute offsets after edits.
+  void setMarks(Iterable<TextMark> marks) {
+    this.marks = List<TextMark>.of(marks);
+  }
+
+  /// Clears all styled text marks.
+  void clearMarks() {
+    marks = const <TextMark>[];
+  }
 
   final DateTime Function() _nowProvider;
 
@@ -1226,8 +1277,18 @@ class TextInputModel extends ViewComponent {
     Style? textStyle,
     required bool isSelected,
     bool useCursorStyle = false,
+    int? graphemeIndex,
   }) {
     final cellStyle = (textStyle ?? styles.text).copy()..inline(true);
+    if (graphemeIndex != null) {
+      // Marks paint over base text in list order. Selection is inherited after
+      // marks so selection styling wins where the two overlap.
+      for (final mark in marks) {
+        if (mark.start <= graphemeIndex && graphemeIndex < mark.end) {
+          cellStyle.inherit(mark.style.copy()..inline(true));
+        }
+      }
+    }
     if (isSelected) {
       cellStyle.inherit(styles.selection.copy()..inline(true));
     }
@@ -1251,7 +1312,8 @@ class TextInputModel extends ViewComponent {
       final cursorRow = lines.indexWhere((line) => line.hasCursor);
       if (cursorRow < 0 || cursorRow >= lines.length) return null;
       final line = lines[cursorRow];
-      final cursorCol = (_pos - line.charOffset).clamp(0, line.graphemeCount);
+      final lineStart = _lineGlobalGraphemeStart(line);
+      final cursorCol = (_pos - lineStart).clamp(0, line.graphemeCount);
       var xOffset = promptWidth;
       final graphemes = uni.graphemes(line.text).toList(growable: false);
       for (var i = 0; i < cursorCol && i < graphemes.length; i++) {
@@ -1805,6 +1867,14 @@ class TextInputModel extends ViewComponent {
     _scrollRow = _textView.viewportStartRow;
     return lines;
   }
+
+  /// Global grapheme offset where [line] begins in [_value].
+  ///
+  /// [TextViewLine.charOffset] is local to the logical line (and soft-wrap
+  /// segment); document line starts use the same grapheme units as [_pos],
+  /// [selectionStart], and [TextMark] offsets.
+  int _lineGlobalGraphemeStart(TextViewLine line) =>
+      _document.lineStartOffset(line.logicalLine) + line.charOffset;
 
   void _restoreEditState(_TextInputEditState state) {
     _replaceValueAndDocument(List<String>.of(state.value));
@@ -2830,6 +2900,7 @@ class TextInputModel extends ViewComponent {
         styles,
         isSelected: isSelected,
         useCursorStyle: i == pos,
+        graphemeIndex: _offset + i,
       );
       v.write(cellStyle.render(char));
     }
@@ -3052,28 +3123,33 @@ class TextInputModel extends ViewComponent {
       var rowContentWidth = 0;
 
       final graphemes = uni.graphemes(line.text).toList(growable: false);
+      // TextViewLine.charOffset is relative to the logical line/segment; add
+      // the document line start so selection, cursor, and text-mark offsets
+      // share the same flat grapheme index as TextInputModel.position.
+      final lineStart = _lineGlobalGraphemeStart(line);
       for (var i = 0; i < graphemes.length; i++) {
         final raw = graphemes[i];
         final char = normalEcho ? raw : _echoTransform(raw);
         rowContentWidth += stringWidth(char);
-        final flatIndex = line.charOffset + i;
+        final flatIndex = lineStart + i;
         final isSelected =
             absSelStart != null &&
             flatIndex >= absSelStart &&
             flatIndex < absSelEnd!;
-        final isCursorPos = line.hasCursor && (_pos - line.charOffset) == i;
+        final isCursorPos = line.hasCursor && (_pos - lineStart) == i;
 
         final cellStyle = _textCellStyle(
           styles,
           isSelected: isSelected,
           useCursorStyle: isCursorPos,
+          graphemeIndex: flatIndex,
         );
         rowStr.write(cellStyle.render(char));
       }
 
       // If cursor is at end of this line (past last char).
       final cursorAtLineEnd =
-          line.hasCursor && (_pos - line.charOffset) == graphemes.length;
+          line.hasCursor && (_pos - lineStart) == graphemes.length;
       if (cursorAtLineEnd) {
         final cellStyle = _textCellStyle(
           styles,

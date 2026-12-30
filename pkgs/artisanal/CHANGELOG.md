@@ -37,6 +37,19 @@
   delegates its scrollbar drag state to `DragBehavior` as the Bubbles proof
   integration, exercising degraded hit-tested drag on hosts without pointer
   capture.
+- Added the F3 text-family Bubbles pieces (exported from `bubbles.dart` /
+  `tui.dart`): `FormModel` with named text/textarea fields hosted by existing
+  `TextInputModel`s, Tab/Shift-Tab focus cycling (skipping disabled/read-only
+  fields), synchronous validation on submit (`Validators`/Acanthis-compatible
+  `(String) -> String?` validators), first-invalid focus with per-field error
+  display and post-submit re-validation while correcting, `FormSubmittedMsg`
+  values map, and distinct `FormCancelledMsg` on Escape.
+- Added `TextMark` + `TextInputModel.marks`/`setMarks`/`clearMarks` for styled
+  grapheme-offset ranges over editable text (commands/mentions). Marks are
+  render-only (no cursor/selection/width changes); precedence is base text <
+  marks in list order < selection highlight < cursor. Also corrected
+  `TextInputModel` multiline rendering/cursor offsets to use global document
+  grapheme indices across logical lines.
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,

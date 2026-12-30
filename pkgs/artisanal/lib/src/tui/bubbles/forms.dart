@@ -8,6 +8,7 @@ export 'search.dart';
 export 'confirm.dart';
 export 'anticipate.dart';
 export 'wizard.dart' hide ValidateFunc;
+export 'form.dart';
 export 'number_input.dart';
 export 'suggest.dart';
 export 'filepicker.dart';
