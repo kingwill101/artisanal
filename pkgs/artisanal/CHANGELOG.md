@@ -2,6 +2,15 @@
 
 ## 0.7.0
 
+- `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
+  graceful shutdown: the model receives an `InterruptMsg`, then the program
+  quits and restores terminal modes (mouse, focus reporting, bracketed
+  paste, kitty keyboard flags, cursor, alternate screen) instead of dying
+  mid-frame when a monitor/`kill` terminates it. Signal handlers are
+  installed before terminal modes are enabled, and early signals during
+  startup are latched and honored at init. SIGKILL cannot be caught; see
+  `docs/terminal.md` for the prompt-hook recovery pattern.
+
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,
   which left labels unclickable in some terminals. Hyperlinks now emit one

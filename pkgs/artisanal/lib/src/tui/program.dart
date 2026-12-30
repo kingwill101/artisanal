@@ -1464,6 +1464,8 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Signal subscriptions.
   StreamSubscription<void>? _sigintSubscription;
+  StreamSubscription<void>? _sigtermSubscription;
+  StreamSubscription<void>? _sighupSubscription;
   StreamSubscription<void>? _sigwinchSubscription;
   StreamSubscription<TerminalDimensions>? _backendResizeSubscription;
   StreamSubscription<void>? _backendShutdownSubscription;
@@ -1748,6 +1750,19 @@ class Program<M extends Model> with HotReloadMixin {
       fixedViewport: _options.fixedViewport,
     );
 
+    // Install backend/signal listeners before enabling any terminal
+    // modes: a SIGTERM/SIGHUP arriving after mouse/alt-screen setup but
+    // before handlers exist would kill the VM mid-frame and leave the
+    // terminal garbled. Early shutdown requests are latched in
+    // _handleBackendShutdown and honored by _initialize.
+    _setupBackendLifecycleListeners();
+    if (_options.signalHandlers) {
+      _setupSignalHandlers(
+        handleInterrupt: _backendShutdownSubscription == null,
+        handleResize: _backendResizeSubscription == null,
+      );
+    }
+
     _setupRenderer(rendererOptions);
 
     // Enable mouse tracking if requested
@@ -1759,16 +1774,6 @@ class Program<M extends Model> with HotReloadMixin {
     // Enable bracketed paste if requested
     if (_options.bracketedPaste) {
       _setDesiredBracketedPaste(true);
-    }
-
-    _setupBackendLifecycleListeners();
-
-    // Set up signal handlers (if enabled and not provided by the backend).
-    if (_options.signalHandlers) {
-      _setupSignalHandlers(
-        handleInterrupt: _backendShutdownSubscription == null,
-        handleResize: _backendResizeSubscription == null,
-      );
     }
 
     // Start listening for input
@@ -2129,8 +2134,14 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _handleBackendShutdown() {
-    if (_backendShutdownRequested || !_running) return;
+    if (_backendShutdownRequested) return;
     _backendShutdownRequested = true;
+    if (!_running) {
+      // Shutdown arrived during setup, before the model exists. The
+      // request stays latched: _initialize aborts before first render
+      // and run() proceeds straight to terminal cleanup/restore.
+      return;
+    }
 
     if (_options.sendInterrupt) {
       send(const InterruptMsg());
@@ -2158,6 +2169,13 @@ class Program<M extends Model> with HotReloadMixin {
           send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
         }
       });
+      // SIGTERM (kill/monitors/timeout) and SIGHUP (terminal close,
+      // pane kill) take the backend-shutdown path: the model first
+      // receives an InterruptMsg, then the program quits on the next
+      // microtask if the model does not, so the normal cleanup restores
+      // terminal modes instead of the VM dying mid-frame.
+      _sigtermSubscription = platform.watchSigterm(_handleBackendShutdown);
+      _sighupSubscription = platform.watchSighup(_handleBackendShutdown);
     }
 
     if (handleResize) {
@@ -4657,6 +4675,10 @@ class Program<M extends Model> with HotReloadMixin {
     // Cancel signal subscriptions
     await tryAsync(() async => _sigintSubscription?.cancel());
     _sigintSubscription = null;
+    await tryAsync(() async => _sigtermSubscription?.cancel());
+    _sigtermSubscription = null;
+    await tryAsync(() async => _sighupSubscription?.cancel());
+    _sighupSubscription = null;
 
     await tryAsync(() async => _sigwinchSubscription?.cancel());
     _sigwinchSubscription = null;

@@ -40,6 +40,8 @@ class StdioTerminalBackend implements TerminalBackend {
   StreamSubscription<io.ProcessSignal>? _sigwinchSubscription;
   StreamController<void>? _shutdownController;
   StreamSubscription<io.ProcessSignal>? _sigintSubscription;
+  StreamSubscription<io.ProcessSignal>? _sigtermSubscription;
+  StreamSubscription<io.ProcessSignal>? _sighupSubscription;
 
   @override
   TerminalDimensions get size => (width: width, height: height);
@@ -168,13 +170,35 @@ class StdioTerminalBackend implements TerminalBackend {
     }
 
     _shutdownController = StreamController<void>.broadcast();
+    void notifyShutdown() {
+      if (_shutdownController?.isClosed ?? true) return;
+      _shutdownController?.add(null);
+    }
+
     try {
       _sigintSubscription = io.ProcessSignal.sigint.watch().listen((_) {
-        if (_shutdownController?.isClosed ?? true) return;
-        _shutdownController?.add(null);
+        notifyShutdown();
       });
     } catch (_) {
       _sigintSubscription = null;
+    }
+    // SIGTERM (kill/monitor default) and SIGHUP (terminal close, pane
+    // kill) must take the same graceful shutdown path as SIGINT so the
+    // program restores mouse modes, alt screen, and cursor instead of
+    // dying mid-frame with the terminal left garbled.
+    try {
+      _sigtermSubscription = io.ProcessSignal.sigterm.watch().listen((_) {
+        notifyShutdown();
+      });
+    } catch (_) {
+      _sigtermSubscription = null;
+    }
+    try {
+      _sighupSubscription = io.ProcessSignal.sighup.watch().listen((_) {
+        notifyShutdown();
+      });
+    } catch (_) {
+      _sighupSubscription = null;
     }
   }
 
@@ -281,6 +305,10 @@ class StdioTerminalBackend implements TerminalBackend {
     _resizeController = null;
     _sigintSubscription?.cancel();
     _sigintSubscription = null;
+    _sigtermSubscription?.cancel();
+    _sigtermSubscription = null;
+    _sighupSubscription?.cancel();
+    _sighupSubscription = null;
     _shutdownController?.close();
     _shutdownController = null;
   }

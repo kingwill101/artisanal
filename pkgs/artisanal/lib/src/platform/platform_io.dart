@@ -15,21 +15,35 @@ bool get stderrSupportsAnsi => io.stderr.supportsAnsiEscapes;
 int get processId => io.pid;
 
 typedef ProcessSignalWatcher = StreamSubscription<io.ProcessSignal>?;
-ProcessSignalWatcher watchSigwinch(void Function() handler) {
+
+ProcessSignalWatcher _watchSignal(
+  io.ProcessSignal signal,
+  void Function() handler,
+) {
   try {
-    return io.ProcessSignal.sigwinch.watch().listen((_) => handler());
+    return signal.watch().listen((_) => handler());
   } catch (_) {
+    // Watch is unsupported for this signal/platform (e.g. SIGTERM or
+    // SIGHUP on Windows): callers treat null as no watcher installed.
     return null;
   }
 }
 
-ProcessSignalWatcher watchSigint(void Function() handler) {
-  try {
-    return io.ProcessSignal.sigint.watch().listen((_) => handler());
-  } catch (_) {
-    return null;
-  }
-}
+ProcessSignalWatcher watchSigwinch(void Function() handler) =>
+    _watchSignal(io.ProcessSignal.sigwinch, handler);
+
+ProcessSignalWatcher watchSigint(void Function() handler) =>
+    _watchSignal(io.ProcessSignal.sigint, handler);
+
+/// Watches SIGTERM, the signal `kill` and most process monitors send
+/// first. Without a watcher the VM terminates immediately and a TUI
+/// can never restore the terminal (mouse modes, alt screen, ...).
+ProcessSignalWatcher watchSigterm(void Function() handler) =>
+    _watchSignal(io.ProcessSignal.sigterm, handler);
+
+/// Watches SIGHUP (terminal close, SSH drop, monitor pane kill).
+ProcessSignalWatcher watchSighup(void Function() handler) =>
+    _watchSignal(io.ProcessSignal.sighup, handler);
 
 void killProcess(int pid) {
   try {
