@@ -1,27 +1,50 @@
 name: Publish
 
-# When a pull request is opened or updated the job will run the validation
-# steps (using firehose, this checks for correct pubspec versioning, changelog entries, etc.).
-# When you push a tag (for a package), firehose will attempt to publish that package.
+# Publishing follows the current dart-lang recommendation:
+# - Pull requests are validated with the ecosystem health workflow's
+#   publish check (pubspec versioning, changelog entries, dry-run publish).
+# - Pushing a package tag (e.g. "ultraviolet-v0.7.0") publishes that package
+#   via the dart-lang/setup-dart reusable publish workflow, which publishes
+#   from pkgs/<package> using OIDC automated publishing on pub.dev.
+#
+# See:
+# - https://github.com/dart-lang/setup-dart/blob/main/.github/workflows/publish.yml
+# - https://github.com/dart-lang/ecosystem/blob/main/.github/workflows/health.yaml
+# (The previous dart-lang/ecosystem publish.yaml/firehose publishing path is
+# deprecated upstream; in this repo its `flutter pub publish` step fell back
+# to interactive browser OAuth and hung on runners.)
 on:
   pull_request:
     branches: [ artisanal, main, master ]
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
   push:
     # For mono repos the tag must be prefixed with the package name,
-    # e.g. "routed-v1.0.0". Adjust the regular expression as needed.
+    # e.g. "ultraviolet-v0.7.0".
     tags:
-      - 'v*.*.*'
       - '*-v*.*.*'
-  workflow_dispatch:
 
 jobs:
-  publish:
-    # This job uses the common publish workflow provided by the ecosystem.
-    # See https://github.com/dart-lang/ecosystem/wiki/Publishing-automation
-    uses: dart-lang/ecosystem/.github/workflows/publish.yaml@main
-    with:
-      use-flutter: true
+  validate:
+    if: ${{ github.event_name == 'pull_request' }}
     permissions:
-      id-token: write
       pull-requests: write
+    uses: dart-lang/ecosystem/.github/workflows/health.yaml@main
+    with:
+      checks: "publish"
+      fail_on: "publish"
+      # fail_on and warn_on must be disjoint; publish is failing, not warning.
+      warn_on: ""
+      # The workspace contains Flutter packages, so health checks need
+      # Flutter installed to resolve the workspace when validating.
+      flutter_packages: "pkgs/flutter_artisanal"
+
+  publish:
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      id-token: write # Required for OIDC token minting
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      # '{package}' expands from '<package>-v<version>' tags, so
+      # ultraviolet-v0.7.0 publishes from pkgs/ultraviolet.
+      working-directory: 'pkgs/{package}'
+      use-flutter: true
