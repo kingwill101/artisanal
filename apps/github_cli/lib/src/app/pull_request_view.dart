@@ -437,7 +437,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
         if (_detailLoader.diffTabActive)
           ...githubDiffShortcutBindings(_keybindingOverrides),
         ...githubPullRequestShortcutBindings(_keybindingOverrides),
-      ]);
+      ])..addAll(githubUnboundHelpRows);
 
   /// Hub action dispatch for the PR view, mirroring [_handleKey].
   /// True modal/input states for hub binding purposes (the comments

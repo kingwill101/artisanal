@@ -927,7 +927,7 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
         if (_detailLoader.runTabActive)
           ...githubRunShortcutBindings(_keybindingOverrides),
         ...githubDashboardBindings(_keybindingOverrides),
-      ]);
+      ])..addAll(githubUnboundHelpRows);
 
   /// How often the inbox unread badge refreshes in the background.
   static const githubInboxPollInterval = Duration(minutes: 1);

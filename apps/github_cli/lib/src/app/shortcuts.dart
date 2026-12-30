@@ -107,6 +107,7 @@ final _defaultGithubDashboardBindings = <tui.ShortcutBinding>[
   _single('nextTab', 'tab', 'next tab', group: 'Tabs'),
   _single('nextTab', 'right', 'next tab', group: 'Tabs'),
   _single('previousTab', 'left', 'previous tab', group: 'Tabs'),
+  _single('previousTab', 'shift+tab', 'previous tab', group: 'Tabs'),
   _single('nextItem', 'j', 'move selection down', group: 'Navigate'),
   _single('nextItem', 'down', 'move selection down', group: 'Navigate'),
   _single('previousItem', 'k', 'move selection up', group: 'Navigate'),
@@ -179,6 +180,7 @@ final _defaultGithubPullRequestShortcutBindings = <tui.ShortcutBinding>[
   _single('nextTab', 'tab', 'next detail tab', group: 'Tabs'),
   _single('nextTab', 'right', 'next detail tab', group: 'Tabs'),
   _single('previousTab', 'left', 'previous detail tab', group: 'Tabs'),
+  _single('previousTab', 'shift+tab', 'previous detail tab', group: 'Tabs'),
   _chord('closeItem', 'c', 'close pull request'),
   _chord('mergeItem', 'm', 'merge pull request'),
 ];
@@ -277,3 +279,11 @@ List<tui.ShortcutBinding> githubPullRequestShortcutBindings([
   _defaultGithubPullRequestShortcutBindings,
   overrides,
 );
+
+/// Help rows for important keys that are intentionally unbound in
+/// the hub (they fall through to the widgets' raw handling, whose
+/// meaning is context-dependent): Escape pops routes/panes/dialogs
+/// and clears search/range state depending on where you are.
+const githubUnboundHelpRows = <(String key, String description)>[
+  ('esc', 'back / close pane or dialog'),
+];

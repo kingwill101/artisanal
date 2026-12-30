@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed the hand-maintained static help-row lists; `?` help is
+  derived entirely from the registered hub catalogs (plus the
+  intentionally unbound `esc` row). `shift+tab` is now a real
+  previous-tab binding in both views.
 - Demo collateral: `diff_review_keys` replay scenario (parses via
   the replay harness, covered by a test) and a VHS tape under
   `.vhs/` for recording the README GIF against a live repo.
