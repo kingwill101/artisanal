@@ -1202,17 +1202,15 @@ abstract base class _TextDocumentSource {
 
   factory _TextDocumentSource.fromText(String text) {
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     if (text.isEmpty) {
       lineStarts.add(0);
-      lineEnds.add(0);
       lineLengths.add(0);
       return _RawTextDocumentSource._(
         rawText: text,
-        lineStarts: List<int>.unmodifiable(lineStarts),
-        lineEnds: List<int>.unmodifiable(lineEnds),
-        lineLengths: List<int>.unmodifiable(lineLengths),
+        lineStarts: const <int>[0],
+        lineEnds: _LineEndsView(const <int>[0], 0),
+        lineLengths: const <int>[0],
       );
     }
     var lineStart = 0;
@@ -1233,7 +1231,6 @@ abstract base class _TextDocumentSource {
       }
       if (unit == 0x0A) {
         lineStarts.add(lineStart);
-        lineEnds.add(offset);
         lineLengths.add(graphemeLength);
         lineStart = offset + 1;
         graphemeLength = 0;
@@ -1244,7 +1241,6 @@ abstract base class _TextDocumentSource {
     }
     if (!fast) {
       lineStarts.clear();
-      lineEnds.clear();
       lineLengths.clear();
       lineStart = 0;
       graphemeLength = 0;
@@ -1253,7 +1249,6 @@ abstract base class _TextDocumentSource {
         final graphemeWidth = grapheme.length;
         if (grapheme == '\n') {
           lineStarts.add(lineStart);
-          lineEnds.add(offset);
           lineLengths.add(graphemeLength);
           lineStart = offset + graphemeWidth;
           graphemeLength = 0;
@@ -1264,15 +1259,23 @@ abstract base class _TextDocumentSource {
       }
     }
     lineStarts.add(lineStart);
-    lineEnds.add(text.length);
     lineLengths.add(graphemeLength);
+    // Dense typed indexes (half the memory of List<int> at
+    // 18M lines) when every offset fits in 32 bits; line ends
+    // are derived from starts instead of stored.
+    final typedStarts = _typedIndex(lineStarts, text.length);
     return _RawTextDocumentSource._(
       rawText: text,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, text.length),
+      lineLengths: _typedIndex(lineLengths, text.length),
     );
   }
+
+  static List<int> _typedIndex(List<int> values, int maxValue) =>
+      maxValue < 0x80000000
+      ? Int32List.fromList(values)
+      : Int64List.fromList(values);
 
   factory _TextDocumentSource.fromLineTexts(
     List<String> lineTexts, {
@@ -2286,6 +2289,61 @@ final class _PieceTableTextDocumentSource extends _TextDocumentSource {
   }
 }
 
+/// Read-only window over another int list without copying its
+/// elements (slice line-lengths previously copied 256-entry
+/// sublists per leaf — a full extra copy of the index at 18M
+/// lines).
+final class _IntListWindow extends ListBase<int> {
+  _IntListWindow(this._source, this._offset, this._length);
+
+  final List<int> _source;
+  final int _offset;
+  final int _length;
+
+  @override
+  int get length => _length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('_IntListWindow');
+
+  @override
+  int operator [](int index) {
+    RangeError.checkValidIndex(index, this);
+    return _source[_offset + index];
+  }
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('_IntListWindow');
+}
+
+/// Line ends derived from line starts: end of line `i` is the
+/// start of line `i + 1` minus the newline, or the text length
+/// for the last line. Avoids storing a second 18M-entry index
+/// list for raw sources.
+final class _LineEndsView extends ListBase<int> {
+  _LineEndsView(this._starts, this._textLength);
+
+  final List<int> _starts;
+  final int _textLength;
+
+  @override
+  int get length => _starts.length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('_LineEndsView');
+
+  @override
+  int operator [](int index) {
+    RangeError.checkValidIndex(index, this);
+    return index + 1 < _starts.length ? _starts[index + 1] - 1 : _textLength;
+  }
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('_LineEndsView');
+}
+
 final class _TextDocumentSourceSlice {
   _TextDocumentSourceSlice({
     required this.source,
@@ -2294,8 +2352,13 @@ final class _TextDocumentSourceSlice {
   }) : assert(startLine >= 0),
        assert(endLine >= startLine),
        assert(endLine <= source.lineCount),
-       lineLengths = List<int>.unmodifiable(
-         source.lineLengths.sublist(startLine, endLine),
+       // Share the parent index through a window instead of
+       // copying a sublist per slice (a second full copy of the
+       // line-length index at 18M lines).
+       lineLengths = _IntListWindow(
+         source.lineLengths,
+         startLine,
+         endLine - startLine,
        );
 
   final _TextDocumentSource source;
@@ -2303,10 +2366,13 @@ final class _TextDocumentSourceSlice {
   final int endLine;
   final List<int> lineLengths;
 
+  int? _cachedLength;
+
   int get lineCount => endLine - startLine;
 
   int get length =>
-      _TextDocumentStorage._documentLengthForLineLengths(lineLengths);
+      _cachedLength ??=
+          _TextDocumentStorage._documentLengthForLineLengths(lineLengths);
 
   String get text => startLine == 0 && endLine == source.lineCount
       ? source.text

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Raw document indexes are denser: line starts/lengths use
+  typed 32-bit lists (64-bit fallback for ≥2 GiB texts), line
+  ends are derived from starts instead of stored, and source
+  slices share the parent line-length index through a window
+  instead of copying sublists per leaf. At 18M lines,
+  construction peak RSS drops ~500 MB (~25%) and build time
+  ~25%, with line-access hot paths unchanged or faster.
+
 - `TextAreaModel.replaceTextRange` applies a grapheme range
   replacement as one undoable edit without materializing the
   whole text. Multi-selection insert/delete, selected-line
