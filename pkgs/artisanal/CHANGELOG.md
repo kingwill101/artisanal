@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `Layout.visibleLength` short-circuits ASCII strings up to 4
+  code units before the width cache (cheaper than a hash-map
+  probe at cell/grapheme sizes, ~2-3x faster per call, and
+  trivial ASCII results no longer evict cache entries kept
+  for expensive non-ASCII measurements). Longer strings keep
+  cache-first behavior.
+
 - Raw document indexes are denser: line starts/lengths use
   typed 32-bit lists (64-bit fallback for ≥2 GiB texts), line
   ends are derived from starts instead of stored, and source

@@ -325,6 +325,16 @@ class Layout {
   /// Accounts for double-width characters (CJK, emoji, etc.).
   static int visibleLength(String text) {
     _checkEmojiWidth();
+    // ASCII-first for short strings only: the scan beats a
+    // hash-map probe at cell/grapheme sizes, while longer
+    // repeated strings are cheaper via the cache below. ASCII
+    // results here also stay out of the cache budgets kept for
+    // expensive non-ASCII measurements.
+    if (text.length <= 4) {
+      final asciiFast = _asciiVisibleLengthOrNull(text);
+      if (asciiFast != null) return asciiFast;
+    }
+
     final cached = _visibleLengthCache[text];
     if (cached != null) return cached;
 
