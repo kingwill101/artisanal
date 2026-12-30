@@ -13,6 +13,7 @@ import 'ansi.dart';
 import 'cell.dart';
 import 'color_utils.dart' as color_utils;
 import '../unicode/width.dart';
+import '../unicode/text.dart' as unicode_text;
 
 import '../unicode/grapheme.dart' as uni;
 
@@ -37,104 +38,184 @@ String wrapAnsiPreserving(String input, int width, {String breakpoints = ''}) {
     if (!style.isZero) out.write(_styleToSgr(style));
   }
 
-  // Tokenize input into a stream of "units" with display widths.
-  final tokens = _tokenize(input);
-
-  final breakChars = <int>{
-    0x20, // space
-    ...uni.codePoints(breakpoints),
-  };
-
-  var lineStart = 0;
-  var lineWidth = 0;
-  int? lastBreakToken;
-  int? widthAtBreak;
-
-  void emitRange(int start, int endExclusive) {
-    for (var i = start; i < endExclusive; i++) {
-      final t = tokens[i];
-      if (t.kind == _TokenKind.csiSgr) {
+  void emitToken(_Token t) {
+    switch (t.kind) {
+      case _TokenKind.csiSgr:
         style = _applySgr(t.payload, style);
         out.write(t.raw);
-      } else if (t.kind == _TokenKind.osc8) {
+      case _TokenKind.osc8:
         link = _applyOsc8(t.payload);
         out.write(t.raw);
-      } else if (t.kind == _TokenKind.newline) {
+      case _TokenKind.newline:
         resetIfNeeded();
         out.write('\n');
         reapplyIfNeeded();
-      } else {
+      case _TokenKind.text:
         out.write(t.raw);
-      }
     }
   }
 
-  var i = 0;
-  while (i < tokens.length) {
+  final extraBreakRunes = breakpoints.isEmpty
+      ? const <int>{}
+      : breakpoints.runes.toSet();
+  final tokens = _tokenize(input);
+  final room = width < 1 ? 1 : width;
+  var paragraph = <_Token>[];
+
+  void flushParagraph() {
+    if (paragraph.isEmpty) return;
+    final lines = _wrapTokenParagraph(paragraph, room, extraBreakRunes);
+    for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      if (lineIndex > 0) {
+        resetIfNeeded();
+        out.write('\n');
+        reapplyIfNeeded();
+      }
+      for (final token in lines[lineIndex]) {
+        emitToken(token);
+      }
+    }
+    paragraph = <_Token>[];
+  }
+
+  for (final token in tokens) {
+    if (token.kind == _TokenKind.newline) {
+      flushParagraph();
+      resetIfNeeded();
+      out.write('\n');
+      reapplyIfNeeded();
+    } else {
+      paragraph.add(token);
+    }
+  }
+  flushParagraph();
+  resetIfNeeded();
+  return out.toString();
+}
+
+List<List<_Token>> _wrapTokenParagraph(
+  List<_Token> tokens,
+  int room,
+  Set<int> extraBreakRunes,
+) {
+  if (tokens.isEmpty) return const [];
+  final lines = <List<_Token>>[];
+  var line = <_Token>[];
+  var used = 0;
+  var breakIndex = 0;
+  var breakUsed = 0;
+  String? previous;
+
+  for (var i = 0; i < tokens.length; i++) {
     final t = tokens[i];
-    if (t.kind == _TokenKind.newline) {
-      emitRange(lineStart, i + 1);
-      i++;
-      lineStart = i;
-      lineWidth = 0;
-      lastBreakToken = null;
-      widthAtBreak = null;
+    if (t.kind != _TokenKind.text) {
+      line.add(t);
+      continue;
+    }
+
+    final rune = t.rune ?? 0;
+    final isExtraBreak = extraBreakRunes.contains(rune);
+    if (unicode_text.isWrapBreakingSpace(rune) || isExtraBreak) {
+      final spaceWidth = isExtraBreak ? t.visibleWidth : 1;
+      if (used + spaceWidth > room) {
+        lines.add(_trimTokenLine(line, extraBreakRunes));
+        line = <_Token>[];
+        used = 0;
+        breakIndex = 0;
+        breakUsed = 0;
+        previous = null;
+        continue;
+      }
+      final spaceToken = isExtraBreak
+          ? t
+          : _Token(
+              kind: _TokenKind.text,
+              raw: ' ',
+              visibleWidth: 1,
+              rune: 0x20,
+            );
+      line.add(spaceToken);
+      used += spaceWidth;
+      breakIndex = line.length;
+      breakUsed = used;
+      previous = null;
       continue;
     }
 
     final w = t.visibleWidth;
-    if (t.kind == _TokenKind.text && breakChars.contains(t.rune)) {
-      lastBreakToken = i;
-      widthAtBreak = lineWidth + w;
+    final prior = previous;
+    if (used > 0 &&
+        prior != null &&
+        unicode_text.breaksBetweenClusters(prior, t.raw)) {
+      breakIndex = line.length;
+      breakUsed = used;
     }
+    previous = t.raw;
 
-    if (lineWidth + w > width) {
-      // A grapheme is indivisible. If it is wider than an otherwise empty
-      // line, consume it as that line's content even though it exceeds the
-      // requested width. Retrying the same token would never make progress.
-      if (lineWidth == 0 && w > width) {
-        lineWidth = w;
-        i++;
-        continue;
-      }
-
-      if (lastBreakToken != null &&
-          widthAtBreak != null &&
-          lastBreakToken >= lineStart) {
-        // Emit up to break, drop the break token itself.
-        emitRange(lineStart, lastBreakToken);
-        resetIfNeeded();
-        out.write('\n');
-        reapplyIfNeeded();
-
-        i = lastBreakToken + 1;
-        lineStart = i;
-        lineWidth = 0;
-        lastBreakToken = null;
-        widthAtBreak = null;
-        continue;
-      }
-
-      // Hard break at current token.
-      emitRange(lineStart, i);
-      resetIfNeeded();
-      out.write('\n');
-      reapplyIfNeeded();
-
-      lineStart = i;
-      lineWidth = 0;
-      lastBreakToken = null;
-      widthAtBreak = null;
-      continue;
+    if (used + w > room && breakIndex > 0) {
+      lines.add(
+        _trimTokenLine(line.sublist(0, breakIndex), extraBreakRunes),
+      );
+      line = line.sublist(breakIndex);
+      used -= breakUsed;
+      breakIndex = 0;
+      breakUsed = 0;
     }
-
-    lineWidth += w;
-    i++;
+    if (used + w > room && used > 0) {
+      if (prior == null ||
+          !unicode_text.noHardBreakBetweenClusters(prior, t.raw)) {
+        lines.add(line);
+        line = <_Token>[];
+        used = 0;
+      }
+    }
+    line.add(t);
+    used += w;
   }
+  lines.add(_trimTokenLine(line, extraBreakRunes, trimExtraBreaks: false));
+  return lines;
+}
 
-  emitRange(lineStart, tokens.length);
-  resetIfNeeded();
-  return out.toString();
+List<_Token> _trimTokenLine(
+  List<_Token> tokens,
+  Set<int> extraBreakRunes, {
+  bool trimExtraBreaks = true,
+}) {
+  var lastVisible = -1;
+  for (var i = 0; i < tokens.length; i++) {
+    final t = tokens[i];
+    if (t.kind != _TokenKind.text) continue;
+    final rune = t.rune;
+    final isTrimmedSpace = t.raw == ' ';
+    final isTrimmedBreak =
+        trimExtraBreaks && rune != null && extraBreakRunes.contains(rune);
+    if (!isTrimmedSpace && !isTrimmedBreak) lastVisible = i;
+  }
+  var hasTrailing = false;
+  for (var i = lastVisible + 1; i < tokens.length; i++) {
+    final t = tokens[i];
+    if (t.kind != _TokenKind.text) continue;
+    final rune = t.rune;
+    if (t.raw == ' ' ||
+        (trimExtraBreaks && rune != null && extraBreakRunes.contains(rune))) {
+      hasTrailing = true;
+      break;
+    }
+  }
+  if (!hasTrailing) return tokens;
+  final result = <_Token>[];
+  for (var i = 0; i < tokens.length; i++) {
+    final t = tokens[i];
+    if (i > lastVisible && t.kind == _TokenKind.text) {
+      final rune = t.rune;
+      if (t.raw == ' ' ||
+          (trimExtraBreaks && rune != null && extraBreakRunes.contains(rune))) {
+        continue;
+      }
+    }
+    result.add(t);
+  }
+  return result;
 }
 
 String _styleToSgr(UvStyle style) {
@@ -271,12 +352,20 @@ List<_Token> _tokenize(String input) {
     }
 
     final (:grapheme, :nextIndex) = uni.readGraphemeAt(input, i);
-    final rune = uni.firstCodePoint(grapheme);
+    var rune = uni.firstCodePoint(grapheme);
+    var raw = grapheme;
+    var width = stringWidth(grapheme);
+    if (rune == 0x09) {
+      // A tab wraps as a single-column space.
+      raw = ' ';
+      width = 1;
+      rune = 0x20;
+    }
     tokens.add(
       _Token(
         kind: _TokenKind.text,
-        raw: grapheme,
-        visibleWidth: stringWidth(grapheme),
+        raw: raw,
+        visibleWidth: width,
         rune: rune,
       ),
     );
