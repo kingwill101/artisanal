@@ -110,6 +110,16 @@ const _playerHighlightStyle = UvStyle(
   bg: _background,
   attrs: Attr.bold,
 );
+const _playerInvulnerableBodyStyle = UvStyle(
+  fg: UvRgb(120, 170, 235),
+  bg: _background,
+  attrs: Attr.bold,
+);
+const _playerInvulnerableHighlightStyle = UvStyle(
+  fg: UvRgb(210, 236, 255),
+  bg: _background,
+  attrs: Attr.bold,
+);
 const _chaserStyle = UvStyle(
   fg: UvRgb(236, 112, 99),
   bg: _background,
@@ -154,11 +164,21 @@ const _caveRows = <String>[
   '################################',
 ];
 
+const _hudMinWidth = 46;
+
 final _playerSprite = Sprite(
   const ['  a  ', ' aba ', 'abbba'],
   palette: const {
     'a': Paint(char: '▒', style: _playerHighlightStyle),
     'b': Paint(char: '▓', style: _playerBodyStyle),
+  },
+);
+
+final _playerInvulnerableSprite = Sprite(
+  const ['  a  ', ' aba ', 'abbba'],
+  palette: const {
+    'a': Paint(char: '▒', style: _playerInvulnerableHighlightStyle),
+    'b': Paint(char: '▓', style: _playerInvulnerableBodyStyle),
   },
 );
 
@@ -532,18 +552,35 @@ final class EmberLiteGame {
 
   /// Paints the cave, entities, and HUD into [screen].
   ///
-  /// The last two rows are reserved for the HUD when the screen is tall
-  /// enough; everything else is clipped to the play area.
+  /// The cave view and its two-row HUD are centred as one block in the screen
+  /// so a large terminal does not strand the game in a corner. When the map is
+  /// larger than the available space the view shrinks to the screen and the
+  /// camera follows the player.
   void paint(Screen screen) {
     final bounds = screen.bounds();
     if (bounds.isEmpty) return;
     final hudRows = bounds.height >= 3 ? 2 : 0;
-    final play = rect(
-      bounds.minX,
-      bounds.minY,
+    final playHeight = bounds.height - hudRows;
+    final blockWidth = math.min(
       bounds.width,
-      bounds.height - hudRows,
+      math.max(map.columns, _hudMinWidth),
     );
+    final viewWidth = math.min(blockWidth, map.columns);
+    final viewHeight = math.min(playHeight, map.rows);
+    final blockHeight = viewHeight + hudRows;
+    final block = rect(
+      bounds.minX + (bounds.width - blockWidth) ~/ 2,
+      bounds.minY + (bounds.height - blockHeight) ~/ 2,
+      blockWidth,
+      blockHeight,
+    );
+    final view = rect(
+      block.minX + (block.width - viewWidth) ~/ 2,
+      block.minY,
+      viewWidth,
+      viewHeight,
+    );
+    final hud = rect(block.minX, view.maxY, block.width, hudRows);
 
     final alpha = fixed.alpha;
     final px = lerp(previousX, player.x, alpha);
@@ -551,14 +588,14 @@ final class EmberLiteGame {
     camera.follow(
       px + player.width / 2,
       py + player.height / 2,
-      play.width,
-      play.height,
+      view.width,
+      view.height,
       map,
     );
 
     final background = Cell(content: ' ', style: _backgroundStyle);
-    _fill(screen, play, background);
-    drawTilemap(screen, map, play, cameraX: camera.x, cameraY: camera.y);
+    _fill(screen, block, background);
+    drawTilemap(screen, map, view, cameraX: camera.x, cameraY: camera.y);
 
     for (final projectile in projectiles) {
       final x = lerp(projectile.previousX, projectile.body.x, alpha);
@@ -568,7 +605,8 @@ final class EmberLiteGame {
         _boltSprite,
         x + projectile.body.width / 2,
         y + projectile.body.height / 2,
-        play,
+        view,
+        camera,
       );
     }
     for (final enemy in enemies) {
@@ -579,36 +617,36 @@ final class EmberLiteGame {
         enemy.sprite,
         x + enemy.body.width / 2,
         y + enemy.body.height / 2,
-        play,
+        view,
+        camera,
       );
     }
-    final blink = invulnerable > 0 && (invulnerable * 10).floor().isEven;
-    if (!blink) {
-      _drawCentered(
-        screen,
-        _playerSprite,
-        px + player.width / 2,
-        py + player.height / 2,
-        play,
-      );
-    }
+    // Colour-swap while invulnerable so the player always stays visible.
+    final invulnerableBlink =
+        invulnerable > 0 && (invulnerable * 10).floor().isOdd;
+    _drawCentered(
+      screen,
+      invulnerableBlink ? _playerInvulnerableSprite : _playerSprite,
+      px + player.width / 2,
+      py + player.height / 2,
+      view,
+      camera,
+    );
 
     if (hudRows > 0) {
-      final hud = rect(bounds.minX, play.maxY, bounds.width, hudRows);
-      _fill(screen, hud, background);
-      _writeLine(
+      _writeCenteredLine(
         screen,
-        hud.minX,
+        hud,
         hud.minY,
         'Score: $score  Embers: $embersCollected/$embersTotal  '
-        'Foes: ${enemies.length}  Hits: $hitsTaken'
-        '${invulnerable > 0 ? '  INVULNERABLE' : ''}',
+        'Hits: $hitsTaken${invulnerable > 0 ? ' [INV]' : ''}  '
+        'Foes: ${enemies.length}',
         _hudStyle,
       );
       if (hudRows > 1) {
-        _writeLine(
+        _writeCenteredLine(
           screen,
-          hud.minX,
+          hud,
           hud.minY + 1,
           won
               ? 'Cave cleared! Press q to quit'
@@ -638,12 +676,13 @@ void _drawCentered(
   double centerX,
   double centerY,
   Rectangle clip,
+  Camera camera,
 ) {
   drawSprite(
     screen,
     sprite,
-    clip.minX + centerX - sprite.columns / 2,
-    clip.minY + centerY - sprite.rows / 2,
+    clip.minX + centerX - camera.x - sprite.columns / 2,
+    clip.minY + centerY - camera.y - sprite.rows / 2,
     clip: clip,
   );
 }
@@ -654,6 +693,17 @@ void _fill(Screen screen, Rectangle area, Cell cell) {
       screen.setCell(x, y, cell);
     }
   }
+}
+
+void _writeCenteredLine(
+  Screen screen,
+  Rectangle area,
+  int y,
+  String text,
+  UvStyle style,
+) {
+  final offset = math.max(0, (area.width - text.runes.length) ~/ 2);
+  _writeLine(screen, area.minX + offset, y, text, style);
 }
 
 void _writeLine(Screen screen, int x, int y, String text, UvStyle style) {

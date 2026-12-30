@@ -220,6 +220,14 @@ void main() {
       _runTicks(game, 20); // 1.58 s total, past the window
       expect(game.hitsTaken, 2);
       expect(game.invulnerable, greaterThan(0));
+
+      // The player sprite stays visible while blinking invulnerable.
+      final canvas = Canvas(40, 10);
+      game.paint(canvas);
+      final painted = [for (var y = 0; y < 10; y++) _row(canvas, 40, y)]
+          .join('\n');
+      expect(painted, contains('▓'));
+      expect(painted, contains('[INV]'));
     });
 
     test('collecting every ember wins and freezes the simulation', () {
@@ -289,6 +297,8 @@ void main() {
       game.paint(small);
       expect(game.camera.x, greaterThan(0));
       expect(game.camera.y, greaterThan(0));
+      // The player is drawn through the camera offset, not at raw map cells.
+      expect(small.cellAt(9, 3)?.content, '▓');
       final smallText = [for (var y = 0; y < 9; y++) _row(small, 20, y)]
           .join('\n');
       expect(smallText, contains('▓'));
@@ -299,6 +309,30 @@ void main() {
       final fired = [for (var y = 0; y < 12; y++) _row(canvas, 40, y)]
           .join('\n');
       expect(fired, contains('•'));
+    });
+
+    test('centres the cave and HUD on a large terminal', () {
+      final game = example.EmberLiteGame();
+      final canvas = Canvas(120, 40);
+      game.paint(canvas);
+      final rows = [for (var y = 0; y < 40; y++) _row(canvas, 120, y)];
+
+      final topWall = rows.indexWhere((row) => row.contains('█'));
+      final hudRow = rows.indexWhere((row) => row.contains('Score:'));
+      final controlsRow = rows.indexWhere((row) => row.contains('Fire: space'));
+      expect(topWall, greaterThan(0), reason: 'cave is not pinned to the top');
+      expect(rows[0].trim(), isEmpty);
+      expect(rows[39].trim(), isEmpty, reason: 'HUD sits with the cave block');
+      expect(hudRow, topWall + 14);
+      expect(controlsRow, hudRow + 1);
+
+      final wallRow = rows[topWall];
+      final left = wallRow.indexOf('█');
+      final right = wallRow.lastIndexOf('█');
+      expect(left, greaterThan(0));
+      expect((left - (120 - 1 - right)).abs(), lessThanOrEqualTo(1));
+      expect(rows[hudRow], contains('Score: 0'));
+      expect(rows[controlsRow], contains('Fire: space'));
     });
   });
 }
