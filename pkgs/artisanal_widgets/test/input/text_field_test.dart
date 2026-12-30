@@ -246,6 +246,24 @@ void main() {
       expect(ctrl.text, 'hi');
     });
 
+    test('TextField inherits delegated text-editing behavior keys', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextFieldController();
+      await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
+
+      ctrl.model.setText('hello world');
+      ctrl.model.position = 5;
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('k', ctrl: true)));
+      expect(ctrl.text, 'hello');
+
+      ctrl.model.setText('foo.bar baz');
+      ctrl.model.position = 7;
+      tester.sendMsg(tui.KeyMsg(const tui.Key(KeyType.backspace, alt: true)));
+      expect(ctrl.text, ' baz');
+    });
+
     test(
       'focused field consumes editing keys before sibling traversal',
       () async {

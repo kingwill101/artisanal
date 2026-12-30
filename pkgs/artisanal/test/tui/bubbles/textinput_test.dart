@@ -1054,6 +1054,84 @@ void main() {
         expect(dragged.getSelectedText(), isNotEmpty);
       });
     });
+
+    group('Delegated text editing behavior', () {
+      test('ctrl+u and ctrl+k kill to logical line boundaries', () {
+        final input = TextInputModel()..focus();
+        input.value = 'hello world';
+        input.position = 5;
+
+        input.update(KeyMsg(Key.char('k', ctrl: true)));
+        expect(input.value, 'hello');
+        expect(input.position, 5);
+
+        input.update(KeyMsg(Key.char('u', ctrl: true)));
+        expect(input.value, '');
+        expect(input.position, 0);
+
+        final multiline = TextInputModel(multiline: true)..focus();
+        multiline.value = 'ab\ncd ef\ngh';
+        multiline.position = 5;
+        multiline.update(KeyMsg(Key.char('k', ctrl: true)));
+        expect(multiline.value, 'ab\ncd\ngh');
+        expect(multiline.position, 5);
+      });
+
+      test('word movement and deletion follow textinput word conventions', () {
+        final input = TextInputModel()..focus();
+        input.value = 'foo.bar baz';
+        input.position = 0;
+
+        input.update(const KeyMsg(Key(KeyType.right, ctrl: true)));
+        expect(input.position, 7);
+        input.update(const KeyMsg(Key(KeyType.left, alt: true)));
+        expect(input.position, 0);
+
+        input.position = 7;
+        input.update(const KeyMsg(Key(KeyType.backspace, alt: true)));
+        expect(input.value, ' baz');
+        expect(input.position, 0);
+      });
+
+      test('selection extension and replacement flow through behavior', () {
+        final input = TextInputModel()..focus();
+        input.value = 'hello';
+        input.position = 0;
+
+        input.update(const KeyMsg(Key(KeyType.right, shift: true)));
+        input.update(const KeyMsg(Key(KeyType.right, shift: true)));
+        expect(input.getSelectedText(), 'he');
+
+        input.update(KeyMsg(Key.char('y')));
+        expect(input.value, 'yllo');
+        expect(input.position, 1);
+        expect(input.getSelectedText(), '');
+      });
+
+      test('multiline Enter inserts a newline through behavior', () {
+        final input = TextInputModel(multiline: true)..focus();
+        input.value = 'ab';
+
+        input.update(const KeyMsg(Key(KeyType.enter)));
+        expect(input.value, 'ab\n');
+        expect(input.position, 3);
+
+        input.update(const KeyMsg(Key(KeyType.enter, shift: true)));
+        expect(input.value, 'ab\n\n');
+      });
+
+      test(
+        'single-line Enter leaves value and host submit policy untouched',
+        () {
+          final input = TextInputModel()..focus();
+          input.value = 'ab';
+
+          final (next, cmd) = input.update(const KeyMsg(Key(KeyType.enter)));
+          expect(next.value, 'ab');
+          expect(cmd, isNull);
+        },
+      );
+    });
   });
 
   group('EchoMode', () {

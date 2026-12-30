@@ -822,6 +822,12 @@ class TextInputModel extends ViewComponent {
   int _wrappedLinesCacheWidth = -1; // Width used for last cache computation
   int _valueVersion = 0; // Bumped on every value mutation
   static const int _maxHistoryEntries = 100;
+  // Key mechanics live in the behavior; TextInputModel keeps document, undo,
+  // wrapping, and rendering state. The behavior mirrors grapheme/cursor/
+  // selection state and is lazily reassembled whenever host paths (paste,
+  // mouse, undo, programmatic setters) change `_value` directly.
+  final TextEditingBehavior _editingBehavior = TextEditingBehavior();
+  int _editingBehaviorValueVersion = -1;
   late final EditHistoryController<
     _TextInputHistoryAction,
     _TextInputEditState,
@@ -1408,18 +1414,6 @@ class TextInputModel extends ViewComponent {
   // Multi-line: Navigation helpers
   // ─────────────────────────────────────────────────────────────────────────
 
-  /// Inserts a newline character at the cursor position.
-  void _insertNewline() {
-    _recordUndoSnapshot();
-    final result = textInsertText(
-      document: _document,
-      state: _currentOffsetStateSnapshot(),
-      text: '\n',
-    );
-    if (!result.changed) return;
-    _applyEditCommandResult(result);
-  }
-
   /// Moves cursor up one wrapped line, preserving the display column.
   void _lineUp({bool extendSelection = false}) {
     _moveByVisualLine(
@@ -1598,19 +1592,136 @@ class TextInputModel extends ViewComponent {
     );
   }
 
+  // Programmatic host calls (for example cursorStart while blurred) are
+  // already gated by TextInputModel; the focus check belongs to key dispatch,
+  // which checks `_focused` before delegating keys.
+  BehaviorContext _behaviorContext() =>
+      _TextInputBehaviorContext(isFocused: true);
+
+  /// Refreshes the behavior mirror from host state before a delegated key
+  /// operation. Text edits bump `_valueVersion`; cursor/selection-only host
+  /// mutations are cheap selection updates.
+  TextEditingBehavior _syncEditingBehavior() {
+    final behavior = _editingBehavior;
+    if (behavior.multiline != multiline) {
+      behavior.updateOptions(multiline: multiline);
+    }
+    final hasSelection = selectionStart != null && selectionEnd != null;
+    if (_editingBehaviorValueVersion != _valueVersion) {
+      behavior.setGraphemes(
+        _value,
+        cursor: _pos,
+        selectionBase: hasSelection ? selectionStart : null,
+        selectionExtent: hasSelection ? selectionEnd : null,
+      );
+      _editingBehaviorValueVersion = _valueVersion;
+    } else {
+      behavior.setSelection(
+        cursor: _pos,
+        selectionBase: hasSelection ? selectionStart : null,
+        selectionExtent: hasSelection ? selectionEnd : null,
+      );
+    }
+    return behavior;
+  }
+
+  /// Runs one delegated editing operation and mirrors its state back into the
+  /// document, undo history, validation, suggestions, and preference layout.
+  bool _runEditingBehaviorCommand(
+    DispatchResult Function(
+      TextEditingBehavior behavior,
+      BehaviorContext context,
+    )
+    command, {
+    bool syncBefore = true,
+  }) {
+    final behavior = syncBefore ? _syncEditingBehavior() : _editingBehavior;
+    final context = _behaviorContext();
+    final result = command(behavior, context);
+    if (result is! Handled) return false;
+    _applyEditingBehaviorState();
+    return true;
+  }
+
+  void _applyEditingBehaviorState() {
+    final behavior = _editingBehavior;
+    final nextGraphemes = behavior.graphemes;
+    final textChanged = !_graphemeListsEqual(_value, nextGraphemes);
+    if (textChanged) {
+      _recordUndoSnapshot();
+      _applyBehaviorGraphemes(nextGraphemes);
+      error = _validate(_value);
+      _updateSuggestions();
+    }
+    _applyOffsetStateSnapshot(
+      TextOffsetStateSnapshot(
+        cursorOffset: behavior.cursor,
+        selectionBaseOffset: behavior.selectionBase,
+        selectionExtentOffset: behavior.selectionExtent,
+      ),
+    );
+    if (textChanged) {
+      _editingBehaviorValueVersion = _valueVersion;
+    }
+  }
+
+  bool _graphemeListsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void _applyBehaviorGraphemes(List<String> nextGraphemes) {
+    final old = _value;
+    final maxPrefix = math.min(old.length, nextGraphemes.length);
+    var prefix = 0;
+    while (prefix < maxPrefix && old[prefix] == nextGraphemes[prefix]) {
+      prefix++;
+    }
+    final maxSuffix = math.min(old.length, nextGraphemes.length) - prefix;
+    var suffix = 0;
+    while (suffix < maxSuffix &&
+        old[old.length - 1 - suffix] ==
+            nextGraphemes[nextGraphemes.length - 1 - suffix]) {
+      suffix++;
+    }
+    final oldEnd = old.length - suffix;
+    final nextEnd = nextGraphemes.length - suffix;
+    final replacement = nextGraphemes.sublist(prefix, nextEnd);
+    final nextDocument = _document.copy();
+    final change = nextDocument.replaceOffsetRange(
+      startOffset: prefix,
+      endOffset: oldEnd,
+      replacement: replacement,
+    );
+    _replaceDocumentSnapshot(
+      nextDocument,
+      graphemes: nextGraphemes,
+      change: change,
+    );
+  }
+
+  /// Handles non-key/visual mechanics only; key-driven character, word,
+  /// selection, and kill operations are delegated to [TextEditingBehavior].
   void _moveByCharacter({
     required bool forward,
     bool extendSelection = false,
     bool clearSelection = false,
   }) {
-    _applyCursorCommandResult(
-      textMoveByCharacter(
-        document: _document,
-        state: _currentOffsetStateSnapshot(),
-        forward: forward,
-        extendSelection: extendSelection,
-        clearSelection: clearSelection,
-      ),
+    _runEditingBehaviorCommand(
+      (behavior, context) => forward
+          ? behavior.moveRight(
+              context,
+              extend: extendSelection,
+              clearSelection: clearSelection,
+            )
+          : behavior.moveLeft(
+              context,
+              extend: extendSelection,
+              clearSelection: clearSelection,
+            ),
     );
   }
 
@@ -1619,14 +1730,18 @@ class TextInputModel extends ViewComponent {
     bool extendSelection = false,
     bool clearSelection = false,
   }) {
-    _applyCursorCommandResult(
-      textMoveToDocumentBoundary(
-        document: _document,
-        state: _currentOffsetStateSnapshot(),
-        forward: forward,
-        extendSelection: extendSelection,
-        clearSelection: clearSelection,
-      ),
+    _runEditingBehaviorCommand(
+      (behavior, context) => forward
+          ? behavior.moveDocumentEnd(
+              context,
+              extend: extendSelection,
+              clearSelection: clearSelection,
+            )
+          : behavior.moveDocumentStart(
+              context,
+              extend: extendSelection,
+              clearSelection: clearSelection,
+            ),
     );
   }
 
@@ -1753,6 +1868,36 @@ class TextInputModel extends ViewComponent {
       position = _value.length;
     }
     _handleOverflow();
+  }
+
+  /// Inserts key-driven graphemes through the behavior while keeping host
+  /// policies (sanitization, multiline handling, and char limit) here.
+  void _insertKeyRunes(List<int> runes) {
+    final behavior = _syncEditingBehavior();
+    final selectedCount = behavior.hasSelection
+        ? (behavior.selectionExtent! - behavior.selectionBase!).abs()
+        : 0;
+    final maxGraphemes = charLimit > 0
+        ? charLimit - (_value.length - selectedCount)
+        : null;
+    final prepared = textPrepareInsertedGraphemes(
+      runes,
+      multiline: multiline,
+      maxGraphemes: maxGraphemes,
+    );
+    if (prepared.isEmpty) {
+      if (behavior.hasSelection) {
+        _runEditingBehaviorCommand(
+          (behavior, context) => behavior.deleteSelection(context),
+          syncBefore: false,
+        );
+      }
+      return;
+    }
+    _runEditingBehaviorCommand(
+      (behavior, context) => behavior.insertGraphemes(prepared, context),
+      syncBefore: false,
+    );
   }
 
   void _insertRunes(List<int> v) {
@@ -2084,8 +2229,6 @@ class TextInputModel extends ViewComponent {
     bool extendSelection = false,
     bool clearSelection = false,
   }) {
-    if (_pos == 0 || _value.isEmpty) return;
-
     if (echoMode != EchoMode.normal) {
       _moveToDocumentBoundary(
         forward: false,
@@ -2095,13 +2238,10 @@ class TextInputModel extends ViewComponent {
       return;
     }
 
-    _applyCursorCommandResult(
-      textMoveByWord(
-        document: _document,
-        state: _currentOffsetStateSnapshot(),
-        forward: false,
-        isWord: (grapheme) => !_isWhitespace(grapheme),
-        extendSelection: extendSelection,
+    _runEditingBehaviorCommand(
+      (behavior, context) => behavior.moveWordLeft(
+        context,
+        extend: extendSelection,
         clearSelection: clearSelection,
       ),
     );
@@ -2111,8 +2251,6 @@ class TextInputModel extends ViewComponent {
     bool extendSelection = false,
     bool clearSelection = false,
   }) {
-    if (_pos >= _value.length || _value.isEmpty) return;
-
     if (echoMode != EchoMode.normal) {
       _moveToDocumentBoundary(
         forward: true,
@@ -2122,13 +2260,10 @@ class TextInputModel extends ViewComponent {
       return;
     }
 
-    _applyCursorCommandResult(
-      textMoveByWord(
-        document: _document,
-        state: _currentOffsetStateSnapshot(),
-        forward: true,
-        isWord: (grapheme) => !_isWhitespace(grapheme),
-        extendSelection: extendSelection,
+    _runEditingBehaviorCommand(
+      (behavior, context) => behavior.moveWordRight(
+        context,
+        extend: extendSelection,
         clearSelection: clearSelection,
       ),
     );
@@ -2403,40 +2538,43 @@ class TextInputModel extends ViewComponent {
         }
 
         if (keyMatches(msg.key, [keyMap.selectAll])) {
-          selectAll();
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.selectAll(context),
+          );
           return (this, null);
         }
 
         // Multi-line: newline insertion (Enter / Shift+Enter)
         if (multiline && keyMatches(msg.key, [keyMap.newline])) {
           _beginHistoryAction(_TextInputHistoryAction.insert);
-          _deleteSelection();
           _resetDesiredCol();
-          _insertNewline();
-          _updateSuggestions();
-          _handleOverflow();
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.insertText('\n', context),
+          );
           return (this, null);
         }
 
         if (msg.key.type == KeyType.space) {
           _beginHistoryAction(_TextInputHistoryAction.insert);
           _resetDesiredCol();
-          _insertRunes([0x20]);
+          _insertKeyRunes(const <int>[0x20]);
           return (this, null);
         }
 
         if (keyMatches(msg.key, [keyMap.deleteWordBackward])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteBackward);
           _resetDesiredCol();
-          if (!_deleteSelection()) {
-            _deleteWordBackward();
-          }
+          _runEditingBehaviorCommand(
+            (behavior, context) => echoMode == EchoMode.normal
+                ? behavior.deleteWordBackward(context)
+                : behavior.deleteBackward(context),
+          );
         } else if (keyMatches(msg.key, [keyMap.deleteCharacterBackward])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteBackward);
           _resetDesiredCol();
-          if (!_deleteSelection()) {
-            _deleteBeforeCursor();
-          }
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.deleteBackward(context),
+          );
         } else if (keyMatches(msg.key, [keyMap.wordBackward])) {
           _resetDesiredCol();
           _wordBackward(clearSelection: true);
@@ -2490,9 +2628,9 @@ class TextInputModel extends ViewComponent {
         } else if (keyMatches(msg.key, [keyMap.deleteCharacterForward])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteForward);
           _resetDesiredCol();
-          if (!_deleteSelection()) {
-            _deleteAfterCursor();
-          }
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.deleteForward(context),
+          );
         } else if (keyMatches(msg.key, [keyMap.lineEnd])) {
           _resetDesiredCol();
           if (multiline) {
@@ -2514,13 +2652,15 @@ class TextInputModel extends ViewComponent {
         } else if (keyMatches(msg.key, [keyMap.deleteAfterCursor])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteForward);
           _resetDesiredCol();
-          _clearOffsetSelection();
-          _deleteAfterCursor();
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.deleteToLineEnd(context),
+          );
         } else if (keyMatches(msg.key, [keyMap.deleteBeforeCursor])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteBackward);
           _resetDesiredCol();
-          _clearOffsetSelection();
-          _deleteBeforeCursor();
+          _runEditingBehaviorCommand(
+            (behavior, context) => behavior.deleteToLineStart(context),
+          );
         } else if (keyMatches(msg.key, [keyMap.paste])) {
           _beginHistoryAction(_TextInputHistoryAction.paste, breakChain: true);
           _resetDesiredCol();
@@ -2530,9 +2670,11 @@ class TextInputModel extends ViewComponent {
         } else if (keyMatches(msg.key, [keyMap.deleteWordForward])) {
           _beginHistoryAction(_TextInputHistoryAction.deleteForward);
           _resetDesiredCol();
-          if (!_deleteSelection()) {
-            _deleteWordForward();
-          }
+          _runEditingBehaviorCommand(
+            (behavior, context) => echoMode == EchoMode.normal
+                ? behavior.deleteWordForward(context)
+                : behavior.deleteForward(context),
+          );
         } else if (multiline && keyMatches(msg.key, [keyMap.lineUp])) {
           // Multi-line: Up arrow — move cursor up one line
           _lineUp();
@@ -2569,8 +2711,7 @@ class TextInputModel extends ViewComponent {
           }
           _beginHistoryAction(_TextInputHistoryAction.insert);
           _resetDesiredCol();
-          _deleteSelection();
-          _insertRunes(insertable);
+          _insertKeyRunes(insertable);
         }
 
         _updateSuggestions();
@@ -3038,4 +3179,62 @@ class TextInputModel extends ViewComponent {
   Cmd? _pasteCmd() {
     return null;
   }
+}
+
+/// Host context handed to delegated [TextEditingBehavior] operations.
+///
+/// `TextInputModel` applies the behavior's resulting state directly, so the
+/// rebuild/effect hooks are no-ops; keeping the context per-operation keeps
+/// the behavior independent from widget host plumbing.
+class _TextInputBehaviorContext implements BehaviorContext {
+  _TextInputBehaviorContext({required this.isFocused});
+
+  @override
+  String get ownerId => 'TextInputModel';
+
+  @override
+  final bool isFocused;
+
+  @override
+  BehaviorLayout? get layout => null;
+
+  @override
+  void requestRebuild() {}
+
+  @override
+  void requestRepaint() {}
+
+  @override
+  void capturePointer() {}
+
+  @override
+  void releasePointer() {}
+
+  @override
+  void pushLayer(Object layer) {}
+
+  @override
+  void popLayer(Object layer) {}
+
+  // Layer/focus capabilities (popup stack): this host has neither registry.
+  @override
+  LayerHost? get layerHost => null;
+
+  @override
+  String? get currentFocus =>
+      throw UnsupportedError('TextInputModel does not provide a focus registry');
+
+  @override
+  bool requestFocus(String focusId) =>
+      throw UnsupportedError('TextInputModel does not provide a focus registry');
+
+  @override
+  bool restoreFocus(String? focusId) =>
+      throw UnsupportedError('TextInputModel does not provide a focus registry');
+
+  @override
+  void emit(Msg message) {}
+
+  @override
+  void run(Cmd command) {}
 }

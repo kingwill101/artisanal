@@ -27,6 +27,31 @@
   `moveBody` (X-then-Y axis collision, half-cell sub-steps, `Hit` flags),
   `overlaps`, `touches`, and `lerp`. Added the `game_room_demo` example.
 
+- Added headless `TextEditingBehavior` (exported from `behaviors.dart` and
+  re-exported from `runtime.dart`/`tui.dart`) for single/multi-line editing
+  mechanics: grapheme insert/delete, character and word navigation/deletion
+  matching `TextInputKeyMap` chords and textinput's whitespace-delimited word
+  boundaries, logical-line home/end and multiline up/down (visual-line
+  movement stays host/editor-owned), shift selection extension, select-all,
+  line kills, and Enter policy (`TextSubmittedMsg` proposal in single-line
+  mode vs newline insertion when `multiline` is true). Text edits are proposed
+  through `Emit(TextChangedMsg)` with the full grapheme-indexed editing state;
+  hosts sync external state with `setGraphemes`/`setSelection`. The behavior
+  reuses editor-core pure grapheme command/navigation helpers while owning its
+  own buffer instead of a `TextDocument`.
+- `TextInputModel` now delegates key-driven character/word movement, selection
+  extension, grapheme insertion/deletion, and line kills to
+  `TextEditingBehavior` while keeping its document, undo history, wrapping,
+  suggestions, validation, paste, mouse, and rendering behavior. `Ctrl+U` and
+  `Ctrl+K` now kill to the start/end of the logical line (matching upstream
+  Bubbles `deleteBeforeCursor`/`deleteAfterCursor` semantics) instead of
+  deleting a single grapheme.
+- Added `InputHistoryBehavior` (also exported from `behaviors.dart`):
+  previous/next history navigation with draft capture and restore, host text
+  drift detection when a recalled entry is edited, `InputHistoryChangedMsg`
+  proposals, and entry management (`record`, `replaceEntries`, `clear`,
+  optional `maxEntries`).
+
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
   `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a

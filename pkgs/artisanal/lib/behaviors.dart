@@ -2,7 +2,8 @@
 ///
 /// Behaviors own interaction mechanics while hosts own data and committed
 /// value/selection. Import this library when implementing or hosting typed
-/// behaviors such as [ListNavigationBehavior].
+/// behaviors such as [ListNavigationBehavior], [TextEditingBehavior], or
+/// [InputHistoryBehavior].
 ///
 /// {@category TUI}
 library;
