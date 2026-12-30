@@ -553,9 +553,11 @@ List<String> applyGlobalSelectionHighlighting(
     ];
     final merged = _mergeStyleRanges(clipped);
     if (merged.isEmpty) continue;
-    result[row] = line.contains('\x1b')
-        ? overlayBackgroundRangesPreservingAnsi(line, merged)
-        : styleRanges(line, merged);
+    // Restyle the selected cells with the full selection style. The
+    // background-preserving overlay skips cells that already carry a
+    // background (for example panel/card containers), which makes global
+    // selection invisible in styled layouts.
+    result[row] = styleRanges(line, merged);
   }
   return result;
 }

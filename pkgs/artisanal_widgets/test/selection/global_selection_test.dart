@@ -85,6 +85,47 @@ void main() {
       },
     );
 
+    test('highlight is visible over colored container backgrounds', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+      addTearDown(tester.dispose);
+      final theme = Theme.light().copyWith(
+        highlight: const AnsiColor(160),
+        onHighlight: const AnsiColor(231),
+      );
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: theme,
+          child: Container(
+            color: theme.surface,
+            child: Column(children: [Text('alpha'), Text('beta')]),
+          ),
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(4, 1);
+      tester.mouseUp(4, 1);
+
+      final selected = tester.view;
+      expect(
+        _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'alpha',
+        ).hasMatch(selected),
+        isTrue,
+      );
+      expect(
+        _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'beta',
+        ).hasMatch(selected),
+        isTrue,
+      );
+    });
+
     test('Ctrl+press extends from the existing anchor', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 8);
       addTearDown(tester.dispose);
