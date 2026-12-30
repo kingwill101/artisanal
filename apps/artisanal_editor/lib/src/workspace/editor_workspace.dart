@@ -13,7 +13,8 @@ import 'package:artisanal/editor_core.dart'
         TextDiagnosticSeverity,
         TextDocument,
         TextDocumentChange,
-        computeTextDocumentChange,
+        computeTextDocumentChangeForDocuments,
+        textPatternDiagnostics,
         TextPosition,
         TextPatternDiagnosticRule,
         TextPositionDiagnosticRange,
@@ -138,18 +139,49 @@ final class _LanguageCompletionProvider implements EditorCompletionProvider {
   }
 }
 
+/// Above this size the TODO/FIXME/HACK pattern scan is skipped
+/// (like syntax folds/highlighting): even the framework's
+/// native-search fast path rescans the whole text per keystroke.
+const _patternDiagnosticsMaxChars = 8000000;
+
+TextDocumentChange _noopDocumentChange(TextDocument document) {
+  final end = document.length;
+  final position = document.positionForOffset(end);
+  return TextDocumentChange(
+    startOffset: end,
+    oldEndOffset: end,
+    newEndOffset: end,
+    startPosition: position,
+    oldEndPosition: position,
+    newEndPosition: position,
+  );
+}
+
 final class _EditorDiagnostics {
-  _EditorDiagnostics(this._controller)
-    : _patterns = TextPositionDiagnosticsSource.patternRules(
-        text: _controller,
-        rules: editorDiagnosticRules,
-      ) {
+  _EditorDiagnostics(this._controller) {
+    // For very large buffers the pattern source is fed a dummy
+    // empty controller instead of the real one: listening to the
+    // real controller would materialize (join) the whole text on
+    // every keystroke just to re-check its length. Pattern
+    // markers stay disabled for such buffers (like folds).
+    final disabled =
+        _controller.document.length > _patternDiagnosticsMaxChars
+        ? TextAreaController()
+        : null;
+    _disabledText = disabled;
+    _patterns = TextPositionDiagnosticsSource(
+      text: disabled ?? _controller,
+      buildDiagnostics: (text) => text.length > _patternDiagnosticsMaxChars
+          ? const []
+          : textPatternDiagnostics(text: text, rules: editorDiagnosticRules),
+    );
     _patterns.addListener(_sync);
     _sync();
   }
 
   final EditorTextController _controller;
-  final TextPositionDiagnosticsSource _patterns;
+  late final TextPositionDiagnosticsSource _patterns;
+  late final TextAreaController? _disabledText;
   List<TextPositionDiagnosticRange> _language = const [];
 
   void setLanguage(Iterable<TextPositionDiagnosticRange> diagnostics) {
@@ -220,6 +252,7 @@ final class _EditorDiagnostics {
     _patterns
       ..removeListener(_sync)
       ..dispose();
+    _disabledText?.dispose();
   }
 }
 
@@ -232,7 +265,7 @@ final class EditorBuffer {
     required this._onTextChanged,
     this._syntaxHighlighter,
   }) : _diagnostics = _EditorDiagnostics(controller),
-       _lastText = controller.text {
+       _lastDocument = controller.document.copy() {
     controller.addListener(_handleControllerChanged);
     // Supplying the file contents to TextAreaController is a replacement
     // operation, so discard that bootstrap snapshot before the user edits.
@@ -251,7 +284,8 @@ final class EditorBuffer {
   final void Function(EditorBuffer buffer) _onTextChanged;
   final EditorSyntaxHighlighter? _syntaxHighlighter;
   final _EditorDiagnostics _diagnostics;
-  String _lastText;
+  TextDocument _lastDocument;
+  TextDocumentChange? _appliedChange;
   int _syntaxGeneration = 0;
   Timer? _syntaxDebounce;
   bool _disposed = false;
@@ -276,10 +310,32 @@ final class EditorBuffer {
   }
 
   void _handleControllerChanged() {
-    final text = controller.text;
-    if (text == _lastText) return;
-    final change = computeTextDocumentChange(_lastText, text);
-    _lastText = text;
+    final document = controller.document;
+    // Storage identity + revision change exactly when the text
+    // does (persistent storages), so this replaces a whole-text
+    // join + string compare per notification.
+    if (identical(_lastDocument.storageIdentity, document.storageIdentity) &&
+        _lastDocument.revision == document.revision) {
+      return;
+    }
+    final peeked = controller.lastDocumentChange;
+    final modelChange = identical(peeked, _appliedChange) ? null : peeked;
+    final TextDocumentChange change;
+    if (modelChange != null) {
+      _appliedChange = modelChange;
+      change = modelChange;
+    } else if (document.lineCount <= 100000) {
+      change = computeTextDocumentChangeForDocuments(
+        previousDocument: _lastDocument,
+        nextDocument: document,
+      );
+    } else {
+      // No exact change recorded and diffing would scan the
+      // whole document per keystroke; skip decoration shifting
+      // (ranges refresh on their own debounced schedules).
+      change = _noopDocumentChange(document);
+    }
+    _lastDocument = document.copy();
     // Keep existing LSP diagnostics until the server republishes,
     // shifting their ranges by the edit (clearing them on every
     // keystroke made underlines flicker). External syntax ranges
@@ -549,10 +605,15 @@ final class EditorWorkspace {
       buffer.controller.model.refreshIndentFolds();
     }
     _scheduleSyntaxFolds(buffer);
-    _serviceFor(buffer.file.language)?.changeDocument(
-      path: buffer.file.path,
-      text: buffer.controller.text,
-    );
+    // Full-text LSP sync per keystroke is untenable (and the
+    // join expensive) on very large buffers; server features
+    // degrade there just like folds/highlighting do.
+    if (buffer.controller.document.length <= 8000000) {
+      _serviceFor(buffer.file.language)?.changeDocument(
+        path: buffer.file.path,
+        text: buffer.controller.text,
+      );
+    }
     _scheduleInlayRefresh(buffer);
     _emit();
   }
@@ -570,10 +631,11 @@ final class EditorWorkspace {
 
   Future<void> _applySyntaxFolds(EditorBuffer buffer) async {
     if (_disposed) return;
-    final text = buffer.controller.text;
     // Tree-sitter parses the whole document; skip syntax folds on
     // very large files rather than stalling edits for seconds.
-    if (text.length > 8000000) return;
+    // (Check grapheme length before materializing the text.)
+    if (buffer.controller.document.length > 8000000) return;
+    final text = buffer.controller.text;
     final List<FoldRange> syntaxFolds;
     try {
       final navigator = await TreeSitterNavigator.initialize();
@@ -609,6 +671,7 @@ final class EditorWorkspace {
   void _scheduleInlayRefresh(EditorBuffer buffer) {
     final service = _serviceFor(buffer.file.language);
     if (!inlayHintsEnabled || service is! EditorInlayHintProvider) return;
+    if (buffer.controller.document.length > 8000000) return;
     final path = buffer.file.path;
     _inlayTimers[path]?.cancel();
     _inlayTimers[path] = Timer(

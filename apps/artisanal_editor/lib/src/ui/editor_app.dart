@@ -7389,7 +7389,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
               // highlighting; running CodeEditor's built-in session
               // too made colors flap between palettes per keystroke.
               syntaxHighlightingEnabled: !buffer.hasExternalSyntax,
-              onChanged: (_) => setState(() {}),
+              // No onChanged: the widget/controller listeners already
+              // rebuild on notify, and passing a callback here made
+              // TextArea materialize (join) the whole document text
+              // on every keystroke to deliver it.
               onGutterTap: (line) =>
                   _toggleBreakpointAt(buffer.file.path, line + 1),
               onHoverPosition: (line, column) =>
