@@ -6,4 +6,9 @@ library;
 
 import 'src/tui/model.dart' show Model;
 
-export 'src/web/run_program_web.dart' show BrowserRunOptions, runBrowserProgram;
+export 'src/web/run_program_web.dart'
+    show
+        BrowserProgramHandle,
+        BrowserRunOptions,
+        runBrowserProgram,
+        startBrowserProgram;

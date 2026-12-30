@@ -2,6 +2,11 @@
 
 ## 0.7.0
 
+- `CanvasTerminalRenderer` now accepts either a DOM `CanvasRenderingContext2D`
+  or an `OffscreenCanvasRenderingContext2D` (as a `JSObject` context), enabling
+  worker hosts that paint through transferred `OffscreenCanvas` contexts
+  without a cast.
+
 - Gate the web stdin-stream conditional import on `dart.library.js_interop`
   instead of `dart.library.html` so `dart2wasm` builds select the web/stub
   implementation too.

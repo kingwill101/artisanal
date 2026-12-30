@@ -2,6 +2,21 @@
 
 ## 0.7.0
 
+- Added a scoped browser host API: `startBrowserProgram(model, options:)`
+  returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
+  `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a
+  compatibility wrapper awaiting `exited`. `BrowserRunOptions` gains
+  `container`/`containerId` for container-sized canvases via `ResizeObserver`
+  (element content box, not `window.inner*`), `frameTick` (default `false`, so
+  idle demos no longer run a 60 Hz loop), `fps`, `mouse` (default `false`, no
+  wheel scroll trap), `bracketedPaste`, `autofocus`, and `captureTab`.
+  Hosting is focus-scoped: key/mouse/paste listeners live on the canvas and
+  only capture while focused, with click-to-focus, no document/window key
+  `preventDefault`, a `ready` future plus `data-artisanal-ready` attribute and
+  bubbling `artisanal-ready` DOM event on first paint, and canvas teardown on
+  stop/exit. Added a browser input encoder covering modifiers, special keys,
+  astral characters, and bracketed paste.
+
 - Browser conditional imports now gate on `dart.library.js_interop` instead
   of `dart.library.html`, so `dart compile wasm` selects the web/stub
   implementations and `runBrowserProgram` works under `dart2wasm`.
