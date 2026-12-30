@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:artisanal/editor_core.dart';
 
+import '../fixtures/document.dart' show fixtureRow;
+
 /// Measures document edits and visual row counts separately from editor I/O.
 /// Pass logical line counts as arguments. Each output line is a JSON object.
 void main(List<String> args) {
@@ -19,7 +21,7 @@ void main(List<String> args) {
 }
 
 Map<String, Object> _measure(int lines) {
-  const row = 'abcdefghijklmnopqrstuvwxyz012345';
+  const row = fixtureRow;
   final text = '$row\n' * (lines - 1) + row;
   final timer = Stopwatch()..start();
   final document = TextDocument(text: text);
