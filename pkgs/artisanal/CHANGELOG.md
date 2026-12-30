@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `TextView` viewport builds now slice the cached visual-line list
+  instead of materializing a `TextViewLine` for every document line
+  on every frame (200k-line documents: ~94ms → ~14ms per scroll
+  tick). `buildLines` also only consults `lineLength` for the
+  cursor line. Virtual-line providers keep the full-build path.
+
 - Keep block widths in their own cache so large frames cannot evict
   individual line measurements from the line cache. Both width caches now refresh when
   the terminal emoji presentation width changes.

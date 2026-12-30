@@ -121,6 +121,7 @@ final class TextView {
   bool? _cachedSoftWrap;
   FoldState? _cachedFolds;
   int? _cachedFoldRevision;
+  int _cachedVisualMaxWidth = 0;
 
   int effectiveContentWidth() {
     if (width <= 0) {
@@ -139,32 +140,7 @@ final class TextView {
   List<TextViewLine> buildLines(TextDocument document, EditorState state) {
     final visual = _buildVisualLines(document);
 
-    final result = <TextViewLine>[];
-    for (var i = 0; i < visual.length; i++) {
-      final line = visual[i];
-      final lineLength = document.lineLength(line.rowIndex);
-      final cursorColumn = state.line == line.rowIndex
-          ? state.column.clamp(0, lineLength)
-          : -1;
-      final segStart = line.charOffset;
-      final segEnd = segStart + line.graphemeCount;
-      final hasCursor =
-          state.line == line.rowIndex &&
-          cursorColumn >= segStart &&
-          cursorColumn <= segEnd;
-
-      result.add(
-        TextViewLine(
-          visualRow: i,
-          logicalLine: line.rowIndex,
-          charOffset: line.charOffset,
-          text: line.text,
-          graphemeCount: line.graphemeCount,
-          displayWidth: line.displayWidth,
-          hasCursor: hasCursor,
-        ),
-      );
-    }
+    final result = _buildTextViewLineSlice(document, state, visual, 0, visual.length);
 
     final provider = virtualLines;
     if (provider == null) return result;
@@ -208,6 +184,172 @@ final class TextView {
           isVirtual: expanded[i].isVirtual,
         ),
     ];
+  }
+
+  /// Materializes [TextViewLine]s for visual rows `[start, end)`
+  /// of the cached visual list. `lineLength` is only consulted
+  /// for the cursor line (it scans document segments).
+  List<TextViewLine> _buildTextViewLineSlice(
+    TextDocument document,
+    EditorState state,
+    List<layout.VisualLine> visual,
+    int start,
+    int end,
+  ) {
+    final result = <TextViewLine>[];
+    for (var i = start; i < end; i++) {
+      final line = visual[i];
+      final onCursorLine = state.line == line.rowIndex;
+      final cursorColumn = onCursorLine
+          ? state.column.clamp(0, document.lineLength(line.rowIndex))
+          : -1;
+      final segStart = line.charOffset;
+      final segEnd = segStart + line.graphemeCount;
+      final hasCursor =
+          onCursorLine && cursorColumn >= segStart && cursorColumn <= segEnd;
+
+      result.add(
+        TextViewLine(
+          visualRow: i,
+          logicalLine: line.rowIndex,
+          charOffset: line.charOffset,
+          text: line.text,
+          graphemeCount: line.graphemeCount,
+          displayWidth: line.displayWidth,
+          hasCursor: hasCursor,
+        ),
+      );
+    }
+    return result;
+  }
+
+  int _displayColumnInSegment(String text, int column) {
+    var displayColumn = 0;
+    var index = 0;
+    for (final grapheme in uni.graphemes(text)) {
+      if (index >= column) break;
+      displayColumn += runeWidth(uni.firstCodePoint(grapheme));
+      index += 1;
+    }
+    return displayColumn;
+  }
+
+  /// Finds the visual segment containing the resolved cursor in
+  /// the cached visual list, mirroring
+  /// [_resolveCursorVisualPositionFromLines] segment selection.
+  /// Returns (visual row index, segment) or null when empty.
+  ({int row, layout.VisualLine line, int columnInSegment})?
+  _findCursorSegment(
+    TextDocument document,
+    EditorState state,
+    List<layout.VisualLine> visual,
+  ) {
+    if (visual.isEmpty) return null;
+    final clampedCursor = document.clampPosition(state.cursor);
+    final visibleCursorLine = folds?.visibleLineFor(clampedCursor.line);
+    final resolved = visibleCursorLine == null || visibleCursorLine == clampedCursor.line
+        ? clampedCursor
+        : TextPosition(line: visibleCursorLine, column: 0);
+    for (var i = 0; i < visual.length; i++) {
+      final line = visual[i];
+      if (line.rowIndex > resolved.line) break;
+      if (resolved.line != line.rowIndex) continue;
+      final segStart = line.charOffset;
+      final segEnd = segStart + line.graphemeCount;
+      if (resolved.column < segStart || resolved.column > segEnd) continue;
+      if (resolved.column == segEnd && i + 1 < visual.length) {
+        final next = visual[i + 1];
+        if (next.rowIndex == line.rowIndex && next.charOffset == segEnd) {
+          continue;
+        }
+      }
+      return (
+        row: i,
+        line: line,
+        columnInSegment: (resolved.column - segStart).clamp(
+          0,
+          line.graphemeCount,
+        ),
+      );
+    }
+    var row = visual.lastIndexWhere((line) => line.rowIndex == resolved.line);
+    if (row < 0) row = visual.length - 1;
+    final line = visual[row];
+    final columnInSegment = resolved.line == line.rowIndex
+        ? (resolved.column - line.charOffset).clamp(0, line.graphemeCount)
+        : line.graphemeCount;
+    return (row: row, line: line, columnInSegment: columnInSegment);
+  }
+
+  /// Viewport resolution directly from the cached visual list,
+  /// without materializing [TextViewLine]s for every row.
+  TextViewport _viewportFromVisual(
+    TextDocument document,
+    EditorState state,
+    List<layout.VisualLine> visual, {
+    required bool followCursor,
+  }) {
+    final totalRows = visual.length;
+    final totalColumns = _cachedVisualMaxWidth;
+    final viewportWidth = effectiveContentWidth();
+    final cursor = _findCursorSegment(document, state, visual);
+    final cursorRow = cursor?.row ?? 0;
+    final cursorColumn = cursor == null
+        ? 0
+        : _displayColumnInSegment(cursor.line.text, cursor.columnInSegment);
+    final verticalMargin = _resolvedScrollMargin(height);
+    final horizontalMargin = softWrap
+        ? 0
+        : _resolvedScrollMargin(viewportWidth);
+
+    final resolvedStartColumn = switch ((softWrap, viewportWidth > 0)) {
+      (true, _) || (_, false) => 0,
+      _ =>
+        followCursor
+            ? _resolveViewportStart(
+                currentStart: viewportStartColumn,
+                cursorOffset: cursorColumn,
+                viewportExtent: viewportWidth,
+                totalExtent: totalColumns,
+                margin: horizontalMargin,
+              )
+            : viewportStartColumn.clamp(
+                0,
+                math.max(0, totalColumns - viewportWidth),
+              ),
+    }.toInt();
+    final resolvedEndColumn = switch ((softWrap, viewportWidth > 0)) {
+      (true, _) || (_, false) => totalColumns,
+      _ => (resolvedStartColumn + viewportWidth).clamp(0, totalColumns),
+    };
+
+    final int startRow;
+    final int endRow;
+    if (height <= 0 || totalRows <= height) {
+      startRow = 0;
+      endRow = totalRows;
+    } else if (followCursor) {
+      startRow = _resolveViewportStart(
+        currentStart: viewportStartRow,
+        cursorOffset: cursorRow,
+        viewportExtent: height,
+        totalExtent: totalRows,
+        margin: verticalMargin,
+      );
+      endRow = (startRow + height).clamp(0, totalRows);
+    } else {
+      startRow = viewportStartRow.clamp(0, totalRows - height);
+      endRow = (startRow + height).clamp(0, totalRows);
+    }
+
+    return TextViewport(
+      startRow: startRow,
+      endRow: endRow,
+      totalRows: totalRows,
+      startColumn: resolvedStartColumn,
+      endColumn: resolvedEndColumn,
+      totalColumns: totalColumns,
+    );
   }
 
   int totalVisualRows(TextDocument document) {
@@ -305,6 +447,14 @@ final class TextView {
   }
 
   TextViewport resolveViewport(TextDocument document, EditorState state) {
+    if (virtualLines == null) {
+      return _viewportFromVisual(
+        document,
+        state,
+        _buildVisualLines(document),
+        followCursor: true,
+      );
+    }
     final lines = buildLines(document, state);
     return _resolveViewportFromLines(document, state, lines);
   }
@@ -377,6 +527,26 @@ final class TextView {
     TextDocument document,
     EditorState state,
   ) {
+    if (virtualLines == null) {
+      final visual = _buildVisualLines(document);
+      final viewport = _viewportFromVisual(
+        document,
+        state,
+        visual,
+        followCursor: true,
+      );
+      viewportStartRow = viewport.startRow;
+      viewportStartColumn = viewport.startColumn;
+      return _buildTextViewLineSlice(
+        document,
+        state,
+        visual,
+        viewport.startRow,
+        viewport.endRow,
+      ).map((line) => _applyViewportColumnWindow(line, viewport)).toList(
+        growable: false,
+      );
+    }
     final lines = buildLines(document, state);
     final viewport = _resolveViewportFromLines(document, state, lines);
     viewportStartRow = viewport.startRow;
@@ -391,6 +561,26 @@ final class TextView {
     TextDocument document,
     EditorState state,
   ) {
+    if (virtualLines == null) {
+      final visual = _buildVisualLines(document);
+      final viewport = _viewportFromVisual(
+        document,
+        state,
+        visual,
+        followCursor: false,
+      );
+      viewportStartRow = viewport.startRow;
+      viewportStartColumn = viewport.startColumn;
+      return _buildTextViewLineSlice(
+        document,
+        state,
+        visual,
+        viewport.startRow,
+        viewport.endRow,
+      ).map((line) => _applyViewportColumnWindow(line, viewport)).toList(
+        growable: false,
+      );
+    }
     final lines = buildLines(document, state);
     final viewport = _resolveCurrentViewportFromLines(document, state, lines);
     viewportStartRow = viewport.startRow;
@@ -406,6 +596,29 @@ final class TextView {
     EditorState state, {
     TextPosition? cursor,
   }) {
+    if (virtualLines == null && cursor == null) {
+      final visual = _buildVisualLines(document);
+      final found = _findCursorSegment(document, state, visual);
+      if (found == null) return null;
+      final line = found.line;
+      return TextVisualCursorPosition(
+        visualRow: found.row,
+        column: found.columnInSegment,
+        displayColumn: _displayColumnInSegment(
+          line.text,
+          found.columnInSegment,
+        ),
+        startOffset: document.offsetForPosition(
+          TextPosition(line: line.rowIndex, column: line.charOffset),
+        ),
+        endOffset: document.offsetForPosition(
+          TextPosition(
+            line: line.rowIndex,
+            column: line.charOffset + line.graphemeCount,
+          ),
+        ),
+      );
+    }
     final lines = buildLines(document, state);
     return _resolveCursorVisualPositionFromLines(
       document,
@@ -815,6 +1028,10 @@ final class TextView {
               if (!hidden.isLineHidden(line.rowIndex)) line,
           ];
     _cachedVisualLines = projected;
+    _cachedVisualMaxWidth = projected.fold<int>(
+      0,
+      (max, line) => math.max(max, line.displayWidth),
+    );
     _cachedDocumentIdentity = document.storageIdentity;
     _cachedDocumentRevision = document.revision;
     _cachedWidth = effectiveWrapWidth();
