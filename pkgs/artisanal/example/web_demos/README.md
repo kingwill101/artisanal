@@ -21,6 +21,11 @@ This runs `dart compile wasm counter.dart -o build/web/counter.wasm` and copies
 `web/index.html` into `build/web/`. Compile output also includes
 `counter.mjs` (the JS loader/glue) and `counter.support.js`.
 
+It also builds the Worker demo: `counter_worker_host.dart` (main-thread bridge
+entrypoint) and `counter_worker.dart` (Worker-side program entrypoint) into
+`build/web/counter_worker_host.wasm` / `counter_worker.wasm`, plus the module
+Worker bootstrap `web/counter_worker_boot.js` and `web/worker.html`.
+
 For a smaller production artifact add `-O4 --no-source-maps` (for example
 `./tool/build.sh -O4 --no-source-maps`).
 
@@ -32,8 +37,26 @@ handles both:
 
 ```sh
 node tool/serve.mjs build/web 8080
-# open http://127.0.0.1:8080/
+# main-thread demo: http://127.0.0.1:8080/
+# Worker demo:      http://127.0.0.1:8080/worker.html
 ```
+
+## Worker demo
+
+`counter_worker.dart` calls `runBrowserProgramInWorker(const CounterModel())`
+inside a dedicated module Worker (`web/counter_worker_boot.js`). The Worker
+loads the same `Program`, `WebTerminalBackend`, and `WebUltravioletRenderer`
+stack and paints into an `OffscreenCanvas` transferred from the page; it never
+touches `document` or `window`.
+
+`counter_worker_host.dart` is the main-thread entrypoint. It calls
+`startBrowserWorkerProgram('./counter_worker_boot.js', options:
+BrowserRunOptions(containerId: 'demo'))`, which returns the same
+`BrowserProgramHandle` surface as `startBrowserProgram`, including the
+`artisanal-ready` event/attribute and focus-scoped input. The main-thread bridge
+forwards encoded key/paste/mouse bytes and container resize messages over
+`postMessage`; `stop()` terminates the Worker immediately and removes the
+canvas, so `start()` can mount a fresh Worker/canvas in the same container.
 
 Keys: `↑`/`k`/`+` increment, `↓`/`j`/`-` decrement, `r` reset, `q` quit.
 Click the canvas to focus it before sending keys; the canvas shows its current
@@ -55,6 +78,20 @@ keyboard input (unfocused page keys are not prevented; click-to-focus and
 `runBrowserProgram` wrapper, and absence of console errors. Set `CHROME_BIN`
 if Chrome is not in a standard location.
 
+The Worker demo has its own check (because the canvas context lives in the
+Worker, repaint assertions compare deterministic screenshots instead of
+`getImageData`):
+
+```sh
+node tool/verify_worker_headless.mjs
+```
+
+It verifies the Worker first-frame ready signal/attribute, container sizing,
+unfocused key passthrough, click-to-focus, focused input round-trips, paste/wheel
+rules, ResizeObserver-driven resize into the Worker, `stop()` terminating the
+Worker and detaching listeners, `start()` restarting with fresh state, `q` exit
+handling, and absence of console errors/exceptions.
+
 ## Notes
 
 - The `dart2wasm` path relies on browser conditional imports using
@@ -66,6 +103,11 @@ if Chrome is not in a standard location.
 - The host dispatches a bubbling `artisanal-ready` DOM event (and sets
   `data-artisanal-ready="true"` on the canvas) after the first painted frame;
   the page removes its loading overlay from that event instead of rAF heuristics.
+- The Worker demo requires a module Worker and a static server that serves
+  `.mjs` as JavaScript and `.wasm` as `application/wasm`. `tool/serve.mjs` does
+  both. The Worker-side module is `counter_worker.mjs` + `counter_worker.wasm`;
+  `counter_worker_host.mjs` + `counter_worker_host.wasm` is the main-thread
+  bridge (same wasm host API as the main-thread demo).
 - This is a prototype for the docs live-example work; the full gap analysis,
   Worker investigation, deferred-loading experiment, and recommended
   architecture are in [`browser_demos_spike.md`](../../../../browser_demos_spike.md).
