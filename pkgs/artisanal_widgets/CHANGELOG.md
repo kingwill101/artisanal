@@ -16,6 +16,10 @@
   instead of disposing and remounting the whole program per call.
   Renderer capture accumulates across in-place updates and resets
   when a change in mount options or dimensions starts a new program.
+- `RenderDelegateBox` reuses its last measured size when the paint
+  delegate and layout constraints are unchanged, instead of
+  re-measuring the whole painted string on every layout pass.
+  The delegate setter still invalidates the cache.
 
 ## 0.5.0
 
