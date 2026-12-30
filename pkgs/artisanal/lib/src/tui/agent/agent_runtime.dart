@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import '../key.dart' show Key, parseKeySpec;
+import '../key.dart' show Key;
+import '../key_binding.dart' show tryParseShortcutKey;
 import '../msg.dart';
 import 'agent_dto.dart';
 import 'agent_policy.dart';
@@ -403,7 +404,7 @@ final class AgentRuntime {
         );
       }
       keySpec = rawKey;
-      fallbackKey = parseKeySpec(rawKey);
+      fallbackKey = tryParseShortcutKey(rawKey);
       if (fallbackKey == null) {
         return const _StepOutcome.failure(
           'Agent key fallback specification is not recognized',

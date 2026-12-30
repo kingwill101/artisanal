@@ -44,7 +44,7 @@ export 'terminal.dart'
 
 export 'component.dart' show ViewComponent, StaticComponent, ComponentHost;
 
-export 'key.dart' show Key, KeyType, KeyParser, Keys, parseKeySpec;
+export 'key.dart' show Key, KeyType, KeyParser, Keys;
 
 export 'msg.dart'
     show
