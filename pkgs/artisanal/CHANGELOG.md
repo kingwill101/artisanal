@@ -22,6 +22,8 @@
 - Raw text sources cache grapheme offsets in sparse 256-line pages.
   The first partial-line edit no longer allocates a cache slot for every
   line in the document.
+- Alternate-screen text on ANSI terminals outside Windows can scroll by
+  one verified row. Inline, fixed and direct frame views retain cell diffs.
 - `TextAreaModel` also gained
   a non-consuming `lastDocumentChange` peek, O(1) `isDirty`
   (storage identity + revision; manually retyping identical
