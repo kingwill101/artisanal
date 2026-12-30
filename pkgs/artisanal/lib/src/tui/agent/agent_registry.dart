@@ -1,6 +1,16 @@
 import 'agent_dto.dart';
 import 'agent_json.dart';
 
+/// Handles one named semantic action for a registered component.
+///
+/// [args] is the JSON-safe map supplied by the agent step. Returning `null`
+/// means the action completed without reporting a semantic change. Handlers
+/// run synchronously inside the Program's serialized agent message turn; to
+/// drive a TEA transition they enqueue an ordinary app message through the
+/// bound [AgentSemantics.dispatch] callback rather than mutating the model.
+typedef AgentActionHandler =
+    AgentChange? Function(Map<String, Object?> args);
+
 /// App-side description of one semantic component registered with
 /// [AgentRegistry].
 ///
@@ -18,12 +28,23 @@ final class AgentComponentRegistration {
     required this.label,
     Map<String, Object?> state = const <String, Object?>{},
     List<String> actions = const <String>[],
+    Map<String, AgentActionHandler> actionHandlers =
+        const <String, AgentActionHandler>{},
     List<AgentItem> items = const <AgentItem>[],
     this.secret = false,
     this.labelSafe = false,
     this.hidden = false,
   }) : state = freezeAgentJsonMap(state, path: 'state'),
-       actions = List<String>.unmodifiable(actions),
+       actionHandlers = Map<String, AgentActionHandler>.unmodifiable(
+         actionHandlers,
+       ),
+       // Handler names are always exposed as actions so semantic handlers and
+       // advertised snapshot metadata can never drift apart. Preserve the
+       // caller's action order and append handler-only names in map order.
+       actions = List<String>.unmodifiable(<String>{
+         ...actions,
+         ...actionHandlers.keys,
+       }),
        items = List<AgentItem>.unmodifiable(items) {
     if (ref.isEmpty) {
       throw ArgumentError.value(
@@ -49,6 +70,13 @@ final class AgentComponentRegistration {
   /// Action names exposed to agents (interaction-safe even when [secret]).
   final List<String> actions;
 
+  /// Dart-side semantic action handlers keyed by action name.
+  ///
+  /// Handlers are never serialized into snapshots; only action names are
+  /// exposed. Keeping them on the registration means an app updates snapshot
+  /// state and handlers in one place.
+  final Map<String, AgentActionHandler> actionHandlers;
+
   /// Child items; labels/state are stripped when [secret] is true.
   final List<AgentItem> items;
 
@@ -68,6 +96,7 @@ final class AgentComponentRegistration {
     String? label,
     Map<String, Object?>? state,
     List<String>? actions,
+    Map<String, AgentActionHandler>? actionHandlers,
     List<AgentItem>? items,
     bool? secret,
     bool? labelSafe,
@@ -79,6 +108,7 @@ final class AgentComponentRegistration {
       label: label ?? this.label,
       state: state ?? this.state,
       actions: actions ?? this.actions,
+      actionHandlers: actionHandlers ?? this.actionHandlers,
       items: items ?? this.items,
       secret: secret ?? this.secret,
       labelSafe: labelSafe ?? this.labelSafe,
@@ -139,6 +169,12 @@ final class AgentRegistry {
     _revision++;
     return true;
   }
+
+  /// Returns the live registration for [ref], or `null` when unregistered.
+  ///
+  /// Runtime semantic dispatch uses this to reach Dart-side action handlers;
+  /// snapshot builders never expose the registration object itself.
+  AgentComponentRegistration? lookup(String ref) => _registrations[ref];
 
   /// Builds a redacted, immutable snapshot of the current semantic tree.
   ///

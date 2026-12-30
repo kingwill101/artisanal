@@ -1,8 +1,8 @@
 /// Focused Agent semantic surface entrypoint.
 ///
-/// Exposes the phase-1 Agent DTOs, `AgentRegistry`, revisioned snapshot
-/// builder, ref/label resolution, and redaction without loading unrelated TUI
-/// runtime or I/O pieces.
+/// Exposes the Agent DTOs, `AgentRegistry`, policy, semantic adapter, runtime,
+/// loopback transport, and MCP bridge without loading unrelated TUI runtime or
+/// I/O pieces beyond what the active platform supports.
 ///
 /// {@category TUI}
 library;

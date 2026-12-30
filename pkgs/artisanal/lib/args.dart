@@ -100,4 +100,7 @@ export 'src/runner/runner.dart'
         ArgParserException,
         ArgResults,
         UsageException;
+export 'src/runner/agent_mcp_command.dart'
+    if (dart.library.js_interop) 'src/runner/agent_mcp_command_stub.dart'
+    show AgentMcpCommand;
 export 'src/runner/help_color_scheme.dart' show HelpColorScheme;

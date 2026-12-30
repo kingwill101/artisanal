@@ -6,6 +6,10 @@ import '../platform/platform.dart' as platform;
 
 import 'package:ultraviolet/unicode.dart' as uni_width;
 
+import 'agent/agent_options.dart';
+import 'agent/agent_runtime.dart';
+import 'agent/agent_semantics.dart';
+import 'agent/agent_transport.dart';
 import 'cmd.dart';
 import 'degradation.dart';
 import 'devtools.dart';
@@ -331,6 +335,7 @@ class ProgramOptions {
     this.metricsInterval = const Duration(seconds: 1),
     this.renderBudget = const RenderBudgetOptions(),
     this.nowProvider = _defaultNowProvider,
+    this.agent,
   }) : assert(fps >= 1 && fps <= 120, 'fps must be between 1 and 120'),
        assert(
          screenMode != ScreenMode.fixed || fixedViewport != null,
@@ -644,6 +649,14 @@ class ProgramOptions {
   /// affecting stopwatch-based performance metrics.
   final DateTime Function() nowProvider;
 
+  /// Opt-in agent surface configuration.
+  ///
+  /// When `null` (the default) the Program has no agent runtime, no loopback
+  /// transport, and no behavior change. Supply [AgentOptions] to expose a
+  /// redacted snapshot read API and policy-gated `act` dispatch; all `act`
+  /// steps are denied unless [AgentOptions.allow] opts in.
+  final AgentOptions? agent;
+
   /// Creates a copy with the given fields replaced.
   ProgramOptions copyWith({
     bool? altScreen,
@@ -688,6 +701,7 @@ class ProgramOptions {
     Duration? metricsInterval,
     RenderBudgetOptions? renderBudget,
     DateTime Function()? nowProvider,
+    AgentOptions? agent,
   }) {
     return ProgramOptions(
       altScreen: altScreen ?? this.altScreen,
@@ -736,6 +750,7 @@ class ProgramOptions {
       metricsInterval: metricsInterval ?? this.metricsInterval,
       renderBudget: renderBudget ?? this.renderBudget,
       nowProvider: nowProvider ?? this.nowProvider,
+      agent: agent ?? this.agent,
     );
   }
 
@@ -839,6 +854,12 @@ class ProgramOptions {
   ProgramOptions withNowProvider(DateTime Function() nowProvider) =>
       copyWith(nowProvider: nowProvider);
 
+  /// Creates options with an opt-in agent surface configuration.
+  ProgramOptions withAgent(AgentOptions agent) => copyWith(agent: agent);
+
+  /// Creates options with the agent surface disabled and cleared.
+  ProgramOptions withoutAgent() => _copyClearingNullable(agent: null);
+
   /// Creates options that disable rendering (nil renderer).
   ProgramOptions withoutRenderer() => copyWith(disableRenderer: true);
 
@@ -890,6 +911,7 @@ class ProgramOptions {
     Object? programStatusApp = _retainValue,
     Object? cancelSignal = _retainValue,
     Object? movementCapsOverride = _retainValue,
+    Object? agent = _retainValue,
   }) {
     return ProgramOptions(
       altScreen: altScreen,
@@ -953,6 +975,9 @@ class ProgramOptions {
       metricsInterval: metricsInterval,
       renderBudget: renderBudget,
       nowProvider: nowProvider,
+      agent: identical(agent, _retainValue)
+          ? this.agent
+          : agent as AgentOptions?,
     );
   }
 }
@@ -1237,11 +1262,31 @@ class Program<M extends Model> with HotReloadMixin {
         devTools.attachDiagnostics(_diagnostics!);
       }
     }
+    final agentOptions = _options.agent;
+    if (agentOptions != null && agentOptions.enabled) {
+      final adapter = agentOptions.semantics ?? AgentSemantics();
+      // Semantic handlers enqueue ordinary TEA messages through Program.send;
+      // model.update stays the sole transition boundary and returned Cmds run
+      // through the normal command executor.
+      adapter.bindDispatch(send);
+      _agentRuntime = AgentRuntime(
+        adapter: adapter,
+        allow: agentOptions.allow,
+        name: agentOptions.name,
+        actTimeout: agentOptions.actTimeout,
+        enqueueInternal: _enqueueAgentInternalMessage,
+        dispatch: send,
+        isRunning: () => _running,
+      );
+    }
   }
 
   final M _initialModel;
   final ProgramOptions _options;
   TuiTerminal? _terminal;
+  AgentRuntime? _agentRuntime;
+  AgentTransportServer? _agentTransport;
+  Object? _agentTransportError;
 
   /// An optional custom renderer provided by the caller.
   ///
@@ -1492,6 +1537,16 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Returns the current model (for testing).
   M? get currentModel => _model;
+
+  /// Program-attached agent runtime, or `null` when the agent surface is
+  /// disabled (`ProgramOptions.agent` absent or `enabled: false`).
+  AgentRuntime? get agentRuntime => _agentRuntime;
+
+  /// Error captured if the optional agent transport failed to start.
+  ///
+  /// Transport startup failure never blocks the TUI; the in-process
+  /// [agentRuntime] remains usable.
+  Object? get agentTransportError => _agentTransportError;
 
   /// Whether the program is currently running.
   bool get isRunning => _running;
@@ -1892,6 +1947,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     if (skipPostRenderStartupProbes) {
       _syncModelOptionalTimers();
+      await _startAgentTransportIfEnabled();
       _options.interceptor?.onStart(send);
       _startReplay();
       if (await _shouldInitializeHotReload()) {
@@ -1932,6 +1988,10 @@ class Program<M extends Model> with HotReloadMixin {
     // Start optional runtime timers (metrics + frame ticks) based on current
     // model capabilities/flags.
     _syncModelOptionalTimers();
+
+    // Start the optional loopback agent transport after the first stable
+    // frame so snapshot reads see an initialized model.
+    await _startAgentTransportIfEnabled();
 
     // Start automation hooks after the first stable frame is rendered.
     _options.interceptor?.onStart(send);
@@ -2901,6 +2961,43 @@ class Program<M extends Model> with HotReloadMixin {
     _drainMessageQueue();
   }
 
+  /// Enqueues a runtime-owned agent message on the same FIFO message queue as
+  /// terminal input, bypassing user filters/interceptors so protocol control
+  /// messages cannot be dropped. Internal agent messages never reach
+  /// `model.update`; see [AgentRuntime.handleMessage].
+  void _enqueueAgentInternalMessage(Msg msg) {
+    if (!_running) return;
+    _messageQueue.add(msg);
+    _drainMessageQueue();
+  }
+
+  /// Starts the optional loopback agent transport after the first frame is
+  /// ready. Never prevents TUI startup on failure.
+  Future<void> _startAgentTransportIfEnabled() async {
+    final agentOptions = _options.agent;
+    final runtime = _agentRuntime;
+    if (agentOptions == null || !agentOptions.enabled || runtime == null) {
+      return;
+    }
+    if (!agentOptions.transport.enabled) return;
+    if (!isAgentTransportSupported) {
+      // Browser/stub platforms expose no socket transport; Program stays usable
+      // through the in-process runtime.
+      return;
+    }
+    final server = AgentTransportServer(
+      runtime: runtime,
+      appName: agentOptions.name,
+      transport: agentOptions.transport,
+    );
+    try {
+      await server.start();
+      _agentTransport = server;
+    } catch (error) {
+      _agentTransportError = error;
+    }
+  }
+
   /// Whether user-input macro recording is active.
   bool get isMacroRecording => _macroRecording;
 
@@ -3047,6 +3144,8 @@ class Program<M extends Model> with HotReloadMixin {
   /// Processes a message through the model.
   void _processMessage(Msg msg, {bool deferRender = false}) {
     if (_model == null) return;
+    final agentRuntime = _agentRuntime;
+    if (agentRuntime != null && agentRuntime.handleMessage(msg)) return;
     if (msg is ProgramStatusSupportMsg) {
       _programStatusSupport = msg.support;
     }
@@ -4678,6 +4777,13 @@ class Program<M extends Model> with HotReloadMixin {
 
     // Snapshot final model before clearing references
     _finalModel = _model;
+
+    // Stop accepting agent requests before tearing down model/terminal state;
+    // deleting the rendezvous file lets bridges fail cleanly with app-not-running.
+    await tryAsync(() async => _agentTransport?.stop());
+    _agentTransport = null;
+    trySync(() => _agentRuntime?.close());
+    _agentRuntime = null;
 
     trySync(() => _uvInputTimeoutTimer?.cancel());
     _uvInputTimeoutTimer = null;

@@ -21,8 +21,76 @@ import 'msg.dart';
 
 import 'package:ultraviolet/unicode.dart' as uni;
 
-// Re-export key types from the shared terminal module
+/// Re-export key types from the shared terminal module
 export '../terminal/keys.dart' show Key, KeyType, Keys;
+
+final Map<String, KeyType> _keyTypeByLowerName = <String, KeyType>{
+  for (final type in KeyType.values)
+    if (type != KeyType.runes) type.name.toLowerCase(): type,
+};
+
+// Aliases mirror the key-binding aliases accepted by [keyMatches].
+const Map<String, KeyType> _keyTypeAliases = <String, KeyType>{
+  'return': KeyType.enter,
+  'esc': KeyType.escape,
+  'pgup': KeyType.pageUp,
+  'page_up': KeyType.pageUp,
+  'pgdn': KeyType.pageDown,
+  'page_down': KeyType.pageDown,
+  'del': KeyType.delete,
+};
+
+/// Parses a compact key specification into a [Key].
+///
+/// Accepts a single Unicode scalar (for example `q` or `+`), a [KeyType] name
+/// (`enter`, `pageUp`, `f5`, ...; case-insensitive), the common aliases
+/// (`esc`, `pgup`, `pgdn`, `return`, ...), and `ctrl+` / `alt+` / `shift+`
+/// modifier prefixes. Returns `null` for unrecognized input.
+///
+/// This is the shared name-to-key seam for replay/agent-style key injection;
+/// [KeyParser] remains the raw terminal byte decoder.
+Key? parseKeySpec(String spec) {
+  var remaining = spec.trim();
+  if (remaining.isEmpty) return null;
+  var ctrl = false;
+  var alt = false;
+  var shift = false;
+  while (true) {
+    final lower = remaining.toLowerCase();
+    if (lower.startsWith('ctrl+') && remaining.length > 5) {
+      ctrl = true;
+      remaining = remaining.substring(5);
+      continue;
+    }
+    if (lower.startsWith('alt+') && remaining.length > 4) {
+      alt = true;
+      remaining = remaining.substring(4);
+      continue;
+    }
+    if (lower.startsWith('shift+') && remaining.length > 6) {
+      shift = true;
+      remaining = remaining.substring(6);
+      continue;
+    }
+    break;
+  }
+  final lower = remaining.toLowerCase();
+  final named = _keyTypeAliases[lower] ?? _keyTypeByLowerName[lower];
+  if (named != null) {
+    return Key(named, ctrl: ctrl, alt: alt, shift: shift);
+  }
+  final runes = remaining.runes.toList(growable: false);
+  if (runes.length == 1) {
+    return Key(
+      KeyType.runes,
+      runes: runes,
+      ctrl: ctrl,
+      alt: alt,
+      shift: shift,
+    );
+  }
+  return null;
+}
 
 /// Result of parsing input bytes.
 sealed class ParseResult {}

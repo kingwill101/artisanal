@@ -88,6 +88,45 @@
   and combining sequences are measured as single clusters (for example flags
   are 2 columns rather than 1); ASCII behavior is unchanged.
 
+- Agent phase 2/3 first cut (`package:artisanal/agent.dart`, also re-exported
+  from `package:artisanal/tui.dart`):
+  - Policy: `AgentAllow` is checked synchronously before each step dispatches
+    with a redacted `AgentPolicyContext` (semantic target metadata, focused ref,
+    args, key/text fallback payload; never secret state or labels). Snapshot
+    reads are always allowed and redacted; `act` is denied by default unless the
+    app opts in. A refusal mid-batch stops execution, reports completed changes
+    and a fresh snapshot, and never claims model rollback (TEA `Cmd` effects are
+    irreversible).
+  - Program wiring: opt-in `ProgramOptions.agent` (`AgentOptions` with
+    `enabled`, `name`, `allow`, `semantics`, `transport`, `actTimeout`) plus
+    `withAgent`/`withoutAgent`/`copyWith`. Default `null` is inert. Actions and
+    snapshot reads route through the serialized TEA message queue via internal
+    `AgentActionMsg` handled by `Program`; `model.update` remains the sole
+    transition boundary and returned `Cmd`s run normally. Semantic actions run
+    first, optional adapter built-ins (`focus`/`press`/`type`) next, and
+    explicit `key`/`text` fallback steps dispatch ordinary
+    `KeyMsg`/`PasteTextMsg` messages only when requested. Concurrent act
+    batches serialize; timeouts report unknown outcome and are never replayed.
+    `Program.agentRuntime` exposes the same runtime for in-process/headless use.
+  - Semantic adapter: `AgentSemanticsAdapter`/`AgentSemantics`; components
+    register snapshot data plus named handlers (`AgentActionHandler`,
+    `(args) -> AgentChange?`) on `AgentComponentRegistration.actionHandlers`,
+    with `AgentSemantics.dispatch` bound to `Program.send`. Example counter app
+    (`example/tui/agent_counter_demo.dart`) registers itself end-to-end.
+    Widget/bubble auto-registration is deferred.
+  - Transport: native-only loopback TCP (`127.0.0.1:0`) server with per-run
+    random bearer token (constant-time compare), private per-user rendezvous
+    file (pid/nonce/protocol, 0700 dir/0600 file best effort on POSIX), bounded
+    one-JSON-object-per-line framing, structured errors for malformed input,
+    and rendezvous cleanup on shutdown. Browser builds get an explicit
+    unsupported stub.
+  - MCP bridge: `runAgentMcpBridge(...)` (and ready-to-register
+    `AgentMcpCommand` exported from `package:artisanal/args.dart`) implements
+    stdio JSON-RPC `initialize`, `ping`, `tools/list` (`snapshot` read-only and
+    `act` destructive with schemas from ack `toJsonSchema()`), and `tools/call`.
+    Stdout is JSON-RPC only (no ANSI); diagnostics stay on stderr; missing app
+    is a clean JSON-RPC error (`app-not-running`).
+
 - Added the phase-1 Agent semantic surface (`package:artisanal/agent.dart`,
   also re-exported from `package:artisanal/tui.dart`): immutable JSON-safe
   `AgentSnapshot`, `AgentComponent`, `AgentItem`, `AgentStep`, `AgentResult`,
@@ -96,8 +135,8 @@
   errors, and snapshot-boundary redaction (`hidden` omission, `secret` state
   stripping with opt-in `labelSafe`). Wire shapes are validated/encoded with
   `ack` schemas (including Draft-7 JSON Schema export and field-aware schema
-  error mapping). Transport, MCP bridge, policy, and `Program` wiring are
-  deferred to later phases.
+  error mapping). Phase-1 covers DTOs, registry, resolution, and redaction;
+  policy, Program wiring, transport, and MCP bridge are described above.
 
 - Add the headless behavior contract (`DispatchResult`, `BehaviorEffect`,
   `BehaviorContext`, and narrow `KeyHandling`/`PointerHandling`/
