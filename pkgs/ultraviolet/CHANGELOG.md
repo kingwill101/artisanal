@@ -2,6 +2,14 @@
 
 ## 0.7.0
 
+- Fixed grapheme width regressions: regional-indicator pairs measure as one
+  flag cluster (pairing handled in `stringWidth`), single regional indicators
+  and enclosed-alphanumeric emoji-presentation code points (🆎 🆑-🆚 etc.) are
+  wide, and VS16 widens bases carrying the Unicode Emoji property (e.g.
+  ✓️) while letters stay narrow. `wrapAnsiPreserving`/`wrapText` now preserve
+  trailing spaces on unwrapped final lines (trimming applies at wrap breaks
+  only), restoring verbatim fenced-code rendering in markdown.
+
 - `CanvasTerminalRenderer` now accepts either a DOM `CanvasRenderingContext2D`
   or an `OffscreenCanvasRenderingContext2D` (as a `JSObject` context), enabling
   worker hosts that paint through transferred `OffscreenCanvas` contexts

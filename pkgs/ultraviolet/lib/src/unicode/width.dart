@@ -100,8 +100,26 @@ extension WidthMethodX on WidthMethod {
     var width = 0;
     // Count display width per grapheme cluster to avoid double-counting
     // multi-codepoint clusters (e.g. ZWJ emoji sequences, flags, modifiers).
-    for (final g in uni.graphemes(s)) {
-      width += _graphemeWidth(g);
+    // Regional-indicator pairs form one flag glyph even when the grapheme
+    // iterator yields each RI separately, so pair single-RI clusters here
+    // with one-cluster lookahead (no allocation beyond the iterator).
+    final iter = uni.graphemes(s).iterator;
+    String? nextCluster() => iter.moveNext() ? iter.current : null;
+    var current = nextCluster();
+    while (current != null) {
+      if (_isSingleRegionalIndicator(current)) {
+        final next = nextCluster();
+        if (next != null && _isSingleRegionalIndicator(next)) {
+          width += emojiPresentationWidth;
+          current = nextCluster();
+          continue;
+        }
+        width += _graphemeWidth(current);
+        current = next;
+        continue;
+      }
+      width += _graphemeWidth(current);
+      current = nextCluster();
     }
     _cacheStringWidth(s, width);
     return width;
@@ -195,7 +213,12 @@ int _graphemeWidth(String g) {
   while (i < cps.length) {
     final cp = cps[i];
     if (cp == 0xFE0F) {
-      if (pictographic) width = emojiPresentationWidth;
+      // VS16 upgrades bases carrying the Unicode Emoji property (e.g.
+      // U+2713 CHECK MARK: Emoji=yes, Emoji_Presentation=no) to wide;
+      // ordinary letters (e + VS16) stay narrow. Zero-width bases stay 0.
+      if (width > 0 && (pictographic || _isEmojiBase(first))) {
+        width = emojiPresentationWidth;
+      }
     } else if (cp == 0xFE0E) {
       if (pictographic) width = 1;
     } else if (cp == 0x20E3) {
@@ -258,6 +281,16 @@ int runeWidth(int rune) {
   // generation from a checked-in data source (see width follow-up notes).
   if ((rune >= 0x1F000 && rune <= 0x1F02F) || // Mahjong Tiles, Dominos
       (rune >= 0x1F0A0 && rune <= 0x1F0FF) || // Playing Cards
+      // Enclosed Alphanumeric Supplement code points with emoji
+      // presentation (🅰 🅱 🅾 🅿, 🆎, 🆑-🆚). The rest of the block
+      // (🄀-🄿 etc.) is text presentation and stays narrow.
+      (rune >= 0x1F170 && rune <= 0x1F171) ||
+      (rune >= 0x1F17E && rune <= 0x1F17F) ||
+      rune == 0x1F18E ||
+      (rune >= 0x1F191 && rune <= 0x1F19A) ||
+      // Regional indicators are East Asian Wide; a pair forms one flag
+      // cluster of this width (see stringWidth pairing).
+      (rune >= 0x1F1E6 && rune <= 0x1F1FF) ||
       (rune >= 0x1F200 && rune <= 0x1F2FF) || // Enclosed Ideographic Supplement
       (rune >= 0x1F300 &&
           rune <= 0x1F9FF) || // Misc Symbols/Pictographs, Emoticons, etc.
@@ -524,8 +557,46 @@ bool _isRegionalIndicator(int r) => r >= 0x1F1E6 && r <= 0x1F1FF;
 
 bool _isSkinToneModifier(int r) => r >= 0x1F3FB && r <= 0x1F3FF;
 
+bool _isSingleRegionalIndicator(String g) {
+  final runes = g.runes;
+  return runes.length == 1 && _isRegionalIndicator(runes.first);
+}
+
 bool _isKeycapBase(int r) =>
     (r >= 0x30 && r <= 0x39) || r == 0x23 || r == 0x2A;
+
+// BMP code points with the Unicode Emoji property but not necessarily
+// pictographic/emoji-presentation (dingbats, misc symbols, arrows…).
+// VS16 after one of these requests emoji presentation and widens.
+bool _isEmojiBase(int r) => _inRanges(r, _bmpEmojiRanges);
+
+const List<int> _bmpEmojiRanges = <int>[
+  0x203C, 0x203C,
+  0x2049, 0x2049,
+  0x2122, 0x2122,
+  0x2139, 0x2139,
+  0x2194, 0x2199,
+  0x21A9, 0x21AA,
+  0x231A, 0x231B,
+  0x2328, 0x2328,
+  0x23CF, 0x23CF,
+  0x23E9, 0x23FA,
+  0x24C2, 0x24C2,
+  0x25AA, 0x25AB,
+  0x25B6, 0x25B6,
+  0x25C0, 0x25C0,
+  0x25FB, 0x25FE,
+  0x2600, 0x2605,
+  0x2607, 0x2612,
+  0x2614, 0x2685,
+  0x2692, 0x2705,
+  0x2708, 0x27BF,
+  0x2934, 0x2935,
+  0x3030, 0x3030,
+  0x303D, 0x303D,
+  0x3297, 0x3297,
+  0x3299, 0x3299,
+];
 
 bool _isPictographic(int r) {
   if (r >= 0x1F000 && r <= 0x1FAFF) {

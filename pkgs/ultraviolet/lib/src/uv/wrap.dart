@@ -172,7 +172,12 @@ List<List<_Token>> _wrapTokenParagraph(
     line.add(t);
     used += w;
   }
-  lines.add(_trimTokenLine(line, extraBreakRunes, trimExtraBreaks: false));
+  // Final line: no wrap break occurred at its end, so trailing spaces are
+  // content (e.g. fenced-code lines routed through here verbatim) and are
+  // preserved. Trimming applies only at soft-wrap breaks above.
+  lines.add(
+    _trimTokenLine(line, extraBreakRunes, trimExtraBreaks: false, trimSpaces: false),
+  );
   return lines;
 }
 
@@ -180,13 +185,14 @@ List<_Token> _trimTokenLine(
   List<_Token> tokens,
   Set<int> extraBreakRunes, {
   bool trimExtraBreaks = true,
+  bool trimSpaces = true,
 }) {
   var lastVisible = -1;
   for (var i = 0; i < tokens.length; i++) {
     final t = tokens[i];
     if (t.kind != _TokenKind.text) continue;
     final rune = t.rune;
-    final isTrimmedSpace = t.raw == ' ';
+    final isTrimmedSpace = trimSpaces && t.raw == ' ';
     final isTrimmedBreak =
         trimExtraBreaks && rune != null && extraBreakRunes.contains(rune);
     if (!isTrimmedSpace && !isTrimmedBreak) lastVisible = i;
@@ -196,7 +202,7 @@ List<_Token> _trimTokenLine(
     final t = tokens[i];
     if (t.kind != _TokenKind.text) continue;
     final rune = t.rune;
-    if (t.raw == ' ' ||
+    if ((trimSpaces && t.raw == ' ') ||
         (trimExtraBreaks && rune != null && extraBreakRunes.contains(rune))) {
       hasTrailing = true;
       break;
@@ -208,7 +214,7 @@ List<_Token> _trimTokenLine(
     final t = tokens[i];
     if (i > lastVisible && t.kind == _TokenKind.text) {
       final rune = t.rune;
-      if (t.raw == ' ' ||
+      if ((trimSpaces && t.raw == ' ') ||
           (trimExtraBreaks && rune != null && extraBreakRunes.contains(rune))) {
         continue;
       }

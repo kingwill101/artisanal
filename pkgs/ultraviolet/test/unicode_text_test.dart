@@ -100,6 +100,11 @@ void main() {
         '\u1100\u1161\u11A8': 2,
         '\u0915\u093C': 1,
         'a\u2060b': 2,
+        '\u{1F1FA}\u{1F1F8}': 2,
+        '\u{1F1E6}': 2,
+        '\u2713\uFE0F': 2,
+        '\u{1F18E}': 2,
+        '\u{1F100}': 1,
       };
       for (final entry in cases.entries) {
         expect(
@@ -314,6 +319,14 @@ void main() {
       const reset = UvAnsi.resetStyle;
       final wrapped = wrapAnsiPreserving('$red你abc$reset', 3);
       expect(wrapped, '$red你$reset\n${red}abc$reset');
+    });
+
+    test('preserves trailing spaces when no wrap break occurs', () {
+      // Regression: fenced-code lines routed through wrapAnsiPreserving
+      // must keep trailing spaces verbatim; trimming is for wrap breaks.
+      expect(wrapAnsiPreserving('aa  bb ', 80), 'aa  bb ');
+      expect(wrapTextLines('aa  bb ', 80), ['aa  bb ']);
+      expect(wrapAnsiPreserving('ab   cd', 3), 'ab\n cd');
     });
   });
 }

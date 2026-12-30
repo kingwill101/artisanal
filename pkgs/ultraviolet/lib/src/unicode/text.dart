@@ -88,8 +88,9 @@ bool noHardBreakBetweenClusters(String before, String after) {
 ///
 /// Returns the physical lines without trailing line breaks. Empty text has no
 /// lines; newlines in [text] start new lines (an empty paragraph produces an
-/// empty line). Trailing ASCII spaces are trimmed from each line, while
-/// no-break spaces stay attached to their word. A grapheme wider than [width]
+/// empty line). Trailing ASCII spaces are trimmed at wrap breaks, while
+/// no-break spaces stay attached to their word; spaces at the end of the
+/// text (no break) are preserved. A grapheme wider than [width]
 /// is placed alone on its line instead of being split or looping forever.
 ///
 /// [breakpoints] optionally adds extra single-code-point break characters;
@@ -170,7 +171,10 @@ List<String> wrapTextLines(
       line += grapheme;
       used += w;
     }
-    lines.add(_trimTrailingAsciiSpaces(line));
+    // Final line of the paragraph: no wrap break occurred at its end, so
+    // trailing spaces are content and preserved (matching
+    // wrapAnsiPreserving); trimming applies only at breaks above.
+    lines.add(line);
   }
   return lines;
 }
