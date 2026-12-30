@@ -4,6 +4,23 @@ Local edits reuse unchanged branches and their soft-wrap counts.
 The remaining work includes cross-leaf edits, initial loading, syntax
 and pane rendering. Keep the full layout pass as a correctness reference.
 
+## Generate files for interactive testing
+
+From `apps/artisanal_editor`, run the generator without arguments for the
+18-million-line fixture, or pass one or more line counts.
+
+```sh
+dart run fixtures/generate.dart
+dart run fixtures/generate.dart 99999 100000 100001 1000000
+dart run bin/artisanal_editor.dart edit fixtures/generated/document-18000000.txt
+```
+
+The default file needs 593,999,999 bytes of disk space. It matches the
+synthetic scaling probe. The original 618 MB workload had different
+content. The generator writes bounded batches and refuses to overwrite
+existing files. Git ignores `fixtures/generated/`. The in-memory benchmark
+still runs without generating any files.
+
 ## Evidence at 01cb28bc
 
 From `apps/artisanal_editor`, run both size orders in separate processes.
@@ -170,6 +187,57 @@ the exact-shift routine. The leading self-time entries varied from
 `maxLineWidth` (5.99%) to `Line.filled` (5.65%). The higher p99 and
 unchanged wheel output size preclude attributing a scrolling improvement
 to the new matcher in this workload.
+
+## End-to-end freeze regression (594 MB fixture)
+
+A real editor session on the 18M-line fixture froze after `G`:
+memory reached ~21 GB (28.5 GB swap on a 16 GB machine) and a
+138 s stall was recorded. Root cause was idle work, not the
+document operations the scaling probe measures: 400 ms after
+cursor movement, reference highlighting flattened the whole
+document into a grapheme list even when no language service
+returned references. Fixes, all range-local:
+
+- Idle highlighting/hover resolve the word at a reference
+  location from its logical line only, and respect the existing
+  8M-grapheme language-sync limit
+  (`EditorBuffer.canSyncLanguageDocument`).
+- Every `flattenWithNewlines()` call in `editor_app.dart` and in
+  `TextAreaModel` was audited and replaced: put/paste (inline
+  and linewise), put-replace-selection, trim/align/rotate
+  selections, `:tssub` node substitution, select-next-occurrence,
+  regex selection/split (scope-local UTF-16 mapping; whole-
+  document scope uses a per-line prefix), surround, all text
+  objects, multi-selection insert/delete, indent/outdent/delete/
+  duplicate/move selected lines, snippet choice/mirror sync,
+  and search replace-all. These now apply descending local
+  range edits via the new `TextAreaModel.replaceTextRange`
+  (one undoable edit, no whole-text materialization).
+- Bounded degradations on very large documents: bracket/tag
+  objects search a ±2000-line window around the cursor, and
+  sentence objects scan at most 400k graphemes around the
+  cursor. Pairs/sentences outside those bounds are not found;
+  all other operations are exact.
+- Remaining whole-document materializations are explicit
+  whole-document commands only (e.g. sort-lines style ops that
+  read every line via `controller.text` splits). They join one
+  string instead of hundreds of millions of grapheme objects.
+
+Verified with a real PTY session against a cloned fixture
+(open, `j`/`G`/`gg` navigation, typing, mouse wheel reports,
+word yank, quit with discard): normal exit 0, clean terminal
+restore sequences, peak RSS ~1.8–2.5 GB. The regression test
+`test/ui/large_document_idle_test.dart` covers the idle path
+through the debounce interval; future large-document tests
+must exercise real editor interactions and wait through
+debounce intervals, not just document-level edits.
+
+Terminal cleanup: SIGTERM/SIGHUP/SIGINT take the graceful
+quit path (mode-disable sequences flushed). SIGKILL cannot be
+caught by any application, so a force-killed editor can leave
+the terminal in alternate-screen/mouse mode; recovery is a
+terminal reset (`reset`, or the shell's own reset on the next
+prompt), not something in-process code can perform.
 
 ## Decision gates
 

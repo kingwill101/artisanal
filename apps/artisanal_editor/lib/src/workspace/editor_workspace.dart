@@ -279,6 +279,10 @@ final class EditorBuffer {
   /// renames so the buffer (cursor, undo, decorations) survives.
   EditorFileEntry file;
   final EditorTextController controller;
+
+  /// Whether automatic language requests can use full-document sync.
+  bool get canSyncLanguageDocument => controller.document.length <= 8000000;
+
   final EditorCompletionProvider? completionProvider;
   final ModalEditingController modal = ModalEditingController();
   final void Function(EditorBuffer buffer) _onTextChanged;
@@ -608,7 +612,7 @@ final class EditorWorkspace {
     // Full-text LSP sync per keystroke is untenable (and the
     // join expensive) on very large buffers; server features
     // degrade there just like folds/highlighting do.
-    if (buffer.controller.document.length <= 8000000) {
+    if (buffer.canSyncLanguageDocument) {
       _serviceFor(buffer.file.language)?.changeDocument(
         path: buffer.file.path,
         text: buffer.controller.text,
@@ -634,7 +638,7 @@ final class EditorWorkspace {
     // Tree-sitter parses the whole document; skip syntax folds on
     // very large files rather than stalling edits for seconds.
     // (Check grapheme length before materializing the text.)
-    if (buffer.controller.document.length > 8000000) return;
+    if (!buffer.canSyncLanguageDocument) return;
     final text = buffer.controller.text;
     final List<FoldRange> syntaxFolds;
     try {
@@ -671,7 +675,7 @@ final class EditorWorkspace {
   void _scheduleInlayRefresh(EditorBuffer buffer) {
     final service = _serviceFor(buffer.file.language);
     if (!inlayHintsEnabled || service is! EditorInlayHintProvider) return;
-    if (buffer.controller.document.length > 8000000) return;
+    if (!buffer.canSyncLanguageDocument) return;
     final path = buffer.file.path;
     _inlayTimers[path]?.cancel();
     _inlayTimers[path] = Timer(

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed cursor-idle stalls after navigation and typing. Reference
+  highlights read only the relevant lines. Automatic hover and reference
+  requests respect the large-document language sync limit. Word yanks
+  no longer flatten the document. Paste, surround, text objects,
+  multi-selection operations, regex selection, and `:tssub` likewise
+  apply local range edits instead of flattening the document; see
+  `PERFORMANCE.md` for the verified 594 MB end-to-end results and the
+  bounded bracket/tag/sentence windows on very large documents.
+
+- Added `fixtures/generate.dart` for on-disk copies of the document
+  scaling benchmark at configurable line counts.
+
 - Added `tool/document_scaling.dart` to measure document construction,
   edits and visual row counts separately across large-file thresholds.
 

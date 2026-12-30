@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:artisanal/editor_core.dart'
     show
@@ -1839,7 +1840,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
         setState(() => _watchValues = values);
         return runtime.Cmd.none();
       case _HighlightIdle(:final buffer, :final offset, :final generation):
-        if (generation != _highlightGeneration ||
+        if (!buffer.canSyncLanguageDocument ||
+            generation != _highlightGeneration ||
             !identical(buffer, _buffer) ||
             buffer.controller.model.cursorOffset != offset) {
           return runtime.Cmd.none();
@@ -1850,7 +1852,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
               buffer,
             );
             final document = buffer.controller.document;
-            final flat = document.flattenWithNewlines();
             final ranges = <TextDecorationRange>[];
             for (final location in locations.take(100)) {
               if (p.canonicalize(location.path) !=
@@ -1862,7 +1863,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 location.line,
                 location.character,
               );
-              final range = _wordTextObject(flat, locationOffset, true, 1);
+              final range = _wordAtOffset(document, locationOffset);
               if (range == null || range.$1 >= range.$2) continue;
               ranges.add(
                 TextDecorationRange(
@@ -1888,7 +1889,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
         }
         return runtime.Cmd.none();
       case _MouseHoverIdle(:final buffer, :final line, :final column, :final generation):
-        if (generation != _hoverGeneration ||
+        if (!buffer.canSyncLanguageDocument ||
+            generation != _hoverGeneration ||
             !identical(_bufferForPath(buffer.file.path), buffer)) {
           return runtime.Cmd.none();
         }
@@ -1992,18 +1994,20 @@ class _EditorScreenState extends w.State<EditorScreen> {
           setState(() => _activity = 'No $kind nodes found');
           return runtime.Cmd.none();
         }
-        final flat = buffer.controller.document.flattenWithNewlines();
-        final replacementGraphemes = TextDocument(
-          text: replacement,
-        ).flattenWithNewlines();
-        for (final range in ranges.reversed) {
-          flat.replaceRange(
-            range.startOffset.clamp(0, flat.length),
-            range.endOffset.clamp(0, flat.length),
-            replacementGraphemes,
-          );
-        }
-        buffer.controller.text = flat.join();
+        // Apply node replacements back-to-front as local range
+        // edits in one transaction — flattening the whole
+        // document here froze multi-MB buffers.
+        buffer.controller.model.editTransaction((model) {
+          for (final range in ranges.reversed) {
+            final length = model.document.length;
+            model.replaceTextRange(
+              startOffset: range.startOffset.clamp(0, length),
+              endOffset: range.endOffset.clamp(0, length),
+              replacement: replacement,
+            );
+          }
+        });
+        buffer.controller.notifyModelChanged();
         final first = ranges.first;
         final position = buffer.controller.document.positionForOffset(
           first.startOffset,
@@ -2354,6 +2358,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       buffer.controller.setDecorationLayer('references', const []);
     }
     final generation = ++_highlightGeneration;
+    if (!buffer.canSyncLanguageDocument) return runtime.Cmd.none();
     return runtime.Cmd.delayed(
       const Duration(milliseconds: 400),
       () => _HighlightIdle(buffer, offset, generation),
@@ -2527,6 +2532,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     int column,
   ) {
     final generation = ++_hoverGeneration;
+    if (!buffer.canSyncLanguageDocument) return runtime.Cmd.none();
     return runtime.Cmd.delayed(
       const Duration(milliseconds: 350),
       () => _MouseHoverIdle(buffer, line, column, generation),
@@ -2951,25 +2957,43 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (text.isEmpty) return;
     final document = buffer.controller.document;
     if (modal.registerLinewise) {
-      final lines = document.text.split('\n');
       final inserted = text.split('\n');
       final repeated = [for (var i = 0; i < count; i++) ...inserted];
+      final insertedText = repeated.join('\n');
       final at = after
-          ? (buffer.controller.line + 1).clamp(0, lines.length)
-          : buffer.controller.line;
-      lines.insertAll(at, repeated);
-      buffer.controller.text = lines.join('\n');
-      buffer.controller.setCursor(at.clamp(0, lines.length - 1), 0);
+          ? (buffer.controller.line + 1).clamp(0, document.lineCount)
+          : buffer.controller.line.clamp(0, document.lineCount - 1);
+      // Insert whole lines: before line `at`, or appended after
+      // the last line. Local range edit — splitting/joining the
+      // whole document here froze multi-MB buffers on paste.
+      final payload = at >= document.lineCount
+          ? '\n$insertedText'
+          : '$insertedText\n';
+      final insertOffset = at >= document.lineCount
+          ? document.length
+          : document.lineStartOffset(at);
+      buffer.controller.model.replaceTextRange(
+        startOffset: insertOffset,
+        endOffset: insertOffset,
+        replacement: payload,
+      );
+      buffer.controller.notifyModelChanged();
+      final newLineCount = buffer.controller.document.lineCount;
+      buffer.controller.setCursor(at.clamp(0, newLineCount - 1), 0);
       return;
     }
     final repeated = List.filled(count, text).join();
     var offset = buffer.controller.model.cursorOffset;
     if (after && offset < document.length) offset++;
-    final graphemes = document.flattenWithNewlines();
-    final next =
-        graphemes.take(offset).join() + repeated + graphemes.skip(offset).join();
-    buffer.controller.text = next;
+    // Range-local insert at the cursor (prefix before `offset`
+    // is unchanged, so its position is valid after the edit too).
     final position = document.positionForOffset(offset);
+    buffer.controller.model.replaceTextRange(
+      startOffset: offset,
+      endOffset: offset,
+      replacement: repeated,
+    );
+    buffer.controller.notifyModelChanged();
     buffer.controller.setCursor(position.line, position.column);
   }
 
@@ -2993,13 +3017,13 @@ class _EditorScreenState extends w.State<EditorScreen> {
     );
     final lo = startOffset < endOffset ? startOffset : endOffset;
     final hi = startOffset < endOffset ? endOffset : startOffset;
-    final graphemes = document.flattenWithNewlines();
-    final next =
-        graphemes.take(lo).join() +
-        List.filled(count, text).join() +
-        graphemes.skip(hi).join();
-    buffer.controller.text = next;
     final position = document.positionForOffset(lo);
+    buffer.controller.model.replaceTextRange(
+      startOffset: lo,
+      endOffset: hi,
+      replacement: List.filled(count, text).join(),
+    );
+    buffer.controller.notifyModelChanged();
     buffer.controller.setCursor(position.line, position.column);
   }
 
@@ -3051,9 +3075,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
         final primary = selections.primary;
         if (primary != null) apply([primary]);
       case ModalCommandIds.trimSelections:
-        final flat = buffer.controller.document.flattenWithNewlines();
+        final document = buffer.controller.document;
         apply([
-          for (final range in ranges) _trimmedRange(flat, range),
+          for (final range in ranges) _trimmedRange(document, range),
         ]);
       case ModalCommandIds.alignSelections:
         _alignSelections(buffer, ranges);
@@ -3061,13 +3085,17 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   TextSelectionRange _trimmedRange(
-    List<String> flat,
+    TextDocument document,
     TextSelectionRange range,
   ) {
-    var start = range.startOffset.clamp(0, flat.length);
-    var end = range.endOffset.clamp(start, flat.length);
-    bool isBlankAt(int index) =>
-        flat[index] == ' ' || flat[index] == '\t';
+    var start = range.startOffset.clamp(0, document.length);
+    var end = range.endOffset.clamp(start, document.length);
+    // Only the selection edges are read (bounded by the range),
+    // never the whole document.
+    bool isBlankAt(int index) {
+      final grapheme = document.graphemeAt(index);
+      return grapheme == ' ' || grapheme == '\t';
+    }
     while (start < end && isBlankAt(start)) {
       start++;
     }
@@ -3090,20 +3118,27 @@ class _EditorScreenState extends w.State<EditorScreen> {
     int endColumn(TextSelectionRange range) =>
         document.positionForOffset(range.endOffset).column;
     final maxColumn = ranges.map(endColumn).reduce((a, b) => a > b ? a : b);
-    final flat = document.flattenWithNewlines();
     final inserts = <int, int>{};
     for (final range in ranges) {
       final missing = maxColumn - endColumn(range);
       if (missing > 0) inserts[range.endOffset] = missing;
     }
     if (inserts.isEmpty) return;
-    final byEndDescending = ranges.reversed.toList();
-    for (final range in byEndDescending) {
-      final missing = inserts[range.endOffset] ?? 0;
-      if (missing > 0) {
-        flat.insertAll(range.endOffset, List.filled(missing, ' '));
+    // Insert padding back-to-front as local range edits in one
+    // transaction; earlier offsets stay valid while applying.
+    buffer.controller.model.editTransaction((model) {
+      for (final range in ranges.reversed) {
+        final missing = inserts[range.endOffset] ?? 0;
+        if (missing > 0) {
+          model.replaceTextRange(
+            startOffset: range.endOffset,
+            endOffset: range.endOffset,
+            replacement: ' ' * missing,
+          );
+        }
       }
-    }
+    });
+    buffer.controller.notifyModelChanged();
     var cumulative = 0;
     final newRanges = <TextSelectionRange>[];
     for (final range in ranges) {
@@ -3117,7 +3152,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
       );
       cumulative += missing;
     }
-    buffer.controller.text = flat.join();
     buffer.controller.setSelections(
       TextSelectionSet(
         newRanges,
@@ -3187,34 +3221,44 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }) {
     final ranges = buffer.controller.model.selections.ranges;
     if (ranges.length < 2) return runtime.Cmd.none();
-    final flat = buffer.controller.document.flattenWithNewlines();
+    final document = buffer.controller.document;
+    // Only the selection contents are read (bounded by the
+    // ranges); replacements apply back-to-front so earlier
+    // offsets stay valid.
     final texts = [
-      for (final range in ranges) flat.sublist(range.startOffset, range.endOffset),
+      for (final range in ranges)
+        document.graphemesInRange(
+          startOffset: range.startOffset,
+          endOffset: range.endOffset,
+        ),
     ];
     final rotated = [
       for (var i = 0; i < texts.length; i++)
         texts[(i + (forward ? texts.length - 1 : 1)) % texts.length],
     ];
-    final rebuilt = <String>[];
+    buffer.controller.model.editTransaction((model) {
+      for (var i = ranges.length - 1; i >= 0; i--) {
+        model.replaceTextRange(
+          startOffset: ranges[i].startOffset,
+          endOffset: ranges[i].endOffset,
+          replacement: rotated[i].join(),
+        );
+      }
+    });
+    buffer.controller.notifyModelChanged();
     final newRanges = <TextSelectionRange>[];
-    var cursor = 0;
-    var rangeIndex = 0;
-    for (final range in ranges) {
-      rebuilt.addAll(flat.sublist(cursor, range.startOffset));
-      final newStart = rebuilt.length;
-      rebuilt.addAll(rotated[rangeIndex]);
+    var delta = 0;
+    for (var i = 0; i < ranges.length; i++) {
+      final newStart = ranges[i].startOffset + delta;
+      delta += rotated[i].length - texts[i].length;
       newRanges.add(
         TextSelectionRange(
           startOffset: newStart,
-          endOffset: rebuilt.length,
-          isReversed: range.isReversed,
+          endOffset: newStart + rotated[i].length,
+          isReversed: ranges[i].isReversed,
         ),
       );
-      cursor = range.endOffset;
-      rangeIndex++;
     }
-    rebuilt.addAll(flat.skip(cursor));
-    buffer.controller.text = rebuilt.join();
     buffer.controller.setSelections(TextSelectionSet(newRanges));
     _messageOverride = 'Rotated selection contents';
     setState(() {});
@@ -3224,14 +3268,13 @@ class _EditorScreenState extends w.State<EditorScreen> {
   runtime.Cmd _selectNextOccurrence(EditorBuffer buffer) {
     final model = buffer.controller.model;
     if (!model.hasSelection) {
-      final flat = buffer.controller.document.flattenWithNewlines();
-      final range = _wordTextObject(flat, model.cursorOffset, true, 1);
+      final document = buffer.controller.document;
+      final range = _wordAtOffset(document, model.cursorOffset);
       if (range == null || range.$1 >= range.$2) {
         _messageOverride = 'No word at cursor';
         setState(() {});
         return runtime.Cmd.none();
       }
-      final document = buffer.controller.document;
       final start = document.positionForOffset(range.$1);
       final end = document.positionForOffset(range.$2);
       buffer.controller.setSelection(
@@ -3261,18 +3304,64 @@ class _EditorScreenState extends w.State<EditorScreen> {
       setState(() {});
       return runtime.Cmd.none();
     }
-    final flat = buffer.controller.document.flattenWithNewlines();
-    // Grapheme index -> UTF-16 offset table.
-    final utf16Offsets = <int>[0];
-    for (final grapheme in flat) {
-      utf16Offsets.add(utf16Offsets.last + grapheme.length);
+    final document = buffer.controller.document;
+    final hasSelection = buffer.controller.model.hasSelection;
+    final scopes = hasSelection
+        ? buffer.controller.model.selections.ranges
+        : [
+            TextSelectionRange(startOffset: 0, endOffset: document.length),
+          ];
+
+    // UTF-16 <-> grapheme conversion without a whole-document
+    // grapheme table (that table alone needed gigabytes on
+    // multi-MB buffers). Selection scopes convert through a
+    // scope-local table; the whole-document scope converts
+    // through a per-line UTF-16 prefix built once on demand.
+    Int32List? utf16LineStarts;
+    Int32List utf16LineStartTable() {
+      final existing = utf16LineStarts;
+      if (existing != null) return existing;
+      final prefix = Int32List(document.lineCount + 1);
+      var total = 0;
+      for (var i = 0; i < document.lineCount; i++) {
+        prefix[i] = total;
+        total += document.lineAt(i).length + 1;
+      }
+      prefix[document.lineCount] = document.lineCount == 0 ? 0 : total - 1;
+      utf16LineStarts = prefix;
+      return prefix;
     }
+
     int graphemeForUtf16(int utf16) {
+      final prefix = utf16LineStartTable();
       var lo = 0;
-      var hi = utf16Offsets.length - 1;
+      var hi = document.lineCount - 1;
+      if (hi < 0) return 0;
       while (lo < hi) {
         final mid = (lo + hi + 1) ~/ 2;
-        if (utf16Offsets[mid] <= utf16) {
+        if (prefix[mid] <= utf16) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      final inLine = utf16 - prefix[lo];
+      var graphemes = 0;
+      var units = 0;
+      for (final grapheme in document.lineGraphemesAt(lo)) {
+        if (units + grapheme.length > inLine) break;
+        units += grapheme.length;
+        graphemes++;
+      }
+      return document.lineStartOffset(lo) + graphemes;
+    }
+
+    int binarySearchOffset(Int32List offsets, int utf16) {
+      var lo = 0;
+      var hi = offsets.length - 1;
+      while (lo < hi) {
+        final mid = (lo + hi + 1) ~/ 2;
+        if (offsets[mid] <= utf16) {
           lo = mid;
         } else {
           hi = mid - 1;
@@ -3281,33 +3370,42 @@ class _EditorScreenState extends w.State<EditorScreen> {
       return lo;
     }
 
-    final text = buffer.controller.text;
-    final scopes = buffer.controller.model.hasSelection
-        ? buffer.controller.model.selections.ranges
-        : [
-            TextSelectionRange(startOffset: 0, endOffset: flat.length),
-          ];
     final result = <TextSelectionRange>[];
     for (final scope in scopes) {
-      final sliceStart = utf16Offsets[scope.startOffset];
-      final sliceEnd = utf16Offsets[scope.endOffset];
-      final slice = text.substring(sliceStart, sliceEnd);
+      final slice = document.textInRange(
+        startOffset: scope.startOffset,
+        endOffset: scope.endOffset,
+      );
+      final int Function(int sliceUtf16) toGrapheme;
+      if (hasSelection) {
+        final scopeGraphemes = document.graphemesInRange(
+          startOffset: scope.startOffset,
+          endOffset: scope.endOffset,
+        );
+        final offsets = Int32List(scopeGraphemes.length + 1);
+        for (var i = 0; i < scopeGraphemes.length; i++) {
+          offsets[i + 1] = offsets[i] + scopeGraphemes[i].length;
+        }
+        toGrapheme = (u) => scope.startOffset + binarySearchOffset(offsets, u);
+      } else {
+        toGrapheme = graphemeForUtf16;
+      }
       final matches = regex.allMatches(slice).toList();
       if (!split) {
         for (final match in matches) {
           if (match.end == match.start) continue;
           result.add(
             TextSelectionRange(
-              startOffset: graphemeForUtf16(sliceStart + match.start),
-              endOffset: graphemeForUtf16(sliceStart + match.end),
+              startOffset: toGrapheme(match.start),
+              endOffset: toGrapheme(match.end),
             ),
           );
         }
       } else {
         var cursor = scope.startOffset;
         for (final match in matches) {
-          final matchStart = graphemeForUtf16(sliceStart + match.start);
-          final matchEnd = graphemeForUtf16(sliceStart + match.end);
+          final matchStart = toGrapheme(match.start);
+          final matchEnd = toGrapheme(match.end);
           if (matchStart > cursor) {
             result.add(
               TextSelectionRange(startOffset: cursor, endOffset: matchStart),
@@ -3446,10 +3544,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
   /// innerStart, innerEnd) grapheme ranges.
   (int, int, int, int)? _findSurroundingPair(
     EditorBuffer buffer,
-    List<String> flat,
     int center,
     String? typeChar,
   ) {
+    final document = buffer.controller.document;
     final candidates = <(int, int, int, int)>[];
     void consider(String? outerKind, (int, int)? Function(bool inner) resolve) {
       if (typeChar != null && outerKind != typeChar) return;
@@ -3464,16 +3562,27 @@ class _EditorScreenState extends w.State<EditorScreen> {
     for (final base in ['(', '[', '{']) {
       consider(
         base,
-        (inner) => _bracketTextObject(flat, center, base, inner, 1),
+        (inner) => _windowedTextObject(
+          document,
+          center,
+          (window, local) => _bracketTextObject(window, local, base, inner, 1),
+        ),
       );
     }
     for (final quote in ['"', "'", '`']) {
       consider(
         quote,
-        (inner) => _quoteTextObject(buffer, flat, center, quote, inner, 1),
+        (inner) => _quoteTextObject(buffer, center, quote, inner, 1),
       );
     }
-    consider('t', (inner) => _tagTextObject(flat, center, inner, 1));
+    consider(
+      't',
+      (inner) => _windowedTextObject(
+        document,
+        center,
+        (window, local) => _tagTextObject(window, local, inner, 1),
+      ),
+    );
     if (candidates.isEmpty) return null;
     candidates.sort((a, b) => (a.$2 - a.$1).compareTo(b.$2 - b.$1));
     return candidates.first;
@@ -3483,18 +3592,20 @@ class _EditorScreenState extends w.State<EditorScreen> {
   /// places the cursor at [start] (plus [cursorAdvance] graphemes).
   void _replaceGraphemeRange(
     EditorBuffer buffer,
-    List<String> flat,
     int start,
     int end,
     String replacement, {
     int cursorAdvance = 0,
   }) {
-    final document = buffer.controller.document;
-    final position = document.positionForOffset(
-      (start + cursorAdvance).clamp(0, flat.length),
+    buffer.controller.model.replaceTextRange(
+      startOffset: start,
+      endOffset: end,
+      replacement: replacement,
     );
-    final next = flat.take(start).join() + replacement + flat.skip(end).join();
-    buffer.controller.text = next;
+    buffer.controller.notifyModelChanged();
+    final position = buffer.controller.document.positionForOffset(
+      (start + cursorAdvance).clamp(0, buffer.controller.document.length),
+    );
     buffer.controller.setCursor(position.line, position.column);
   }
 
@@ -3503,7 +3614,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
   void _handleSurround(EditorBuffer buffer, String op, String chars) {
     final model = buffer.controller.model;
     final document = buffer.controller.document;
-    final flat = document.flattenWithNewlines();
     final selectionRange = model.hasSelection
         ? (
             mathMin(
@@ -3544,15 +3654,17 @@ class _EditorScreenState extends w.State<EditorScreen> {
           return;
         }
         final range =
-            selectionRange ?? _wordTextObject(flat, model.cursorOffset, true, 1);
+            selectionRange ?? _wordAtOffset(document, model.cursorOffset);
         if (range == null || range.$1 >= range.$2) {
           _messageOverride = 'Nothing to surround';
           return;
         }
-        final inner = flat.sublist(range.$1, range.$2).join();
+        final inner = document.textInRange(
+          startOffset: range.$1,
+          endOffset: range.$2,
+        );
         _replaceGraphemeRange(
           buffer,
-          flat,
           range.$1,
           range.$2,
           '${pair.open}$inner${pair.close}',
@@ -3573,7 +3685,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
             : (selectionRange.$1 + selectionRange.$2) ~/ 2;
         final pair = _findSurroundingPair(
           buffer,
-          flat,
           center,
           oldChar == null ? null : _surroundBaseFor(oldChar),
         );
@@ -3581,10 +3692,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _messageOverride = 'No surrounding pair found';
           return;
         }
-        final inner = flat.sublist(pair.$3, pair.$4).join();
+        final inner = document.textInRange(
+          startOffset: pair.$3,
+          endOffset: pair.$4,
+        );
         _replaceGraphemeRange(
           buffer,
-          flat,
           pair.$1,
           pair.$2,
           '${newPair?.open ?? ''}$inner${newPair?.close ?? ''}',
@@ -3690,13 +3803,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (range == null) return;
     final (start, end) = range;
     final document = buffer.controller.document;
-    final flat = document.flattenWithNewlines();
-    final clampedStart = start.clamp(0, flat.length);
-    final clampedEnd = end.clamp(clampedStart, flat.length);
+    final clampedStart = start.clamp(0, document.length);
+    final clampedEnd = end.clamp(clampedStart, document.length);
     switch (operator) {
       case 'y':
         buffer.modal.setRegister(
-          flat.sublist(clampedStart, clampedEnd).join(),
+          document.textInRange(
+            startOffset: clampedStart,
+            endOffset: clampedEnd,
+          ),
           linewise: false,
         );
       case 'v':
@@ -3711,9 +3826,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
       case 'd' || 'c':
         if (clampedStart == clampedEnd) return;
         final position = document.positionForOffset(clampedStart);
-        final next =
-            flat.take(clampedStart).join() + flat.skip(clampedEnd).join();
-        buffer.controller.text = next;
+        buffer.controller.model.replaceTextRange(
+          startOffset: clampedStart,
+          endOffset: clampedEnd,
+        );
+        buffer.controller.notifyModelChanged();
         buffer.controller.setCursor(position.line, position.column);
     }
   }
@@ -3721,38 +3838,47 @@ class _EditorScreenState extends w.State<EditorScreen> {
   /// Resolves a text-object kind to a grapheme range
   /// `[start, end)` at the cursor, or null when no object applies.
   (int, int)? _textObjectRange(EditorBuffer buffer, String kind, int count) {
-    final flat = buffer.controller.document.flattenWithNewlines();
-    if (flat.isEmpty || kind.length != 2) return null;
+    final document = buffer.controller.document;
+    if (document.length == 0 || kind.length != 2) return null;
     final cursor = buffer.controller.model.cursorOffset.clamp(
       0,
-      flat.length,
+      document.length,
     );
     final inner = kind.startsWith('i');
+    // Every object resolves locally: words/quotes within the
+    // cursor line, sentences/paragraphs via document line
+    // offsets, brackets/tags within a bounded grapheme window.
     return switch (kind.substring(1)) {
-      'w' => _wordTextObject(flat, cursor, inner, count),
+      'w' => _wordRangeAt(document, cursor, inner, count),
       '"' || "'" || '`' => _quoteTextObject(
         buffer,
-        flat,
         cursor,
         kind.substring(1),
         inner,
         count,
       ),
-      't' => _tagTextObject(flat, cursor, inner, count),
+      't' => _windowedTextObject(
+        document,
+        cursor,
+        (window, local) => _tagTextObject(window, local, inner, count),
+      ),
       's' || 'p' => _blockTextObject(
         buffer,
-        flat,
         cursor,
         kind.substring(1),
         inner,
         count,
       ),
-      '(' || '[' || '{' => _bracketTextObject(
-        flat,
+      '(' || '[' || '{' => _windowedTextObject(
+        document,
         cursor,
-        kind.substring(1),
-        inner,
-        count,
+        (window, local) => _bracketTextObject(
+          window,
+          local,
+          kind.substring(1),
+          inner,
+          count,
+        ),
       ),
       _ => null,
     };
@@ -3762,7 +3888,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
   /// over the blank-line-delimited paragraph containing the cursor.
   (int, int)? _blockTextObject(
     EditorBuffer buffer,
-    List<String> flat,
     int cursor,
     String base,
     bool inner,
@@ -3771,23 +3896,20 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final document = buffer.controller.document;
     final lineCount = document.lineCount;
     if (lineCount == 0) return null;
-    // Grapheme offset of each line start.
-    final starts = <int>[0];
-    for (var i = 0; i < flat.length; i++) {
-      if (flat[i] == '\n') starts.add(i + 1);
-    }
-    int lineStart(int line) => starts[line.clamp(0, starts.length - 1)];
-    int lineEnd(int line) {
-      final next = line + 1;
-      return next < starts.length ? starts[next] - 1 : flat.length;
-    }
+    int lineStart(int line) =>
+        document.lineStartOffset(line.clamp(0, lineCount - 1));
+    int lineEnd(int line) =>
+        document.lineEndOffset(line.clamp(0, lineCount - 1));
 
     bool isBlank(int line) =>
         line < 0 ||
         line >= lineCount ||
         document.lineAt(line).trim().isEmpty;
 
-    final cursorLine = buffer.controller.line.clamp(0, lineCount - 1);
+    final cursorLine = document
+        .positionForOffset(cursor.clamp(0, document.length))
+        .line
+        .clamp(0, lineCount - 1);
     var startLine = cursorLine;
     var endLine = cursorLine;
     if (!isBlank(cursorLine)) {
@@ -3820,9 +3942,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
       // Outer includes one adjacent blank line (following if
       // present, else preceding), like Vim's ap.
       if (endLine + 1 < lineCount && isBlank(endLine + 1)) {
-        final outerEnd = endLine + 2 < starts.length
-            ? starts[endLine + 2]
-            : flat.length;
+        final outerEnd = endLine + 2 < lineCount
+            ? document.lineStartOffset(endLine + 2)
+            : document.length;
         return (paragraphStart, outerEnd);
       }
       if (isBlank(startLine - 1)) {
@@ -3832,26 +3954,43 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
 
     // Sentences within the paragraph: boundaries after [.!?]
-    // followed by whitespace.
+    // followed by whitespace. The scan is bounded to a window
+    // around the cursor for very large paragraphs (a blank-line
+    // free multi-MB file is one giant paragraph); sentences at
+    // the window edges may be truncated there.
+    const maxScanGraphemes = 400000;
+    final scanStart =
+        paragraphEnd - paragraphStart > maxScanGraphemes
+        ? mathMax(paragraphStart, cursor - maxScanGraphemes ~/ 2)
+        : paragraphStart;
+    final scanEnd =
+        paragraphEnd - paragraphStart > maxScanGraphemes
+        ? mathMin(paragraphEnd, scanStart + maxScanGraphemes)
+        : paragraphEnd;
+    final segment = document.graphemesInRange(
+      startOffset: scanStart,
+      endOffset: scanEnd,
+    );
+    final localCursor = cursor - scanStart;
     final sentences = <(int, int)>[];
-    var sentenceStart = paragraphStart;
-    while (sentenceStart < paragraphEnd &&
-        (flat[sentenceStart] == ' ' || flat[sentenceStart] == '\t')) {
+    var sentenceStart = 0;
+    while (sentenceStart < segment.length &&
+        (segment[sentenceStart] == ' ' || segment[sentenceStart] == '\t')) {
       sentenceStart++;
     }
     var i = sentenceStart;
-    while (i < paragraphEnd) {
-      final grapheme = flat[i];
+    while (i < segment.length) {
+      final grapheme = segment[i];
       if (grapheme == '.' || grapheme == '!' || grapheme == '?') {
         final after = i + 1;
-        if (after >= paragraphEnd ||
-            flat[after] == ' ' ||
-            flat[after] == '\t' ||
-            flat[after] == '\n') {
+        if (after >= segment.length ||
+            segment[after] == ' ' ||
+            segment[after] == '\t' ||
+            segment[after] == '\n') {
           sentences.add((sentenceStart, after));
           var next = after;
-          while (next < paragraphEnd &&
-              (flat[next] == ' ' || flat[next] == '\t')) {
+          while (next < segment.length &&
+              (segment[next] == ' ' || segment[next] == '\t')) {
             next++;
           }
           sentenceStart = next;
@@ -3861,36 +4000,38 @@ class _EditorScreenState extends w.State<EditorScreen> {
       }
       i++;
     }
-    if (sentenceStart < paragraphEnd) {
-      sentences.add((sentenceStart, paragraphEnd));
+    if (sentenceStart < segment.length) {
+      sentences.add((sentenceStart, segment.length));
     }
     if (sentences.isEmpty) return (paragraphStart, paragraphEnd);
 
     var chosen = sentences.indexWhere(
-      (sentence) => sentence.$1 <= cursor && cursor < sentence.$2,
+      (sentence) => sentence.$1 <= localCursor && localCursor < sentence.$2,
     );
     if (chosen < 0) {
-      chosen = sentences.indexWhere((sentence) => sentence.$1 > cursor);
+      chosen = sentences.indexWhere((sentence) => sentence.$1 > localCursor);
     }
     if (chosen < 0) chosen = sentences.length - 1;
     final expanded = (chosen + count - 1).clamp(0, sentences.length - 1);
-    final start = sentences[chosen].$1;
-    var end = sentences[expanded].$2;
+    final start = scanStart + sentences[chosen].$1;
+    final end = scanStart + sentences[expanded].$2;
     if (inner) return (start, end);
     // Outer: trailing spaces/tabs within the paragraph, else
-    // leading ones.
-    var extended = end;
-    while (extended < paragraphEnd &&
-        (flat[extended] == ' ' || flat[extended] == '\t')) {
+    // leading ones (indices local to the scanned segment).
+    final localEnd = sentences[expanded].$2;
+    var extended = localEnd;
+    while (extended < segment.length &&
+        (segment[extended] == ' ' || segment[extended] == '\t')) {
       extended++;
     }
-    if (extended > end) return (start, extended);
-    var extendedStart = start;
-    while (extendedStart > paragraphStart &&
-        (flat[extendedStart - 1] == ' ' || flat[extendedStart - 1] == '\t')) {
+    if (extended > localEnd) return (start, scanStart + extended);
+    var extendedStart = sentences[chosen].$1;
+    while (extendedStart > 0 &&
+        (segment[extendedStart - 1] == ' ' ||
+            segment[extendedStart - 1] == '\t')) {
       extendedStart--;
     }
-    return (extendedStart, end);
+    return (scanStart + extendedStart, end);
   }
 
   /// Tag text objects (`it`/`at`): innermost `<name>…</name>`
@@ -3971,6 +4112,100 @@ class _EditorScreenState extends w.State<EditorScreen> {
     return inner ? (chosen.$2, chosen.$3) : (chosen.$1, chosen.$4);
   }
 
+  /// Bounded grapheme window around [centerOffset] for
+  /// bracket/tag scans: ±2000 logical lines around the cursor
+  /// (the whole document when smaller). Bracket/tag pairs
+  /// spanning more than the window are not found on very large
+  /// documents — a bounded degradation replacing whole-document
+  /// flattening (gigabytes of grapheme objects) on every
+  /// text-object/surround invocation.
+  ({List<String> graphemes, int base}) _graphemeWindow(
+    TextDocument document,
+    int centerOffset,
+  ) {
+    final center = centerOffset.clamp(0, document.length);
+    final position = document.positionForOffset(center);
+    const linesAround = 2000;
+    final startLine = (position.line - linesAround).clamp(
+      0,
+      document.lineCount,
+    );
+    final endLine = (position.line + linesAround + 1).clamp(
+      startLine,
+      document.lineCount,
+    );
+    final start = startLine >= document.lineCount
+        ? document.length
+        : document.lineStartOffset(startLine);
+    final end = endLine >= document.lineCount
+        ? document.length
+        : document.lineStartOffset(endLine);
+    return (
+      graphemes: document.graphemesInRange(startOffset: start, endOffset: end),
+      base: start,
+    );
+  }
+
+  /// Runs a window-based resolver (bracket/tag text objects)
+  /// and translates its result to absolute document offsets.
+  (int, int)? _windowedTextObject(
+    TextDocument document,
+    int cursor,
+    (int, int)? Function(List<String> window, int localCursor) resolve,
+  ) {
+    final window = _graphemeWindow(document, cursor);
+    final range = resolve(window.graphemes, cursor - window.base);
+    if (range == null) return null;
+    return (range.$1 + window.base, range.$2 + window.base);
+  }
+
+  /// Word text object resolved within the cursor's logical line
+  /// (word objects never cross a newline), preserving the
+  /// end-of-document/end-of-line behavior of the flat version.
+  (int, int)? _wordRangeAt(
+    TextDocument document,
+    int cursor,
+    bool inner,
+    int count,
+  ) {
+    if (document.length == 0) return null;
+    final at = document.positionForOffset(
+      cursor.clamp(0, document.length),
+    );
+    final lineStart = document.lineStartOffset(at.line);
+    final lineLength = document.lineLength(at.line);
+    if (at.column >= lineLength && at.line < document.lineCount - 1) {
+      // Cursor on the newline grapheme itself: empty range there,
+      // matching the flat implementation.
+      return (lineStart + lineLength, lineStart + lineLength);
+    }
+    final range = _wordTextObject(
+      document.lineGraphemesAt(at.line),
+      at.column,
+      inner,
+      count,
+    );
+    if (range == null) return null;
+    return (lineStart + range.$1, lineStart + range.$2);
+  }
+
+  // An inner word cannot cross a newline. Read only its logical line,
+  // preserving the previous end-of-document and newline behavior.
+  (int, int)? _wordAtOffset(TextDocument document, int offset) {
+    if (document.length == 0) return null;
+    final at = document.positionForOffset(offset.clamp(0, document.length - 1));
+    if (at.column == document.lineLength(at.line)) return null;
+    final range = _wordTextObject(
+      document.lineGraphemesAt(at.line),
+      at.column,
+      true,
+      1,
+    );
+    if (range == null) return null;
+    final start = document.lineStartOffset(at.line);
+    return (start + range.$1, start + range.$2);
+  }
+
   (int, int)? _wordTextObject(
     List<String> flat,
     int cursor,
@@ -4029,9 +4264,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
     return (start, end);
   }
 
+  // Quote objects are line-local: read only the cursor line's
+  // graphemes instead of the whole document.
   (int, int)? _quoteTextObject(
     EditorBuffer buffer,
-    List<String> flat,
     int cursor,
     String quote,
     bool inner,
@@ -4039,29 +4275,26 @@ class _EditorScreenState extends w.State<EditorScreen> {
   ) {
     final document = buffer.controller.document;
     final line = buffer.controller.line;
-    final lineStart = document.offsetForPosition(
-      TextPosition(line: line, column: 0),
-    );
-    final lineEnd = document.offsetForPosition(
-      TextPosition(line: line, column: document.lineLength(line)),
-    );
+    final graphemes = document.lineGraphemesAt(line);
     final positions = <int>[];
-    for (var i = lineStart; i < lineEnd; i++) {
-      if (flat[i] == quote && !(i > lineStart && flat[i - 1] == '\\')) {
+    for (var i = 0; i < graphemes.length; i++) {
+      if (graphemes[i] == quote && !(i > 0 && graphemes[i - 1] == '\\')) {
         positions.add(i);
       }
     }
     if (positions.length < 2) return null;
+    final localCursor = cursor - document.lineStartOffset(line);
     final pairCount = positions.length ~/ 2;
     int? chosen;
     for (var pair = 0; pair < pairCount; pair++) {
-      if (positions[pair * 2] <= cursor && cursor <= positions[pair * 2 + 1]) {
+      if (positions[pair * 2] <= localCursor &&
+          localCursor <= positions[pair * 2 + 1]) {
         chosen = pair;
         break;
       }
     }
     // Not inside a pair: jump to the next quoted string on the line.
-    chosen ??= switch (positions.indexWhere((p) => p > cursor)) {
+    chosen ??= switch (positions.indexWhere((p) => p > localCursor)) {
       final index when index >= 0 => index ~/ 2,
       _ => null,
     };
@@ -4069,7 +4302,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final expanded = (chosen + count - 1).clamp(0, pairCount - 1);
     final open = positions[expanded * 2];
     final close = positions[expanded * 2 + 1];
-    return inner ? (open + 1, close) : (open, close + 1);
+    final lineStart = document.lineStartOffset(line);
+    return inner
+        ? (lineStart + open + 1, lineStart + close)
+        : (lineStart + open, lineStart + close + 1);
   }
 
   (int, int)? _bracketTextObject(
@@ -4117,15 +4353,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   int _wordRightOffset(TextDocument document, int from, int count) {
-    final flat = document.flattenWithNewlines();
-    var offset = from.clamp(0, flat.length);
+    var offset = from.clamp(0, document.length);
     for (var i = 0; i < count; i++) {
-      while (offset < flat.length && _graphemeClass(flat[offset]) == 0) {
+      while (offset < document.length &&
+          _graphemeClass(document.graphemeAt(offset)!) == 0) {
         offset++;
       }
-      if (offset >= flat.length) break;
-      final cls = _graphemeClass(flat[offset]);
-      while (offset < flat.length && _graphemeClass(flat[offset]) == cls) {
+      if (offset >= document.length) break;
+      final cls = _graphemeClass(document.graphemeAt(offset)!);
+      while (offset < document.length &&
+          _graphemeClass(document.graphemeAt(offset)!) == cls) {
         offset++;
       }
     }
@@ -4133,15 +4370,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   int _wordLeftOffset(TextDocument document, int from, int count) {
-    final flat = document.flattenWithNewlines();
-    var offset = from.clamp(0, flat.length);
+    var offset = from.clamp(0, document.length);
     for (var i = 0; i < count; i++) {
-      while (offset > 0 && _graphemeClass(flat[offset - 1]) == 0) {
+      while (offset > 0 &&
+          _graphemeClass(document.graphemeAt(offset - 1)!) == 0) {
         offset--;
       }
       if (offset <= 0) break;
-      final cls = _graphemeClass(flat[offset - 1]);
-      while (offset > 0 && _graphemeClass(flat[offset - 1]) == cls) {
+      final cls = _graphemeClass(document.graphemeAt(offset - 1)!);
+      while (offset > 0 &&
+          _graphemeClass(document.graphemeAt(offset - 1)!) == cls) {
         offset--;
       }
     }
@@ -5715,12 +5953,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
   static const _debugVarPageSize = 25;
 
   String? _identifierAtOffset(EditorBuffer buffer, int offset) {
-    final flat = buffer.controller.document.flattenWithNewlines();
-    final range = _wordTextObject(flat, offset, true, 1);
+    final document = buffer.controller.document;
+    final range = _wordAtOffset(document, offset);
     if (range == null) return null;
     final (start, end) = range;
     if (start >= end) return null;
-    final word = flat.sublist(start, end).join();
+    final word = document.textInRange(startOffset: start, endOffset: end);
     if (word.isEmpty || _graphemeClass(word[0]) == 0) {
       return null;
     }
