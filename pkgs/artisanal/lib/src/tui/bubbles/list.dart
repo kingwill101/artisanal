@@ -508,6 +508,7 @@ class ListModel extends ViewComponent {
     ListStyles? styles,
     FilterFunc? filter,
     Duration? statusMessageLifetime,
+    this.onActivate,
   }) : _items = items ?? [],
        _delegate = delegate ?? DefaultItemDelegate(),
        keyMap = keyMap ?? ListKeyMap(),
@@ -523,6 +524,12 @@ class ListModel extends ViewComponent {
     filterInput = TextInputModel(prompt: 'Filter: ', charLimit: 64);
     spinner = SpinnerModel(spinner: Spinners.line);
     help = HelpModel();
+    _navigationItems = List<ListItem>.of(visibleItems);
+    _navigation = ListNavigationBehavior<ListItem>(
+      source: _createNavigationSource(_navigationItems!),
+      wrap: infiniteScrolling,
+    );
+    _behaviors = <Object>[_navigation];
     _updatePagination();
   }
 
@@ -565,6 +572,13 @@ class ListModel extends ViewComponent {
   /// Status message lifetime.
   Duration statusMessageLifetime;
 
+  /// Called when the behavior proposes activation for the highlighted item.
+  ///
+  /// The host owns committing selection or values and may return a [Cmd] to
+  /// run with the update. When null, the proposal is returned as a
+  /// `Cmd.message(ListActivatedMsg<ListItem>)` for a parent model to handle.
+  Cmd? Function(int index, ListItem item)? onActivate;
+
   // Internal state
   List<ListItem> _items;
   final ItemDelegate _delegate;
@@ -573,6 +587,13 @@ class ListModel extends ViewComponent {
   late TextInputModel filterInput;
   late SpinnerModel spinner;
   late HelpModel help;
+  // Behavior state is carried explicitly on the model (never in globals).
+  // ListModel keeps its existing mutable ViewComponent/update contract, so
+  // this field is the single explicit owner of highlight/typeahead mechanics
+  // and `_behaviors` is the host's innermost-first dispatch list.
+  late final ListNavigationBehavior<ListItem> _navigation;
+  late final List<Object> _behaviors;
+  List<ListItem>? _navigationItems;
   int _cursor = 0;
   int _width;
   int _height;
@@ -743,7 +764,13 @@ class ListModel extends ViewComponent {
   }
 
   /// Gets the current index in the visible items.
-  int get index => paginator.page * paginator.perPage + _cursor;
+  int get index {
+    final items = visibleItems;
+    if (items.isEmpty) return 0;
+    final highlight = _navigation.highlightIndex;
+    if (highlight < 0) return 0;
+    return highlight.clamp(0, items.length - 1);
+  }
 
   /// Gets the global index in the unfiltered items.
   int get globalIndex {
@@ -789,64 +816,39 @@ class ListModel extends ViewComponent {
 
   /// Move cursor up.
   void cursorUp() {
-    _cursor--;
-    if (_cursor < 0 && paginator.onFirstPage) {
-      if (infiniteScrolling) {
-        goToEnd();
-        return;
-      }
-      _cursor = 0;
-      return;
-    }
-    if (_cursor >= 0) return;
-    paginator.prevPage();
-    _cursor = _maxCursorIndex();
+    _runNavigation((context) => _navigation.moveUp(context));
   }
 
   /// Move cursor down.
   void cursorDown() {
-    final maxIdx = _maxCursorIndex();
-    _cursor++;
-    if (_cursor <= maxIdx) return;
-    if (!paginator.onLastPage) {
-      paginator.nextPage();
-      _cursor = 0;
-      return;
-    }
-    _cursor = math.max(0, maxIdx);
-    if (infiniteScrolling) {
-      goToStart();
-    }
+    _runNavigation((context) => _navigation.moveDown(context));
   }
 
   /// Go to start.
   void goToStart() {
-    paginator = paginator.copyWith(page: 0);
-    _cursor = 0;
+    _runNavigation((context) => _navigation.moveHome(context));
   }
 
   /// Go to end.
   void goToEnd() {
-    paginator = paginator.copyWith(page: math.max(0, paginator.totalPages - 1));
-    _cursor = _maxCursorIndex();
+    _runNavigation((context) => _navigation.moveEnd(context));
   }
 
   /// Go to previous page.
   void prevPage() {
-    paginator = paginator.prevPage();
-    _cursor = _cursor.clamp(0, _maxCursorIndex());
+    _runNavigation((context) => _navigation.movePageUp(context));
   }
 
   /// Go to next page.
   void nextPage() {
-    paginator = paginator.nextPage();
-    _cursor = _cursor.clamp(0, _maxCursorIndex());
+    _runNavigation((context) => _navigation.movePageDown(context));
   }
 
   /// Select item at index.
   void select(int index) {
-    paginator = paginator.copyWith(page: index ~/ paginator.perPage);
-    _cursor = index % paginator.perPage;
+    _syncNavigationSource();
+    _navigation.setHighlightIndex(index);
+    _syncPaginationFromHighlight();
   }
 
   /// Reset selection to start.
@@ -926,10 +928,6 @@ class ListModel extends ViewComponent {
     }
   }
 
-  int _maxCursorIndex() {
-    return math.max(0, paginator.itemsOnPage(visibleItems.length) - 1);
-  }
-
   void _resetFiltering() {
     if (_filterState == FilterState.unfiltered) return;
     _filterState = FilterState.unfiltered;
@@ -953,8 +951,123 @@ class ListModel extends ViewComponent {
         .toList();
   }
 
+  ListSource<ListItem> _createNavigationSource(List<ListItem> items) {
+    return ListSourceAdapter<ListItem>(
+      items,
+      keyOf: (item, index) => item,
+      labelOf: (item, index) => item.filterValue(),
+      keywordsOf: (item, index) => const <String>[],
+      isEnabledOf: (item, index) => true,
+    );
+  }
+
+  bool _sameNavigationItems(List<ListItem> a, List<ListItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  void _syncNavigationSource() {
+    _navigation.updateOptions(wrap: infiniteScrolling);
+    final current = List<ListItem>.of(visibleItems);
+    final previous = _navigationItems;
+    if (previous != null && _sameNavigationItems(previous, current)) return;
+    _navigationItems = current;
+    _navigation.updateSource(_createNavigationSource(current));
+  }
+
+  _ListModelBehaviorContext _createBehaviorContext() {
+    return _ListModelBehaviorContext(
+      ownerId: 'ListModel',
+      isFocused: true,
+      layout: BehaviorLayout(
+        width: _width,
+        height: _height,
+        pageSize: paginator.perPage,
+      ),
+    );
+  }
+
+  void _runNavigation(
+    DispatchResult Function(BehaviorContext) action, {
+    List<Cmd>? cmds,
+  }) {
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    final result = action(context);
+    if (result is Handled) {
+      _applyBehaviorResult(result, context, cmds);
+    }
+    _syncPaginationFromHighlight();
+  }
+
+  /// Offers non-keymap keys to the explicit innermost-first behavior list;
+  /// the first [Handled] result stops dispatch. Keymap bindings above call
+  /// the behavior's programmatic move methods directly so user-configured
+  /// bindings remain authoritative.
+  void _dispatchKeyToBehaviors(KeyMsg msg, List<Cmd> cmds) {
+    _syncNavigationSource();
+    final context = _createBehaviorContext();
+    for (final behavior in _behaviors) {
+      if (behavior is KeyHandling) {
+        final result = behavior.onKey(msg, context);
+        if (result is Handled) {
+          _applyBehaviorResult(result, context, cmds);
+          break;
+        }
+      }
+    }
+    _syncPaginationFromHighlight();
+  }
+
+  void _applyBehaviorResult(
+    Handled result,
+    _ListModelBehaviorContext context,
+    List<Cmd>? cmds,
+  ) {
+    if (cmds != null && context.repaintRequested) {
+      cmds.add(Cmd.repaint());
+    }
+    final effects = <BehaviorEffect>[...context.effects, ...result.effects];
+    for (final effect in effects) {
+      switch (effect) {
+        case Emit(:final message):
+          if (cmds == null) continue;
+          if (message is ListActivatedMsg<ListItem>) {
+            final callback = onActivate;
+            if (callback != null) {
+              final cmd = callback(message.index, message.item);
+              if (cmd != null) cmds.add(cmd);
+            } else {
+              cmds.add(Cmd.message(message));
+            }
+          } else {
+            cmds.add(Cmd.message(message));
+          }
+        case Run(:final command):
+          cmds?.add(command);
+      }
+    }
+  }
+
+  void _syncPaginationFromHighlight() {
+    final items = visibleItems;
+    if (items.isEmpty) {
+      paginator = paginator.copyWith(page: 0);
+      _cursor = 0;
+      return;
+    }
+    final highlight = _navigation.highlightIndex;
+    final target = highlight < 0 ? 0 : highlight.clamp(0, items.length - 1);
+    final maxPage = math.max(0, paginator.totalPages - 1);
+    final page = math.min(target ~/ paginator.perPage, maxPage);
+    paginator = paginator.copyWith(page: page);
+    _cursor = target - page * paginator.perPage;
+  }
+
   void _updatePagination() {
-    final idx = index;
     var availHeight = _height;
 
     if (showTitle || (showFilter && filteringEnabled)) {
@@ -984,16 +1097,8 @@ class ListModel extends ViewComponent {
       paginator = paginator.setTotalPages(pages);
     }
 
-    // Restore index
-    paginator = paginator.copyWith(page: idx ~/ paginator.perPage);
-    _cursor = idx % paginator.perPage;
-
-    // Keep page in bounds
-    if (paginator.page >= paginator.totalPages - 1) {
-      paginator = paginator.copyWith(
-        page: math.max(0, paginator.totalPages - 1),
-      );
-    }
+    _syncNavigationSource();
+    _syncPaginationFromHighlight();
   }
 
   @override
@@ -1024,6 +1129,13 @@ class ListModel extends ViewComponent {
       hideStatusMessage();
     }
 
+    if (msg is FrameTickMsg) {
+      final context = _createBehaviorContext();
+      for (final behavior in _behaviors) {
+        if (behavior is FrameAware) behavior.onFrame(msg.delta, context);
+      }
+    }
+
     if (_filterState == FilterState.filtering) {
       final cmd = _handleFiltering(msg);
       if (cmd != null) cmds.add(cmd);
@@ -1044,17 +1156,23 @@ class ListModel extends ViewComponent {
       } else if (keyMatches(msg.key, [keyMap.quit])) {
         return Cmd.quit();
       } else if (keyMatches(msg.key, [keyMap.cursorUp])) {
-        cursorUp();
+        _runNavigation((context) => _navigation.moveUp(context), cmds: cmds);
       } else if (keyMatches(msg.key, [keyMap.cursorDown])) {
-        cursorDown();
+        _runNavigation((context) => _navigation.moveDown(context), cmds: cmds);
       } else if (keyMatches(msg.key, [keyMap.prevPage])) {
-        prevPage();
+        _runNavigation(
+          (context) => _navigation.movePageUp(context),
+          cmds: cmds,
+        );
       } else if (keyMatches(msg.key, [keyMap.nextPage])) {
-        nextPage();
+        _runNavigation(
+          (context) => _navigation.movePageDown(context),
+          cmds: cmds,
+        );
       } else if (keyMatches(msg.key, [keyMap.goToStart])) {
-        goToStart();
+        _runNavigation((context) => _navigation.moveHome(context), cmds: cmds);
       } else if (keyMatches(msg.key, [keyMap.goToEnd])) {
-        goToEnd();
+        _runNavigation((context) => _navigation.moveEnd(context), cmds: cmds);
       } else if (keyMatches(msg.key, [keyMap.showFullHelp]) ||
           keyMatches(msg.key, [keyMap.closeFullHelp])) {
         help = help.copyWith(showAll: !help.showAll);
@@ -1074,15 +1192,34 @@ class ListModel extends ViewComponent {
         final focusCmd = filterInput.focus();
         if (focusCmd != null) cmds.add(focusCmd);
         updateKeybindings();
+      } else if (!_isNavigationKey(msg.key.type)) {
+        // Activation (enter), typeahead, and any other non-navigation keys
+        // are offered to the behaviour. Navigation keys stay owned by the
+        // configurable keyMap above so disabled bindings remain disabled.
+        _dispatchKeyToBehaviors(msg, cmds);
       }
     }
 
     final delegateCmd = _delegate.update(msg, this);
     if (delegateCmd != null) cmds.add(delegateCmd);
 
-    _cursor = _cursor.clamp(0, _maxCursorIndex());
+    _syncPaginationFromHighlight();
 
     return cmds.isNotEmpty ? Cmd.batch(cmds) : null;
+  }
+
+  bool _isNavigationKey(KeyType type) {
+    switch (type) {
+      case KeyType.up:
+      case KeyType.down:
+      case KeyType.pageUp:
+      case KeyType.pageDown:
+      case KeyType.home:
+      case KeyType.end:
+        return true;
+      default:
+        return false;
+    }
   }
 
   Cmd? _handleFiltering(Msg msg) {
@@ -1319,5 +1456,66 @@ class ListModel extends ViewComponent {
     }
 
     return buffer.toString();
+  }
+}
+
+class _ListModelBehaviorContext implements BehaviorContext {
+  _ListModelBehaviorContext({
+    required this.ownerId,
+    required this.isFocused,
+    this.layout,
+  });
+
+  @override
+  final String ownerId;
+
+  @override
+  final bool isFocused;
+
+  @override
+  final BehaviorLayout? layout;
+
+  final List<BehaviorEffect> effects = <BehaviorEffect>[];
+  bool repaintRequested = false;
+
+  @override
+  void requestRebuild() {
+    // A TEA model is rendered after every update; no separate rebuild signal
+    // is needed for mechanical state changes.
+  }
+
+  @override
+  void requestRepaint() {
+    repaintRequested = true;
+  }
+
+  @override
+  void capturePointer() {
+    throw UnsupportedError('ListModel does not provide pointer capture');
+  }
+
+  @override
+  void releasePointer() {
+    throw UnsupportedError('ListModel does not provide pointer capture');
+  }
+
+  @override
+  void pushLayer(Object layer) {
+    throw UnsupportedError('ListModel does not provide behavior layers');
+  }
+
+  @override
+  void popLayer(Object layer) {
+    throw UnsupportedError('ListModel does not provide behavior layers');
+  }
+
+  @override
+  void emit(Msg message) {
+    effects.add(Emit(message));
+  }
+
+  @override
+  void run(Cmd command) {
+    effects.add(Run(command));
   }
 }

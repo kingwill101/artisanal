@@ -1,4 +1,6 @@
 export 'motion.dart';
+export 'motion_ticker.dart';
+export 'behaviors/behaviors.dart';
 
 export 'terminal.dart'
     show
