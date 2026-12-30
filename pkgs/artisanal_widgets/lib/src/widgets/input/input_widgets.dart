@@ -662,6 +662,24 @@ class TextAreaController extends ChangeNotifier
   /// it (see [consumeLastDocumentChange]).
   TextDocumentChange? get lastDocumentChange => _model.lastDocumentChange;
 
+  /// Replaces a grapheme range as one undoable edit without
+  /// materializing the whole text (see
+  /// `TextAreaModel.replaceTextRange`) and notifies listeners
+  /// when the text changed.
+  TextDocumentChange replaceTextRange({
+    required int startOffset,
+    required int endOffset,
+    String replacement = '',
+  }) {
+    final change = _model.replaceTextRange(
+      startOffset: startOffset,
+      endOffset: endOffset,
+      replacement: replacement,
+    );
+    if (!change.isNoop) notifyListeners();
+    return change;
+  }
+
   /// Applies an offset-based editor-core command result.
   void applyTextCommandResult(
     TextCommandResult result, {

@@ -1312,6 +1312,39 @@ class TextAreaModel extends ViewComponent {
     });
   }
 
+  /// Replaces the grapheme range `[startOffset, endOffset)` with
+  /// [replacement] as one undoable edit and returns its change.
+  ///
+  /// This is the range-local counterpart of [setText]: it only
+  /// touches the affected document region, so hosts can apply
+  /// local edits (paste, surround, text objects) on multi-MB
+  /// documents without materializing the whole text. The cursor
+  /// and selections are left as-is (clamped on sync); callers
+  /// place them explicitly afterwards. Snippet stops are not
+  /// adjusted.
+  TextDocumentChange replaceTextRange({
+    required int startOffset,
+    required int endOffset,
+    String replacement = '',
+  }) {
+    late TextDocumentChange change;
+    _runEditFrame(() {
+      _beginHistoryAction(_TextAreaHistoryAction.transform, breakChain: true);
+      _recordUndoSnapshot();
+      change = _document.replaceTextRange(
+        startOffset: startOffset,
+        endOffset: endOffset,
+        replacement: replacement,
+      );
+      if (!change.isNoop) {
+        _documentVersion++;
+        _invalidateCompletionsForDocumentChange();
+      }
+      _lastDocumentChange = change;
+    });
+    return change;
+  }
+
   /// Cursor offset in graphemes from the document start.
   ///
   /// Exposes the caret for overlay positioning and inline-element
@@ -1737,21 +1770,21 @@ class TextAreaModel extends ViewComponent {
   bool replaceAllSearchMatches(String replacementTemplate) {
     final session = _searchSession;
     if (session == null || session.matches.isEmpty) return false;
-    final graphemes = _document.flattenWithNewlines();
-    final replaced = replaceTextSearchMatches(
-      graphemes,
-      session.matches,
-      (match) => uni
-          .graphemes(
-            expandSearchReplacementTemplate(
-              replacementTemplate,
-              match,
-              match.groups.isEmpty ? '' : match.groups.first ?? '',
-            ),
-          )
-          .toList(growable: false),
-    );
-    setText(replaced.join());
+    // Descending local range edits in one undoable transaction
+    // instead of flattening the whole document.
+    editTransaction((model) {
+      for (final match in session.matches.reversed) {
+        model.replaceTextRange(
+          startOffset: match.startOffset,
+          endOffset: match.endOffset,
+          replacement: expandSearchReplacementTemplate(
+            replacementTemplate,
+            match,
+            match.groups.isEmpty ? '' : match.groups.first ?? '',
+          ),
+        );
+      }
+    });
     startSearch(session.query);
     return true;
   }
@@ -4362,36 +4395,40 @@ class TextAreaModel extends ViewComponent {
       );
       _recordUndoSnapshot();
       _refreshDocumentSnapshot();
-      final flat = _document.flattenWithNewlines();
-      final replacement = TextDocument(
-        text: choiceText,
-      ).flattenWithNewlines();
+      final replacementLength = TextDocument(text: choiceText).length;
       final occurrences =
           [
             for (final occurrence in _snippetOccurrences)
               if (occurrence.index == stopIndex) occurrence,
           ]..sort((a, b) => b.start.compareTo(a.start));
+      // Descending local range edits (snippet occurrences are
+      // bounded ranges) instead of flattening the whole document.
       for (final occurrence in occurrences) {
-        final delta = replacement.length - (occurrence.end - occurrence.start);
-        flat.replaceRange(occurrence.start, occurrence.end, replacement);
+        final delta = replacementLength - (occurrence.end - occurrence.start);
+        _document.replaceTextRange(
+          startOffset: occurrence.start,
+          endOffset: occurrence.end,
+          replacement: choiceText,
+        );
+        _documentVersion++;
+        _invalidateCompletionsForDocumentChange();
         _shiftSnippetRangesAfter(occurrence.end, delta);
         final at = _snippetOccurrences.indexOf(occurrence);
         if (at >= 0) {
           _snippetOccurrences[at] = (
             index: occurrence.index,
             start: occurrence.start,
-            end: occurrence.start + replacement.length,
+            end: occurrence.start + replacementLength,
             isMirror: occurrence.isMirror,
           );
           if (!occurrence.isMirror) {
             _snippetRanges[session.index] = (
               start: occurrence.start,
-              end: occurrence.start + replacement.length,
+              end: occurrence.start + replacementLength,
             );
           }
         }
       }
-      _replaceText(flat.join());
       _selectSnippetRange(_snippetRanges[session.index]);
     });
   }
@@ -4452,27 +4489,31 @@ class TextAreaModel extends ViewComponent {
       startOffset: activeRange.start,
       endOffset: activeRange.end,
     );
-    final newGraphemes = TextDocument(
-      text: newText,
-    ).flattenWithNewlines();
-    final flat = _document.flattenWithNewlines();
+    final newLength = TextDocument(text: newText).length;
     final descending = [...mirrors]
       ..sort((a, b) => b.start.compareTo(a.start));
+    // Descending local range edits instead of flattening the
+    // whole document for every mirror sync keystroke.
     for (final mirror in descending) {
-      final delta = newGraphemes.length - (mirror.end - mirror.start);
-      flat.replaceRange(mirror.start, mirror.end, newGraphemes);
+      final delta = newLength - (mirror.end - mirror.start);
+      _document.replaceTextRange(
+        startOffset: mirror.start,
+        endOffset: mirror.end,
+        replacement: newText,
+      );
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
       _shiftSnippetRangesAfter(mirror.end, delta);
       final occurrenceIndex = _snippetOccurrences.indexOf(mirror);
       if (occurrenceIndex >= 0) {
         _snippetOccurrences[occurrenceIndex] = (
           index: mirror.index,
           start: mirror.start,
-          end: mirror.start + newGraphemes.length,
+          end: mirror.start + newLength,
           isMirror: true,
         );
       }
     }
-    _replaceText(flat.join());
   }
 
   void _shiftSnippetRangesAfter(int oldEnd, int delta) {
@@ -4627,6 +4668,51 @@ class TextAreaModel extends ViewComponent {
     _codeActionError = null;
   }
 
+  /// Inserts [insertionText] at every range in [active] as local
+  /// document range edits (descending, so earlier offsets stay
+  /// valid) and returns the collapsed selection set at the
+  /// insertion ends. Range-local counterpart of
+  /// `insertTextAtEachSelection` over a flattened grapheme list:
+  /// multi-cursor typing on multi-MB documents no longer
+  /// materializes every grapheme. Assumes an edit frame/history
+  /// snapshot is already armed by the caller.
+  TextSelectionSet _insertAtEachSelectionRange(
+    TextSelectionSet active,
+    String insertionText,
+    int insertionLength,
+  ) {
+    final ordered = active.ranges.toList(growable: false)
+      ..sort((a, b) => b.startOffset.compareTo(a.startOffset));
+    final ends = <int>[];
+    var changed = false;
+    for (final range in ordered) {
+      final start = range.startOffset.clamp(0, _document.length);
+      final end = range.endOffset.clamp(start, _document.length);
+      final change = _document.replaceTextRange(
+        startOffset: start,
+        endOffset: end,
+        replacement: insertionText,
+      );
+      if (!change.isNoop) changed = true;
+      final delta = insertionLength - (end - start);
+      if (delta != 0) {
+        for (var i = 0; i < ends.length; i++) {
+          if (ends[i] >= end) ends[i] += delta;
+        }
+      }
+      ends.add(start + insertionLength);
+    }
+    if (changed) {
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
+    }
+    ends.sort();
+    return TextSelectionSet([
+      for (final end in ends)
+        TextSelectionRange(startOffset: end, endOffset: end),
+    ]);
+  }
+
   void _insertTextShared(String text) {
     if (text.isEmpty) return;
     _recordUndoSnapshot();
@@ -4646,14 +4732,13 @@ class TextAreaModel extends ViewComponent {
           insertion = insertion.sublist(0, perSelection);
         }
       }
-      final result = insertTextAtEachSelection(
-        _document.flattenWithNewlines(),
+      final nextSelections = _insertAtEachSelectionRange(
         activeSelections,
-        insertion,
+        insertion.join(),
+        insertion.length,
       );
-      _replaceText(result.graphemes.join());
-      _selections = result.selections;
-      final primary = result.selections.primary!;
+      _selections = nextSelections;
+      final primary = nextSelections.primary!;
       _applyLineStateSnapshot(
         lineSnapshotFromOffsets(_document, cursorOffset: primary.activeOffset),
       );
@@ -5357,14 +5442,9 @@ class TextAreaModel extends ViewComponent {
       if (active.ranges.length == 1) {
         return _deleteSelectionIfAny();
       }
-      final result = insertTextAtEachSelection(
-        _document.flattenWithNewlines(),
-        active,
-        const <String>[],
-      );
-      _replaceText(result.graphemes.join());
-      _selections = result.selections;
-      final primary = result.selections.primary!;
+      final nextSelections = _insertAtEachSelectionRange(active, '', 0);
+      _selections = nextSelections;
+      final primary = nextSelections.primary!;
       _applyLineStateSnapshot(
         lineSnapshotFromOffsets(_document, cursorOffset: primary.activeOffset),
       );
@@ -5829,17 +5909,22 @@ class TextAreaModel extends ViewComponent {
       final lines = _selectedLineIndexes().toList()
         ..sort((a, b) => b.compareTo(a));
       if (lines.isEmpty) return false;
-      final graphemes = _document.flattenWithNewlines();
       var next = selections;
       var changed = false;
+      // Per-line range edits (descending lines keep earlier
+      // offsets valid) instead of flattening the whole document.
       for (final line in lines) {
         final start = _document.lineStartOffset(line);
         final end = _document.lineEndOffset(line);
-        final current = graphemes.sublist(start, end);
+        final current = _document.lineGraphemesAt(line);
         final updated = transform(current);
         if (_sameGraphemes(current, updated)) continue;
         if (!changed) _recordUndoSnapshot();
-        graphemes.replaceRange(start, end, updated);
+        _document.replaceTextRange(
+          startOffset: start,
+          endOffset: end,
+          replacement: updated.join(),
+        );
         final delta = updated.length - current.length;
         next = delta > 0
             ? next.applyInsertion(offset: start, length: delta)
@@ -5847,7 +5932,8 @@ class TextAreaModel extends ViewComponent {
         changed = true;
       }
       if (!changed) return false;
-      _replaceText(graphemes.join());
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
       setSelections(next);
       return true;
     });
@@ -5890,7 +5976,6 @@ class TextAreaModel extends ViewComponent {
       final lines = _selectedLineIndexes().toList()
         ..sort((a, b) => b.compareTo(a));
       if (lines.isEmpty) return false;
-      final graphemes = _document.flattenWithNewlines();
       var next = selections;
       var changed = false;
       for (final line in lines) {
@@ -5898,12 +5983,13 @@ class TextAreaModel extends ViewComponent {
         final end = _document.lineEndOffset(line, includeTrailingNewline: true);
         if (start == end) continue;
         if (!changed) _recordUndoSnapshot();
-        graphemes.replaceRange(start, end, const <String>[]);
+        _document.replaceTextRange(startOffset: start, endOffset: end);
         next = next.applyDeletion(startOffset: start, endOffset: end);
         changed = true;
       }
       if (!changed) return false;
-      _replaceText(graphemes.isEmpty ? '' : graphemes.join());
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
       setSelections(next);
       return true;
     });
@@ -5918,20 +6004,22 @@ class TextAreaModel extends ViewComponent {
         ..sort((a, b) => b.compareTo(a));
       if (lines.isEmpty) return false;
       _recordUndoSnapshot();
-      final graphemes = _document.flattenWithNewlines();
       var next = selections;
       var changed = false;
       for (final line in lines) {
-        final start = _document.lineStartOffset(line);
         final end = _document.lineEndOffset(line);
-        final content = graphemes.sublist(start, end);
-        final insertion = ['\n', ...content];
-        graphemes.replaceRange(end, end, insertion);
-        next = next.applyInsertion(offset: end, length: insertion.length);
+        final content = _document.lineGraphemesAt(line);
+        _document.replaceTextRange(
+          startOffset: end,
+          endOffset: end,
+          replacement: '\n${content.join()}',
+        );
+        next = next.applyInsertion(offset: end, length: content.length + 1);
         changed = true;
       }
       if (!changed) return false;
-      _replaceText(graphemes.join());
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
       setSelections(next);
       return true;
     });
@@ -5946,21 +6034,35 @@ class TextAreaModel extends ViewComponent {
       final indexes = _selectedLineIndexes().toList()..sort();
       if (indexes.isEmpty) return false;
       final runs = _contiguousLineRuns(indexes);
-      final lines = [for (var i = 0; i < lineCount; i++) _document.lineAt(i)];
+      // Only the touched runs plus their swap partners are
+      // materialized (a slice of the document), not every line.
+      final sliceStart = (runs.first.start - (down ? 0 : 1)).clamp(
+        0,
+        lineCount - 1,
+      );
+      final sliceEnd = (runs.last.end + (down ? 1 : 0)).clamp(
+        sliceStart,
+        lineCount - 1,
+      );
+      final lines = [
+        for (var i = sliceStart; i <= sliceEnd; i++) _document.lineAt(i),
+      ];
       var changed = false;
       final ordered = down ? runs.reversed : runs;
       for (final run in ordered) {
+        final start = run.start - sliceStart;
+        final end = run.end - sliceStart;
         if (down) {
-          if (run.end >= lines.length - 1) continue;
-          final block = lines.sublist(run.start, run.end + 1);
-          lines.removeRange(run.start, run.end + 1);
-          lines.insertAll(run.start + 1, block);
+          if (run.end >= lineCount - 1) continue;
+          final block = lines.sublist(start, end + 1);
+          lines.removeRange(start, end + 1);
+          lines.insertAll(start + 1, block);
           changed = true;
         } else {
           if (run.start <= 0) continue;
-          final block = lines.sublist(run.start, run.end + 1);
-          lines.removeRange(run.start, run.end + 1);
-          lines.insertAll(run.start - 1, block);
+          final block = lines.sublist(start, end + 1);
+          lines.removeRange(start, end + 1);
+          lines.insertAll(start - 1, block);
           changed = true;
         }
       }
@@ -5976,9 +6078,16 @@ class TextAreaModel extends ViewComponent {
       ];
       final primaryIndex = selections.ranges.indexOf(selections.primary!);
       _recordUndoSnapshot();
-      // A trailing newline is represented by the final empty document line,
-      // so joining all logical lines already preserves it.
-      _replaceText(lines.join('\n'));
+      // Replace only the touched slice; joining slice lines
+      // preserves the document's trailing-newline representation
+      // (the final empty line) exactly as a whole-document join did.
+      _document.replaceTextRange(
+        startOffset: _document.lineStartOffset(sliceStart),
+        endOffset: _document.lineEndOffset(sliceEnd),
+        replacement: lines.join('\n'),
+      );
+      _documentVersion++;
+      _invalidateCompletionsForDocumentChange();
       TextSelectionRange relocate(
         ({TextPosition start, TextPosition end, bool isReversed}) positions,
       ) {

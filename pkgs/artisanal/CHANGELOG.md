@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `TextAreaModel.replaceTextRange` applies a grapheme range
+  replacement as one undoable edit without materializing the
+  whole text. Multi-selection insert/delete, selected-line
+  indent/delete/duplicate/move, snippet choice/mirror sync, and
+  search replace-all now use descending local range edits
+  instead of flattening the entire document into a grapheme
+  list per operation.
+
 - Very large documents (50k+ lines) no longer materialize every
   visual line up front: `TextView` builds a lazy visual-line
   list whose row count comes from fold arithmetic (unwrapped)

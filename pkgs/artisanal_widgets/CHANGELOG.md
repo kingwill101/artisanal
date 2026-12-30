@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `TextAreaController.replaceTextRange` exposes the model's
+  range-local edit (one undoable edit, no whole-text join) with
+  listener notification.
+
 - `CodeEditor` built-in syntax highlighting no longer
   materializes the whole text per notification: the syntax
   session syncs directly (it already identity-checks the
