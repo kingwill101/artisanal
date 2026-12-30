@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Opt-in global text selection: `WidgetApp` now accepts
   `textSelectionMode` (`global`, `scopedOnly` default, `disabled`) and
@@ -11,8 +11,6 @@
   cells in the final frame, and copies on release when configured. Existing
   `SelectionArea` subtrees shadow global selection and the default
   `scopedOnly` mode preserves prior behavior.
-
-## 0.5.0
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`.

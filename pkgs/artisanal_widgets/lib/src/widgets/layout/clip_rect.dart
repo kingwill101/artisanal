@@ -55,6 +55,9 @@ class ClipRect extends SingleChildRenderObjectWidget {
 class _RenderClipRect extends RenderBox {
   _RenderClipRect({this.clipWidth, this.clipHeight, this.clipTop});
 
+  @override
+  bool get clipsDescendantsToBounds => true;
+
   int? clipWidth;
   int? clipHeight;
   int? clipTop;

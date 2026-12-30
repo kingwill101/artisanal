@@ -80,14 +80,173 @@ bool selectionAreaShadowsElement(Element element) {
   return false;
 }
 
-List<String> _textRenderObjectLines(RenderObject ro) {
-  return ro.paint().split('\n');
+class _GlobalTextSnapshot {
+  _GlobalTextSnapshot({
+    required this.renderObject,
+    required this.originX,
+    required this.originY,
+    required this.lines,
+    required this.baseSpans,
+  });
+
+  final RenderObject renderObject;
+  final int originX;
+  final int originY;
+  final List<String> lines;
+  final List<List<SelectionCellRange>> baseSpans;
+  List<List<SelectionCellRange>> visibleSpans = const [];
 }
 
-SelectionPoint _textRenderObjectGlobalOrigin(RenderObject ro) {
-  return (
-    x: _renderObjectGlobalX(ro).toInt(),
-    y: _renderObjectGlobalY(ro).toInt(),
+/// Returns the screen-space bounds that clip [ro]'s paint output.
+({int left, int top, int right, int bottom}) _globalClipBoundsFor(
+  RenderObject ro,
+) {
+  var left = -1 << 30;
+  var top = -1 << 30;
+  var right = 1 << 30;
+  var bottom = 1 << 30;
+
+  void intersect(RenderObject clip, double clipLeft, double clipTop) {
+    if (!clip.size.width.isFinite || !clip.size.height.isFinite) return;
+    final width = clip.size.width.floor();
+    final height = clip.size.height.floor();
+    if (width <= 0 || height <= 0) {
+      left = 0;
+      right = 0;
+      top = 0;
+      bottom = 0;
+      return;
+    }
+    left = math.max(left, clipLeft.ceil());
+    right = math.min(right, clipLeft.floor() + width);
+    top = math.max(top, clipTop.ceil());
+    bottom = math.min(bottom, clipTop.floor() + height);
+  }
+
+  RenderObject? root = ro;
+  while (root?.parent != null) {
+    root = root!.parent;
+  }
+  if (root != null) {
+    intersect(
+      root,
+      _renderObjectGlobalX(root),
+      _renderObjectClipScreenTop(root),
+    );
+  }
+
+  RenderObject? current = ro.parent;
+  while (current != null) {
+    if (current.clipsDescendantsToBounds) {
+      intersect(
+        current,
+        _renderObjectGlobalX(current),
+        _renderObjectClipScreenTop(current),
+      );
+    }
+    current = current.parent;
+  }
+
+  return (left: left, top: top, right: right, bottom: bottom);
+}
+
+/// Screen-space top of [ro] without applying [ro]'s own scroll offset.
+double _renderObjectClipScreenTop(RenderObject ro) {
+  var y = 0.0;
+  RenderObject? current = ro;
+  while (current != null) {
+    y += current.offset.dy;
+    if (!identical(current, ro)) {
+      y -= _renderObjectScrollYOffset(current);
+    }
+    final parent = current.parent;
+    if (parent is RenderListViewport) {
+      y += parent.contentOffsetForChild(current) ?? 0;
+    }
+    current = parent;
+  }
+  return y;
+}
+
+List<SelectionCellRange> _mergeCellRanges(List<SelectionCellRange> ranges) {
+  if (ranges.length <= 1) return ranges;
+  final sorted = List<SelectionCellRange>.from(ranges)
+    ..sort((a, b) {
+      final byStart = a.start.compareTo(b.start);
+      return byStart != 0 ? byStart : a.end.compareTo(b.end);
+    });
+  final merged = <SelectionCellRange>[];
+  for (final range in sorted) {
+    if (range.end <= range.start) continue;
+    if (merged.isEmpty || range.start > merged.last.end) {
+      merged.add(range);
+      continue;
+    }
+    final last = merged.removeLast();
+    merged.add((
+      start: math.min(last.start, range.start),
+      end: math.max(last.end, range.end),
+    ));
+  }
+  return merged;
+}
+
+List<SelectionCellRange> _subtractCellRanges(
+  SelectionCellRange raw,
+  List<SelectionCellRange> covered,
+) {
+  if (raw.end <= raw.start) return const [];
+  var cursor = raw.start;
+  final visible = <SelectionCellRange>[];
+  for (final block in covered) {
+    if (block.end <= cursor) continue;
+    if (block.start >= raw.end) break;
+    if (block.start > cursor) {
+      visible.add((start: cursor, end: math.min(block.start, raw.end)));
+    }
+    cursor = math.max(cursor, block.end);
+    if (cursor >= raw.end) break;
+  }
+  if (cursor < raw.end) {
+    visible.add((start: cursor, end: raw.end));
+  }
+  return visible;
+}
+
+bool _isGlobalSelectableTextRender(RenderObject ro) {
+  return ro is RenderText ||
+      (ro is RenderSelectableText && ro.participatesInGlobalSelection);
+}
+
+_GlobalTextSnapshot? _snapshotGlobalText(RenderObject ro) {
+  final rawLines = ro.paint().split('\n');
+  if (rawLines.isEmpty) return null;
+  final rawOriginX = _renderObjectGlobalX(ro).toInt();
+  final rawOriginY = _renderObjectGlobalY(ro).toInt();
+  final clip = _globalClipBoundsFor(ro);
+  final visibleStart = math.max(0, clip.top - rawOriginY);
+  final visibleEnd = math.min(rawLines.length, clip.bottom - rawOriginY);
+  if (visibleEnd <= visibleStart) return null;
+
+  final originY = rawOriginY + visibleStart;
+  final localClipLeft = clip.left - rawOriginX;
+  final localClipRight = clip.right - rawOriginX;
+  final lines = rawLines.sublist(visibleStart, visibleEnd);
+  final baseSpans = <List<SelectionCellRange>>[];
+  for (final line in lines) {
+    final width = Style.visibleLength(Style.stripAnsi(line));
+    final start = math.max(0, localClipLeft);
+    final end = math.min(width, localClipRight);
+    baseSpans.add(
+      end > start ? <SelectionCellRange>[(start: start, end: end)] : const [],
+    );
+  }
+  return _GlobalTextSnapshot(
+    renderObject: ro,
+    originX: rawOriginX,
+    originY: originY,
+    lines: List<String>.unmodifiable(lines),
+    baseSpans: baseSpans,
   );
 }
 
@@ -95,29 +254,25 @@ SelectionPoint _textRenderObjectGlobalOrigin(RenderObject ro) {
 ///
 /// Runs each frame only in global selection mode. Renderables inside a
 /// [SelectionArea] are skipped so the area's own controller shadows global
-/// selection for its subtree. Entries in [managedOwners] that are no longer
-/// mounted are unregistered from [controller].
+/// selection for its subtree. Each participant's lines are clipped to ancestor
+/// viewport bounds, and cells covered by later-painted text are excluded from
+/// snapping, extraction, and highlighting. Entries in [managedOwners] that are
+/// no longer mounted (or no longer visible) are unregistered from
+/// [controller].
 void syncGlobalSelectionParticipants({
   required SelectionController controller,
   required Element root,
   required Set<Object> managedOwners,
 }) {
-  final seen = <RenderObject>{};
+  final entries = <_GlobalTextSnapshot>[];
 
   void visit(Element element) {
     if (element.widget is _SelectionScope) return;
     if (element is RenderObjectElement) {
       final ro = element.renderObject;
-      if (ro is RenderText ||
-          (ro is RenderSelectableText && ro.participatesInGlobalSelection)) {
-        seen.add(ro);
-        controller._registerParticipant(
-          _SelectionParticipant(
-            owner: ro,
-            getGlobalOrigin: () => _textRenderObjectGlobalOrigin(ro),
-            getContentLines: () => _textRenderObjectLines(ro),
-          ),
-        );
+      if (_isGlobalSelectableTextRender(ro)) {
+        final snapshot = _snapshotGlobalText(ro);
+        if (snapshot != null) entries.add(snapshot);
       }
     }
     for (final child in element.children) {
@@ -126,6 +281,64 @@ void syncGlobalSelectionParticipants({
   }
 
   visit(root);
+
+  // Paint order is traversal order: later entries paint over earlier ones.
+  // Walk backwards, tracking cells already claimed by later text so hidden
+  // cells are removed from each participant's visible spans.
+  final coveredByRow = <int, List<SelectionCellRange>>{};
+  for (var i = entries.length - 1; i >= 0; i--) {
+    final entry = entries[i];
+    final visibleRows = <List<SelectionCellRange>>[];
+    var hasVisibleText = false;
+    final rawByRow = <int, List<SelectionCellRange>>{};
+
+    for (var y = 0; y < entry.lines.length; y++) {
+      final globalY = entry.originY + y;
+      final rawRow = <SelectionCellRange>[
+        for (final span in entry.baseSpans[y])
+          (start: entry.originX + span.start, end: entry.originX + span.end),
+      ];
+      rawByRow[globalY] = rawRow;
+      final covered = coveredByRow[globalY] ?? const <SelectionCellRange>[];
+      final visibleRow = <SelectionCellRange>[];
+      for (final raw in rawRow) {
+        for (final visible in _subtractCellRanges(raw, covered)) {
+          final localStart = visible.start - entry.originX;
+          final localEnd = visible.end - entry.originX;
+          if (localEnd > localStart) {
+            visibleRow.add((start: localStart, end: localEnd));
+            hasVisibleText = true;
+          }
+        }
+      }
+      visibleRows.add(visibleRow);
+    }
+
+    for (final row in rawByRow.entries) {
+      final existing = coveredByRow[row.key];
+      coveredByRow[row.key] = _mergeCellRanges([...?existing, ...row.value]);
+    }
+
+    entry.visibleSpans = hasVisibleText ? visibleRows : const [];
+  }
+
+  final seen = <RenderObject>{};
+  for (final entry in entries) {
+    if (entry.visibleSpans.isEmpty) continue;
+    final ro = entry.renderObject;
+    seen.add(ro);
+    final origin = (x: entry.originX, y: entry.originY);
+    final lines = entry.lines;
+    final spans = entry.visibleSpans;
+    controller._registerParticipant(
+      _SelectionParticipant(
+        owner: ro,
+        getGlobalOrigin: () => origin,
+        getContentLines: () => lines,
+        getVisibleSpans: () => spans,
+      ),
+    );
+  }
 
   for (final owner in managedOwners.toList()) {
     if (!seen.contains(owner)) {
@@ -233,6 +446,7 @@ List<String> applyGlobalSelectionHighlighting(
 
     final clampedStartY = startY.clamp(0, contentLines.length - 1);
     final clampedEndY = endY.clamp(0, contentLines.length - 1);
+    final visibleRanges = fragment.visibleSpans;
     for (var y = clampedStartY; y <= clampedEndY; y++) {
       final globalY = origin.y + y;
       if (globalY < 0 || globalY >= lines.length) continue;
@@ -255,14 +469,29 @@ List<String> applyGlobalSelectionHighlighting(
       startX = startX.clamp(0, maxX);
       endX = endX.clamp(0, maxX);
       if (startX >= endX) continue;
-      final globalStartX = origin.x + startX;
-      final globalEndX = origin.x + endX;
-      if (globalEndX <= 0) continue;
-      rangesByRow
-          .putIfAbsent(globalY, () => <StyleRange>[])
-          .add(
-            StyleRange(math.max(0, globalStartX), globalEndX, highlightStyle),
-          );
+      final spans = visibleRanges != null && y < visibleRanges.length
+          ? visibleRanges[y]
+          : null;
+      final segments = spans == null
+          ? <SelectionCellRange>[(start: startX, end: endX)]
+          : [
+              for (final span in spans)
+                (
+                  start: math.max(startX, span.start),
+                  end: math.min(endX, span.end),
+                ),
+            ];
+      for (final segment in segments) {
+        if (segment.end <= segment.start) continue;
+        final globalStartX = origin.x + segment.start;
+        final globalEndX = origin.x + segment.end;
+        if (globalEndX <= 0) continue;
+        rangesByRow
+            .putIfAbsent(globalY, () => <StyleRange>[])
+            .add(
+              StyleRange(math.max(0, globalStartX), globalEndX, highlightStyle),
+            );
+      }
     }
   }
 

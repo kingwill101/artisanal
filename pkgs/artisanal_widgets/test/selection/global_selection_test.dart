@@ -6,6 +6,24 @@ import 'package:artisanal_widgets/selection.dart';
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
+RegExp _highlightedTextPattern({
+  required int foreground,
+  required int background,
+  required String text,
+}) {
+  final esc = RegExp.escape('\x1b[');
+  final reset = RegExp.escape('\x1b[m');
+  final literalText = RegExp.escape(text);
+  return RegExp(
+    '(?:'
+    '$esc[^m]*38;5;$foreground[^m]*48;5;$background[^m]*m$literalText$reset'
+    '|$esc[^m]*48;5;$background[^m]*38;5;$foreground[^m]*m$literalText$reset'
+    '|$esc[^m]*38;5;$foreground[^m]*m$esc[^m]*48;5;$background[^m]*m$literalText$reset'
+    '|$esc[^m]*48;5;$background[^m]*m$esc[^m]*38;5;$foreground[^m]*m$literalText$reset'
+    ')',
+  );
+}
+
 void main() {
   group('Global text selection', () {
     test('drag across two plain Texts selects combined text', () async {
@@ -51,9 +69,18 @@ void main() {
         tester.mouseUp(4, 1);
 
         final selected = tester.view;
-        expect(selected.contains('\x1b['), isTrue);
-        expect(selected.contains('alpha'), isTrue);
-        expect(selected.contains('beta'), isTrue);
+        final alphaHighlight = _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'alpha',
+        );
+        final betaHighlight = _highlightedTextPattern(
+          foreground: 231,
+          background: 160,
+          text: 'beta',
+        );
+        expect(alphaHighlight.hasMatch(selected), isTrue);
+        expect(betaHighlight.hasMatch(selected), isTrue);
       },
     );
 
@@ -387,6 +414,263 @@ void main() {
       tester.mouseMove(4, 0);
       tester.mouseUp(4, 0);
       expect(controller.hasSelection, isFalse);
+    });
+
+    test('clipped viewport rows are not part of global selection', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(
+              height: 1,
+              child: SingleChildScrollView(child: Text('A\nHIDDEN')),
+            ),
+            Text('footer'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 1);
+      tester.mouseMove(6, 1);
+      tester.mouseUp(6, 1);
+      expect(tester.app!.globalSelectedText, 'footer');
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(6, 1);
+      tester.mouseUp(6, 1);
+      expect(tester.app!.globalSelectedText, 'A\nfooter');
+    });
+
+    test('overlapping Stack text only selects the top text', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Stack(children: [Text('hidden'), Text('shown!')]),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(6, 0);
+      tester.mouseUp(6, 0);
+      expect(tester.app!.globalSelectedText, 'shown!');
+    });
+
+    test('auto-hidden scrollbar does not claim text presses', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      final scroll = WidgetScrollController();
+      await tester.pumpWidget(
+        SizedBox(
+          width: 5,
+          child: Scrollbar(
+            controller: scroll,
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: Text('hello'),
+            ),
+          ),
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(4, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'o');
+    });
+
+    test('disabled mode suppresses scroll selection handlers', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 8);
+      addTearDown(tester.dispose);
+      final viewScroll = WidgetScrollController();
+      final singleScroll = WidgetScrollController();
+      final listScroll = WidgetScrollController();
+      final viewport = ViewportController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SizedBox(
+              height: 1,
+              child: ScrollView(
+                controller: viewScroll,
+                enableSelection: true,
+                child: Text('alpha'),
+              ),
+            ),
+            SizedBox(
+              height: 1,
+              child: SingleChildScrollView(
+                controller: singleScroll,
+                enableSelection: true,
+                child: Text('beta'),
+              ),
+            ),
+            SizedBox(
+              height: 1,
+              child: VirtualListView(
+                controller: listScroll,
+                enableSelection: true,
+                children: [Text('gamma')],
+              ),
+            ),
+            Viewport(
+              controller: viewport,
+              content: 'delta',
+              height: 1,
+              enableSelection: true,
+            ),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.disabled,
+      );
+
+      for (var y = 0; y < 4; y++) {
+        tester.mouseDown(0, y);
+        tester.mouseMove(5, y);
+        tester.mouseUp(5, y);
+      }
+      expect(viewScroll.hasSelection, isFalse);
+      expect(singleScroll.hasSelection, isFalse);
+      expect(listScroll.hasSelection, isFalse);
+      expect(viewport.model.selectionStart, isNull);
+      expect(viewport.model.selectionEnd, isNull);
+    });
+
+    test(
+      'enabled selection scroll views keep their selection ownership',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+        addTearDown(tester.dispose);
+        final singleScroll = WidgetScrollController();
+        final listScroll = WidgetScrollController();
+        await tester.pumpWidget(
+          Column(
+            children: [
+              SizedBox(
+                height: 1,
+                child: SingleChildScrollView(
+                  controller: singleScroll,
+                  enableSelection: true,
+                  child: Text('alpha'),
+                ),
+              ),
+              SizedBox(
+                height: 1,
+                child: VirtualListView(
+                  controller: listScroll,
+                  enableSelection: true,
+                  children: [Text('beta')],
+                ),
+              ),
+            ],
+          ),
+          textSelectionMode: TextSelectionMode.global,
+        );
+
+        tester.mouseDown(0, 0);
+        tester.mouseMove(5, 0);
+        tester.mouseUp(5, 0);
+        expect(singleScroll.hasSelection, isTrue);
+        expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+
+        tester.mouseDown(0, 1);
+        tester.mouseMove(4, 1);
+        tester.mouseUp(4, 1);
+        expect(listScroll.hasSelection, isTrue);
+        expect(tester.app!.globalSelectionController!.hasSelection, isFalse);
+      },
+    );
+
+    test('SelectableText callbacks fire for global selection', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(tester.dispose);
+      final changes = <String>[];
+      final ends = <String>[];
+      await tester.pumpWidget(
+        Column(
+          children: [
+            SelectableText(
+              'alpha',
+              onSelectionChanged: changes.add,
+              onSelectionEnd: ends.add,
+            ),
+            Text('beta'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(4, 1);
+      tester.mouseUp(4, 1);
+      expect(changes, isNotEmpty);
+      expect(changes.last, 'alpha');
+      expect(ends, ['alpha']);
+    });
+
+    test('Ctrl+C copies the global selection', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(children: [Text('alpha'), Text('beta')]),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      tester.clearRendererOutput();
+
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('c', ctrl: true)));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final expected = base64.encode(utf8.encode('alpha'));
+      expect(tester.terminalOutput.contains(expected), isTrue);
+    });
+
+    test('Ctrl+C does not steal from a focused TextField', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 4);
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            Text('alpha'),
+            TextField(focusController: focus, focusId: 'field'),
+          ],
+        ),
+        textSelectionMode: TextSelectionMode.global,
+      );
+      focus.requestFocus('field');
+      tester.pump();
+      final ctrl = tester.app!.globalSelectionController!;
+      ctrl.beginGlobalDragSelection((x: 0, y: 0));
+      ctrl.updateGlobalDragSelection((x: 5, y: 0));
+      ctrl.finishGlobalDragSelection();
+      tester.pump();
+      tester.clearRendererOutput();
+
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('c', ctrl: true)));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final expected = base64.encode(utf8.encode('alpha'));
+      expect(tester.terminalOutput.contains(expected), isFalse);
+    });
+
+    test('double-click selects a word after a wide character', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 4);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Text('你 a'),
+        textSelectionMode: TextSelectionMode.global,
+      );
+
+      tester.mouseDown(3, 0);
+      tester.mouseUp(3, 0);
+      tester.mouseDown(3, 0);
+      tester.mouseUp(3, 0);
+      expect(tester.app!.globalSelectedText, 'a');
     });
   });
 }

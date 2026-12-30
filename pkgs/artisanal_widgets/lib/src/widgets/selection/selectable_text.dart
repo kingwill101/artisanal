@@ -226,6 +226,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
   SelectionController? _ownController;
   SelectionController? _registeredController;
   SelectionController? _listeningController;
+  SelectionController? _globalListeningController;
   bool _hitTestedThisFrame = false;
   bool _isDragging = false;
   bool _justFinishedDrag = false;
@@ -294,14 +295,59 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
     return text.isEmpty ? null : () => callback(text);
   }
 
+  String _selectedGlobalText(SelectionController ctrl) {
+    final start = ctrl.selectionStart;
+    final end = ctrl.selectionEnd;
+    if (start == null || end == null) return '';
+    final ro = _firstRenderObjectForWidget(widget);
+    if (ro == null) return '';
+    final originX = _renderObjectGlobalX(ro).toInt();
+    final originY = _renderObjectGlobalY(ro).toInt();
+    return extractSelectedText(
+      _getContentLines(),
+      selectionStart: (x: start.x - originX, y: start.y - originY),
+      selectionEnd: (x: end.x - originX, y: end.y - originY),
+    );
+  }
+
+  void _handleGlobalControllerChanged() {
+    final ctrl = _globalListeningController;
+    if (ctrl == null) return;
+    widget.onSelectionChanged?.call(_selectedGlobalText(ctrl));
+  }
+
+  void Function()? _handleGlobalSelectionEnd() {
+    final callback = widget.onSelectionEnd;
+    final ctrl = _globalListeningController;
+    if (callback == null || ctrl == null) return null;
+    final text = _selectedGlobalText(ctrl);
+    return text.isEmpty ? null : () => callback(text);
+  }
+
   void _syncControllerListener() {
     final ctrl = _effectiveController;
-    if (identical(ctrl, _listeningController)) return;
-    _listeningController?.removeListener(_handleControllerChanged);
-    _listeningController?._completionListeners.remove(_handleSelectionEnd);
-    _listeningController = ctrl;
-    ctrl.addListener(_handleControllerChanged);
-    ctrl._completionListeners.add(_handleSelectionEnd);
+    if (!identical(ctrl, _listeningController)) {
+      _listeningController?.removeListener(_handleControllerChanged);
+      _listeningController?._completionListeners.remove(_handleSelectionEnd);
+      _listeningController = ctrl;
+      ctrl.addListener(_handleControllerChanged);
+      ctrl._completionListeners.add(_handleSelectionEnd);
+    }
+
+    final globalCtrl = _participatesInGlobalSelection
+        ? GlobalSelectionScope.maybeOf(context)
+        : null;
+    if (!identical(globalCtrl, _globalListeningController)) {
+      _globalListeningController?.removeListener(
+        _handleGlobalControllerChanged,
+      );
+      _globalListeningController?._completionListeners.remove(
+        _handleGlobalSelectionEnd,
+      );
+      _globalListeningController = globalCtrl;
+      globalCtrl?.addListener(_handleGlobalControllerChanged);
+      globalCtrl?._completionListeners.add(_handleGlobalSelectionEnd);
+    }
   }
 
   void _emitSelectionChanged(SelectionController ctrl) {
@@ -528,6 +574,10 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
     _stopAutoScroll();
     _listeningController?.removeListener(_handleControllerChanged);
     _listeningController?._completionListeners.remove(_handleSelectionEnd);
+    _globalListeningController?.removeListener(_handleGlobalControllerChanged);
+    _globalListeningController?._completionListeners.remove(
+      _handleGlobalSelectionEnd,
+    );
     _registeredController?._unregisterParticipant(this);
     super.dispose();
   }

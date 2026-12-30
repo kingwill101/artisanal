@@ -154,10 +154,11 @@ class SelectionController {
         x: _selectionEnd!.x - origin.x,
         y: _selectionEnd!.y - origin.y,
       );
-      final text = extractSelectedText(
+      final text = extractSelectedTextWithVisibility(
         fragment.getContentLines(),
         selectionStart: localStart,
         selectionEnd: localEnd,
+        visibleRanges: fragment.visibleSpans,
       );
       if (text.isNotEmpty) {
         selected.add(text);
@@ -177,6 +178,7 @@ class SelectionController {
     for (final fragment in _participants.values) {
       final origin = fragment.globalOrigin;
       final lines = fragment.getContentLines();
+      final rowRanges = fragment.visibleSpans;
       for (var localY = 0; localY < lines.length; localY++) {
         final rowY = origin.y + localY;
         final distanceY = (point.y - rowY).abs();
@@ -184,28 +186,41 @@ class SelectionController {
 
         final line = Style.stripAnsi(lines[localY]);
         final maxX = Style.visibleLength(line);
-        final snappedGlobalX = point.x.clamp(origin.x, origin.x + maxX);
-        final distanceX = (point.x - snappedGlobalX).abs();
-        final target = _RegisteredSelectionTarget(
-          globalPoint: (x: snappedGlobalX, y: rowY),
-          localX: snappedGlobalX - origin.x,
-          localY: localY,
-          lines: lines,
-        );
+        final ranges = rowRanges != null && localY < rowRanges.length
+            ? rowRanges[localY]
+            : null;
+        final cells = ranges ?? <SelectionCellRange>[(start: 0, end: maxX)];
+        for (final range in cells) {
+          final rangeStart = range.start.clamp(0, maxX);
+          final rangeEnd = range.end.clamp(rangeStart, maxX);
+          if (rangeEnd < rangeStart) continue;
+          final snappedGlobalX = point.x.clamp(
+            origin.x + rangeStart,
+            origin.x + rangeEnd,
+          );
+          final distanceX = (point.x - snappedGlobalX).abs();
+          final target = _RegisteredSelectionTarget(
+            globalPoint: (x: snappedGlobalX, y: rowY),
+            localX: snappedGlobalX - origin.x,
+            localY: localY,
+            lines: lines,
+          );
 
-        final isBetter =
-            best == null ||
-            distanceY < bestDistanceY ||
-            (distanceY == bestDistanceY &&
-                (distanceX < bestDistanceX ||
-                    (distanceX == bestDistanceX &&
-                        (target.globalPoint.y < best.globalPoint.y ||
-                            (target.globalPoint.y == best.globalPoint.y &&
-                                target.globalPoint.x < best.globalPoint.x)))));
-        if (isBetter) {
-          best = target;
-          bestDistanceY = distanceY;
-          bestDistanceX = distanceX;
+          final isBetter =
+              best == null ||
+              distanceY < bestDistanceY ||
+              (distanceY == bestDistanceY &&
+                  (distanceX < bestDistanceX ||
+                      (distanceX == bestDistanceX &&
+                          (target.globalPoint.y < best.globalPoint.y ||
+                              (target.globalPoint.y == best.globalPoint.y &&
+                                  target.globalPoint.x <
+                                      best.globalPoint.x)))));
+          if (isBetter) {
+            best = target;
+            bestDistanceY = distanceY;
+            bestDistanceX = distanceX;
+          }
         }
       }
     }
@@ -230,12 +245,14 @@ class SelectionController {
     required Object owner,
     required SelectionPoint Function() getGlobalOrigin,
     required List<String> Function() getContentLines,
+    List<List<SelectionCellRange>>? Function()? getVisibleSpans,
   }) {
     _registerParticipant(
       _SelectionParticipant(
         owner: owner,
         getGlobalOrigin: getGlobalOrigin,
         getContentLines: getContentLines,
+        getVisibleSpans: getVisibleSpans,
       ),
     );
   }
@@ -289,11 +306,15 @@ class SelectionController {
   bool selectGlobalWordAt(SelectionPoint point) {
     final target = _snapGlobalPointToRegisteredRow(point);
     if (target == null) return false;
-    final (startX, endX) = findWordAt(
+    final plain = Style.stripAnsi(target.lines[target.localY]);
+    final charIndex = selectionCellColumnToCharIndex(plain, target.localX);
+    final (startChar, endChar) = findWordAt(
       target.lines,
-      target.localX,
+      charIndex,
       target.localY,
     );
+    final startX = selectionCharIndexToCellColumn(plain, startChar);
+    final endX = selectionCharIndexToCellColumn(plain, endChar);
     _selectionStart = (
       x: target.globalPoint.x - target.localX + startX,
       y: target.globalPoint.y,
@@ -334,13 +355,16 @@ class _SelectionParticipant {
     required this.owner,
     required this.getGlobalOrigin,
     required this.getContentLines,
+    this.getVisibleSpans,
   });
 
   final Object owner;
   final SelectionPoint Function() getGlobalOrigin;
   final List<String> Function() getContentLines;
+  final List<List<SelectionCellRange>>? Function()? getVisibleSpans;
 
   SelectionPoint get globalOrigin => getGlobalOrigin();
+  List<List<SelectionCellRange>>? get visibleSpans => getVisibleSpans?.call();
 }
 
 class _RegisteredSelectionTarget {

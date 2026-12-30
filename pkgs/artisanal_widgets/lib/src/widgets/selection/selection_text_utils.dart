@@ -6,6 +6,9 @@ import '../theme/theme.dart' show Theme, currentTheme;
 
 typedef SelectionPoint = ({int x, int y});
 
+/// A half-open range of visible cells within a line.
+typedef SelectionCellRange = ({int start, int end});
+
 /// Resolves the selection highlight style for the given [theme].
 Style selectionHighlightStyleForTheme(Theme theme) {
   return Style()
@@ -59,6 +62,24 @@ String extractSelectedText(
   required SelectionPoint? selectionStart,
   required SelectionPoint? selectionEnd,
 }) {
+  return extractSelectedTextWithVisibility(
+    lines,
+    selectionStart: selectionStart,
+    selectionEnd: selectionEnd,
+  );
+}
+
+/// Extracts the selected text from [lines], restricting each row to
+/// [visibleRanges].
+///
+/// When [visibleRanges] is supplied, cells outside the listed per-row spans
+/// (for example clipped or occluded cells) are omitted from the result.
+String extractSelectedTextWithVisibility(
+  List<String> lines, {
+  required SelectionPoint? selectionStart,
+  required SelectionPoint? selectionEnd,
+  List<List<SelectionCellRange>>? visibleRanges,
+}) {
   if (selectionStart == null || selectionEnd == null) return '';
 
   final s = selectionStart;
@@ -96,7 +117,20 @@ String extractSelectedText(
     endX = endX.clamp(0, maxX);
 
     if (startX < endX) {
-      sb.write(cutAnsiByCells(plain, startX, endX));
+      final ranges = visibleRanges != null && y < visibleRanges.length
+          ? visibleRanges[y]
+          : null;
+      if (ranges == null) {
+        sb.write(cutAnsiByCells(plain, startX, endX));
+      } else {
+        for (final range in ranges) {
+          final segStart = math.max(startX, range.start);
+          final segEnd = math.min(endX, range.end);
+          if (segStart < segEnd) {
+            sb.write(cutAnsiByCells(plain, segStart, segEnd));
+          }
+        }
+      }
     }
     if (y < clampedEndY) {
       sb.write('\n');
@@ -104,6 +138,38 @@ String extractSelectedText(
   }
 
   return sb.toString();
+}
+
+/// Converts a visible cell column in [plain] to a UTF-16 string index.
+///
+/// Wide glyphs snap to the start of the glyph when [cellColumn] lands inside
+/// their cell span. Columns past the end clamp to `plain.length`.
+int selectionCellColumnToCharIndex(String plain, int cellColumn) {
+  if (cellColumn <= 0 || plain.isEmpty) return 0;
+  var cells = 0;
+  var i = 0;
+  while (i < plain.length) {
+    final unit = plain.codeUnitAt(i);
+    final glyphLength = unit >= 0xD800 && unit <= 0xDBFF && i + 1 < plain.length
+        ? 2
+        : 1;
+    final glyph = plain.substring(i, i + glyphLength);
+    final width = Style.visibleLength(glyph);
+    if (width <= 0) {
+      i += glyphLength;
+      continue;
+    }
+    if (cellColumn <= cells || cellColumn < cells + width) return i;
+    cells += width;
+    i += glyphLength;
+  }
+  return plain.length;
+}
+
+/// Converts a UTF-16 string index in [plain] to a visible cell column.
+int selectionCharIndexToCellColumn(String plain, int charIndex) {
+  final clamped = charIndex.clamp(0, plain.length);
+  return Style.visibleLength(plain.substring(0, clamped));
 }
 
 /// Applies selection highlighting to [lines].

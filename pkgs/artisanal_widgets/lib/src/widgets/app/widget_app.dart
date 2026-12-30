@@ -71,10 +71,11 @@ import '../layout/expanded.dart' show Expanded;
 import '../layout/gesture_detector.dart' show GestureDetector;
 import '../layout/image.dart' show ImageAutoMode, withImageAutoConfiguration;
 import '../layout/text.dart' show Text;
-import '../input/input_widgets.dart' show TextArea, TextField;
+import '../input/input_widgets.dart'
+    show TextArea, TextField, hasFocusedTextInput;
 import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart'
-    show RenderScrollbar, ScrollView, SingleChildScrollView;
+    show RenderScrollbar, ScrollView, SingleChildScrollView, VirtualListView;
 import '../selection/selection.dart'
     show
         GlobalSelectionScope,
@@ -799,13 +800,24 @@ class WidgetApp
 
       final Stopwatch? dispatchSw = TuiTrace.enabled ? Stopwatch() : null;
       dispatchSw?.start();
-      final cmd = _tree.dispatch(msg);
+      var cmd = _tree.dispatch(msg);
       dispatchSw?.stop();
       if (TuiTrace.captureDispatchEnabled) {
         TuiTrace.log(
           'widget_app.dispatch ${msg.runtimeType} '
           'dt=${dispatchSw?.elapsedMicroseconds ?? -1}us',
         );
+      }
+      if (cmd == null &&
+          msg is KeyMsg &&
+          msg.key.ctrl &&
+          msg.key.char == 'c' &&
+          _globalSelectionController != null &&
+          !hasFocusedTextInput(_tree.root)) {
+        final selected = _globalSelectionController.getSelectedRegisteredText();
+        if (selected.isNotEmpty) {
+          cmd = Cmd.setClipboard(selected);
+        }
       }
       if (cmd != null) cmds.add(cmd);
 
@@ -1157,7 +1169,9 @@ class WidgetApp
           return true;
         }
       }
-      if (widget is ScrollView && widget.enableSelection) {
+      if ((widget is ScrollView && widget.enableSelection) ||
+          (widget is SingleChildScrollView && widget.enableSelection) ||
+          (widget is VirtualListView && widget.enableSelection)) {
         return true;
       }
       current = current.parent;

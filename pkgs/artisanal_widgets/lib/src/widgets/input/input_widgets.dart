@@ -71,6 +71,34 @@ import 'package:artisanal/text_editing.dart'
         textSearchMatchDecorationKey;
 import 'package:artisanal/uv.dart' show CursorShape;
 
+import '../core/element.dart' show Element, StatefulElement;
+
+/// Whether a [TextField] or [TextArea] in [root]'s subtree currently has
+/// focus.
+///
+/// Used by WidgetApp so global selection copy does not steal Ctrl+C from a
+/// focused text input.
+bool hasFocusedTextInput(Element root) {
+  var focused = false;
+  void visit(Element element) {
+    if (focused) return;
+    if (element is StatefulElement) {
+      final state = element.state;
+      if ((state is _TextFieldState && state._focused) ||
+          (state is _TextAreaState && state._focused)) {
+        focused = true;
+        return;
+      }
+    }
+    for (final child in element.children) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return focused;
+}
+
 /// Signature for text change notifications from [TextField].
 typedef TextChangedCallback = void Function(String value);
 

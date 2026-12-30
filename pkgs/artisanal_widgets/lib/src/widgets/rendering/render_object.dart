@@ -31,6 +31,10 @@ abstract class RenderObject {
   /// Whether this render object (or a descendant in its subtree) needs paint.
   bool get paintDirty => _paintDirty;
 
+  /// Whether descendants are clipped to this render object's bounds when
+  /// painted.
+  bool get clipsDescendantsToBounds => false;
+
   /// Whether all pending invalidations explicitly preserve layout geometry.
   ///
   /// A generic invalidation takes precedence over a later paint-only request.

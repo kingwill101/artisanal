@@ -67,6 +67,9 @@ class RenderStack extends RenderBox {
     _checkStackClipping(clipBehavior);
   }
 
+  @override
+  bool get clipsDescendantsToBounds => true;
+
   num? width;
   num? height;
   Alignment alignment;
