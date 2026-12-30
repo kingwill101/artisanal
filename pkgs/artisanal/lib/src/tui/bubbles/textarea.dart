@@ -1351,6 +1351,32 @@ class TextAreaModel extends ViewComponent {
   /// viewport back to the cursor.
   int get viewportStartRow => _textView.viewportStartRow;
 
+  /// Visual position of [offset] within the current viewport:
+  /// zero-based row among the rendered lines and the absolute
+  /// column (including prompt/gutter leading columns). Accounts
+  /// for folding (hidden lines map to their visible header),
+  /// virtual lines, and soft wrapping. Null when the offset's
+  /// line is outside the viewport. Hosts use this to anchor
+  /// popups at the cursor or hover target.
+  ({int row, int column})? visualPositionForOffset(int offset) {
+    final position = _document.positionForOffset(
+      offset.clamp(0, length),
+    );
+    final targetLine = folds.visibleLineFor(position.line);
+    final lines = _softWrappedLines(_lineNumberDigits);
+    final leading =
+        _getPromptWidth(_row) + (showLineNumbers ? _lineNumberDigits + 1 : 0);
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.isVirtual || line.rowIndex != targetLine) continue;
+      final column = targetLine == position.line
+          ? leading + (position.column - line.charOffset)
+          : leading;
+      return (row: i, column: column < 0 ? 0 : column);
+    }
+    return null;
+  }
+
   /// Scrolls the viewport so [row] is the first visible logical
   /// line, clamped to the scrollable range. The cursor is not moved.
   void scrollToRow(int row) {
