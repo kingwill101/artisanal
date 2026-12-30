@@ -41,6 +41,12 @@
   `RestorableStateMixin` (in-memory buckets), with the id carried
   on `RouteSettings.restorationId`.
 
+- Fixed retained declarative page routes freezing at their first
+  child builder: `PageRoute.updateContent` now refreshes
+  builder/animation from the updated `TerminalPage` during page
+  reconciliation, so same-key page rebuilds repaint with new
+  content while keeping route State.
+
 - Navigator Flutter-parity additions: pattern routes capture path
   parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
   read via the new `Route.of(context)` accessor backed by a route

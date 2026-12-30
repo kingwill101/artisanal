@@ -186,14 +186,31 @@ class PageRoute<T> extends Route<T> {
   });
 
   /// Builds the page content.
-  final RouteWidgetBuilder builder;
+  ///
+  /// Mutable so declarative page updates can refresh the content of
+  /// a retained route (see Navigator page reconciliation).
+  RouteWidgetBuilder builder;
 
   /// Entrance animation style (duration/curve); defaults apply when
   /// only [transitionBuilder] is provided.
-  final AnimationStyle? animationStyle;
+  AnimationStyle? animationStyle;
 
   /// Customizes the entrance transition around the built page.
-  final PageTransitionBuilder? transitionBuilder;
+  PageTransitionBuilder? transitionBuilder;
+
+  /// Refreshes the content of this (retained) route from an updated
+  /// declarative page. Without this, the route's overlay entry keeps
+  /// invoking the builder captured at creation time and the page
+  /// content is frozen at its first build.
+  void updateContent({
+    required RouteWidgetBuilder builder,
+    AnimationStyle? animationStyle,
+    PageTransitionBuilder? transitionBuilder,
+  }) {
+    this.builder = builder;
+    this.animationStyle = animationStyle;
+    this.transitionBuilder = transitionBuilder;
+  }
 
   /// Wraps [child] in a RestorationScope when the route carries a
   /// restorationId (from Page.restorationId via settings).
