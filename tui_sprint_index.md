@@ -36,6 +36,12 @@ agent/MCP, browser runtime) over the local clone in
   never as a parallel replacement. Heavy DX focus throughout:
   every item should leave the daily developer experience better.
 
+> Upstream `artisanal` advanced 144 commits past our base `aded006d`
+> (global text selection, widget polish, editor perf series). Plan:
+> finish wave-2 commits on `feat/tui-1-0-foundation`, then merge
+> `origin/artisanal` in and resolve (expect touchpoints: textarea/
+> textinput/text_view, AGENTS.md conditionals, changelogs, runtime).
+
 ## Status legend
 
 `not-started` · `ready` (parallel-safe, no deps) · `in-progress` ·
@@ -65,11 +71,10 @@ Owner: browser-prototype worker — delta://thread/ksQQRvnNxsGnRsCQBFs7IlNvtJLOA
 - [x] B3. Verdict: MAIN-THREAD first (scoped host + deferred chunks);
   Worker-per-demo feasible as phase 2 (OffscreenCanvas works, renderer
   needs only a context-type widening; DOM-free backend split required)
-- [ ] B4. Scoped host in `artisanal/web.dart`: start/stop/ready/exited/
+- [x] B4. Scoped host in `artisanal/web.dart`: start/stop/ready/exited/
   focus handle, container sizing, focus-scoped listeners, input encoder
-  (modifiers/paste/IME), idle frame-tick opt-out — `ready`
-- [ ] B5. `ultraviolet`: `CanvasTerminalRenderer` accepts Offscreen 2D
-  context (1-2h, worker-phase-2 enabler) — `ready`
+  (modifiers/paste/IME), idle frame-tick opt-out — done, merged (wave-2 scoped-host worker finished + headless-verified before halt landed; spike worker redirected to Worker-phase only)
+- [x] B5. `ultraviolet`: `CanvasTerminalRenderer` accepts DOM + Offscreen 2D contexts (JSObject view) — done, merged with B4
 - [ ] B6. Docs demo pipeline: registry in `website/scripts/`, generated
   dispatcher entry w/ deferred imports, `dart compile wasm -O4
   --no-source-maps` to `website/static/live-demos/` — `blocked: B4`
@@ -87,15 +92,10 @@ Existing proven pieces: `CanvasTerminalRenderer`
   `Motion` interface + 4 easings in `lib/src/tui/motion.dart`, reusing the
   harmonica integrator (ω=√(k/m), ζ=c/2√(km)), 4ms sub-step / 64ms clamp,
   settle precision — done, merged
-- [ ] C3. Widgets: `AnimationController.animateWith(Motion)` simulation
-  mode — done, merged (tested); `ImplicitlyAnimatedWidget` on core
-  simulations remains (needs target-change adapter decision)
+- [x] C3. Widgets: `animateWith` + `ImplicitlyAnimatedWidget(motion:)` simulation factory — done in worker (merge pending)
 - [ ] C4. Prove in widgets: tui `motion`/`glide` ports — `blocked: C3`
-- [ ] C5. Bubbles/`FrameView`: `progress` migrated off `_Spring` onto
-  `SpringMotion` — done, merged; `FrameView` tick-`Cmd` adapter remains
-- [ ] C6. Delete duplicates (example-local Spring/easing); deterministic
-  `dt` tests — `blocked: C4, C5` (core motion deterministic dt tests landed
-  under C2; example-local copies remain)
+- [x] C5. Bubbles/`FrameView`: progress migrated (wave 1) + `MotionTicker`/`MotionTickMsg` tick adapter w/ demo proof — done in worker (merge pending)
+- [x] C6. Example duplicates deleted: cellbuffer on `SpringMotion`; views bounce kept local w/ equivalence comment (standalone TEA example can't import widgets)
 
 ## D. Primitives in `ultraviolet` (parallel-safe)
 
@@ -114,7 +114,14 @@ Existing proven pieces: `CanvasTerminalRenderer`
   `wrapText`/`truncateText` added with CJK/NBSP/no-break rules (500 UV
   tests pass). Follow-ups: full Unicode-17 table generation (needs pinned
   UCD data + generator), migrate `artisanal` consumers (`runeutil`,
-  textinput, editor) from first-code-point width to cluster width — `ready`
+  textinput, editor) from first-code-point width to cluster width — done
+  in worker (merge pending; `line_span_diff` needed no change). DEBT from
+  wave-1 unicode, discovered at migration: (a) `width_edge_cases_test`
+  -3 — enclosed-alphanumerics emoji (U+1F100..1F1FF e.g. 🆎) now width 1,
+  expected 2: pictographic coverage regression, fix curated set;
+  (b) `markdown/list_fenced_code_order_test` -36 — triage wrap-behaviour
+  changes vs test expectations. Deferred consumers: `layout.dart`
+  truncate, `border.dart` _maxRuneWidth.
 - [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `ready`
 - [ ] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
   `ultraviolet` input vs `artisanal`) — `ready` (design), impl `blocked: D4`
@@ -131,8 +138,8 @@ Existing proven pieces: `CanvasTerminalRenderer`
   Immediate next: ListNavigationBehavior vertical slice (Bubbles +
   widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
   app-global vs subtree-scoped (default app-level + scope IDs).
-- [ ] E2. List engine: `ListSource`, collection/tree-collection — `blocked: E1`
-- [ ] E3. Selection + typeahead + list-navigation + scroll primitives — `blocked: E1`
+- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merge pending); collection/tree-collection adapters remain
+- [ ] E3. List-navigation + typeahead done in worker (merge pending, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection state + scroll/reveal behaviours remain
 - [ ] E4. Popup stack: dismiss + focus-trap + position; layers — `blocked: E1`
 - [ ] E5. Pointer: capture, drag, press, resize — `blocked: E1`
 - [ ] E6. Text: text-editing core, input-history, range, grid-navigation — `blocked: E1`
@@ -155,11 +162,19 @@ Existing proven pieces: `CanvasTerminalRenderer`
 
 - [x] G1. Snapshot/act DTOs: stable refs/labels, state/items/actions/focus,
   screen text; `secret` redaction + `hidden` omission — design done
-  (agent-design scout report; impl pending)
+  (agent-design scout report; Phase-1 impl done in worker, merge pending — ack-backed DTO schemas/codecs + JSON-Schema export, registry semantics ours, structured ack error flattening w/ JSON-Pointer paths)
 - [x] G2. `allow()` policy + focus-transaction design — design done:
   preflight policy only, NO general model rollback claimed (TEA models
   mutable/Cmd effects irreversible); widget-focus restore unsafe until
   proven callback-safe
+- [ ] G0. ack (pub.dev `ack` 1.7.1, schema validation/codecs) exploration — done:
+  wins on JSON-Schema fidelity (formats preserved) + bidirectional codecs;
+  nested error DX worse than acanthis (generic top-level message vs
+  structured field-path errors); acanthis already covers validation +
+  schema export and is publicly re-exported via `Validators`. Verdict:
+  core validation stays acanthis; REVISED by user: ack IS adopted for the
+  agent layer (G1 pivot — schema-first codecs/validation/JSON-Schema
+  export instead of hand-rolled DTO parsing).
 - [ ] G3. Stdio MCP bridge (`initialize/ping/tools/list/tools/call`,
   `snapshot`+`act`) — `blocked: G1/G2 impl dispatch` (design ready:
   bridge never owns the TTY; diagnostics to stderr only)
@@ -189,11 +204,11 @@ byte/event capture, output waits, replayable JSONL traces.
   not current screen); deterministic clock does NOT belong in the PTY
   backend (cannot step a child process's timers — live PTY waits stay
   wall-clock; manual-clock seam, if ever, belongs at runtime scheduling)
-- [ ] I2. First slice inside `artisanal_test`: narrow screen driver
+- [x] I2. First slice inside `artisanal_test`: narrow screen driver — done in worker (merge pending): full VT subset driver, `PtyScreenSnapshot`/`cellAt`/`findText`, trace replay, matchers w/ diffs, `waitForScreenText`; 84 tests pass
   (cursor/erase/SGR/wrap/scroll subset, parser state across chunks),
   immutable `PtyScreenSnapshot` (`text`/`cellAt`/`findText`),
   `PtyTrace.screenSnapshot()` replay, `hasText`/`findsText`/`cellAt`
-  matchers with diff diagnostics, `waitForScreenText` — `ready`
+  matchers with diff diagnostics, `waitForScreenText` — `in-progress` (screen-driver worker)
   (parser logic placement: API in `artisanal_test`; move parser to
   `ultraviolet` only if it becomes a reusable ANSI->screen capability)
 - [ ] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`

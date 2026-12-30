@@ -17,6 +17,40 @@
   stop/exit. Added a browser input encoder covering modifiers, special keys,
   astral characters, and bracketed paste.
 
+- TUI text measurement now uses ultraviolet's Unicode grapheme-cluster widths:
+  `runeutil.stringWidth`/`truncate`, `text_layout`, `text_view`, `textinput`
+  (cursor x, wrapping, padding, horizontal scroll), and `textarea`'s terminal
+  cursor. Flags, ZWJ emoji, keycaps, skin-tone modifiers, variation selectors,
+  and combining sequences are measured as single clusters (for example flags
+  are 2 columns rather than 1); ASCII behavior is unchanged.
+
+- Added the phase-1 Agent semantic surface (`package:artisanal/agent.dart`,
+  also re-exported from `package:artisanal/tui.dart`): immutable JSON-safe
+  `AgentSnapshot`, `AgentComponent`, `AgentItem`, `AgentStep`, `AgentResult`,
+  and `AgentChange` DTOs; `AgentRegistry` with explicit stable refs, revisioned
+  semantic snapshots, ref/label resolution with ambiguity and stale-ref
+  errors, and snapshot-boundary redaction (`hidden` omission, `secret` state
+  stripping with opt-in `labelSafe`). Wire shapes are validated/encoded with
+  `ack` schemas (including Draft-7 JSON Schema export and field-aware schema
+  error mapping). Transport, MCP bridge, policy, and `Program` wiring are
+  deferred to later phases.
+
+- Add the headless behavior contract (`DispatchResult`, `BehaviorEffect`,
+  `BehaviorContext`, and narrow `KeyHandling`/`PointerHandling`/
+  `MessageHandling`/`LayoutAware`/`FrameAware`/`DisposableBehavior`
+  interfaces) exported from `runtime.dart`, `tui.dart`, and the new
+  `package:artisanal/behaviors.dart` entrypoint. `ListSource<T>` +
+  `ListSourceAdapter<T>` provide read-only list projections, and
+  `ListNavigationBehavior<T>` implements arrow/home/end/page navigation,
+  wrap, disabled-row skipping, stable-key highlight tracking, deterministic
+  typeahead over labels/keywords with injected timeout ticks, and activation
+  proposals via `Emit(ListActivatedMsg<T>)` effects.
+- `ListModel` now delegates browsing navigation and activation proposal to
+  `ListNavigationBehavior<ListItem>` while keeping filtering, pagination,
+  spinner, help, and its existing public API. Add optional `onActivate`
+  callback; when omitted, activation returns a
+  `Cmd.message(ListActivatedMsg<ListItem>)` proposal.
+
 - Browser conditional imports now gate on `dart.library.js_interop` instead
   of `dart.library.html`, so `dart compile wasm` selects the web/stub
   implementations and `runBrowserProgram` works under `dart2wasm`.
@@ -28,6 +62,12 @@
   sub-stepping, a 64 ms catch-up clamp, and settle precision. The progress
   bubble now advances through `SpringMotion` instead of its private `_Spring`
   wrapper.
+
+- Added `MotionTicker` and `MotionTickMsg` for driving a core `Motion` from
+  immediate-mode TEA models with generation-tagged `Cmd.tick` frames that stop
+  once the simulation settles. The `frame_view_demo` example now springs toward
+  arrow-key targets and goes idle at rest. The `cellbuffer` example uses
+  `SpringMotion` instead of a local spring class.
 
 - Extended `FrameLayout` constraints (`FrameLength`, `FramePercentage`, and
   `FrameFill.bounded`) with `min`/`max` limits and combined `grow` shares,

@@ -2,6 +2,13 @@
 
 ## 0.5.0
 
+- Add `NavigationList<T>`, a minimal controlled list widget hosted on
+  `ListNavigationBehavior` from `artisanal`. Highlight mechanics (navigation,
+  disabled skipping, typeahead, paging) live in the behavior and update via
+  `setState`; activation is proposed through `onChanged` while `value` stays
+  host-owned. The behavior is rebound in `didUpdateWidget` and disposed in
+  `State.dispose`.
+
 - Gate the browser `runWidgetApp` export on `dart.library.js_interop` so
   `dart compile wasm` builds select the canvas/DOM entrypoint instead of the
   unsupported stub.
@@ -10,7 +17,15 @@
   shared `artisanal` motion core (`SpringMotion` / `TransitionMotion`). The
   controller advances the simulation by frame delta, snaps to target under
   reduced motion, and hands back to duration playback when other play methods
-  are called. Motion types and cubic easings are re-exported from `widgets.dart`.
+  are called. Motion types and cubic easings are re-exported from `widgets.dart`
+.
+
+- Add an opt-in `motion` factory to `ImplicitlyAnimatedWidget` so property
+  changes can drive a core `Motion` through `AnimationController.animateWith`
+  instead of duration-based tween playback. The default duration/curve path is
+  unchanged, reduced motion snaps changes to their target, and implicit
+  animation ticks are scheduled after widget reconciliation so a single
+  property change advances without waiting for another event.
 
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
