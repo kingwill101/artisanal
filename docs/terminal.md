@@ -143,6 +143,41 @@ void main() {
 }
 ```
 
+## Force-killed programs (SIGTERM, SIGHUP, SIGKILL)
+
+A TUI that enables mouse reporting (especially all-motion), the alternate
+screen, or bracketed paste leaves the terminal garbled if it dies without
+cleanup: every mouse move then types raw report sequences like
+`35;153;73M` into the shell. `Program` handles the signals it can:
+
+- **SIGINT** — InterruptMsg to the model (existing behavior).
+- **SIGTERM** (`kill`, monitors, `timeout`) and **SIGHUP** (terminal close,
+  pane kill) — the model receives an InterruptMsg, then the program quits
+  on the next microtask if the model does not, restoring all applied
+  terminal modes (mouse, focus reporting, bracketed paste, kitty keyboard
+  flags, cursor, alternate screen) through the normal shutdown path.
+  Both signal paths are installed before any terminal modes are enabled,
+  and early signals during startup are latched and honored at init.
+- **SIGKILL** (`kill -9`) cannot be caught by any process — this is also
+  true for Bubble Tea (charmbracelet/bubbletea#945). The terminal state
+  can then only be reset by whoever owns the terminal afterwards.
+
+If your workflow involves force-killing TUIs, install a prompt hook that
+resets the modes at the next shell prompt (the pattern cmux/Ghostty hosts
+use). zsh:
+
+```zsh
+precmd() {
+  printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1004l\e[?2004l\e[?25h'
+  # Leave the alternate screen only outside tmux/screen, whose alt-screen
+  # cursor is independent of ESC 7 (leaving would jump the prompt).
+  if [[ -z $TMUX && -z $STY ]]; then printf '\e7\e[?1049l'; fi
+}
+```
+
+bash: put the same `printf` in `PROMPT_COMMAND`. fish: run it from
+`fish_postexec`. Running `reset` in the affected terminal also recovers.
+
 ## Things to keep in mind
 
 - Always call `dispose()` to restore cursor, raw mode, and input state.
