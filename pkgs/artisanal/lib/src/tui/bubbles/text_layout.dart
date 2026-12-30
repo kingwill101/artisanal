@@ -154,6 +154,7 @@ final class LazyVisualLines extends ListBase<VisualLine> {
     List<String> Function(int index)? lineGraphemesAt,
     required int wrapWidthCells,
     required FoldState? folds,
+    List<int> Function(int Function(int) count)? buildRowIndex,
   }) : _lineCount = lineCount,
        _lineTextAt = lineTextAt,
        _lineLengthAt = lineLengthAt,
@@ -173,6 +174,12 @@ final class LazyVisualLines extends ListBase<VisualLine> {
         hidden += range.endLine - range.startLine;
       }
       _length = lineCount - hidden;
+      return;
+    }
+    if (collapsed.isEmpty && buildRowIndex != null) {
+      final rows = buildRowIndex(_segmentCount);
+      _prefix = rows;
+      _length = rows.last;
       return;
     }
     // Soft wrap: prefix[line] = visual rows before `line`.
@@ -209,7 +216,7 @@ final class LazyVisualLines extends ListBase<VisualLine> {
   final int _wrapWidthCells;
   late final List<({int startLine, int endLine})> _collapsed;
   late final int _length;
-  Int32List? _prefix;
+  List<int>? _prefix;
   int? _maxWidth;
   final Map<int, VisualLine> _materialized = {};
 

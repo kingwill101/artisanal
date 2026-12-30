@@ -1031,6 +1031,54 @@ void main() {
       expect(document.lineAt(599), family);
     });
 
+    test('local edits preserve untouched leaves across the old collapse cutoff', () {
+      for (final count in [99999, 100000, 100001]) {
+        final document = TextDocument(text: 'ab\n' * (count - 1) + 'ab');
+        final original = document.captureStorage();
+        final middle = count ~/ 2;
+        for (final line in [0, middle, count - 1]) {
+          final offset = document.lineStartOffset(line) + 1;
+          final change = document.replaceTextRange(
+            startOffset: offset,
+            endOffset: offset,
+            replacement: '👩‍💻',
+          );
+          expect(change.newEndOffset, offset + 1);
+          expect(document.lineAt(line), 'a👩‍💻b');
+          expect(document.debugPieceBackedLeafCount, lessThanOrEqualTo(3));
+        }
+        expect(document.length, count * 3 + 2);
+        document.restoreStorage(original);
+        expect(document.lineAt(middle), 'ab');
+        expect(document.length, count * 3 - 1);
+        expect(document.debugPieceBackedLeafCount, 0);
+      }
+    });
+
+    test('local compaction preserves offsets across fragmented leaf boundaries', () {
+      final lines = List.generate(4096, (i) => 'row-$i');
+      final document = TextDocument.fromLineTexts(lines);
+      for (var i = 0; i < 120; i++) {
+        final line = 240 + (i * 17) % 300;
+        final replacement = [if (i.isEven) '', 'e\u0301-$i'];
+        document.replaceLineTextRange(
+          startLine: line,
+          endLine: line + 1,
+          replacementLineTexts: replacement,
+        );
+        lines.replaceRange(line, line + 1, replacement);
+      }
+      expect(document.debugPieceBackedLeafCount, inInclusiveRange(1, 10));
+      expect(document.debugStorageDepth, lessThanOrEqualTo(3));
+      expect(document.text, lines.join('\n'));
+      var offset = 0;
+      for (var i = 0; i < lines.length; i++) {
+        expect(document.lineStartOffset(i), offset);
+        expect(document.positionForOffset(offset).line, i);
+        offset += lines[i].characters.length + 1;
+      }
+    });
+
     test('fragmented large line-range edits collapse into chunked piece-backed leaves', () {
       final lineTexts = List<String>.generate(
         300,

@@ -115,6 +115,7 @@ final class TextView {
   VirtualLinesProvider? virtualLines;
 
   List<layout.VisualLine>? _cachedVisualLines;
+  DocumentRowIndex? _rowIndex;
   Object? _cachedDocumentIdentity;
   int? _cachedDocumentRevision;
   int? _cachedWidth;
@@ -1053,13 +1054,18 @@ final class TextView {
       // The lazy list counts rows up front (fold arithmetic when
       // unwrapped, a width-only prefix pass when wrapped) and
       // materializes individual segments on index access.
+      final width = effectiveWrapWidth();
+      if (_rowIndex?.width != width) {
+        _rowIndex = width > 0 ? DocumentRowIndex(width) : null;
+      }
       final lazy = layout.LazyVisualLines(
+        buildRowIndex: (count) => _rowIndex!.build(document, count),
         lineCount: document.lineCount,
         lineTextAt: document.lineAt,
         lineLengthAt: document.lineLength,
         lineDisplayWidthAt: (line) => _displayWidth(document.lineAt(line)),
         lineGraphemesAt: softWrap ? document.lineGraphemesAt : null,
-        wrapWidthCells: effectiveWrapWidth(),
+        wrapWidthCells: width,
         folds: folds,
       );
       _cachedVisualLines = lazy;

@@ -12,10 +12,17 @@
 - Undo snapshots capture persistent document storage by
   reference (`TextDocument.captureStorage`/`restoreStorage`)
   instead of joining the whole text per edit; restoring is O(1).
-- Document edits no longer rebuild every line's pieces: the
-  piece-backed collapse in segment building is gated to
-  documents up to 100k lines (single-char edit at end of an
-  18M-line document: ~39s → ~33ms). `TextAreaModel` also gained
+- Document edits reuse full leaves and compact fragmented partial leaves
+  in groups of at most 512 lines. This removes the whole-document piece
+  rebuild at 100,000 lines.
+- Large documents now copy only the path to a locally edited leaf and
+  split overflowing branches. Unfolded, soft-wrapped views above 50,000
+  lines reuse row counts for unchanged branches at the same wrap width.
+  Edits across leaves and bulk replacements retain the general builder.
+- Raw text sources cache grapheme offsets in sparse 256-line pages.
+  The first partial-line edit no longer allocates a cache slot for every
+  line in the document.
+- `TextAreaModel` also gained
   a non-consuming `lastDocumentChange` peek, O(1) `isDirty`
   (storage identity + revision; manually retyping identical
   content stays dirty until saved, undoing to the saved state
