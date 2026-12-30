@@ -52,6 +52,18 @@
   proposals, and entry management (`record`, `replaceEntries`, `clear`,
   optional `maxEntries`).
 
+- Scoped keymap support on the existing TUI key infrastructure: `ShortcutBinding`
+  accepts a `when` predicate, `ShortcutSurface` scopes can be enabled/disabled
+  (`KeymapHub.setScopeEnabled`/`enableScope`/`disableScope`) without unmounting,
+  and `KeymapHub.handle(key, {scope})` dispatches innermost-first returning the
+  first matching action id (or `null`), skipping disabled scopes and false
+  predicates. `KeymapHub.help()` lists active described bindings (innermost
+  first, shadow-aware) and `KeymapHub.drawHelp(width:)` renders a clipped
+  single-line Bubbles-style hint. Shortcut matching now normalizes modifier
+  order, named-key aliases, and ASCII letter case/shift through the existing
+  `keyMatches`/`KeyBinding` path, with `parseShortcutKey`/`tryParseShortcutKey`
+  exposed for validation and canonical `Key` comparison. `UvTuiInputParser`
+  keeps Shift on text-less rune keys so `ctrl+shift+<letter>` chords match.
 - Added a scoped browser host API: `startBrowserProgram(model, options:)`
   returns a `BrowserProgramHandle` (`ready`, `exited`, `stop()`, `focus()`,
   `blur()`, `isFocused`, `canvas`), and `runBrowserProgram` remains as a

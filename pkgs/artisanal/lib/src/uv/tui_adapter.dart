@@ -25,6 +25,16 @@ import 'package:ultraviolet/input.dart' as uvm;
 ///
 /// This is an opt-in compatibility layer so the TUI runtime can consume the UV
 /// decoder without rewriting the entire Msg/Key pipeline.
+///
+/// D4 input-parity note (audited for D5, remaining gaps): `UvEventStreamParser`
+/// buffers split escape sequences and Program arms `inputTimeout` to flush them;
+/// bracketed paste collapses to one `PasteMsg`; Program owns mouse modes
+/// (`none`/`cellMotion`/`allMotion`) with no native-selection handoff beyond
+/// disabling reporting. Key release events (`KeyReleaseEvent`) and UV
+/// `Key.isRepeat` are still dropped here (release falls through to `UvEventMsg`,
+/// repeat is not copied into `term.Key`); keymap dispatch treats repeats as
+/// presses and ignores `Key.isRelease`, so support can be wired later without
+/// changing keymap semantics.
 final class UvTuiInputParser {
   UvTuiInputParser({
     EventDecoder? decoder,
@@ -549,6 +559,10 @@ term.Key _toTermKey(uvk.Key key) {
       runes: [code],
       alt: alt,
       ctrl: finalCtrl,
+      // Keep Shift for rune keys decoded without text (e.g. Kitty CSI-u
+      // Ctrl+Shift+V): keymap matching must distinguish ctrl+v from
+      // ctrl+shift+v. Text-bearing keys rely on the printed case instead.
+      shift: shift,
       meta: meta,
       hyper: hyper,
       superKey: superKey,

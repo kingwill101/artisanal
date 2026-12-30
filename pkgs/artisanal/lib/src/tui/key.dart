@@ -48,6 +48,10 @@ class KeyParser {
   final List<int> _buffer = [];
 
   /// Timeout duration for escape sequences.
+  ///
+  /// D4 input-parity note: retained for compatibility, but the legacy parser
+  /// emits a lone ESC immediately instead of deferring split escape sequences;
+  /// only the UV parser + Program `inputTimeout` flush path buffers them.
   static const escapeTimeout = Duration(milliseconds: 50);
 
   /// Whether we're currently in a bracketed paste.

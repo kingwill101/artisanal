@@ -251,6 +251,10 @@ export 'shortcut_binding.dart'
         shortcutBindingsFromChords,
         shortcutHelpActionId;
 
+// Help-line renderer styles used by KeymapHub.drawHelp (same conventions as
+// Bubbles help).
+export 'bubbles/help.dart' show HelpStyles;
+
 export 'key_binding.dart'
     show
         Help,
@@ -259,6 +263,8 @@ export 'key_binding.dart'
         CommonKeyBindings,
         keyMatches,
         keyMatchesSingle,
+        parseShortcutKey,
+        tryParseShortcutKey,
         KeyMatchExtension,
         KeyMsgMatchExtension;
 

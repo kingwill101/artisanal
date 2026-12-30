@@ -33,6 +33,7 @@ final class ShortcutBinding {
     this.description = '',
     this.group = 'Commands',
     this.displayKeys,
+    this.when,
   }) : assert(keys.length >= 1, 'ShortcutBinding requires at least one key');
 
   /// Single-key shortcut.
@@ -42,6 +43,7 @@ final class ShortcutBinding {
     String description = '',
     String group = 'Commands',
     String? displayKey,
+    bool Function()? when,
   }) {
     return ShortcutBinding(
       id: id,
@@ -49,6 +51,7 @@ final class ShortcutBinding {
       description: description,
       group: group,
       displayKeys: displayKey != null ? [displayKey] : null,
+      when: when,
     );
   }
 
@@ -58,12 +61,14 @@ final class ShortcutBinding {
     String id = shortcutHelpActionId,
     String description = 'show shortcuts',
     String group = 'Help',
+    bool Function()? when,
   }) {
     return ShortcutBinding.single(
       id: id,
       key: key,
       description: description,
       group: group,
+      when: when,
     );
   }
 
@@ -74,12 +79,14 @@ final class ShortcutBinding {
     required String key,
     String description = '',
     String group = 'Commands',
+    bool Function()? when,
   }) {
     return ShortcutBinding(
       id: id,
       keys: [leader, key],
       description: description,
       group: group,
+      when: when,
     );
   }
 
@@ -118,6 +125,15 @@ final class ShortcutBinding {
   /// Optional display labels per step (defaults to [keys]).
   final List<String>? displayKeys;
 
+  /// Optional context predicate evaluated at dispatch/help time.
+  ///
+  /// When it returns `false` the binding is skipped and dispatch falls through
+  /// to later bindings (or outer scopes).
+  final bool Function()? when;
+
+  /// Whether this binding is currently active (`when` is absent or true).
+  bool get isActive => when?.call() ?? true;
+
   /// Whether this is a multi-key sequence.
   bool get isSequence => keys.length > 1;
 
@@ -134,6 +150,9 @@ final class ShortcutBinding {
   String get formattedKeys => formatShortcutKeys(labels);
 
   /// Whether [key] matches sequence step [index].
+  ///
+  /// Delegates to [keyMatchesSingle] so shortcut parsing/normalization lives in
+  /// one place (key_binding).
   bool matchesStep(Key key, int index) {
     if (index < 0 || index >= keys.length) return false;
     final spec = keys[index];
@@ -166,6 +185,7 @@ final class ShortcutBinding {
         other.id == id &&
         other.description == description &&
         other.group == group &&
+        other.when == when &&
         _listEq(other.keys, keys) &&
         _listEq(other.displayKeys, displayKeys);
   }
@@ -175,6 +195,7 @@ final class ShortcutBinding {
     id,
     description,
     group,
+    when,
     Object.hashAll(keys),
     displayKeys == null ? 0 : Object.hashAll(displayKeys!),
   );
@@ -223,6 +244,7 @@ final class KeymapPendingSequence {
     final seen = <String>{};
     for (final b in candidates) {
       if (b.keys.length <= depth) continue;
+      if (!b.isActive) continue;
       final next = b.labels[depth];
       if (!seen.add('${b.id}:$next')) continue;
       out.add(

@@ -158,16 +158,24 @@ bool keyMatches(Key key, List<KeyBinding> bindings) {
       !key.superKey;
   final keyNameCmp = caseSensitiveRunes ? keyName : keyName.toLowerCase();
   final keyStrCmp = caseSensitiveRunes ? keyStr : keyStr.toLowerCase();
+  final canonicalKey = _canonicalKey(key);
 
   for (final binding in bindings) {
     if (!binding.enabled) continue;
     for (final k in binding.keys) {
+      // Shortcut-string specs use the canonical base + modifier comparison
+      // (modifier order, case, named-key aliases, uppercase-as-shift). Opaque
+      // legacy specs (e.g. `Key(Up)`) keep the original string/alias path.
+      final parsed = tryParseShortcutKey(k);
+      if (parsed != null) {
+        if (canonicalKey == parsed) return true;
+        continue;
+      }
+
       // For character keys (runes), match case-sensitively
       // For other keys, match case-insensitively
       final kCmp = caseSensitiveRunes ? k : k.toLowerCase();
-      final matches = caseSensitiveRunes
-          ? (keyNameCmp == kCmp || keyStrCmp == kCmp)
-          : (keyNameCmp == kCmp || keyStrCmp == kCmp);
+      final matches = keyNameCmp == kCmp || keyStrCmp == kCmp;
       if (matches) return true;
 
       // Handle special aliases (e.g., ' ' for space and 'pgup' for Page Up).
@@ -177,20 +185,262 @@ bool keyMatches(Key key, List<KeyBinding> bindings) {
   return false;
 }
 
+/// Shared alias table for shortcut parsing and legacy alias matching.
+const Map<String, KeyType> _keyTypeAliases = {
+  'enter': KeyType.enter,
+  'return': KeyType.enter,
+  'esc': KeyType.escape,
+  'escape': KeyType.escape,
+  'tab': KeyType.tab,
+  'space': KeyType.space,
+  'spacebar': KeyType.space,
+  'backspace': KeyType.backspace,
+  'bs': KeyType.backspace,
+  'delete': KeyType.delete,
+  'del': KeyType.delete,
+  'insert': KeyType.insert,
+  'ins': KeyType.insert,
+  'up': KeyType.up,
+  'down': KeyType.down,
+  'left': KeyType.left,
+  'right': KeyType.right,
+  'arrowup': KeyType.up,
+  'arrowdown': KeyType.down,
+  'arrowleft': KeyType.left,
+  'arrowright': KeyType.right,
+  'home': KeyType.home,
+  'end': KeyType.end,
+  'pgup': KeyType.pageUp,
+  'pageup': KeyType.pageUp,
+  'page-up': KeyType.pageUp,
+  'pgdown': KeyType.pageDown,
+  'pgdn': KeyType.pageDown,
+  'pagedown': KeyType.pageDown,
+  'page-down': KeyType.pageDown,
+};
+
+final Map<String, KeyType> _keyTypesByName = {
+  for (final type in KeyType.values) type.name.toLowerCase(): type,
+};
+
 /// Maps unmodified binding aliases to their corresponding key.
 bool _keyMatchesAlias(Key key, String alias) {
   if (key.hasModifier) return false;
-  final aliasLower = alias.toLowerCase();
-  return switch (key.type) {
-    KeyType.space => alias == ' ',
-    KeyType.tab => alias == '\t',
-    KeyType.enter => alias == '\n' || alias == '\r',
-    KeyType.escape =>
-      alias == '\x1b' || aliasLower == 'esc' || aliasLower == 'escape',
-    KeyType.pageUp => aliasLower == 'pgup' || aliasLower == 'pageup',
-    KeyType.pageDown => aliasLower == 'pgdown' || aliasLower == 'pagedown',
-    _ => false,
-  };
+  switch (key.type) {
+    case KeyType.space:
+      if (alias == ' ') return true;
+    case KeyType.tab:
+      if (alias == '\t') return true;
+    case KeyType.enter:
+      if (alias == '\n' || alias == '\r') return true;
+    case KeyType.escape:
+      if (alias == '\x1b') return true;
+    default:
+      break;
+  }
+  final mapped = _keyTypeAliases[alias.toLowerCase()];
+  return mapped != null && key.type == mapped;
+}
+
+/// Normalizes [key] into its canonical base-key-plus-modifiers form.
+///
+/// ASCII letter runes are lowercased and uppercase implies Shift, so a decoder
+/// that reports an uppercase glyph without the Shift flag still matches
+/// `shift+g`/`G` while `g` remains distinct. Raw space/control runes fold onto
+/// their canonical [KeyType] (`space`, `tab`, `enter`, `escape`, `backspace`).
+/// Release/repeat flags are ignored (as in [Key.==]).
+///
+/// D4 input-parity note: layout independence is limited to ASCII case and
+/// named-key aliases because `artisanal.Key` (and the UV adapter) drops
+/// physical `baseCode`/`shiftedCode` information, so shifted symbols and
+/// non-Latin layouts cannot be matched independent of keyboard layout here.
+Key _canonicalKey(Key key) {
+  var type = key.type;
+  var runes = key.runes;
+  var shift = key.shift;
+
+  if (type == KeyType.runes && runes.length == 1) {
+    final r = runes.single;
+    if (r == 0x20) {
+      type = KeyType.space;
+      runes = const [];
+    } else if (r >= 0x41 && r <= 0x5A) {
+      runes = [r + 0x20];
+      shift = true;
+    } else if (r >= 0x61 && r <= 0x7A) {
+      runes = [r];
+    } else {
+      switch (r) {
+        case 0x09:
+          type = KeyType.tab;
+          runes = const [];
+        case 0x0A:
+        case 0x0D:
+          type = KeyType.enter;
+          runes = const [];
+        case 0x1B:
+          type = KeyType.escape;
+          runes = const [];
+        case 0x7F:
+        case 0x08:
+          type = KeyType.backspace;
+          runes = const [];
+      }
+    }
+  }
+
+  return Key(
+    type,
+    runes: type == KeyType.runes ? List<int>.unmodifiable(runes) : const [],
+    ctrl: key.ctrl,
+    alt: key.alt,
+    shift: shift,
+    meta: key.meta,
+    hyper: key.hyper,
+    superKey: key.superKey,
+  );
+}
+
+bool _parseModifierTokens(String source, Set<String> out) {
+  if (source.isEmpty) return false;
+  for (final raw in source.split('+')) {
+    final token = raw.trim().toLowerCase();
+    switch (token) {
+      case 'ctrl':
+      case 'control':
+        out.add('ctrl');
+      case 'alt':
+      case 'opt':
+      case 'option':
+        out.add('alt');
+      case 'shift':
+        out.add('shift');
+      case 'meta':
+      case 'cmd':
+      case 'command':
+        out.add('meta');
+      case 'hyper':
+        out.add('hyper');
+      case 'super':
+      case 'superkey':
+      case 'win':
+      case 'windows':
+        out.add('super');
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
+final Map<String, Key?> _shortcutParseCache = <String, Key?>{};
+
+/// Parses a shortcut string into the canonical [Key] used for comparison.
+///
+/// Supports `ctrl+k`, `shift+tab`, `enter`, `f5`, `ctrl+shift+p`, aliases such
+/// as `esc`/`escape`, `pgup`/`pageup`, and literal `++` forms. Modifier order
+/// and name case are normalized; uppercase ASCII key letters imply Shift.
+/// Returns `null` when [shortcut] is empty or invalid.
+Key? tryParseShortcutKey(String shortcut) {
+  if (_shortcutParseCache.containsKey(shortcut)) {
+    return _shortcutParseCache[shortcut];
+  }
+  final parsed = _parseShortcutKey(shortcut);
+  _shortcutParseCache[shortcut] = parsed;
+  return parsed;
+}
+
+/// Like [tryParseShortcutKey], but throws [FormatException] when invalid.
+Key parseShortcutKey(String shortcut) {
+  final key = tryParseShortcutKey(shortcut);
+  if (key == null) throw FormatException('Invalid shortcut', shortcut);
+  return key;
+}
+
+Key? _parseShortcutKey(String shortcut) {
+  if (shortcut.isEmpty) return null;
+
+  // A single whitespace/control character is itself a key (` `, `\t`, ...);
+  // only multi-character specs are trimmed.
+  final spec = shortcut.runes.length == 1 ? shortcut : shortcut.trim();
+  if (spec.isEmpty) return null;
+
+  final modifiers = <String>{};
+  late String keyToken;
+
+  if (spec == '+') {
+    keyToken = '+';
+  } else if (spec.endsWith('++')) {
+    // `ctrl++` / `shift+ctrl++`: the trailing '+' is the literal key.
+    keyToken = '+';
+    var modPart = spec.substring(0, spec.length - 2);
+    if (modPart.endsWith('+')) {
+      modPart = modPart.substring(0, modPart.length - 1);
+    }
+    if (!_parseModifierTokens(modPart, modifiers)) return null;
+  } else {
+    final plus = spec.lastIndexOf('+');
+    if (plus < 0) {
+      keyToken = spec;
+    } else {
+      final modPart = spec.substring(0, plus);
+      keyToken = spec.substring(plus + 1);
+      if (!_parseModifierTokens(modPart, modifiers)) return null;
+    }
+  }
+
+  if (keyToken.runes.length != 1) keyToken = keyToken.trim();
+  if (keyToken.isEmpty) return null;
+
+  final ctrl = modifiers.contains('ctrl');
+  final alt = modifiers.contains('alt');
+  final shift = modifiers.contains('shift');
+  final meta = modifiers.contains('meta');
+  final hyper = modifiers.contains('hyper');
+  final superKey = modifiers.contains('super');
+
+  final lower = keyToken.toLowerCase();
+  if (lower == 'backtab') {
+    return Key(
+      KeyType.tab,
+      ctrl: ctrl,
+      alt: alt,
+      shift: true,
+      meta: meta,
+      hyper: hyper,
+      superKey: superKey,
+    );
+  }
+
+  final named = _keyTypeAliases[lower] ?? _keyTypesByName[lower];
+  if (named != null && named != KeyType.runes && named != KeyType.unknown) {
+    return Key(
+      named,
+      ctrl: ctrl,
+      alt: alt,
+      shift: shift,
+      meta: meta,
+      hyper: hyper,
+      superKey: superKey,
+    );
+  }
+
+  final runes = keyToken.runes.toList(growable: false);
+  if (runes.length != 1) return null;
+
+  // Reuse the same key normalization for characters so aliases like ' ' `\t`,
+  // control runes, and uppercase-as-shift behave identically on both sides.
+  final base = _canonicalKey(Key(KeyType.runes, runes: [runes.single]));
+  return Key(
+    base.type,
+    runes: base.runes,
+    ctrl: ctrl,
+    alt: alt,
+    shift: shift || base.shift,
+    meta: meta,
+    hyper: hyper,
+    superKey: superKey,
+  );
 }
 
 /// Checks if a key matches a single binding.

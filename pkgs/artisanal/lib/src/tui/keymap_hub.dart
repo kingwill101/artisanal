@@ -12,8 +12,10 @@ library;
 
 import 'dart:async';
 
+import 'bubbles/help.dart' show HelpModel, HelpStyles;
 import 'degradation.dart' show DegradationLevel;
 import 'key.dart' show Key;
+import 'key_binding.dart' show tryParseShortcutKey;
 import 'msg.dart';
 import 'program.dart' show ProgramInterceptor, ResettableInterceptor;
 import 'shortcut_binding.dart';
@@ -83,13 +85,31 @@ final class ShortcutSurface {
     this.interceptor,
     this.onMessage,
     this.meta = const {},
-  }) : bindings = List.unmodifiable(bindings);
+    bool? enabled,
+  }) : bindings = List.unmodifiable(bindings),
+       _enabled = enabled ?? true;
 
   /// Stable id for push/pop/replace (e.g. `session`, `confirm-dialog`).
   final String id;
 
   /// When `true`, an unhandled message is **dropped** (no fallthrough).
   final bool exclusive;
+
+  // Scopes can be temporarily disabled without unmounting them, mirroring the
+  // KeyBinding enable/disable pattern. Disabled scopes fall through as if the
+  // scope were not on the stack (including not blocking outer scopes even when
+  // [exclusive]).
+  bool _enabled;
+
+  /// Whether this scope participates in dispatch and help discovery.
+  bool get enabled => _enabled;
+
+  /// Enables or disables this scope; disabling cancels pending sequences.
+  set enabled(bool value) {
+    if (_enabled == value) return;
+    _enabled = value;
+    if (!value) _clearPending();
+  }
 
   /// Shortcut catalog for this surface (singles + sequences).
   final List<ShortcutBinding> bindings;
@@ -136,6 +156,8 @@ final class ShortcutSurface {
 
   /// Dispatch [msg] through this surface.
   KeymapLayerResult handle(Msg msg) {
+    if (!_enabled) return const KeymapLayerPass();
+
     // Sequence timeouts are surface-scoped.
     if (msg is _SequenceTimeoutMsg) {
       if (msg.surfaceId != id) return const KeymapLayerPass();
@@ -183,12 +205,15 @@ final class ShortcutSurface {
   }
 
   KeymapLayerResult? _handleKey(Key key) {
+    // Key releases never resolve actions; repeats count as presses.
+    if (key.isRelease) return null;
+
     // Continue pending sequence.
     if (_pendingSessionId != null) {
       final next = <ShortcutBinding>[];
       final depth = _matchedKeys.length;
       for (final b in _candidates) {
-        if (b.matchesStep(key, depth)) next.add(b);
+        if (b.isActive && b.matchesStep(key, depth)) next.add(b);
       }
 
       if (next.isEmpty) {
@@ -234,7 +259,7 @@ final class ShortcutSurface {
     final singles = <ShortcutBinding>[];
     final sequenceStarts = <ShortcutBinding>[];
     for (final b in bindings) {
-      if (!b.matchesStep(key, 0)) continue;
+      if (!b.isActive || !b.matchesStep(key, 0)) continue;
       if (b.keys.length == 1) {
         singles.add(b);
       } else {
@@ -304,6 +329,7 @@ final class ShortcutSurface {
     ProgramInterceptor? interceptor,
     KeymapLayerResult Function(Msg msg)? onMessage,
     Map<String, Object?>? meta,
+    bool? enabled,
   }) {
     return ShortcutSurface(
       id: id ?? this.id,
@@ -313,6 +339,7 @@ final class ShortcutSurface {
       interceptor: interceptor ?? this.interceptor,
       onMessage: onMessage ?? this.onMessage,
       meta: meta ?? this.meta,
+      enabled: enabled ?? _enabled,
     );
   }
 }
@@ -415,30 +442,141 @@ final class KeymapHub extends ProgramInterceptor {
   }
 
   /// All bindings from the top surface (for shortcuts sheets).
-  List<ShortcutBinding> get topBindings =>
-      top == null ? const [] : top!.bindings;
+  List<ShortcutBinding> get topBindings {
+    final surface = top;
+    if (surface == null || !surface.enabled) return const [];
+    return surface.bindings;
+  }
 
   /// Bindings for discovery UIs.
   ///
   /// By default only the **top** surface. When [includeReachable] is true and
   /// the top surface is not exclusive, also includes lower surfaces until an
-  /// exclusive layer is hit (bottom-up accumulate, top first).
+  /// exclusive layer is hit (bottom-up accumulate, top first). Disabled
+  /// surfaces and bindings whose `when` predicate is false are skipped.
   List<ShortcutBinding> activeShortcuts({bool includeReachable = false}) {
     if (_stack.isEmpty) return const [];
     if (!includeReachable) {
-      return List.unmodifiable(top!.bindings);
+      final surface = top;
+      if (surface == null || !surface.enabled) return const [];
+      return List.unmodifiable(
+        surface.bindings.where((b) => b.isActive),
+      );
     }
 
     final out = <ShortcutBinding>[];
     final seen = <String>{};
     for (var i = _stack.length - 1; i >= 0; i--) {
       final surface = _stack[i];
+      if (!surface.enabled) continue;
       for (final b in surface.bindings) {
+        if (!b.isActive) continue;
         if (seen.add(b.id)) out.add(b);
       }
       if (surface.exclusive) break;
     }
     return List.unmodifiable(out);
+  }
+
+  /// Enables or disables the scope named [id].
+  ///
+  /// Returns `false` when no scope with [id] is on the stack. Disabling a
+  /// scope cancels its pending sequences and makes dispatch fall through to
+  /// scopes below it.
+  bool setScopeEnabled(String id, bool enabled) {
+    final index = _indexOf(id);
+    if (index < 0) return false;
+    final surface = _stack[index];
+    if (surface.enabled == enabled) return true;
+    final hadPending = surface.isSequencePending;
+    surface.enabled = enabled;
+    _notifyStack();
+    if (hadPending) onPendingChanged?.call();
+    return true;
+  }
+
+  /// Enables the scope named [id]; returns `false` if it is not on the stack.
+  bool enableScope(String id) => setScopeEnabled(id, true);
+
+  /// Disables the scope named [id]; returns `false` if it is not on the stack.
+  bool disableScope(String id) => setScopeEnabled(id, false);
+
+  /// Dispatches [key] innermost-first and returns the first matching action id.
+  ///
+  /// Order is the surface stack top-down (innermost scope first, then outer
+  /// scopes, with a global scope pushed at the bottom naturally consulted last).
+  /// Within a scope, declaration order wins. Disabled scopes and bindings whose
+  /// [ShortcutBinding.when] predicate is false fall through; an exclusive scope
+  /// that has no active match stops dispatch (modal behavior). Multi-key
+  /// sequence bindings are driven through [onSend]; [scope] optionally starts
+  /// dispatch at a named scope instead of the top.
+  ///
+  /// Key release events never resolve an action; repeat presses do (a repeat is
+  /// another press for keymap purposes).
+  String? handle(Key key, {String? scope}) {
+    if (key.isRelease) return null;
+    final start = scope == null ? _stack.length - 1 : _indexOf(scope);
+    if (start < 0) return null;
+
+    for (var i = start; i >= 0; i--) {
+      final surface = _stack[i];
+      if (!surface.enabled) continue;
+      for (final binding in surface.bindings) {
+        // Synchronous handle() resolves single-key bindings only; sequences
+        // need the async pending state owned by [ShortcutSurface]/onSend.
+        if (binding.keys.length != 1) continue;
+        if (!binding.isActive) continue;
+        if (binding.matchesStep(key, 0)) return binding.id;
+      }
+      if (surface.exclusive) return null;
+    }
+    return null;
+  }
+
+  /// Active, described bindings for help rendering, innermost scope first.
+  ///
+  /// Traverses enabled scopes top-down (stopping after an exclusive scope),
+  /// skipping bindings whose `when` predicate is false and bindings without a
+  /// description. Shadowed key signatures are omitted so an inner scope binding
+  /// hides the outer binding it overrides; declaration order is preserved
+  /// within each scope.
+  List<ShortcutBinding> help() {
+    final out = <ShortcutBinding>[];
+    final seen = <String>{};
+    for (var i = _stack.length - 1; i >= 0; i--) {
+      final surface = _stack[i];
+      if (!surface.enabled) continue;
+      for (final binding in surface.bindings) {
+        if (!binding.isActive) continue;
+        final signature = _bindingSignature(binding);
+        if (!seen.add(signature)) continue;
+        if (binding.description.isEmpty) continue;
+        out.add(binding);
+      }
+      if (surface.exclusive) break;
+    }
+    return List.unmodifiable(out);
+  }
+
+  /// Renders [help] as a clipped single-line hint using Bubbles help styles.
+  ///
+  /// Reuses [keyMapFromShortcutBindings] + [HelpModel.shortHelpView] so
+  /// separator, ellipsis, styling, and width clipping match Bubbles' short help
+  /// convention; [width] `0` means unlimited.
+  String drawHelp({int width = 0, HelpStyles? styles}) {
+    final bindings = help();
+    if (bindings.isEmpty) return '';
+    final keyMap = keyMapFromShortcutBindings(bindings);
+    final model = HelpModel(width: width, styles: styles ?? HelpStyles());
+    return model.shortHelpView(keyMap.shortHelp);
+  }
+
+  /// Canonical signature for shadowing checks (modifier order and aliases
+  /// normalized via [tryParseShortcutKey]).
+  String _bindingSignature(ShortcutBinding binding) {
+    return binding.keys
+        .map((key) => tryParseShortcutKey(key)?.toString() ?? key)
+        .join('\u0000');
   }
 
   /// Cancel pending sequences on every surface.
@@ -625,6 +763,7 @@ final class KeymapHub extends ProgramInterceptor {
     // Surface-first: top of stack → bottom.
     for (var i = _stack.length - 1; i >= 0; i--) {
       final surface = _stack[i];
+      if (!surface.enabled) continue;
       final result = surface.handle(msg);
       switch (result) {
         case KeymapLayerPass():
