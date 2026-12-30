@@ -17,7 +17,7 @@ import '../focus/focus.dart' show FocusScope;
 import '../layout/_layout_core.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'navigator_observer.dart';
-import 'page.dart' show Page, TerminalPage;
+import 'page.dart' show Page;
 import 'pop_behavior.dart';
 import 'route.dart';
 import 'restoration.dart' show RestorationBucketScope;
@@ -343,16 +343,12 @@ class NavigatorState extends State<Navigator> {
         added.add(route);
       }
       _routePages[route] = newPages[i];
-      // Retained route: refresh its content from the updated page so
-      // the route does not keep rendering the first page's child.
+      // Retained route: refresh settings and content from the
+      // updated page so it does not keep rendering the first
+      // page's child/metadata.
       final page = newPages[i];
-      if (route is PageRoute && page is TerminalPage) {
-        route.updateContent(
-          builder: (_) => page.child,
-          animationStyle: page.animationStyle,
-          transitionBuilder: page.transitionBuilder,
-        );
-      }
+      route.updateSettings(page.settings);
+      page.updateRoute(route);
       desired.add(route);
     }
 

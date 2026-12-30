@@ -47,6 +47,14 @@
   reconciliation, so same-key page rebuilds repaint with new
   content while keeping route State.
 
+- Page refresh generalized: new `Page.updateRoute` hook (implemented
+  by `TerminalPage`) refreshes retained routes for custom pages too;
+  `PageRoute` builder/animation fields are private with getters
+  (`updateContent` is the only mutator); retained route settings
+  refresh on reconcile (`Route.updateSettings`); page-route entries
+  choose animated/plain per build and frame durations sync live, so
+  transition changes apply to retained routes.
+
 - Navigator Flutter-parity additions: pattern routes capture path
   parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
   read via the new `Route.of(context)` accessor backed by a route

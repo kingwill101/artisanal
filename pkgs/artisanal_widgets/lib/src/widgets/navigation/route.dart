@@ -4,6 +4,11 @@
 /// and [ModalRoute] (dialog/modal overlay with barrier).
 library;
 
+// ignore_for_file: prefer_initializing_formals
+// Route/PageRoute constructors keep public parameter names backed
+// by private fields (settings/builder refresh on page updates), so
+// initializing formals would rename public API parameters.
+
 import 'dart:async' show Completer;
 
 import 'package:artisanal/runtime.dart' show Cmd;
@@ -68,10 +73,18 @@ final class RouteScope extends InheritedWidget {
 abstract class Route<T> {
   /// Creates a route with the given [settings].
   Route({RouteSettings? settings})
-    : settings = settings ?? const RouteSettings();
+    : _settings = settings ?? const RouteSettings();
+
+  RouteSettings _settings;
 
   /// Metadata for this route (name, arguments).
-  final RouteSettings settings;
+  RouteSettings get settings => _settings;
+
+  /// Replaces this route's metadata. Called by the navigator when
+  /// a declarative page is retained with a new [Page] instance
+  /// (same key), so `settings` reflects the latest page instead of
+  /// the instance that created the route.
+  void updateSettings(RouteSettings newSettings) => _settings = newSettings;
 
   /// The nearest enclosing route for [context], or null outside a
   /// navigator route subtree. Use `.settings.pathParameters` to read
@@ -179,24 +192,32 @@ class PageRoute<T> extends Route<T> {
   /// page animates in via an animation controller forwarded on
   /// install (pop is instantaneous; there is no reverse animation).
   PageRoute({
-    required this.builder,
+    required RouteWidgetBuilder builder,
     super.settings,
-    this.animationStyle,
-    this.transitionBuilder,
-  });
+    AnimationStyle? animationStyle,
+    PageTransitionBuilder? transitionBuilder,
+  }) : _builder = builder,
+       _animationStyle = animationStyle,
+       _transitionBuilder = transitionBuilder;
 
   /// Builds the page content.
   ///
-  /// Mutable so declarative page updates can refresh the content of
-  /// a retained route (see Navigator page reconciliation).
-  RouteWidgetBuilder builder;
+  RouteWidgetBuilder _builder;
+
+  /// Builds the page content. Refreshed on declarative page updates
+  /// via [updateContent]; there is no public setter.
+  RouteWidgetBuilder get builder => _builder;
+
+  AnimationStyle? _animationStyle;
 
   /// Entrance animation style (duration/curve); defaults apply when
   /// only [transitionBuilder] is provided.
-  AnimationStyle? animationStyle;
+  AnimationStyle? get animationStyle => _animationStyle;
+
+  PageTransitionBuilder? _transitionBuilder;
 
   /// Customizes the entrance transition around the built page.
-  PageTransitionBuilder? transitionBuilder;
+  PageTransitionBuilder? get transitionBuilder => _transitionBuilder;
 
   /// Refreshes the content of this (retained) route from an updated
   /// declarative page. Without this, the route's overlay entry keeps
@@ -207,9 +228,9 @@ class PageRoute<T> extends Route<T> {
     AnimationStyle? animationStyle,
     PageTransitionBuilder? transitionBuilder,
   }) {
-    this.builder = builder;
-    this.animationStyle = animationStyle;
-    this.transitionBuilder = transitionBuilder;
+    _builder = builder;
+    _animationStyle = animationStyle;
+    _transitionBuilder = transitionBuilder;
   }
 
   /// Wraps [child] in a RestorationScope when the route carries a
@@ -223,26 +244,28 @@ class PageRoute<T> extends Route<T> {
 
   @override
   Iterable<OverlayEntry> createOverlayEntries() {
-    if (animationStyle == null && transitionBuilder == null) {
-      return [
-        OverlayEntry(
-          opaque: true,
-          maintainState: true,
-          builder: (context) => _withRestorationScope(builder(context)),
-        ),
-      ];
-    }
+    // One entry whose builder re-reads the current animation
+    // config each build, so transition changes applied via
+    // updateContent take effect on retained routes instead of
+    // being frozen by the branch chosen at install time.
     return [
       OverlayEntry(
         opaque: true,
         maintainState: true,
-        builder: (context) => _AnimatedPageFrame(
-          animationStyle: animationStyle,
-          transitionBuilder: transitionBuilder,
-          builder: (c) => _withRestorationScope(builder(c)),
-        ),
+        builder: (context) => _buildContent(context),
       ),
     ];
+  }
+
+  Widget _buildContent(BuildContext context) {
+    if (_animationStyle == null && _transitionBuilder == null) {
+      return _withRestorationScope(_builder(context));
+    }
+    return _AnimatedPageFrame(
+      animationStyle: _animationStyle,
+      transitionBuilder: _transitionBuilder,
+      builder: (c) => _withRestorationScope(_builder(c)),
+    );
   }
 }
 
@@ -275,6 +298,23 @@ class _AnimatedPageFrameState extends State<_AnimatedPageFrame>
       reverseDuration: widget.animationStyle?.reverseDuration,
     );
     _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  Cmd? didUpdateWidget(_AnimatedPageFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A retained route's animation config may have been refreshed
+    // via PageRoute.updateContent: durations apply live; curve
+    // only affects an in-flight forward(), so it is not swapped.
+    if (widget.animationStyle?.duration != oldWidget.animationStyle?.duration) {
+      _controller.duration =
+          widget.animationStyle?.duration ?? const Duration(milliseconds: 150);
+    }
+    if (widget.animationStyle?.reverseDuration !=
+        oldWidget.animationStyle?.reverseDuration) {
+      _controller.reverseDuration = widget.animationStyle?.reverseDuration;
+    }
+    return null;
   }
 
   @override

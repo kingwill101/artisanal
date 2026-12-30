@@ -81,8 +81,18 @@ abstract class Page<T> {
   /// Creates the route that renders this page.
   ///
   /// Called at most once per page key by the navigator (the result is
-  /// cached and reused while the page remains in the stack).
+  /// cached and reused while the page remains in the stack). Pair
+  /// with [updateRoute] if the builder captures this page's fields.
   Route<T> createRoute(BuildContext context);
+
+  /// Called by the navigator when a rebuild supplies a new [Page]
+  /// instance for a retained route (same key/identity), so the
+  /// route's content can be refreshed from this page's fields.
+  ///
+  /// The default is a no-op — builders capturing page fields at
+  /// [createRoute] time would otherwise render stale content.
+  /// [TerminalPage] overrides this to refresh its child.
+  void updateRoute(Route<T> route) {}
 }
 
 /// The terminal analog of Flutter's `MaterialPage`: a concrete [Page]
@@ -121,5 +131,16 @@ final class TerminalPage<T> extends Page<T> {
       animationStyle: animationStyle,
       transitionBuilder: transitionBuilder,
     );
+  }
+
+  @override
+  void updateRoute(Route<T> route) {
+    if (route is PageRoute<T>) {
+      route.updateContent(
+        builder: (_) => child,
+        animationStyle: animationStyle,
+        transitionBuilder: transitionBuilder,
+      );
+    }
   }
 }
