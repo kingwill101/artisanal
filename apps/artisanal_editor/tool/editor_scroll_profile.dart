@@ -51,11 +51,11 @@ Future<void> main(List<String> arguments) async {
           _drain(tester);
 
           _sendWheel(tester, x: target.x, y: target.y, down: true);
-          final movement = buffer.controller.line > 0;
+          final movement = buffer.controller.model.viewportStartRow > 0;
           _drain(tester);
           _sendWheel(tester, x: target.x, y: target.y, down: false);
           _drain(tester);
-          if (!movement || buffer.controller.line != 0) {
+          if (!movement || buffer.controller.model.viewportStartRow != 0) {
             throw StateError(
               'Wheel input did not move and restore the editor viewport.',
             );
@@ -112,8 +112,8 @@ Future<void> main(List<String> arguments) async {
             await region?.stop();
           }
 
-          if (buffer.controller.line != 0) {
-            throw StateError('Measured scrolling did not return to line 0.');
+          if (buffer.controller.model.viewportStartRow != 0) {
+            throw StateError('Measured scrolling did not restore the viewport.');
           }
 
           result = <String, Object?>{
@@ -185,8 +185,8 @@ void _scrollRound(
       }
     }
   }
-  if (buffer.controller.line != 0) {
-    throw StateError('Scroll round did not restore the starting cursor line.');
+  if (buffer.controller.model.viewportStartRow != 0) {
+    throw StateError('Scroll round did not restore the starting viewport.');
   }
 }
 

@@ -86,8 +86,8 @@ Future<void> main(List<String> arguments) async {
             bounds: editorBounds,
             options: options,
           );
-          if (buffer.controller.line != 0) {
-            throw StateError('Editor drag did not restore cursor line 0.');
+          if (buffer.controller.model.viewportStartRow != 0) {
+            throw StateError('Editor drag did not restore the viewport.');
           }
 
           result = <String, Object?>{

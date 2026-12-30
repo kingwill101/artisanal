@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:artisanal/editor_core.dart'
     show
+        FoldKind,
+        FoldRange,
         EditorCompletionProvider,
         EditorCompletionRequest,
         EditorCompletionResult,
@@ -9,15 +12,21 @@ import 'package:artisanal/editor_core.dart'
         TextDecorationRange,
         TextDiagnosticSeverity,
         TextDocument,
+        TextDocumentChange,
+        computeTextDocumentChange,
+        TextPosition,
         TextPatternDiagnosticRule,
-        TextPositionDiagnosticRange;
+        TextPositionDiagnosticRange,
+        InlineHint;
 import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal_widgets/editors.dart'
     show TextAreaController, TextPositionDiagnosticsSource;
+import 'package:path/path.dart' as p;
 
 import '../lsp/editor_language_service.dart';
 import '../modal/modal_editing.dart';
 import '../syntax/editor_syntax_highlighter.dart';
+import '../syntax/tree_sitter_navigation.dart';
 import 'editor_file_repository.dart';
 
 const editorDiagnosticRules = <TextPatternDiagnosticRule>[
@@ -56,17 +65,40 @@ const _treeSitterDecorationPriority = 110;
 /// subclasses the widget controller only to publish those model changes to
 /// syntax and diagnostic bindings.
 final class EditorTextController extends TextAreaController {
-  EditorTextController({required super.text});
+  EditorTextController({required super.text}) {
+    // Wheel/scrollbar scrolling moves the viewport independently of
+    // the cursor (VS Code/Vim behavior); cursor movements still
+    // reveal the cursor via the model's sync path.
+    model.followCursor = false;
+    // The editor draws its own completion popup; suppress the
+    // model's built-in list so completions are not shown twice.
+    model.showCompletionPopup = false;
+    // Indent folds are derived from the initial text; edits
+    // refresh them via the workspace change handler.
+    model.refreshIndentFolds();
+  }
 
-  EditorCommandDispatchResult dispatch(String commandId) {
-    final result = model.executeCommand(commandId);
+  EditorCommandDispatchResult dispatch(String commandId, {Object? argument}) {
+    final result = model.executeCommand(commandId, argument: argument);
     notifyListeners();
     return result;
   }
 
+  /// Publishes a model change that did not pass through [dispatch]
+  /// (viewport scrolling), so listeners repaint the editor lines.
+  void notifyModelChanged() => notifyListeners();
+
   /// Requests completions through Artisanal's existing editor session.
-  Cmd requestCompletions(EditorCompletionProvider provider) {
-    return model.requestCompletions(provider);
+  /// With [osc52Clipboard], `$CLIPBOARD` is resolved from the
+  /// terminal (OSC 52) before the provider runs.
+  Cmd requestCompletions(
+    EditorCompletionProvider provider, {
+    bool osc52Clipboard = false,
+  }) {
+    return model.requestCompletions(
+      provider,
+      osc52Clipboard: osc52Clipboard,
+    );
   }
 
   /// Moves the active completion and publishes the selection change.
@@ -122,6 +154,56 @@ final class _EditorDiagnostics {
     _sync();
   }
 
+  /// Shifts language diagnostic ranges by [change] so underlines
+  /// track the text until the server republishes, instead of
+  /// being cleared (and flickering) on every keystroke.
+  void shiftLanguage(TextDocumentChange change) {
+    if (_language.isEmpty || change.isNoop) return;
+    _language = [
+      for (final d in _language) _shiftDiagnostic(d, change),
+    ];
+    _sync();
+  }
+
+  TextPositionDiagnosticRange _shiftDiagnostic(
+    TextPositionDiagnosticRange d,
+    TextDocumentChange change,
+  ) {
+    final start = _shiftPosition(d.startLine, d.startColumn, change, isStart: true);
+    final end = _shiftPosition(d.endLine, d.endColumn, change, isStart: false);
+    return TextPositionDiagnosticRange(
+      startLine: start.line,
+      startColumn: start.column,
+      endLine: end.line,
+      endColumn: end.column,
+      severity: d.severity,
+      code: d.code,
+      message: d.message,
+      source: d.source,
+    );
+  }
+
+  TextPosition _shiftPosition(int line, int column, TextDocumentChange change, {required bool isStart}) {
+    final start = change.startPosition;
+    final oldEnd = change.oldEndPosition;
+    final newEnd = change.newEndPosition;
+    if (line < start.line || (line == start.line && column < start.column)) {
+      return TextPosition(line: line, column: column);
+    }
+    if (line > oldEnd.line ||
+        (line == oldEnd.line && column >= oldEnd.column)) {
+      final shiftedLine = line + (newEnd.line - oldEnd.line);
+      final shiftedColumn = line == oldEnd.line
+          ? column + (newEnd.column - oldEnd.column)
+          : column;
+      return TextPosition(line: shiftedLine, column: shiftedColumn);
+    }
+    // Inside the replaced region: clamp to the change boundaries.
+    return isStart
+        ? TextPosition(line: start.line, column: start.column)
+        : TextPosition(line: newEnd.line, column: newEnd.column);
+  }
+
   void _sync() {
     final combined = [..._patterns.value, ..._language];
     if (combined.isEmpty) {
@@ -157,7 +239,9 @@ final class EditorBuffer {
     _refreshSyntax(immediately: true);
   }
 
-  final EditorFileEntry file;
+  /// Current on-disk identity; updated in place by workspace file
+  /// renames so the buffer (cursor, undo, decorations) survives.
+  EditorFileEntry file;
   final EditorTextController controller;
   final EditorCompletionProvider? completionProvider;
   final ModalEditingController modal = ModalEditingController();
@@ -171,6 +255,15 @@ final class EditorBuffer {
 
   bool get isDirty => controller.model.isDirty;
 
+  /// Whether an external syntax highlighter (Tree-sitter) owns
+  /// highlighting for this buffer's language. When true, the
+  /// CodeEditor's built-in highlighting session must stay off so
+  /// the two highlighters don't fight over colors per keystroke.
+  bool get hasExternalSyntax {
+    final highlighter = _syntaxHighlighter;
+    return highlighter != null && highlighter.supports(file.language);
+  }
+
   void markSaved() => controller.model.markSaved();
 
   void setLanguageDiagnostics(
@@ -182,10 +275,62 @@ final class EditorBuffer {
   void _handleControllerChanged() {
     final text = controller.text;
     if (text == _lastText) return;
+    final change = computeTextDocumentChange(_lastText, text);
     _lastText = text;
-    _diagnostics.setLanguage(const []);
+    // Keep existing LSP diagnostics until the server republishes,
+    // shifting their ranges by the edit (clearing them on every
+    // keystroke made underlines flicker). External syntax ranges
+    // are shifted the same way so colors stay aligned until the
+    // debounced reparse lands. The change is computed locally so
+    // the CodeEditor's own incremental highlighter still receives
+    // the model's change record.
+    _diagnostics.shiftLanguage(change);
+    _shiftSyntaxDecorations(change);
     _refreshSyntax();
     _onTextChanged(this);
+  }
+
+  /// Shifts external (Tree-sitter) decoration ranges by [change] so
+  /// colors track the text instead of going stale/flapping until
+  /// the debounced reparse replaces them.
+  void _shiftSyntaxDecorations(TextDocumentChange change) {
+    if (!hasExternalSyntax || change.isNoop) return;
+    final current = controller.decorationsForLayer(_treeSitterDecorationLayer);
+    if (current.isEmpty) return;
+    final delta = change.insertedLength - change.deletedLength;
+    final start = change.startOffset;
+    final oldEnd = change.oldEndOffset;
+    final shifted = <TextDecorationRange>[];
+    for (final range in current) {
+      final s = range.startOffset;
+      final e = range.endOffset;
+      final int newStart;
+      final int newEnd;
+      if (e <= start) {
+        newStart = s;
+        newEnd = e;
+      } else if (s >= oldEnd) {
+        newStart = s + delta;
+        newEnd = e + delta;
+      } else {
+        newStart = s < start ? s : start;
+        newEnd = e > oldEnd ? e + delta : start + change.insertedLength;
+      }
+      if (newEnd > newStart) {
+        shifted.add(
+          TextDecorationRange(
+            startOffset: newStart,
+            endOffset: newEnd,
+            styleKey: range.styleKey,
+          ),
+        );
+      }
+    }
+    controller.setDecorationLayer(
+      _treeSitterDecorationLayer,
+      shifted,
+      priority: _treeSitterDecorationPriority,
+    );
   }
 
   void _refreshSyntax({bool immediately = false}) {
@@ -237,11 +382,41 @@ final class EditorBuffer {
   }
 }
 
+/// One literal workspace-search occurrence.
+final class EditorSearchMatch {
+  const EditorSearchMatch({
+    required this.file,
+    required this.line,
+    required this.column,
+    required this.offset,
+    required this.lineText,
+  });
+
+  /// File containing the match.
+  final EditorFileEntry file;
+
+  /// Zero-based line of the match.
+  final int line;
+
+  /// Zero-based grapheme column of the match on [line].
+  final int column;
+
+  /// Grapheme offset of the match in the file's [TextDocument].
+  final int offset;
+
+  /// Full text of the matching line (without the newline).
+  final String lineText;
+}
+
 /// An application-level workspace update for the widget event loop.
 final class EditorWorkspaceEvent {
-  const EditorWorkspaceEvent({this.message});
+  const EditorWorkspaceEvent({this.message, this.filesChanged = false});
 
   final String? message;
+
+  /// The discovered file list changed (create/rename/delete);
+  /// listeners should rebuild file-tree projections.
+  final bool filesChanged;
 }
 
 /// Open buffers, active selection, and filesystem operations for one project.
@@ -251,24 +426,51 @@ final class EditorWorkspace {
     required this.files,
     required this._repository,
     this._languageService,
+    this._languageServices = const {},
     this._syntaxHighlighter,
+    this.includeHidden = false,
   }) {
-    _languageSubscription = _languageService?.events.listen(
-      _handleLanguageEvent,
-    );
+    for (final service in _allLanguageServices) {
+      _languageSubscriptions.add(
+        service.events.listen(_handleLanguageEvent),
+      );
+    }
   }
 
+  /// Per-language services (preferred over the single fallback
+  /// [_languageService] when a language id matches).
+  final Map<String, EditorLanguageService> _languageServices;
+
+  Iterable<EditorLanguageService> get _allLanguageServices => {
+    ?_languageService,
+    ..._languageServices.values,
+  };
+
+  EditorLanguageService? _serviceFor(String languageId) =>
+      _languageServices[languageId] ?? _languageService;
+
   final String root;
-  final List<EditorFileEntry> files;
+  List<EditorFileEntry> files;
+
+  /// Whether discovery includes hidden files (kept across refreshes).
+  final bool includeHidden;
   final EditorFileRepository _repository;
   final EditorLanguageService? _languageService;
   final EditorSyntaxHighlighter? _syntaxHighlighter;
   final Map<String, EditorBuffer> _buffers = {};
   final Map<String, Future<void>> _saveQueues = {};
+
+  /// Whether inlay hints are currently shown (set by the shell
+  /// from user settings; gates refresh work).
+  bool inlayHintsEnabled = true;
+
+  final Map<String, Timer> _inlayTimers = {};
+  final Map<String, Timer> _foldTimers = {};
   final StreamController<EditorWorkspaceEvent> _events =
       StreamController.broadcast(sync: true);
   final List<String> _output = [];
-  StreamSubscription<EditorLanguageEvent>? _languageSubscription;
+  final List<StreamSubscription<EditorLanguageEvent>>
+  _languageSubscriptions = [];
   String? _activePath;
   bool _disposed = false;
   bool _languageReady = false;
@@ -287,6 +489,18 @@ final class EditorWorkspace {
   EditorBuffer? get activeBuffer =>
       _activePath == null ? null : _buffers[_activePath];
 
+  /// Opens the file at [path] (absolute or workspace-relative),
+  /// reusing its discovered entry when present.
+  Future<EditorBuffer> openPath(String path) {
+    final canonical = p.canonicalize(
+      p.isAbsolute(path) ? path : p.join(root, path),
+    );
+    for (final file in files) {
+      if (p.canonicalize(file.path) == canonical) return open(file);
+    }
+    return open(_repository.entryForPath(canonical, root: root));
+  }
+
   Future<EditorBuffer> open(EditorFileEntry file) async {
     final existing = _buffers[file.path];
     if (existing != null) {
@@ -296,7 +510,7 @@ final class EditorWorkspace {
 
     final text = await _repository.read(file);
     final controller = EditorTextController(text: text);
-    final languageService = _languageService;
+    final languageService = _serviceFor(file.language);
     final buffer = EditorBuffer(
       file: file,
       controller: controller,
@@ -312,7 +526,9 @@ final class EditorWorkspace {
     );
     _buffers[file.path] = buffer;
     _activePath = file.path;
-    _languageService?.openDocument(
+    _scheduleInlayRefresh(buffer);
+    _scheduleSyntaxFolds(buffer);
+    _serviceFor(file.language)?.openDocument(
       path: file.path,
       languageId: file.language,
       text: text,
@@ -321,11 +537,124 @@ final class EditorWorkspace {
   }
 
   void _handleBufferTextChanged(EditorBuffer buffer) {
-    _languageService?.changeDocument(
+    // Keep fold ranges in step with edits (collapse state is
+    // retained for headers that still start a fold).
+    buffer.controller.model.refreshIndentFolds();
+    _scheduleSyntaxFolds(buffer);
+    _serviceFor(buffer.file.language)?.changeDocument(
       path: buffer.file.path,
       text: buffer.controller.text,
     );
+    _scheduleInlayRefresh(buffer);
     _emit();
+  }
+
+  /// Debounces Tree-sitter fold computation after edits; syntax
+  /// folds merge over the indent folds refreshed synchronously.
+  void _scheduleSyntaxFolds(EditorBuffer buffer) {
+    final path = buffer.file.path;
+    _foldTimers[path]?.cancel();
+    _foldTimers[path] = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_applySyntaxFolds(buffer)),
+    );
+  }
+
+  Future<void> _applySyntaxFolds(EditorBuffer buffer) async {
+    if (_disposed) return;
+    final text = buffer.controller.text;
+    final List<FoldRange> syntaxFolds;
+    try {
+      final navigator = await TreeSitterNavigator.initialize();
+      syntaxFolds = await navigator.computeFolds(
+        languageId: buffer.file.language,
+        document: TextDocument(text: text),
+      );
+    } catch (_) {
+      return; // Decorative: keep indent folds when parsing fails.
+    }
+    if (_disposed || syntaxFolds.isEmpty || buffer.controller.text != text) {
+      return;
+    }
+    final model = buffer.controller.model;
+    final byRange = <(int, int), FoldRange>{};
+    for (final range in model.folds.ranges) {
+      if (range.kind != FoldKind.syntax) {
+        byRange[(range.startLine, range.endLine)] = range;
+      }
+    }
+    for (final range in syntaxFolds) {
+      byRange[(range.startLine, range.endLine)] = range;
+    }
+    final merged = byRange.values.toList()
+      ..sort((a, b) {
+        final byStart = a.startLine.compareTo(b.startLine);
+        return byStart != 0 ? byStart : b.endLine.compareTo(a.endLine);
+      });
+    model.folds = model.folds.retain(merged);
+    buffer.controller.notifyModelChanged();
+  }
+
+  void _scheduleInlayRefresh(EditorBuffer buffer) {
+    final service = _serviceFor(buffer.file.language);
+    if (!inlayHintsEnabled || service is! EditorInlayHintProvider) return;
+    final path = buffer.file.path;
+    _inlayTimers[path]?.cancel();
+    _inlayTimers[path] = Timer(
+      const Duration(milliseconds: 400),
+      () => unawaited(refreshInlayHints(buffer)),
+    );
+  }
+
+  /// Fetches inlay hints for [buffer] and applies them as an
+  /// inline virtual layer. Failures clear hints silently (they
+  /// are decorative).
+  Future<void> refreshInlayHints(EditorBuffer buffer) async {
+    final service = _serviceFor(buffer.file.language);
+    if (service == null ||
+        service is! EditorInlayHintProvider ||
+        !service.supports(buffer.file.language)) {
+      return;
+    }
+    if (!inlayHintsEnabled) {
+      buffer.controller.setInlineVirtualLayer('inlay', const []);
+      return;
+    }
+    final provider = service as EditorInlayHintProvider;
+    try {
+      final document = buffer.controller.document;
+      final lastLine = document.lineCount - 1;
+      final hints = await provider.provideInlayHints(
+        path: buffer.file.path,
+        documentText: buffer.controller.text,
+        start: const EditorLanguagePosition(line: 0, character: 0),
+        end: EditorLanguagePosition(
+          line: lastLine < 0 ? 0 : lastLine,
+          character: lastLine < 0 ? 0 : document.lineLength(lastLine),
+        ),
+      );
+      if (!identical(_buffers[buffer.file.path], buffer)) return;
+      buffer.controller.setInlineVirtualLayer('inlay', [
+        for (final hint in hints)
+          _inlineHintFor(document, hint),
+      ]);
+    } catch (_) {
+      // Decorative only.
+    }
+  }
+
+  InlineHint _inlineHintFor(TextDocument document, EditorInlayHint hint) {
+    final offset = editorOffsetForLanguagePosition(
+      document,
+      hint.line,
+      hint.character,
+    );
+    final position = document.positionForOffset(offset);
+    return InlineHint(
+      lineIndex: position.line,
+      column: position.column,
+      text: hint.text,
+    );
   }
 
   void _handleLanguageEvent(EditorLanguageEvent event) {
@@ -338,6 +667,10 @@ final class EditorWorkspace {
           toEditorDiagnostics(buffer.controller.document, diagnostics),
         );
         _emit();
+      case EditorLanguageInlayHintRefresh():
+        for (final buffer in openBuffers) {
+          unawaited(refreshInlayHints(buffer));
+        }
       case EditorLanguageStatus(:final message, :final ready):
         if (ready != null) _languageReady = ready;
         _output.add(message);
@@ -377,8 +710,16 @@ final class EditorWorkspace {
   }
 
   /// Requests hover documentation for [buffer]'s current cursor.
-  Future<EditorLanguageHover?> requestHover(EditorBuffer buffer) {
-    final languageService = _languageService;
+  Future<EditorLanguageHover?> requestHover(EditorBuffer buffer) =>
+      requestHoverAt(buffer, buffer.controller.model.cursorOffset);
+
+  /// Hover info at an arbitrary grapheme [offset] (e.g. from a
+  /// mouse-hover position rather than the cursor).
+  Future<EditorLanguageHover?> requestHoverAt(
+    EditorBuffer buffer,
+    int offset,
+  ) {
+    final languageService = _serviceFor(buffer.file.language);
     if (languageService == null ||
         !languageService.supports(buffer.file.language)) {
       return Future.value();
@@ -386,8 +727,492 @@ final class EditorWorkspace {
     return languageService.provideHover(
       path: buffer.file.path,
       documentText: buffer.controller.text,
+      cursorOffset: offset,
+    );
+  }
+
+  /// Requests the definition of the symbol at [buffer]'s cursor.
+  Future<EditorLanguageLocation?> requestDefinition(EditorBuffer buffer) {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return Future.value();
+    }
+    return languageService.provideDefinition(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
       cursorOffset: buffer.controller.model.cursorOffset,
     );
+  }
+
+  /// Shared routing for single-target goto requests.
+  Future<EditorLanguageLocation?> _requestGotoLocation(
+    EditorBuffer buffer,
+    Future<EditorLanguageLocation?> Function(EditorLanguageService service)
+    request,
+  ) {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return Future.value();
+    }
+    return request(languageService);
+  }
+
+  /// Requests the declaration of the symbol at [buffer]'s cursor.
+  Future<EditorLanguageLocation?> requestDeclaration(EditorBuffer buffer) =>
+      _requestGotoLocation(
+        buffer,
+        (service) => service.provideDeclaration(
+          path: buffer.file.path,
+          documentText: buffer.controller.text,
+          cursorOffset: buffer.controller.model.cursorOffset,
+        ),
+      );
+
+  /// Requests the type definition of [buffer]'s cursor symbol.
+  Future<EditorLanguageLocation?> requestTypeDefinition(
+    EditorBuffer buffer,
+  ) => _requestGotoLocation(
+    buffer,
+    (service) => service.provideTypeDefinition(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+    ),
+  );
+
+  /// Requests an implementation of [buffer]'s cursor symbol.
+  Future<EditorLanguageLocation?> requestImplementation(
+    EditorBuffer buffer,
+  ) => _requestGotoLocation(
+    buffer,
+    (service) => service.provideImplementation(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+    ),
+  );
+
+  /// Requests the call hierarchy at [buffer]'s cursor in
+  /// [direction], flattened to search matches (depth-indented
+  /// labels) for display in the results panel.
+  Future<List<EditorSearchMatch>> requestCallHierarchyMatches(
+    EditorBuffer buffer,
+    EditorCallHierarchyDirection direction,
+  ) async {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return const [];
+    }
+    final tree = await languageService.provideCallHierarchy(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+      direction: direction,
+    );
+    final matches = <EditorSearchMatch>[];
+
+    Future<void> walk(EditorCallHierarchyItem item, int depth) async {
+      if (matches.length >= 100) return;
+      final location = item.location;
+      final open = _bufferForPath(location.path);
+      final file =
+          open?.file ??
+          files
+                  .where(
+                    (f) => p.canonicalize(f.path) == p.canonicalize(location.path),
+                  )
+                  .firstOrNull ??
+          _repository.entryForPath(location.path, root: root);
+      final String text;
+      try {
+        text =
+            open?.controller.text ?? await _repository.read(file);
+      } on FileSystemException {
+        return;
+      }
+      final document = TextDocument(text: text);
+      final offset = editorOffsetForLanguagePosition(
+        document,
+        location.line,
+        location.character,
+      );
+      final position = document.positionForOffset(offset);
+      matches.add(
+        EditorSearchMatch(
+          file: file,
+          line: position.line,
+          column: position.column,
+          offset: offset,
+          lineText:
+              '${'  ' * depth}${item.name} — '
+              '${document.lineAt(position.line).trim()}',
+        ),
+      );
+      for (final child in item.children) {
+        await walk(child, depth + 1);
+      }
+    }
+
+    for (final rootItem in tree) {
+      await walk(rootItem, 0);
+    }
+    return List.unmodifiable(matches);
+  }
+
+  /// Requests code actions at [buffer]'s cursor (or selection),
+  /// including diagnostics overlapping the requested range.
+  Future<List<EditorLanguageCodeAction>> requestCodeActions(
+    EditorBuffer buffer,
+  ) {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return Future.value(const []);
+    }
+    final document = buffer.controller.document;
+    final model = buffer.controller.model;
+    final int startOffset;
+    final int endOffset;
+    final selection = model.selectionBase;
+    final extent = model.selectionExtent;
+    if (selection != null && extent != null && model.hasSelection) {
+      startOffset = document.offsetForPosition(
+        TextPosition(line: selection.line, column: selection.column),
+      );
+      endOffset = document.offsetForPosition(
+        TextPosition(line: extent.line, column: extent.column),
+      );
+    } else {
+      startOffset = model.cursorOffset;
+      endOffset = model.cursorOffset;
+    }
+    final diagnostics = <EditorLanguageDiagnostic>[];
+    for (final diagnostic in buffer.controller.diagnostics) {
+      final start = diagnostic.startOffset;
+      final end = diagnostic.endOffset;
+      if (end < startOffset || start > endOffset) continue;
+      final lspStart = toEditorLanguagePosition(document, start);
+      final lspEnd = toEditorLanguagePosition(document, end);
+      diagnostics.add(
+        EditorLanguageDiagnostic(
+          startLine: lspStart.line,
+          startCharacter: lspStart.character,
+          endLine: lspEnd.line,
+          endCharacter: lspEnd.character,
+          severity: diagnostic.severity,
+          message: diagnostic.message ?? diagnostic.code ?? '',
+          code: diagnostic.code,
+          source: diagnostic.source,
+        ),
+      );
+    }
+    return languageService.provideCodeActions(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      request: EditorCodeActionRequest(
+        start: toEditorLanguagePosition(document, startOffset),
+        end: toEditorLanguagePosition(document, endOffset),
+        diagnostics: diagnostics,
+      ),
+    );
+  }
+
+  /// Executes a server [command] through the language service.
+  Future<void> executeCodeActionCommand(EditorLanguageCommand command) {
+    // Commands carry no language; execute on the fallback service.
+    final languageService = _languageService;
+    if (languageService == null) return Future.value();
+    return languageService.executeCommand(
+      name: command.name,
+      arguments: command.arguments,
+    );
+  }
+
+  /// Requests references to the symbol at [buffer]'s cursor,
+  /// enriched with per-file line text for display (capped at 100).
+  /// Raw reference locations at the cursor (for highlight
+  /// decorations). Empty when no language service supports the file.
+  Future<List<EditorLanguageLocation>> requestReferenceLocations(
+    EditorBuffer buffer,
+  ) async {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return const [];
+    }
+    return languageService.provideReferences(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+    );
+  }
+
+  Future<List<EditorSearchMatch>> requestReferences(EditorBuffer buffer) async {
+    final locations = await requestReferenceLocations(buffer);
+    final matches = <EditorSearchMatch>[];
+    for (final location in locations.take(100)) {
+      final open = _bufferForPath(location.path);
+      final file =
+          open?.file ??
+          files.where((f) => p.canonicalize(f.path) == p.canonicalize(location.path)).firstOrNull ??
+          _repository.entryForPath(location.path, root: root);
+      final String text;
+      try {
+        text = open?.controller.text ?? await _repository.read(file);
+      } on FileSystemException {
+        continue;
+      }
+      final document = TextDocument(text: text);
+      final offset = editorOffsetForLanguagePosition(
+        document,
+        location.line,
+        location.character,
+      );
+      final position = document.positionForOffset(offset);
+      matches.add(
+        EditorSearchMatch(
+          file: file,
+          line: position.line,
+          column: position.column,
+          offset: offset,
+          lineText: document.lineAt(position.line),
+        ),
+      );
+    }
+    return List.unmodifiable(matches);
+  }
+
+  /// Formats [buffer] through the language service, applying the
+  /// returned edits. Returns the number of edits applied.
+  Future<int> formatDocument(EditorBuffer buffer) async {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return 0;
+    }
+    final edits = await languageService.provideFormatting(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+    );
+    if (edits.isEmpty) return 0;
+    final result = await applyWorkspaceEdit(
+      EditorLanguageWorkspaceEdit(
+        editsByPath: {buffer.file.path: edits},
+      ),
+    );
+    return result.applied;
+  }
+
+  /// Renames the symbol at [buffer]'s cursor to [newName] through
+  /// the language service, returning the workspace edit (not yet
+  /// applied) or null when unsupported/unrenameable.
+  Future<EditorLanguageWorkspaceEdit?> renameSymbol(
+    EditorBuffer buffer,
+    String newName,
+  ) {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return Future.value();
+    }
+    return languageService.renameSymbol(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+      newName: newName,
+    );
+  }
+
+  /// Requests [buffer]'s document outline as display matches
+  /// (indented by symbol depth, name as the trailing text).
+  Future<List<EditorSearchMatch>> documentSymbols(EditorBuffer buffer) async {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return const [];
+    }
+    final symbols = await languageService.documentSymbols(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+    );
+    final document = buffer.controller.document;
+    final matches = <EditorSearchMatch>[];
+    for (final symbol in symbols) {
+      final offset = editorOffsetForLanguagePosition(
+        document,
+        symbol.location.line,
+        symbol.location.character,
+      );
+      final position = document.positionForOffset(offset);
+      matches.add(
+        EditorSearchMatch(
+          file: buffer.file,
+          line: position.line,
+          column: position.column,
+          offset: offset,
+          lineText: '${'  ' * symbol.depth}${symbol.name}',
+        ),
+      );
+    }
+    return matches;
+  }
+
+  /// Requests signature help at [buffer]'s cursor.
+  Future<EditorLanguageSignatureHelp?> requestSignatureHelp(
+    EditorBuffer buffer,
+  ) {
+    final languageService = _serviceFor(buffer.file.language);
+    if (languageService == null ||
+        !languageService.supports(buffer.file.language)) {
+      return Future.value();
+    }
+    return languageService.provideSignatureHelp(
+      path: buffer.file.path,
+      documentText: buffer.controller.text,
+      cursorOffset: buffer.controller.model.cursorOffset,
+    );
+  }
+
+  /// Applies [edit]'s text edits, returning how many were applied
+  /// and how many file operations were skipped (unsupported).
+  Future<({int applied, int skippedFileOps})> applyWorkspaceEdit(
+    EditorLanguageWorkspaceEdit edit,
+  ) async {
+    var applied = 0;
+    for (final entry in edit.editsByPath.entries) {
+      final edits = entry.value;
+      if (edits.isEmpty) continue;
+      final buffer = _bufferForPath(entry.key);
+      if (buffer != null) {
+        buffer.controller.text = _applyTextEdits(buffer.controller.text, edits);
+      } else {
+        final file = _repository.entryForPath(entry.key, root: root);
+        final text = await _repository.read(file);
+        await _repository.write(file, _applyTextEdits(text, edits));
+      }
+      applied += edits.length;
+    }
+    return (applied: applied, skippedFileOps: edit.fileOperationCount);
+  }
+
+  /// Applies LSP [edits] (UTF-16 ranges) to [text] in descending
+  /// order so earlier offsets stay valid.
+  String _applyTextEdits(String text, List<EditorLanguageTextEdit> edits) {
+    final sorted = [...edits]..sort((a, b) {
+      final byLine = b.startLine.compareTo(a.startLine);
+      return byLine != 0
+          ? byLine
+          : b.startCharacter.compareTo(a.startCharacter);
+    });
+    var result = text;
+    for (final edit in sorted) {
+      final document = TextDocument(text: result);
+      final startColumn = lspUtf16ToGraphemeColumn(
+        document,
+        edit.startLine,
+        edit.startCharacter,
+        roundUp: false,
+      );
+      final endColumn = lspUtf16ToGraphemeColumn(
+        document,
+        edit.endLine,
+        edit.endCharacter,
+        roundUp: false,
+      );
+      final lines = result.split('\n');
+      final prefix = document.lineGraphemesAt(edit.startLine).take(startColumn).join();
+      final suffix =
+          document.lineGraphemesAt(edit.endLine).skip(endColumn).join();
+      final replacement = prefix + edit.newText + suffix;
+      lines.replaceRange(
+        edit.startLine,
+        (edit.endLine + 1).clamp(edit.startLine + 1, lines.length),
+        replacement.split('\n'),
+      );
+      result = lines.join('\n');
+    }
+    return result;
+  }
+
+  /// Opens [location]'s document (activating it) and returns the
+  /// buffer with the grapheme offset for its LSP position.
+  Future<(EditorBuffer buffer, int offset)> openLocation(
+    EditorLanguageLocation location,
+  ) async {
+    final existing = _bufferForPath(location.path);
+    final buffer =
+        existing ??
+        await open(_repository.entryForPath(location.path, root: root));
+    final offset = editorOffsetForLanguagePosition(
+      buffer.controller.document,
+      location.line,
+      location.character,
+    );
+    return (buffer, offset);
+  }
+
+  /// Searches every file in the workspace for literal [query]
+  /// occurrences (case-sensitive), using live buffer text for open
+  /// files. Results are capped at [limit]; unreadable files are
+  /// skipped.
+  Future<List<EditorSearchMatch>> search(String query, {int limit = 200}) async {
+    if (query.isEmpty || limit <= 0) return const [];
+    final results = <EditorSearchMatch>[];
+    for (final file in files) {
+      final buffer = _bufferForPath(file.path);
+      final String text;
+      try {
+        text = buffer?.controller.text ?? await _repository.read(file);
+      } on FileSystemException {
+        continue;
+      }
+      if (!text.contains(query)) continue;
+      final document = TextDocument(text: text);
+      for (var line = 0; line < document.lineCount; line++) {
+        final lineText = document.lineAt(line);
+        var start = 0;
+        while (start <= lineText.length) {
+          final index = lineText.indexOf(query, start);
+          if (index < 0) break;
+          final offset = editorOffsetForLanguagePosition(document, line, index);
+          final position = document.positionForOffset(offset);
+          results.add(
+            EditorSearchMatch(
+              file: file,
+              line: position.line,
+              column: position.column,
+              offset: offset,
+              lineText: lineText,
+            ),
+          );
+          if (results.length >= limit) return List.unmodifiable(results);
+          start = index + 1;
+        }
+      }
+    }
+    return List.unmodifiable(results);
+  }
+
+  /// Opens [match]'s file (activating it) and returns the buffer
+  /// with the match offset clamped to its document.
+  Future<(EditorBuffer buffer, int offset)> openMatch(
+    EditorSearchMatch match,
+  ) async {
+    final buffer =
+        _bufferForPath(match.file.path) ?? await open(match.file);
+    final length = buffer.controller.document.length;
+    return (buffer, match.offset.clamp(0, length));
+  }
+
+  EditorBuffer? _bufferForPath(String path) {
+    final canonical = p.canonicalize(path);
+    for (final buffer in _buffers.values) {
+      if (p.canonicalize(buffer.file.path) == canonical) return buffer;
+    }
+    return null;
   }
 
   Future<void> saveActive() async {
@@ -426,14 +1251,19 @@ final class EditorWorkspace {
     if (buffer.controller.text == savedText) {
       buffer.markSaved();
     }
-    _languageService?.saveDocument(path: buffer.file.path, text: savedText);
+    _serviceFor(buffer.file.language)?.saveDocument(
+      path: buffer.file.path,
+      text: savedText,
+    );
   }
 
   void close(EditorBuffer buffer) {
+    _inlayTimers.remove(buffer.file.path)?.cancel();
+    _foldTimers.remove(buffer.file.path)?.cancel();
     final index = openBuffers.indexOf(buffer);
     final removed = _buffers.remove(buffer.file.path);
     if (removed == null) return;
-    _languageService?.closeDocument(buffer.file.path);
+    _serviceFor(buffer.file.language)?.closeDocument(buffer.file.path);
     removed.dispose();
     if (_activePath == buffer.file.path) {
       final remaining = openBuffers;
@@ -443,15 +1273,154 @@ final class EditorWorkspace {
     }
   }
 
+  /// Re-discovers workspace files and notifies listeners.
+  Future<void> refreshFiles() async {
+    final discovered = await _repository.discover(
+      root,
+      includeHidden: includeHidden,
+    );
+    final discoveredPaths = {for (final f in discovered) f.path};
+    files = [
+      ...discovered,
+      // Keep entries for open buffers discovery no longer returns
+      // (e.g. externally opened unsupported files).
+      for (final buffer in _buffers.values)
+        if (!discoveredPaths.contains(buffer.file.path)) buffer.file,
+    ];
+    if (!_disposed) {
+      _events.add(const EditorWorkspaceEvent(filesChanged: true));
+    }
+  }
+
+  String _resolveWithinRoot(String relativePath) {
+    final canonicalRoot = p.canonicalize(root);
+    final target = p.canonicalize(p.join(canonicalRoot, relativePath));
+    if (!p.isWithin(canonicalRoot, target)) {
+      throw ArgumentError('Path escapes the workspace: $relativePath');
+    }
+    return target;
+  }
+
+  /// Creates an empty file at [relativePath] (creating parent
+  /// directories), refreshes discovery, and returns its entry.
+  Future<EditorFileEntry> createFile(String relativePath) async {
+    final target = _resolveWithinRoot(relativePath);
+    final file = File(target);
+    if (await file.exists()) {
+      throw StateError('File already exists: $relativePath');
+    }
+    await file.parent.create(recursive: true);
+    await file.writeAsString('');
+    await refreshFiles();
+    return _repository.entryForPath(target, root: root);
+  }
+
+  /// Renames [buffer]'s file to [newRelativePath] on disk, updates
+  /// the buffer identity in place, and refreshes discovery.
+  Future<EditorFileEntry> renameFile(
+    EditorBuffer buffer,
+    String newRelativePath,
+  ) async {
+    final target = _resolveWithinRoot(newRelativePath);
+    final oldPath = buffer.file.path;
+    final oldLanguage = buffer.file.language;
+    if (target == oldPath) {
+      throw StateError('New path is the same as the current path.');
+    }
+    if (await File(target).exists()) {
+      throw StateError('File already exists: $newRelativePath');
+    }
+    await File(target).parent.create(recursive: true);
+    await File(oldPath).rename(target);
+    final entry = _repository.entryForPath(target, root: root);
+    _buffers.remove(oldPath);
+    buffer.file = entry;
+    _buffers[entry.path] = buffer;
+    if (_activePath == oldPath) _activePath = entry.path;
+    _serviceFor(oldLanguage)?.closeDocument(oldPath);
+    _serviceFor(entry.language)?.openDocument(
+      path: entry.path,
+      languageId: entry.language,
+      text: buffer.controller.text,
+    );
+    await refreshFiles();
+    return entry;
+  }
+
+  /// Saves [buffer] under a new [relativePath] inside the
+  /// workspace (creating parent directories), repointing the
+  /// buffer at the new file. The previous file is left untouched.
+  Future<EditorFileEntry> saveAs(
+    EditorBuffer buffer,
+    String relativePath,
+  ) async {
+    final target = _resolveWithinRoot(relativePath);
+    final oldPath = buffer.file.path;
+    final oldLanguage = buffer.file.language;
+    if (target == oldPath) {
+      await save(buffer);
+      return buffer.file;
+    }
+    if (_buffers.containsKey(target)) {
+      throw StateError('File already open: $relativePath');
+    }
+    await File(target).parent.create(recursive: true);
+    final entry = _repository.entryForPath(target, root: root);
+    await _repository.write(entry, buffer.controller.text);
+    _buffers.remove(oldPath);
+    buffer.file = entry;
+    _buffers[entry.path] = buffer;
+    if (_activePath == oldPath) _activePath = entry.path;
+    buffer.markSaved();
+    _serviceFor(oldLanguage)?.closeDocument(oldPath);
+    _serviceFor(entry.language)?.openDocument(
+      path: entry.path,
+      languageId: entry.language,
+      text: buffer.controller.text,
+    );
+    await refreshFiles();
+    return entry;
+  }
+
+  /// Saves every open buffer.
+  Future<void> saveAll() async {
+    for (final buffer in openBuffers) {
+      await save(buffer);
+    }
+  }
+
+  /// Deletes [file] from disk, closing its buffer if open.
+  Future<void> deleteFile(EditorFileEntry file) async {
+    await File(file.path).delete();
+    final buffer = _buffers[file.path];
+    if (buffer != null) {
+      close(buffer);
+    }
+    await refreshFiles();
+  }
+
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    for (final timer in _inlayTimers.values) {
+      timer.cancel();
+    }
+    _inlayTimers.clear();
+    for (final timer in _foldTimers.values) {
+      timer.cancel();
+    }
+    _foldTimers.clear();
     for (final buffer in _buffers.values) {
       buffer.dispose();
     }
     _buffers.clear();
-    unawaited(_languageSubscription?.cancel());
-    unawaited(_languageService?.dispose());
+    for (final subscription in _languageSubscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _languageSubscriptions.clear();
+    for (final service in _allLanguageServices) {
+      unawaited(service.dispose());
+    }
     unawaited(_events.close());
   }
 }
