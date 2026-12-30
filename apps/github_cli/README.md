@@ -55,6 +55,20 @@ Action ids are the shortcut names shown in the `?` help (e.g. `viewDiff`,
 `submitReview`, `diffToggleFiles`). Unknown ids and malformed entries are
 ignored. The help dialog and footer labels reflect overrides.
 
+## Demo
+
+`.vhs/github_cli.tape` records a GIF of the dashboard against
+`dart-lang/sdk` (requires [VHS](https://github.com/charmbracelet/vhs) and an
+authenticated `gh`):
+
+```sh
+vhs apps/github_cli/.vhs/github_cli.tape
+```
+
+Replay scenarios in `scenarios/` drive the app headlessly through the
+replay harness (e.g. `--replay-scenario=diff_review_keys`); they parse via
+`loadGithubCliReplayPlan` and are covered by `test/app_test.dart`.
+
 ## Development
 
 From the repository root:

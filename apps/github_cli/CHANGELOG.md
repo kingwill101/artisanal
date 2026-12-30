@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Demo collateral: `diff_review_keys` replay scenario (parses via
+  the replay harness, covered by a test) and a VHS tape under
+  `.vhs/` for recording the README GIF against a live repo.
 - Create pull request from a branch (`P` / palette): wizard dialog
   (branch → title → body → draft) backed by new
   `loadBranches`/`createPullRequest` client calls; on success the

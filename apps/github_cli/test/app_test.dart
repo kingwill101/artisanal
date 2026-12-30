@@ -2032,6 +2032,42 @@ void main() {
     expect(comment.reactions, {'+1': 3, 'heart': 2});
   });
 
+  test('diff_review_keys replay scenario parses', () async {
+    const config = ReplayHarnessConfig(
+      scenarioPath: 'diff_review_keys',
+      tracePath: null,
+      scriptFilter: '',
+      sessionOut: '',
+      scenarioOut: null,
+      scenarioName: '',
+      scenarioDescription: '',
+      speed: 1,
+      minSleepUs: 30000,
+      leadInMs: 3500,
+      screenWidth: 0,
+      screenHeight: 0,
+      fixedRightWidth: 0,
+      blockInput: false,
+      loop: false,
+      keepOpen: false,
+      timeoutSeconds: 180,
+      convertOnly: false,
+      captureTrace: false,
+      traceOut: '',
+      traceTags: '',
+      captureDispatch: false,
+      summaryCount: 0,
+      maxSpanUs: 0,
+      traceFromUs: null,
+      traceToUs: null,
+      traceIncludeHoverMoves: false,
+    );
+
+    final plan = await loadGithubCliReplayPlan(config);
+    expect(plan, isNotNull);
+    expect(plan!.actionCount, greaterThan(5));
+  });
+
   test(
     'create PR wizard picks branch, title, body, draft and submits',
     () async {
