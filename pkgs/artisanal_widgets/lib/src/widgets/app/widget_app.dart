@@ -1,6 +1,9 @@
 /// WidgetApp integrates widgets with the TUI program loop.
 library;
 
+export '../selection/selection.dart'
+    show GlobalSelectionScope, TextSelectionMode;
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as dev;
@@ -52,17 +55,40 @@ import 'package:artisanal/style.dart'
 import 'package:artisanal/terminal.dart' show KeyType;
 
 import '../core/element.dart'
-    show BuildOwner, Element, ElementTree, HitTestElementEntry, StatefulElement;
+    show
+        BuildOwner,
+        Element,
+        ElementTree,
+        HitTestElementEntry,
+        RenderObjectElement,
+        StatefulElement;
 import '../core/framework.dart'
     show BuildContext, State, StatefulWidget, StatelessWidget;
 import '../focus/focus.dart' show FocusScope;
 import '../layout/geometry.dart' show BoxConstraints, Size;
 import '../layout/column.dart' show Column;
 import '../layout/expanded.dart' show Expanded;
+import '../layout/gesture_detector.dart' show GestureDetector;
 import '../layout/image.dart' show ImageAutoMode, withImageAutoConfiguration;
 import '../layout/text.dart' show Text;
-import '../scroll/scroll_widgets.dart' show SingleChildScrollView;
+import '../input/input_widgets.dart'
+    show TextArea, TextField, blurFocusedTextInput, hasFocusedTextInput;
+import '../rendering/render_layout.dart' show RenderText;
+import '../scroll/scroll_widgets.dart'
+    show RenderScrollbar, ScrollView, SingleChildScrollView, VirtualListView;
+import '../selection/selection.dart'
+    show
+        GlobalSelectionScope,
+        RenderSelectableText,
+        SelectionController,
+        TextSelectionMode,
+        applyGlobalSelectionHighlighting,
+        resolveSelectionHighlightStyleForTree,
+        selectionAreaShadowsElement,
+        selectionPointHitsText,
+        syncGlobalSelectionParticipants;
 import '../core/key.dart';
+import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../media/media_query.dart' show MediaQuery, MediaQueryData;
 import '../core/widget.dart';
 import '../core/accessibility.dart';
@@ -74,6 +100,8 @@ import 'performance.dart';
 import 'render_metrics_provider.dart';
 
 const int _widgetRenderTraceThresholdUs = 5000;
+
+enum _GlobalPressDecision { consumed, cleared, notHandled }
 
 /// Runs a widget tree using an element hierarchy.
 ///
@@ -92,8 +120,16 @@ class WidgetApp
     this.handleFrameTick = false,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
+    TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
+    this.copySelectionOnRelease = false,
+    this.nowProvider,
     bool debugRebuilds = false,
-  }) : _mediaQueryData = MediaQueryData.zero,
+  }) : _textSelectionMode = textSelectionMode,
+       _globalSelectionController =
+           textSelectionMode == TextSelectionMode.global
+           ? SelectionController(nowProvider: nowProvider)
+           : null,
+       _mediaQueryData = MediaQueryData.zero,
        _sessionImageCapabilities =
            initialImageCapabilities ?? TerminalCapabilities(),
        _sessionImageCellPixelWidth = initialImageCellPixelWidth,
@@ -104,10 +140,13 @@ class WidgetApp
         key: _mediaQueryKey,
         data: MediaQueryData.zero,
         metricsHolder: _metricsHolder,
+        selectionController: _globalSelectionController,
+        selectionMode: textSelectionMode,
         child: root,
       ),
       owner: BuildOwner(debugRebuilds: debugRebuilds),
     );
+    _globalSelectionController?.addListener(_handleGlobalSelectionChanged);
   }
 
   Widget root;
@@ -165,6 +204,73 @@ class WidgetApp
   /// anywhere via [RenderMetricsInjector.instance].
   final bool enableRenderMetricsInjection;
 
+  TextSelectionMode _textSelectionMode;
+
+  /// How text selection is wired up for this app.
+  ///
+  /// Defaults to [TextSelectionMode.scopedOnly], preserving the existing
+  /// widget-scoped selection surfaces. Set to [TextSelectionMode.global] to
+  /// enable app-wide cell drag selection across all text renderables.
+  ///
+  /// Changing this at runtime clears any active global selection and
+  /// rebuilds the selection scope for the tree.
+  TextSelectionMode get textSelectionMode => _textSelectionMode;
+
+  set textSelectionMode(TextSelectionMode mode) {
+    if (_textSelectionMode == mode) return;
+    _textSelectionMode = mode;
+    final previous = _globalSelectionController;
+    if (mode == TextSelectionMode.global) {
+      final controller = SelectionController(nowProvider: nowProvider);
+      _globalSelectionController = controller;
+      controller.addListener(_handleGlobalSelectionChanged);
+    } else if (previous != null) {
+      _globalSelectionController = null;
+      previous.removeListener(_handleGlobalSelectionChanged);
+      _globalSelectionParticipants.clear();
+      if (_globalDragActive) {
+        _globalDragActive = false;
+        _globalCancelledReleasePending = true;
+      }
+      previous.clearSelection();
+    }
+    _updateSelectionModeTree();
+    _dirty = true;
+    _selectionOverlayDirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
+
+  /// Whether a global drag release copies the selected text to the clipboard.
+  ///
+  /// Defaults to `false`; apps opt into OpenTUI-style copy-on-release.
+  final bool copySelectionOnRelease;
+
+  /// Optional logical clock used for multi-click selection timing.
+  final DateTime Function()? nowProvider;
+
+  SelectionController? _globalSelectionController;
+  final Set<Object> _globalSelectionParticipants = <Object>{};
+  bool _globalDragActive = false;
+  bool _globalCancelledReleasePending = false;
+  bool _selectionOverlayDirty = false;
+
+  /// The app-owned [SelectionController] in global selection mode, or `null`.
+  SelectionController? get globalSelectionController =>
+      _globalSelectionController;
+
+  /// Alias for [globalSelectionController].
+  SelectionController? get selectionController => _globalSelectionController;
+
+  /// The text selected by the app-wide global selection, or `''`.
+  String get globalSelectedText =>
+      _globalSelectionController?.getSelectedRegisteredText() ?? '';
+
+  /// Clears the app-wide global selection.
+  void clearGlobalSelection() {
+    _globalSelectionController?.clearSelection();
+  }
+
   late final ElementTree _tree;
   bool _disposed = false;
   static const Key _mediaQueryKey = ValueKey<String>('_media_query_host');
@@ -208,6 +314,9 @@ class WidgetApp
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _globalSelectionController?.removeListener(_handleGlobalSelectionChanged);
+    _globalSelectionParticipants.clear();
+    _globalDragActive = false;
     _tree.unmount();
     _cachedView = null;
     _cachedViewObject = null;
@@ -491,6 +600,8 @@ class WidgetApp
             key: _mediaQueryKey,
             data: _mediaQueryData,
             metricsHolder: _metricsHolder,
+            selectionController: _globalSelectionController,
+            selectionMode: textSelectionMode,
             child: _currentRoot(),
           ),
         );
@@ -531,6 +642,50 @@ class WidgetApp
             (element) => !element.state.mounted,
           );
         }
+        if (msg.action == MouseAction.press &&
+            msg.button == MouseButton.left &&
+            _globalCancelledReleasePending) {
+          _globalCancelledReleasePending = false;
+        }
+        if (_globalCancelledReleasePending &&
+            msg.action == MouseAction.release &&
+            msg.button == MouseButton.left) {
+          // A global drag was cancelled before the button came up. Consume
+          // that release so it cannot activate a control that never got the
+          // matching press.
+          _globalCancelledReleasePending = false;
+          root = _currentRoot();
+          _dirty = _dirty || _tree.hasDirty || _tree.hasPaintDirty;
+          return (this, _coalesceCommands(cmds));
+        }
+        final isWheel =
+            msg.action == MouseAction.wheel ||
+            msg.button == MouseButton.wheelUp ||
+            msg.button == MouseButton.wheelDown ||
+            msg.button == MouseButton.wheelLeft ||
+            msg.button == MouseButton.wheelRight;
+        if (_globalDragActive && isWheel) {
+          // Do not let a wheel scroll leave screen-space selection endpoints
+          // pointing at different content; cancel the drag and let the wheel
+          // dispatch normally.
+          _globalDragActive = false;
+          _globalCancelledReleasePending = true;
+          _globalSelectionController?.clearSelection();
+        } else if (_globalDragActive &&
+            (msg.action == MouseAction.motion ||
+                msg.action == MouseAction.release ||
+                msg.action == MouseAction.press)) {
+          final cmd = _handleGlobalSelectionDrag(msg);
+          if (cmd != null) cmds.add(cmd);
+          root = _currentRoot();
+          _dirty = _dirty || _tree.hasDirty || _tree.hasPaintDirty;
+          if (TuiTrace.captureDispatchEnabled) {
+            TuiTrace.log(
+              'widget_app.update end (global selection) dirty=$_dirty',
+            );
+          }
+          return (this, _coalesceCommands(cmds));
+        }
         // --- Mouse capture: active drag/press owner gets the event first ---
         final capture = _tree.mouseCapture;
         if (capture != null) {
@@ -566,6 +721,22 @@ class WidgetApp
               'mouse=(${msg.x},${msg.y}) '
               'dt=${hitSw?.elapsedMicroseconds ?? -1}us',
             );
+          }
+          if (_globalSelectionController != null &&
+              msg.action == MouseAction.press &&
+              msg.button == MouseButton.left) {
+            final decision = _handleGlobalSelectionPress(msg, hits);
+            if (decision == _GlobalPressDecision.consumed) {
+              root = _currentRoot();
+              _dirty = _dirty || _tree.hasDirty || _tree.hasPaintDirty;
+              if (TuiTrace.captureDispatchEnabled) {
+                TuiTrace.log(
+                  'widget_app.update end (global selection press) '
+                  'dirty=$_dirty',
+                );
+              }
+              return (this, _coalesceCommands(cmds));
+            }
           }
           if (hits.isNotEmpty) {
             // Dispatch a HitTestMouseMsg starting from the deepest hit element,
@@ -690,13 +861,25 @@ class WidgetApp
 
       final Stopwatch? dispatchSw = TuiTrace.enabled ? Stopwatch() : null;
       dispatchSw?.start();
-      final cmd = _tree.dispatch(msg);
+      var cmd = _tree.dispatch(msg);
       dispatchSw?.stop();
       if (TuiTrace.captureDispatchEnabled) {
         TuiTrace.log(
           'widget_app.dispatch ${msg.runtimeType} '
           'dt=${dispatchSw?.elapsedMicroseconds ?? -1}us',
         );
+      }
+      final globalSelection = _globalSelectionController;
+      if (cmd == null &&
+          msg is KeyMsg &&
+          msg.key.ctrl &&
+          msg.key.char == 'c' &&
+          globalSelection != null &&
+          !hasFocusedTextInput(_tree.root)) {
+        final selected = globalSelection.getSelectedRegisteredText();
+        if (selected.isNotEmpty) {
+          cmd = Cmd.setClipboard(selected);
+        }
       }
       if (cmd != null) cmds.add(cmd);
 
@@ -745,6 +928,8 @@ class WidgetApp
         key: _mediaQueryKey,
         data: _mediaQueryData,
         metricsHolder: _metricsHolder,
+        selectionController: _globalSelectionController,
+        selectionMode: textSelectionMode,
         child: _ErrorScreen(
           error: error.toString(),
           stackTrace: stackTrace.toString(),
@@ -765,6 +950,8 @@ class WidgetApp
           key: _mediaQueryKey,
           data: _mediaQueryData,
           metricsHolder: _metricsHolder,
+          selectionController: _globalSelectionController,
+          selectionMode: textSelectionMode,
           child: _savedRootBeforeError!,
         ),
       );
@@ -833,6 +1020,10 @@ class WidgetApp
   @override
   Object view() {
     if (_disposed) return '';
+    final globalSelection = _globalSelectionController;
+    if (globalSelection != null) {
+      _syncGlobalSelectionParticipants(globalSelection);
+    }
     final preRenderBackgroundColor = _resolveTerminalBackgroundColor(
       backgroundColorBuilder?.call() ?? backgroundColor,
     );
@@ -848,6 +1039,7 @@ class WidgetApp
     if (!_dirty &&
         !_tree.hasDirty &&
         !backgroundChanged &&
+        !_selectionOverlayDirty &&
         _cachedViewObject != null &&
         !_tree.hasPaintDirty) {
       if (TuiTrace.captureDispatchEnabled) {
@@ -878,9 +1070,25 @@ class WidgetApp
       // The normal (structured) error screen remains dismissible and is
       // cached only after it renders successfully.
       _dirty = false;
+      if (globalSelection != null) {
+        // Lazy render objects may only be mounted during the render pass.
+        _syncGlobalSelectionParticipants(globalSelection);
+      }
     }
 
     _recordAndPublishKeyRenderLatency();
+
+    var content = baseContent;
+    if (globalSelection != null &&
+        globalSelection.hasSelection &&
+        baseContent.isNotEmpty) {
+      content = applyGlobalSelectionHighlighting(
+        baseContent.split('\n'),
+        globalSelection,
+        highlightStyle: resolveSelectionHighlightStyleForTree(_tree.root),
+      ).join('\n');
+    }
+    _selectionOverlayDirty = false;
 
     final resolvedBackgroundColor = _resolveTerminalBackgroundColor(
       backgroundColorBuilder?.call() ?? backgroundColor,
@@ -888,14 +1096,181 @@ class WidgetApp
     _cachedBackgroundColor = resolvedBackgroundColor;
     if (resolvedBackgroundColor != null) {
       final viewObj = View(
-        content: baseContent,
+        content: content,
         backgroundColor: resolvedBackgroundColor,
       );
       _cachedViewObject = viewObj;
       return viewObj;
     }
-    _cachedViewObject = baseContent;
-    return baseContent;
+    _cachedViewObject = content;
+    return content;
+  }
+
+  void _syncGlobalSelectionParticipants(SelectionController controller) {
+    syncGlobalSelectionParticipants(
+      controller: controller,
+      root: _tree.root,
+      managedOwners: _globalSelectionParticipants,
+    );
+    if (_globalDragActive && !controller.selecting) {
+      _globalDragActive = false;
+      _globalCancelledReleasePending = true;
+    }
+  }
+
+  void _handleGlobalSelectionChanged() {
+    if (_disposed) return;
+    _selectionOverlayDirty = true;
+    _cachedViewObject = null;
+  }
+
+  Cmd? _handleGlobalSelectionDrag(MouseMsg msg) {
+    final ctrl = _globalSelectionController;
+    if (ctrl == null) return null;
+    if (msg.action == MouseAction.motion) {
+      final target = ctrl.snapToParticipantRow((
+        x: msg.x.toInt(),
+        y: msg.y.toInt(),
+      ));
+      if (target != null) {
+        ctrl.updateGlobalDragSelection(target);
+      }
+      return null;
+    }
+    if (msg.action == MouseAction.release &&
+        (msg.button == MouseButton.left || msg.button == MouseButton.none)) {
+      final target = ctrl.snapToParticipantRow((
+        x: msg.x.toInt(),
+        y: msg.y.toInt(),
+      ));
+      if (target != null) {
+        ctrl.updateGlobalDragSelection(target);
+      }
+      _globalDragActive = false;
+      ctrl.finishGlobalDragSelection();
+      if (copySelectionOnRelease) {
+        final text = ctrl.getSelectedRegisteredText();
+        if (text.isNotEmpty) {
+          return Cmd.setClipboard(text);
+        }
+      }
+    }
+    return null;
+  }
+
+  _GlobalPressDecision _handleGlobalSelectionPress(
+    MouseMsg event,
+    List<HitTestElementEntry> hits,
+  ) {
+    final ctrl = _globalSelectionController;
+    if (ctrl == null) return _GlobalPressDecision.notHandled;
+    if (event.button != MouseButton.left || event.action != MouseAction.press) {
+      return _GlobalPressDecision.notHandled;
+    }
+
+    if (hits.isNotEmpty) {
+      final deepest = hits.first;
+      final hitMsg = HitTestMouseMsg(
+        event: event,
+        localX: deepest.localX,
+        localY: deepest.localY,
+      );
+      final ro = deepest.element.renderObject;
+      if (ro != null &&
+          (ro is RenderText ||
+              (ro is RenderSelectableText &&
+                  ro.participatesInGlobalSelection)) &&
+          ctrl.hasParticipant(ro) &&
+          selectionPointHitsText(ro, deepest.localX, deepest.localY) &&
+          !_elementHasInteractiveClaim(deepest.element, hitMsg)) {
+        blurFocusedTextInput(_tree.root);
+        final point =
+            ctrl.snapToParticipantRow((
+              x: event.x.toInt(),
+              y: event.y.toInt(),
+            )) ??
+            (x: event.x.toInt(), y: event.y.toInt());
+        if (event.ctrl && ctrl.selectionStart != null) {
+          ctrl.beginGlobalDragSelection(point, extend: true);
+        } else {
+          final clickCount = ctrl.registerClick(point);
+          if (clickCount == 2 && ctrl.selectGlobalWordAt(point)) {
+            return _GlobalPressDecision.consumed;
+          }
+          if (clickCount >= 3 && ctrl.selectGlobalLineAt(point)) {
+            return _GlobalPressDecision.consumed;
+          }
+          ctrl.beginGlobalDragSelection(point);
+        }
+        _globalDragActive = true;
+        return _GlobalPressDecision.consumed;
+      }
+      if (_elementHasInteractiveClaim(deepest.element, hitMsg)) {
+        return _GlobalPressDecision.notHandled;
+      }
+    }
+
+    // A press that hits neither selectable text nor an interactive element
+    // clears the global selection. Other surfaces keep their own clearing.
+    if (ctrl.hasSelection) {
+      ctrl.clearSelection();
+    }
+    return _GlobalPressDecision.cleared;
+  }
+
+  bool _elementHasInteractiveClaim(Element element, HitTestMouseMsg msg) {
+    final event = msg.event;
+    if (selectionAreaShadowsElement(element)) return true;
+    Element? current = element;
+    while (current != null) {
+      final widget = current.widget;
+      if (widget is GestureDetector &&
+          widget.enabled &&
+          _gestureClaimsPointer(widget)) {
+        return true;
+      }
+      if (current is StatefulElement) {
+        final state = current.state;
+        if (state is MouseInputClaimant) {
+          if ((state as MouseInputClaimant).claimsMouseInput(msg)) {
+            return true;
+          }
+        }
+      }
+      if (widget is TextField || widget is TextArea) {
+        return true;
+      }
+      if (current is RenderObjectElement) {
+        final ro = current.renderObject;
+        if (ro is RenderSelectableText && !ro.participatesInGlobalSelection) {
+          return true;
+        }
+        if (ro is RenderScrollbar &&
+            ro.isPointOnTrack(event.x.toDouble(), event.y.toDouble())) {
+          return true;
+        }
+      }
+      if ((widget is ScrollView && widget.enableSelection) ||
+          (widget is SingleChildScrollView && widget.enableSelection) ||
+          (widget is VirtualListView && widget.enableSelection)) {
+        return true;
+      }
+      current = current.parent;
+    }
+    return false;
+  }
+
+  bool _gestureClaimsPointer(GestureDetector gesture) {
+    return gesture.onTap != null ||
+        gesture.onTapDown != null ||
+        gesture.onTapUp != null ||
+        gesture.onDoubleTap != null ||
+        gesture.onLongPress != null ||
+        gesture.onLongPressStart != null ||
+        gesture.onLongPressEnd != null ||
+        gesture.onDragStart != null ||
+        gesture.onDragUpdate != null ||
+        gesture.onDragEnd != null;
   }
 
   /// Invalidates all cached state so the next [view] call fully rebuilds
@@ -1045,6 +1420,8 @@ class WidgetApp
           key: _mediaQueryKey,
           data: _mediaQueryData,
           metricsHolder: _metricsHolder,
+          selectionController: _globalSelectionController,
+          selectionMode: textSelectionMode,
           child: _currentRoot(),
         ),
       );
@@ -1059,6 +1436,20 @@ class WidgetApp
     }
     return widget;
   }
+
+  void _updateSelectionModeTree() {
+    if (_disposed) return;
+    _tree.update(
+      _MediaQueryHost(
+        key: _mediaQueryKey,
+        data: _mediaQueryData,
+        metricsHolder: _metricsHolder,
+        selectionController: _globalSelectionController,
+        selectionMode: _textSelectionMode,
+        child: _currentRoot(),
+      ),
+    );
+  }
 }
 
 class _MediaQueryHost extends StatelessWidget {
@@ -1066,11 +1457,15 @@ class _MediaQueryHost extends StatelessWidget {
     super.key,
     required this.data,
     required this.metricsHolder,
+    required this.selectionMode,
+    this.selectionController,
     required this.child,
   });
 
   final MediaQueryData data;
   final RenderMetricsHolder metricsHolder;
+  final SelectionController? selectionController;
+  final TextSelectionMode selectionMode;
   final Widget child;
 
   @override
@@ -1079,7 +1474,11 @@ class _MediaQueryHost extends StatelessWidget {
       data: data,
       child: RenderMetricsProvider(
         holder: metricsHolder,
-        child: FocusScope(child: child),
+        child: GlobalSelectionScope(
+          controller: selectionController,
+          mode: selectionMode,
+          child: FocusScope(child: child),
+        ),
       ),
     );
   }

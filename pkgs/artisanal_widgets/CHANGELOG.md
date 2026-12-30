@@ -2,6 +2,22 @@
 
 ## 0.5.0
 
+- Opt-in global text selection: `WidgetApp` now accepts
+  `textSelectionMode` (`global`, `scopedOnly` default, `disabled`) and
+  `copySelectionOnRelease`. In `global` mode `WidgetApp` owns a
+  `SelectionController` exposed through `GlobalSelectionScope`, registers
+  plain `Text`/rich text renderables from the render tree, supports
+  cross-widget drag selection with Ctrl+press extension, highlights selected
+  cells in the final frame, and copies on release when configured. Existing
+  `SelectionArea` subtrees shadow global selection and the default
+  `scopedOnly` mode preserves prior behavior. Global selection respects
+  clipping/occlusion, clears when content scrolls, preserves link, menu, and
+  focused-input interactions, and honors widget/rich-text selection highlight
+  style overrides over the app theme fallback. The active mode can be changed at runtime
+  through `WidgetApp.textSelectionMode`, and `GlobalSelectionScope.modeOf`
+  exposes it to descendants. The selection demo (`example/selection/main.dart`)
+  switches between all three modes.
+
 - Add `ProgramStatusBar`, a compact OSC 7501 program status summary widget
   backed by `ProgramStatusStore` or `ProgramStatusPresentation`.
 
