@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `Ansi.stripAnsi` fast-paths strings containing neither ESC nor
+  C1 control bytes, skipping the regex in render-hot measurement
+  loops. Output is unchanged for all inputs.
+
 ## 0.7.0
 
 - `Program` now watches SIGTERM and SIGHUP (where supported) and

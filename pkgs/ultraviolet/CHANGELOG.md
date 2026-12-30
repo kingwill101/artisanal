@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `mayContainTerminalGraphics` is now a single-pass code-unit scan
+  instead of up to three native string searches per measurement;
+  it was the top self-time hotspot (11%) when profiling editor
+  scrolling. Semantics unchanged.
+- `_visibleStringWidth` no longer re-expands tabs per line;
+  `styledStringBounds` already expands tabs before splitting.
+
 ## 0.7.0
 
 - Added optional clipped `Buffer.draw` so out-of-bounds destinations write the
