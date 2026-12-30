@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'scroll_behavior.dart';
 
+import 'package:artisanal/behaviors.dart' as core_behaviors;
 import 'package:artisanal/runtime.dart'
     show
         Cmd,
@@ -144,11 +145,12 @@ class WidgetScrollController implements ScrollController {
   /// The offset is clamped to the available range when the first layout
   /// supplies viewport and content metrics.
   WidgetScrollController({int initialOffset = 0})
-    : _offset = math.max(0, initialOffset);
+    : _scroll = core_behaviors.ScrollBehavior(offset: initialOffset);
 
-  int _offset;
-  int _viewportExtent = 0;
-  int _contentExtent = 0;
+  // Offset/extent clamping and wheel math are delegated to the shared
+  // behavior from `package:artisanal/behaviors.dart`; listeners, selection,
+  // thumb-drag deferral, and tracing stay local to this widget host.
+  final core_behaviors.ScrollBehavior _scroll;
   final Set<void Function()> _listeners = <void Function()>{};
 
   // True while the user is actively dragging a linked scrollbar thumb.
@@ -159,6 +161,11 @@ class WidgetScrollController implements ScrollController {
   // Latest measured content extent while thumb drag is active.
   // Changes are deferred until drag ends to avoid mid-drag remapping/clamping.
   int? _deferredContentExtent;
+
+  /// Whether content growth keeps the view pinned to the end while it was at
+  /// the end before the layout update.
+  bool get stickToEnd => _scroll.stickToEnd;
+  set stickToEnd(bool value) => _scroll.stickToEnd = value;
 
   /// When true, scrolls to the bottom (maxOffset) on the next updateMetrics
   /// call that has non-zero content. Auto-cleared after the jump.
@@ -211,28 +218,30 @@ class WidgetScrollController implements ScrollController {
     if (!active && _deferredContentExtent != null) {
       final target = _deferredContentExtent!;
       _deferredContentExtent = null;
-      if (target != _contentExtent) {
-        final beforeContent = _contentExtent;
-        final beforeOffset = _offset;
-        _contentExtent = target;
-        if (autoScrollToBottom && _contentExtent > _viewportExtent) {
+      if (target != _scroll.contentExtent) {
+        final beforeContent = _scroll.contentExtent;
+        final beforeOffset = _scroll.offset;
+        final clamped = _scroll.updateMetrics(
+          viewportExtent: _scroll.viewportExtent,
+          contentExtent: target,
+        );
+        if (autoScrollToBottom &&
+            _scroll.contentExtent > _scroll.viewportExtent) {
           autoScrollToBottom = false;
-          _offset = maxOffset;
+          _scroll.jumpTo(_scroll.maxOffset);
         }
-
-        final clamped = _clampOffset();
-        // Clamping already notifies. Extent-only changes also need a repaint
-        // so the scrollbar and viewport agree immediately after release.
-        if (!clamped) _notifyListeners();
+        // Clamping and extent-only changes both need a repaint so the
+        // scrollbar and viewport agree immediately after release.
+        _notifyListeners();
         _traceScroll(
           'widget_scroll.metrics.deferred '
-          'content=$beforeContent->$_contentExtent '
-          'offset=$beforeOffset->$_offset max=$maxOffset '
+          'content=$beforeContent->${_scroll.contentExtent} '
+          'offset=$beforeOffset->${_scroll.offset} max=$maxOffset '
           'clamped=$clamped',
         );
       }
       assert(
-        _contentExtent >= 0,
+        _scroll.contentExtent >= 0,
         'setThumbDragActive: content extent must be non-negative',
       );
     }
@@ -270,54 +279,65 @@ class WidgetScrollController implements ScrollController {
   }
 
   @override
-  int get offset => _offset;
+  int get offset => _scroll.offset;
 
   @override
-  int get viewportExtent => _viewportExtent;
+  int get viewportExtent => _scroll.viewportExtent;
 
   @override
-  int get contentExtent => _contentExtent;
+  int get contentExtent => _scroll.contentExtent;
 
   @override
-  int get maxOffset => math.max(0, _contentExtent - _viewportExtent);
+  int get maxOffset => _scroll.maxOffset;
 
   @override
-  double get scrollPercent => maxOffset == 0 ? 0 : _offset / maxOffset;
+  double get scrollPercent => _scroll.scrollPercent;
 
   /// Updates metrics after layout. Returns true if offset was clamped.
   bool updateMetrics({
     required int viewportExtent,
     required int contentExtent,
   }) {
-    final prevViewport = _viewportExtent;
-    final prevContent = _contentExtent;
-    final prevOffset = _offset;
+    final prevViewport = _scroll.viewportExtent;
+    final prevContent = _scroll.contentExtent;
+    final prevOffset = _scroll.offset;
     final nextViewport = math.max(0, viewportExtent);
     final incomingContent = math.max(0, contentExtent);
 
-    _viewportExtent = nextViewport;
+    bool clamped;
     if (_thumbDragActive) {
       _deferredContentExtent = incomingContent;
+      clamped = _scroll.updateMetrics(
+        viewportExtent: nextViewport,
+        contentExtent: _scroll.contentExtent,
+      );
     } else {
       _deferredContentExtent = null;
-      _contentExtent = incomingContent;
+      clamped = _scroll.updateMetrics(
+        viewportExtent: nextViewport,
+        contentExtent: incomingContent,
+      );
+      if (autoScrollToBottom && _scroll.contentExtent > 0) {
+        autoScrollToBottom = false;
+        if (_scroll.jumpTo(_scroll.maxOffset)) clamped = true;
+      }
     }
 
-    final clamped = _clampOffset();
-    assert(_offset >= 0, 'updateMetrics: offset must be non-negative');
+    if (clamped) _notifyListeners();
+    assert(_scroll.offset >= 0, 'updateMetrics: offset must be non-negative');
     assert(
-      _offset <= maxOffset,
-      'updateMetrics: offset $_offset exceeds max $maxOffset',
+      _scroll.offset <= _scroll.maxOffset,
+      'updateMetrics: offset $_scroll.offset exceeds max $maxOffset',
     );
-    if (prevViewport != _viewportExtent ||
-        prevContent != _contentExtent ||
+    if (prevViewport != _scroll.viewportExtent ||
+        prevContent != _scroll.contentExtent ||
         clamped) {
       _traceScroll(
         'widget_scroll.metrics '
-        'view=$prevViewport->$_viewportExtent '
-        'content=$prevContent->$_contentExtent '
+        'view=$prevViewport->${_scroll.viewportExtent} '
+        'content=$prevContent->${_scroll.contentExtent} '
         'incoming=$incomingContent drag=$_thumbDragActive '
-        'offset=$prevOffset->$_offset '
+        'offset=$prevOffset->${_scroll.offset} '
         'max=$maxOffset clamped=$clamped',
       );
     }
@@ -327,40 +347,36 @@ class WidgetScrollController implements ScrollController {
   @override
   bool scrollBy(int delta) {
     if (delta == 0) return false;
-    final before = _offset;
-    final next = (_offset + delta).clamp(0, maxOffset);
-    if (next == _offset) {
+    final before = _scroll.offset;
+    if (!_scroll.scrollBy(delta)) {
       _traceScroll(
         'widget_scroll.scrollBy noop '
         'delta=$delta offset=$before max=$maxOffset',
       );
       return false;
     }
-    _offset = next;
     _notifyListeners();
     _traceScroll(
       'widget_scroll.scrollBy '
-      'delta=$delta from=$before to=$_offset max=$maxOffset',
+      'delta=$delta from=$before to=${_scroll.offset} max=$maxOffset',
     );
     return true;
   }
 
   @override
   bool jumpTo(int offset) {
-    final before = _offset;
-    final next = offset.clamp(0, maxOffset);
-    if (next == _offset) {
+    final before = _scroll.offset;
+    if (!_scroll.jumpTo(offset)) {
       _traceScroll(
         'widget_scroll.jumpTo noop '
         'target=$offset offset=$before max=$maxOffset',
       );
       return false;
     }
-    _offset = next;
     _notifyListeners();
     _traceScroll(
       'widget_scroll.jumpTo '
-      'target=$offset from=$before to=$_offset max=$maxOffset',
+      'target=$offset from=$before to=${_scroll.offset} max=$maxOffset',
     );
     return true;
   }
@@ -379,19 +395,6 @@ class WidgetScrollController implements ScrollController {
     for (final listener in List<void Function()>.from(_listeners)) {
       listener();
     }
-  }
-
-  bool _clampOffset() {
-    final before = _offset;
-    final next = _offset.clamp(0, maxOffset);
-    if (next == _offset) return false;
-    _offset = next;
-    _notifyListeners();
-    _traceScroll(
-      'widget_scroll.clamp '
-      'from=$before to=$_offset max=$maxOffset',
-    );
-    return true;
   }
 }
 
@@ -429,6 +432,16 @@ class ViewportController implements ScrollController {
   @override
   int get maxOffset => math.max(0, contentExtent - viewportExtent);
 
+  /// Whether content growth keeps the viewport pinned to the end while it
+  /// was already at the end.
+  bool get stickToEnd => _model.stickToEnd;
+
+  set stickToEnd(bool value) {
+    if (_model.stickToEnd == value) return;
+    _model = _model.copyWith(stickToEnd: value);
+    _notifyListeners();
+  }
+
   /// Replaces viewport content text.
   void setContent(String content) {
     if (content == _content) return;
@@ -447,6 +460,7 @@ class ViewportController implements ScrollController {
     bool? mouseWheelEnabled,
     int? mouseWheelDelta,
     int? horizontalStep,
+    bool? stickToEnd,
     ViewportKeyMap? keyMap,
     Style? style,
   }) {
@@ -460,6 +474,7 @@ class ViewportController implements ScrollController {
       mouseWheelEnabled: mouseWheelEnabled,
       mouseWheelDelta: mouseWheelDelta,
       horizontalStep: horizontalStep,
+      stickToEnd: stickToEnd,
       keyMap: keyMap,
       style: style,
     );

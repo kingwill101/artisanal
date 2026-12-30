@@ -46,6 +46,17 @@ final class ListActivatedMsg<T> extends Msg {
   int get hashCode => Object.hash(index, key, item);
 }
 
+/// Orientation for one-step navigation keys in [ListNavigationBehavior].
+///
+/// {@category TUI}
+enum ListNavigationAxis {
+  /// Up/down (and page up/down) move the highlight (list behavior).
+  vertical,
+
+  /// Left/right move the highlight (tabs, segmented controls, toolbars).
+  horizontal,
+}
+
 /// List navigation, disabled skipping, highlight tracking, and typeahead.
 ///
 /// The behavior owns interaction mechanics only: the highlight index/key,
@@ -54,17 +65,21 @@ final class ListActivatedMsg<T> extends Msg {
 /// decides how to apply them.
 ///
 /// Keys handled by [onKey]:
-/// - `up`/`down`: move by one enabled row; wraps with [wrap].
-/// - `pageUp`/`pageDown`: move by the effective page size, clamped.
-/// - `home`/`end`: first/last enabled row.
-/// - `enter`: propose activation of the highlighted row.
-/// - unmodified printable text: typeahead over labels and keywords.
+/// - vertical mode (default): `up`/`down` move by one enabled row; wraps with
+///   [wrap]. `pageUp`/`pageDown` move by the effective page size, clamped.
+///   Unmodified printable text runs typeahead over labels and keywords.
+/// - horizontal mode: `left`/`right` move by one enabled item; wraps with
+///   [wrap]. Printable keys and vertical arrows bubble so hosts can use
+///   space/typeahead themselves.
+/// - both modes: `home`/`end` jump to the first/last enabled item; `enter`
+///   proposes activation of the highlighted item.
 ///
 /// Navigation keys are handled whenever the source has at least one enabled
-/// row, even at a boundary that cannot move further; with no enabled rows or
+/// item, even at a boundary that cannot move further; with no enabled items or
 /// when unfocused they bubble. Typeahead keys are handled only when they match
-/// a row. Timeouts advance exclusively through [tick] / [onFrame] (never a
-/// wall-clock global), so behavior is deterministic in tests.
+/// an item and only in vertical mode. Timeouts advance exclusively through
+/// [tick] / [onFrame] (never a wall-clock global), so behavior is deterministic
+/// in tests.
 ///
 /// {@category TUI}
 final class ListNavigationBehavior<T>
@@ -72,12 +87,14 @@ final class ListNavigationBehavior<T>
   /// Creates a list navigation behavior over [source].
   ListNavigationBehavior({
     required ListSource<T> source,
+    ListNavigationAxis axis = ListNavigationAxis.vertical,
     bool wrap = false,
     int pageSize = defaultPageSize,
     Duration typeaheadTimeout = defaultTypeaheadTimeout,
   }) : assert(pageSize > 0),
        assert(!typeaheadTimeout.isNegative) {
     _source = source;
+    _axis = axis;
     _wrap = wrap;
     _pageSize = pageSize;
     _typeaheadTimeout = typeaheadTimeout;
@@ -92,6 +109,7 @@ final class ListNavigationBehavior<T>
   static const Duration defaultTypeaheadTimeout = Duration(milliseconds: 500);
 
   late ListSource<T> _source;
+  ListNavigationAxis _axis = ListNavigationAxis.vertical;
   bool _wrap = false;
   int _pageSize = defaultPageSize;
   int? _layoutPageSize;
@@ -104,6 +122,9 @@ final class ListNavigationBehavior<T>
 
   /// Current source projection.
   ListSource<T> get source => _source;
+
+  /// Axis used for one-step navigation keys.
+  ListNavigationAxis get axis => _axis;
 
   /// Whether one-step navigation wraps past the ends.
   bool get wrap => _wrap;
@@ -143,8 +164,14 @@ final class ListNavigationBehavior<T>
   }
 
   /// Rebinds options after host state changes.
-  void updateOptions({bool? wrap, int? pageSize, Duration? typeaheadTimeout}) {
+  void updateOptions({
+    ListNavigationAxis? axis,
+    bool? wrap,
+    int? pageSize,
+    Duration? typeaheadTimeout,
+  }) {
     if (_disposed) return;
+    if (axis != null) _axis = axis;
     if (wrap != null) _wrap = wrap;
     if (pageSize != null) {
       if (pageSize <= 0) {
@@ -211,6 +238,22 @@ final class ListNavigationBehavior<T>
   DispatchResult onKey(KeyMsg msg, BehaviorContext context) {
     if (_disposed || !context.isFocused) return const Bubble();
     final key = msg.key;
+    if (_axis == ListNavigationAxis.horizontal) {
+      switch (key.type) {
+        case KeyType.left:
+          return moveLeft(context);
+        case KeyType.right:
+          return moveRight(context);
+        case KeyType.home:
+          return moveHome(context);
+        case KeyType.end:
+          return moveEnd(context);
+        case KeyType.enter:
+          return activate(context);
+        default:
+          return const Bubble();
+      }
+    }
     switch (key.type) {
       case KeyType.up:
         return moveUp(context);
@@ -239,6 +282,14 @@ final class ListNavigationBehavior<T>
 
   /// Moves the highlight one enabled row downward.
   DispatchResult moveDown(BehaviorContext context) => _moveBy(context, 1);
+
+  /// Moves the highlight to the previous enabled item (left in horizontal
+  /// mode; equivalent to [moveUp]).
+  DispatchResult moveLeft(BehaviorContext context) => _moveBy(context, -1);
+
+  /// Moves the highlight to the next enabled item (right in horizontal mode;
+  /// equivalent to [moveDown]).
+  DispatchResult moveRight(BehaviorContext context) => _moveBy(context, 1);
 
   /// Moves the highlight up by one page, clamping at the ends.
   DispatchResult movePageUp(BehaviorContext context) => _movePage(context, -1);

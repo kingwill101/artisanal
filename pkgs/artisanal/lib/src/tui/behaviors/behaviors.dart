@@ -18,6 +18,7 @@ export 'popup_behavior.dart';
 export 'position_behavior.dart';
 export 'press_behavior.dart';
 export 'resize_behavior.dart';
+export 'scroll_behavior.dart';
 export 'text_editing.dart';
 
 // IncrementalFilter exposes editor highlight ranges from matcher results so

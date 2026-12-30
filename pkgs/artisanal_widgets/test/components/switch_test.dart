@@ -1,3 +1,4 @@
+import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/tui.dart' show Cmd;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
@@ -191,6 +192,58 @@ void main() {
       expect(tester.find.text('Dark Mode'), isTrue);
       expect(tester.find.text('Notifications'), isTrue);
       expect(tester.find.text('Auto-save'), isTrue);
+    });
+
+    test('activates with Space and Enter when focused', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final changes = <bool>[];
+
+      await tester.pumpWidget(
+        Switch(
+          value: false,
+          autofocus: true,
+          onChanged: (value) {
+            changes.add(value);
+            return Cmd.none();
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+      tester.sendSpecialKey(terminal_keys.KeyType.space);
+      expect(changes, [true, true]);
+    });
+
+    test('disabled switch skips the focus stop', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final focus = FocusController();
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Switch(
+                value: false,
+                enabled: false,
+                focusController: focus,
+                focusId: 'disabled-switch',
+                onChanged: (_) => null,
+              ),
+              Focusable(
+                controller: focus,
+                focusId: 'enabled-other',
+                child: Text('other'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      focus.next();
+      expect(focus.focusedId, 'enabled-other');
     });
 
     test('switch in Card', () async {

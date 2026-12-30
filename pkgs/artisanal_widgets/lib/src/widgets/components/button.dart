@@ -48,6 +48,7 @@ class Button extends StatefulWidget {
     this.focusId,
     this.focusController,
     this.onKey,
+    this.registerFocus = true,
     super.key,
   });
 
@@ -67,6 +68,10 @@ class Button extends StatefulWidget {
   final bool autofocus;
   final String? focusId;
   final FocusController? focusController;
+
+  /// Whether to register a keyboard focus stop. Set false when an enclosing
+  /// group (for example `Tabs`) owns focus and arrow/activation keys.
+  final bool registerFocus;
 
   @override
   State createState() => _ButtonState();
@@ -203,14 +208,16 @@ class _ButtonState extends State<Button> {
         },
         child: result,
       );
-      result = Focusable(
-        controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
-        autofocus: widget.autofocus,
-        onKey: _handleKey,
-        onFocusChange: _setFocused,
-        child: result,
-      );
+      if (widget.registerFocus) {
+        result = Focusable(
+          controller: widget.focusController ?? FocusScope.of(context),
+          focusId: widget.focusId,
+          autofocus: widget.autofocus,
+          onKey: _handleKey,
+          onFocusChange: _setFocused,
+          child: result,
+        );
+      }
     }
 
     if (!_enabled) {

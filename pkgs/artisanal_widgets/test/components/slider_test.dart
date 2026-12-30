@@ -1,4 +1,5 @@
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
 
@@ -23,6 +24,76 @@ void main() {
       tester.tapAt(10, 0);
       expect(changed, isNotNull);
       expect(changed!, greaterThan(0.8));
+    });
+
+    test('keyboard arrows, Home, and End emit stepped values', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final changes = <double>[];
+
+      await tester.pumpWidget(
+        Slider(
+          value: 0.5,
+          divisions: 10,
+          autofocus: true,
+          onChanged: (value) {
+            changes.add(value);
+            return null;
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(terminal_keys.KeyType.right);
+      tester.sendSpecialKey(terminal_keys.KeyType.left);
+      tester.sendSpecialKey(terminal_keys.KeyType.home);
+      tester.sendSpecialKey(terminal_keys.KeyType.end);
+      expect(changes, [closeTo(0.6, 1e-9), closeTo(0.4, 1e-9), 0.0, 1.0]);
+    });
+
+    test('format controls the displayed value label', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        Slider(
+          value: 0.5,
+          onChanged: (_) => null,
+          format: (value) => '${(value * 100).round()}%',
+        ),
+      );
+
+      expect(tester.find.text('50%'), isTrue);
+    });
+
+    test('disabled slider does not register a focus stop', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final focus = FocusController();
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Slider(
+                value: 0.5,
+                enabled: false,
+                focusController: focus,
+                focusId: 'disabled-slider',
+                onChanged: (_) => null,
+              ),
+              Focusable(
+                controller: focus,
+                focusId: 'enabled-other',
+                child: Text('other'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      focus.next();
+      expect(focus.focusedId, 'enabled-other');
     });
   });
 

@@ -4,7 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:artisanal/git_diff.dart';
-import 'package:artisanal/runtime.dart';
+import 'package:artisanal/runtime.dart' hide ScrollBehavior;
 import 'package:artisanal/style.dart'
     show Style, StyleRange, overlayBackgroundRangesPreservingAnsi;
 import 'package:artisanal/uv.dart'

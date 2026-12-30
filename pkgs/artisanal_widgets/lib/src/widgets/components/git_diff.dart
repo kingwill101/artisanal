@@ -9,7 +9,7 @@ import 'package:artisanal/git_diff.dart'
         DiffStyles,
         DiffViewMode,
         GitDiffModel;
-import 'package:artisanal/runtime.dart';
+import 'package:artisanal/runtime.dart' hide ScrollBehavior;
 import 'package:artisanal/style.dart' show Color, Style;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/core/element.dart';

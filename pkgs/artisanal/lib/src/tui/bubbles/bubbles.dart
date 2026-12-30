@@ -26,6 +26,8 @@
 /// - [WizardModel] - Multi-step form wizard
 /// - [NumberInputModel] - Interactive numeric input with increment/decrement
 /// - [SuggestModel] - Text input with a prefix-matched suggestion dropdown
+/// - [TabsModel] - Horizontal tab bar on ListNavigationBehavior
+/// - [SliderModel] - Bounded numeric slider with step/format and click-to-set
 /// - [PopupModel] - Minimal popup layer driven by PopupBehavior
 ///
 /// ## Usage
@@ -66,6 +68,8 @@ export 'data.dart';
 export 'debug_overlay.dart';
 export 'navigation.dart';
 export 'popup.dart';
+export 'slider.dart';
+export 'tabs.dart';
 export 'git_diff.dart';
 export '../editor_core/editor_core.dart';
 export '../editor_core/code_extensions.dart';

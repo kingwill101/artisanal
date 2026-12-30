@@ -497,6 +497,82 @@ void main() {
     });
   });
 
+  group('ListNavigationBehavior horizontal mode', () {
+    test('moves left/right, honors wrap, and skips disabled items', () {
+      final compact = ListNavigationBehavior<_Row>(
+        source: _source(const <_Row>[
+          _Row('a', 'Alpha'),
+          _Row('b', 'Beta', enabled: false),
+          _Row('c', 'Gamma'),
+          _Row('d', 'Delta'),
+        ]),
+        axis: ListNavigationAxis.horizontal,
+      );
+      final wrapping = ListNavigationBehavior<_Row>(
+        source: _source(const <_Row>[
+          _Row('a', 'Alpha'),
+          _Row('b', 'Beta', enabled: false),
+          _Row('c', 'Gamma'),
+        ]),
+        axis: ListNavigationAxis.horizontal,
+        wrap: true,
+      );
+      final context = _FakeContext();
+
+      expect(compact.highlightKey, 'a');
+      expect(compact.onKey(_key(KeyType.right), context), isA<Handled>());
+      expect(compact.highlightKey, 'c', reason: 'disabled Beta is skipped');
+      compact.onKey(_key(KeyType.right), context);
+      expect(compact.highlightKey, 'd');
+      compact.onKey(_key(KeyType.right), context);
+      expect(compact.highlightKey, 'd', reason: 'no wrap keeps edge');
+      compact.onKey(_key(KeyType.left), context);
+      expect(compact.highlightKey, 'c');
+      compact.onKey(_key(KeyType.home), context);
+      expect(compact.highlightKey, 'a');
+      compact.onKey(_key(KeyType.end), context);
+      expect(compact.highlightKey, 'd');
+
+      expect(wrapping.onKey(_key(KeyType.left), context), isA<Handled>());
+      expect(wrapping.highlightKey, 'c', reason: 'wrap left to last');
+      expect(wrapping.onKey(_key(KeyType.right), context), isA<Handled>());
+      expect(wrapping.highlightKey, 'a', reason: 'wrap right to first');
+    });
+
+    test('leaves vertical keys and printable text to the host', () {
+      final behavior = ListNavigationBehavior<_Row>(
+        source: _source(const <_Row>[_Row('a', 'Alpha'), _Row('b', 'Beta')]),
+        axis: ListNavigationAxis.horizontal,
+      );
+      final context = _FakeContext();
+
+      expect(behavior.onKey(_key(KeyType.down), context), isA<Bubble>());
+      expect(behavior.onKey(_key(KeyType.up), context), isA<Bubble>());
+      expect(behavior.onKey(_key(KeyType.pageDown), context), isA<Bubble>());
+      expect(behavior.onKey(_key(KeyType.space), context), isA<Bubble>());
+      expect(behavior.onKey(_text('b'), context), isA<Bubble>());
+      expect(behavior.highlightKey, 'a');
+
+      final activated = behavior.onKey(_key(KeyType.enter), context);
+      expect(activated, isA<Handled>());
+      final effect = (activated as Handled).effects.single as Emit;
+      expect((effect.message as ListActivatedMsg<_Row>).key, 'a');
+    });
+
+    test('axis can be rebound after construction', () {
+      final behavior = ListNavigationBehavior<_Row>(
+        source: _source(const <_Row>[_Row('a', 'Alpha'), _Row('b', 'Beta')]),
+      );
+      final context = _FakeContext();
+
+      expect(behavior.axis, ListNavigationAxis.vertical);
+      behavior.updateOptions(axis: ListNavigationAxis.horizontal, wrap: true);
+      expect(behavior.axis, ListNavigationAxis.horizontal);
+      expect(behavior.onKey(_key(KeyType.left), context), isA<Handled>());
+      expect(behavior.highlightKey, 'b');
+    });
+  });
+
   group('ListNavigationBehavior activation and boundaries', () {
     test('proposes activation with an Emit effect', () {
       final behavior = ListNavigationBehavior<_Row>(

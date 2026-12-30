@@ -50,6 +50,19 @@
   marks in list order < selection highlight < cursor. Also corrected
   `TextInputModel` multiline rendering/cursor offsets to use global document
   grapheme indices across logical lines.
+- Added `ListNavigationAxis.horizontal` to `ListNavigationBehavior`: left/right
+  move through enabled items with the existing `wrap` option and disabled
+  skipping, Home/End jump, Enter proposes activation, and vertical/printable
+  keys bubble to the host. Existing vertical navigation remains the default.
+- Added `ScrollBehavior` in `behaviors/` for shared scroll offset clamping,
+  bounded wheel steps, metrics updates, and opt-in `stickToEnd` follow-tail
+  mechanics. `ViewportModel` now delegates its vertical offset/wheel/percent
+  math to it and gains `stickToEnd`/`setStickToEnd`; `TextModel.copyWith`
+  forwards the new option.
+- Added minimal TEA controls: `TabsModel` (+ `TabItem`, `TabSelectedMsg`) on
+  `ListNavigationBehavior` horizontal mode, and `SliderModel`
+  (+ `SliderChangedMsg`) with local clamp/snap/step/format and click-to-set
+  mechanics (kept local until a shared RangeBehavior lands).
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,

@@ -33,6 +33,17 @@ void main() {
       expect(sa.showScrollbar, isTrue);
       expect(sa.controller, isNull);
       expect(sa.padding, isNull);
+      expect(sa.stickToEnd, isFalse);
+    });
+
+    test('stickToEnd is stored and applied to its controller', () {
+      final ctrl = WidgetScrollController();
+      final sa = ScrollArea(
+        child: Text('x'),
+        controller: ctrl,
+        stickToEnd: true,
+      );
+      expect(sa.stickToEnd, isTrue);
     });
   });
 

@@ -1,6 +1,7 @@
 import 'package:artisanal/runtime.dart';
 
 import '_component_foundation.dart';
+import 'widget_behavior_context.dart';
 
 /// A minimal controlled list driven by [ListNavigationBehavior].
 ///
@@ -156,9 +157,9 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
     });
   }
 
-  _WidgetBehaviorContext _createContext() {
+  WidgetBehaviorContext _createContext() {
     _repaintRequested = false;
-    return _WidgetBehaviorContext(
+    return WidgetBehaviorContext(
       ownerId: widget.focusId ?? widget.id,
       isFocused: _focused,
       onRebuild: () {
@@ -180,7 +181,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
     return null;
   }
 
-  Cmd? _applyEffects(_WidgetBehaviorContext context, Handled result) {
+  Cmd? _applyEffects(WidgetBehaviorContext context, Handled result) {
     final cmds = <Cmd>[];
     for (final effect in <BehaviorEffect>[
       ...context.effects,
@@ -257,81 +258,5 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
       onFocusChange: _setFocused,
       child: content,
     );
-  }
-}
-
-class _WidgetBehaviorContext implements BehaviorContext {
-  _WidgetBehaviorContext({
-    required this.ownerId,
-    required this.isFocused,
-    required this.onRebuild,
-    required this.onRepaint,
-  });
-
-  @override
-  final String ownerId;
-
-  @override
-  final bool isFocused;
-
-  @override
-  BehaviorLayout? get layout => null;
-
-  final void Function() onRebuild;
-  final void Function() onRepaint;
-  final List<BehaviorEffect> effects = <BehaviorEffect>[];
-
-  @override
-  void requestRebuild() => onRebuild();
-
-  @override
-  void requestRepaint() => onRepaint();
-
-  @override
-  void capturePointer() {
-    throw UnsupportedError('NavigationList does not provide pointer capture');
-  }
-
-  @override
-  void releasePointer() {
-    throw UnsupportedError('NavigationList does not provide pointer capture');
-  }
-
-  @override
-  LayerHost? get layerHost => null;
-
-  @override
-  void pushLayer(Object layer) {
-    throw UnsupportedError('NavigationList does not provide behavior layers');
-  }
-
-  @override
-  void popLayer(Object layer) {
-    throw UnsupportedError('NavigationList does not provide behavior layers');
-  }
-
-  @override
-  String? get currentFocus => throw UnsupportedError(
-    'NavigationList does not provide a focus registry',
-  );
-
-  @override
-  bool requestFocus(String focusId) {
-    throw UnsupportedError('NavigationList does not provide a focus registry');
-  }
-
-  @override
-  bool restoreFocus(String? focusId) {
-    throw UnsupportedError('NavigationList does not provide a focus registry');
-  }
-
-  @override
-  void emit(Msg message) {
-    effects.add(Emit(message));
-  }
-
-  @override
-  void run(Cmd command) {
-    effects.add(Run(command));
   }
 }

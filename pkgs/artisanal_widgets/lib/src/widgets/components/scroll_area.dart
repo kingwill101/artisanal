@@ -22,6 +22,7 @@ class ScrollArea extends StatefulWidget {
     this.height,
     this.showScrollbar = true,
     this.controller,
+    this.stickToEnd = false,
     super.key,
   });
 
@@ -31,6 +32,11 @@ class ScrollArea extends StatefulWidget {
   final int? height;
   final bool showScrollbar;
   final ScrollController? controller;
+
+  /// Whether content growth keeps the view pinned to the end while it was
+  /// already at the end. Only applies when the effective controller is a
+  /// [WidgetScrollController].
+  final bool stickToEnd;
 
   @override
   State createState() => _ScrollAreaState();
@@ -55,6 +61,10 @@ class _ScrollAreaState extends State<ScrollArea> {
   @override
   Widget build(BuildContext context) {
     final ctrl = _effectiveController;
+    if (ctrl is WidgetScrollController &&
+        ctrl.stickToEnd != widget.stickToEnd) {
+      ctrl.stickToEnd = widget.stickToEnd;
+    }
 
     Widget inner = SingleChildScrollView(
       controller: ctrl,

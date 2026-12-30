@@ -1781,6 +1781,18 @@ void main() {
       expect(count1, equals(1));
       expect(count2, equals(1));
     });
+
+    test('stickToEnd follows appended viewport content', () {
+      final vc = ViewportController();
+      vc.configure(width: 40, height: 5, stickToEnd: true);
+      vc.setContent(_lines(20));
+      expect(vc.offset, equals(15));
+      vc.setContent(_lines(30));
+      expect(vc.offset, equals(25));
+      vc.jumpTo(0);
+      vc.setContent(_lines(40));
+      expect(vc.offset, equals(0));
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -2025,6 +2037,41 @@ void main() {
       final ctrl = WidgetScrollController();
       ctrl.updateMetrics(viewportExtent: 100, contentExtent: 5);
       expect(ctrl.maxOffset, equals(0));
+    });
+
+    test('stickToEnd follows content growth while at the end', () {
+      final ctrl = WidgetScrollController()..stickToEnd = true;
+      ctrl.updateMetrics(viewportExtent: 10, contentExtent: 50);
+      expect(ctrl.offset, equals(40));
+
+      ctrl.updateMetrics(viewportExtent: 10, contentExtent: 80);
+      expect(ctrl.offset, equals(70));
+
+      ctrl.jumpTo(5);
+      ctrl.updateMetrics(viewportExtent: 10, contentExtent: 100);
+      expect(ctrl.offset, equals(5), reason: 'user scrolled away');
+    });
+
+    test('autoScrollToBottom jumps on next metrics and notifies', () {
+      final ctrl = WidgetScrollController();
+      var notifications = 0;
+      ctrl.addListener(() => notifications++);
+      ctrl.autoScrollToBottom = true;
+      ctrl.updateMetrics(viewportExtent: 10, contentExtent: 50);
+      expect(ctrl.offset, equals(40));
+      expect(ctrl.autoScrollToBottom, isFalse);
+      expect(notifications, equals(1));
+    });
+
+    test('updateMetrics notifies when clamping an offset', () {
+      final ctrl = WidgetScrollController();
+      ctrl.updateMetrics(viewportExtent: 10, contentExtent: 50);
+      ctrl.jumpTo(40);
+      var notifications = 0;
+      ctrl.addListener(() => notifications++);
+      expect(ctrl.updateMetrics(viewportExtent: 10, contentExtent: 20), isTrue);
+      expect(ctrl.offset, equals(10));
+      expect(notifications, equals(1));
     });
   });
 

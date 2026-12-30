@@ -62,6 +62,7 @@ class Slider extends StatefulWidget {
     this.inactiveTrackChar = '-',
     this.thumbChar = 'o',
     this.label,
+    this.format,
     this.autofocus = false,
     this.focusId,
     this.focusController,
@@ -87,6 +88,10 @@ class Slider extends StatefulWidget {
   final String inactiveTrackChar;
   final String thumbChar;
   final String? label;
+
+  /// Optional formatter for the displayed value. When provided it replaces
+  /// [label] as the trailing text.
+  final String Function(double value)? format;
   final bool autofocus;
   final String? focusId;
   final FocusController? focusController;
@@ -224,13 +229,14 @@ class _SliderState extends State<Slider> {
     }
 
     Widget result = Text(buffer.toString());
-    if (widget.label != null && widget.label!.isNotEmpty) {
+    final displayLabel = widget.format?.call(widget.value) ?? widget.label;
+    if (displayLabel != null && displayLabel.isNotEmpty) {
       final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
       result = Row(
         gap: 1,
         children: [
           result,
-          Text(widget.label!, style: labelStyle),
+          Text(displayLabel, style: labelStyle),
         ],
       );
     }

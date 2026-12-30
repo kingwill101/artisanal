@@ -1,3 +1,4 @@
+import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
 
@@ -332,4 +333,144 @@ void main() {
       expect(tappedIndices, equals([2]));
     });
   });
+
+  group('Tabs keyboard navigation', () {
+    test('left/right navigate enabled tabs and skip disabled', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _TabsHost(
+          tabs: const [
+            TabItem('One'),
+            TabItem('Two', enabled: false),
+            TabItem('Three'),
+            TabItem('Four'),
+          ],
+          onChanged: (index) {
+            changes.add(index);
+            return null;
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(terminal_keys.KeyType.right);
+      expect(changes, [2], reason: 'disabled Two is skipped');
+      tester.sendSpecialKey(terminal_keys.KeyType.right);
+      expect(changes, [2, 3]);
+      tester.sendSpecialKey(terminal_keys.KeyType.right);
+      expect(changes, [2, 3], reason: 'no wrap at the end');
+      tester.sendSpecialKey(terminal_keys.KeyType.left);
+      expect(changes, [2, 3, 2]);
+      tester.sendSpecialKey(terminal_keys.KeyType.home);
+      expect(changes, [2, 3, 2, 0]);
+      tester.sendSpecialKey(terminal_keys.KeyType.end);
+      expect(changes, [2, 3, 2, 0, 3]);
+    });
+
+    test('wrap option wraps past ends', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _TabsHost(
+          wrap: true,
+          tabs: const [TabItem('A'), TabItem('B'), TabItem('C')],
+          onChanged: (index) {
+            changes.add(index);
+            return null;
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(terminal_keys.KeyType.left);
+      expect(changes, [2]);
+      tester.sendSpecialKey(terminal_keys.KeyType.right);
+      expect(changes, [2, 0]);
+    });
+
+    test('Enter and Space activate the selected tab', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _TabsHost(
+          tabs: const [TabItem('Alpha'), TabItem('Beta')],
+          onChanged: (index) {
+            changes.add(index);
+            return null;
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+      tester.sendSpecialKey(terminal_keys.KeyType.space);
+      expect(changes, [0, 0]);
+    });
+
+    test('non-interactive and all-disabled tabs skip focus', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final focus = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: Column(
+            children: [
+              Tabs(
+                tabs: const [TabItem('Read only')],
+                index: 0,
+                focusController: focus,
+                focusId: 'tabs',
+              ),
+              Tabs(
+                tabs: const [TabItem('Off', enabled: false)],
+                index: 0,
+                onChanged: (_) => null,
+                focusController: focus,
+                focusId: 'disabled-tabs',
+              ),
+              Focusable(
+                controller: focus,
+                focusId: 'other',
+                child: Text('other'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      focus.next();
+      expect(focus.focusedId, 'other');
+    });
+  });
+}
+
+class _TabsHost extends StatefulWidget {
+  _TabsHost({required this.tabs, required this.onChanged, this.wrap = false});
+
+  final List<TabItem> tabs;
+  final ValueCmdCallback<int> onChanged;
+  final bool wrap;
+
+  @override
+  State createState() => _TabsHostState();
+}
+
+class _TabsHostState extends State<_TabsHost> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tabs(
+      tabs: widget.tabs,
+      index: _index,
+      wrap: widget.wrap,
+      autofocus: true,
+      onChanged: (index) {
+        setState(() => _index = index);
+        return widget.onChanged(index);
+      },
+    );
+  }
 }

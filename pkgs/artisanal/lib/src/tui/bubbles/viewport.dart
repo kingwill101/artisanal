@@ -7,6 +7,7 @@ import '../../terminal/ansi.dart';
 
 import 'package:ultraviolet/unicode.dart' as uni;
 
+import '../behaviors/scroll_behavior.dart' show ScrollBehavior;
 import '../cmd.dart';
 import '../component.dart';
 import '../msg.dart';
@@ -183,6 +184,7 @@ class ViewportModel extends ViewComponent {
     this.mouseWheelEnabled = true,
     this.mouseWheelDelta = 3,
     this.horizontalStep = 6,
+    this.stickToEnd = false,
     this.softWrap = false,
     this.fillHeight = false,
     this.showLineNumbers = false,
@@ -225,6 +227,10 @@ class ViewportModel extends ViewComponent {
 
   /// Vertical scroll offset (0 = top).
   final int yOffset;
+
+  /// Whether new content keeps the viewport pinned to the bottom while it
+  /// was already at the bottom (follow-tail behavior).
+  final bool stickToEnd;
 
   /// Horizontal scroll offset (0 = left).
   final int xOffset;
@@ -376,6 +382,7 @@ class ViewportModel extends ViewComponent {
     bool? mouseWheelEnabled,
     int? mouseWheelDelta,
     int? horizontalStep,
+    bool? stickToEnd,
     ViewportKeyMap? keyMap,
     List<String>? lines,
     int? gutter,
@@ -425,6 +432,7 @@ class ViewportModel extends ViewComponent {
       mouseWheelEnabled: mouseWheelEnabled ?? this.mouseWheelEnabled,
       mouseWheelDelta: mouseWheelDelta ?? this.mouseWheelDelta,
       horizontalStep: horizontalStep ?? this.horizontalStep,
+      stickToEnd: stickToEnd ?? this.stickToEnd,
       keyMap: keyMap ?? this.keyMap,
       lines: styledLines,
       originalLines: newOriginalLines,
@@ -502,23 +510,39 @@ class ViewportModel extends ViewComponent {
   ViewportModel setContent(String content) {
     final normalized = content.replaceAll('\r\n', '\n');
     final newLines = normalized.split('\n');
+    final wasAtEnd = atBottom;
     final newModel = copyWith(lines: newLines);
     newModel._longestLineWidth = _findLongestLineWidth(newLines);
 
-    // Adjust offset if content is shorter
+    // Follow-tail keeps the view at the bottom across content growth only
+    // while the viewer was already at the end before the update.
+    if (newModel.stickToEnd && wasAtEnd) {
+      return newModel.gotoBottom();
+    }
+    // Adjust offset if content is shorter.
     if (newModel.yOffset > newModel._maxYOffset) {
       return newModel.gotoBottom();
     }
     return newModel;
   }
 
-  /// Maximum Y offset based on content and height.
-  int get _maxYOffset {
+  /// Sets whether content growth follows the bottom while already at the end.
+  ViewportModel setStickToEnd(bool value) => copyWith(stickToEnd: value);
+
+  /// Builds a bounded scroll model from the current viewport metrics.
+  ScrollBehavior _scrollForMetrics({int? offset}) {
     final (total, _, _) = calculateLine(0);
-    final h = _maxHeight();
-    if (h == 0) return math.max(0, total - (height ?? 0));
-    return math.max(0, total - h);
+    return ScrollBehavior(
+      offset: offset ?? yOffset,
+      viewportExtent: _maxHeight(),
+      contentExtent: total,
+      wheelStep: math.max(1, mouseWheelDelta),
+      stickToEnd: stickToEnd,
+    );
   }
+
+  /// Maximum Y offset based on content and height.
+  int get _maxYOffset => _scrollForMetrics().maxOffset;
 
   /// Whether the viewport is at the top.
   bool get atTop => yOffset <= 0;
@@ -534,10 +558,7 @@ class ViewportModel extends ViewComponent {
     final (total, _, _) = calculateLine(0);
     final h = _maxHeight();
     if (h >= total || h == 0) return 1.0;
-    final y = yOffset.toDouble();
-    final t = total.toDouble();
-    final v = y / (t - h);
-    return v.clamp(0.0, 1.0);
+    return _scrollForMetrics().scrollPercent.clamp(0.0, 1.0).toDouble();
   }
 
   /// Sets ranges of characters to highlight.
@@ -859,7 +880,9 @@ class ViewportModel extends ViewComponent {
 
   /// Sets the Y offset (clamped to valid range).
   ViewportModel setYOffset(int n) {
-    return copyWith(yOffset: n.clamp(0, _maxYOffset));
+    final scroll = _scrollForMetrics();
+    scroll.jumpTo(n);
+    return copyWith(yOffset: scroll.offset);
   }
 
   /// Sets the X offset (clamped to valid range).
@@ -869,13 +892,17 @@ class ViewportModel extends ViewComponent {
       return xOffset == 0 ? this : copyWith(xOffset: 0);
     }
     final maxXOffset = _longestLineWidth - _contentWidth;
-    return copyWith(xOffset: n.clamp(0, maxXOffset > 0 ? maxXOffset : 0));
+    return copyWith(
+      xOffset: ScrollBehavior.clampOffset(n, maxXOffset > 0 ? maxXOffset : 0),
+    );
   }
 
   /// Scrolls down by the given number of lines.
   ViewportModel scrollDown(int n) {
     if (atBottom || n == 0 || _lines.isEmpty) return this;
-    final newModel = setYOffset(yOffset + n);
+    final scroll = _scrollForMetrics();
+    scroll.scrollBy(n);
+    final newModel = copyWith(yOffset: scroll.offset);
     return newModel.copyWith(
       currentHighlightIndex: newModel._findNearestMatch(),
     );
@@ -884,7 +911,19 @@ class ViewportModel extends ViewComponent {
   /// Scrolls up by the given number of lines.
   ViewportModel scrollUp(int n) {
     if (atTop || n == 0 || _lines.isEmpty) return this;
-    final newModel = setYOffset(yOffset - n);
+    final scroll = _scrollForMetrics();
+    scroll.scrollBy(-n);
+    final newModel = copyWith(yOffset: scroll.offset);
+    return newModel.copyWith(
+      currentHighlightIndex: newModel._findNearestMatch(),
+    );
+  }
+
+  /// Applies one vertical wheel pulse using the shared bounded wheel math.
+  ViewportModel _wheelScroll(int direction) {
+    final scroll = _scrollForMetrics();
+    if (!scroll.wheelBy(direction, step: mouseWheelDelta)) return this;
+    final newModel = copyWith(yOffset: scroll.offset);
     return newModel.copyWith(
       currentHighlightIndex: newModel._findNearestMatch(),
     );
@@ -929,7 +968,9 @@ class ViewportModel extends ViewComponent {
   /// Goes to the top of the content.
   ViewportModel gotoTop() {
     if (atTop) return this;
-    final newModel = setYOffset(0);
+    final scroll = _scrollForMetrics();
+    scroll.scrollToStart();
+    final newModel = copyWith(yOffset: scroll.offset);
     return newModel.copyWith(
       currentHighlightIndex: newModel._findNearestMatch(),
     );
@@ -937,7 +978,9 @@ class ViewportModel extends ViewComponent {
 
   /// Goes to the bottom of the content.
   ViewportModel gotoBottom() {
-    final newModel = setYOffset(_maxYOffset);
+    final scroll = _scrollForMetrics();
+    scroll.scrollToEnd();
+    final newModel = copyWith(yOffset: scroll.offset);
     return newModel.copyWith(
       currentHighlightIndex: newModel._findNearestMatch(),
     );
@@ -1142,7 +1185,7 @@ class ViewportModel extends ViewComponent {
               _traceUpdate('wheel-left', next, sw);
               return (next, null);
             }
-            final next = scrollUp(mouseWheelDelta);
+            final next = _wheelScroll(-1);
             _traceUpdate('wheel-up', next, sw);
             return (next, null);
 
@@ -1152,7 +1195,7 @@ class ViewportModel extends ViewComponent {
               _traceUpdate('wheel-right', next, sw);
               return (next, null);
             }
-            final next = scrollDown(mouseWheelDelta);
+            final next = _wheelScroll(1);
             _traceUpdate('wheel-down', next, sw);
             return (next, null);
 

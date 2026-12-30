@@ -900,6 +900,38 @@ void main() {
     });
   });
 
+  group('Viewport stickToEnd', () {
+    test(
+      'follows content growth while at bottom and releases on scroll up',
+      () {
+        var viewport = ViewportModel(
+          height: 3,
+          stickToEnd: true,
+        ).setContent('a\nb\nc\nd\ne');
+        expect(viewport.yOffset, 2);
+
+        viewport = viewport.setContent('a\nb\nc\nd\ne\nf\ng');
+        expect(viewport.yOffset, 4);
+
+        viewport = viewport.setYOffset(0);
+        viewport = viewport.setContent('a\nb\nc\nd\ne\nf\ng\nh\ni');
+        expect(viewport.yOffset, 0, reason: 'scrolled away, growth stays put');
+
+        viewport = viewport.gotoBottom();
+        expect(viewport.yOffset, 6);
+        viewport = viewport.setContent('a\nb\nc\nd\ne\nf\ng\nh\ni\nj');
+        expect(viewport.yOffset, 7);
+      },
+    );
+
+    test('setStickToEnd toggles without changing current offset', () {
+      final viewport = ViewportModel(height: 3).setContent('a\nb\nc\nd\ne');
+      expect(viewport.stickToEnd, isFalse);
+      expect(viewport.setStickToEnd(true).yOffset, viewport.yOffset);
+      expect(viewport.setStickToEnd(true).stickToEnd, isTrue);
+    });
+  });
+
   group('ViewportKeyMap', () {
     test('creates with default bindings', () {
       final keyMap = ViewportKeyMap();

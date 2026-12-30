@@ -2,6 +2,21 @@
 
 ## 0.5.0
 
+- `Tabs` is now keyboard navigable through `ListNavigationBehavior` in
+  horizontal mode: it is one focus stop, left/right (plus Home/End) move
+  through enabled tabs and skip disabled ones, Enter/Space re-activate the
+  selected tab, and new optional `wrap`, `autofocus`, `focusId`, and
+  `focusController` parameters control it. `Button` gains additive
+  `registerFocus` (default true) so grouped controls can own focus. Disabled
+  Switch/Slider/Tabs continue to skip focus registration.
+- `Slider` gains an optional `format` callback for its value label; existing
+  keyboard/click/drag/`divisions` behavior is unchanged.
+- `WidgetScrollController` now delegates offset clamping, scroll bounds, and
+  stick-to-end mechanics to `artisanal`'s `ScrollBehavior`, adding a
+  `stickToEnd` property. `ScrollArea` accepts `stickToEnd` and
+  `ViewportController` exposes/configure it; selection, thumb-drag deferral,
+  listeners, tracing, and the legacy `autoScrollToBottom` flag are preserved.
+
 - Add `NavigationList<T>`, a minimal controlled list widget hosted on
   `ListNavigationBehavior` from `artisanal`. Highlight mechanics (navigation,
   disabled skipping, typeahead, paging) live in the behavior and update via
