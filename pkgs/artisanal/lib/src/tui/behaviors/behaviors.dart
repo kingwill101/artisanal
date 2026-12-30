@@ -3,16 +3,21 @@
 /// {@category TUI}
 library;
 
+export '../frame_layout.dart' show FrameAxis;
 export 'behavior.dart';
 export 'dismiss_behavior.dart';
+export 'drag_behavior.dart';
 export 'focus_trap_behavior.dart';
 export 'incremental_filter.dart';
 export 'layer_host.dart';
 export 'input_history.dart';
 export 'list_navigation.dart';
 export 'list_source.dart';
+export 'pointer_capture_behavior.dart';
 export 'popup_behavior.dart';
 export 'position_behavior.dart';
+export 'press_behavior.dart';
+export 'resize_behavior.dart';
 export 'text_editing.dart';
 
 // IncrementalFilter exposes editor highlight ranges from matcher results so

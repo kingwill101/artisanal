@@ -3,6 +3,8 @@ library;
 
 import 'dart:math' as math;
 
+import '../behaviors/behaviors.dart';
+import '../behaviors/model_behavior_context.dart';
 import '../cmd.dart';
 import '../component.dart';
 import '../msg.dart';
@@ -20,7 +22,21 @@ final class ViewportScrollPane extends ViewComponent {
     required this.viewport,
     this.separator = ' ',
     this.chars = const ScrollbarChars(),
-  });
+  }) {
+    // Drag mechanics live in DragBehavior; this TEA bubble has no host pointer
+    // capture registry, so its per-dispatch context throws UnsupportedError
+    // from capturePointer. DragBehavior treats capture as optional and still
+    // tracks in-pane events; threshold 0 preserves press-to-seek dragging.
+    _drag = DragBehavior(
+      threshold: 0,
+      onStart: (sample) {
+        final y = _pressBarY ?? sample.y;
+        _pressBarY = null;
+        _scrollToBarY(y);
+      },
+      onMove: (sample) => _scrollToBarY(sample.y),
+    );
+  }
 
   ViewportModel viewport;
   final String separator;
@@ -33,7 +49,8 @@ final class ViewportScrollPane extends ViewComponent {
   int originX = 0;
   int originY = 0;
 
-  bool _dragging = false;
+  late final DragBehavior _drag;
+  int? _pressBarY;
 
   // Cached from last view() so update(MouseMsg) can hit-test the bar.
   int _barX = 0;
@@ -46,25 +63,31 @@ final class ViewportScrollPane extends ViewComponent {
   (ViewportScrollPane, Cmd?) update(Msg msg) {
     if (msg is MouseMsg) {
       final local = _toLocal(msg);
-      final candidates = _localCandidates(local);
+      final context = ModelBehaviorContext(ownerId: 'ViewportScrollPane');
 
+      // Continue an active scrollbar drag even when the pointer leaves the
+      // bar (or pane) on hosts that deliver the captured events.
+      if (_drag.isActive) {
+        final result = _drag.onPointer(local, context);
+        if (result is Handled) return (this, null);
+      }
+
+      final candidates = _localCandidates(local);
       if (msg.button == MouseButton.left && _height > 0 && _maxOffset > 0) {
         switch (msg.action) {
           case MouseAction.press:
-            if (candidates.any(_isOnBar)) {
-              _dragging = true;
-              _scrollToCandidateY(candidates);
-              return (this, null);
+            for (final candidate in candidates) {
+              if (_isOnBar(candidate)) {
+                _pressBarY = candidate.$2;
+                _drag.onPointer(local, context);
+                _pressBarY = null;
+                return (this, null);
+              }
             }
             break;
           case MouseAction.release:
-            _dragging = false;
             return (this, null);
           case MouseAction.motion:
-            if (_dragging) {
-              _scrollToCandidateY(candidates);
-              return (this, null);
-            }
             break;
           default:
             break;
@@ -98,10 +121,9 @@ final class ViewportScrollPane extends ViewComponent {
     }
 
     if (msg.button == MouseButton.left) {
+      if (_drag.isActive) return true;
       return switch (msg.action) {
         MouseAction.press => _localCandidates(_toLocal(msg)).any(_isOnBar),
-        MouseAction.motion => _dragging,
-        MouseAction.release => _dragging,
         _ => false,
       };
     }
@@ -130,15 +152,6 @@ final class ViewportScrollPane extends ViewComponent {
     final h = viewport.height;
     if (h == null || h <= 0) return false;
     return y >= 0 && y < h;
-  }
-
-  void _scrollToCandidateY(List<(int x, int y)> candidates) {
-    for (final p in candidates) {
-      if (_isOnBar(p)) {
-        _scrollToBarY(p.$2);
-        return;
-      }
-    }
   }
 
   void _scrollToBarY(int localY) {

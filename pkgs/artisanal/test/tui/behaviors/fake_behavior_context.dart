@@ -16,6 +16,7 @@ class FakeBehaviorContext implements BehaviorContext {
     this.initialFocus,
     this.throwOnRequestFocus = false,
     this.throwOnRestoreFocus = false,
+    this.captureSupported = true,
   }) {
     focusedId = initialFocus;
   }
@@ -34,6 +35,7 @@ class FakeBehaviorContext implements BehaviorContext {
 
   final bool focusRegistry;
   final String? initialFocus;
+  final bool captureSupported;
   bool throwOnRequestFocus;
   bool throwOnRestoreFocus;
 
@@ -41,6 +43,7 @@ class FakeBehaviorContext implements BehaviorContext {
   bool repaintRequested = false;
   int captureCount = 0;
   int releaseCount = 0;
+  bool pointerCaptured = false;
   final List<Object> pushedLayers = <Object>[];
   final List<Object> poppedLayers = <Object>[];
   final List<BehaviorEffect> effects = <BehaviorEffect>[];
@@ -59,12 +62,20 @@ class FakeBehaviorContext implements BehaviorContext {
 
   @override
   void capturePointer() {
+    if (!captureSupported) {
+      throw UnsupportedError('test context does not provide pointer capture');
+    }
     captureCount++;
+    pointerCaptured = true;
   }
 
   @override
   void releasePointer() {
+    if (!captureSupported) {
+      throw UnsupportedError('test context does not provide pointer capture');
+    }
     releaseCount++;
+    pointerCaptured = false;
   }
 
   @override

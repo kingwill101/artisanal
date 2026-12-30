@@ -20,6 +20,23 @@
   the existing `FilterFunc`/`defaultFilter` matching semantics and ranking;
   custom `FilterFunc` filters keep the legacy batch path. Bubbles list filter
   public API, highlighting, and existing filter behavior are preserved.
+- Added the E5 pointer behavior cluster to `package:artisanal/behaviors.dart`
+  (also re-exported from `runtime.dart`/`tui.dart`): `PointerCaptureBehavior`
+  with lazy `capture`/`release`/`cancel` lifecycle over
+  `BehaviorContext.capturePointer`/`releasePointer`, configurable
+  Escape/blur cancellation, replace/cancel reasons, and graceful no-op when a
+  host throws `UnsupportedError` for capture; `DragBehavior` built on capture
+  with button filtering, Manhattan move threshold, immutable `DragSample`
+  values (absolute position + per-step deltas), start/move/end callbacks, and
+  Escape/blur/dispose cancellation; `PressBehavior` for Enter/Space and left
+  click activation (plus programmatic press, disabled controls, optional
+  Space-selects-option `onSelect`) that bubbles when not activated; and
+  `ResizeBehavior` for drag/arrow-key resizing along `FrameAxis` with
+  min/max bounds, keyboard step, reverse direction, clamped
+  resize/update callbacks, and cancel-restore. `ViewportScrollPane` now
+  delegates its scrollbar drag state to `DragBehavior` as the Bubbles proof
+  integration, exercising degraded hit-tested drag on hosts without pointer
+  capture.
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,
