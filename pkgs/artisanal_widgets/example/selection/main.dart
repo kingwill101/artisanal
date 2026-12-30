@@ -1,8 +1,13 @@
-// Cross-component selection showcase
+// Text selection modes showcase
 //
-// Demonstrates one SelectionArea spanning multiple selectable component types:
-// SelectableText, SelectableRichText, and SelectableView.
+// Demonstrates switching between the three app-level selection modes:
+// - global: WidgetApp owns selection; plain Text and selectable widgets merge
+//   into one drag selection (no SelectionArea required).
+// - scopedOnly: SelectionArea owns selection; only .selectable() widgets inside
+//   the mixed document participate.
+// - disabled: selection and copy handling are turned off.
 //
+// Press 1/2/3 to pick a mode, m to cycle, or q to quit.
 // Run with: dart run example/selection/main.dart
 
 import 'package:artisanal_widgets/app.dart' as app;
@@ -13,19 +18,30 @@ import 'package:artisanal/tui.dart' show View;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 Future<void> main() async {
-  await app.runWidgetApp(
-    app.ArtisanalApp(
-      title: 'Selection Across View Demo',
-      home: SelectionShowcase(),
+  late final app.ArtisanalApp application;
+  application = app.ArtisanalApp(
+    title: 'Selection Across View Demo',
+    textSelectionMode: s.TextSelectionMode.global,
+    home: SelectionShowcase(
+      onModeChanged: (mode) => application.textSelectionMode = mode,
     ),
   );
+  await app.runWidgetApp(application);
 }
 
 class SelectionShowcase extends w.StatefulWidget {
-  SelectionShowcase({super.key, this.controller, this.scrollController});
+  SelectionShowcase({
+    super.key,
+    this.controller,
+    this.scrollController,
+    this.onModeChanged,
+  });
 
   final s.SelectionController? controller;
   final w.WidgetScrollController? scrollController;
+
+  /// Called when the user cycles selection modes in the demo.
+  final void Function(s.TextSelectionMode mode)? onModeChanged;
 
   @override
   w.State createState() => _SelectionShowcaseState();
@@ -44,7 +60,7 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
   );
   s.SelectionController? _ownController;
   s.SelectionController? _listeningController;
-  String _selectedText = '';
+  s.SelectionController? _globalController;
 
   s.SelectionController get _selectionController =>
       widget.controller ?? (_ownController ??= s.SelectionController());
@@ -68,6 +84,8 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
   @override
   void dispose() {
     _detachSelectionController();
+    _globalController?.removeListener(_handleSelectionChanged);
+    _globalController = null;
     _editorPreviewController.dispose();
     super.dispose();
   }
@@ -75,7 +93,6 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
   void _attachSelectionController() {
     final ctrl = _selectionController;
     _listeningController = ctrl;
-    _selectedText = ctrl.getSelectedRegisteredText();
     ctrl.addListener(_handleSelectionChanged);
   }
 
@@ -84,23 +101,86 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
     _listeningController = null;
   }
 
+  void _syncGlobalController(s.SelectionController? controller) {
+    if (identical(controller, _globalController)) return;
+    _globalController?.removeListener(_handleSelectionChanged);
+    _globalController = controller;
+    _globalController?.addListener(_handleSelectionChanged);
+  }
+
   void _handleSelectionChanged() {
     if (!mounted) return;
-    setState(() {
-      _selectedText = _selectionController.getSelectedRegisteredText();
-    });
+    setState(() {});
+  }
+
+  String _selectedTextFor(s.TextSelectionMode mode) {
+    return switch (mode) {
+      s.TextSelectionMode.global =>
+        _globalController?.getSelectedRegisteredText() ?? '',
+      s.TextSelectionMode.scopedOnly =>
+        _selectionController.getSelectedRegisteredText(),
+      s.TextSelectionMode.disabled => '',
+    };
+  }
+
+  String _modeDescription(s.TextSelectionMode mode) {
+    return switch (mode) {
+      s.TextSelectionMode.global =>
+        'Global selection: WidgetApp owns one controller across plain Text '
+            'and selectable widgets. Drag anywhere in the document.',
+      s.TextSelectionMode.scopedOnly =>
+        'Scoped selection: SelectionArea owns the document buffer. Only '
+            '.selectable() widgets inside it participate.',
+      s.TextSelectionMode.disabled =>
+        'Selection disabled: drag selection and Ctrl+C copy are turned off.',
+    };
+  }
+
+  s.TextSelectionMode _nextMode(s.TextSelectionMode mode) {
+    return switch (mode) {
+      s.TextSelectionMode.global => s.TextSelectionMode.scopedOnly,
+      s.TextSelectionMode.scopedOnly => s.TextSelectionMode.disabled,
+      s.TextSelectionMode.disabled => s.TextSelectionMode.global,
+    };
+  }
+
+  void _switchMode(s.TextSelectionMode mode) {
+    _selectionController.clearSelection();
+    _globalController?.clearSelection();
+    widget.onModeChanged?.call(mode);
   }
 
   @override
   runtime.Cmd? handleUpdate(runtime.Msg msg) {
-    if (msg is runtime.KeyMsg && msg.key.char == 'q') {
-      return runtime.Cmd.quit();
+    if (msg is runtime.KeyMsg) {
+      final key = msg.key;
+      if (key.char == 'q') {
+        return runtime.Cmd.quit();
+      }
+      final mode =
+          context
+              .findAncestorWidgetOfExactType<s.GlobalSelectionScope>()
+              ?.mode ??
+          s.TextSelectionMode.scopedOnly;
+      final next = switch (key.char) {
+        '1' => s.TextSelectionMode.global,
+        '2' => s.TextSelectionMode.scopedOnly,
+        '3' => s.TextSelectionMode.disabled,
+        'm' => _nextMode(mode),
+        _ => null,
+      };
+      if (next != null && next != mode) {
+        _switchMode(next);
+      }
     }
     return null;
   }
 
   @override
   w.Widget build(w.BuildContext context) {
+    final mode = s.GlobalSelectionScope.modeOf(context);
+    _syncGlobalController(s.GlobalSelectionScope.maybeOf(context));
+    final selectedText = _selectedTextFor(mode);
     final theme = widget.theme;
     final titleStyle = theme.titleLarge.copy()..foreground(theme.onBackground);
     final sectionTitleStyle = theme.titleSmall.copy()
@@ -108,9 +188,9 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
     final bodyStyle = theme.bodyMedium.copy()..foreground(theme.onSurface);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
     final subtleStyle = theme.bodySmall.copy()..foreground(theme.onBackground);
-    final previewText = _selectedText.isEmpty
-        ? 'Drag from the title to the footer. Triple-click selects a full line.'
-        : _selectedText;
+    final previewText = selectedText.isEmpty
+        ? _modeDescription(mode)
+        : selectedText;
     final plainSelectionStyle = Style()
       ..background(theme.primary)
       ..foreground(theme.onPrimary);
@@ -144,12 +224,13 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
             children: [
               w.Text('Selection Across View Demo', style: titleStyle),
               w.Text(
-                'One SelectionArea wraps the mixed document below. Ctrl+C copies. q quits.',
+                'Mode: ${mode.name}  ·  1 global  ·  2 scopedOnly  ·  3 disabled  ·  m cycles  ·  q quits',
                 style: labelStyle,
               ),
+              w.Text(_modeDescription(mode), style: subtleStyle),
               _sectionCard(
                 theme: theme,
-                title: 'Selection snapshot (${_selectedText.length} chars)',
+                title: 'Selection snapshot (${selectedText.length} chars)',
                 child: w.SizedBox(
                   height: 4,
                   child: w.Scrollbar(
@@ -171,7 +252,10 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
               ),
               _documentCard(
                 theme: theme,
-                controller: _selectionController,
+                mode: mode,
+                controller: mode == s.TextSelectionMode.scopedOnly
+                    ? _selectionController
+                    : null,
                 scrollController: _scrollController,
                 editorPreviewController: _editorPreviewController,
                 sectionTitleStyle: sectionTitleStyle,
@@ -192,7 +276,8 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
 
 w.Widget _documentCard({
   required w.Theme theme,
-  required s.SelectionController controller,
+  required s.TextSelectionMode mode,
+  required s.SelectionController? controller,
   required w.ScrollController scrollController,
   required w.TextAreaController editorPreviewController,
   required Style sectionTitleStyle,
@@ -205,8 +290,11 @@ w.Widget _documentCard({
 }) {
   return _sectionCard(
     theme: theme,
-    title: 'Shared document surface',
-    child: s.SelectionArea(
+    title: mode == s.TextSelectionMode.global
+        ? 'Shared document surface (global mode)'
+        : 'Shared document surface',
+    child: _documentSelectionSurface(
+      mode: mode,
       controller: controller,
       scrollController: scrollController,
       child: w.Column(
@@ -221,6 +309,10 @@ w.Widget _documentCard({
             'buffer across component types.',
             style: bodyStyle,
           ).selectable(),
+          w.Text(
+            'This plain Text line is selectable only in global mode.',
+            style: subtleStyle,
+          ),
           _documentBlock(
             theme: theme,
             title: 'Plain text section',
@@ -322,6 +414,22 @@ w.Widget _documentCard({
       ),
     ),
   );
+}
+
+w.Widget _documentSelectionSurface({
+  required s.TextSelectionMode mode,
+  required s.SelectionController? controller,
+  required w.ScrollController scrollController,
+  required w.Widget child,
+}) {
+  if (mode == s.TextSelectionMode.scopedOnly && controller != null) {
+    return s.SelectionArea(
+      controller: controller,
+      scrollController: scrollController,
+      child: child,
+    );
+  }
+  return child;
 }
 
 w.Widget _documentBlock({

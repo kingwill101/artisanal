@@ -18,11 +18,12 @@ enum TextSelectionMode {
   disabled,
 }
 
-/// Provides the app-owned global [SelectionController] to descendants.
+/// Provides the app-owned global [SelectionController] and active
+/// [TextSelectionMode] to descendants.
 ///
-/// Installed at the root by [WidgetApp] when `textSelectionMode` is
-/// [TextSelectionMode.global], or with `mode: TextSelectionMode.disabled` to
-/// suppress the existing scoped selection surfaces.
+/// Installed at the root by [WidgetApp]. The [controller] is non-null only
+/// in [TextSelectionMode.global]; the other modes still expose their mode so
+/// descendants can react to runtime selection-mode switches.
 class GlobalSelectionScope extends InheritedWidget {
   GlobalSelectionScope({
     this.controller,
@@ -42,6 +43,15 @@ class GlobalSelectionScope extends InheritedWidget {
     return context
         .dependOnInheritedWidgetOfExactType<GlobalSelectionScope>()
         ?.controller;
+  }
+
+  /// Returns the active app-level selection mode, or [TextSelectionMode.scopedOnly]
+  /// when no scope is installed.
+  static TextSelectionMode modeOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<GlobalSelectionScope>()
+            ?.mode ??
+        TextSelectionMode.scopedOnly;
   }
 
   /// Returns the nearest global selection controller, or throws if the

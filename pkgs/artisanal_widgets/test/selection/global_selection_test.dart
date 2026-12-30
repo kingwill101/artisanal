@@ -672,5 +672,38 @@ void main() {
       tester.mouseUp(3, 0);
       expect(tester.app!.globalSelectedText, 'a');
     });
+
+    test('textSelectionMode can switch at runtime', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(Column(children: [Text('alpha'), Text('beta')]));
+      expect(tester.app!.textSelectionMode, TextSelectionMode.scopedOnly);
+      expect(tester.app!.globalSelectionController, isNull);
+
+      tester.app!.textSelectionMode = TextSelectionMode.global;
+      tester.pump();
+      expect(tester.app!.textSelectionMode, TextSelectionMode.global);
+      expect(tester.app!.globalSelectionController, isNotNull);
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, 'alpha');
+
+      tester.app!.textSelectionMode = TextSelectionMode.disabled;
+      tester.pump();
+      expect(tester.app!.textSelectionMode, TextSelectionMode.disabled);
+      expect(tester.app!.globalSelectionController, isNull);
+      expect(tester.app!.globalSelectedText, '');
+
+      tester.mouseDown(0, 0);
+      tester.mouseMove(5, 0);
+      tester.mouseUp(5, 0);
+      expect(tester.app!.globalSelectedText, '');
+
+      tester.app!.textSelectionMode = TextSelectionMode.global;
+      tester.pump();
+      expect(tester.app!.globalSelectedText, '');
+    });
   });
 }

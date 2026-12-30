@@ -119,11 +119,12 @@ class WidgetApp
     this.handleFrameTick = false,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
-    this.textSelectionMode = TextSelectionMode.scopedOnly,
+    TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
     this.copySelectionOnRelease = false,
     this.nowProvider,
     bool debugRebuilds = false,
-  }) : _globalSelectionController =
+  }) : _textSelectionMode = textSelectionMode,
+       _globalSelectionController =
            textSelectionMode == TextSelectionMode.global
            ? SelectionController(nowProvider: nowProvider)
            : null,
@@ -202,12 +203,39 @@ class WidgetApp
   /// anywhere via [RenderMetricsInjector.instance].
   final bool enableRenderMetricsInjection;
 
+  TextSelectionMode _textSelectionMode;
+
   /// How text selection is wired up for this app.
   ///
   /// Defaults to [TextSelectionMode.scopedOnly], preserving the existing
   /// widget-scoped selection surfaces. Set to [TextSelectionMode.global] to
   /// enable app-wide cell drag selection across all text renderables.
-  final TextSelectionMode textSelectionMode;
+  ///
+  /// Changing this at runtime clears any active global selection and
+  /// rebuilds the selection scope for the tree.
+  TextSelectionMode get textSelectionMode => _textSelectionMode;
+
+  set textSelectionMode(TextSelectionMode mode) {
+    if (_textSelectionMode == mode) return;
+    _textSelectionMode = mode;
+    final previous = _globalSelectionController;
+    if (mode == TextSelectionMode.global) {
+      final controller = SelectionController(nowProvider: nowProvider);
+      _globalSelectionController = controller;
+      controller.addListener(_handleGlobalSelectionChanged);
+    } else if (previous != null) {
+      _globalSelectionController = null;
+      previous.removeListener(_handleGlobalSelectionChanged);
+      _globalSelectionParticipants.clear();
+      _globalDragActive = false;
+      previous.clearSelection();
+    }
+    _updateSelectionModeTree();
+    _dirty = true;
+    _selectionOverlayDirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
 
   /// Whether a global drag release copies the selected text to the clipboard.
   ///
@@ -217,7 +245,7 @@ class WidgetApp
   /// Optional logical clock used for multi-click selection timing.
   final DateTime Function()? nowProvider;
 
-  final SelectionController? _globalSelectionController;
+  SelectionController? _globalSelectionController;
   final Set<Object> _globalSelectionParticipants = <Object>{};
   bool _globalDragActive = false;
   bool _selectionOverlayDirty = false;
@@ -808,13 +836,14 @@ class WidgetApp
           'dt=${dispatchSw?.elapsedMicroseconds ?? -1}us',
         );
       }
+      final globalSelection = _globalSelectionController;
       if (cmd == null &&
           msg is KeyMsg &&
           msg.key.ctrl &&
           msg.key.char == 'c' &&
-          _globalSelectionController != null &&
+          globalSelection != null &&
           !hasFocusedTextInput(_tree.root)) {
-        final selected = _globalSelectionController.getSelectedRegisteredText();
+        final selected = globalSelection.getSelectedRegisteredText();
         if (selected.isNotEmpty) {
           cmd = Cmd.setClipboard(selected);
         }
@@ -1355,6 +1384,20 @@ class WidgetApp
     }
     return widget;
   }
+
+  void _updateSelectionModeTree() {
+    if (_disposed) return;
+    _tree.update(
+      _MediaQueryHost(
+        key: _mediaQueryKey,
+        data: _mediaQueryData,
+        metricsHolder: _metricsHolder,
+        selectionController: _globalSelectionController,
+        selectionMode: _textSelectionMode,
+        child: _currentRoot(),
+      ),
+    );
+  }
 }
 
 class _MediaQueryHost extends StatelessWidget {
@@ -1375,17 +1418,16 @@ class _MediaQueryHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget content = FocusScope(child: child);
-    if (selectionMode != TextSelectionMode.scopedOnly) {
-      content = GlobalSelectionScope(
-        controller: selectionController,
-        mode: selectionMode,
-        child: content,
-      );
-    }
     return MediaQuery(
       data: data,
-      child: RenderMetricsProvider(holder: metricsHolder, child: content),
+      child: RenderMetricsProvider(
+        holder: metricsHolder,
+        child: GlobalSelectionScope(
+          controller: selectionController,
+          mode: selectionMode,
+          child: FocusScope(child: child),
+        ),
+      ),
     );
   }
 }
