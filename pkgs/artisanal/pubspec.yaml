@@ -12,6 +12,9 @@ topics:
   - terminal
 resolution: workspace
 
+executables:
+  artisanal:
+
 environment:
   sdk: ">=3.13.0 <4.0.0"
 

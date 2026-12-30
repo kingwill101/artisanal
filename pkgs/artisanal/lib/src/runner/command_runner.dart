@@ -233,6 +233,12 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
   /// Writes a line to stderr.
   void writeErr(String line) => _err(line);
 
+  /// Requests the process exit code for this invocation.
+  ///
+  /// Commands call this to report non-zero exits without mutating
+  /// `dart:io` directly, so tests can inject their own exit-code callback.
+  void setExitCode(int code) => _setExitCode(code);
+
   @override
   void printUsage() => writeOut(formatGlobalUsage());
 

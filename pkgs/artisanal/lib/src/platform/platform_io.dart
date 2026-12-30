@@ -10,6 +10,7 @@ bool get isWindows => io.Platform.isWindows;
 bool get isLinux => io.Platform.isLinux;
 bool get isMacOS => io.Platform.isMacOS;
 String get lineTerminator => io.Platform.lineTerminator;
+String get dartVersion => io.Platform.version;
 void stderrWriteln(String message) => io.stderr.writeln(message);
 bool get stderrSupportsAnsi => io.stderr.supportsAnsiEscapes;
 int get processId => io.pid;
@@ -106,6 +107,31 @@ Future<({int exitCode, String stdout, String stderr})?> runProcess(
   } catch (_) {
     return null;
   }
+}
+
+/// Runs [executable] with an argument list and inherited stdio.
+///
+/// Used by CLI commands that need streaming child output and interactive
+/// terminal access (`artisanal check`, `artisanal examples run`). Returns the
+/// child exit code. Throws [io.ProcessException] when the executable cannot be
+/// launched. Arguments stay a separate list (never a shell command string);
+/// `runInShell` matches [runProcess] so Windows `.bat` shims such as `flutter`
+/// resolve.
+Future<int> runProcessInherited(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  Map<String, String>? environment,
+}) async {
+  final process = await io.Process.start(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+    environment: environment,
+    mode: io.ProcessStartMode.inheritStdio,
+    runInShell: isWindows,
+  );
+  return process.exitCode;
 }
 
 Terminal createDefaultTerminal({

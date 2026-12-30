@@ -63,6 +63,18 @@
   `ListNavigationBehavior` horizontal mode, and `SliderModel`
   (+ `SliderChangedMsg`) with local clamp/snap/step/format and click-to-set
   mechanics (kept local until a shared RangeBehavior lands).
+- Added the `artisanal` CLI executable (`bin/artisanal.dart`, exposed via
+  `executables`) with four commands: `doctor [--json] [--strict]` (Dart SDK,
+  optional Flutter, terminal TTY/size/ANSI, and pubspec/workspace diagnostics
+  with stable JSON and exit codes), `init [--name N] [--template tea|widgets]
+  [--directory PATH]` (minimal runnable starters, workspace-aware
+  `resolution: workspace` + path deps, overwrite refusal before writing),
+  `check [--package NAME] [--all]` (dart/flutter analyze+test orchestration
+  with streamed output, preserved exit codes, and missing-Flutter guidance),
+  and `examples list [--json]` / `examples run <id> [-- args...]` (validated
+  package registry of 84 runnable examples with unknown-id suggestions).
+  Added `Command.writeOut`/`writeErr`/`setExitCode` and
+  `CommandRunner.setExitCode` helpers on the existing runner.
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,

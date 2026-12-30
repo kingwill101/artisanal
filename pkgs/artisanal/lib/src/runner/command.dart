@@ -62,6 +62,39 @@ abstract class Command<T> extends args.Command<T> {
   void line(Object message, {String? style, Verbosity? verbosity}) =>
       io.line(message, style: style, verbosity: verbosity);
 
+  /// Writes a raw line to stdout through the owning runner.
+  ///
+  /// Unlike [line], this bypasses console tag parsing and styling, which keeps
+  /// machine-readable output (JSON, command plans) byte-for-byte stable.
+  void writeOut(String line) {
+    final r = runner;
+    if (r is CommandRunner<T>) {
+      r.writeOut(line);
+      return;
+    }
+    dartio.stdout.writeln(line);
+  }
+
+  /// Writes a raw line to stderr through the owning runner.
+  void writeErr(String line) {
+    final r = runner;
+    if (r is CommandRunner<T>) {
+      r.writeErr(line);
+      return;
+    }
+    dartio.stderr.writeln(line);
+  }
+
+  /// Requests the process exit code through the owning runner.
+  void setExitCode(int code) {
+    final r = runner;
+    if (r is CommandRunner<T>) {
+      r.setExitCode(code);
+      return;
+    }
+    dartio.exitCode = code;
+  }
+
   /// Writes an info message (Laravel-style).
   void info(Object message, {Verbosity? verbosity}) =>
       io.info(message, verbosity: verbosity);

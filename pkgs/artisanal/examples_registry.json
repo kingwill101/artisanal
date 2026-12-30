@@ -1,0 +1,677 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "advanced-editor",
+      "title": "Advanced Editor",
+      "summary": "Full-screen editor workbench with syntax highlighting, completions, and multiple cursors.",
+      "sourcePath": "example/tui/examples/advanced-editor/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "altscreen-toggle",
+      "title": "Alt Screen Toggle",
+      "summary": "The altscreen-toggle example shows how to transition between the alternative screen buffer and the normal screen buffer using Bubble Tea.",
+      "sourcePath": "example/tui/examples/altscreen-toggle/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "autocomplete",
+      "title": "Autocomplete",
+      "summary": "The autocomplete example shows tab-completion in a text input.",
+      "sourcePath": "example/tui/examples/autocomplete/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "border_showcase",
+      "title": "Border Showcase",
+      "summary": "The border_showcase example shows border styles, titles, and colors.",
+      "sourcePath": "example/tui/examples/border_showcase/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "cellbuffer",
+      "title": "Cell Buffer",
+      "summary": "The cellbuffer example demonstrates low-level cell-buffer rendering.",
+      "sourcePath": "example/tui/examples/cellbuffer/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "charting-demo",
+      "title": "Charting",
+      "summary": "Sparklines, line charts, histograms, heatmaps, ribbons, and pies.",
+      "sourcePath": "example/charting_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "summary": "The chat examples shows a basic chat application with a multi-line textarea input.",
+      "sourcePath": "example/tui/examples/chat/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "components-host",
+      "title": "Components Host",
+      "summary": "The components-host example hosts view components in a demo shell.",
+      "sourcePath": "example/tui/examples/components-host/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "composable-views",
+      "title": "Composable Views",
+      "summary": "The composable-views example shows how to compose two bubble models (spinner and timer) together in a single application and switch between them.",
+      "sourcePath": "example/tui/examples/composable-views/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "compositor-image-demo",
+      "title": "Compositor images",
+      "summary": "Composited terminal images with capability-based protocol detection.",
+      "sourcePath": "example/compositor_image_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "credit-card-form",
+      "title": "Credit Card Form",
+      "summary": "The credit-card-form example demonstrates how to build a multi-step form with textinputs bubbles and validation on the inputs.",
+      "sourcePath": "example/tui/examples/credit-card-form/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "debounce",
+      "title": "Debounce",
+      "summary": "The debounce example shows how to throttle key presses to avoid overloading your Bubble Tea application.",
+      "sourcePath": "example/tui/examples/debounce/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "devtools-demo",
+      "title": "DevTools counter",
+      "summary": "Counter with the debug overlay; press m to cycle modes.",
+      "sourcePath": "example/devtools_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "editor-core-demo",
+      "title": "Editor core",
+      "summary": "Text-buffer primitives: cursor, selection, undo/redo, and journals.",
+      "sourcePath": "example/editor_core_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "evidence-logging",
+      "title": "Evidence Logging",
+      "summary": "The evidence-logging examples show how to emit runtime TuiEvidence records to JSONL and how to parse them with TuiEvidence.tryParseLine.",
+      "sourcePath": "example/tui/examples/evidence-logging/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "exec",
+      "title": "Exec",
+      "summary": "The exec example shows how to execute a running command during the execution of a Bubble Tea application such as launching an EDITOR.",
+      "sourcePath": "example/tui/examples/exec/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "eyes",
+      "title": "Eyes",
+      "summary": "The eyes example is a blinking-eyes animation ported from Bubble Tea.",
+      "sourcePath": "example/tui/examples/eyes/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "file-picker",
+      "title": "File Picker",
+      "summary": "The file-picker example shows the file-picker bubble.",
+      "sourcePath": "example/tui/examples/file-picker/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "fluent-style-example",
+      "title": "Fluent style API",
+      "summary": "The fluent Style builder: basic styling and semantic colors.",
+      "sourcePath": "example/fluent_style_example.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "focus-blur",
+      "title": "Focus Blur",
+      "summary": "The focus-blur example reports terminal focus and blur events.",
+      "sourcePath": "example/tui/examples/focus-blur/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "fullscreen",
+      "title": "Full Screen",
+      "summary": "The fullscreen example shows how to make a Bubble Tea application fullscreen.",
+      "sourcePath": "example/tui/examples/fullscreen/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "git-diff",
+      "title": "Git Diff",
+      "summary": "The git-diff example shows the git-diff viewer bubble.",
+      "sourcePath": "example/tui/examples/git-diff/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "glamour",
+      "title": "Glamour",
+      "summary": "The glamour example shows how to use [Glamour](https://github.com/charmbracelet/glamour) inside a viewport bubble.",
+      "sourcePath": "example/tui/examples/glamour/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "harness_demo",
+      "title": "Harness Demo",
+      "summary": "The harness_demo example demonstrates the program test harness with a counter model.",
+      "sourcePath": "example/tui/examples/harness_demo/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "help",
+      "title": "Help",
+      "summary": "The help example shows how to use the help bubble to display help to the user of your application.",
+      "sourcePath": "example/tui/examples/help/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "hot_reload_test",
+      "title": "Hot Reload Test",
+      "summary": "The hot_reload_test example is a minimal hot-reload test app.",
+      "sourcePath": "example/tui/examples/hot_reload_test/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "http",
+      "title": "Http",
+      "summary": "The http example shows how to make an http call within your Bubble Tea application.",
+      "sourcePath": "example/tui/examples/http/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "inline-animation-demo",
+      "title": "Inline animation",
+      "summary": "Inline spinners that stay visible or vanish on completion.",
+      "sourcePath": "example/inline_animation_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "keymap-hub",
+      "title": "Keymap Hub",
+      "summary": "The keymap-hub example demonstrates the keymap-hub surface.",
+      "sourcePath": "example/tui/examples/keymap-hub/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "kitchen-sink",
+      "title": "Kitchen Sink",
+      "summary": "The kitchen-sink example is a composite demo of many bubbles at once.",
+      "sourcePath": "example/tui/examples/kitchen-sink/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "kitty-image-demo",
+      "title": "Kitty images",
+      "summary": "Kitty graphics-protocol image demo.",
+      "sourcePath": "example/kitty_image_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "layout",
+      "title": "Layout",
+      "summary": "The layout example shows how to use Layout.joinVertical and Layout.joinHorizontal to build a responsive, width-aware card layout.",
+      "sourcePath": "example/tui/examples/layout/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "layout-breakpoints",
+      "title": "Layout Breakpoints",
+      "summary": "The layout-breakpoints example demonstrates threshold-based layout decisions using ResponsiveBreakpoints with isAtLeast, isBelow, and resolve.",
+      "sourcePath": "example/tui/examples/layout-breakpoints/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "lipgloss-console-tags",
+      "title": "Console tags",
+      "summary": "Angle-bracket console tags (`<info>` etc.) with Console integration.",
+      "sourcePath": "example/lipgloss_console_tags.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "lipgloss-layout",
+      "title": "Lip Gloss layout",
+      "summary": "The Lip Gloss layout port: tabbed dialog composition.",
+      "sourcePath": "example/lipgloss_layout.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "lipgloss-list",
+      "title": "Styled lists",
+      "summary": "Lip Gloss lists, enumerators, and nested trees-as-lists.",
+      "sourcePath": "example/lipgloss_list.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "lipgloss-table",
+      "title": "Styled tables",
+      "summary": "Lip Gloss tables: simple, bordered, and themed.",
+      "sourcePath": "example/lipgloss_table.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "lipgloss-tree",
+      "title": "Styled trees",
+      "summary": "Lip Gloss file-system and styled trees.",
+      "sourcePath": "example/lipgloss_tree.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "list-default",
+      "title": "Default List",
+      "summary": "The list-default example shows how to use the list bubble.",
+      "sourcePath": "example/tui/examples/list-default/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "list-fancy",
+      "title": "Fancy List",
+      "summary": "The list-fancy example shows how to use the list bubble with extra customizations.",
+      "sourcePath": "example/tui/examples/list-fancy/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "list-simple",
+      "title": "Simple List",
+      "summary": "The list-simple example shows how to use the list and customize it to have a simpler, more compact, appearance.",
+      "sourcePath": "example/tui/examples/list-simple/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "macro-recorder",
+      "title": "Macro Recorder/Player",
+      "summary": "The macro-recorder example records runtime key traffic into a ProgramMacro, replays it, and demonstrates stopping looped playback.",
+      "sourcePath": "example/tui/examples/macro-recorder/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "markdown",
+      "title": "Markdown",
+      "summary": "The markdown example parses Markdown with package:markdown, renders ANSI with renderMarkdown, and displays it inside a viewport.",
+      "sourcePath": "example/tui/examples/markdown/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "markdown-showcase",
+      "title": "Markdown showcase",
+      "summary": "The full MarkdownRenderer surface next to its Glamour-themed twin.",
+      "sourcePath": "example/markdown_showcase.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "media-composer",
+      "title": "Media Composer",
+      "summary": "Prompt composer with image chips, cursor preview, and a modal viewer.",
+      "sourcePath": "example/tui/examples/media-composer/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "mouse",
+      "title": "Mouse",
+      "summary": "The mouse example shows how to receive mouse events in a Bubble Tea application.",
+      "sourcePath": "example/tui/examples/mouse/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "multi-search-demo",
+      "title": "Multi search",
+      "summary": "Fuzzy multi-select prompt over a fruit list.",
+      "sourcePath": "example/multi_search_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "package-manager",
+      "title": "Package Manager",
+      "summary": "The package-manager example shows how to build an interface for a package manager using output commands such as tui.Cmd.println / tui.Cmd.printf.",
+      "sourcePath": "example/tui/examples/package-manager/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "pager",
+      "title": "Pager",
+      "summary": "The pager example shows how to build a simple pager application similar to less.",
+      "sourcePath": "example/tui/examples/pager/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "paginator",
+      "title": "Paginator",
+      "summary": "The paginator example shows how to build a simple paginated list.",
+      "sourcePath": "example/tui/examples/paginator/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "pipe",
+      "title": "Pipe",
+      "summary": "The pipe example demonstrates using shell pipes to communicate with Bubble Tea applications.",
+      "sourcePath": "example/tui/examples/pipe/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "prevent-quit",
+      "title": "Prevent Quit",
+      "summary": "The prevent-quit example intercepts quit and asks for confirmation first.",
+      "sourcePath": "example/tui/examples/prevent-quit/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "progress-animated",
+      "title": "Animated Progress",
+      "summary": "The progress-animated example shows how to build a progress bar with an animated progression.",
+      "sourcePath": "example/tui/examples/progress-animated/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "progress-download",
+      "title": "Download Progress",
+      "summary": "The progress-download example demonstrates how to download a file while indicating download progress through Bubble Tea.",
+      "sourcePath": "example/tui/examples/progress-download/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "progress-static",
+      "title": "Static Progress",
+      "summary": "The progress-static example shows a progress bar with static incrementation of progress.",
+      "sourcePath": "example/tui/examples/progress-static/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "prompt-composer",
+      "title": "Prompt Composer",
+      "summary": "Editor-backed prompt input with atomic paste elements and $EDITOR round-trips.",
+      "sourcePath": "example/tui/examples/prompt-composer/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "realtime",
+      "title": "Real Time",
+      "summary": "The realtime example demonstrates the use of go channels to perform realtime communication with a Bubble Tea application.",
+      "sourcePath": "example/tui/examples/realtime/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "render-recorder-demo",
+      "title": "Render recorder",
+      "summary": "Render capture: generations, parsed lines, structured reports.",
+      "sourcePath": "example/render_recorder_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "result",
+      "title": "Result",
+      "summary": "The result example shows a choice menu with the ability to select an option.",
+      "sourcePath": "example/tui/examples/result/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "scanner-demo",
+      "title": "Scanner spinner",
+      "summary": "Knight Rider scanner spinner in styles and colors.",
+      "sourcePath": "example/scanner_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "send-msg",
+      "title": "Send Msg",
+      "summary": "The send-msg example demonstrates the usage of custom tui.Msgs.",
+      "sourcePath": "example/tui/examples/send-msg/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "sequence",
+      "title": "Sequence",
+      "summary": "The sequence example demonstrates the tui.Cmd.sequence command.",
+      "sourcePath": "example/tui/examples/sequence/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "set-window-title",
+      "title": "Set Window Title",
+      "summary": "The set-window-title example sets the terminal window title.",
+      "sourcePath": "example/tui/examples/set-window-title/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "simple",
+      "title": "Simple",
+      "summary": "The simple example shows a very simple Bubble Tea application.",
+      "sourcePath": "example/tui/examples/simple/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "spinner",
+      "title": "Spinner",
+      "summary": "The spinner example demonstrates a spinner bubble being used to indicate loading.",
+      "sourcePath": "example/tui/examples/spinner/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "spinners",
+      "title": "Spinners",
+      "summary": "The spinner example shows various spinner types that are available.",
+      "sourcePath": "example/tui/examples/spinners/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "split-editors",
+      "title": "Split Editors",
+      "summary": "The split-editors example shows multiple textareas being used in a single application and being able to switch focus between them.",
+      "sourcePath": "example/tui/examples/split-editors/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "stopwatch",
+      "title": "Stop Watch",
+      "summary": "The stopwatch example shows a sample stop watch built with Bubble Tea.",
+      "sourcePath": "example/tui/examples/stopwatch/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "suspend",
+      "title": "Suspend",
+      "summary": "The suspend example demonstrates suspend and resume, ported from Bubble Tea.",
+      "sourcePath": "example/tui/examples/suspend/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "table",
+      "title": "Table",
+      "summary": "The table example demonstrates the table bubble being used to display tabular data.",
+      "sourcePath": "example/tui/examples/table/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "table-resize",
+      "title": "Table Resize",
+      "summary": "The table-resize example shows a resizable data table.",
+      "sourcePath": "example/tui/examples/table-resize/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "tabs",
+      "title": "Tabs",
+      "summary": "The tabs example demonstrates tabbed navigation styled with [Lip Gloss](https://github.com/charmbracelet/lipgloss).",
+      "sourcePath": "example/tui/examples/tabs/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "textarea",
+      "title": "Text Area",
+      "summary": "The textarea example demonstrates a simple Bubble Tea application using a textarea bubble.",
+      "sourcePath": "example/tui/examples/textarea/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "textinput",
+      "title": "Text Input",
+      "summary": "The textinput example demonstrates a simple Bubble Tea application using a textinput bubble.",
+      "sourcePath": "example/tui/examples/textinput/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "textinputs",
+      "title": "Multiple Text Inputs",
+      "summary": "The textinputs example shows multiple textinputs and being able to switch focus between them as well as changing the cursor mode.",
+      "sourcePath": "example/tui/examples/textinputs/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "theme-integration-demo",
+      "title": "Theme integration",
+      "summary": "One custom OutputTheme driving titles, tasks, spinners, and progress.",
+      "sourcePath": "example/theme_integration_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "timer",
+      "title": "Timer",
+      "summary": "The timer example shows a simple timer built with Bubble Tea.",
+      "sourcePath": "example/tui/examples/timer/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "tui-daemon-combo",
+      "title": "TUI Daemon",
+      "summary": "The tui-daemon-combo demonstrates building a text-user interface along with a daemon mode using Bubble Tea.",
+      "sourcePath": "example/tui/examples/tui-daemon-combo/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "uv-effects",
+      "title": "UV Effects",
+      "summary": "The uv-effects example shows Ultraviolet terminal effects.",
+      "sourcePath": "example/tui/examples/uv-effects/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "uv-input",
+      "title": "UV Input",
+      "summary": "The uv-input example demonstrates the UV input decoder.",
+      "sourcePath": "example/tui/examples/uv-input/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "uv-tui-demo",
+      "title": "Artisanal Nexus",
+      "summary": "UV metrics dashboard with live telemetry pages.",
+      "sourcePath": "example/uv_tui_demo.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "views",
+      "title": "Views",
+      "summary": "The views example demonstrates how to build a Bubble Tea application with multiple views and switch between them.",
+      "sourcePath": "example/tui/examples/views/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "window-size",
+      "title": "Window Size",
+      "summary": "The window-size example shows live terminal dimensions and resize handling.",
+      "sourcePath": "example/tui/examples/window-size/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    },
+    {
+      "id": "zone",
+      "title": "Zone",
+      "summary": "The zone example demonstrates clickable bubble zones.",
+      "sourcePath": "example/tui/examples/zone/main.dart",
+      "kind": "tea",
+      "requiresFlutter": false
+    }
+  ]
+}

@@ -7,6 +7,7 @@ bool get isWindows => false;
 bool get isLinux => false;
 bool get isMacOS => false;
 String get lineTerminator => '\n';
+String get dartVersion => '';
 void stderrWriteln(String message) {}
 bool get stderrSupportsAnsi => false;
 int get processId => 0;
@@ -31,6 +32,15 @@ Future<({int exitCode, String stdout, String stderr})?> runProcess(
   String? workingDirectory,
   Map<String, String>? environment,
 }) async => null;
+
+Future<int> runProcessInherited(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  Map<String, String>? environment,
+}) async => throw UnsupportedError(
+  'Inherited process execution is not available on this platform.',
+);
 
 Terminal createDefaultTerminal({
   bool inputTTY = false,
