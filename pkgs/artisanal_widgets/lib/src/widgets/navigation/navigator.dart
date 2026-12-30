@@ -258,7 +258,7 @@ class NavigatorState extends State<Navigator> {
     final pages = widget.pages!;
     for (var i = 0; i < pages.length; i++) {
       final route = pages[i].createRoute(context);
-      route.completer ??= Completer<dynamic>();
+      route.completer ??= route.createCompleter();
       _routeCompleters[route] = route.completer!;
       _installRoute(route);
       final key = _effectivePageKey(pages[i], i);
@@ -292,7 +292,7 @@ class NavigatorState extends State<Navigator> {
       var route = _pageRoutes[key];
       if (route == null) {
         route = newPages[i].createRoute(context);
-        route.completer ??= Completer<dynamic>();
+        route.completer ??= route.createCompleter();
         _routeCompleters[route] = route.completer!;
         _installRoute(route);
         _pageRoutes[key] = route;
@@ -371,7 +371,7 @@ class NavigatorState extends State<Navigator> {
       for (final route in widget.onGenerateInitialRoutes!(
         widget.initialRoute!,
       )) {
-        route.completer ??= Completer<dynamic>();
+        route.completer ??= route.createCompleter();
         _routeCompleters[route] = route.completer!;
         _installRoute(route);
       }

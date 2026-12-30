@@ -126,6 +126,7 @@ final class _RouterState<T> extends State<Router<T>> {
   RouteInformationProvider? _provider;
   ChildBackButtonDispatcher? _childBackButtonDispatcher;
   bool _hasConfiguration = false;
+  int _applySerial = 0;
   RouteInformation? _lastReportedInformation;
 
   RouterDelegate<T> get _delegate => widget.routerDelegate;
@@ -139,6 +140,8 @@ final class _RouterState<T> extends State<Router<T>> {
       _childBackButtonDispatcher = dispatcher.takePriority()
         ..addCallback(_handleBackButton);
     }
+    // A delegate pre-configured before mount needs no provider.
+    if (_delegate.currentConfiguration != null) _hasConfiguration = true;
     // Subscribe here rather than only in didChangeDependencies: this
     // framework does not call didChangeDependencies on mount (only
     // when an inherited widget notifies), which would defer the
@@ -229,11 +232,16 @@ final class _RouterState<T> extends State<Router<T>> {
 
   void _applyRouteInformation(RouteInformation information) {
     _lastReportedInformation = information;
+    // Sequence token: a slow async parse must not overwrite a
+    // newer location that was already applied.
+    final serial = ++_applySerial;
     final FutureOr<T> parsed = widget.routeInformationParser
         .parseRouteInformation(information);
     if (parsed is Future<T>) {
       parsed.then((configuration) {
-        if (mounted) _applyConfiguration(configuration);
+        if (mounted && serial == _applySerial) {
+          _applyConfiguration(configuration);
+        }
       });
     } else {
       _applyConfiguration(parsed);
@@ -266,6 +274,11 @@ final class _RouterState<T> extends State<Router<T>> {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      _provider != null || _hasConfiguration,
+      'Router needs a RouteInformationProvider ancestor (e.g. '
+      'MemoryRouteInformationProvider) or a pre-configured delegate.',
+    );
     if (!_hasConfiguration) return SizedBox.shrink();
     return _delegate.build(context);
   }

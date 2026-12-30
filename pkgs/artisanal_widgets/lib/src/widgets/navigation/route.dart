@@ -93,6 +93,14 @@ abstract class Route<T> {
   /// Set by the navigator during route push.
   Completer<T?>? completer;
 
+  /// Creates a correctly-typed completer for this route's [T].
+  ///
+  /// The navigator erases routes to `Route<dynamic>` when installing
+  /// declarative pages, where `Completer<dynamic>()` is not
+  /// assignable to `Completer<T?>` for concrete `T` — virtual
+  /// dispatch here yields the right type.
+  Completer<T?> createCompleter() => Completer<T?>();
+
   /// Installs this route, creating its overlay entries.
   ///
   /// Called by the navigator when the route is pushed.

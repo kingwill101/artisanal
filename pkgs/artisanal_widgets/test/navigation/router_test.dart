@@ -180,6 +180,77 @@ class _DetailsChildState extends w.State<_DetailsChild> {
   }
 }
 
+/// Child that records how many times it was initialized, per id.
+class _ReorderChild extends w.StatefulWidget {
+  _ReorderChild(this.pageId);
+
+  final String pageId;
+  static final inits = <String, int>{};
+
+  @override
+  w.State<_ReorderChild> createState() => _ReorderChildState();
+}
+
+class _ReorderChildState extends w.State<_ReorderChild> {
+  @override
+  void initState() {
+    super.initState();
+    _ReorderChild.inits[widget.pageId] =
+        (_ReorderChild.inits[widget.pageId] ?? 0) + 1;
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) => w.Text('${widget.pageId}-page');
+}
+
+/// Host whose declarative page order swaps on 's'.
+class _ReorderHost extends w.StatefulWidget {
+  @override
+  w.State<_ReorderHost> createState() => _ReorderHostState();
+}
+
+class _ReorderHostState extends w.State<_ReorderHost> {
+  bool _swapped = false;
+
+  w.Page<String> _page(String id) =>
+      w.TerminalPage<String>(key: w.ValueKey(id), child: _ReorderChild(id));
+
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg &&
+        msg.key.type == KeyType.runes &&
+        String.fromCharCodes(msg.key.runes) == 's') {
+      setState(() => _swapped = !_swapped);
+      return tui.Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  w.Widget build(w.BuildContext context) => w.Navigator(
+    pages: _swapped ? [_page('b'), _page('a')] : [_page('a'), _page('b')],
+  );
+}
+
+/// Parser whose '/slow' location resolves asynchronously to '/'.
+final class _SlowRouteInformationParser
+    extends w.RouteInformationParser<String> {
+  @override
+  FutureOr<String> parseRouteInformation(w.RouteInformation info) {
+    if (info.uri.path == '/slow') {
+      return Future<String>.delayed(
+        const Duration(milliseconds: 150),
+        () => '/',
+      );
+    }
+    return info.uri.path;
+  }
+
+  @override
+  w.RouteInformation restoreRouteInformation(String configuration) =>
+      w.RouteInformation(uri: Uri.parse(configuration), state: configuration);
+}
+
 final class _AppRouterDelegate extends w.RouterDelegate<String>
     with w.ChangeNotifier {
   _AppRouterDelegate(this._configuration);
@@ -350,6 +421,42 @@ void main() {
       expect(_DeclarativeHostState.latest!.removedPages, isEmpty);
       expect(_DeclarativeHostState.latest!.popRequests, isEmpty);
     });
+    test('typed TerminalPage<String> installs cleanly', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      // Regression: installing a page route for a concrete T used to
+      // assign Completer<dynamic> into Completer<T?>, which throws
+      // at runtime for any T other than dynamic/void.
+      await _pumpSmallRoot(
+        tester,
+        w.Navigator(
+          pages: [
+            w.TerminalPage<String>(
+              key: const w.ValueKey('home'),
+              child: w.Text('TypedHome'),
+            ),
+          ],
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.view.contains('TypedHome'));
+      expect(tester.view, isNot(contains('Build failed')));
+    });
+
+    test('reordering pages retains routes and child state', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      _ReorderChild.inits.clear();
+
+      await _pumpSmallRoot(tester, _ReorderHost());
+      await _pumpUntil(tester, () => tester.view.contains('b-page'));
+
+      tester.sendKey('s');
+      await _pumpUntil(tester, () => tester.view.contains('a-page'));
+
+      expect(_ReorderChild.inits, {'a': 1, 'b': 1});
+    });
   });
 
   group('BackButtonDispatcher', () {
@@ -393,6 +500,21 @@ void main() {
 
       expect(root.hasCallbacks, isTrue);
       expect(await root.invokeCallback(), isTrue);
+    });
+    test('callback claiming priority mid-dispatch terminates', () async {
+      final root = w.RootBackButtonDispatcher();
+      final child = root.takePriority();
+      var calls = 0;
+      child.addCallback(() {
+        calls++;
+        // Mutating the stack during dispatch must not loop: each
+        // dispatcher is offered the action at most once.
+        root.takePriority();
+        return false;
+      });
+
+      expect(await root.invokeCallback(), isFalse);
+      expect(calls, 1);
     });
   });
 
@@ -489,6 +611,60 @@ void main() {
       await _pumpUntil(tester, () => tester.view.contains('DetailsPage'));
 
       expect(delegate.currentConfiguration, '/details');
+    });
+
+    test('slow async parse does not overwrite a newer location', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      w.RouteInformationProvider? provider;
+      final delegate = _AppRouterDelegate('/');
+
+      await _pumpSmallRoot(
+        tester,
+        w.MemoryRouteInformationProvider(
+          initialRouteInformation: w.RouteInformation(uri: Uri.parse('/slow')),
+          child: w.Builder(
+            builder: (context) {
+              provider = w.RouteInformationProvider.of(context);
+              return w.Router<String>(
+                routerDelegate: delegate,
+                routeInformationParser: _SlowRouteInformationParser(),
+              );
+            },
+          ),
+        ),
+      );
+
+      // A newer, synchronously parsed location lands while the
+      // '/slow' parse is still pending.
+      (provider! as w.MemoryRouteInformationProviderState)
+          .updateRouteInformation(
+            w.RouteInformation(uri: Uri.parse('/details')),
+          );
+      await _pumpUntil(tester, () => tester.view.contains('DetailsPage'));
+
+      // Let the slow parse finish; it must be dropped as stale.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      tester.pump();
+
+      expect(delegate.currentConfiguration, '/details');
+      expect(tester.view, contains('DetailsPage'));
+    });
+
+    test('pre-configured delegate renders without a provider', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final delegate = _AppRouterDelegate('/details');
+
+      await _pumpSmallRoot(
+        tester,
+        w.Router<String>(
+          routerDelegate: delegate,
+          routeInformationParser: _AppRouteInformationParser(),
+        ),
+      );
+
+      await _pumpUntil(tester, () => tester.view.contains('DetailsPage'));
     });
   });
 }

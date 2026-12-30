@@ -52,10 +52,22 @@ abstract class BackButtonDispatcher {
   /// Continues dispatch from this dispatcher: children from highest
   /// priority down (skipping [skipped], the child that already
   /// declined), then this dispatcher's own callbacks.
-  Future<bool> _invokeSkipping(BackButtonDispatcher? skipped) async {
-    for (final child in _children.reversed) {
-      if (identical(child, skipped)) continue;
-      if (await child._invokeInSequence()) return true;
+  Future<bool> _invokeSkipping(
+    BackButtonDispatcher? skipped, {
+    Set<BackButtonDispatcher>? visited,
+  }) async {
+    // Snapshot: callbacks may mutate the stack (takePriority /
+    // addCallback) during dispatch. `visited` threads through
+    // fallthrough so each dispatcher is offered the action at
+    // most once per invocation — without it, a declining child
+    // falls through to its parent, which re-offers to siblings
+    // that fall through again, ping-ponging forever when a
+    // callback claims a fresh priority mid-dispatch.
+    final seen = visited ?? <BackButtonDispatcher>{};
+    for (final child in _children.toList().reversed) {
+      if (identical(child, skipped) || seen.contains(child)) continue;
+      seen.add(child);
+      if (await child._invokeInSequence(visited: seen)) return true;
     }
     return _invokeOwnCallbacks();
   }
@@ -63,7 +75,7 @@ abstract class BackButtonDispatcher {
   /// Runs this dispatcher's own callbacks from most recently added to
   /// oldest, stopping at the first that handles the action.
   Future<bool> _invokeOwnCallbacks() async {
-    for (final callback in _ownCallbacks.reversed) {
+    for (final callback in _ownCallbacks.toList().reversed) {
       if (await callback()) return true;
     }
     return false;
@@ -207,8 +219,8 @@ final class ChildBackButtonDispatcher extends BackButtonDispatcher {
   /// Runs this child's callbacks, then continues dispatch to the
   /// rest of the parent's stack. Used for parent-driven fallthrough,
   /// where priority order (not [hasPriority]) selects the next child.
-  Future<bool> _invokeInSequence() async {
+  Future<bool> _invokeInSequence({Set<BackButtonDispatcher>? visited}) async {
     if (await _invokeOwnCallbacks()) return true;
-    return _parent._invokeSkipping(this);
+    return _parent._invokeSkipping(this, visited: visited);
   }
 }

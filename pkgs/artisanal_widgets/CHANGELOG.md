@@ -16,6 +16,17 @@
   `MaterialPage` analog, with optional entrance animation).
   Restoration (`Page.restorationId`) is carried but not yet honored.
 
+- Navigator 2.0 review fixes: page routes for concrete result types
+  (e.g. `TerminalPage<String>`) install correctly — route completers
+  are created with the route's own type argument instead of
+  `Completer<dynamic>`; back-button dispatch snapshots the priority
+  stack and offers each dispatcher at most once per invocation, so
+  a callback that claims priority mid-dispatch terminates instead
+  of looping forever; `Router` drops stale async parse results
+  when a newer location has already applied, and a pre-configured
+  delegate renders even without a `RouteInformationProvider`
+  ancestor (missing both is now a debug assertion).
+
 - Navigator Flutter-parity additions: pattern routes capture path
   parameters (`/pulls/:number/comments` → `RouteSettings.pathParameters`,
   read via the new `Route.of(context)` accessor backed by a route
