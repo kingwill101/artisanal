@@ -102,7 +102,17 @@ final class ReloadFileWatcher {
 
   bool _matches(String path) {
     if (ignoreHidden) {
-      final segments = path.split(Platform.pathSeparator);
+      // Only segments below the watched root count: watching a
+      // root inside a hidden directory (e.g. ~/.config/app) must
+      // not silently ignore every event under it.
+      var relative = path;
+      for (final root in roots) {
+        if (path == root || path.startsWith('$root${Platform.pathSeparator}')) {
+          relative = path.substring(root.length);
+          break;
+        }
+      }
+      final segments = relative.split(Platform.pathSeparator);
       if (segments.any(
         (segment) => segment.startsWith('.') && segment.length > 1,
       )) {

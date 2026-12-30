@@ -8,6 +8,12 @@ enum GithubActionPromptKind {
   removeLabels,
   mergePullRequest,
   closePullRequest,
+  closeIssue,
+  reopenIssue,
+  reopenPullRequest,
+  cancelWorkflowRun,
+  editTitle,
+  editBody,
 }
 
 final class GithubActionPrompt {
@@ -29,6 +35,12 @@ final class GithubActionPrompt {
       GithubActionPromptKind.removeLabels => 'Remove labels',
       GithubActionPromptKind.mergePullRequest => 'Merge pull request',
       GithubActionPromptKind.closePullRequest => 'Close pull request',
+      GithubActionPromptKind.closeIssue => 'Close issue',
+      GithubActionPromptKind.reopenIssue => 'Reopen issue',
+      GithubActionPromptKind.reopenPullRequest => 'Reopen pull request',
+      GithubActionPromptKind.cancelWorkflowRun => 'Cancel workflow run',
+      GithubActionPromptKind.editTitle => 'Edit title',
+      GithubActionPromptKind.editBody => 'Edit body',
     };
   }
 
@@ -45,6 +57,18 @@ final class GithubActionPrompt {
       GithubActionPromptKind.mergePullRequest => 'Enter merge, squash, rebase, auto-merge, disable-auto, or an admin-* action.',
       GithubActionPromptKind.closePullRequest =>
         'Type close to close PR #${item.number}.',
+      GithubActionPromptKind.closeIssue =>
+        'Type close to close issue #${item.number}.',
+      GithubActionPromptKind.reopenIssue =>
+        'Type reopen to reopen issue #${item.number}.',
+      GithubActionPromptKind.reopenPullRequest =>
+        'Type reopen to reopen PR #${item.number}.',
+      GithubActionPromptKind.cancelWorkflowRun =>
+        'Type cancel to cancel run #${item.number}.',
+      GithubActionPromptKind.editTitle =>
+        'New title for ${item.kind.toUpperCase()} #${item.number}.',
+      GithubActionPromptKind.editBody =>
+        'New body (Markdown) for ${item.kind.toUpperCase()} #${item.number}.',
     };
   }
 
@@ -56,17 +80,29 @@ final class GithubActionPrompt {
       GithubActionPromptKind.removeLabels => 'needs-review',
       GithubActionPromptKind.mergePullRequest => 'squash',
       GithubActionPromptKind.closePullRequest => 'close',
+      GithubActionPromptKind.closeIssue => 'close',
+      GithubActionPromptKind.reopenIssue => 'reopen',
+      GithubActionPromptKind.reopenPullRequest => 'reopen',
+      GithubActionPromptKind.cancelWorkflowRun => 'cancel',
+      GithubActionPromptKind.editTitle => item.title,
+      GithubActionPromptKind.editBody => item.body,
     };
   }
 
   int get maxLines {
     return switch (kind) {
       GithubActionPromptKind.addComment ||
-      GithubActionPromptKind.addReviewComment => 5,
+      GithubActionPromptKind.addReviewComment ||
+      GithubActionPromptKind.editBody => 5,
       GithubActionPromptKind.addLabels ||
       GithubActionPromptKind.removeLabels ||
       GithubActionPromptKind.mergePullRequest ||
-      GithubActionPromptKind.closePullRequest => 1,
+      GithubActionPromptKind.closePullRequest ||
+      GithubActionPromptKind.closeIssue ||
+      GithubActionPromptKind.reopenIssue ||
+      GithubActionPromptKind.reopenPullRequest ||
+      GithubActionPromptKind.cancelWorkflowRun ||
+      GithubActionPromptKind.editTitle => 1,
     };
   }
 }

@@ -3,6 +3,8 @@ library;
 
 import 'package:ultraviolet/core.dart';
 
+import 'package:artisanal/style.dart' show Layout;
+
 import 'core.dart';
 import 'palette.dart';
 
@@ -32,10 +34,20 @@ void drawHeatmap(
 
   final rampToUse = ramp ?? ChartRamp.thermal();
 
-  final xScale = gridWidth / width;
-  final yScale = gridHeight / height;
+  // Reserve the bottom row for x labels; cells plot above it.
+  final hasXLabels = xLabels != null && xLabels.isNotEmpty;
+  final plotHeight = hasXLabels && height > 1 ? height - 1 : height;
+  final plotArea = Rectangle(
+    minX: area.minX,
+    minY: area.minY,
+    maxX: area.maxX,
+    maxY: area.minY + plotHeight,
+  );
 
-  for (var y = 0; y < height; y++) {
+  final xScale = gridWidth / width;
+  final yScale = gridHeight / plotHeight;
+
+  for (var y = 0; y < plotHeight; y++) {
     final sourceY = (y * yScale).floor().clamp(0, gridHeight - 1);
     final row = grid[sourceY];
     for (var x = 0; x < width; x++) {
@@ -50,7 +62,7 @@ void drawHeatmap(
   if (showGrid) {
     drawGrid(
       screen,
-      area,
+      plotArea,
       rows: gridRows,
       cols: gridCols,
       style: gridStyle,
@@ -61,13 +73,29 @@ void drawHeatmap(
     );
   }
 
-  if ((xLabels != null && xLabels.isNotEmpty) ||
-      (yLabels != null && yLabels.isNotEmpty)) {
+  if (hasXLabels) {
+    // One label per column, centered on its cells and truncated to
+    // the cell width so neighbours never run together.
+    final cellW = width / gridWidth;
+    final slot = cellW.floor() < 1 ? 1 : cellW.floor();
+    for (var i = 0; i < xLabels.length && i < gridWidth; i++) {
+      final label = Layout.stripAnsi(Layout.truncate(xLabels[i], slot));
+      final w = Layout.visibleLength(label);
+      final center = (i + 0.5) * cellW;
+      final x = (area.minX + (center - w / 2).round()).clamp(
+        area.minX,
+        area.maxX - w < area.minX ? area.minX : area.maxX - w,
+      );
+      putText(screen, area, x, area.maxY - 1, label, labelStyle);
+    }
+  }
+
+  if (yLabels != null && yLabels.isNotEmpty) {
     drawAxisLabels(
       screen,
       area,
-      xLabels: xLabels,
       yLabels: yLabels,
+      reserveBottomRow: hasXLabels,
       style: labelStyle,
     );
   }

@@ -1,7 +1,7 @@
 import 'dashboard_data.dart';
 
 const githubDisplayItemRowExtent = 4;
-const githubDashboardTabCount = 4;
+const githubDashboardTabCount = 5;
 
 enum GithubDisplayTarget { issue, pullRequest, workflowRun }
 
@@ -19,18 +19,28 @@ final class GithubDisplayItem {
     required this.footer,
     this.repository = '',
     this.authorAvatarUrl = '',
+    this.assignees = const <String>[],
     this.labels = const <String>[],
     this.labelDetails = const <GithubRepositoryLabel>[],
     this.commentCount = 0,
     this.workflowRunDatabaseId,
     this.hasWarning = false,
+    this.unread = false,
+    this.notificationId,
     this.checks = GithubCheckSummary.empty,
     this.headRefOid = '',
     this.additions = 0,
     this.deletions = 0,
     this.changedFiles = 0,
     this.commitCount = 0,
+    this.state = '',
   });
+
+  /// `'open'`/`'closed'` for issues/PRs, or '' when unknown.
+  final String state;
+
+  /// Whether this item is known closed (unknown state counts as open).
+  bool get isClosed => state == 'closed';
 
   factory GithubDisplayItem.issue(
     GithubIssueItem issue, {
@@ -46,6 +56,8 @@ final class GithubDisplayItem {
       repository: issue.repository.isEmpty ? repository : issue.repository,
       author: issue.author,
       authorAvatarUrl: issue.authorAvatarUrl,
+      assignees: issue.assignees,
+      state: issue.state,
       status: issue.labels.isEmpty ? 'unlabeled' : issue.labels.first,
       updatedAt: issue.updatedAt,
       footer: [
@@ -77,6 +89,8 @@ final class GithubDisplayItem {
           : pullRequest.repository,
       author: pullRequest.author,
       authorAvatarUrl: pullRequest.authorAvatarUrl,
+      assignees: pullRequest.assignees,
+      state: pullRequest.state,
       status: pullRequest.checks.label,
       updatedAt: pullRequest.updatedAt,
       footer:
@@ -128,6 +142,7 @@ final class GithubDisplayItem {
   final String repository;
   final String author;
   final String authorAvatarUrl;
+  final List<String> assignees;
   final String status;
   final DateTime? updatedAt;
   final String footer;
@@ -136,6 +151,12 @@ final class GithubDisplayItem {
   final int commentCount;
   final int? workflowRunDatabaseId;
   final bool hasWarning;
+
+  /// Unread inbox marker (notifications tab only).
+  final bool unread;
+
+  /// Notification thread id when this item came from the inbox.
+  final String? notificationId;
   final GithubCheckSummary checks;
   final String headRefOid;
   final int additions;

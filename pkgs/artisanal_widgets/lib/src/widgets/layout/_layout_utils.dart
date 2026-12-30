@@ -153,37 +153,27 @@ String constrainContent(String content, {int? width, int? height}) {
 }
 
 String padToWidth(String content, int targetWidth, int targetHeight) {
+  if (targetHeight <= 0) return '';
   final lines = content.split('\n');
-  final result = <String>[];
-
-  for (var i = 0; i < targetHeight; i++) {
-    final line = i < lines.length ? lines[i] : '';
-    final lineWidth = Layout.visibleLength(line);
-    if (lineWidth < targetWidth) {
-      result.add('$line${' ' * (targetWidth - lineWidth)}');
-    } else {
-      result.add(line);
+  var changed = lines.length != targetHeight;
+  final count = math.min(lines.length, targetHeight);
+  for (var i = 0; i < count; i++) {
+    final line = lines[i];
+    final gap = targetWidth - Layout.visibleLength(line);
+    if (gap > 0) {
+      lines[i] = '$line${' ' * gap}';
+      changed = true;
     }
   }
-
-  return result.join('\n');
+  if (!changed) return content;
+  if (targetHeight < lines.length) return lines.take(targetHeight).join('\n');
+  if (targetHeight == lines.length) return lines.join('\n');
+  final blank = ' ' * math.max(0, targetWidth);
+  return lines.join('\n') + '\n$blank' * (targetHeight - lines.length);
 }
 
-String padToStackSize(String content, int targetWidth, int targetHeight) {
-  final lines = content.split('\n');
-  final result = <String>[];
-
-  for (var i = 0; i < targetHeight; i++) {
-    final line = i < lines.length ? lines[i] : '';
-    final lineWidth = Layout.visibleLength(line);
-    final padded = lineWidth < targetWidth
-        ? Layout.pad(line, targetWidth)
-        : line;
-    result.add(padded);
-  }
-
-  return result.join('\n');
-}
+String padToStackSize(String content, int targetWidth, int targetHeight) =>
+    padToWidth(content, targetWidth, targetHeight);
 
 String renderPlainContainerContent({
   required String content,
@@ -700,13 +690,16 @@ String renderContainerContent({
     if (!bgStyle.isZero) {
       final bgCell = Cell(content: ' ', width: 1, style: bgStyle);
       try {
-        for (var y = marginTop; y < marginTop + innerHeight; y++) {
-          for (var x = marginLeft; x < marginLeft + innerWidth; x++) {
-            // This is a reusable template, not a transferred cell. The
-            // borrowed setter copies into the destination's existing cell.
-            canvas.setCell(x, y, bgCell);
-          }
-        }
+        // The canvas is fresh, so the fill cannot overlap wide glyphs.
+        canvas.fillArea(
+          bgCell,
+          Rectangle(
+            minX: marginLeft,
+            minY: marginTop,
+            maxX: marginLeft + innerWidth,
+            maxY: marginTop + innerHeight,
+          ),
+        );
       } finally {
         bgCell.dispose();
       }

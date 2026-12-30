@@ -173,6 +173,10 @@ class WhitespaceOptions {
   String render(int width) {
     if (width <= 0) return '';
 
+    if (chars == ' ' && foreground == null && background == null) {
+      return ' ' * width;
+    }
+
     final glyphs = uni.graphemes(chars).toList(growable: false);
     if (glyphs.isEmpty) return ' ' * width;
 
@@ -243,6 +247,15 @@ class Layout {
     maxKeyBytes: _maxCacheKeyBytes,
   );
 
+  static int _cachedEmojiWidth = uni.emojiPresentationWidth;
+
+  static void _checkEmojiWidth() {
+    if (_cachedEmojiWidth == uni.emojiPresentationWidth) return;
+    _cachedEmojiWidth = uni.emojiPresentationWidth;
+    _visibleLengthCache.clear();
+    _getWidthCache.clear();
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
   // Per-frame counters for high-frequency operations
   // ─────────────────────────────────────────────────────────────────────────────
@@ -311,18 +324,30 @@ class Layout {
   ///
   /// Accounts for double-width characters (CJK, emoji, etc.).
   static int visibleLength(String text) {
+    _checkEmojiWidth();
+    // ASCII-first for short strings only: the scan beats a
+    // hash-map probe at cell/grapheme sizes, while longer
+    // repeated strings are cheaper via the cache below. ASCII
+    // results here also stay out of the cache budgets kept for
+    // expensive non-ASCII measurements.
+    if (text.length <= 4) {
+      final asciiFast = _asciiVisibleLengthOrNull(text);
+      if (asciiFast != null) return asciiFast;
+    }
+
     final cached = _visibleLengthCache[text];
     if (cached != null) return cached;
 
-    final asciiFast = _asciiVisibleLengthOrNull(text);
-    if (asciiFast != null) {
-      _cachePut(_visibleLengthCache, text, asciiFast);
-      return asciiFast;
-    }
+    final result = _measureWidth(text);
+    _cachePut(_visibleLengthCache, text, result);
+    return result;
+  }
 
+  static int _measureWidth(String text) {
+    final asciiFast = _asciiVisibleLengthOrNull(text);
+    if (asciiFast != null) return asciiFast;
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
     final result = Ansi.visibleLength(text);
-    _cachePut(_visibleLengthCache, text, result);
     if (sw != null) {
       sw.stop();
       _visibleLengthCount++;
@@ -706,21 +731,29 @@ class Layout {
     String str,
     WhitespaceOptions ws,
   ) {
-    final lines = str.split('\n');
-    final contentWidth = lines.isEmpty
-        ? 0
-        : lines.map(visibleLength).reduce((a, b) => a > b ? a : b);
+    if (!str.contains('\n')) {
+      final gap = width - visibleLength(str);
+      if (gap <= 0) return str;
+      return switch (pos) {
+        HorizontalAlign.left => str + ws.render(gap),
+        HorizontalAlign.right => ws.render(gap) + str,
+        HorizontalAlign.center =>
+          ws.render(gap ~/ 2) + str + ws.render(gap - gap ~/ 2),
+      };
+    }
 
-    final gap = width - contentWidth;
-    if (gap <= 0) return str;
+    final lines = str.split('\n');
+    final widths = List<int>.filled(lines.length, 0);
+    for (var i = 0; i < lines.length; i++) {
+      widths[i] = visibleLength(lines[i]);
+      // Placement leaves the entire block alone if any line fills it.
+      if (widths[i] >= width) return str;
+    }
 
     final buffer = StringBuffer();
-
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      // Is this line shorter than the longest line?
-      final short = contentWidth - visibleLength(line);
-      final totalGap = gap + (short > 0 ? short : 0);
+      final totalGap = width - widths[i];
 
       switch (pos) {
         case HorizontalAlign.left:
@@ -895,10 +928,13 @@ class Layout {
 
   /// Gets the width of a block of text (maximum line width).
   static int getWidth(String content) {
+    _checkEmojiWidth();
     final cached = _getWidthCache[content];
     if (cached != null) return cached;
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
-    final result = visibleLength(content);
+    // Keep block measurements out of the line cache. A single painted
+    // frame can otherwise evict the lines reused on the next scroll.
+    final result = _measureWidth(content);
     _cachePut(_getWidthCache, content, result);
     if (sw != null) {
       sw.stop();

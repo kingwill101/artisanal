@@ -1,4 +1,5 @@
-import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
+import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/style.dart' show Color;
 
 import '../animation/animation_controller.dart' show AnimationController;
@@ -100,6 +101,20 @@ class _FadeModalBarrierState extends State<FadeModalBarrier>
   Cmd? handleInit() {
     if (widget.visible) {
       return _controller.forward();
+    }
+    return null;
+  }
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    // Post-child: nested content keeps first claim on Escape; only an
+    // unconsumed Escape dismisses the barrier.
+    if (widget.visible &&
+        widget.dismissible &&
+        widget.onDismiss != null &&
+        msg is KeyMsg &&
+        msg.key.type == KeyType.escape) {
+      return widget.onDismiss!() ?? Cmd.none();
     }
     return null;
   }

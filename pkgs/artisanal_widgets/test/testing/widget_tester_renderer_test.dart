@@ -86,8 +86,24 @@ void main() {
     },
   );
 
+  test('same mount reuses the program and appends renderer output', () async {
+    final tester = WidgetTester(enableRenderer: true);
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(Text('first'));
+    final program = tester.program!;
+    final initial = tester.rendererOutput;
+
+    await tester.pumpWidget(Text('second'));
+
+    expect(tester.program, same(program));
+    expect(program.currentModel, isNotNull);
+    expect(tester.view, contains('second'));
+    expect(tester.lastRendererOutput, contains('second'));
+    expect(tester.rendererOutput, initial + tester.lastRendererOutput);
+  });
+
   test(
-    'remount disposes the previous program and resets renderer capture',
+    'changing mount options disposes the program and resets capture',
     () async {
       final tester = WidgetTester(enableRenderer: true);
       addTearDown(tester.dispose);
@@ -96,10 +112,11 @@ void main() {
       final firstProgram = tester.program;
       expect(tester.lastRendererOutput, contains('first'));
 
-      await tester.pumpWidget(Text('second'));
+      await tester.pumpWidget(Text('second'), useHitTesting: false);
 
       expect(firstProgram, isNot(same(tester.program)));
       expect(firstProgram!.currentModel, isNull);
+      expect(tester.rendererOutput, isNot(contains('first')));
       expect(tester.view, contains('second'));
       expect(tester.lastRendererOutput, contains('second'));
     },

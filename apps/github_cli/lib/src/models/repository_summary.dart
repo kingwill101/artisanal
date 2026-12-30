@@ -43,3 +43,20 @@ final class GithubRepositorySummary {
     );
   }
 }
+
+extension GithubRepositorySummarySnapshot on GithubRepositorySummary {
+  /// Snapshot serialization compatible with [GithubRepositorySummary.fromJson].
+  Map<String, Object?> toSnapshotJson() => {
+    'nameWithOwner': nameWithOwner,
+    'description': description,
+    'url': url,
+    'defaultBranchRef': {'name': defaultBranch},
+    'stargazerCount': stars,
+    'forkCount': forks,
+    'isPrivate': isPrivate,
+    'viewerPermission': viewerPermission,
+    'primaryLanguage': {'name': primaryLanguage},
+    'latestRelease': {'tagName': latestRelease},
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+  };
+}

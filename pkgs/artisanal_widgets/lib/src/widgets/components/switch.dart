@@ -14,6 +14,7 @@ class Switch extends StatefulWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.registerFocus = true,
     super.key,
   });
 
@@ -24,6 +25,11 @@ class Switch extends StatefulWidget {
   final bool autofocus;
   final String? focusId;
   final FocusController? focusController;
+
+  /// Whether to register a keyboard focus stop. Set false when an
+  /// enclosing widget (e.g. a ListTile) owns focus and activation
+  /// for this control to avoid duplicate Tab stops.
+  final bool registerFocus;
 
   @override
   State createState() => _SwitchState();
@@ -72,6 +78,7 @@ class _SwitchState extends State<Switch> {
     final toggleStyle = copyStyle(theme.labelMedium)
       ..foreground(widget.value ? theme.success : theme.muted);
     if (_hovered || _focused) toggleStyle.bold();
+    if (_focused) toggleStyle.underline();
     if (!_enabled) toggleStyle.dim();
 
     final row = Row(
@@ -96,14 +103,16 @@ class _SwitchState extends State<Switch> {
         },
         child: result,
       );
-      result = Focusable(
-        controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
-        autofocus: widget.autofocus,
-        onKey: _handleKey,
-        onFocusChange: _setFocused,
-        child: result,
-      );
+      if (widget.registerFocus) {
+        result = Focusable(
+          controller: widget.focusController ?? FocusScope.of(context),
+          focusId: widget.focusId,
+          autofocus: widget.autofocus,
+          onKey: _handleKey,
+          onFocusChange: _setFocused,
+          child: result,
+        );
+      }
     }
 
     if (!_enabled) {

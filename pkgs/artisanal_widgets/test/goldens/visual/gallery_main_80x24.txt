@@ -1,0 +1,24 @@
+  ★ Widget + Zone Demo                       Preset: Adaptive core  Counter: 0
+  Layout      Theme      Stack      Components
+
+  Row + Column
+
+  ──────────────────────────────
+
+
+     A             Fixed             C
+
+
+  Align + Padding + SizedBox
+
+
+   Pad                      Box
+
+
+                     BR
+
+  Wrap
+
+   Wrap   fits   to   width   nicely
+────────────────────────────────────────────────────────────────────────────────
+1-4: tabs  ↑↓ scroll  ctrl+p: commands    Theme prev      Theme next    q: quit

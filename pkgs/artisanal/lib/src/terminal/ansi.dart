@@ -642,6 +642,18 @@ abstract final class Ansi {
 
   /// Strips all ANSI escape sequences from a string.
   static String stripAnsi(String text) {
+    // Fast path: the pattern only matches ESC- or C1-started
+    // sequences, so strings with neither (the common case in
+    // render-hot measurement loops) skip the regex entirely.
+    var needsStrip = false;
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        needsStrip = true;
+        break;
+      }
+    }
+    if (!needsStrip) return text;
     return text.replaceAll(ansiPattern, '');
   }
 

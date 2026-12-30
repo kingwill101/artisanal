@@ -102,6 +102,38 @@ void main() {
       expect(hi.toString(), 'Hi');
     });
 
+    test('line spaces preserve reset order, links and wide continuations', () {
+      final b = Buffer.create(10, 1);
+      addTearDown(b.dispose);
+      const red = UvStyle(fg: UvColor.basic16(1));
+      const link = Link(url: 'https://example.com', params: 'id=1');
+      b.setCellOwned(0, 0, Cell.asciiStyled(65, style: red, link: link));
+      b.setCellOwned(1, 0, Cell.asciiStyled(32, style: red, link: link));
+      b.setCellOwned(4, 0, Cell(content: '界', width: 2));
+      b.setCellOwned(6, 0, Cell(content: 'e\u0301', width: 1, link: link));
+      final open = UvAnsi.setHyperlink(link.url, link.params);
+      final close = UvAnsi.resetHyperlink();
+      final expected = '\x1b[31m${open}A \x1b[m$close  界${open}e\u0301$close';
+      expect(b.render(), expected);
+      expect(b.render(trimTrailing: false), '$expected   ');
+    });
+
+    test('dirty masks match clipped ranges across 32-bit words', () {
+      final b = Buffer.create(67, 1);
+      addTearDown(b.dispose);
+      for (var start = -1; start <= 67; start++) {
+        for (var end = start + 1; end <= 68; end++) {
+          b.clearDirtyLine(0);
+          b.touchLine(start, 0, end - start);
+          final expected = [0, 0, 0];
+          for (var x = start; x < end; x++) {
+            if (x >= 0 && x < 67) expected[x >> 5] |= 1 << (x & 31);
+          }
+          expect(b.dirtyBits[0], expected, reason: '[$start, $end)');
+        }
+      }
+    });
+
     test('Line.render (styles and resets)', () {
       final l = Line.filled(5);
       l.set(

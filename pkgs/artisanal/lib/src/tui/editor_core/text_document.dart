@@ -1,7 +1,10 @@
 library;
 
+import 'dart:collection';
+import 'dart:typed_data';
+
 import 'package:characters/characters.dart';
-import 'package:meta/meta.dart' show visibleForTesting;
+import 'package:meta/meta.dart' show internal, visibleForTesting;
 
 import 'editor_core_config.dart';
 import 'editor_state.dart';
@@ -335,6 +338,19 @@ final class TextDocument {
     _appendSource = null;
   }
 
+  /// Captures the current storage for snapshot/restore (undo
+  /// history). Storages are persistent: edits build new storage
+  /// objects (sharing immutable line pieces) instead of mutating
+  /// captured ones, so holding the reference is O(1) even for
+  /// huge documents — unlike joining the whole text per snapshot.
+  Object captureStorage() => _storage;
+
+  /// Restores a storage obtained from [captureStorage].
+  void restoreStorage(Object storage) {
+    _storage = storage as _TextDocumentStorage;
+    _appendSource = null;
+  }
+
   TextDocumentChange replaceTextRange({
     required int startOffset,
     required int endOffset,
@@ -386,15 +402,10 @@ final class TextDocument {
             revision: 0,
           );
         })();
-    final nextSegments = <_TextDocumentStorageSegment>[
-      if (startPosition.line > 0) _storage.slice(0, startPosition.line),
-      replacementStorage.slice(0, replacementStorage.lineCount),
-      if (oldEndPosition.line + 1 < _storage.lineCount)
-        _storage.slice(oldEndPosition.line + 1, _storage.lineCount),
-    ];
-    _storage = _storageBuilder.fromSegments(
-      nextSegments,
-      revision: _storage.revision + 1,
+    _storage = _storage.replaceLines(
+      startPosition.line,
+      oldEndPosition.line + 1,
+      replacementStorage,
     );
 
     final newEndOffset = normalizedStart + replacementLength;
@@ -476,15 +487,10 @@ final class TextDocument {
           revision: 0,
           seedLineGraphemeCaches: false,
         );
-    final nextSegments = <_TextDocumentStorageSegment>[
-      if (startPosition.line > 0) _storage.slice(0, startPosition.line),
-      nextReplacementStorage.slice(0, nextReplacementStorage.lineCount),
-      if (oldEndPosition.line + 1 < _storage.lineCount)
-        _storage.slice(oldEndPosition.line + 1, _storage.lineCount),
-    ];
-    _storage = _storageBuilder.fromSegments(
-      nextSegments,
-      revision: _storage.revision + 1,
+    _storage = _storage.replaceLines(
+      startPosition.line,
+      oldEndPosition.line + 1,
+      nextReplacementStorage,
     );
 
     final newEndOffset = normalizedStart + replacement.length;
@@ -570,16 +576,10 @@ final class TextDocument {
       final replacementStorage = normalizedReplacement.isEmpty
           ? null
           : _appendBackedStorageFromLineTexts(normalizedReplacement);
-      final nextSegments = <_TextDocumentStorageSegment>[
-        if (normalizedStart > 0) _storage.slice(0, normalizedStart),
-        if (replacementStorage != null)
-          replacementStorage.slice(0, replacementStorage.lineCount),
-        if (normalizedEnd < _storage.lineCount)
-          _storage.slice(normalizedEnd, _storage.lineCount),
-      ];
-      _storage = _storageBuilder.fromSegments(
-        nextSegments,
-        revision: _storage.revision + 1,
+      _storage = _storage.replaceLines(
+        normalizedStart,
+        normalizedEnd,
+        replacementStorage,
       );
     }
 
@@ -1020,11 +1020,7 @@ final class _ChunkedTextDocumentStorageBuilder
       0,
       (total, segment) => total + segment.lineCount,
     );
-    final shouldCollapseIntoPieceBacked =
-        totalLineCount <= _TextDocumentStorage._maxLeafLineCount ||
-        nonEmpty.length >
-            _TextDocumentStorage._pieceBackedCollapseSegmentThreshold;
-    if (shouldCollapseIntoPieceBacked) {
+    if (totalLineCount <= _TextDocumentStorage._maxLeafLineCount) {
       final pieceBacked =
           _TextDocumentStorage._buildStorageFromNormalizedSegmentPieces(
             nonEmpty,
@@ -1206,45 +1202,83 @@ abstract base class _TextDocumentSource {
 
   factory _TextDocumentSource.fromText(String text) {
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     if (text.isEmpty) {
       lineStarts.add(0);
-      lineEnds.add(0);
       lineLengths.add(0);
       return _RawTextDocumentSource._(
         rawText: text,
-        lineStarts: List<int>.unmodifiable(lineStarts),
-        lineEnds: List<int>.unmodifiable(lineEnds),
-        lineLengths: List<int>.unmodifiable(lineLengths),
+        lineStarts: const <int>[0],
+        lineEnds: _LineEndsView(const <int>[0], 0),
+        lineLengths: const <int>[0],
       );
     }
     var lineStart = 0;
     var graphemeLength = 0;
     var offset = 0;
-    for (final grapheme in text.characters) {
-      final graphemeWidth = grapheme.length;
-      if (grapheme == '\n') {
+    // Fast path: pure-ASCII text without CR has one grapheme per
+    // code unit, so line boundaries/lengths come from a simple
+    // code-unit scan. Grapheme segmentation over a multi-MB file
+    // otherwise dominates open time (minutes at 18M lines).
+    // Falls back to full grapheme iteration on the first
+    // non-ASCII or CR code unit.
+    var fast = true;
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit >= 0x80 || unit == 0x0D) {
+        fast = false;
+        break;
+      }
+      if (unit == 0x0A) {
         lineStarts.add(lineStart);
-        lineEnds.add(offset);
         lineLengths.add(graphemeLength);
-        lineStart = offset + graphemeWidth;
+        lineStart = offset + 1;
         graphemeLength = 0;
       } else {
         graphemeLength += 1;
       }
-      offset += graphemeWidth;
+      offset += 1;
+    }
+    if (!fast) {
+      lineStarts.clear();
+      lineLengths.clear();
+      lineStart = 0;
+      graphemeLength = 0;
+      offset = 0;
+      for (final grapheme in text.characters) {
+        final graphemeWidth = grapheme.length;
+        if (grapheme == '\n') {
+          lineStarts.add(lineStart);
+          lineLengths.add(graphemeLength);
+          lineStart = offset + graphemeWidth;
+          graphemeLength = 0;
+        } else {
+          graphemeLength += 1;
+        }
+        offset += graphemeWidth;
+      }
     }
     lineStarts.add(lineStart);
-    lineEnds.add(text.length);
     lineLengths.add(graphemeLength);
+    // Dense typed indexes (half the memory of List<int> at
+    // 18M lines) when every offset fits in 32 bits; line ends
+    // are derived from starts instead of stored.
+    final typedStarts = _typedIndex(lineStarts, text.length);
     return _RawTextDocumentSource._(
       rawText: text,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, text.length),
+      lineLengths: _typedIndex(lineLengths, text.length),
     );
   }
+
+  /// Dense typed copy of a document index: 32-bit lanes while
+  /// every value fits (offsets/lengths bounded by text length),
+  /// 64-bit otherwise.
+  static List<int> _typedIndex(List<int> values, int maxValue) =>
+      maxValue < 0x80000000
+      ? Int32List.fromList(values)
+      : Int64List.fromList(values);
 
   factory _TextDocumentSource.fromLineTexts(
     List<String> lineTexts, {
@@ -1258,22 +1292,21 @@ abstract base class _TextDocumentSource {
           )
         : List<int>.unmodifiable(lineLengths);
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     var offset = 0;
     for (var index = 0; index < lineTexts.length; index++) {
       final line = lineTexts[index];
       lineStarts.add(offset);
       offset += line.length;
-      lineEnds.add(offset);
       if (index < lineTexts.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _LineTextDocumentSource._(
       lineTexts: List<String>.unmodifiable(lineTexts),
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: normalizedLineLengths,
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(normalizedLineLengths, offset),
     );
   }
 
@@ -1284,7 +1317,6 @@ abstract base class _TextDocumentSource {
           .toList(growable: false),
     );
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     var offset = 0;
     for (var index = 0; index < normalizedParsedLines.length; index++) {
@@ -1293,17 +1325,17 @@ abstract base class _TextDocumentSource {
       for (final grapheme in line) {
         offset += grapheme.length;
       }
-      lineEnds.add(offset);
       lineLengths.add(line.length);
       if (index < normalizedParsedLines.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _ParsedLineDocumentSource._(
       parsedLines: normalizedParsedLines,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(lineLengths, offset),
     );
   }
 
@@ -1317,7 +1349,6 @@ abstract base class _TextDocumentSource {
               .toList(growable: false),
         );
     final lineStarts = <int>[];
-    final lineEnds = <int>[];
     final lineLengths = <int>[];
     var offset = 0;
     for (var index = 0; index < normalizedLinePieces.length; index++) {
@@ -1328,17 +1359,17 @@ abstract base class _TextDocumentSource {
         (total, piece) => total + piece.lineLength,
       );
       offset += pieces.fold<int>(0, (total, piece) => total + piece.textLength);
-      lineEnds.add(offset);
       lineLengths.add(lineLength);
       if (index < normalizedLinePieces.length - 1) {
         offset += 1;
       }
     }
+    final typedStarts = _typedIndex(lineStarts, offset);
     return _PieceTableTextDocumentSource._(
       linePieces: normalizedLinePieces,
-      lineStarts: List<int>.unmodifiable(lineStarts),
-      lineEnds: List<int>.unmodifiable(lineEnds),
-      lineLengths: List<int>.unmodifiable(lineLengths),
+      lineStarts: typedStarts,
+      lineEnds: _LineEndsView(typedStarts, offset),
+      lineLengths: _typedIndex(lineLengths, offset),
     );
   }
 
@@ -1536,7 +1567,10 @@ final class _RawTextDocumentSource extends _TextDocumentSource {
   }) : super._();
 
   final String _rawText;
-  List<List<int>?>? _graphemeOffsetsByLine;
+  // A first edit should allocate offsets only near the edited line.
+  // Keep fixed-size pages sparse even for multi-million-line sources.
+  static const _pageSize = 256;
+  final _offsetPages = <int, List<List<int>?>>{};
 
   @override
   String get text => _rawText;
@@ -1553,12 +1587,13 @@ final class _RawTextDocumentSource extends _TextDocumentSource {
   }
 
   List<int> _graphemeOffsetsForLine(int index) {
-    final cache = _graphemeOffsetsByLine ??= List<List<int>?>.filled(
-      lineCount,
+    final page = index ~/ _pageSize;
+    final cache = _offsetPages[page] ??= List<List<int>?>.filled(
+      (lineCount - page * _pageSize).clamp(0, _pageSize),
       null,
-      growable: false,
     );
-    final existing = cache[index];
+    final slot = index % _pageSize;
+    final existing = cache[slot];
     if (existing != null) {
       return existing;
     }
@@ -1572,7 +1607,7 @@ final class _RawTextDocumentSource extends _TextDocumentSource {
       offsets.add(offset);
     }
     final normalized = List<int>.unmodifiable(offsets);
-    cache[index] = normalized;
+    cache[slot] = normalized;
     return normalized;
   }
 
@@ -2254,6 +2289,61 @@ final class _PieceTableTextDocumentSource extends _TextDocumentSource {
   }
 }
 
+/// Read-only window over another int list without copying its
+/// elements (slice line-lengths previously copied 256-entry
+/// sublists per leaf — a full extra copy of the index at 18M
+/// lines).
+final class _IntListWindow extends ListBase<int> {
+  _IntListWindow(this._source, this._offset, this._length);
+
+  final List<int> _source;
+  final int _offset;
+  final int _length;
+
+  @override
+  int get length => _length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('_IntListWindow');
+
+  @override
+  int operator [](int index) {
+    RangeError.checkValidIndex(index, this);
+    return _source[_offset + index];
+  }
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('_IntListWindow');
+}
+
+/// Line ends derived from line starts: end of line `i` is the
+/// start of line `i + 1` minus the newline, or the text length
+/// for the last line. Avoids storing a second 18M-entry index
+/// list for raw sources.
+final class _LineEndsView extends ListBase<int> {
+  _LineEndsView(this._starts, this._textLength);
+
+  final List<int> _starts;
+  final int _textLength;
+
+  @override
+  int get length => _starts.length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('_LineEndsView');
+
+  @override
+  int operator [](int index) {
+    RangeError.checkValidIndex(index, this);
+    return index + 1 < _starts.length ? _starts[index + 1] - 1 : _textLength;
+  }
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('_LineEndsView');
+}
+
 final class _TextDocumentSourceSlice {
   _TextDocumentSourceSlice({
     required this.source,
@@ -2262,8 +2352,13 @@ final class _TextDocumentSourceSlice {
   }) : assert(startLine >= 0),
        assert(endLine >= startLine),
        assert(endLine <= source.lineCount),
-       lineLengths = List<int>.unmodifiable(
-         source.lineLengths.sublist(startLine, endLine),
+       // Share the parent index through a window instead of
+       // copying a sublist per slice (a second full copy of the
+       // line-length index at 18M lines).
+       lineLengths = _IntListWindow(
+         source.lineLengths,
+         startLine,
+         endLine - startLine,
        );
 
   final _TextDocumentSource source;
@@ -2271,10 +2366,13 @@ final class _TextDocumentSourceSlice {
   final int endLine;
   final List<int> lineLengths;
 
+  int? _cachedLength;
+
   int get lineCount => endLine - startLine;
 
   int get length =>
-      _TextDocumentStorage._documentLengthForLineLengths(lineLengths);
+      _cachedLength ??=
+          _TextDocumentStorage._documentLengthForLineLengths(lineLengths);
 
   String get text => startLine == 0 && endLine == source.lineCount
       ? source.text
@@ -3750,6 +3848,81 @@ final class _TextDocumentStorage {
     );
   }
 
+  _TextDocumentStorage replaceLines(
+    int start,
+    int end,
+    _TextDocumentStorage? replacement,
+  ) {
+    // Keep the normalizer for small trees, deletions and bulk edits.
+    if (lineCount > _maxLeafLineCount * _maxCompositeSegmentCount &&
+        replacement != null &&
+        replacement._leafBacking != null &&
+        replacement.lineCount <= _maxLeafLineCount) {
+      final children = _splicePath(start, end, replacement);
+      if (children != null) {
+        if (children.length <= _maxCompositeSegmentCount) {
+          return _buildComposite(children, revision: revision + 1);
+        }
+        return _buildComposite(_splitBranch(children), revision: revision + 1);
+      }
+    }
+    return _storageBuilder.fromSegments([
+      if (start > 0) slice(0, start),
+      if (replacement != null) replacement.slice(0, replacement.lineCount),
+      if (end < lineCount) slice(end, lineCount),
+    ], revision: revision + 1);
+  }
+
+  // Return a new child list at the same depth. A splice spanning multiple
+  // children uses the general builder instead of leaving underfull paths.
+  List<_TextDocumentStorageSegment>? _splicePath(
+    int start,
+    int end,
+    _TextDocumentStorage replacement,
+  ) {
+    final branch = _compositeBacking;
+    if (branch == null) return null;
+    final (child, local, index) = branch.segmentForLineWithIndex(start);
+    final limit = local + end - start;
+    if (limit > child.lineCount) return null;
+    final children = List.of(branch.segments);
+    if (child.storage._leafBacking != null) {
+      children.replaceRange(index, index + 1, [
+        if (local > 0)
+          child.storage.slice(child.startLine, child.startLine + local),
+        replacement.slice(0, replacement.lineCount),
+        if (limit < child.lineCount)
+          child.storage.slice(child.startLine + limit, child.endLine),
+      ]);
+      if (children.length > _pieceBackedCollapseSegmentThreshold) {
+        _compactFragmentedRuns(children);
+      }
+    } else {
+      if (child.startLine != 0 || child.endLine != child.storage.lineCount) {
+        return null;
+      }
+      final updated = child.storage._splicePath(local, limit, replacement);
+      if (updated == null) return null;
+      children.replaceRange(index, index + 1, _splitBranch(updated));
+    }
+    return children;
+  }
+
+  static List<_TextDocumentStorageSegment> _splitBranch(
+    List<_TextDocumentStorageSegment> children,
+  ) {
+    _TextDocumentStorageSegment wrap(List<_TextDocumentStorageSegment> parts) {
+      final node = _buildComposite(parts, revision: 0);
+      return node.slice(0, node.lineCount);
+    }
+
+    if (children.length <= _maxCompositeSegmentCount) return [wrap(children)];
+    // A local splice adds at most two children. Split in half so subsequent
+    // edits on either side have room without another immediate split.
+    final mid = children.length ~/ 2;
+    return [wrap(children.sublist(0, mid)), wrap(children.sublist(mid))];
+  }
+
   static _TextDocumentStorage _buildComposite(
     List<_TextDocumentStorageSegment> segments, {
     required int revision,
@@ -3812,7 +3985,56 @@ final class _TextDocumentStorage {
     for (final segment in segments) {
       _appendNormalizedSegment(normalized, segment);
     }
-    return List<_TextDocumentStorageSegment>.unmodifiable(normalized);
+    // Full leaves are already compact. Count fragmentation locally:
+    // even a pristine large document has many more than four segments.
+    // Repack only runs of small slices that fit in at most two leaves.
+    if (normalized.length > _pieceBackedCollapseSegmentThreshold) {
+      _compactFragmentedRuns(normalized);
+    }
+    return normalized;
+  }
+
+  static void _compactFragmentedRuns(List<_TextDocumentStorageSegment> leaves) {
+    var write = 0;
+    var start = 0;
+    while (start < leaves.length) {
+      if (leaves[start].lineCount >= _maxLeafLineCount) {
+        leaves[write++] = leaves[start++];
+        continue;
+      }
+      var end = start;
+      var lines = 0;
+      while (end < leaves.length) {
+        final count = leaves[end].lineCount;
+        if (count >= _maxLeafLineCount || lines + count > 2 * _maxLeafLineCount) {
+          break;
+        }
+        lines += count;
+        end++;
+      }
+      if (end - start > _pieceBackedCollapseSegmentThreshold) {
+        final compact = _buildStorageFromNormalizedSegmentPieces(
+          leaves.sublist(start, end),
+          revision: 0,
+        );
+        if (compact != null) {
+          final chunks = compact._compositeBacking?.segments;
+          if (chunks == null) {
+            leaves[write++] = compact.slice(0, lines);
+          } else {
+            for (final chunk in chunks) {
+              leaves[write++] = chunk;
+            }
+          }
+          start = end;
+          continue;
+        }
+      }
+      while (start < end) {
+        leaves[write++] = leaves[start++];
+      }
+    }
+    leaves.length = write;
   }
 
   static void _appendNormalizedSegment(
@@ -4091,6 +4313,83 @@ final class _TextDocumentStorage {
   }
 }
 
+/// Per-view prefix sums for one wrap width. Keys are immutable storage
+/// slices, so moving a subtree does not invalidate its relative offsets.
+@internal
+final class DocumentRowIndex {
+  DocumentRowIndex(this.width);
+
+  final int width;
+  final _prefixes = Expando<List<int>>();
+
+  /// Counts must depend only on line contents and [width], never position.
+  List<int> build(TextDocument document, int Function(int) count) {
+    List<int> visit(_TextDocumentStorageSegment slice, int base) {
+      final cached = _prefixes[slice];
+      if (cached != null) return cached;
+      final branch = slice.storage._compositeBacking;
+      if (branch == null ||
+          slice.startLine != 0 ||
+          slice.endLine != slice.storage.lineCount) {
+        final rows = Int32List(slice.lineCount + 1);
+        for (var i = 0; i < slice.lineCount; i++) {
+          rows[i + 1] = rows[i] + count(base + i);
+        }
+        return _prefixes[slice] = rows;
+      }
+      final children = <List<int>>[];
+      final offsets = <int>[0];
+      for (final part in branch.segments) {
+        final rows = visit(part, base);
+        children.add(rows);
+        offsets.add(offsets.last + rows.last);
+        base += part.lineCount;
+      }
+      return _prefixes[slice] = _BranchRows(
+        branch.segmentLineStarts,
+        offsets,
+        children,
+        slice.lineCount + 1,
+      );
+    }
+
+    return visit(document._storage.slice(0, document.lineCount), 0);
+  }
+}
+
+final class _BranchRows extends ListBase<int> {
+  _BranchRows(this.starts, this.offsets, this.children, this.length);
+
+  final List<int> starts;
+  final List<int> offsets;
+  final List<List<int>> children;
+  @override
+  final int length;
+
+  @override
+  int operator [](int index) {
+    RangeError.checkValidIndex(index, this);
+    if (index == length - 1) return offsets.last;
+    var low = 0;
+    var high = starts.length - 1;
+    while (low < high) {
+      final mid = (low + high + 1) >> 1;
+      if (starts[mid] <= index) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return offsets[low] + children[low][index - starts[low]];
+  }
+
+  @override
+  void operator []=(int index, int value) => throw UnsupportedError('read-only');
+
+  @override
+  set length(int value) => throw UnsupportedError('read-only');
+}
+
 final class _TextDocumentStorageSegment {
   const _TextDocumentStorageSegment({
     required this.storage,
@@ -4108,6 +4407,7 @@ final class _TextDocumentStorageSegment {
     if (lineCount <= 0) {
       return 0;
     }
+    if (startLine == 0 && endLine == storage.lineCount) return storage.length;
     return storage.lineEndOffset(endLine - 1) -
         storage.lineStartOffset(startLine);
   }

@@ -1,3 +1,4 @@
+import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/style.dart' show Color, Style;
 
 import '_component_foundation.dart';
@@ -70,11 +71,7 @@ class MetricDisplay extends StatelessWidget {
 
     final valueText = unit != null ? '$value$unit' : value;
 
-    final children = <Widget>[
-      Text(label, style: lStyle),
-      Text(valueText, style: vStyle),
-    ];
-
+    Widget? trendWidget;
     if (trend != null) {
       final (trendChar, defaultColor) = switch (trend!) {
         MetricTrend.up => ('▲', theme.success),
@@ -82,9 +79,39 @@ class MetricDisplay extends StatelessWidget {
         MetricTrend.flat => ('─', theme.muted),
       };
       final tStyle = copyStyle(Style())..foreground(trendColor ?? defaultColor);
-      children.add(Text(trendChar, style: tStyle));
+      trendWidget = Text(trendChar, style: tStyle);
     }
 
-    return Row(gap: 1, children: children);
+    final labelWidget = Text(label, style: lStyle);
+    final valueWidget = Text(valueText, style: vStyle);
+
+    // Side-by-side when it fits; stacked (label over value) in narrow
+    // panes instead of painting past the edge.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        final natural =
+            Layout.visibleLength(label) +
+            1 +
+            Layout.visibleLength(valueText) +
+            (trendWidget != null ? 2 : 0);
+        if (natural <= available) {
+          return Row(
+            gap: 1,
+            children: [labelWidget, valueWidget, ?trendWidget],
+          );
+        }
+        return Column(
+          gap: 0,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            labelWidget,
+            Row(gap: 1, children: [valueWidget, ?trendWidget]),
+          ],
+        );
+      },
+    );
   }
 }

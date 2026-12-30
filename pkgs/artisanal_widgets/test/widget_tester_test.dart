@@ -727,6 +727,31 @@ void main() {
       expect(dragEnded, isTrue);
     });
 
+    test('mouseWheel emits signed wheel pulses', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 8);
+      addTearDown(() => tester.dispose());
+      final controller = w.WidgetScrollController();
+      await tester.pumpWidget(
+        w.SingleChildScrollView(
+          controller: controller,
+          handleKeys: false,
+          child: w.Column(
+            children: [for (var i = 0; i < 20; i++) w.Text('Line $i')],
+          ),
+        ),
+      );
+      expect(controller.offset, 0);
+      expect(tester.view, contains('Line 0'));
+
+      tester.mouseWheel(2, 2, 2);
+      expect(controller.offset, greaterThan(0));
+      expect(tester.view, isNot(contains('Line 0')));
+
+      tester.mouseWheel(2, 2, -10);
+      expect(controller.offset, 0);
+      expect(tester.view, contains('Line 0'));
+    });
+
     test('drag performs a full scripted drag sequence', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

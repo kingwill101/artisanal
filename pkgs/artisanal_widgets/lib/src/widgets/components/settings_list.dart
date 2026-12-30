@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '_component_foundation.dart';
+import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
 import 'fuzzy_search.dart';
 
@@ -245,7 +247,7 @@ class SettingsList<T> extends StatefulWidget {
 class _SettingsListState<T> extends State<SettingsList<T>> {
   late final TextEditingController _searchController;
   final _focusController = FocusController();
-  late final WidgetScrollController _scroll;
+  final _scroll = PickerScrollController();
   var _searchQuery = '';
   var _selectedIndex = 0;
   var _busy = false;
@@ -255,6 +257,8 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
 
   String get _searchFocusId => '${widget.focusId}.search';
   String get _rowsFocusId => '${widget.focusId}.rows';
+  bool get _arrowsAdjust =>
+      widget.adjustWhileSearching || _focusController.isFocused(_rowsFocusId);
 
   @override
   void initState() {
@@ -262,9 +266,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     _searchController = TextEditingController();
     _filteredItems = const [];
     _recomputeItems(preserveSelection: false);
-    _scroll = WidgetScrollController(
-      initialOffset: _rowOffsetForIndex(_selectedIndex),
-    );
   }
 
   @override
@@ -273,7 +274,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     if (!identical(oldWidget.items, widget.items) ||
         oldWidget.filterThreshold != widget.filterThreshold) {
       _recomputeItems(preserveSelection: true);
-      _scrollSelectionIntoView();
     }
     return null;
   }
@@ -320,6 +320,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     }
     _filteredItems = nextItems;
     _selectedIndex = nextIndex < 0 ? 0 : nextIndex;
+    _scroll.revealSelection();
   }
 
   List<SettingsListItem<T>> _filterFuzzyItems(double threshold) {
@@ -347,34 +348,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
       );
       _error = null;
     });
-    _scrollSelectionIntoView();
-  }
-
-  void _scrollSelectionIntoView() {
-    if (_filteredItems.isEmpty || _scroll.viewportExtent <= 0) return;
-    final selected = _rowOffsetForIndex(_selectedIndex);
-    if (selected < _scroll.offset) {
-      _scroll.jumpTo(selected);
-    } else if (selected >= _scroll.offset + _scroll.viewportExtent) {
-      _scroll.jumpTo(selected - _scroll.viewportExtent + 1);
-    }
-  }
-
-  int _rowOffsetForIndex(int itemIndex) {
-    if (itemIndex < 0 || itemIndex >= _filteredItems.length) return 0;
-    var offset = 0;
-    String? lastCategory;
-    for (var index = 0; index <= itemIndex; index++) {
-      final item = _filteredItems[index];
-      if (item.category != null && item.category != lastCategory) {
-        offset += 2;
-        lastCategory = item.category;
-      }
-      if (index == itemIndex) break;
-      offset += 1;
-      if (item.disabledReason != null || item.description != null) offset += 1;
-    }
-    return offset;
+    _scroll.revealSelection();
   }
 
   SettingsListItem<T>? get _selectedItem =>
@@ -440,7 +414,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   @override
   Cmd? handleIntercept(Msg msg) {
     if (msg is! KeyMsg) return null;
-    final searchFocused = _focusController.isFocused(_searchFocusId);
     switch (msg.key.type) {
       case terminal_keys.KeyType.escape:
         return widget.onDismiss?.call();
@@ -466,16 +439,18 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
         _moveSelection(_filteredItems.length);
         return Cmd.none();
       case terminal_keys.KeyType.left:
-        if (searchFocused && !widget.adjustWhileSearching) return null;
+        if (!_arrowsAdjust) return null;
         _adjust(-1);
         return Cmd.none();
       case terminal_keys.KeyType.right:
-        if (searchFocused && !widget.adjustWhileSearching) return null;
+        if (!_arrowsAdjust) return null;
         _adjust(1);
         return Cmd.none();
       case terminal_keys.KeyType.tab:
         _focusController.requestFocus(
-          searchFocused ? _rowsFocusId : _searchFocusId,
+          _focusController.isFocused(_rowsFocusId)
+              ? _searchFocusId
+              : _rowsFocusId,
         );
         return Cmd.none();
       default:
@@ -503,13 +478,23 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     final headerForeground = paletteTheme?.headerForeground ?? theme.muted;
     final searchBackground = paletteTheme?.searchBackground ?? theme.background;
     final hintForeground = dialogTheme?.hintForeground ?? theme.muted;
-    final width =
+    // Fit to the viewport like DialogSelect (see there).
+    final media = MediaQuery.of(context);
+    final desiredWidth =
         widget.width ?? dialogTheme?.width ?? paletteTheme?.width ?? 64;
-    final height =
+    final desiredHeight =
         widget.height ??
         dialogTheme?.maxHeight ??
         paletteTheme?.maxHeight ??
         22;
+    final screenW = media.size.width.round();
+    final screenH = media.size.height.round();
+    final width = screenW > 0
+        ? math.min(desiredWidth, math.max(8, screenW - 2))
+        : desiredWidth;
+    final height = screenH > 0
+        ? math.min(desiredHeight, math.max(3, screenH - 2))
+        : desiredHeight;
 
     return SizedBox(
       width: width,
@@ -532,6 +517,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                   child: Focusable(
                     controller: _focusController,
                     focusId: _rowsFocusId,
+                    onFocusChange: (_) => setState(() {}),
                     child: _buildRows(
                       theme,
                       selectedBackground,
@@ -599,8 +585,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                     );
                     _error = null;
                   });
-                  _scroll.jumpTo(0);
-                  _scrollSelectionIntoView();
                 },
               ),
             ),
@@ -618,6 +602,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     Color defaultForeground,
   ) {
     if (_filteredItems.isEmpty) {
+      _scroll.selectedRow = null;
       return Padding(
         padding: const EdgeInsets.only(left: 1),
         child: Text(
@@ -712,6 +697,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
           ],
         ),
       );
+      if (selected) _scroll.selectedRow = row;
       rows.add(
         GestureDetector(
           onTap: item.isInteractive && !_busy
@@ -729,7 +715,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
             onEnter: (_) {
               if (_selectedIndex != index) {
                 setState(() => _selectedIndex = index);
-                _scrollSelectionIntoView();
               }
               return null;
             },
@@ -744,20 +729,31 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     );
   }
 
+  String _keyHint(SettingsListItem<T>? item) {
+    if (item == null || !item.isInteractive) return 'Esc close';
+    if (item.activation == SettingsListActivation.action &&
+        widget.onActivate != null) {
+      return 'Enter open · Esc close';
+    }
+    if (item.activation != SettingsListActivation.adjust ||
+        widget.onAdjust == null ||
+        (!item.canIncrease && !item.canDecrease)) {
+      return 'Esc close';
+    }
+    final arrows = item.canDecrease && item.canIncrease
+        ? '←/→'
+        : item.canIncrease
+        ? '→'
+        : '←';
+    final edit = _arrowsAdjust ? '$arrows change' : 'Tab to edit';
+    return item.canIncrease ? '$edit · Enter change' : '$edit · Esc close';
+  }
+
   Widget _buildFooter(Theme theme, Color hintForeground) {
     final item = _selectedItem;
     final message = _busy
         ? 'Saving…'
-        : _error ??
-              item?.disabledReason ??
-              widget.status ??
-              switch (item?.activation) {
-                SettingsListActivation.adjust =>
-                  '←/→ change · Enter change · Esc close',
-                SettingsListActivation.action => 'Enter open · Esc close',
-                SettingsListActivation.none => 'Esc close',
-                null => 'Esc close',
-              };
+        : _error ?? item?.disabledReason ?? widget.status ?? _keyHint(item);
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),
       child: Text(

@@ -1,0 +1,27 @@
+{
+  "name": "diff_review_keys",
+  "description": "GitHub CLI PR diff review keys: open diff, page, next file, layout cycle, files sidebar toggle, contextual help, back to conversation.",
+  "screen": {
+    "width": 120,
+    "height": 40
+  },
+  "actions": [
+    {"type": "sleep", "ms": 3500},
+    {"type": "text", "value": "d"},
+    {"type": "sleep", "ms": 2500},
+    {"type": "special", "key": "pageDown", "repeat": 2},
+    {"type": "sleep", "ms": 600},
+    {"type": "text", "value": "]"},
+    {"type": "sleep", "ms": 800},
+    {"type": "text", "value": "s"},
+    {"type": "sleep", "ms": 800},
+    {"type": "text", "value": "F"},
+    {"type": "sleep", "ms": 800},
+    {"type": "text", "value": "?"},
+    {"type": "sleep", "ms": 1000},
+    {"type": "special", "key": "escape"},
+    {"type": "sleep", "ms": 600},
+    {"type": "text", "value": "c"},
+    {"type": "sleep", "ms": 1200}
+  ]
+}

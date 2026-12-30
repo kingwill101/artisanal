@@ -48,10 +48,17 @@ class RenderText extends RenderBox {
     required this.text,
     this.softWrap = true,
     this.constrainedTextBuilder,
+    this.ellipsizeToConstraint = false,
   });
 
   String text;
   bool softWrap;
+
+  /// When true, lines wider than the allocated width are truncated
+  /// with an ellipsis at paint time instead of hard-clipped. Set
+  /// by [Text] for ellipsis overflow without an explicit maxWidth,
+  /// so flex-allocated widths ellipsize titles/labels correctly.
+  bool ellipsizeToConstraint;
 
   /// Optional renderer for text whose structure must be rebuilt around
   /// wrapped content, such as a [Style] border or padding box.
@@ -103,12 +110,15 @@ class RenderText extends RenderBox {
     final maxW = size.width.toInt();
     final textW = Layout.getWidth(wrapped);
     if (textW <= maxW) return wrapped;
-    // Clip lines that exceed the constrained width (hard truncation, no
-    // ellipsis).  This mirrors Flutter's behaviour where paint output is
-    // clipped to the widget's reported size.
+    // Clip lines that exceed the constrained width. With
+    // ellipsizeToConstraint the clip appends an ellipsis (the
+    // widget asked for ellipsis overflow); otherwise it is a hard
+    // truncation, mirroring Flutter's behaviour where paint output
+    // is clipped to the widget's reported size.
+    final tail = ellipsizeToConstraint ? '...' : '';
     return wrapped
         .split('\n')
-        .map((l) => Layout.truncate(l, maxW, ellipsis: ''))
+        .map((l) => Layout.truncate(l, maxW, ellipsis: tail))
         .join('\n');
   }
 }
@@ -197,14 +207,15 @@ class RenderRow extends RenderBox {
     // for flex children.  Use loose cross constraints initially; stretch
     // is applied in a final pass once the resolved cross size is known.
 
-    final flexData = children.map(_flexDataFor).toList();
+    final layoutChildren = children.toList();
+    final flexData = layoutChildren.map(_flexDataFor).toList();
     final totalFlex = flexData.fold<int>(0, (sum, f) => sum + f.flex);
-    final gapTotal = children.length > 1
-        ? gap * (children.length - 1).toDouble()
+    final gapTotal = layoutChildren.length > 1
+        ? gap * (layoutChildren.length - 1).toDouble()
         : 0.0;
 
     var nonFlexWidth = 0.0;
-    for (var i = 0; i < children.length; i++) {
+    for (var i = 0; i < layoutChildren.length; i++) {
       if (flexData[i].flex > 0) continue;
       final childConstraints = BoxConstraints(
         minWidth: 0,
@@ -214,11 +225,11 @@ class RenderRow extends RenderBox {
         minHeight: 0,
         maxHeight: constraints.maxHeight,
       );
-      if (_shouldLayoutChild(children[i], childConstraints)) {
-        children[i].layout(childConstraints);
+      if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+        layoutChildren[i].layout(childConstraints);
       }
-      nonFlexWidth += children[i].size.width;
-      height = math.max(height, children[i].size.height);
+      nonFlexWidth += layoutChildren[i].size.width;
+      height = math.max(height, layoutChildren[i].size.height);
     }
 
     // Pass 2: Distribute remaining space among flex children.
@@ -228,7 +239,7 @@ class RenderRow extends RenderBox {
         constraints.maxWidth - nonFlexWidth - gapTotal,
       );
       final allocations = _allocateFlexSpace(available.toInt(), flexData);
-      for (var i = 0; i < children.length; i++) {
+      for (var i = 0; i < layoutChildren.length; i++) {
         final data = flexData[i];
         if (data.flex <= 0) continue;
         final allocInt = allocations[i].toDouble();
@@ -245,14 +256,14 @@ class RenderRow extends RenderBox {
                 minHeight: 0,
                 maxHeight: constraints.maxHeight,
               );
-        if (_shouldLayoutChild(children[i], childConstraints)) {
-          children[i].layout(childConstraints);
+        if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+          layoutChildren[i].layout(childConstraints);
         }
-        height = math.max(height, children[i].size.height);
+        height = math.max(height, layoutChildren[i].size.height);
       }
     } else {
       // No flex or unbounded — layout flex children with loose constraints.
-      for (var i = 0; i < children.length; i++) {
+      for (var i = 0; i < layoutChildren.length; i++) {
         if (flexData[i].flex <= 0) continue;
         final childConstraints = BoxConstraints(
           minWidth: 0,
@@ -262,10 +273,10 @@ class RenderRow extends RenderBox {
           minHeight: 0,
           maxHeight: constraints.maxHeight,
         );
-        if (_shouldLayoutChild(children[i], childConstraints)) {
-          children[i].layout(childConstraints);
+        if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+          layoutChildren[i].layout(childConstraints);
         }
-        height = math.max(height, children[i].size.height);
+        height = math.max(height, layoutChildren[i].size.height);
       }
     }
 
@@ -277,8 +288,8 @@ class RenderRow extends RenderBox {
     // resolved cross size.  This is necessary because the initial passes
     // used loose cross constraints to discover the natural cross extent.
     if (isStretch) {
-      for (var i = 0; i < children.length; i++) {
-        final child = children[i];
+      for (var i = 0; i < layoutChildren.length; i++) {
+        final child = layoutChildren[i];
         if (child.size.height == crossSize) continue;
         final prevConstraints = child.constraints;
         final stretchConstraints = BoxConstraints(
@@ -293,7 +304,9 @@ class RenderRow extends RenderBox {
       }
     }
 
-    width = children.fold<double>(0, (sum, c) => sum + c.size.width) + gapTotal;
+    width =
+        layoutChildren.fold<double>(0, (sum, c) => sum + c.size.width) +
+        gapTotal;
 
     final contentWidth = width;
     final contentHeight = isStretch ? crossSize : height;
@@ -309,28 +322,28 @@ class RenderRow extends RenderBox {
     size = constraints.constrain(Size(resolvedWidth, resolvedHeight));
 
     // Compute child offsets matching the paint layout logic.
-    _computeChildOffsets();
+    _computeChildOffsets(layoutChildren);
     if (span != null) {
       span.end(extra: 'size=${size.width.toInt()}x${size.height.toInt()}');
     }
   }
 
-  void _computeChildOffsets() {
-    if (children.isEmpty) return;
+  void _computeChildOffsets(List<RenderObject> layoutChildren) {
+    if (layoutChildren.isEmpty) return;
 
     final maxMain = size.width.toInt();
     // Layout is the single source of child extents. Reallocating after a loose
-    // child shrink-wraps can move later children away from their painted cells.
-    final childWidths = children.map((c) => c.size.width).toList();
+    // child shrink-wraps can move later layoutChildren away from their painted cells.
+    final childWidths = layoutChildren.map((c) => c.size.width).toList();
 
     // Compute main-axis spacing (matches _computeSpacing + _joinHorizontalWithSpacing).
     final totalMain = childWidths.fold<double>(0, (s, w) => s + w);
     final mainExtra = math.max(
       0.0,
-      maxMain - totalMain - gap * (children.length - 1),
+      maxMain - totalMain - gap * (layoutChildren.length - 1),
     );
     final spacing = _computeSpacing(
-      children.length,
+      layoutChildren.length,
       gap,
       mainExtra.toInt(),
       mainAxisAlignment,
@@ -340,8 +353,8 @@ class RenderRow extends RenderBox {
     final maxCross = size.height.toInt();
 
     var x = spacing.leading.toDouble();
-    for (var i = 0; i < children.length; i++) {
-      final child = children[i];
+    for (var i = 0; i < layoutChildren.length; i++) {
+      final child = layoutChildren[i];
       final childHeight = child.size.height;
 
       final crossOffset = switch (crossAxisAlignment) {
@@ -542,7 +555,8 @@ class RenderColumn extends RenderBox {
 
     // --- Two-pass flex layout (mirrors Flutter's RenderFlex) ---
 
-    final flexData = children.map(_flexDataFor).toList();
+    final layoutChildren = children.toList();
+    final flexData = layoutChildren.map(_flexDataFor).toList();
     final totalFlex = flexData.fold<int>(0, (sum, f) => sum + f.flex);
     assert(() {
       final hasTightFlex = flexData.any(
@@ -556,15 +570,15 @@ class RenderColumn extends RenderBox {
       }
       return true;
     }());
-    final gapTotal = children.length > 1
-        ? gap * (children.length - 1).toDouble()
+    final gapTotal = layoutChildren.length > 1
+        ? gap * (layoutChildren.length - 1).toDouble()
         : 0.0;
 
     // Pass 1: Layout non-flex children with loose cross constraints.
     // Stretch is applied in a final pass once the resolved cross size
     // is known.
     var nonFlexHeight = 0.0;
-    for (var i = 0; i < children.length; i++) {
+    for (var i = 0; i < layoutChildren.length; i++) {
       if (flexData[i].flex > 0) continue;
       final childConstraints = BoxConstraints(
         minWidth: 0,
@@ -574,11 +588,11 @@ class RenderColumn extends RenderBox {
             ? double.infinity
             : constraints.maxHeight,
       );
-      if (_shouldLayoutChild(children[i], childConstraints)) {
-        children[i].layout(childConstraints);
+      if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+        layoutChildren[i].layout(childConstraints);
       }
-      nonFlexHeight += children[i].size.height;
-      width = math.max(width, children[i].size.width);
+      nonFlexHeight += layoutChildren[i].size.height;
+      width = math.max(width, layoutChildren[i].size.width);
     }
 
     // Pass 2: Distribute remaining space among flex children.
@@ -588,7 +602,7 @@ class RenderColumn extends RenderBox {
         constraints.maxHeight - nonFlexHeight - gapTotal,
       );
       final allocations = _allocateFlexSpace(available.toInt(), flexData);
-      for (var i = 0; i < children.length; i++) {
+      for (var i = 0; i < layoutChildren.length; i++) {
         final data = flexData[i];
         if (data.flex <= 0) continue;
         final allocInt = allocations[i].toDouble();
@@ -605,14 +619,14 @@ class RenderColumn extends RenderBox {
                 minHeight: 0,
                 maxHeight: allocInt,
               );
-        if (_shouldLayoutChild(children[i], childConstraints)) {
-          children[i].layout(childConstraints);
+        if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+          layoutChildren[i].layout(childConstraints);
         }
-        width = math.max(width, children[i].size.width);
+        width = math.max(width, layoutChildren[i].size.width);
       }
     } else {
       // No flex or unbounded — layout flex children with loose constraints.
-      for (var i = 0; i < children.length; i++) {
+      for (var i = 0; i < layoutChildren.length; i++) {
         if (flexData[i].flex <= 0) continue;
         final childConstraints = BoxConstraints(
           minWidth: 0,
@@ -622,10 +636,10 @@ class RenderColumn extends RenderBox {
               ? double.infinity
               : constraints.maxHeight,
         );
-        if (_shouldLayoutChild(children[i], childConstraints)) {
-          children[i].layout(childConstraints);
+        if (_shouldLayoutChild(layoutChildren[i], childConstraints)) {
+          layoutChildren[i].layout(childConstraints);
         }
-        width = math.max(width, children[i].size.width);
+        width = math.max(width, layoutChildren[i].size.width);
       }
     }
 
@@ -636,8 +650,8 @@ class RenderColumn extends RenderBox {
     // Pass 3 (stretch only): Re-layout children that need to match the
     // resolved cross size.
     if (isStretch) {
-      for (var i = 0; i < children.length; i++) {
-        final child = children[i];
+      for (var i = 0; i < layoutChildren.length; i++) {
+        final child = layoutChildren[i];
         if (child.size.width == crossSize) continue;
         final prevConstraints = child.constraints;
         final stretchConstraints = BoxConstraints(
@@ -653,7 +667,8 @@ class RenderColumn extends RenderBox {
     }
 
     height =
-        children.fold<double>(0, (sum, c) => sum + c.size.height) + gapTotal;
+        layoutChildren.fold<double>(0, (sum, c) => sum + c.size.height) +
+        gapTotal;
 
     final contentWidth = isStretch ? crossSize : width;
     final contentHeight = height;
@@ -669,27 +684,27 @@ class RenderColumn extends RenderBox {
     size = constraints.constrain(Size(resolvedWidth, resolvedHeight));
 
     // Compute child offsets matching the paint layout logic.
-    _computeChildOffsets();
+    _computeChildOffsets(layoutChildren);
     if (span != null) {
       span.end(extra: 'size=${size.width.toInt()}x${size.height.toInt()}');
     }
   }
 
-  void _computeChildOffsets() {
-    if (children.isEmpty) return;
+  void _computeChildOffsets(List<RenderObject> layoutChildren) {
+    if (layoutChildren.isEmpty) return;
     if (size.height.isNaN || size.height.isInfinite) return;
 
     final maxMain = size.height.toInt();
-    final childHeights = children.map((c) => c.size.height).toList();
+    final childHeights = layoutChildren.map((c) => c.size.height).toList();
 
     // Compute main-axis spacing (matches _computeSpacing + _joinVerticalWithSpacing).
     final totalMain = childHeights.fold<double>(0, (s, h) => s + h);
     final mainExtra = math.max(
       0.0,
-      maxMain - totalMain - gap * (children.length - 1),
+      maxMain - totalMain - gap * (layoutChildren.length - 1),
     );
     final spacing = _computeSpacing(
-      children.length,
+      layoutChildren.length,
       gap,
       mainExtra.toInt(),
       mainAxisAlignment,
@@ -699,8 +714,8 @@ class RenderColumn extends RenderBox {
     final maxCross = size.width.toInt();
 
     var y = spacing.leading.toDouble();
-    for (var i = 0; i < children.length; i++) {
-      final child = children[i];
+    for (var i = 0; i < layoutChildren.length; i++) {
+      final child = layoutChildren[i];
       final childWidth = child.size.width;
 
       final crossOffset = switch (crossAxisAlignment) {

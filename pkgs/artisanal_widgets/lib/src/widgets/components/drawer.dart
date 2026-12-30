@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/terminal.dart' show KeyType;
 
 import '_component_foundation.dart';
 import 'sidebar.dart';
@@ -23,7 +27,7 @@ import 'sidebar.dart';
 /// )
 
 /// ```
-class Drawer extends StatelessWidget {
+class Drawer extends StatefulWidget {
   Drawer({
     required this.child,
     required this.drawer,
@@ -48,33 +52,113 @@ class Drawer extends StatelessWidget {
   final double backdropOpacity;
 
   @override
-  Widget build(BuildContext context) {
-    if (!open) return child;
-    final theme = ThemeScope.of(context);
-    final dimmedChild = backdropOpacity > 0.0
-        ? Tint(
-            color: backdropColor ?? theme.background,
-            opacity: backdropOpacity,
-            child: child,
-          )
-        : child;
+  State<Drawer> createState() => _DrawerState();
+}
 
-    final dismissLayer = dismissible
-        ? GestureDetector(onTap: () => onDismiss?.call(), child: Container())
+class _DrawerState extends State<Drawer> {
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.open) return widget.child;
+    final theme = ThemeScope.of(context);
+    final dimmedChild = widget.backdropOpacity > 0.0
+        ? Tint(
+            color: widget.backdropColor ?? theme.background,
+            opacity: widget.backdropOpacity,
+            child: widget.child,
+          )
+        : widget.child;
+
+    final dismissLayer = widget.dismissible
+        ? GestureDetector(
+            onTap: () => widget.onDismiss?.call(),
+            child: Container(),
+          )
         : Container();
 
-    final panel = SizedBox(width: width, child: drawer);
-    final positioned = side == SidebarSide.left
-        ? Positioned(left: 0, top: 0, bottom: 0, width: width, child: panel)
-        : Positioned(right: 0, top: 0, bottom: 0, width: width, child: panel);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Never wider than the available width (minus a 1-cell
+        // backdrop strip so the dismiss layer stays reachable when
+        // the requested width exceeds it). Falls back to the
+        // requested width with neither constraints nor a MediaQuery.
+        final availW = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ??
+                  widget.width + 1);
+        final effectiveWidth = math.min(widget.width, math.max(1, availW - 1));
+        // The Escape guard wraps only the panel subtree: nested
+        // panel content gets first claim, an unconsumed Escape
+        // dismisses this drawer, and covered drawers in the
+        // background branch are never reached.
+        final panel = _DrawerEscapeGuard(
+          enabled: widget.dismissible && widget.onDismiss != null,
+          onDismiss: widget.onDismiss,
+          child: SizedBox(width: effectiveWidth, child: widget.drawer),
+        );
+        final positioned = widget.side == SidebarSide.left
+            ? Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: effectiveWidth,
+                child: panel,
+              )
+            : Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: effectiveWidth,
+                child: panel,
+              );
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(ignoring: true, child: dimmedChild),
-        Positioned(left: 0, right: 0, top: 0, bottom: 0, child: dismissLayer),
-        positioned,
-      ],
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(ignoring: true, child: dimmedChild),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: dismissLayer,
+            ),
+            positioned,
+          ],
+        );
+      },
     );
   }
+}
+
+/// Post-child Escape fallback for a drawer panel.
+///
+/// Runs after the panel subtree declines Escape, before dispatch
+/// reaches the dismiss layer or the covered background, so one
+/// Escape dismisses only the visible drawer.
+class _DrawerEscapeGuard extends StatefulWidget {
+  _DrawerEscapeGuard({
+    required this.enabled,
+    required this.onDismiss,
+    required this.child,
+  });
+
+  final bool enabled;
+  final CmdCallback? onDismiss;
+  final Widget child;
+
+  @override
+  State createState() => _DrawerEscapeGuardState();
+}
+
+class _DrawerEscapeGuardState extends State<_DrawerEscapeGuard> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (widget.enabled && msg is KeyMsg && msg.key.type == KeyType.escape) {
+      return widget.onDismiss?.call() ?? Cmd.none();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

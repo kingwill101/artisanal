@@ -134,8 +134,14 @@ void main() {
 
     buffer.controller.insertText('// changed\n');
     expect(language.changedPaths, [path]);
+    // Language diagnostics are kept (insertion was at EOF, past
+    // the range, so its offset 8 + 5 = 13 is unchanged) until the
+    // server republishes, instead of being cleared (and
+    // flickering) on every keystroke.
     expect(
-      buffer.controller.diagnostics.every((item) => item.source != 'dart'),
+      buffer.controller.diagnostics.any(
+        (item) => item.source == 'dart' && item.startOffset == 13,
+      ),
       isTrue,
     );
 
@@ -157,6 +163,8 @@ final class _FakeLanguageService implements EditorLanguageService {
   final List<String> savedPaths = [];
   final List<String> closedPaths = [];
   final List<String> completedPaths = [];
+
+  EditorLanguageLocation? definitionLocation;
 
   @override
   Stream<EditorLanguageEvent> get events => _events.stream;
@@ -206,6 +214,107 @@ final class _FakeLanguageService implements EditorLanguageService {
     required int cursorOffset,
   }) async {
     return const EditorLanguageHover(contents: 'Fake hover');
+  }
+
+  @override
+  Future<EditorLanguageLocation?> provideDefinition({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  }) async {
+    return definitionLocation;
+  }
+
+  @override
+  Future<EditorLanguageLocation?> provideDeclaration({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  }) async => null;
+
+  @override
+  Future<EditorLanguageLocation?> provideTypeDefinition({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  }) async => null;
+
+  @override
+  Future<EditorLanguageLocation?> provideImplementation({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  }) async => null;
+
+  @override
+  Future<List<EditorCallHierarchyItem>> provideCallHierarchy({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    required EditorCallHierarchyDirection direction,
+    int maxDepth = 3,
+  }) async => const [];
+
+  @override
+  Future<List<EditorLanguageCodeAction>> provideCodeActions({
+    required String path,
+    required String documentText,
+    required EditorCodeActionRequest request,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<void> executeCommand({
+    required String name,
+    List<Object?> arguments = const [],
+  }) async {}
+
+  @override
+  Future<List<EditorLanguageLocation>> provideReferences({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    bool includeDeclaration = true,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<List<EditorLanguageTextEdit>> provideFormatting({
+    required String path,
+    required String documentText,
+    int tabSize = 2,
+    bool insertSpaces = true,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<EditorLanguageWorkspaceEdit?> renameSymbol({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    required String newName,
+  }) async {
+    return null;
+  }
+
+  @override
+  Future<List<EditorDocumentSymbol>> documentSymbols({
+    required String path,
+    required String documentText,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<EditorLanguageSignatureHelp?> provideSignatureHelp({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  }) async {
+    return null;
   }
 
   void emit(EditorLanguageEvent event) => _events.add(event);

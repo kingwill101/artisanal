@@ -2,6 +2,86 @@
 
 ## 0.7.0
 
+- `Layout.visibleLength` short-circuits ASCII strings up to 4
+  code units before the width cache (cheaper than a hash-map
+  probe at cell/grapheme sizes, ~2-3x faster per call, and
+  trivial ASCII results no longer evict cache entries kept
+  for expensive non-ASCII measurements). Longer strings keep
+  cache-first behavior.
+
+- Document source indexes are denser across raw, line-text,
+  parsed-line, and piece-table sources: line starts/lengths
+  use typed 32-bit lists (64-bit fallback for ≥2 GiB texts),
+  line ends are derived from starts instead of stored, and
+  source slices share the parent line-length index through a
+  window instead of copying sublists per leaf. At 18M lines,
+  construction peak RSS drops ~500 MB (~25%) and build time
+  ~25%, with line-access hot paths unchanged or faster.
+
+- `TextAreaModel.replaceTextRange` applies a grapheme range
+  replacement as one undoable edit without materializing the
+  whole text. Multi-selection insert/delete, selected-line
+  indent/delete/duplicate/move, snippet choice/mirror sync, and
+  search replace-all now use descending local range edits
+  instead of flattening the entire document into a grapheme
+  list per operation.
+
+- Very large documents (50k+ lines) no longer materialize every
+  visual line up front: `TextView` builds a lazy visual-line
+  list whose row count comes from fold arithmetic (unwrapped)
+  or a width-only prefix pass (soft-wrapped), materializing
+  individual segments on access. Cursor/viewport resolution uses
+  direct index arithmetic instead of scanning preceding lines.
+  At 618MB/18M lines: open ~6s, first frame ~0.3s (was minutes).
+- Undo snapshots capture persistent document storage by
+  reference (`TextDocument.captureStorage`/`restoreStorage`)
+  instead of joining the whole text per edit; restoring is O(1).
+- Document edits reuse full leaves and compact fragmented partial leaves
+  in groups of at most 512 lines. This removes the whole-document piece
+  rebuild at 100,000 lines.
+- Large documents now copy only the path to a locally edited leaf and
+  split overflowing branches. Unfolded, soft-wrapped views above 50,000
+  lines reuse row counts for unchanged branches at the same wrap width.
+  Edits across leaves and bulk replacements retain the general builder.
+- Raw text sources cache grapheme offsets in sparse 256-line pages.
+  The first partial-line edit no longer allocates a cache slot for every
+  line in the document.
+- Alternate-screen text on ANSI terminals outside Windows can scroll by
+  one verified row. Inline, fixed and direct frame views retain cell diffs.
+- `TextAreaModel` also gained
+  a non-consuming `lastDocumentChange` peek, O(1) `isDirty`
+  (storage identity + revision; manually retyping identical
+  content stays dirty until saved, undoing to the saved state
+  reads clean), and `view()` no longer joins the text to check
+  emptiness.
+- `textPatternDiagnostics` fast-paths ASCII documents/patterns
+  with native string search instead of per-line grapheme lists
+  (122s → ~5s at 618MB; non-ASCII keeps the exact grapheme path).
+
+- Document construction fast-paths pure-ASCII text: `fromText`
+  scans code units instead of grapheme-segmenting the whole
+  buffer (minutes saved on multi-MB files; non-ASCII/CR content
+  keeps the grapheme-accurate path). Visual-line display width
+  measurement likewise fast-paths printable ASCII.
+
+- `TextView` viewport builds now slice the cached visual-line list
+  instead of materializing a `TextViewLine` for every document line
+  on every frame (200k-line documents: ~94ms → ~14ms per scroll
+  tick). `buildLines` also only consults `lineLength` for the
+  cursor line. Virtual-line providers keep the full-build path.
+
+- Keep block widths in their own cache so large frames cannot evict
+  individual line measurements from the line cache. Both width caches now refresh when
+  the terminal emoji presentation width changes.
+
+- Horizontal placement measures each line once and skips splitting
+  single-line text. Plain space padding now uses string repetition.
+
+- `Ansi.stripAnsi` fast-paths strings containing neither ESC nor
+  C1 control bytes, skipping the regex in render-hot measurement
+  loops. Output is unchanged for all inputs.
+
+
 - `Program` now handles SIGTERM and SIGHUP (in addition to SIGINT) with
   graceful shutdown: the model receives an `InterruptMsg`, then the program
   quits and restores terminal modes (mouse, focus reporting, bracketed
@@ -13,6 +93,33 @@
   restore are guaranteed even for prevent-quit filters. SIGKILL cannot
   be caught; see
   `docs/terminal.md` for the prompt-hook recovery pattern.
+
+- `FilePickerModel.setWidth` now actually truncates rows
+  (previously a no-op); `WindowSizeMsg` also carries the width,
+  and the file-size style width matches its 8-cell field so
+  sizes no longer wrap mid-row. `SelectModel`/`MultiSelectModel`
+  gained `setWidth` budgets (title, items, hint, and help
+  ellipsize to fit). Sequence-diagram fitting shrinks
+  participant and message label budgets independently, so
+  messages keep whole words in narrower budgets.
+
+- List filter highlighting no longer applies match indices to the
+  generated truncation ellipsis, and heatmap x-labels are placed
+  from fractional column centers so adjacent labels cannot
+  overwrite each other at widths where cells divide evenly.
+
+- Core bubbles narrow-width fixes: the list `DefaultItemDelegate`
+  truncates items to the list width (and the status line clips to
+  width), table cells pad by display width so wide characters
+  align and the header clips to the table width, and the progress
+  percentage format unescapes `%%` (was rendering a literal
+  double percent).
+
+- Heatmaps reserve the x-label row in the plotted area and draw
+  one label per column centered on its cells (truncated to cell
+  width), instead of running labels together across the full width
+  on top of the data.
+
 
 - Fixed `Style.hyperlink` emitting a separate OSC 8 open/close pair around
   every glyph when combined with underline/strikethrough grapheme styling,

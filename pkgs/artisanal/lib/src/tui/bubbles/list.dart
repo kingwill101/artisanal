@@ -84,20 +84,35 @@ class DefaultItemDelegate implements ItemDelegate {
     final value = item.filterValue();
     final matches = model.matchesForItem(index);
 
+    // Truncate to the available row width (minus the '> '/'  '
+    // prefix) instead of painting past the list width.
+    final avail = model.width - 2;
+    final plain = avail < 1
+        ? ''
+        : Layout.stripAnsi(Layout.truncate(value, avail));
+    // Match indices refer to source characters; a generated
+    // ellipsis suffix is not a source character and must never
+    // be highlighted.
+    final wasTruncated = avail >= 1 && Layout.visibleLength(value) > avail;
+    final sourceLength =
+        wasTruncated && plain.endsWith(EllipsisChars.horizontal)
+        ? plain.length - 1
+        : plain.length;
+
     String styledValue;
     if (matches != null && matches.isNotEmpty) {
       // Highlight matched characters
       final buffer = StringBuffer();
-      for (var i = 0; i < value.length; i++) {
-        if (matches.contains(i)) {
-          buffer.write(matchedStyle.render(value[i]));
+      for (var i = 0; i < plain.length; i++) {
+        if (i < sourceLength && matches.contains(i)) {
+          buffer.write(matchedStyle.render(plain[i]));
         } else {
-          buffer.write(value[i]);
+          buffer.write(plain[i]);
         }
       }
       styledValue = buffer.toString();
     } else {
-      styledValue = value;
+      styledValue = plain;
     }
 
     if (selected) {
@@ -1253,7 +1268,11 @@ class ListModel extends ViewComponent {
       status += styles.statusBarFilterCount.render('$numFiltered filtered');
     }
 
-    return styles.statusBar.render(status);
+    final rendered = styles.statusBar.render(status);
+    // Keep the status line inside the list width at narrow sizes.
+    return width > 0 && Layout.visibleLength(rendered) > width
+        ? Layout.truncate(rendered, width)
+        : rendered;
   }
 
   String _paginationView() {

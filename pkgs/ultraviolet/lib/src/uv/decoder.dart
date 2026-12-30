@@ -453,6 +453,11 @@ final class EventDecoder {
     // Find CSI final byte (0x40..0x7E).
     var i = 2; // after ESC[
     while (i < buf.length && (buf[i] < 0x40 || buf[i] > 0x7e)) {
+      // ESC cancels the unfinished CSI. Leave it for the next decode,
+      // or its '[' becomes our final byte and mouse parameters leak as keys.
+      if (buf[i] == 0x1b) {
+        return (i, UnknownCsiEvent(String.fromCharCodes(buf.take(i))));
+      }
       i++;
     }
     if (i >= buf.length) {

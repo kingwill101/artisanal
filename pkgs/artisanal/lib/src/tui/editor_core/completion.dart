@@ -2,6 +2,8 @@ library;
 
 import 'dart:async';
 
+import 'text_selection_set.dart';
+import 'text_snippets.dart';
 import 'workspace_edits.dart';
 
 /// Broad category used to decorate and rank a completion.
@@ -20,6 +22,26 @@ enum EditorCompletionKind {
   file,
 }
 
+/// Source of the system clipboard text for snippet `$CLIPBOARD`
+/// expansion. Hosts supply a platform implementation (e.g. via
+/// `pbpaste`/`wl-paste`/`xclip`); editor-core stays platform-neutral
+/// beyond this interface. Returns null when no clipboard text is
+/// available.
+abstract interface class EditorClipboardProvider {
+  FutureOr<String?> readText();
+}
+
+/// An [EditorClipboardProvider] returning a fixed value, for hosts
+/// that resolve the clipboard themselves and for tests.
+final class FixedEditorClipboardProvider implements EditorClipboardProvider {
+  const FixedEditorClipboardProvider(this.text);
+
+  final String? text;
+
+  @override
+  String? readText() => text;
+}
+
 /// Immutable completion request in grapheme/document coordinates.
 final class EditorCompletionRequest {
   const EditorCompletionRequest({
@@ -27,6 +49,10 @@ final class EditorCompletionRequest {
     required this.cursorOffset,
     required this.documentVersion,
     this.trigger,
+    this.selectionStartOffset,
+    this.selectionEndOffset,
+    this.selectionRanges = const [],
+    this.clipboardText,
   });
 
   final String documentText;
@@ -37,6 +63,41 @@ final class EditorCompletionRequest {
 
   /// Trigger character, or null for an explicitly requested completion.
   final String? trigger;
+
+  /// Grapheme offsets of the (primary) selection at request time, for
+  /// snippet `$SELECTION` expansion. Null when no selection.
+  final int? selectionStartOffset;
+  final int? selectionEndOffset;
+
+  /// All selection ranges at request time (multi-selection), in
+  /// document order, for snippet `$SELECTION` expansion. When
+  /// non-empty these take precedence over the legacy start/end pair.
+  final List<TextSelectionRange> selectionRanges;
+
+  /// Clipboard text resolved at request time (e.g. by the text-area
+  /// model with an [EditorClipboardProvider]), for snippet
+  /// `$CLIPBOARD` expansion. Null when unresolved.
+  final String? clipboardText;
+
+  EditorCompletionRequest copyWith({
+    String? documentText,
+    int? cursorOffset,
+    int? documentVersion,
+    String? trigger,
+    int? selectionStartOffset,
+    int? selectionEndOffset,
+    List<TextSelectionRange>? selectionRanges,
+    String? clipboardText,
+  }) => EditorCompletionRequest(
+    documentText: documentText ?? this.documentText,
+    cursorOffset: cursorOffset ?? this.cursorOffset,
+    documentVersion: documentVersion ?? this.documentVersion,
+    trigger: trigger ?? this.trigger,
+    selectionStartOffset: selectionStartOffset ?? this.selectionStartOffset,
+    selectionEndOffset: selectionEndOffset ?? this.selectionEndOffset,
+    selectionRanges: selectionRanges ?? this.selectionRanges,
+    clipboardText: clipboardText ?? this.clipboardText,
+  );
 }
 
 /// One completion candidate and the edits needed to accept it.
@@ -52,6 +113,7 @@ final class EditorCompletionItem {
     this.replacementStart,
     this.replacementEnd,
     this.additionalEdits = const WorkspaceEdit(),
+    this.snippetTabstops = const [],
   });
 
   final String label;
@@ -68,6 +130,11 @@ final class EditorCompletionItem {
 
   /// Import or cross-file edits applied with the primary insertion.
   final WorkspaceEdit additionalEdits;
+
+  /// Tabstops of a snippet-formatted [insertText], in plain-text
+  /// grapheme offsets relative to the insertion start. Empty for
+  /// plain-text completions.
+  final List<SnippetTabstop> snippetTabstops;
 }
 
 /// Result returned by an [EditorCompletionProvider].

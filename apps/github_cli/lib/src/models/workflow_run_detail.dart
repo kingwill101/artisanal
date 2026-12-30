@@ -46,8 +46,11 @@ final class GithubWorkflowJobItem {
     required this.startedAt,
     required this.completedAt,
     required this.steps,
+    this.databaseId = 0,
   });
 
+  /// Job database id (REST `id` / GraphQL `databaseId`); 0 when unknown.
+  final int databaseId;
   final String name;
   final String status;
   final String conclusion;
@@ -65,6 +68,7 @@ final class GithubWorkflowJobItem {
 
   static GithubWorkflowJobItem fromJson(Map<String, Object?> json) {
     return GithubWorkflowJobItem(
+      databaseId: ghInt(json['databaseId'] ?? json['id']),
       name: ghString(json['name'], fallback: 'job'),
       status: ghString(json['status']),
       conclusion: ghString(json['conclusion']),

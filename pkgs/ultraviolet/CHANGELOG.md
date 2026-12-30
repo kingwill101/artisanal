@@ -2,6 +2,34 @@
 
 ## 0.7.0
 
+- `Cell.dispose` no longer recomputes packed content it just
+  cleared (redundant `_updatePackedContent()` call removed;
+  the dispose hot path in scrolling/painting profiles).
+
+- Recover from an interrupted CSI sequence without treating the next
+  mouse report's coordinates as typed text.
+
+- Added `UvTerminalRenderer.setExactScrollOnly` to restrict enabled
+  scrolling to verified single-row fullscreen shifts. It rotates existing
+  rows and diffs the exposed row. The default matcher is unchanged.
+
+- Line rendering writes ASCII directly and counts pending spaces without
+  a temporary buffer. Repeated hyperlinks skip redundant comparisons.
+  Dirty tracking now builds a mask per 32-bit word
+  without iterating over individual bits.
+
+- Styled string bounds reuse widths for repeated ANSI lines. The cache
+  retains at most 256 KiB of UTF-16 keys and clears when the emoji
+  presentation width changes.
+
+- `mayContainTerminalGraphics` is now a single-pass code-unit scan
+  instead of up to three native string searches per measurement;
+  it was the top self-time hotspot (11%) when profiling editor
+  scrolling. Semantics unchanged.
+- `_visibleStringWidth` no longer re-expands tabs per line;
+  `styledStringBounds` already expands tabs before splitting.
+
+
 - Added optional clipped `Buffer.draw` so out-of-bounds destinations write the
   overlapping cells instead of no-opping. The default remains all-or-nothing.
 - Added `skipEmpty` to `Buffer.draw` so space cells can be skipped when

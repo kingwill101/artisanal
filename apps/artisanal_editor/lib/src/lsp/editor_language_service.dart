@@ -15,6 +15,58 @@ final class EditorLanguagePosition {
   final int character;
 }
 
+/// A definition target returned by a language service.
+///
+/// [line] and [character] are LSP-native (zero-based, UTF-16 code
+/// units) because the target document may not be open yet; callers
+/// convert with [editorOffsetForLanguagePosition] once it is.
+final class EditorLanguageLocation {
+  const EditorLanguageLocation({
+    required this.path,
+    required this.line,
+    required this.character,
+  });
+
+  /// Filesystem path of the target document.
+  final String path;
+
+  /// Zero-based line in the target document.
+  final int line;
+
+  /// UTF-16 code-unit column on [line].
+  final int character;
+}
+
+/// Which direction a call-hierarchy query expands: who calls the
+/// root symbol ([incoming]) or whom the root symbol calls
+/// ([outgoing]).
+enum EditorCallHierarchyDirection { incoming, outgoing }
+
+/// One node of a call-hierarchy tree returned by
+/// [EditorLanguageService.provideCallHierarchy].
+final class EditorCallHierarchyItem {
+  const EditorCallHierarchyItem({
+    required this.name,
+    required this.location,
+    this.detail = '',
+    this.children = const [],
+  });
+
+  /// Symbol name (e.g. function or method name).
+  final String name;
+
+  /// Declaration location of the symbol.
+  final EditorLanguageLocation location;
+
+  /// Optional human-readable detail (e.g. signature).
+  final String detail;
+
+  /// Nested calls in the queried direction, up to the requested
+  /// depth. Empty at maximum depth or when the symbol has no
+  /// callers/callees.
+  final List<EditorCallHierarchyItem> children;
+}
+
 /// Hover documentation returned by a language service.
 final class EditorLanguageHover {
   const EditorLanguageHover({
@@ -29,6 +81,180 @@ final class EditorLanguageHover {
   /// Optional grapheme range associated with the hovered symbol.
   final int? startOffset;
   final int? endOffset;
+}
+
+/// Request parameters for a code-action lookup.
+final class EditorCodeActionRequest {
+  const EditorCodeActionRequest({
+    required this.start,
+    required this.end,
+    this.diagnostics = const [],
+  });
+
+  /// Range start (LSP UTF-16 position).
+  final EditorLanguagePosition start;
+
+  /// Range end (LSP UTF-16 position).
+  final EditorLanguagePosition end;
+
+  /// Diagnostics overlapping the range, in LSP form.
+  final List<EditorLanguageDiagnostic> diagnostics;
+}
+
+/// One text replacement in a workspace edit (LSP UTF-16 ranges).
+final class EditorLanguageTextEdit {
+  const EditorLanguageTextEdit({
+    required this.startLine,
+    required this.startCharacter,
+    required this.endLine,
+    required this.endCharacter,
+    required this.newText,
+  });
+
+  final int startLine;
+  final int startCharacter;
+  final int endLine;
+  final int endCharacter;
+  final String newText;
+}
+
+/// A workspace edit reduced to per-file text edits.
+///
+/// File operations (create/rename/delete) are counted in
+/// [fileOperationCount] but not applied; callers should surface
+/// them instead of silently dropping edits.
+final class EditorLanguageWorkspaceEdit {
+  const EditorLanguageWorkspaceEdit({
+    this.editsByPath = const {},
+    this.fileOperationCount = 0,
+  });
+
+  /// Text edits keyed by filesystem path.
+  final Map<String, List<EditorLanguageTextEdit>> editsByPath;
+
+  /// Number of create/rename/delete file operations present
+  /// (unsupported by the current applier).
+  final int fileOperationCount;
+}
+
+/// A server command carried by a code action.
+final class EditorLanguageCommand {
+  const EditorLanguageCommand({
+    required this.title,
+    required this.name,
+    this.arguments = const [],
+  });
+
+  /// Human-readable title.
+  final String title;
+
+  /// Server command identifier (`workspace/executeCommand`).
+  final String name;
+
+  /// JSON arguments for the command.
+  final List<Object?> arguments;
+}
+
+/// A code action offered by a language server.
+final class EditorLanguageCodeAction {
+  const EditorLanguageCodeAction({
+    required this.title,
+    this.kind,
+    this.isPreferred = false,
+    this.edit,
+    this.command,
+  });
+
+  /// Human-readable title.
+  final String title;
+
+  /// LSP code-action kind (e.g. `quickfix`, `refactor.extract`).
+  final String? kind;
+
+  /// Whether the server marks this as the preferred action.
+  final bool isPreferred;
+
+  /// Workspace edit to apply first, when present.
+  final EditorLanguageWorkspaceEdit? edit;
+
+  /// Command to execute after the edit, when present.
+  final EditorLanguageCommand? command;
+}
+
+/// One symbol in a document outline (flattened, depth-first).
+final class EditorDocumentSymbol {
+  const EditorDocumentSymbol({
+    required this.name,
+    required this.kind,
+    required this.location,
+    this.depth = 0,
+  });
+
+  /// Symbol name.
+  final String name;
+
+  /// LSP symbol kind name (e.g. `function`, `class`); `symbol` when
+  /// the server kind is not mapped.
+  final String kind;
+
+  /// Definition location (selection range start).
+  final EditorLanguageLocation location;
+
+  /// Nesting depth (0 = top level).
+  final int depth;
+}
+
+/// One parameter of a signature.
+final class EditorLanguageParameter {
+  const EditorLanguageParameter({required this.label, this.documentation});
+
+  /// Parameter label text (resolved from string or offset forms).
+  final String label;
+
+  /// Optional parameter documentation (plain text).
+  final String? documentation;
+}
+
+/// One callable signature offered by a language server.
+final class EditorLanguageSignature {
+  const EditorLanguageSignature({
+    required this.label,
+    this.documentation,
+    this.parameters = const [],
+    this.activeParameter = 0,
+  });
+
+  /// Full signature label as displayed.
+  final String label;
+
+  /// Optional signature documentation (plain text).
+  final String? documentation;
+
+  /// Declared parameters, in order.
+  final List<EditorLanguageParameter> parameters;
+
+  /// Index of the currently active parameter.
+  final int activeParameter;
+}
+
+/// Signature help for the call at the cursor.
+final class EditorLanguageSignatureHelp {
+  const EditorLanguageSignatureHelp({
+    required this.signatures,
+    this.activeSignature = 0,
+  });
+
+  /// Candidate signatures.
+  final List<EditorLanguageSignature> signatures;
+
+  /// Index of the active signature.
+  final int activeSignature;
+
+  /// The active signature, when there is at least one.
+  EditorLanguageSignature? get active =>
+      signatures.isEmpty
+      ? null
+      : signatures[activeSignature.clamp(0, signatures.length - 1)];
 }
 
 /// A diagnostic reported by a language server.
@@ -76,6 +302,12 @@ final class EditorLanguageDiagnostics extends EditorLanguageEvent {
   final int? version;
 }
 
+/// The server asked clients to refresh inlay hints
+/// (`workspace/inlayHint/refresh`).
+final class EditorLanguageInlayHintRefresh extends EditorLanguageEvent {
+  const EditorLanguageInlayHintRefresh();
+}
+
 /// A lifecycle or log message suitable for the editor Output panel.
 final class EditorLanguageStatus extends EditorLanguageEvent {
   const EditorLanguageStatus(this.message, {this.ready});
@@ -85,6 +317,33 @@ final class EditorLanguageStatus extends EditorLanguageEvent {
 }
 
 /// Product-owned bridge between editor buffers and language servers.
+/// One inlay hint at an LSP position, with its label text
+/// (padding already applied by the provider).
+final class EditorInlayHint {
+  const EditorInlayHint({
+    required this.line,
+    required this.character,
+    required this.text,
+  });
+
+  final int line;
+  final int character;
+  final String text;
+}
+
+/// Optional capability for language services that can supply
+/// inlay hints (type/parameter hints rendered inline).
+abstract interface class EditorInlayHintProvider {
+  /// Hints in the document at [path] within [start]..[end]
+  /// (LSP positions).
+  Future<List<EditorInlayHint>> provideInlayHints({
+    required String path,
+    required String documentText,
+    required EditorLanguagePosition start,
+    required EditorLanguagePosition end,
+  });
+}
+
 abstract interface class EditorLanguageService {
   /// Language service lifecycle, diagnostics, and log events.
   Stream<EditorLanguageEvent> get events;
@@ -116,6 +375,105 @@ abstract interface class EditorLanguageService {
 
   /// Requests hover documentation at an Artisanal grapheme offset.
   Future<EditorLanguageHover?> provideHover({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  });
+
+  /// Requests the definition of the symbol at an Artisanal grapheme
+  /// offset, or null when no definition is known.
+  Future<EditorLanguageLocation?> provideDefinition({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  });
+
+  /// Requests the declaration of the symbol at an Artisanal
+  /// grapheme offset, or null when the server has no declaration
+  /// result (or does not support the request).
+  Future<EditorLanguageLocation?> provideDeclaration({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  });
+
+  /// Requests the type definition of the symbol at an Artisanal
+  /// grapheme offset, or null when unsupported/unknown.
+  Future<EditorLanguageLocation?> provideTypeDefinition({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  });
+
+  /// Requests an implementation of the symbol (e.g. an interface
+  /// or abstract method) at an Artisanal grapheme offset, or null
+  /// when unsupported/unknown.
+  Future<EditorLanguageLocation?> provideImplementation({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+  });
+
+  /// Requests the call-hierarchy tree rooted at the symbol under
+  /// the cursor, expanded in [direction] up to [maxDepth] levels.
+  /// Empty when the server has no call hierarchy for the symbol
+  /// (or does not support the request).
+  Future<List<EditorCallHierarchyItem>> provideCallHierarchy({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    required EditorCallHierarchyDirection direction,
+    int maxDepth = 3,
+  });
+
+  /// Requests code actions for [request] in the document at [path].
+  Future<List<EditorLanguageCodeAction>> provideCodeActions({
+    required String path,
+    required String documentText,
+    required EditorCodeActionRequest request,
+  });
+
+  /// Executes a server command by name with JSON [arguments].
+  Future<void> executeCommand({
+    required String name,
+    List<Object?> arguments = const [],
+  });
+
+  /// Requests all references to the symbol at an Artisanal grapheme
+  /// offset, optionally including the declaration itself.
+  Future<List<EditorLanguageLocation>> provideReferences({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    bool includeDeclaration = true,
+  });
+
+  /// Requests formatting edits for the whole document at [path].
+  Future<List<EditorLanguageTextEdit>> provideFormatting({
+    required String path,
+    required String documentText,
+    int tabSize = 2,
+    bool insertSpaces = true,
+  });
+
+  /// Renames the symbol at an Artisanal grapheme offset to
+  /// [newName], returning the workspace edit or null when the
+  /// symbol cannot be renamed.
+  Future<EditorLanguageWorkspaceEdit?> renameSymbol({
+    required String path,
+    required String documentText,
+    required int cursorOffset,
+    required String newName,
+  });
+
+  /// Requests the flattened document outline for [path].
+  Future<List<EditorDocumentSymbol>> documentSymbols({
+    required String path,
+    required String documentText,
+  });
+
+  /// Requests signature help at an Artisanal grapheme offset.
+  Future<EditorLanguageSignatureHelp?> provideSignatureHelp({
     required String path,
     required String documentText,
     required int cursorOffset,

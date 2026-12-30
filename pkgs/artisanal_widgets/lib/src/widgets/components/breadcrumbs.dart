@@ -54,15 +54,71 @@ class Breadcrumbs extends StatelessWidget {
       ..bold();
     final inactiveStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
 
-    return Row(
-      gap: gap,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          _crumb(items[i], i == items.length - 1, activeStyle, inactiveStyle),
-          if (i < items.length - 1) Text(separator, style: inactiveStyle),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth.round()
+            : 1 << 20;
+        final visible = _visibleItems(available);
+        return Row(
+          gap: gap,
+          children: [
+            for (var i = 0; i < visible.length; i++) ...[
+              _crumb(
+                visible[i],
+                i == visible.length - 1,
+                activeStyle,
+                inactiveStyle,
+              ),
+              if (i < visible.length - 1) Text(separator, style: inactiveStyle),
+            ],
+          ],
+        );
+      },
     );
+  }
+
+  bool _clickable(BreadcrumbItem item, bool isLast) =>
+      item.onTap != null && item.enabled && (!isLast || interactiveLast);
+
+  int _totalWidth(List<BreadcrumbItem> trail) {
+    if (trail.isEmpty) return 0;
+    var width =
+        Layout.visibleLength(separator) * (trail.length - 1) +
+        gap * (2 * trail.length - 2);
+    for (var i = 0; i < trail.length; i++) {
+      width += Layout.visibleLength(trail[i].label);
+      // Clickable crumbs are small ghost buttons (1 cell of padding per side).
+      if (_clickable(trail[i], i == trail.length - 1)) width += 2;
+    }
+    return width;
+  }
+
+  /// Collapse middle crumbs behind an ellipsis when the trail is wider
+  /// than its constraints, then ellipsize the surviving end labels if the
+  /// collapsed trail still does not fit.
+  List<BreadcrumbItem> _visibleItems(int available) {
+    if (items.length <= 2 || _totalWidth(items) <= available) {
+      return items;
+    }
+    final collapsed = <BreadcrumbItem>[
+      items.first,
+      const BreadcrumbItem('…'),
+      items.last,
+    ];
+    if (_totalWidth(collapsed) <= available) return collapsed;
+    final fixed =
+        _totalWidth(collapsed) -
+        Layout.visibleLength(items.first.label) -
+        Layout.visibleLength(items.last.label);
+    final budget = available - fixed;
+    final cap = budget < 2 ? 1 : budget ~/ 2;
+    BreadcrumbItem truncated(BreadcrumbItem item) => BreadcrumbItem(
+      Layout.truncate(item.label, cap),
+      onTap: item.onTap,
+      enabled: item.enabled,
+    );
+    return [truncated(items.first), collapsed[1], truncated(items.last)];
   }
 
   Widget _crumb(
@@ -81,6 +137,8 @@ class Breadcrumbs extends StatelessWidget {
         onPressed: item.onTap,
       );
     }
-    return Text(item.label, style: isLast ? activeStyle : inactiveStyle);
+    final baseStyle = isLast ? activeStyle : inactiveStyle;
+    final style = item.enabled ? baseStyle : (copyStyle(baseStyle)..dim());
+    return Text(item.label, style: style);
   }
 }

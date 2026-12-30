@@ -29,6 +29,22 @@ final class GithubDashboardCommandItems {
     required this.openSelectedRunDetail,
     required this.openSelectedRepositoryLabels,
     required this.openActionPrompt,
+    required this.openSubmitReview,
+    required this.rerunWorkflowRun,
+    required this.openRunLogs,
+    required this.openCreateIssue,
+    required this.openCreatePullRequest,
+    this.supportsCreatePullRequest = false,
+    required this.openAssignees,
+    required this.openRepoBrowser,
+    required this.openCodeSearch,
+    required this.openEditTitle,
+    required this.openEditBody,
+    required this.openDashboard,
+    required this.openDispatchWorkflow,
+    required this.openReleases,
+    required this.openLatestCommit,
+    required this.goBack,
     required this.toggleSelectedPullRequestDraft,
     required this.openSearch,
   });
@@ -54,6 +70,25 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function({bool focus}) openSelectedRunDetail;
   final tui.Cmd Function() openSelectedRepositoryLabels;
   final tui.Cmd Function(GithubActionPromptKind kind) openActionPrompt;
+  final tui.Cmd Function() openSubmitReview;
+  final tui.Cmd Function({bool failedOnly}) rerunWorkflowRun;
+  final tui.Cmd Function() openRunLogs;
+  final tui.Cmd Function() openCreateIssue;
+  final tui.Cmd Function() openCreatePullRequest;
+
+  /// Whether the create-PR dialog is available in this view
+  /// (dashboard only; the PR view has no repository dialogs).
+  final bool supportsCreatePullRequest;
+  final tui.Cmd Function() openAssignees;
+  final tui.Cmd Function() openRepoBrowser;
+  final tui.Cmd Function() openCodeSearch;
+  final tui.Cmd Function() openEditTitle;
+  final tui.Cmd Function() openEditBody;
+  final tui.Cmd Function() openDashboard;
+  final tui.Cmd Function() openDispatchWorkflow;
+  final tui.Cmd Function() openReleases;
+  final tui.Cmd Function() openLatestCommit;
+  final tui.Cmd Function() goBack;
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
@@ -62,6 +97,8 @@ final class GithubDashboardCommandItems {
     final hasSelection = item != null;
     final supportsIssueActions = item?.supportsIssueActions ?? false;
     final isPullRequest = item?.target == GithubDisplayTarget.pullRequest;
+    final isIssue = item?.target == GithubDisplayTarget.issue;
+    final isClosed = item?.isClosed ?? false;
     final isRun = item?.target == GithubDisplayTarget.workflowRun;
     final canOpen =
         (item?.url ?? data.dashboard?.repository.url ?? '').isNotEmpty;
@@ -168,6 +205,13 @@ final class GithubDashboardCommandItems {
         onSelect: () => paletteAction(() => switchTab(3)),
       ),
       w.CommandPaletteItem(
+        label: 'Inbox tab',
+        shortcut: '5',
+        group: 'Navigation',
+        tags: const ['notifications', 'unread', 'inbox'],
+        onSelect: () => paletteAction(() => switchTab(4)),
+      ),
+      w.CommandPaletteItem(
         label: 'Search PRs & Issues',
         description:
             'Search across open PRs and issues with a free-text query.',
@@ -248,6 +292,97 @@ final class GithubDashboardCommandItems {
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
       ),
       w.CommandPaletteItem(
+        label: 'Create issue',
+        shortcut: 'C',
+        group: 'Mutate',
+        tags: const ['new', 'issue', 'create'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openCreateIssue),
+      ),
+      w.CommandPaletteItem(
+        label: 'Create pull request',
+        shortcut: 'P',
+        group: 'Mutate',
+        tags: const ['new', 'pr', 'pull request', 'branch'],
+        enabled: supportsCreatePullRequest && data.effectiveRepository != null,
+        onSelect: () => paletteAction(openCreatePullRequest),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit assignees',
+        group: 'Mutate',
+        tags: const ['assign', 'assignee', 'users'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openAssignees),
+      ),
+      w.CommandPaletteItem(
+        label: 'Browse repository files',
+        shortcut: 'B',
+        group: 'Navigation',
+        tags: const ['files', 'code', 'tree', 'browse'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openRepoBrowser),
+      ),
+      w.CommandPaletteItem(
+        label: 'Search code',
+        shortcut: 'S',
+        group: 'Navigation',
+        tags: const ['code', 'grep', 'find in files'],
+        onSelect: () => paletteAction(openCodeSearch),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit title',
+        shortcut: 'E',
+        group: 'Mutate',
+        tags: const ['rename', 'title'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openEditTitle),
+      ),
+      w.CommandPaletteItem(
+        label: 'Edit body',
+        group: 'Mutate',
+        tags: const ['description', 'markdown', 'body'],
+        enabled: supportsIssueActions,
+        onSelect: () => paletteAction(openEditBody),
+      ),
+      w.CommandPaletteItem(
+        label: 'Open dashboard',
+        shortcut: 'D',
+        group: 'Navigation',
+        tags: const ['home', 'queue', 'back'],
+        onSelect: () => paletteAction(openDashboard),
+      ),
+      w.CommandPaletteItem(
+        label: 'Dispatch workflow',
+        shortcut: 'W',
+        group: 'Actions',
+        tags: const ['workflow', 'dispatch', 'trigger', 'ci'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openDispatchWorkflow),
+      ),
+      w.CommandPaletteItem(
+        label: 'View releases',
+        group: 'Navigation',
+        tags: const ['releases', 'tags', 'versions'],
+        enabled: data.effectiveRepository != null,
+        onSelect: () => paletteAction(openReleases),
+      ),
+      w.CommandPaletteItem(
+        label: 'View latest commit',
+        group: 'Selection',
+        tags: const ['commit', 'sha', 'patch'],
+        enabled: item?.target == GithubDisplayTarget.pullRequest,
+        onSelect: () => paletteAction(openLatestCommit),
+      ),
+      w.CommandPaletteItem(
+        label: 'Back',
+        description: 'Return to the previous repository/target.',
+        shortcut: 'esc',
+        group: 'Navigation',
+        tags: const ['back', 'previous', 'history'],
+        enabled: uiState.navigationHistory.isNotEmpty,
+        onSelect: () => paletteAction(goBack),
+      ),
+      w.CommandPaletteItem(
         label: 'Add comment',
         shortcut: 'a',
         group: 'Mutate',
@@ -274,6 +409,30 @@ final class GithubDashboardCommandItems {
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
       ),
       w.CommandPaletteItem(
+        label: 'Submit review',
+        shortcut: 'V',
+        group: 'Mutate',
+        tags: const ['approve', 'request changes', 'review'],
+        enabled: isPullRequest,
+        onSelect: () => paletteAction(openSubmitReview),
+      ),
+      w.CommandPaletteItem(
+        label: 'Rerun failed jobs',
+        shortcut: 'R',
+        group: 'Actions',
+        tags: const ['rerun', 'retry', 'ci'],
+        enabled: isRun,
+        onSelect: () => paletteAction(() => rerunWorkflowRun(failedOnly: true)),
+      ),
+      w.CommandPaletteItem(
+        label: 'View job logs',
+        shortcut: 'l',
+        group: 'Actions',
+        tags: const ['logs', 'output', 'ci'],
+        enabled: isRun,
+        onSelect: () => paletteAction(openRunLogs),
+      ),
+      w.CommandPaletteItem(
         label: 'Merge pull request',
         shortcut: 'm',
         group: 'Mutate',
@@ -292,9 +451,36 @@ final class GithubDashboardCommandItems {
         label: 'Close pull request',
         group: 'Mutate',
         tags: const ['close', 'danger'],
-        enabled: isPullRequest,
+        enabled: isPullRequest && !isClosed,
         onSelect: () => paletteAction(
           () => openActionPrompt(GithubActionPromptKind.closePullRequest),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Close issue',
+        group: 'Mutate',
+        tags: const ['close', 'danger'],
+        enabled: isIssue && !isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.closeIssue),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Reopen issue',
+        group: 'Mutate',
+        tags: const ['reopen'],
+        enabled: isIssue && isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.reopenIssue),
+        ),
+      ),
+      w.CommandPaletteItem(
+        label: 'Reopen pull request',
+        group: 'Mutate',
+        tags: const ['reopen'],
+        enabled: isPullRequest && isClosed,
+        onSelect: () => paletteAction(
+          () => openActionPrompt(GithubActionPromptKind.reopenPullRequest),
         ),
       ),
       w.CommandPaletteItem(

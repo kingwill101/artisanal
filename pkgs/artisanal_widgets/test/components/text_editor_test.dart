@@ -992,7 +992,7 @@ void main() {
                 controller: controller,
                 focusController: focusController,
                 focusId: 'editor',
-                height: 6,
+                height: 16,
                 autofocus: true,
               ),
             ),

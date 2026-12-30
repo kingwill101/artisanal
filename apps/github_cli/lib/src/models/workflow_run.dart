@@ -69,3 +69,21 @@ final class GithubWorkflowRunItem {
     );
   }
 }
+
+extension GithubWorkflowRunItemSnapshot on GithubWorkflowRunItem {
+  /// Snapshot serialization compatible with [GithubWorkflowRunItem.fromJson].
+  Map<String, Object?> toSnapshotJson() => {
+    'databaseId': databaseId,
+    'number': number,
+    'attempt': attempt,
+    'workflowName': workflowName,
+    'displayTitle': displayTitle,
+    'status': status,
+    'conclusion': conclusion,
+    'event': event,
+    'headBranch': headBranch,
+    'url': url,
+    if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+  };
+}

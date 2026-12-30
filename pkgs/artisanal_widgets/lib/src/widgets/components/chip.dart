@@ -27,7 +27,7 @@ import '../theme/theme.dart' show Theme;
 ///   ],
 /// )
 /// ```
-class Chip extends StatelessWidget {
+class Chip extends StatefulWidget {
   Chip({
     required this.label,
     this.avatar,
@@ -36,6 +36,9 @@ class Chip extends StatelessWidget {
     this.backgroundColor,
     this.padding,
     this.enabled = true,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -47,27 +50,84 @@ class Chip extends StatelessWidget {
   final EdgeInsets? padding;
   final bool enabled;
 
+  /// Whether the chip seeks focus on mount (only when deletable).
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller.
+  final String? focusId;
+
+  /// Optional controller to manage focus across chips.
+  final FocusController? focusController;
+
+  @override
+  State<Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<Chip> {
+  bool _focused = false;
+
+  late final String _generatedFocusId = 'chip-${identityHashCode(this)}';
+
+  String get _effectiveFocusId => widget.focusId ?? _generatedFocusId;
+
+  void _setFocused(bool value) {
+    if (_focused == value) return;
+    setState(() => _focused = value);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    final key = msg.key;
+    final isDelete =
+        key.type == terminal_keys.KeyType.enter ||
+        key.type == terminal_keys.KeyType.space ||
+        key.type == terminal_keys.KeyType.delete ||
+        key.type == terminal_keys.KeyType.backspace ||
+        key.char == ' ';
+    if (!isDelete || widget.onDeleted == null) return null;
+    // Delete only on primary chip focus: a focused nested control in
+    // the label keeps its own Enter/Space activation.
+    final controller = widget.focusController ?? FocusScope.of(context);
+    if (controller != null && !controller.isFocused(_effectiveFocusId)) {
+      return null;
+    }
+    return widget.onDeleted!() ?? Cmd.none();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final delete = deleteIcon ?? Text('x', style: theme.labelSmall);
+    final delete = widget.deleteIcon ?? Text('x', style: theme.labelSmall);
 
     final children = <Widget>[
-      ?avatar,
+      ?widget.avatar,
       _resolveLabel(theme),
-      if (onDeleted != null) GestureDetector(onTap: onDeleted, child: delete),
+      if (widget.onDeleted != null)
+        GestureDetector(onTap: widget.onDeleted, child: delete),
     ];
 
     Widget chip = widget_frame.Frame(
       border: Border.rounded,
-      borderColor: theme.border,
-      background: backgroundColor ?? theme.surface,
+      borderColor: _focused ? theme.primary : theme.border,
+      background: widget.backgroundColor ?? theme.surface,
       padding:
-          padding ?? const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
+          widget.padding ??
+          const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
       child: Row(gap: 1, children: children),
     );
 
-    if (!enabled) {
+    if (widget.onDeleted != null) {
+      chip = Focusable(
+        controller: widget.focusController ?? FocusScope.of(context),
+        focusId: _effectiveFocusId,
+        autofocus: widget.autofocus,
+        enabled: widget.enabled,
+        onKey: _handleKey,
+        onFocusChange: _setFocused,
+        child: chip,
+      );
+    }
+
+    if (!widget.enabled) {
       chip = Opacity(opacity: 0.7, child: chip);
     }
 
@@ -75,18 +135,21 @@ class Chip extends StatelessWidget {
   }
 
   Widget _resolveLabel(Theme theme) {
-    if (label is Text) {
-      final text = label as Text;
+    if (widget.label is Text) {
+      final text = widget.label as Text;
       final data = text.data;
       if (data != null) {
         final style = copyStyle(text.style ?? theme.labelMedium);
-        if (!enabled) {
+        if (_focused) {
+          style.underline();
+        }
+        if (!widget.enabled) {
           style.dim();
         }
         return Text(data, style: style);
       }
     }
-    return label;
+    return widget.label;
   }
 }
 
@@ -98,6 +161,9 @@ class ActionChip extends StatelessWidget {
     this.onPressed,
     this.enabled = true,
     this.size = .small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -106,6 +172,9 @@ class ActionChip extends StatelessWidget {
   final CmdCallback? onPressed;
   final bool enabled;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +184,9 @@ class ActionChip extends StatelessWidget {
       enabled: enabled,
       variant: ButtonVariant.secondary,
       size: size,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
     );
   }
 }
@@ -128,6 +200,9 @@ class ChoiceChip extends StatelessWidget {
     this.onSelected,
     this.enabled = true,
     this.size = ButtonSize.small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -137,6 +212,9 @@ class ChoiceChip extends StatelessWidget {
   final ValueCmdCallback<bool>? onSelected;
   final bool enabled;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +223,9 @@ class ChoiceChip extends StatelessWidget {
       variant: selected ? ButtonVariant.primary : ButtonVariant.outline,
       size: size,
       enabled: enabled && onSelected != null,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
       onPressed: onSelected == null
           ? null
           : () {
@@ -167,6 +248,9 @@ class FilterChip extends StatelessWidget {
     this.enabled = true,
     this.showCheckmark = true,
     this.size = ButtonSize.small,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -177,6 +261,9 @@ class FilterChip extends StatelessWidget {
   final bool enabled;
   final bool showCheckmark;
   final ButtonSize size;
+  final bool autofocus;
+  final String? focusId;
+  final FocusController? focusController;
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +274,9 @@ class FilterChip extends StatelessWidget {
       ),
       variant: selected ? ButtonVariant.secondary : ButtonVariant.outline,
       size: size,
+      autofocus: autofocus,
+      focusId: focusId,
+      focusController: focusController,
       enabled: enabled && onSelected != null,
       onPressed: onSelected == null
           ? null
@@ -308,6 +398,9 @@ class _InputChipState extends State<InputChip> {
     final labelStyle = copyStyle(theme.labelMedium)..foreground(foreground);
     if (_hovered || _focused) {
       labelStyle.bold();
+    }
+    if (_focused) {
+      labelStyle.underline();
     }
     if (!widget.enabled) {
       labelStyle.dim();

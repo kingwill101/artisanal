@@ -23,12 +23,18 @@ final class GithubDashboardContent extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
+    this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onCloseCommandPalette,
     required this.onDetailTabChanged,
     required this.onTabChanged,
     required this.onOverviewFilterChanged,
     required this.onItemSelected,
+    this.footerActions,
+    this.chordPendingPrefix = '',
+    this.keybindingOverrides = const {},
     super.key,
   });
 
@@ -40,12 +46,23 @@ final class GithubDashboardContent extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
+  final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function() onCloseCommandPalette;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(int index) onTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
   final void Function(int index) onItemSelected;
+  final GithubFooterActions? footerActions;
+
+  /// Active leader-chord prefix (`ctrl+x`) while a sequence is
+  /// pending on the keymap hub, or '' when idle.
+  final String chordPendingPrefix;
+
+  /// User keybinding overrides shown in footer hint labels.
+  final Map<String, List<String>> keybindingOverrides;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -86,6 +103,9 @@ final class GithubDashboardContent extends w.StatelessWidget {
                 detailScrollController: detailScrollController,
                 queueScrollController: queueScrollController,
                 diffReviewSession: diffReviewSession,
+                onCommitTap: onCommitTap,
+                onMarkdownLinkTap: onMarkdownLinkTap,
+                onCommentThumbTap: onCommentThumbTap,
                 onDiffFileSelected: onDiffFileSelected,
                 onDetailTabChanged: onDetailTabChanged,
                 onOverviewFilterChanged: onOverviewFilterChanged,
@@ -102,6 +122,9 @@ final class GithubDashboardContent extends w.StatelessWidget {
               detail: detail,
               uiState: uiState,
               themeName: themeChoice.label,
+              footerActions: footerActions,
+              chordPendingPrefix: chordPendingPrefix,
+              keybindingOverrides: keybindingOverrides,
             ),
           ],
         ),
@@ -146,6 +169,7 @@ final class _TopBarRegion extends w.StatelessWidget {
           issueCount: issueCount,
           pullRequestCount: pullRequestCount,
           workflowRunCount: workflowRunCount,
+          notificationCount: data.unreadNotificationCount,
           pageStatus: data.pageStatusForTab(
             queue.tabIndex,
             overviewFilter: queue.overviewFilter,
@@ -167,6 +191,9 @@ final class _MainRegion extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
+    this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -182,6 +209,9 @@ final class _MainRegion extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
+  final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -210,6 +240,9 @@ final class _MainRegion extends w.StatelessWidget {
             uiState: uiState,
             controller: detailScrollController,
             diffReviewSession: diffReviewSession,
+            onCommitTap: onCommitTap,
+            onMarkdownLinkTap: onMarkdownLinkTap,
+            onCommentThumbTap: onCommentThumbTap,
             onDiffFileSelected: onDiffFileSelected,
             onDetailTabChanged: onDetailTabChanged,
             height: height,
@@ -225,6 +258,9 @@ final class _MainRegion extends w.StatelessWidget {
           detailScrollController: detailScrollController,
           queueScrollController: queueScrollController,
           diffReviewSession: diffReviewSession,
+          onCommitTap: onCommitTap,
+          onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
           onDiffFileSelected: onDiffFileSelected,
           onDetailTabChanged: onDetailTabChanged,
           onOverviewFilterChanged: onOverviewFilterChanged,
@@ -259,6 +295,9 @@ final class _SplitBodyRegion extends w.StatelessWidget {
     required this.detailScrollController,
     required this.queueScrollController,
     required this.diffReviewSession,
+    this.onCommitTap,
+    this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.onOverviewFilterChanged,
@@ -275,6 +314,9 @@ final class _SplitBodyRegion extends w.StatelessWidget {
   final w.ScrollController detailScrollController;
   final w.ScrollController queueScrollController;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
+  final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final tui.Cmd? Function(GithubOverviewFilter filter) onOverviewFilterChanged;
@@ -315,6 +357,9 @@ final class _SplitBodyRegion extends w.StatelessWidget {
               uiState: uiState,
               controller: detailScrollController,
               diffReviewSession: diffReviewSession,
+              onCommitTap: onCommitTap,
+              onMarkdownLinkTap: onMarkdownLinkTap,
+              onCommentThumbTap: onCommentThumbTap,
               onDiffFileSelected: onDiffFileSelected,
               onDetailTabChanged: onDetailTabChanged,
               height: height,
@@ -385,6 +430,9 @@ final class _DetailRegion extends w.StatelessWidget {
     required this.uiState,
     required this.controller,
     required this.diffReviewSession,
+    this.onCommitTap,
+    this.onMarkdownLinkTap,
+    this.onCommentThumbTap,
     required this.onDiffFileSelected,
     required this.onDetailTabChanged,
     required this.height,
@@ -398,6 +446,9 @@ final class _DetailRegion extends w.StatelessWidget {
   final GithubDashboardUiState uiState;
   final w.ScrollController controller;
   final GithubDiffReviewSession diffReviewSession;
+  final tui.Cmd? Function(GithubPullRequestCommit commit)? onCommitTap;
+  final tui.Cmd? Function(String url)? onMarkdownLinkTap;
+  final tui.Cmd? Function(GithubCommentItem comment)? onCommentThumbTap;
   final tui.Cmd? Function(int index) onDiffFileSelected;
   final tui.Cmd? Function(int index) onDetailTabChanged;
   final int height;
@@ -427,6 +478,7 @@ final class _DetailRegion extends w.StatelessWidget {
           reviewComments: detail.reviewComments,
           reviewCommentsLoading: detail.reviewCommentsLoading,
           reviewCommentsError: detail.reviewCommentsError,
+          reviewThreadStates: detail.reviewThreadStates,
           diffItem: detail.diffItem,
           diff: detail.diff,
           diffFiles: detail.diffFiles,
@@ -435,7 +487,11 @@ final class _DetailRegion extends w.StatelessWidget {
           diffError: detail.diffError,
           diffReviewComments: detail.diffReviewComments,
           diffViewMode: uiState.diffViewMode,
+          showDiffFiles: uiState.showDiffFiles,
           diffReviewSession: diffReviewSession,
+          onCommitTap: onCommitTap,
+          onMarkdownLinkTap: onMarkdownLinkTap,
+          onCommentThumbTap: onCommentThumbTap,
           onDiffFileSelected: onDiffFileSelected,
           mergeInfoItem: null,
           mergeInfo: null,
@@ -463,11 +519,17 @@ final class _FooterRegion extends w.StatelessWidget {
     required this.detail,
     required this.uiState,
     required this.themeName,
+    this.footerActions,
+    this.chordPendingPrefix = '',
+    this.keybindingOverrides = const {},
   });
 
   final GithubDetailNotifier detail;
   final GithubDashboardUiState uiState;
   final String themeName;
+  final GithubFooterActions? footerActions;
+  final String chordPendingPrefix;
+  final Map<String, List<String>> keybindingOverrides;
 
   @override
   w.Widget build(w.BuildContext context) {
@@ -480,6 +542,9 @@ final class _FooterRegion extends w.StatelessWidget {
           notice: detail.notice,
           layoutMode: uiState.layoutMode,
           themeName: themeName,
+          actions: footerActions,
+          chordPendingPrefix: chordPendingPrefix,
+          keybindingOverrides: keybindingOverrides,
         );
       },
     );

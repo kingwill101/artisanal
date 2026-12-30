@@ -172,20 +172,38 @@ class RenderDelegateBox extends RenderBox {
 
   Object Function() _paintDelegate;
   String? _lastPaint;
+  BoxConstraints? _lastLayoutConstraints;
+  Size? _lastMeasuredSize;
 
   set paintDelegate(Object Function() value) {
     _paintDelegate = value;
     _lastPaint = null;
+    _lastMeasuredSize = null;
   }
 
   @override
   void layout(BoxConstraints constraints) {
+    final lastPaint = _lastPaint;
+    final lastSize = _lastMeasuredSize;
+    if (lastPaint != null &&
+        lastSize != null &&
+        _lastLayoutConstraints == constraints) {
+      // Delegate output and constraints are unchanged since the
+      // last measurement (the setter above invalidates on
+      // replacement), so the cached size is still exact. This
+      // skips re-measuring the whole painted string per frame.
+      this.constraints = constraints;
+      size = constraints.constrain(lastSize);
+      return;
+    }
     super.layout(constraints);
     final content = _viewToString(_paintDelegate());
     _lastPaint = content;
     final width = Layout.getWidth(content).toDouble();
     final height = Layout.getHeight(content).toDouble();
     size = constraints.constrain(Size(width, height));
+    _lastLayoutConstraints = constraints;
+    _lastMeasuredSize = size;
   }
 
   @override

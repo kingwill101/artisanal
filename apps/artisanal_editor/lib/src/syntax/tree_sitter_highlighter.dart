@@ -44,6 +44,13 @@ final class TreeSitterSyntaxHighlighter implements EditorSyntaxHighlighter {
     required String languageId,
     required TextDocument document,
   }) async {
+    // Tree-sitter parses the whole document synchronously in the
+    // isolate; above ~8MB chars that stalls the UI for seconds on
+    // every edit. Degrade to no external decorations (the editor
+    // falls back to plain rendering) for very large files.
+    // (Length is graphemes; reading .text here would join the
+    // whole document just to measure it.)
+    if (document.length > 8000000) return const [];
     final parser = await language_pack.getParser(name: languageId);
     final tree = await parser.parse(source: document.text);
     if (tree == null) return const [];

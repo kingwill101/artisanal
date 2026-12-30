@@ -131,6 +131,26 @@ final class GithubDiffReviewSession {
     }
   }
 
+  /// Root comment id of the thread covering the selected line, if any.
+  String? threadRootAtAnchor() {
+    ensureSelection();
+    final selected = controller.model.selected;
+    final threads = _threads;
+    if (selected == null || threads == null) return null;
+    for (final thread in threads.threads) {
+      final range = thread.range;
+      if (range.start.path != selected.path ||
+          range.start.side != selected.side) {
+        continue;
+      }
+      if (selected.line >= range.start.line &&
+          selected.line <= range.end.line) {
+        return thread.id;
+      }
+    }
+    return null;
+  }
+
   GithubDiffCommentTarget? get commentTarget {
     ensureSelection();
     final model = controller.model;

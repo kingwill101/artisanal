@@ -7,6 +7,7 @@ enum GithubDashboardShortcut {
   issuesTab,
   pullRequestsTab,
   actionsTab,
+  notificationsTab,
   nextItem,
   previousItem,
   nextPage,
@@ -20,6 +21,9 @@ enum GithubDashboardShortcut {
   viewRunInfo,
   viewComments,
   viewReviewComments,
+  submitReview,
+  closeItem,
+  reopenItem,
   viewMergeInfo,
   viewRepositoryLabels,
   addComment,
@@ -30,6 +34,9 @@ enum GithubDashboardShortcut {
   toggleFocusedView,
   cycleTheme,
   search,
+  help,
+  createIssue,
+  createPullRequest,
 }
 
 GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
@@ -49,6 +56,7 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   if (key.isChar('2')) return GithubDashboardShortcut.issuesTab;
   if (key.isChar('3')) return GithubDashboardShortcut.pullRequestsTab;
   if (key.isChar('4')) return GithubDashboardShortcut.actionsTab;
+  if (key.isChar('5')) return GithubDashboardShortcut.notificationsTab;
   if (key.isChar('j') || key.type == tui.KeyType.down) {
     return GithubDashboardShortcut.nextItem;
   }
@@ -81,8 +89,17 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   if (key.isChar('c')) {
     return GithubDashboardShortcut.viewComments;
   }
+  if (key.isChar('C')) {
+    return GithubDashboardShortcut.createIssue;
+  }
+  if (key.isChar('P')) {
+    return GithubDashboardShortcut.createPullRequest;
+  }
   if (key.isChar('v')) {
     return GithubDashboardShortcut.viewReviewComments;
+  }
+  if (key.isChar('V')) {
+    return GithubDashboardShortcut.submitReview;
   }
   if (key.isChar('m')) {
     return GithubDashboardShortcut.viewMergeInfo;
@@ -99,11 +116,20 @@ GithubDashboardShortcut? githubDashboardShortcutFor(tui.KeyMsg msg) {
   if (key.isChar('x')) {
     return GithubDashboardShortcut.removeLabels;
   }
+  if (key.isChar('X')) {
+    return GithubDashboardShortcut.closeItem;
+  }
+  if (key.isChar('O')) {
+    return GithubDashboardShortcut.reopenItem;
+  }
   if (key.isChar('p')) {
     return GithubDashboardShortcut.commandPalette;
   }
   if (key.isChar('/') && !key.shift) {
     return GithubDashboardShortcut.search;
+  }
+  if (key.isChar('?')) {
+    return GithubDashboardShortcut.help;
   }
   if (key.type == tui.KeyType.enter) {
     return GithubDashboardShortcut.viewDetails;

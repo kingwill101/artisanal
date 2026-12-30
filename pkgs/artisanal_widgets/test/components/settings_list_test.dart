@@ -381,6 +381,46 @@ void main() {
       expect(tester.view, contains('Option 6'));
     });
 
+    test('keeps the adjusted setting visible after wrapping and resize', () async {
+      final tester = WidgetTester(
+        screenWidth: 80,
+        screenHeight: 24,
+        enableRenderer: true,
+        enableNativeFrameCapture: true,
+        altScreen: true,
+      );
+      addTearDown(tester.dispose);
+      int? adjusted;
+      await tester.pumpWidget(
+        SettingsList<int>(
+          items: [
+            for (var i = 0; i < 8; i++)
+              SettingsListItem(
+                id: i,
+                label: 'Option $i',
+                value: 'Standard',
+                category: 'Display',
+                description: 'Adjust the settings for your project in this terminal',
+              ),
+          ],
+          onAdjust: (id, direction) {
+            adjusted = id;
+            return const SettingsListResult.accepted();
+          },
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        tester.sendSpecialKey(KeyType.down);
+      }
+      expect(tester.latestNativeFrame!.plainText, contains('› Option 4'));
+      tester.resize(40, 12);
+      expect(tester.latestNativeFrame!.plainText, contains('› Option 4'));
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.latestNativeFrame!.plainText, contains('› Option 5'));
+      tester.sendSpecialKey(KeyType.enter);
+      expect(adjusted, 5);
+    });
+
     test(
       'filters by multiple terms and preserves selected row identity',
       () async {
@@ -443,6 +483,7 @@ void main() {
         ),
       );
 
+      expect(tester.find.text('←/→ change'), isTrue);
       tester.sendSpecialKey(KeyType.right);
       expect(directions, [1]);
     });
@@ -469,8 +510,14 @@ void main() {
           ),
         );
 
+        expect(tester.find.text('Tab to edit'), isTrue);
+        expect(tester.find.text('←/→ change'), isFalse);
         tester.sendSpecialKey(KeyType.right);
         expect(directions, isEmpty);
+        tester.sendSpecialKey(KeyType.tab);
+        expect(tester.find.text('←/→ change'), isTrue);
+        tester.sendSpecialKey(KeyType.tab);
+        expect(tester.find.text('Tab to edit'), isTrue);
         tester.sendSpecialKey(KeyType.tab);
         tester.sendSpecialKey(KeyType.right);
         expect(directions, [1]);
@@ -507,6 +554,8 @@ void main() {
         tester.sendSpecialKey(KeyType.left);
         expect(directions, isEmpty);
         tester.sendSpecialKey(KeyType.tab);
+        expect(tester.find.text('→ change'), isTrue);
+        expect(tester.find.text('←/→ change'), isFalse);
         tester.sendSpecialKey(KeyType.left);
         expect(tester.find.text('0%'), isTrue);
         tester.sendSpecialKey(KeyType.right);

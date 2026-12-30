@@ -177,6 +177,115 @@ void main() {
       expect(output, contains('BB'));
     });
 
+    test('narrow labels ellipsize and stay inside the area', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawAxisLabels(
+        canvas,
+        area,
+        xLabels: ['January', 'February', 'March'],
+        yLabels: ['0', '15', '30'],
+        style: const UvStyle(),
+      );
+      final output = canvas.render();
+      // Endpoint labels get half-slot intervals and ellipsize inside
+      // them rather than overwriting neighbours or the y tick.
+      expect(output, contains('Janua…'));
+      expect(output, contains('February'));
+      expect(output, contains('March'));
+      // The bottom y tick must not overwrite the first x label.
+      expect(output, isNot(contains('0anua')));
+    });
+
+    test('long labels truncate inside their intervals without ANSI debris', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawAxisLabels(
+        canvas,
+        area,
+        xLabels: ['AAAAAAAAAAAA', 'BBBBBBBBBBBB', 'CCCCCCCCCCCC'],
+        style: const UvStyle(),
+      );
+      final output = canvas.render().replaceAll(
+        RegExp(r'\x1B\[[0-9;]*[A-Za-z]'),
+        '',
+      );
+      // Middle label keeps its full interval; the last label truncates
+      // inside its half-slot instead of overwriting the middle one.
+      expect(output, contains('BBBBBBBBBBBB'));
+      expect(output, contains('CCCC…'));
+      expect(output, isNot(contains('[0m')));
+    });
+
+    test('reserved x-label row keeps y tick aligned with minimum marker', () {
+      final canvas = Canvas(24, 8);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 8);
+      drawLineChart(
+        canvas,
+        area,
+        [1, 0, 1],
+        showMarkers: true,
+        xLabels: ['L', 'R'],
+        yLabels: ['0', '1'],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      final xRow = lines.indexWhere((l) => l.contains('L'));
+      final tickRow = lines.indexWhere((l) => l.startsWith('0'));
+      final markerRow = lines.lastIndexWhere((l) => l.contains('●'));
+      expect(xRow, greaterThanOrEqualTo(0));
+      expect(tickRow, markerRow, reason: 'bottom tick aligns with minimum');
+      expect(markerRow, lessThan(xRow), reason: 'marker above x labels');
+    });
+
+    test('heatmap x labels align to cells without running together', () {
+      final canvas = Canvas(24, 4);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 24, maxY: 4);
+      drawHeatmap(
+        canvas,
+        area,
+        [
+          [0.1, 0.4, 0.8, 0.2, 0.9, 0.3],
+          [0.3, 0.6, 0.9, 0.1, 0.5, 0.7],
+        ],
+        xLabels: [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+        ],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      expect(lines.last, contains('Mon…'));
+      expect(lines.last, contains('Sat…'));
+      expect(lines.last, isNot(contains('Monday')));
+    });
+
+    test('heatmap labels round from fractional centers', () {
+      final canvas = Canvas(15, 3);
+      final area = Rectangle(minX: 0, minY: 0, maxX: 15, maxY: 3);
+      drawHeatmap(
+        canvas,
+        area,
+        [
+          [0.1, 0.5, 0.9],
+        ],
+        xLabels: ['AAAAA', 'BBBBB', 'CCCCC'],
+      );
+      final lines = canvas
+          .render()
+          .replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '')
+          .split('\n');
+      expect(lines.last, contains('AAAAABBBBBCCCCC'));
+    });
+
     test('draws Y labels along the left', () {
       final canvas = Canvas(30, 5);
       final area = Rectangle(minX: 0, minY: 0, maxX: 30, maxY: 5);

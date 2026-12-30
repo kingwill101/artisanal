@@ -1,0 +1,18 @@
+background
+
+
+
+
+              Commands                                         esc
+
+               Type to search...
+
+              File
+              Open File                                     ctrl+o
+              Save File                                     ctrl+s
+
+              Navigate
+              Go Dashboard
+
+              Preferences
+              Settings                                      ctrl+,

@@ -798,6 +798,7 @@ class UltravioletTuiRenderer
   uv_buffer.ScreenBuffer? get screenBuffer => _screen;
 
   uv_term.UvTerminalRenderer? _renderer;
+  bool _previousFrameCanScroll = false;
   int _nativeFrameRevision = 0;
   int _nativeFrameCacheRevision = -1;
   TerminalNativeFrame? _nativeFrameCache;
@@ -1091,10 +1092,9 @@ class UltravioletTuiRenderer
       _renderer!.setRelativeCursor(false);
       final mapNewline = !isWindows && terminal.isTerminal;
       _renderer!.setMapNewline(mapNewline);
-      // Resizes invalidate row geometry. Scroll optimization can otherwise
-      // emit DL/IL operations derived from the old width while the new frame
-      // is being painted. Use a plain cell diff for this path.
-      _renderer!.setScrollOptim(false);
+      // resetForResize forces a clear before UV can compare rows again.
+      _renderer!.setExactScrollOnly(true);
+      _previousFrameCanScroll = false;
     }
 
     // Apply terminal movement optimizations. Allow a compatibility override so
@@ -1443,7 +1443,17 @@ class UltravioletTuiRenderer
       // generating incremental updates.
       r.setPosition(-1, -1);
     }
+    final synchronize =
+        !isBounded && !uv_graphics.mayContainTerminalGraphics(textContent);
+    final canScroll = synchronize &&
+        pendingView is! FrameView &&
+        _options.altScreen &&
+        !isWindows &&
+        terminal.isTerminal &&
+        terminal.supportsAnsi;
+    r.setScrollOptim(canScroll && _previousFrameCanScroll);
     r.render(scr.buffer);
+    _previousFrameCanScroll = canScroll;
     diffSw?.stop();
 
     // Phase 4: Flush to terminal
@@ -1456,7 +1466,6 @@ class UltravioletTuiRenderer
       // graphics commands must remain outside mode 2026: Ghostty accepts the
       // payload while synchronized output is active but does not display the
       // resulting placement when the update ends.
-      final synchronize = !uv_graphics.mayContainTerminalGraphics(textContent);
       _fullscreenCapture.clear();
       final frame = StringBuffer();
       if (synchronize) frame.write(UvAnsi.beginSynchronizedUpdate);

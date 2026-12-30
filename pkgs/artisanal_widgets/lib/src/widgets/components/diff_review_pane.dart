@@ -4,7 +4,7 @@
 /// On narrow widths the file list stacks above the patch.
 library;
 
-import 'package:artisanal/style.dart' show Color, Border, Style;
+import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg, KeyType;
 import 'package:artisanal/git_diff.dart' show DiffViewMode;
 
@@ -175,6 +175,30 @@ class _DiffReviewPaneState extends State<DiffReviewPane> {
                   selected.path,
                   style: theme.bodySmall.copy()..foreground(muted),
                   softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  // Inner width minus title/count texts and the gaps.
+                  // -2 safety for flex rounding in the header row.
+                  maxWidth:
+                      width -
+                              4 -
+                              Layout.visibleLength(widget.title) -
+                              1 -
+                              Layout.visibleLength(
+                                '${widget.files.length} files',
+                              ) -
+                              4 -
+                              2 >
+                          3
+                      ? width -
+                            4 -
+                            Layout.visibleLength(widget.title) -
+                            1 -
+                            Layout.visibleLength(
+                              '${widget.files.length} files',
+                            ) -
+                            4 -
+                            2
+                      : null,
                 ),
               ),
           ],
@@ -187,6 +211,7 @@ class _DiffReviewPaneState extends State<DiffReviewPane> {
           added: added,
           removed: removed,
           onSelect: _select,
+          rowWidth: narrow ? width - 4 : widget.fileListWidth,
         );
 
         final patch = selected == null
@@ -260,6 +285,7 @@ class _FileList extends StatelessWidget {
     required this.added,
     required this.removed,
     required this.onSelect,
+    required this.rowWidth,
   });
 
   final List<DiffReviewFile> files;
@@ -268,6 +294,7 @@ class _FileList extends StatelessWidget {
   final Color added;
   final Color removed;
   final void Function(int index) onSelect;
+  final int rowWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -313,6 +340,36 @@ class _FileList extends StatelessWidget {
                                 : theme.onSurface,
                           ),
                         softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        // Marker + gaps + '+add'/'-del' counts.
+                        // -2 safety for flex rounding in the row.
+                        maxWidth:
+                            rowWidth -
+                                    1 -
+                                    1 -
+                                    Layout.visibleLength(
+                                      '+${files[i].additions}',
+                                    ) -
+                                    1 -
+                                    Layout.visibleLength(
+                                      '-${files[i].deletions}',
+                                    ) -
+                                    1 -
+                                    2 >
+                                3
+                            ? rowWidth -
+                                  1 -
+                                  1 -
+                                  Layout.visibleLength(
+                                    '+${files[i].additions}',
+                                  ) -
+                                  1 -
+                                  Layout.visibleLength(
+                                    '-${files[i].deletions}',
+                                  ) -
+                                  1 -
+                                  2
+                            : null,
                       ),
                     ),
                     Text(

@@ -1,4 +1,6 @@
-import 'package:artisanal/style.dart' show Color, Border;
+import 'dart:math' as math;
+
+import 'package:artisanal/style.dart' show Border, Color, Layout;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -59,6 +61,18 @@ class ToolCardInline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Budget the label against the actual layout width.
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
     final muted = mutedColor ?? theme.muted;
     final err = errorColor ?? theme.error;
@@ -76,6 +90,16 @@ class ToolCardInline extends StatelessWidget {
         ? err
         : muted;
 
+    final glyphWidth = (isRunning && showSpinner)
+        ? 1
+        : Layout.visibleLength(
+            status == ToolCardStatus.pending
+                ? pendingGlyph
+                : isError
+                ? errorGlyph
+                : icon,
+          );
+    final labelBudget = outerWidth - glyphWidth - 1;
     return Column(
       gap: 0,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,10 +121,14 @@ class ToolCardInline extends StatelessWidget {
               Text(errorGlyph, style: theme.bodySmall.copy()..foreground(err))
             else
               Text(icon, style: theme.bodySmall.copy()..foreground(fg)),
-            Text(
-              _label,
-              style: theme.bodySmall.copy()..foreground(fg),
-              softWrap: false,
+            Expanded(
+              child: Text(
+                _label,
+                style: theme.bodySmall.copy()..foreground(fg),
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                maxWidth: labelBudget > 3 ? labelBudget : null,
+              ),
             ),
           ],
         ),
@@ -151,6 +179,19 @@ class ToolCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Budget heading vs file path against the actual layout width so
+    // a long path cannot starve the heading (or paint past the frame).
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildWithWidth(
+        context,
+        constraints.maxWidth.isFinite
+            ? constraints.maxWidth.toInt()
+            : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? (1 << 30)),
+      ),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, int outerWidth) {
     final theme = ThemeScope.of(context);
     final muted = mutedColor ?? theme.muted;
     final err = errorColor ?? theme.error;
@@ -168,6 +209,20 @@ class ToolCard extends StatelessWidget {
     final isPending = status == ToolCardStatus.pending;
     final heading = title.isNotEmpty ? title : '# $toolName';
     final headingFg = isRunning || isPending ? theme.onSurface : muted;
+    // Frame border (2) + horizontal padding (2).
+    final innerWidth = outerWidth - 4;
+    final hasFilePath = filePath != null && filePath!.isNotEmpty;
+    final leadWidth = (isRunning && showSpinner) || isPending ? 1 : 0;
+    final avail =
+        innerWidth -
+        leadWidth -
+        (leadWidth > 0 ? 1 : 0) -
+        (hasFilePath ? 1 : 0);
+    final headingNatural = Layout.visibleLength(heading);
+    final fileNatural = hasFilePath ? Layout.visibleLength(filePath!) : 0;
+    final fileReserve = math.min(fileNatural, math.max(0, avail ~/ 3));
+    final int headingBudget = avail - fileReserve;
+    final int fileBudget = avail - math.min(headingNatural, headingBudget);
 
     return Frame(
       background: bg,
@@ -189,17 +244,25 @@ class ToolCard extends StatelessWidget {
               else if (isPending)
                 Text('⋯', style: theme.bodySmall.copy()..foreground(muted)),
               Expanded(
+                flex: math.max(1, math.min(headingNatural, headingBudget)),
                 child: Text(
                   heading,
                   style: theme.labelLarge.copy()..foreground(headingFg),
                   softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  maxWidth: headingBudget > 3 ? headingBudget : null,
                 ),
               ),
-              if (filePath != null && filePath!.isNotEmpty)
-                Text(
-                  filePath!,
-                  style: theme.bodySmall.copy()..foreground(muted),
-                  softWrap: false,
+              if (hasFilePath)
+                Flexible(
+                  flex: math.max(1, math.min(fileNatural, fileBudget)),
+                  child: Text(
+                    filePath!,
+                    style: theme.bodySmall.copy()..foreground(muted),
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    maxWidth: fileBudget > 3 ? fileBudget : null,
+                  ),
                 ),
             ],
           ),

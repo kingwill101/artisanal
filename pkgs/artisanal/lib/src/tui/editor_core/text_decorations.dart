@@ -60,6 +60,7 @@ const String textDiagnosticInfoLineNumberDecorationKey =
 const String textDiagnosticHintLineNumberDecorationKey =
     'line.diagnostic.hint.number';
 const String textActiveLineDecorationKey = 'line.active';
+const String textInlayHintDecorationKey = 'inlayHint';
 const String textActiveLineNumberDecorationKey = 'line.active.number';
 
 final class TextDecorationRange {
@@ -111,6 +112,39 @@ final class TextDecorationRange {
   String toString() {
     return 'TextDecorationRange($startOffset, $endOffset, $styleKey)';
   }
+}
+
+/// A piece of virtual text rendered inline at a document
+/// position (e.g. an LSP inlay hint), without occupying document
+/// graphemes. [column] is a grapheme column within [lineIndex];
+/// the hint paints before the grapheme at that column and is
+/// skipped by hit-testing (clicks on it map to [column]).
+final class InlineHint {
+  const InlineHint({
+    required this.lineIndex,
+    required this.column,
+    required this.text,
+    this.styleKey = textInlayHintDecorationKey,
+  });
+
+  final int lineIndex;
+  final int column;
+  final String text;
+  final String styleKey;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InlineHint &&
+      other.lineIndex == lineIndex &&
+      other.column == column &&
+      other.text == text &&
+      other.styleKey == styleKey;
+
+  @override
+  int get hashCode => Object.hash(lineIndex, column, text, styleKey);
+
+  @override
+  String toString() => 'InlineHint($lineIndex:$column "$text")';
 }
 
 final class TextLineDecoration {

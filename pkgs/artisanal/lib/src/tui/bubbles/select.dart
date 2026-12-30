@@ -193,6 +193,7 @@ class SelectModel<T> extends ViewComponent {
     this.showHelp = true,
     this.showPagination = true,
     this._height = 10,
+    this._width = 0,
     int initialIndex = 0,
     this.display,
     SelectKeyMap? keyMap,
@@ -235,6 +236,22 @@ class SelectModel<T> extends ViewComponent {
   late PaginatorModel _paginator;
   int _cursor;
   final int _height;
+  int _width;
+
+  /// Row width budget in cells; 0 means unbounded.
+  int get width => _width;
+
+  /// Sets the row width budget; title/items/help ellipsize to fit.
+  void setWidth(int w) {
+    _width = w < 0 ? 0 : w;
+  }
+
+  String _fit(String plain, int prefixCells) {
+    if (_width <= 0) return plain;
+    final budget = _width - prefixCells;
+    if (budget <= 0) return '';
+    return Layout.truncate(plain, budget);
+  }
 
   /// Gets the items.
   List<T> get items => List.unmodifiable(_items);
@@ -369,7 +386,7 @@ class SelectModel<T> extends ViewComponent {
     if (_items.isEmpty) {
       final buffer = StringBuffer();
       if (showTitle) {
-        buffer.writeln(styles.title.render(title));
+        buffer.writeln(styles.title.render(_fit(title, 0)));
       }
       buffer.writeln(styles.dimmed.render('  No items'));
       return buffer.toString();
@@ -379,7 +396,7 @@ class SelectModel<T> extends ViewComponent {
 
     // Title
     if (showTitle) {
-      buffer.writeln(styles.title.render(title));
+      buffer.writeln(styles.title.render(_fit(title, 0)));
     }
 
     // Calculate visible range
@@ -395,18 +412,18 @@ class SelectModel<T> extends ViewComponent {
 
       if (isSelected) {
         buffer.writeln(
-          '${styles.cursor.render(styles.cursorPrefix)}${styles.selectedItem.render(displayText)}',
+          '${styles.cursor.render(styles.cursorPrefix)}${styles.selectedItem.render(_fit(displayText, Layout.visibleLength(styles.cursorPrefix)))}',
         );
       } else {
         buffer.writeln(
-          '${styles.itemPrefix}${styles.item.render(displayText)}',
+          '${styles.itemPrefix}${styles.item.render(_fit(displayText, Layout.visibleLength(styles.itemPrefix)))}',
         );
       }
     }
 
     // Pagination
     if (showPagination && _paginator.totalPages > 1) {
-      buffer.writeln(styles.dimmed.render(_paginator.view()));
+      buffer.writeln(styles.dimmed.render(_fit(_paginator.view(), 0)));
     }
 
     // Help
@@ -416,7 +433,7 @@ class SelectModel<T> extends ViewComponent {
           .where((b) => b.help.hasContent)
           .map((b) => '${b.help.key} ${b.help.desc}')
           .join('  ');
-      buffer.writeln(styles.dimmed.render(helpText));
+      buffer.writeln(styles.dimmed.render(_fit(helpText, 0)));
     }
 
     return buffer.toString();
@@ -631,6 +648,7 @@ class MultiSelectModel<T> extends ViewComponent {
     this.showHelp = true,
     this.showPagination = true,
     this._height = 10,
+    this._width = 0,
     int initialIndex = 0,
     Set<int>? initialSelected,
     this.display,
@@ -681,7 +699,23 @@ class MultiSelectModel<T> extends ViewComponent {
   late PaginatorModel _paginator;
   int _cursor;
   final int _height;
+  int _width;
   final Set<int> _selected;
+
+  /// Row width budget in cells; 0 means unbounded.
+  int get width => _width;
+
+  /// Sets the row width budget; title/items/help ellipsize to fit.
+  void setWidth(int w) {
+    _width = w < 0 ? 0 : w;
+  }
+
+  String _fit(String plain, int prefixCells) {
+    if (_width <= 0) return plain;
+    final budget = _width - prefixCells;
+    if (budget <= 0) return '';
+    return Layout.truncate(plain, budget);
+  }
 
   /// Gets the items.
   List<T> get items => List.unmodifiable(_items);
@@ -842,7 +876,7 @@ class MultiSelectModel<T> extends ViewComponent {
     if (_items.isEmpty) {
       final buffer = StringBuffer();
       if (showTitle) {
-        buffer.writeln(styles.title.render(title));
+        buffer.writeln(styles.title.render(_fit(title, 0)));
       }
       buffer.writeln(styles.dimmed.render('  No items'));
       return buffer.toString();
@@ -852,12 +886,12 @@ class MultiSelectModel<T> extends ViewComponent {
 
     // Title
     if (showTitle) {
-      buffer.writeln(styles.title.render(title));
+      buffer.writeln(styles.title.render(_fit(title, 0)));
     }
 
     // Hint
     if (showHint && hint.isNotEmpty) {
-      buffer.writeln(styles.dimmed.render('  $hint'));
+      buffer.writeln(styles.dimmed.render('  ${_fit(hint, 2)}'));
     }
 
     // Calculate visible range
@@ -879,12 +913,17 @@ class MultiSelectModel<T> extends ViewComponent {
       final prefix = isHighlighted ? styles.cursorPrefix : ' ';
       final itemStyle = isHighlighted ? styles.highlightedItem : styles.item;
 
-      buffer.writeln('  $prefix $icon ${itemStyle.render(displayText)}');
+      final prefixCells = Layout.visibleLength(
+        '  $prefix ${isSelected ? styles.selectedIconChar : styles.unselectedIconChar} ',
+      );
+      buffer.writeln(
+        '  $prefix $icon ${itemStyle.render(_fit(displayText, prefixCells))}',
+      );
     }
 
     // Pagination
     if (showPagination && _paginator.totalPages > 1) {
-      buffer.writeln(styles.dimmed.render(_paginator.view()));
+      buffer.writeln(styles.dimmed.render(_fit(_paginator.view(), 0)));
     }
 
     // Help
@@ -894,7 +933,7 @@ class MultiSelectModel<T> extends ViewComponent {
           .where((b) => b.help.hasContent)
           .map((b) => '${b.help.key} ${b.help.desc}')
           .join('  ');
-      buffer.writeln(styles.dimmed.render(helpText));
+      buffer.writeln(styles.dimmed.render(_fit(helpText, 0)));
     }
 
     return buffer.toString();

@@ -72,6 +72,30 @@ final class GithubDetailNotifier extends ChangeNotifier {
   bool get reviewCommentsLoading => _reviewCommentsLoading;
   String? get reviewCommentsError => _reviewCommentsError;
 
+  Map<String, GithubReviewThreadState> _reviewThreadStates =
+      const <String, GithubReviewThreadState>{};
+
+  Map<String, GithubReviewThreadState> get reviewThreadStates =>
+      _reviewThreadStates;
+
+  void applyReviewThreadStates(Map<String, GithubReviewThreadState> states) {
+    _reviewThreadStates = Map.unmodifiable(states);
+    notifyListeners();
+  }
+
+  void applyReviewThreadResolved(String rootId, bool resolved) {
+    final current = _reviewThreadStates[rootId];
+    if (current == null) return;
+    _reviewThreadStates = Map.unmodifiable({
+      ..._reviewThreadStates,
+      rootId: GithubReviewThreadState(
+        nodeId: current.nodeId,
+        isResolved: resolved,
+      ),
+    });
+    notifyListeners();
+  }
+
   void openReviewComments(GithubDisplayItem item) {
     _clearActiveDetailPane();
     _reviewCommentsItem = item;
@@ -379,6 +403,10 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _runDetail = null;
     _runDetailError = null;
     _runDetailLoading = false;
+    _runLogsOpen = false;
+    _runLogsText = '';
+    _runLogsLoading = false;
+    _runLogsError = null;
     notifyListeners();
   }
 
@@ -413,6 +441,364 @@ final class GithubDetailNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  GithubDisplayItem? _submitReviewItem;
+
+  GithubDisplayItem? get submitReviewItem => _submitReviewItem;
+
+  bool _runLogsOpen = false;
+  String _runLogsText = '';
+  bool _runLogsLoading = false;
+  String? _runLogsError;
+  String _runLogsJobName = '';
+
+  bool get runLogsOpen => _runLogsOpen;
+  String get runLogsText => _runLogsText;
+  bool get runLogsLoading => _runLogsLoading;
+  String? get runLogsError => _runLogsError;
+  String get runLogsJobName => _runLogsJobName;
+
+  void openRunLogs(String jobName) {
+    _runLogsOpen = true;
+    _runLogsJobName = jobName;
+    _runLogsText = '';
+    _runLogsLoading = true;
+    _runLogsError = null;
+    notifyListeners();
+  }
+
+  void applyRunLogsLoaded(String text) {
+    _runLogsText = text;
+    _runLogsLoading = false;
+    _runLogsError = null;
+    notifyListeners();
+  }
+
+  void applyRunLogsError(String message) {
+    _runLogsLoading = false;
+    _runLogsError = message;
+    notifyListeners();
+  }
+
+  void closeRunLogs() {
+    if (!_runLogsOpen) return;
+    _runLogsOpen = false;
+    notifyListeners();
+  }
+
+  void openSubmitReview(GithubDisplayItem item) {
+    _submitReviewItem = item;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeSubmitReview() {
+    if (_submitReviewItem == null) return;
+    _submitReviewItem = null;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  GithubDisplayItem? _assigneesItem;
+  List<String> _assignableUsers = const <String>[];
+  bool _assignableLoading = false;
+  String? _assignableError;
+  bool _createIssueOpen = false;
+
+  GithubDisplayItem? get assigneesItem => _assigneesItem;
+  List<String> get assignableUsers => _assignableUsers;
+  bool get assignableLoading => _assignableLoading;
+  String? get assignableError => _assignableError;
+  bool get createIssueOpen => _createIssueOpen;
+
+  void openAssignees(GithubDisplayItem item) {
+    _assigneesItem = item;
+    _assignableUsers = const <String>[];
+    _assignableLoading = true;
+    _assignableError = null;
+    notifyListeners();
+  }
+
+  void applyAssignablesLoaded(List<String> users) {
+    _assignableUsers = users;
+    _assignableLoading = false;
+    _assignableError = null;
+    notifyListeners();
+  }
+
+  void applyAssignablesError(String message) {
+    _assignableLoading = false;
+    _assignableError = message;
+    notifyListeners();
+  }
+
+  void closeAssignees() {
+    if (_assigneesItem == null) return;
+    _assigneesItem = null;
+    notifyListeners();
+  }
+
+  void openCreateIssue() {
+    _createIssueOpen = true;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeCreateIssue() {
+    if (!_createIssueOpen) return;
+    _createIssueOpen = false;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  bool _createPrOpen = false;
+  List<String> _branches = const <String>[];
+  bool _branchesLoading = false;
+  String? _branchesError;
+
+  bool get createPrOpen => _createPrOpen;
+  List<String> get branches => _branches;
+  bool get branchesLoading => _branchesLoading;
+  String? get branchesError => _branchesError;
+
+  void openCreatePullRequest() {
+    _createPrOpen = true;
+    _branches = const <String>[];
+    _branchesLoading = true;
+    _branchesError = null;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void closeCreatePullRequest() {
+    if (!_createPrOpen) return;
+    _createPrOpen = false;
+    _actionPromptError = null;
+    _actionRunning = false;
+    notifyListeners();
+  }
+
+  void applyBranchesLoaded(List<String> branches) {
+    _branches = branches;
+    _branchesLoading = false;
+    _branchesError = null;
+    notifyListeners();
+  }
+
+  void applyBranchesError(String message) {
+    _branchesLoading = false;
+    _branchesError = message;
+    notifyListeners();
+  }
+
+  bool _repoBrowserOpen = false;
+  String _repoBrowserRepository = '';
+  String _repoPath = '';
+  List<GithubRepoEntry> _repoEntries = const <GithubRepoEntry>[];
+  bool _repoLoading = false;
+  String? _repoError;
+  String? _repoFileText;
+  String _repoFileName = '';
+
+  bool get repoBrowserOpen => _repoBrowserOpen;
+  String get repoBrowserRepository => _repoBrowserRepository;
+  String get repoPath => _repoPath;
+  List<GithubRepoEntry> get repoEntries => _repoEntries;
+  bool get repoLoading => _repoLoading;
+  String? get repoError => _repoError;
+  String? get repoFileText => _repoFileText;
+  String get repoFileName => _repoFileName;
+
+  void openRepoBrowser(String repository) {
+    _repoBrowserOpen = true;
+    _repoBrowserRepository = repository;
+    _repoPath = '';
+    _repoEntries = const <GithubRepoEntry>[];
+    _repoLoading = true;
+    _repoError = null;
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void beginRepoLoad() {
+    _repoLoading = true;
+    _repoError = null;
+    notifyListeners();
+  }
+
+  void applyRepoEntries(String path, List<GithubRepoEntry> entries) {
+    _repoPath = path;
+    _repoEntries = entries;
+    _repoLoading = false;
+    _repoError = null;
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void applyRepoFile(String name, String text) {
+    _repoFileName = name;
+    _repoFileText = text;
+    _repoLoading = false;
+    _repoError = null;
+    notifyListeners();
+  }
+
+  void closeRepoFile() {
+    _repoFileText = null;
+    _repoFileName = '';
+    notifyListeners();
+  }
+
+  void applyRepoBrowserError(String message) {
+    _repoLoading = false;
+    _repoError = message;
+    notifyListeners();
+  }
+
+  void closeRepoBrowser() {
+    if (!_repoBrowserOpen) return;
+    _repoBrowserOpen = false;
+    notifyListeners();
+  }
+
+  bool _codeSearchOpen = false;
+  bool _codeSearchLoading = false;
+  String? _codeSearchError;
+  List<GithubCodeSearchItem> _codeSearchResults =
+      const <GithubCodeSearchItem>[];
+
+  bool get codeSearchOpen => _codeSearchOpen;
+  bool get codeSearchLoading => _codeSearchLoading;
+  String? get codeSearchError => _codeSearchError;
+  List<GithubCodeSearchItem> get codeSearchResults => _codeSearchResults;
+
+  void openCodeSearch() {
+    _codeSearchOpen = true;
+    _codeSearchLoading = false;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void setCodeSearchLoading() {
+    _codeSearchLoading = true;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void applyCodeSearchLoaded(List<GithubCodeSearchItem> results) {
+    _codeSearchResults = results;
+    _codeSearchLoading = false;
+    _codeSearchError = null;
+    notifyListeners();
+  }
+
+  void applyCodeSearchError(String message) {
+    _codeSearchLoading = false;
+    _codeSearchError = message;
+    notifyListeners();
+  }
+
+  void closeCodeSearch() {
+    if (!_codeSearchOpen) return;
+    _codeSearchOpen = false;
+    notifyListeners();
+  }
+
+  bool _commitDetailOpen = false;
+  GithubCommitDetail? _commitDetail;
+  bool _commitDetailLoading = false;
+  String? _commitDetailError;
+
+  bool get commitDetailOpen => _commitDetailOpen;
+  GithubCommitDetail? get commitDetail => _commitDetail;
+  bool get commitDetailLoading => _commitDetailLoading;
+  String? get commitDetailError => _commitDetailError;
+
+  void openCommitDetail() {
+    _commitDetailOpen = true;
+    _commitDetail = null;
+    _commitDetailLoading = true;
+    _commitDetailError = null;
+    notifyListeners();
+  }
+
+  void applyCommitDetailLoaded(GithubCommitDetail loaded) {
+    _commitDetail = loaded;
+    _commitDetailLoading = false;
+    _commitDetailError = null;
+    notifyListeners();
+  }
+
+  void applyCommitDetailError(String message) {
+    _commitDetailLoading = false;
+    _commitDetailError = message;
+    notifyListeners();
+  }
+
+  void closeCommitDetail() {
+    if (!_commitDetailOpen) return;
+    _commitDetailOpen = false;
+    notifyListeners();
+  }
+
+  bool _dispatchOpen = false;
+
+  bool get dispatchOpen => _dispatchOpen;
+
+  void openDispatch() {
+    _dispatchOpen = true;
+    notifyListeners();
+  }
+
+  void closeDispatch() {
+    if (!_dispatchOpen) return;
+    _dispatchOpen = false;
+    notifyListeners();
+  }
+
+  bool _releasesOpen = false;
+  List<GithubRelease> _releases = const <GithubRelease>[];
+  bool _releasesLoading = false;
+  String? _releasesError;
+
+  bool get releasesOpen => _releasesOpen;
+  List<GithubRelease> get releases => _releases;
+  bool get releasesLoading => _releasesLoading;
+  String? get releasesError => _releasesError;
+
+  void openReleases() {
+    _releasesOpen = true;
+    _releases = const <GithubRelease>[];
+    _releasesLoading = true;
+    _releasesError = null;
+    notifyListeners();
+  }
+
+  void applyReleasesLoaded(List<GithubRelease> releases) {
+    _releases = releases;
+    _releasesLoading = false;
+    _releasesError = null;
+    notifyListeners();
+  }
+
+  void applyReleasesError(String message) {
+    _releasesLoading = false;
+    _releasesError = message;
+    notifyListeners();
+  }
+
+  void closeReleases() {
+    if (!_releasesOpen) return;
+    _releasesOpen = false;
+    notifyListeners();
+  }
+
   void startAction() {
     _actionRunning = true;
     _actionPromptError = null;
@@ -426,12 +812,26 @@ final class GithubDetailNotifier extends ChangeNotifier {
   }
 
   bool _searchOpen = false;
+  bool _helpOpen = false;
   bool _repoPromptOpen = false;
   bool _repositoryListOpen = false;
   String? _repoPromptError;
   String? _notice;
 
   bool get searchOpen => _searchOpen;
+
+  bool get helpOpen => _helpOpen;
+
+  void openHelp() {
+    _helpOpen = true;
+    notifyListeners();
+  }
+
+  void closeHelp() {
+    if (!_helpOpen) return;
+    _helpOpen = false;
+    notifyListeners();
+  }
 
   void openSearch() {
     _searchOpen = true;
@@ -519,6 +919,10 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _runDetail = null;
     _runDetailError = null;
     _runDetailLoading = false;
+    _runLogsOpen = false;
+    _runLogsText = '';
+    _runLogsLoading = false;
+    _runLogsError = null;
     _commentsItem = null;
     _comments = const <GithubCommentItem>[];
     _commentsError = null;
@@ -531,6 +935,7 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _reviewComments = const <GithubPullRequestReviewComment>[];
     _reviewCommentsError = null;
     _reviewCommentsLoading = false;
+    _reviewThreadStates = const <String, GithubReviewThreadState>{};
     _mergeInfoItem = null;
     _mergeInfo = null;
     _mergeInfoError = null;
@@ -540,6 +945,14 @@ final class GithubDetailNotifier extends ChangeNotifier {
     _repositoryLabelsError = null;
     _repositoryLabelsLoading = false;
     _repositoryListOpen = false;
+    _assigneesItem = null;
+    _createIssueOpen = false;
+    _createPrOpen = false;
+    _repoBrowserOpen = false;
+    _codeSearchOpen = false;
+    _commitDetailOpen = false;
+    _dispatchOpen = false;
+    _releasesOpen = false;
     _actionPrompt = null;
     _actionPromptError = null;
     _actionRunning = false;
@@ -549,6 +962,7 @@ final class GithubDetailNotifier extends ChangeNotifier {
   void applyActionCompleted(String message) {
     _notice = message;
     closeActionPrompt();
+    closeSubmitReview();
     closeMergeInfo();
     closeRepositoryLabels();
   }

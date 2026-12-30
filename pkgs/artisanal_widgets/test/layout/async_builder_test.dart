@@ -59,18 +59,20 @@ void main() {
       await tester.pumpWidget(build());
       expect(tester.find.text('waiting'), isTrue);
 
+      final element = tester.find.firstByType<FutureBuilder<String>>()!;
       useSecond = true;
       await tester.pumpWidget(build());
+      expect(tester.find.firstByType<FutureBuilder<String>>(), same(element));
       second.complete('second');
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      tester.sendKey(' ');
+      tester.pump();
       expect(tester.find.text('value:second'), isTrue);
 
       first.complete('stale');
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      tester.sendKey(' ');
+      tester.pump();
       expect(tester.find.text('value:second'), isTrue);
       expect(tester.find.text('value:stale'), isFalse);
     });

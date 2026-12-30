@@ -107,4 +107,36 @@ void main() {
       });
     });
   });
+  test('delegate truncates items and status fits narrow width', () {
+    final list = ListModel(
+      items: [
+        for (var i = 0; i < 30; i++)
+          StringItem('Item number $i with a long title'),
+      ],
+      title: 'Things',
+    );
+    list.setSize(24, 8);
+    final plain = list.view().replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    for (final line in plain.split('\n')) {
+      expect(line.length, lessThanOrEqualTo(24), reason: line);
+    }
+    expect(plain, contains('Item number 0 with a …'));
+  });
+  test('truncation ellipsis is not match-highlighted', () {
+    var list = ListModel(items: [StringItem('abcdef')]);
+    list.setSize(5, 6);
+    KeyMsg rune(String r) => KeyMsg(Key(KeyType.runes, runes: r.codeUnits));
+    var (updated, _) = list.update(rune('/'));
+    list = updated;
+    (updated, _) = list.update(rune('c'));
+    list = updated;
+    final view = list.view();
+    final plain = view.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
+    expect(plain, contains('ab\u2026'));
+    expect(
+      view,
+      isNot(contains('\x1b[4m')),
+      reason: 'the generated ellipsis is not a matched source char',
+    );
+  });
 }

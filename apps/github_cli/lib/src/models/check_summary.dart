@@ -165,3 +165,19 @@ String _normalizeStatusContextConclusion(String raw) {
     _ => '',
   };
 }
+
+extension GithubCheckSummarySnapshot on GithubCheckSummary {
+  /// Snapshot serialization readable by [GithubCheckSummary.fromJson]
+  /// (CheckRun-shaped contexts; counts are recomputed on parse).
+  Map<String, Object?> toSnapshotJson() => {
+    'contexts': [
+      for (final item in items)
+        {
+          '__typename': 'CheckRun',
+          'name': item.name,
+          'status': item.status.toUpperCase(),
+          'conclusion': item.conclusion.toUpperCase(),
+        },
+    ],
+  };
+}
