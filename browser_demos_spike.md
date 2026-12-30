@@ -1,6 +1,7 @@
 # Browser Demos Spike: static, serverless TEA demos
 
-**Status:** spike complete (2026-12). Interactive prototype lives in
+**Status:** spike complete (2026-12); scoped main-thread host and Worker host
+implemented in follow-ups (see §5). Interactive prototype lives in
 [`pkgs/artisanal/example/web_demos/`](pkgs/artisanal/example/web_demos/).
 
 **Environment used for all measurements:** Dart SDK `3.14.0-164.0.dev` on
@@ -474,3 +475,88 @@ notes in `AGENTS.md` / `pkgs/artisanal/AGENTS.md` and changelog bullets in
   changes.
 - `node pkgs/artisanal/example/web_demos/tool/verify_headless.mjs` — passed all
   checks (after `tool/build.sh`).
+
+## 5. Follow-up implementation: scoped host + Worker host
+
+The recommended main-thread scoped host landed as B4 (`startBrowserProgram`,
+`BrowserProgramHandle`, `BrowserRunOptions` with container sizing, focus-scoped
+input, `frameTick: false` default, `artisanal-ready`, and `input_encoder.dart`),
+and `CanvasTerminalRenderer` now accepts DOM and Offscreen 2D contexts via a
+`JSObject` view (B5). The Worker phase is built on that API:
+
+- **Worker side** — `pkgs/artisanal/lib/src/web/browser_worker.dart` exports
+  `runBrowserProgramInWorker(Model)`: a DOM-free host that runs `Program` +
+  `WebTerminalBackend` + `WebUltravioletRenderer` on a transferred
+  `OffscreenCanvas`. It uses the B5 `CanvasTerminalRenderer(context)` directly
+  and `WebUltravioletRenderer.onPainted` to emit a `ready` message after the
+  first frame. It never touches `document`/`window`.
+- **Main-thread bridge** — `pkgs/artisanal/lib/src/web/browser_worker_client.dart`
+  exports `startBrowserWorkerProgram(workerScriptUrl, options:)`, returning the
+  same `BrowserProgramHandle` surface as B4. It mirrors B4's container content-box
+  sizing (`ResizeObserver`), focus gating, input encoder, mouse/paste rules,
+  `artisanal-ready` event/attribute, and teardown semantics. The canvas is
+  transferred with `transferControlToOffscreen()`; input bytes (base64 JSON),
+  resize messages, and pointer metrics travel over `postMessage`. `stop()`
+  terminates the Worker immediately and removes the canvas, so restart in the
+  same container is clean. Before transferring, the Worker posts a
+  `worker-ready` handshake; the bridge waits for it before sending init/canvas
+  so messages cannot race module evaluation / top-level-await wasm loading.
+- **Protocol** — JSON strings (fast, debuggable): `worker-ready`,
+  `init` config (`width`, `height`, `devicePixelRatio`, font, `fps`,
+  `frameTick`, `mouse`, `bracketedPaste`), transferred canvas (separate message),
+  `input` (`{type, bytes: base64}`), `resize`, `metrics` (cell size + grid for
+  mouse conversion), `ready`, `exit`, `error`.
+- **Example** — `pkgs/artisanal/example/web_demos/`: `counter_model.dart` shared
+  by `counter.dart` (main-thread) and `counter_worker.dart` (Worker entry),
+  `counter_worker_host.dart` (main-thread bridge + `window.counterDemo` bridge),
+  `web/counter_worker_boot.js` (module Worker bootstrap), `web/worker.html`.
+  `tool/build.sh` emits `counter_worker_host.wasm`, `counter_worker.wasm`, and
+  the bootstrap; `tool/verify_worker_headless.mjs` verifies the Worker demo.
+
+### 5.1 Measured artifacts (counter demo, Dart `3.14.0-164.0.dev`, macOS arm64)
+
+| File | Default (-O1 + maps) raw | gzip | `-O4 --no-source-maps` raw | gzip |
+|---|---:|---:|---:|---:|
+| `counter_worker.wasm` (Worker) | 353,003 B | 121,662 B | 311,124 B | 108,074 B |
+| `counter_worker_host.wasm` (main bridge) | 118,149 B | 37,282 B | 102,177 B | 32,130 B |
+| `counter.wasm` (B4 main-thread host) | 383,441 B | 131,260 B | 337,702 B | 116,768 B |
+| `counter_worker.mjs` / `counter_worker_host.mjs` | 10,066 / 12,530 B | 3,182 / 3,398 B (O4) | — | — |
+| `counter_worker_boot.js` | 416 B | 291 B | — | — |
+
+Per-demo Worker isolation therefore costs one Worker module instance (~108 KB
+gzip at O4) plus the main-thread bridge wasm (~32 KB gzip at O4) if the bridge
+is compiled from Dart; a JS-side bridge in the docs host would remove the latter
+and let one main-thread dispatch module host many Worker demos.
+
+### 5.2 Verification
+
+- `node pkgs/artisanal/example/web_demos/tool/verify_worker_headless.mjs`
+  (headless Chrome 159) passes: Worker first frame ready signal/attribute and
+  `ready` future, container-based canvas sizing, unfocused key passthrough,
+  click-to-focus/`blur()`/`focus()` gating, focused key rounds (ArrowUp/k/
+  ArrowDown/j) verified via deterministic screenshot hashes (the 2D context lives
+  in the Worker, so main-thread `getImageData` is unavailable), wheel not
+  captured by default, focused paste intercepted, `ResizeObserver` container
+  resize propagated into the Worker viewport and repainted, `stop()` terminating
+  the Worker + removing the canvas + resolving `exited`, `start()` restarting
+  fresh, `q` exit handling, and zero console errors/exceptions.
+- `node pkgs/artisanal/example/web_demos/tool/verify_headless.mjs` (B4 main
+  host checks including legacy wrapper) still passes after adding the Worker
+demo build.
+- `dart analyze` and the package test suites: see final report.
+
+### 5.3 Limits / notes
+
+- Headless Chrome only (Firefox/Safari unverified).
+- Worker demo is verified with keyboard/paste interception; mouse mode (`mouse:
+  true`) uses the same bridge path and worker protocol but is not exercised by
+  the headless Worker script; the example defaults to `mouse: false` as in B4.
+- `stop()` is an immediate Worker terminate (no graceful final flush); final
+  frame may be dropped, as expected for a terminated Worker.
+- The main-thread bridge duplicates B4's DOM sizing/focus/input wiring in a
+  separate file for hand-merge clarity; a follow-up could extract shared DOM
+  helpers from `run_program_web.dart` to avoid the duplicated wiring.
+- Browser-reserved shortcuts, IME composition commits, and non-editable-canvas
+  clipboard edge cases remain the same known gaps as B4's input encoder.
+
+---

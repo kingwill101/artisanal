@@ -15,7 +15,9 @@
   `preventDefault`, a `ready` future plus `data-artisanal-ready` attribute and
   bubbling `artisanal-ready` DOM event on first paint, and canvas teardown on
   stop/exit. Added a browser input encoder covering modifiers, special keys,
-  astral characters, and bracketed paste.
+  astral characters, and bracketed paste. Ctrl/Cmd+V passes through
+  unencoded so the browser fires the DOM `paste` event (real keyboard
+  paste on a canvas is not blocked by keydown handling).
 
 - TUI text measurement now uses ultraviolet's Unicode grapheme-cluster widths:
   `runeutil.stringWidth`/`truncate`, `text_layout`, `text_view`, `textinput`
@@ -50,6 +52,15 @@
   spinner, help, and its existing public API. Add optional `onActivate`
   callback; when omitted, activation returns a
   `Cmd.message(ListActivatedMsg<ListItem>)` proposal.
+
+- Added a Worker-hosted browser demo path: `runBrowserProgramInWorker(model)`
+  runs a TEA model inside a dedicated module Worker against a transferred
+  `OffscreenCanvas` (same `Program`/`WebTerminalBackend`/
+  `WebUltravioletRenderer` stack, no DOM access). `startBrowserWorkerProgram(
+  workerScriptUrl, options:)` builds on the scoped `BrowserProgramHandle` API
+  from the main thread: container/`ResizeObserver` sizing, focus-scoped input
+  via the shared browser input encoder, `artisanal-ready` first-frame signal,
+  and `stop()` terminating the Worker and removing the canvas.
 
 - Browser conditional imports now gate on `dart.library.js_interop` instead
   of `dart.library.html`, so `dart compile wasm` selects the web/stub

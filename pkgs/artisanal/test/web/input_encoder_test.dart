@@ -66,12 +66,14 @@ void main() {
       expect(ctrlM.runes, [0x6d]);
       expect(ctrlM.ctrl, isTrue);
 
-      final metaV = _keyFor(
-        const BrowserKeyInput(key: 'v', code: 'KeyV', meta: true),
+      // Meta+V is excluded here: it passes through for DOM paste (see the
+      // Ctrl/Cmd+V test below), so use Meta+X as the generic Meta example.
+      final metaX = _keyFor(
+        const BrowserKeyInput(key: 'x', code: 'KeyX', meta: true),
       );
-      expect(metaV.runes, [0x76]);
-      expect(metaV.meta, isTrue);
-      expect(metaV.ctrl, isFalse);
+      expect(metaX.runes, [0x78]);
+      expect(metaX.meta, isTrue);
+      expect(metaX.ctrl, isFalse);
 
       final altG = _keyFor(
         const BrowserKeyInput(key: 'g', code: 'KeyG', alt: true),
@@ -213,6 +215,29 @@ void main() {
   });
 
   group('encodeBrowserKey ignores non-terminal events', () {
+    test('Ctrl/Cmd+V passes through for DOM paste', () {
+      expect(
+        encodeBrowserKey(const BrowserKeyInput(key: 'v', ctrl: true)),
+        isNull,
+      );
+      expect(
+        encodeBrowserKey(const BrowserKeyInput(key: 'V', meta: true)),
+        isNull,
+      );
+      expect(
+        encodeBrowserKey(
+          const BrowserKeyInput(key: 'V', ctrl: true, shift: true),
+        ),
+        isNull,
+      );
+      // Plain v and other Ctrl combos still encode normally.
+      expect(encodeBrowserKey(const BrowserKeyInput(key: 'v')), isNotNull);
+      expect(
+        encodeBrowserKey(const BrowserKeyInput(key: 'c', ctrl: true)),
+        isNotNull,
+      );
+    });
+
     test('modifier-only, dead, composing, and unknown named keys', () {
       for (final key in const [
         'Shift',

@@ -18,9 +18,9 @@
 //   keys (matching terminals); for modified printable keys the TUI key adapter
 //   collapses shift into the printable rune, so Shift+Ctrl+letter cannot carry
 //   a distinct shift flag.
-// - Clipboard paste relies on DOM `paste` events; a focused non-editable
-//   canvas may not receive Ctrl/Cmd+V paste events in every browser, and the
-//   async Clipboard API is not read directly.
+// - Clipboard paste relies on DOM `paste` events. Ctrl/Cmd+V therefore
+//   pass through unencoded (null) so the browser fires `paste`; the async
+//   Clipboard API is not read directly.
 // - Browser-reserved shortcuts (e.g. Cmd+Q/W on macOS) may be handled by the
 //   browser before reaching keydown.
 library;
@@ -68,6 +68,11 @@ List<int>? encodeBrowserKey(BrowserKeyInput event) {
   final key = event.key;
   if (key.isEmpty) return null;
   if (_ignoredKeys.contains(key) || _modifierKeys.contains(key)) return null;
+
+  // Ctrl/Cmd+V passes through to the browser so the DOM `paste` event fires
+  // (the host's paste listener encodes it); encoding it as a key would
+  // preventDefault the keydown and block real keyboard paste on a canvas.
+  if ((event.ctrl || event.meta) && key.toLowerCase() == 'v') return null;
 
   final mods = _Modifiers.of(event);
   final special = _encodeSpecialKey(key, mods);
