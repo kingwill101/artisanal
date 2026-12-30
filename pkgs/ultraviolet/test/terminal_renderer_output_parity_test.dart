@@ -25,6 +25,41 @@ final class _TestSink implements StringSink {
 }
 
 void main() {
+  test('exact scrolling verifies styles and reuses wide rows', () {
+    final out = _TestSink();
+    final renderer = UvTerminalRenderer(out, env: const ['TERM=xterm-256color'])
+      ..setFullscreen(true)
+      ..setRelativeCursor(false)
+      ..setScrollOptim(true)
+      ..setExactScrollOnly(true)
+      ..erase();
+    final screen = ScreenBuffer(10, 4);
+    String paint(String text, {int? alwaysUpdateRow}) {
+      out.reset();
+      newStyledString(text).draw(screen, screen.bounds());
+      if (alwaysUpdateRow != null) {
+        screen.buffer.setCell(
+          0,
+          alwaysUpdateRow,
+          Cell(content: 'c', diffOption: CellDiffOption.alwaysUpdate),
+        );
+      }
+      renderer.render(screen.buffer);
+      renderer.flush();
+      return out.value;
+    }
+
+    const original = 'aa\n界\ncc\ndd';
+    const shifted = '界\ncc\ndd\nee';
+    paint(original);
+    expect(paint(shifted), '\r\nee');
+    expect(paint(original), '\x1b[H\x1bMaa');
+    expect(paint(original), isEmpty);
+    expect(paint('界\n\x1b[31mcc\x1b[0m\ndd\nee'), contains('cc'));
+    paint(original, alwaysUpdateRow: 2);
+    expect(paint(shifted, alwaysUpdateRow: 1), contains('c'));
+  });
+
   test('UvTerminalRenderer output parity (upstream cases)', () {
     final isWindows = Platform.isWindows;
 

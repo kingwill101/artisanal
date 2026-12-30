@@ -425,6 +425,12 @@ final class UvTerminalRenderer extends TerminalRenderer {
   List<_HashEntry> _hashtab = const [];
   List<int> _oldnum = const [];
 
+  bool _exactScrollOnly = false;
+
+  /// Restricts scroll optimization to verified one-row fullscreen shifts.
+  /// Call [setScrollOptim] to enable or disable scrolling independently.
+  void setExactScrollOnly(bool value) => _exactScrollOnly = value;
+
   /// Enables or disables scroll region optimization.
   ///
   /// When enabled, the renderer uses hash-based line matching to minimize
@@ -1101,7 +1107,11 @@ final class UvTerminalRenderer extends TerminalRenderer {
           fullscreen() &&
           sameSize &&
           !_isWindows) {
-        _scrollOptimize(newbuf);
+        if (_exactScrollOnly) {
+          _tryExactScroll(newbuf);
+        } else {
+          _scrollOptimize(newbuf);
+        }
       }
 
       var nonEmpty = fullscreen()
@@ -2269,6 +2279,61 @@ final class UvTerminalRenderer extends TerminalRenderer {
       }
     }
     _touchLine(b, top, bot - top + 1, changed: true);
+  }
+
+  void _tryExactScroll(Buffer next) {
+    final old = _curbuf!;
+    final last = next.height() - 1;
+    // Reject stationary chrome before scanning the interior.
+    if (last < 2 ||
+        _linesEqual(old.lines[last], next.lines[last]) ||
+        _linesEqual(old.lines.first, next.lines.first)) {
+      return;
+    }
+    var up = true;
+    var down = true;
+    for (var i = 0; i < last; i++) {
+      up = up && _linesEqual(old.lines[i + 1], next.lines[i]);
+      down = down && _linesEqual(old.lines[i], next.lines[i + 1]);
+      if (!up && !down) return;
+    }
+
+    // Cell equality omits drawable identity. Special diff policies also
+    // need their original screen coordinates, even for equal content.
+    for (var y = 0; y <= last; y++) {
+      final before = old.lines[y].cells;
+      final after = next.lines[y].cells;
+      if (before.length != after.length) return;
+      for (var x = 0; x < before.length; x++) {
+        if (before[x].drawable != null ||
+            after[x].drawable != null ||
+            !before[x].diffOption.isNormal ||
+            !after[x].diffOption.isNormal) {
+          return;
+        }
+      }
+    }
+
+    // Rotate owned lines, keeping dirty tracking indexed by screen position.
+    // Only the exposed row needs a diff, even if its input was untouched.
+    _updatePen(null);
+    _move(next, 0, up ? last : 0);
+    _buf.write(up ? '\n' : UvAnsi.reverseIndex);
+    final recycled = old.lines[up ? 0 : last];
+    if (up) {
+      for (var i = 0; i < last; i++) {
+        old.lines[i] = old.lines[i + 1];
+      }
+    } else {
+      for (var i = last; i > 0; i--) {
+        old.lines[i] = old.lines[i - 1];
+      }
+    }
+    final exposed = up ? last : 0;
+    old.lines[exposed] = recycled;
+    old.fillArea(_clearBlank(), rect(0, exposed, old.width(), 1));
+    _touchLine(next, up ? 0 : 1, last, changed: false);
+    _touchLine(next, exposed, 1, changed: true);
   }
 
   void _scrollOptimize(Buffer newbuf) {

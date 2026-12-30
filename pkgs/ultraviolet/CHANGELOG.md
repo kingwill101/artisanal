@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added `UvTerminalRenderer.setExactScrollOnly` to restrict enabled
+  scrolling to verified single-row fullscreen shifts. It rotates existing
+  rows and diffs the exposed row. The default matcher is unchanged.
+
 - Line rendering writes ASCII directly and counts pending spaces without
   a temporary buffer. Repeated hyperlinks skip redundant comparisons.
   Dirty tracking now builds a mask per 32-bit word
