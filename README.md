@@ -270,16 +270,8 @@ void main() {
   const markdown = '''
 # Glamour Demo
 
-### 10. Markdown Rendering
-
-```dart
-import 'package:artisanal/glamour.dart';
-
-void main() {
-  const markdown = '''
-# Glamour Demo
-
 This is a **bold** statement.
+
 This is an *italic* statement.
 
 Visit [GitHub](https://github.com) for more info.

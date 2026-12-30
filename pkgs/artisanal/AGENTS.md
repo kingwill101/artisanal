@@ -25,7 +25,7 @@ Core must not depend on or re-export `artisanal_widgets`. Keep renderer
 internals in `ultraviolet` and widget internals in `artisanal_widgets`.
 
 Part of a Dart workspace (`resolution: workspace`). SDK: `>=3.13.0 <4.0.0`.
-Version 0.6.0.
+Version 0.7.0.
 
 ## Commands
 
@@ -150,7 +150,7 @@ example/               # demo apps (log_viewer_demo, command_center_demo, args/,
 - **Doc comments**: public APIs get `///` docs; major types carry
   `{@category ...}` tags and `{@template}` / `{@macro}` blocks shared across
   the docs. Match that style for new public surface.
-- **API stability**: this is the flagship package (0.6.0, many dependents).
+- **API stability**: this is the flagship package (0.7.0, many dependents).
   Prefer additive, backwards-compatible changes; `compat.dart` exists for
   shims; keep the stable entrypoints covered by
   `test/stable_entrypoints_test.dart` compiling. Document changes in

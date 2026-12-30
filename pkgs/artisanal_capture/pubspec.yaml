@@ -2,6 +2,13 @@ name: artisanal_capture
 description: Deterministic terminal frame capture and native image export for Artisanal.
 version: 0.1.1
 repository: https://github.com/kingwill101/artisanal
+issue_tracker: https://github.com/kingwill101/artisanal/issues
+funding:
+  - https://www.buymeacoffee.com/kingwill101
+topics:
+  - cli
+  - tui
+  - terminal
 resolution: workspace
 
 environment:

@@ -1,8 +1,14 @@
 name: ultraviolet
-description: Core cell/buffer/style types for terminal rendering.
+description: Core cell, buffer, and style types for high-performance terminal rendering.
 version: 0.7.0
 repository: https://github.com/kingwill101/artisanal
 issue_tracker: https://github.com/kingwill101/artisanal/issues
+funding:
+  - https://www.buymeacoffee.com/kingwill101
+topics:
+  - cli
+  - tui
+  - terminal
 resolution: workspace
 
 environment:

@@ -17,12 +17,14 @@ SDK: `>=3.13.0 <4.0.0`.
 
 | Path | Package | Role |
 |---|---|---|
-| `pkgs/ultraviolet` | `ultraviolet` 0.6.x | Low-level renderer: cells, buffers, diff-based `UvTerminalRenderer`, typed input decoding, terminal capabilities, image protocols (Kitty/iTerm2/Sixel/half-block). |
-| `pkgs/artisanal` | `artisanal` 0.6.x | Core toolkit: `Console` I/O, `Style` system, TEA runtime (`Program`/`Model`/`Msg`/`Cmd`), Bubbles widgets, `CommandRunner`, markdown/glamour, charting, and editor core. |
-| `pkgs/artisanal_test` | `artisanal_test` 0.1.x-dev | Backend-neutral PTY sessions, byte/event capture, output waits, and replayable JSONL traces for end-to-end terminal tests. |
-| `pkgs/artisanal_widgets` | `artisanal_widgets` 0.4.x | Flutter-inspired widget framework (`Widget`/`Element`/`State`, layout, gestures, scroll, navigation, components). Primary package for widget-first apps. |
+| `pkgs/ultraviolet` | `ultraviolet` 0.7.0 | Low-level renderer: cells, buffers, diff-based `UvTerminalRenderer`, typed input decoding, terminal capabilities, image protocols (Kitty/iTerm2/Sixel/half-block). |
+| `pkgs/artisanal` | `artisanal` 0.7.0 | Core toolkit: `Console` I/O, `Style` system, TEA runtime (`Program`/`Model`/`Msg`/`Cmd`), Bubbles widgets, `CommandRunner`, markdown/glamour, charting, and editor core. |
+| `pkgs/artisanal_test` | `artisanal_test` 0.1.x-dev | Backend-neutral PTY sessions, byte/event capture, output waits, and replayable JSONL traces for end-to-end terminal tests (`publish_to: none`). |
+| `pkgs/artisanal_widgets` | `artisanal_widgets` 0.5.0 | Flutter-inspired widget framework (`Widget`/`Element`/`State`, layout, gestures, scroll, navigation, components). Primary package for widget-first apps. |
 | `pkgs/flutter_artisanal` | `flutter_artisanal` 0.2.x | Flutter rendering, input bridge, and app shell for UV terminal buffers (Flutter package, `publish_to: none`). |
-| `pkgs/artisanal_capture` | `artisanal_capture` 0.1.x | Reusable cell captures, native PNG exports, widget scenarios, and an Artisanal-based CLI. Raster rendering belongs to `ultraviolet`. |
+| `pkgs/artisanal_capture` | `artisanal_capture` 0.1.1 | Reusable cell captures, native PNG exports, widget scenarios, and an Artisanal-based CLI. Raster rendering belongs to `ultraviolet`. |
+| `pkgs/artisanal_pty` | `artisanal_pty` 0.1.2 | Embeddable ANSI terminal emulator (`VirtualTerminal`) and `pty2`-backed `PseudoTerminalView` widget for embedded interactive shells and TUIs. |
+| `pkgs/artisanal_signals` | `artisanal_signals` 0.1.0 | Optional lifecycle hooks and Signals reactive state (`SignalWidget`, `useSignal`, …) for `artisanal_widgets` apps. `artisanal_widgets` itself does not depend on it. |
 | `apps/github_cli` | `github_cli` | Standalone GitHub terminal dashboard; app-level consumer. |
 | `pkgs/artisanal_widgets/example/...` | example packages | `flutter_cli_port` — app-level consumer. |
 

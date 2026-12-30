@@ -2,6 +2,14 @@
 
 ## 0.5.0
 
+- `CodeEditor`/`TextEditor` tab handling now respects active
+  snippet sessions: while a snippet session is running, Tab cycles
+  tabstops (Shift+Tab goes back) instead of inserting indentation
+  or indenting the selection. The underlying `TextAreaModel`
+  editor features (model-level multi-selection editing, folds,
+  virtual lines, inline hints) are available through
+  `TextAreaController.model`.
+
 - `_RenderTextArea.layout` reuses the cached view when a
   fingerprint of view-relevant model state (document identity/
   revision, cursor/selection, folds, viewport, dimensions,

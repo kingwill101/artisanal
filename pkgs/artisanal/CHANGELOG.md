@@ -2,6 +2,32 @@
 
 ## 0.7.0
 
+- `TextAreaModel` gained model-level editor features: multi-selection
+  editing applied across all selections as one undoable edit per user
+  action, live snippet sessions with mirror sync and choice-tabstop
+  cycling (`hasActiveSnippet`, `snippetStopIndex`), and fold
+  collapse/expand (`toggleFoldAtCursor`, plus the `toggleFold` /
+  `collapseFold` / `expandFold` editor actions) with gutter fold
+  markers and marker-column tap toggling.
+
+- `TextAreaModel` also gained virtual lines projected below their
+  logical line (`setVirtualLines` / `clearVirtualLines` /
+  `clearAllVirtualLines` / `virtualLinesAt`), inline hint layers
+  (`InlineHint`, `setInlineVirtualLayer`, `inlineHintsForLine`),
+  row-based viewport scrolling (`scrollToRow` / `scrollByRows` /
+  `scrollPageDown` / `scrollPageUp`), and `visualPositionForOffset`,
+  which maps a document offset to its visual row/column accounting
+  for folds (hidden lines map to their header), virtual lines, and
+  soft wrapping, so hosts can anchor popups at the cursor or hover
+  target.
+
+- Editor-core snippet variables gained VS Code-style regex
+  transforms (`${VAR/regex/format/flags}` with case modifiers and
+  conditional operators). Completion requests now carry selection
+  ranges and resolved clipboard text (`EditorCompletionRequest.
+  clipboardText`, supplied by an `EditorClipboardProvider` such as
+  an OSC 52 clipboard reader).
+
 - `Layout.visibleLength` short-circuits ASCII strings up to 4
   code units before the width cache (cheaper than a hash-map
   probe at cell/grapheme sizes, ~2-3x faster per call, and
