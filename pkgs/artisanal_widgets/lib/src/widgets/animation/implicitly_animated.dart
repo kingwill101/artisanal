@@ -9,7 +9,7 @@
 /// animations automatically, without requiring manual controller management.
 library;
 
-import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal/runtime.dart' show Cmd, Motion;
 
 import '../core/framework.dart' show StatefulWidget, State;
 import 'animation_controller.dart';
@@ -22,6 +22,10 @@ import 'tween.dart';
 ///
 /// Subclasses should override [State.build] and read animated values
 /// from tweens set up in [AnimatedWidgetBaseState.forEachTween].
+///
+/// By default, property changes restart the tween over [duration] using
+/// [curve]. Pass [motion] to drive the change with a core [Motion] simulation
+/// (for example a `SpringMotion`) instead; see [motion] for details.
 ///
 /// ```dart
 /// class AnimatedOpacity extends ImplicitlyAnimatedWidget {
@@ -38,13 +42,42 @@ import 'tween.dart';
 /// }
 /// ```
 abstract class ImplicitlyAnimatedWidget extends StatefulWidget {
-  ImplicitlyAnimatedWidget({required this.duration, this.curve, super.key});
+  ImplicitlyAnimatedWidget({
+    required this.duration,
+    this.curve,
+    this.motion,
+    super.key,
+  });
 
   /// The duration over which to animate changes.
+  ///
+  /// Ignored when [motion] is provided.
   final Duration duration;
 
   /// The curve to apply to the animation. Null uses linear.
+  ///
+  /// Ignored when [motion] is provided.
   final Curve? curve;
+
+  /// Optional factory for a core [Motion] that replaces duration timing.
+  ///
+  /// This adapter is deliberately opt-in so the existing duration/curve
+  /// contract stays unchanged. When null, a property change restarts the
+  /// tween over [duration] with [curve]. When provided, each property change
+  /// calls the factory for a fresh simulation, resets it to 0, retargets it
+  /// to 1, and lets [AnimationController.animateWith] advance it. The tweens
+  /// still hold the property-space endpoints while the motion drives the
+  /// normalized 0→1 interpolation parameter, so spring overshoot flows
+  /// through `Tween.lerp` and [duration]/[curve] no longer apply.
+  ///
+  /// A factory (rather than a shared instance) keeps consecutive transitions
+  /// independent and avoids mutating a caller-owned simulation. Reduced
+  /// motion still completes the change at its target immediately.
+  ///
+  /// ```dart
+  /// motion: () => SpringMotion(stiffness: 170, damping: 22),
+  /// ```
+  final Motion Function()? motion;
 }
 
 /// Base state class for [ImplicitlyAnimatedWidget].
@@ -96,9 +129,28 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
     super.didUpdateWidget(oldWidget);
     if (_shouldAnimate(oldWidget)) {
       _updateTweens();
-      return _controller.forward(from: 0.0);
+      final cmd = _startAnimation();
+      // Schedule the tick from the lifecycle callback so it reaches the event
+      // loop after reconciliation. Returning it only from didUpdateWidget can
+      // leave a single property change without a scheduled tick until another
+      // message happens to reach the element.
+      if (_controller.isAnimating) schedule(cmd);
     }
     return null;
+  }
+
+  Cmd _startAnimation() {
+    final motionFactory = widget.motion;
+    if (motionFactory == null) {
+      return _controller.forward(from: 0.0);
+    }
+    // Normalize the simulation to the controller's 0→1 progress domain. The
+    // tweens already carry begin (current displayed value) and end (new
+    // target), so retargeting a spring here retargets the property change.
+    final motion = motionFactory();
+    motion.set(0.0);
+    motion.to(1.0);
+    return _controller.animateWith(motion);
   }
 
   void _constructTweens() {

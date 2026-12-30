@@ -9,7 +9,9 @@ import 'package:artisanal/style.dart';
 /// dart run example/tui/frame_view_demo.dart
 /// ```
 ///
-/// Use the arrow keys to change the counter and press `q` to quit.
+/// Use the arrow keys to retarget the value and press `q` to quit. The value
+/// eases toward its target with a spring on [MotionTicker] frame ticks and
+/// goes idle as soon as the spring settles.
 Future<void> main() async {
   await runProgram(
     CounterModel(),
@@ -18,7 +20,16 @@ Future<void> main() async {
 }
 
 final class CounterModel implements Model {
+  CounterModel({Motion? motion})
+    : ticker = MotionTicker(motion ?? SpringMotion());
+
+  static const maxCount = 10;
+
   int count = 0;
+  final MotionTicker ticker;
+
+  /// The currently displayed spring value.
+  double get animatedValue => ticker.motion.value;
 
   @override
   Cmd? init() => null;
@@ -27,11 +38,19 @@ final class CounterModel implements Model {
   (Model, Cmd?) update(Msg msg) {
     switch (msg) {
       case KeyMsg(key: Key(type: KeyType.up || KeyType.right)):
-        count++;
+        if (count < maxCount) {
+          count++;
+          return (this, ticker.to(count.toDouble()));
+        }
       case KeyMsg(key: Key(type: KeyType.down || KeyType.left)):
-        count--;
+        if (count > 0) {
+          count--;
+          return (this, ticker.to(count.toDouble()));
+        }
       case KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])):
         return (this, Cmd.quit());
+      case MotionTickMsg():
+        return (this, ticker.handleTick(msg));
       case _:
         break;
     }
@@ -41,19 +60,22 @@ final class CounterModel implements Model {
   @override
   Object view() {
     return FrameView(
-      content: 'Counter: $count\nArrow keys change the value; q quits.',
+      content: 'Value: $count\nArrow keys change the value; q quits.',
       windowTitle: 'Artisanal immediate-mode counter',
       paint: (frame) {
-        frame.render(CounterPanel(count), frame.area);
+        frame.render(CounterPanel(count, animatedValue), frame.area);
       },
     );
   }
 }
 
 final class CounterPanel implements FrameRenderable {
-  const CounterPanel(this.count);
+  const CounterPanel(this.target, this.value);
 
-  final int count;
+  static const _trackWidth = 24;
+
+  final int target;
+  final double value;
 
   @override
   void render(Frame frame, FrameArea area) {
@@ -73,13 +95,22 @@ final class CounterPanel implements FrameRenderable {
         .foreground(Colors.yellow)
         .bold()
         .render('IMMEDIATE TEA');
-    final value = Style().foreground(Colors.green).bold().render('$count');
+    final status = Style()
+        .foreground(Colors.green)
+        .bold()
+        .render('target $target   spring ${value.toStringAsFixed(2)}');
+    final progress = (value / CounterModel.maxCount).clamp(0.0, 1.0);
+    final marker = (progress * (_trackWidth - 1)).round();
+    final track = [
+      for (var i = 0; i < _trackWidth; i++) i == marker ? '●' : '·',
+    ].join();
+    final trackLine = Style().foreground(Colors.yellow).render(track);
     final hint = Style()
         .foreground(Colors.gray)
         .render('arrow keys: change   q: quit');
 
     frame.write(
-      border.render('$title\n\n$value\n\n$hint'),
+      border.render('$title\n\n$status\n$trackLine\n\n$hint'),
       target: panel,
       wrap: false,
     );

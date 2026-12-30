@@ -1,0 +1,206 @@
+import 'package:artisanal/runtime.dart'
+    show Cmd, KeyMsg, Motion, Msg, SpringMotion;
+import 'package:artisanal_widgets/artisanal_widgets.dart'
+    show
+        AnimatedWidgetBaseState,
+        BuildContext,
+        ImplicitlyAnimatedWidget,
+        MotionScope,
+        State,
+        StatefulElement,
+        StatefulWidget,
+        Text,
+        Tween,
+        TweenVisitor,
+        Widget;
+import 'package:artisanal_widgets/testing.dart' show ManualClock, WidgetTester;
+import 'package:test/test.dart';
+
+void main() {
+  group('ImplicitlyAnimatedWidget motion simulations', () {
+    test('animates property changes with a spring and settles', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(
+          _ImplicitHost(
+            motion: () => SpringMotion(stiffness: 170, damping: 22),
+          ),
+        );
+        expect(tester.view, contains('value:0.000'));
+
+        tester.sendKey('x');
+        final state = _probeState(tester);
+        expect(state.controller.isAnimating, isTrue);
+        expect(tester.view, contains('value:0.000'));
+
+        final clock = ManualClock();
+        tester.sendAnimationTick(state.controller.id, clock.now);
+        expect(tester.view, contains('value:0.000'));
+
+        var ticks = 0;
+        while (state.controller.isAnimating && ticks < 200) {
+          tester.advanceAnimation(
+            state.controller.id,
+            clock,
+            delta: const Duration(milliseconds: 16),
+          );
+          ticks++;
+        }
+
+        expect(ticks, greaterThan(0));
+        expect(ticks, lessThan(200));
+        expect(state.controller.isAnimating, isFalse);
+        expect(tester.view, contains('value:1.000'));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test('reduced motion snaps implicit changes without ticking', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(
+          MotionScope(
+            enabled: false,
+            child: _ImplicitHost(motion: () => SpringMotion()),
+          ),
+        );
+        expect(tester.view, contains('value:0.000'));
+
+        tester.sendKey('x');
+        final state = _probeState(tester);
+        expect(state.controller.disableAnimations, isTrue);
+        expect(state.controller.isAnimating, isFalse);
+        expect(tester.view, contains('value:1.000'));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test('duration mode remains the default when motion is omitted', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(_ImplicitHost());
+        expect(tester.view, contains('value:0.000'));
+
+        tester.sendKey('x');
+        final state = _probeState(tester);
+        expect(state.controller.isAnimating, isTrue);
+
+        final clock = ManualClock();
+        tester.sendAnimationTick(state.controller.id, clock.now);
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        expect(tester.view, contains('value:0.500'));
+
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        expect(tester.view, contains('value:1.000'));
+        expect(state.controller.isAnimating, isFalse);
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test(
+      'a single property change schedules its own animation ticks',
+      () async {
+        final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+        try {
+          await tester.pumpWidget(_ImplicitHost());
+          tester.sendKey('x');
+
+          final deadline = DateTime.now().add(const Duration(seconds: 2));
+          while (!tester.view.contains('value:1.000') &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            tester.pump();
+          }
+          expect(tester.view, contains('value:1.000'));
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
+  });
+}
+
+_ImplicitProbeState _probeState(WidgetTester tester) {
+  final element =
+      tester
+              .elementsWhere(
+                (element) =>
+                    element is StatefulElement &&
+                    element.state is _ImplicitProbeState,
+              )
+              .single
+          as StatefulElement;
+  return element.state as _ImplicitProbeState;
+}
+
+class _ImplicitHost extends StatefulWidget {
+  _ImplicitHost({this.motion});
+
+  final Motion Function()? motion;
+
+  @override
+  State<_ImplicitHost> createState() => _ImplicitHostState();
+}
+
+class _ImplicitHostState extends State<_ImplicitHost> {
+  double _target = 0.0;
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is KeyMsg) {
+      if (msg.key.char == 'x') {
+        setState(() => _target = 1.0);
+      } else if (msg.key.char == 'y') {
+        setState(() => _target = 0.0);
+      }
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => _ImplicitProbe(
+    target: _target,
+    duration: const Duration(milliseconds: 200),
+    motion: widget.motion,
+  );
+}
+
+class _ImplicitProbe extends ImplicitlyAnimatedWidget {
+  _ImplicitProbe({required this.target, required super.duration, super.motion});
+
+  final double target;
+
+  @override
+  AnimatedWidgetBaseState<_ImplicitProbe> createState() =>
+      _ImplicitProbeState();
+}
+
+class _ImplicitProbeState extends AnimatedWidgetBaseState<_ImplicitProbe> {
+  Tween<double>? _value;
+
+  @override
+  void forEachTween(TweenVisitor visitor) {
+    _value = visitor(
+      _value,
+      widget.target,
+      (value) => Tween<double>(begin: value as double, end: value),
+    ) as Tween<double>?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _value?.evaluate(controller) ?? widget.target;
+    return Text('value:${value.toStringAsFixed(3)}');
+  }
+}

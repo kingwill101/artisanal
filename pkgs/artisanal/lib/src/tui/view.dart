@@ -257,6 +257,10 @@ class View {
 /// [content] is an optional fallback used by renderers that do not support
 /// structured frames. It is not parsed by [UltravioletTuiRenderer].
 ///
+/// For values animated with a core `Motion`, pair [paint] with `MotionTicker`
+/// and return its tick commands from `Model.update`; the ticker requests
+/// repaints while the simulation moves and goes idle once it settles.
+///
 /// {@category TUI}
 final class FrameView extends View {
   /// Creates a structured cell view.

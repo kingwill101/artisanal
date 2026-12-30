@@ -10,6 +10,14 @@ const _frequency = 7.5;
 const _damping = 0.15;
 const _char = '*';
 
+// Core SpringMotion takes stiffness and damping coefficients for unit mass.
+// Convert the demo's frequency (Hz) and damping ratio: ω = 2π·f, k = ω²,
+// c = 2ζω.
+const _omega = _frequency * 2 * math.pi;
+const _springStiffness = _omega * _omega;
+const _springDamping = 2 * _damping * _omega;
+const _springStep = Duration(microseconds: 16667);
+
 class FrameMsg extends tui.Msg {
   const FrameMsg();
 }
@@ -19,24 +27,17 @@ tui.Cmd _animate() => tui.Cmd.tick(
   (_) => const FrameMsg(),
 );
 
-class Spring {
-  Spring({required this.frequency, required this.damping});
-
-  final double frequency;
-  final double damping;
-
-  (double, double) update(double current, double velocity, double target) {
-    final dt = 1.0 / _fps;
-    final omega = frequency * 2 * math.pi;
-    final displacement = current - target;
-    final springForce = -omega * omega * displacement;
-    final dampingForce = -2 * damping * omega * velocity;
-    final accel = springForce + dampingForce;
-    final newVel = velocity + accel * dt;
-    final newVal = current + newVel * dt;
-    return (newVal, newVel);
-  }
-}
+tui.SpringMotion _newAxisSpring({
+  required double value,
+  required double velocity,
+  required double target,
+}) => tui.SpringMotion(
+  value: value,
+  target: target,
+  velocity: velocity,
+  stiffness: _springStiffness,
+  damping: _springDamping,
+);
 
 class CellBuffer {
   List<String> cells = [];
@@ -129,7 +130,6 @@ void _drawEllipse(CellBuffer cb, double xc, double yc, double rx, double ry) {
 class CellbufferModel implements tui.Model {
   CellbufferModel({
     CellBuffer? cells,
-    Spring? spring,
     double? targetX,
     double? targetY,
     double? x,
@@ -137,14 +137,12 @@ class CellbufferModel implements tui.Model {
     this.xVelocity = 0,
     this.yVelocity = 0,
   }) : cells = cells ?? CellBuffer(),
-       spring = spring ?? Spring(frequency: _frequency, damping: _damping),
        targetX = targetX ?? 0,
        targetY = targetY ?? 0,
        x = x ?? 0,
        y = y ?? 0;
 
   final CellBuffer cells;
-  final Spring spring;
   final double targetX;
   final double targetY;
   final double x;
@@ -154,7 +152,6 @@ class CellbufferModel implements tui.Model {
 
   CellbufferModel copyWith({
     CellBuffer? cells,
-    Spring? spring,
     double? targetX,
     double? targetY,
     double? x,
@@ -164,7 +161,6 @@ class CellbufferModel implements tui.Model {
   }) {
     return CellbufferModel(
       cells: cells ?? this.cells,
-      spring: spring ?? this.spring,
       targetX: targetX ?? this.targetX,
       targetY: targetY ?? this.targetY,
       x: x ?? this.x,
@@ -207,11 +203,24 @@ class CellbufferModel implements tui.Model {
         if (!cells.ready) return (this, null);
 
         cells.wipe();
-        final (nx, nvx) = spring.update(x, xVelocity, targetX);
-        final (ny, nvy) = spring.update(y, yVelocity, targetY);
-        _drawEllipse(cells, nx, ny, 16, 8);
+        final xSpring = _newAxisSpring(
+          value: x,
+          velocity: xVelocity,
+          target: targetX,
+        )..update(_springStep);
+        final ySpring = _newAxisSpring(
+          value: y,
+          velocity: yVelocity,
+          target: targetY,
+        )..update(_springStep);
+        _drawEllipse(cells, xSpring.value, ySpring.value, 16, 8);
         return (
-          copyWith(x: nx, y: ny, xVelocity: nvx, yVelocity: nvy),
+          copyWith(
+            x: xSpring.value,
+            y: ySpring.value,
+            xVelocity: xSpring.velocity,
+            yVelocity: ySpring.velocity,
+          ),
           _animate(),
         );
     }

@@ -265,22 +265,16 @@ List<int> _hexToRgb(String hex) {
 String _rgbToHex(int r, int g, int b) =>
     '#${r.toRadixString(16).padLeft(2, '0')}${g.toRadixString(16).padLeft(2, '0')}${b.toRadixString(16).padLeft(2, '0')}';
 
-// Bounce easing (equivalent to fogleman/ease OutBounce)
+// Equivalent to `Curves.bounceOut` (`_BounceOutCurve` in artisanal_widgets) and
+// fogleman/ease OutBounce. Kept local so this standalone TEA example does not
+// depend on the widget framework.
 double _easeOutBounce(double t) {
   const n1 = 7.5625;
   const d1 = 2.75;
-  if (t < 1 / d1) {
-    return n1 * t * t;
-  } else if (t < 2 / d1) {
-    t -= 1.5 / d1;
-    return n1 * t * t + 0.75;
-  } else if (t < 2.5 / d1) {
-    t -= 2.25 / d1;
-    return n1 * t * t + 0.9375;
-  } else {
-    t -= 2.625 / d1;
-    return n1 * t * t + 0.984375;
-  }
+  if (t < 1 / d1) return n1 * t * t;
+  if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
+  if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
+  return n1 * (t -= 2.625 / d1) * t + 0.984375;
 }
 
 Future<void> main() async {
