@@ -116,6 +116,73 @@ void main() {
       expect(behavior.offset, 15);
     });
 
+    test('ensureVisible scrolls minimally in both directions', () {
+      final behavior = ScrollBehavior(viewportExtent: 5, contentExtent: 20);
+
+      // Item 7 spans 7..8; viewport shows 0..5, so scroll to 8 - 5 = 3.
+      expect(behavior.ensureVisible(7), isTrue);
+      expect(behavior.offset, 3, reason: 'item end 8 minus viewport 5');
+
+      // Item 4 spans 4..5, fully visible at offset 3..8.
+      expect(behavior.ensureVisible(4), isFalse);
+      expect(behavior.offset, 3);
+
+      // Item 1 starts at 1, above the viewport at offset 3.
+      expect(behavior.ensureVisible(1), isTrue);
+      expect(behavior.offset, 1);
+      expect(behavior.ensureVisible(0), isTrue);
+      expect(behavior.offset, 0);
+
+      // Touching edges count as visible.
+      expect(behavior.ensureVisible(4), isFalse, reason: 'bottom edge visible');
+      expect(behavior.offset, 0);
+      expect(behavior.ensureVisible(5), isTrue);
+      expect(behavior.offset, 1);
+
+      // Clamps at the end of the content.
+      expect(behavior.ensureVisible(19), isTrue);
+      expect(behavior.offset, 15);
+      expect(behavior.atBottom, isTrue);
+      expect(behavior.ensureVisible(19), isFalse);
+    });
+
+    test('ensureVisible supports itemExtent and tall items', () {
+      final behavior = ScrollBehavior(viewportExtent: 10, contentExtent: 100);
+
+      expect(behavior.ensureVisible(4, itemExtent: 3), isTrue);
+      expect(behavior.offset, 5, reason: 'item end 15 minus viewport 10');
+      expect(behavior.ensureVisible(3, itemExtent: 3), isFalse);
+      expect(behavior.ensureVisible(1, itemExtent: 3), isTrue);
+      expect(behavior.offset, 3);
+
+      // Item taller than the viewport aligns to its leading edge.
+      final tall = ScrollBehavior(viewportExtent: 5, contentExtent: 50);
+      expect(tall.ensureVisible(2, itemExtent: 8), isTrue);
+      expect(tall.offset, 16);
+      expect(tall.ensureVisible(2, itemExtent: 8), isFalse);
+      expect(tall.ensureVisible(1, itemExtent: 8), isTrue);
+      expect(tall.offset, 8);
+    });
+
+    test('ensureVisible validates inputs and ignores zero viewport', () {
+      final behavior = ScrollBehavior(viewportExtent: 5, contentExtent: 20);
+
+      expect(() => behavior.ensureVisible(-1), throwsRangeError);
+      expect(
+        () => behavior.ensureVisible(0, itemExtent: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => behavior.ensureVisible(0, itemExtent: -2),
+        throwsArgumentError,
+      );
+      expect(behavior.ensureVisible(2), isFalse);
+
+      final empty = ScrollBehavior(contentExtent: 20);
+      expect(empty.ensureVisible(3), isFalse);
+      expect(empty.offset, 0);
+    });
+
     test('wheelBy applies bounded steps and stops at edges', () {
       final behavior = ScrollBehavior(
         viewportExtent: 5,

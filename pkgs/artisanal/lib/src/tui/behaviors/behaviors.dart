@@ -5,6 +5,7 @@ library;
 
 export '../frame_layout.dart' show FrameAxis;
 export 'behavior.dart';
+export 'collection_behavior.dart';
 export 'dismiss_behavior.dart';
 export 'drag_behavior.dart';
 export 'focus_trap_behavior.dart';
@@ -19,6 +20,7 @@ export 'position_behavior.dart';
 export 'press_behavior.dart';
 export 'resize_behavior.dart';
 export 'scroll_behavior.dart';
+export 'selection_behavior.dart';
 export 'text_editing.dart';
 
 // IncrementalFilter exposes editor highlight ranges from matcher results so

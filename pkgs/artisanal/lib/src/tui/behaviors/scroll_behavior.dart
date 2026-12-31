@@ -150,6 +150,41 @@ final class ScrollBehavior {
   bool wheelBy(int direction, {int? step}) =>
       scrollBy(wheelMovement(direction, step: step));
 
+  /// Scrolls minimally so the item at [index] is visible in the viewport.
+  ///
+  /// Item geometry is `[index * itemExtent, (index + 1) * itemExtent)` in the
+  /// same units as [offset], [viewportExtent], and [contentExtent]. An item
+  /// above the viewport scrolls to its start; an item below scrolls to its end
+  /// minus the viewport extent. The result is clamped to `[0, maxOffset]` and
+  /// an already fully visible item does not change the offset. Items taller
+  /// than the viewport align to their leading edge because they cannot be
+  /// fully revealed. A zero-height viewport reveals nothing.
+  ///
+  /// Returns whether the offset changed. Throws [RangeError] for a negative
+  /// [index] and [ArgumentError] for a non-positive [itemExtent].
+  bool ensureVisible(int index, {int itemExtent = 1}) {
+    if (index < 0) {
+      throw RangeError.value(index, 'index', 'must not be negative');
+    }
+    if (itemExtent <= 0) {
+      throw ArgumentError.value(itemExtent, 'itemExtent', 'must be positive');
+    }
+    if (_viewportExtent <= 0) return false;
+    final itemStart = index * itemExtent;
+    final itemEnd = itemStart + itemExtent;
+    final viewEnd = _offset + _viewportExtent;
+    if (itemStart >= _offset && itemEnd <= viewEnd) return false;
+    final int target;
+    if (itemExtent >= _viewportExtent) {
+      target = itemStart;
+    } else if (itemStart < _offset) {
+      target = itemStart;
+    } else {
+      target = itemEnd - _viewportExtent;
+    }
+    return jumpTo(target);
+  }
+
   /// Clamps [offset] into `[0, maxOffset]` without mutating this behavior.
   static int clampOffset(int offset, int maxOffset) {
     final bound = maxOffset < 0 ? 0 : maxOffset;

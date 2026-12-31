@@ -2,6 +2,30 @@
 
 ## 0.7.0
 
+- Added `CollectionBehavior<T>` (plus `CollectionRow<T>`, `CollectionRowKind`,
+  and `CollectionGroupOf`/`CollectionHeaderOf`/`CollectionSeparatorAfter`) to
+  `package:artisanal/behaviors.dart` (also re-exported from
+  `runtime.dart`/`tui.dart`): group/separator-aware row projection over a
+  `ListSource<T>` with section headers, non-selectable/non-highlightable
+  separator rows, disabled item rows, drawable `rows` (`kind`/`text`/`item`
+  refs), key lookup (`rowForKey`/`rowIndexForKey`), and bidirectional
+  item/navigation-index to row-index mapping (`rowIndexForItemIndex`,
+  `itemIndexForRowIndex`). `CollectionBehavior` implements `ListSource<T>`
+  itself so `ListNavigationBehavior` and `SelectionBehavior` share the same
+  item index space while headers/separators stay out of navigation.
+- Added `SelectionBehavior<T>` (plus `SelectionMode`, `SelectionChangedMsg<T>`,
+  `SelectionActiveIndex`) to `package:artisanal/behaviors.dart`: single/multiple
+  selection state over a `ListSource<T>` with source-ordered `selectedKeys`,
+  toggle/select/deselect/range-extend-from-anchor/select-all/clear, disabled
+  item skipping, `maxSelected` caps, and a `controlled` mode where the host
+  owns the committed selection and syncs via `setSelectedKeys`. Proposals are
+  delivered through `onSelectionChanged` callbacks and `Emit` effects from
+  Space/Shift+Space handling (active item resolved through `activeIndex`, e.g.
+  wired to `ListNavigationBehavior.highlightIndex`).
+- Added `ScrollBehavior.ensureVisible(index, {itemExtent = 1})` for minimal
+  reveal-offset calculation (scrolls just enough to show the item, clamps to
+  `[0, maxOffset]`, aligns tall items to their leading edge, and leaves
+  already-visible items untouched).
 - Added `IncrementalFilter<T>` to `package:artisanal/behaviors.dart` (also
   re-exported from `runtime.dart`/`tui.dart`): pull-based, deterministic
   budgeted filtering over items fed in append-only batches (`addAll`,
