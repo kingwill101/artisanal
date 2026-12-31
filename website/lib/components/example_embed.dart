@@ -7,8 +7,8 @@ import 'live_demo.dart';
 import 'live_demo_types.dart';
 import 'run_snippet.dart';
 
-/// Renders one registry entry: metadata, live embed (when the wasm dispatcher
-/// has a browser demo), the real source file, and the run command.
+/// Renders one registry entry: metadata, live embed (when the native client
+/// path has a browser demo), the real source file, and the run command.
 ///
 /// GIFs are deliberately not rendered anywhere in this site (the old
 /// Docusaurus pages already retired them; no `/gifs/` references remain).

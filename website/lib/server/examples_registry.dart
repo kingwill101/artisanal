@@ -68,7 +68,8 @@ class ExampleEntry {
   /// dedicated browser entry source (e.g. `counter_browser.dart`).
   String get displaySource => entrySource ?? source;
 
-  /// Browser demo id passed to the wasm dispatcher; null when no live demo.
+  /// Browser demo id resolved by the native live-demo registries; null when
+  /// no live demo.
   String? get liveDemoId => browserSupported ? entryId : null;
 }
 
@@ -145,7 +146,7 @@ class ExamplesRegistry {
     return id;
   }
 
-  /// Whether [entry] has a browser demo compiled into the live-demos wasm
-  /// dispatcher (159 of the 222 entries at the time of the migration).
+  /// Whether [entry] has a browser demo served by the native live-demo
+  /// registries (159 of the 222 entries at the time of the migration).
   bool isBrowserEntry(ExampleEntry entry) => entry.browserSupported;
 }

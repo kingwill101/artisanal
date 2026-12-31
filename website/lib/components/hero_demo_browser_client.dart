@@ -196,8 +196,6 @@ class _HeroLiveDemoStageState extends State<_HeroLiveDemoStage> {
   LiveDemoWarmHandle? _warmth;
   LiveDemoSessionHandle? _session;
 
-  static const _basePath = '/live-demos/';
-
   String get _safeId => component.demoId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
   String get _figureId => 'live-demo-card-$_safeId';
   String get _containerId => 'live-demo-$_safeId';
@@ -258,7 +256,6 @@ class _HeroLiveDemoStageState extends State<_HeroLiveDemoStage> {
       });
     }
     _session = startLiveDemoSession(
-      basePath: _basePath,
       demoId: component.demoId,
       containerId: _containerId,
       figureId: _figureId,
@@ -290,7 +287,7 @@ class _HeroLiveDemoStageState extends State<_HeroLiveDemoStage> {
   }
 
   void _retry() {
-    clearLiveDemoRuntimeCache(_basePath);
+    clearLiveDemoRuntimeCache();
     _stopSession();
     _started = true;
     _startSession();

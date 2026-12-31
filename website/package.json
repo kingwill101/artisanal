@@ -5,7 +5,6 @@
   "description": "Artisanal documentation site (Jaspr static site).",
   "scripts": {
     "build": "dart run tool/build.dart",
-    "build:live-demos": "node scripts/build-live-demos.mjs",
     "check:snippets": "dart run tool/check_snippets.dart",
     "check:mcp": "dart run tool/docs_mcp_smoke.dart",
     "serve": "node tool/serve.mjs",

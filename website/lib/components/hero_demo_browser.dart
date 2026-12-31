@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jaspr/jaspr.dart';
 
 import '../server/examples_registry.dart';
+import '../server/live_demos.dart';
 import '../server/repo_files.dart';
 import 'hero_demo_browser_client.dart';
 import 'hero_demo_browser_tab.dart';
@@ -10,7 +11,7 @@ import 'hero_demo_browser_tab.dart';
 /// Server-side entry point for the homepage tabbed live-demo browser.
 ///
 /// Resolves the curated featured demos from `examples.json` and the generated
-/// live-demos manifest at build time (including source paths and line counts),
+/// native-demo metadata at build time (including source paths and line counts),
 /// then hands typed [HeroDemoTab] data to the [HeroDemoBrowserClient] island.
 /// Jaspr pre-renders the island during the static build, so the window chrome,
 /// tablist, first source label, and host markup are present in the HTML.
@@ -38,7 +39,7 @@ class _CuratedDemo {
 }
 
 /// Featured lineup: dashboard, globe, fluid sim, logs, finder, chat. The first
-/// available id (verified in both the registry and the live-demos manifest) is
+/// available id (verified in both the registry and the native-demo metadata) is
 /// used, so a missing demo falls back to a nearest neighbour.
 const List<_CuratedDemo> _curatedDemos = [
   _CuratedDemo('uv_tui_demo', 'Dashboard', ['frame_dashboard', 'globe']),
@@ -61,14 +62,14 @@ const Map<String, String> _captionsByDemoId = {
 
 List<HeroDemoTab> _resolveFeaturedTabs() {
   final registry = ExamplesRegistry.load();
-  final manifestIds = _loadManifestDemoIds();
+  final demoIds = liveDemoMetaIndex().keys.toSet();
   final tabs = <HeroDemoTab>[];
   for (final curated in _curatedDemos) {
     final candidates = [curated.entryId, ...curated.fallbacks];
     ExampleEntry? selected;
     String? selectedId;
     for (final id in candidates) {
-      if (!manifestIds.contains(id)) continue;
+      if (!demoIds.contains(id)) continue;
       final entry = _findEntry(registry, id);
       if (entry == null) continue;
       selected = entry;
@@ -77,7 +78,7 @@ List<HeroDemoTab> _resolveFeaturedTabs() {
     }
     if (selected == null || selectedId == null) {
       throw StateError(
-        'HeroDemoBrowser: none of ${candidates.join(', ')} exist in examples.json and the live-demos manifest.',
+        'HeroDemoBrowser: none of ${candidates.join(', ')} exist in examples.json and the native-demo metadata.',
       );
     }
     final sourcePath = selected.entrySource ?? selected.source;
@@ -106,16 +107,6 @@ ExampleEntry? _findEntry(ExamplesRegistry registry, String entryId) {
     if (entry.browserSupported && entry.entryId == entryId) return entry;
   }
   return null;
-}
-
-Set<String> _loadManifestDemoIds() {
-  final file = resolveRepoFile('website/static/live-demos/manifest.json');
-  final raw = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-  final demos = raw['demos'] as List<Object?>? ?? const [];
-  return {
-    for (final demo in demos)
-      if (demo is Map<String, Object?> && demo['id'] is String) demo['id']! as String,
-  };
 }
 
 int _countLines(String relativePath) {

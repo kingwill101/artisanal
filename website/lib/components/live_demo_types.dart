@@ -1,4 +1,4 @@
-/// Default caption/height shared by the hybrid live-demo wrapper and its
+/// Default caption/height shared by the native live-demo wrapper and its
 /// callers (matching the old Docusaurus LiveExample defaults).
 const String defaultLiveDemoCaption =
     'Click the demo to focus. Keys are captured only while it has focus.';

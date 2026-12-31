@@ -14,8 +14,8 @@ import 'package:markdown/markdown.dart' as md;
 ///
 /// When constructed with a document slug, each `full` fence also carries the
 /// deterministic `data-snippet-id` (`snippet_<docslug>_<fenceIndex>`) that
-/// matches `website/scripts/build-live-demos.mjs`, so runnable snippets can
-/// embed their compiled live demo.
+/// matches `website/tool/generate_native_demos.dart`, so runnable snippets
+/// can embed their native live demo.
 ///
 /// Fences for other languages fall through to the standard Markdown fence
 /// syntax and remain plain `<pre><code>` blocks.

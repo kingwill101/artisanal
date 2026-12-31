@@ -1,7 +1,7 @@
 // Generates the native Jaspr client registries for TEA and widgets live demos.
 //
 // Every browser-supported live demo renders in-process through
-// `startBrowserProgram` instead of the retired deferred-wasm dispatcher. This
+// `startBrowserProgram`; the deferred-wasm dispatcher has been retired. This
 // tool reads `website/scripts/examples.json` and the ```dart full
 // documentation-fence classifier, then generates:
 //
@@ -21,13 +21,14 @@
 //   * `.native-demos/native_ids.json` and
 //     `.native-demos/native_widget_ids.json` (`{native: [...], excluded: {...}}`)
 //     recording the native ids and any committed exclusions with reasons;
-//   * `static/live-demos/manifest.json`, the metadata-only manifest server-side
-//     renderers consume (no wasm assets remain once the dispatcher is retired).
+//   * `.native-demos/live_demo_meta.json` (`{demos: {<id>: {kind, frameTick,
+//     height}}}`) describing every native demo for server-side snippet
+//     resolution.
 //
 // All generated paths are gitignored build outputs; `tool/build.dart` runs this
-// generator before `jaspr build`. The snippet fence/classifier probe below is a
-// faithful Dart port of the old `scripts/build-live-demos.mjs` scanner so
-// snippet ids and runnable classification stay stable.
+// generator before `jaspr build`. The snippet fence/classifier probe below
+// keeps the deterministic snippet ids and runnable classification of the
+// retired dispatcher scanner.
 
 import 'dart:convert';
 import 'dart:io';
@@ -35,8 +36,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// Committed exclusion list: TEA demo/snippet ids that fail to compile in the
-/// native Jaspr/dart2js client build. Each excluded id falls back to the hybrid
-/// wasm dispatcher; `native_ids.json` shares the reason with the build script.
+/// native Jaspr/dart2js client build. `native_ids.json` shares the reason with
+/// downstream tooling; the list should stay empty now that the wasm fallback
+/// dispatcher is retired.
 ///
 /// Values are human-readable reasons (compiler diagnostics, missing symbols).
 const Map<String, String> excludedNativeDemos = <String, String>{
@@ -45,8 +47,9 @@ const Map<String, String> excludedNativeDemos = <String, String>{
 };
 
 /// Committed exclusion list for widgets demos that fail to compile in the
-/// native Jaspr/dart2js client build. Excluded ids stay on the wasm dispatcher
-/// fallback; `native_widget_ids.json` records the reason.
+/// native Jaspr/dart2js client build. `native_widget_ids.json` records the
+/// reason; the list should stay empty now that the wasm fallback dispatcher is
+/// retired.
 const Map<String, String> excludedNativeWidgetDemos = <String, String>{};
 
 const String _generatorPath = 'website/tool/generate_native_demos.dart';
@@ -84,7 +87,7 @@ String _dartString(String value) {
 String _escapeRegExp(String value) => RegExp.escape(value);
 
 // ---------------------------------------------------------------------------
-// dart-full fence extraction (mirrors build-live-demos.mjs)
+// dart-full fence extraction (snippet id scheme shared with DartFenceSyntax)
 // ---------------------------------------------------------------------------
 
 final RegExp _dartFullOpening = RegExp(r'^ {0,3}(`{3,})(.*)$');
@@ -1019,12 +1022,12 @@ String _generateRegistry(
       '  final bool frameTick;\n'
       '  final int? height;\n'
       '}\n\n'
-      '/// Demo ids served by the native client path instead of the wasm dispatcher.\n'
+      '/// Demo ids served by the native client path.\n'
       'const Set<String> nativeDemoIds = <String>{\n${idEntries.join('\n')}\n};\n\n'
       '/// Registry/snippet flags keyed by native demo id.\n'
       'const Map<String, NativeDemoFlags> nativeDemoFlags = <String, NativeDemoFlags>{\n${flagEntries.join('\n')}\n};\n\n'
-      '// Deferred-library load futures mirror `_loaded` in the wasm dispatcher:\n'
-      '// cache one load per id, keep model construction fresh per host, and drop\n'
+      '// Deferred-library load futures cache one load per id:\n'
+      '// keep model construction fresh per host, and drop\n'
       '// failed loads so Retry can attempt the chunk fetch again.\n'
       'final Map<String, Future<void>> _loaded = <String, Future<void>>{};\n\n'
       'Future<void> _ensureLoaded(String id, Future<void> Function() loader) {\n'
@@ -1123,8 +1126,8 @@ String _generateWidgetRegistry(
       'const Set<String> nativeWidgetDemoIds = <String>{\n${idEntries.join('\n')}\n};\n\n'
       '/// Registry flags keyed by native widget demo id.\n'
       'const Map<String, NativeWidgetFlags> nativeWidgetFlags = <String, NativeWidgetFlags>{\n${flagEntries.join('\n')}\n};\n\n'
-      '// Deferred-library load futures mirror `_loaded` in the wasm dispatcher:\n'
-      '// cache one load per id, keep app construction fresh per host, and drop\n'
+      '// Deferred-library load futures cache one load per id:\n'
+      '// keep app construction fresh per host, and drop\n'
       '// failed loads so Retry can attempt the chunk fetch again.\n'
       'final Map<String, Future<void>> _loaded = <String, Future<void>>{};\n\n'
       'Future<void> _ensureLoaded(String id, Future<void> Function() loader) {\n'
@@ -1201,80 +1204,21 @@ void _installBridge(
   }
 }
 
-void _writeManifest({
-  required String websitePath,
-  required List<_NativeDemoEntry> registryTeaDemos,
-  required List<_NativeDemoEntry> registryWidgetDemos,
-  required List<_NativeDemoEntry> snippetDemos,
-  required _SnippetClassification classification,
-  required Map<String, String> excluded,
-}) {
-  final allRegistryDemos = <_NativeDemoEntry>[...registryTeaDemos, ...registryWidgetDemos];
-  final nativeSnippetCount = snippetDemos.where((demo) => !excluded.containsKey(demo.id)).length;
-  final nativeCount = allRegistryDemos.where((demo) => !excluded.containsKey(demo.id)).length + nativeSnippetCount;
-  final manifest = <String, Object?>{
-    'generatedBy': _generatorPath,
-    'registry': 'website/scripts/examples.json',
-    'demos': [
-      for (final demo in [...allRegistryDemos, ...snippetDemos])
-        <String, Object?>{
-          'id': demo.id,
+void _writeLiveDemoMeta(String path, List<_NativeDemoEntry> demos) {
+  final sorted = [...demos]..sort((a, b) => a.id.compareTo(b.id));
+  final payload = <String, Object?>{
+    'demos': {
+      for (final demo in sorted)
+        demo.id: <String, Object?>{
           'kind': demo.kind,
-          'entryMode': demo.entryMode,
-          if (demo.kind == 'widgets') 'widgetRootMode': demo.widgetRootMode,
-          'entrySource': demo.entrySource,
-          'entrySymbol': demo.entrySymbol,
-          if (demo.modelFactory != null) 'modelFactory': demo.modelFactory,
           'frameTick': demo.frameTick,
-          'native': !excluded.containsKey(demo.id),
+          'height': demo.height,
         },
-    ],
-    'native': <String, Object?>{
-      'count': nativeCount,
-      'tea': registryTeaDemos.where((demo) => !excluded.containsKey(demo.id)).length,
-      'widgets': registryWidgetDemos.where((demo) => !excluded.containsKey(demo.id)).length,
-      'snippets': nativeSnippetCount,
     },
-    'snippets': <String, Object?>{
-      'total': classification.runnable.length + classification.staticSnippets.length,
-      'runnable': classification.runnable.length,
-      'static': classification.staticSnippets.length,
-      'compiled': nativeSnippetCount,
-      'native': nativeSnippetCount,
-      'wasm': 0,
-      'staticByReason': classification.staticByReason,
-      'runnableDemos': [
-        for (final snippet in classification.runnable)
-          <String, Object?>{
-            'id': snippet.snippet.id,
-            'doc': snippet.snippet.docPath,
-            'fenceLine': snippet.snippet.fenceLine,
-            'fenceIndex': snippet.snippet.fenceIndex,
-            'entrySymbol': snippet.className,
-            if (snippet.modelFactory != null) 'modelFactory': snippet.modelFactory,
-            'frameTick': snippet.frameTick,
-          },
-      ],
-      'excluded': [
-        for (final demo in snippetDemos)
-          if (excluded.containsKey(demo.id))
-            <String, Object?>{
-              'id': demo.id,
-              'doc': demo.docPath,
-              'fenceLine': demo.fenceLine,
-              'reason': excluded[demo.id],
-            },
-      ],
-    },
-    'chunks': const <Object?>[],
-    'files': const <Object?>[],
   };
-  final outputDir = Directory(p.join(websitePath, 'static', 'live-demos'));
-  if (outputDir.existsSync()) outputDir.deleteSync(recursive: true);
-  outputDir.createSync(recursive: true);
-  File(
-    p.join(outputDir.path, 'manifest.json'),
-  ).writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(manifest)}\n');
+  File(path)
+    ..createSync(recursive: true)
+    ..writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(payload)}\n');
 }
 
 void main(List<String> args) {
@@ -1395,13 +1339,9 @@ void main(List<String> args) {
 
   writeIdsJson(idsJsonPath, nativeTeaDemos, excludedTea);
   writeIdsJson(widgetIdsJsonPath, nativeWidgetDemos, excludedWidgets);
-  _writeManifest(
-    websitePath: website.path,
-    registryTeaDemos: registryTeaDemos,
-    registryWidgetDemos: registryWidgetDemos,
-    snippetDemos: snippetDemos,
-    classification: classification,
-    excluded: allExcluded,
+  _writeLiveDemoMeta(
+    p.join(generatedDir, 'live_demo_meta.json'),
+    [...nativeTeaDemos, ...nativeWidgetDemos],
   );
 
   final nativeSnippets = nativeTeaDemos.where((demo) => demo.isSnippet).length;
@@ -1410,6 +1350,7 @@ void main(List<String> args) {
     '[native-demos] generated $teaRegistryCount native TEA registry + $nativeSnippets snippet demo(s) '
     'and ${nativeWidgetDemos.length} native widget demo(s) '
     '${allExcluded.isEmpty ? '(0 excluded)' : '— ${allExcluded.length} excluded fallback(s) '}'
-    '-> ${p.relative(outRegistry, from: website.path)}, ${p.relative(outWidgetRegistry, from: website.path)}',
+    '-> ${p.relative(outRegistry, from: website.path)}, ${p.relative(outWidgetRegistry, from: website.path)}, '
+    '.native-demos/live_demo_meta.json',
   );
 }

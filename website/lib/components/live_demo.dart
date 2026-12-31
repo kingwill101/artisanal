@@ -4,11 +4,10 @@ import 'package:jaspr/jaspr.dart';
 import 'live_demo_platform.dart';
 import 'live_demo_types.dart';
 
-/// Hybrid live demo wrapper: a Jaspr `@client` component that loads the
-/// existing deferred-wasm dispatcher (159 demos) exactly like the previous
-/// Docusaurus `LiveExample.tsx` — manifest-hash cache busting, streaming→bytes
-/// wasm compile fallback, deferred chunks as ArrayBuffers, visibility warm-up,
-/// focus badge, keep-alive while mounted, and Retry on error.
+/// Native live demo wrapper: a Jaspr `@client` component that runs every
+/// browser demo in-process through the generated deferred TEA/widgets
+/// registries — visibility warm-up, focus badge, keep-alive while mounted,
+/// fullscreen expand, and Retry on error.
 ///
 /// Every parameter is a primitive so jaspr_builder can serialize it into the
 /// hydration marker and reconstruct the component on the client.
@@ -36,8 +35,8 @@ final class LiveDemo extends StatefulComponent {
   /// Fixed stage height in CSS pixels. Width follows the column.
   final int height;
 
-  /// Registry hint retained for markup/config parity. The wasm dispatcher
-  /// already bakes frameTick/mouse behavior into `BrowserRunOptions`.
+  /// Registry hint retained for markup/config parity. The native client path
+  /// bakes frameTick/mouse behavior into `BrowserRunOptions`.
   final bool frameTick;
   final bool mouse;
 
@@ -55,8 +54,6 @@ class _LiveDemoState extends State<LiveDemo> {
   bool _started = false;
   LiveDemoWarmHandle? _warmth;
   LiveDemoSessionHandle? _session;
-
-  static const _basePath = '/live-demos/';
 
   String get _safeId => component.demoId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
   String get _figureId => 'live-demo-card-$_safeId';
@@ -92,7 +89,6 @@ class _LiveDemoState extends State<LiveDemo> {
       });
     }
     _session = startLiveDemoSession(
-      basePath: _basePath,
       demoId: component.demoId,
       containerId: _containerId,
       figureId: _figureId,
@@ -119,7 +115,7 @@ class _LiveDemoState extends State<LiveDemo> {
   }
 
   void _retry() {
-    clearLiveDemoRuntimeCache(_basePath);
+    clearLiveDemoRuntimeCache();
     _session?.dispose();
     _session = null;
     if (!_started) {

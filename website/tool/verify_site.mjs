@@ -11,16 +11,17 @@
 //     requests, deferred native part, click focus/badge/pixel change, Tab blur)
 //   * widgets implicitly_animated example: native WidgetApp demo; '+' triggers
 //     a tween that self-schedules Cmd.tick frames (canvas hash changes)
-//   * excluded widgets fallback (dataviz): still served by the wasm dispatcher
+//   * widgets dataviz example: native WidgetApp demo (zero /live-demos/
+//     requests, deferred native part, ready canvas)
 //   * search: header dropdown result + /search results page for "widgets"
 //   * dart full snippet page: first-15-lines partial + full source in details
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip
 //   * example pages: first-25-lines preview + <details> full source, scroll class
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
-//   * snippet classification counts + native registry coverage from the manifest
+//   * 162 native demos from generator meta + native registry coverage (0 exclusions)
 //   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
-//   * static assets 200, no GIFs in output, zero console errors/exceptions
+//   * static assets 200, no /live-demos/ output, no GIFs, zero console errors
 //
 // Usage: node tool/verify_site.mjs
 import http from 'node:http';
@@ -445,31 +446,7 @@ try {
     detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
   });
 
-  // ---- Snippet classification counts + native registry coverage ----
-  const liveManifest = JSON.parse(fs.readFileSync(path.join(webRoot, 'live-demos', 'manifest.json'), 'utf8'));
-  const snippetMeta = liveManifest.snippets;
-  assert(snippetMeta && typeof snippetMeta === 'object', 'live-demos manifest missing snippets classification');
-  const docFenceCount = countDartFullFences();
-  assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
-  assert(snippetMeta.total === docFenceCount, `manifest snippet total ${snippetMeta.total} != docs fence count ${docFenceCount}`);
-  assert(snippetMeta.runnable + snippetMeta.static === snippetMeta.total, 'manifest runnable + static != total snippets');
-  assert(snippetMeta.runnable > 0, 'expected at least one runnable snippet');
-  const snippetDemoEntries = liveManifest.demos.filter((demo) => demo.id.startsWith('snippet_'));
-  assert(snippetDemoEntries.length === snippetMeta.compiled, `manifest has ${snippetDemoEntries.length} snippet demos, expected ${snippetMeta.compiled}`);
-  assert(
-    snippetDemoEntries.every((demo) => demo.kind === 'tea' && demo.entryMode === 'class' && typeof demo.frameTick === 'boolean'),
-    'snippet demos must be tea class-mode entries with boolean frameTick',
-  );
-  const excludedCount = Array.isArray(snippetMeta.excluded) ? snippetMeta.excluded.length : 0;
-  assert(snippetMeta.runnable - excludedCount === snippetMeta.compiled, 'runnable - excluded != compiled snippets');
-  assert(snippetMeta.compiled === snippetMeta.native + snippetMeta.wasm, 'snippet compiled != native + wasm');
-  assert(snippetMeta.native === snippetDemoEntries.filter((demo) => demo.native === true).length, 'snippet native count mismatch');
-  assert(snippetMeta.wasm === snippetDemoEntries.filter((demo) => demo.native !== true).length, 'snippet wasm count mismatch');
-  assert(snippetMeta.wasm === 0, `expected zero wasm snippet demos, got ${snippetMeta.wasm}`);
-  assert(excludedCount === 0, `expected zero excluded snippets, got ${excludedCount}`);
-
-  // Native TEA + widgets demos: manifest metadata stays shared (hero/snippet
-  // resolution) while the wasm dispatcher compiles only excluded fallbacks.
+  // ---- Native live-demo metadata + registry coverage (zero exclusions) ----
   const readNativeConfig = (name) => {
     const file = path.join(websiteDir, '.native-demos', name);
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { native: [], excluded: {} };
@@ -480,70 +457,90 @@ try {
   const excludedNative = nativeConfig.excluded ?? {};
   const nativeWidgetIds = new Set(nativeWidgetConfig.native ?? []);
   const excludedNativeWidget = nativeWidgetConfig.excluded ?? {};
+  assert(nativeIds.size > 0, 'native_ids.json lists no native TEA demo ids');
   assert(nativeWidgetIds.size > 0, 'native_widget_ids.json lists no native widget demos');
-  const manifestNativeIds = new Set(liveManifest.demos.filter((demo) => demo.native === true).map((demo) => demo.id));
+  assert(
+    Object.keys(excludedNative).length === 0,
+    `native_ids.json lists excluded TEA demos: ${Object.keys(excludedNative).join(', ')}`,
+  );
+  assert(
+    Object.keys(excludedNativeWidget).length === 0,
+    `native_widget_ids.json lists excluded widget demos: ${Object.keys(excludedNativeWidget).join(', ')}`,
+  );
+
+  const metaPath = path.join(websiteDir, '.native-demos', 'live_demo_meta.json');
+  assert(fs.existsSync(metaPath), 'missing .native-demos/live_demo_meta.json');
+  const liveMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  const metaDemos =
+    liveMeta && typeof liveMeta.demos === 'object' && liveMeta.demos !== null && !Array.isArray(liveMeta.demos)
+      ? liveMeta.demos
+      : null;
+  assert(metaDemos, 'live_demo_meta.json missing demos map');
+  const metaEntries = Object.entries(metaDemos);
   const expectedNativeIds = new Set([...nativeIds, ...nativeWidgetIds]);
-  assert(liveManifest.native && liveManifest.native.count === manifestNativeIds.size, 'manifest native count mismatch');
   assert(
-    liveManifest.native.count === expectedNativeIds.size,
-    `manifest native count ${liveManifest.native.count} != native ids union ${expectedNativeIds.size}`,
+    metaEntries.length === expectedNativeIds.size && metaEntries.every(([id]) => expectedNativeIds.has(id)),
+    `live_demo_meta.json demo ids (${metaEntries.length}) != .native-demos/{native_ids,native_widget_ids}.json union (${expectedNativeIds.size})`,
   );
-  assert(
-    [...expectedNativeIds].every((id) => manifestNativeIds.has(id)) &&
-      [...manifestNativeIds].every((id) => expectedNativeIds.has(id)),
-    'manifest native demo ids != .native-demos/{native_ids,native_widget_ids}.json',
-  );
-  assert(liveManifest.native.widgets === nativeWidgetIds.size, `manifest native widgets ${liveManifest.native.widgets} != ${nativeWidgetIds.size}`);
-  assert(liveManifest.native.snippets === snippetMeta.native, 'manifest native snippets count mismatch');
-  const manifestDemoById = new Map(liveManifest.demos.map((demo) => [demo.id, demo]));
-  for (const [label, excludedMap] of [['TEA', excludedNative], ['widgets', excludedNativeWidget]]) {
-    for (const [id, reason] of Object.entries(excludedMap)) {
-      assert(!manifestNativeIds.has(id), `excluded ${label} demo ${id} still flagged native`);
-      const demo = manifestDemoById.get(id);
-      assert(demo && demo.native === false, `excluded ${label} demo ${id} missing from wasm manifest demos`);
-      assert(typeof reason === 'string' && reason.length > 0, `excluded ${label} demo ${id} missing reason`);
-    }
+  for (const [id, meta] of metaEntries) {
+    assert(meta && typeof meta === 'object', `live_demo_meta.json entry ${id} is not an object`);
+    assert(typeof meta.frameTick === 'boolean', `live_demo_meta.json entry ${id} missing boolean frameTick`);
+    assert(
+      meta.height === null || meta.height === undefined || typeof meta.height === 'number',
+      `live_demo_meta.json entry ${id} height is not a number`,
+    );
+    const expectedKind = nativeWidgetIds.has(id) ? 'widgets' : 'tea';
+    assert(meta.kind === expectedKind, `live_demo_meta.json entry ${id} kind ${meta.kind} != ${expectedKind}`);
   }
-  const wasmCompiledDemos = liveManifest.demos.filter((demo) => demo.native !== true);
+  const registryTeaIds = new Set(
+    registry.entries
+      .filter((entry) => entry.browser?.supported === true && entry.browser?.kind === 'tea')
+      .map((entry) => entry.browser.entryId),
+  );
+  const registryWidgetIds = new Set(
+    registry.entries
+      .filter((entry) => entry.browser?.supported === true && entry.browser?.kind === 'widgets')
+      .map((entry) => entry.browser.entryId),
+  );
+  const snippetDemoEntries = metaEntries.filter(([id]) => id.startsWith('snippet_'));
+  const expectedSnippetIds = [...nativeIds].filter((id) => !registryTeaIds.has(id));
   assert(
-    wasmCompiledDemos.every((demo) =>
-      demo.kind === 'widgets' ? excludedNativeWidget[demo.id] !== undefined : excludedNative[demo.id] !== undefined,
-    ),
-    'wasm dispatcher contains a demo that was not excluded natively',
+    snippetDemoEntries.length === expectedSnippetIds.length,
+    `live_demo_meta.json has ${snippetDemoEntries.length} snippet demos, expected ${expectedSnippetIds.length}`,
   );
   assert(
-    wasmCompiledDemos.length === Object.keys(excludedNative).length + Object.keys(excludedNativeWidget).length,
-    `wasm dispatcher demos (${wasmCompiledDemos.length}) != excluded ids (${Object.keys(excludedNative).length + Object.keys(excludedNativeWidget).length})`,
+    snippetDemoEntries.every(([, meta]) => meta.kind === 'tea' && typeof meta.frameTick === 'boolean'),
+    'snippet demos must be TEA entries with boolean frameTick',
   );
-  for (const id of [...Object.keys(excludedNative), ...Object.keys(excludedNativeWidget)]) {
-    assert(wasmCompiledDemos.some((demo) => demo.id === id), `excluded fallback demo ${id} missing from wasm manifest`);
-  }
-  const wasmFileBytes = liveManifest.files
-    .filter((file) => file.name.endsWith('.wasm'))
-    .reduce((sum, file) => sum + file.bytes, 0);
+  const docFenceCount = countDartFullFences();
+  assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
+  assert(
+    nativeIds.size === registryTeaIds.size + expectedSnippetIds.length,
+    `native TEA ids ${nativeIds.size} != ${registryTeaIds.size} registry + ${expectedSnippetIds.length} snippets`,
+  );
+  assert(
+    nativeWidgetIds.size === registryWidgetIds.size,
+    `native widget ids ${nativeWidgetIds.size} != ${registryWidgetIds.size} registry widgets`,
+  );
+  assert(
+    metaEntries.length === registryTeaIds.size + registryWidgetIds.size + expectedSnippetIds.length,
+    'native metadata total mismatch',
+  );
+
   summary.checks.push({
-    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live: ${snippetMeta.native} native, ${snippetMeta.wasm} wasm), ${snippetMeta.static} static; native demos: ${nativeIds.size} TEA + ${nativeWidgetIds.size} widgets, wasm fallback: ${wasmCompiledDemos.length}`,
+    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets, ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences`,
     ok: true,
     detail: {
-      total: snippetMeta.total,
-      runnable: snippetMeta.runnable,
-      static: snippetMeta.static,
-      compiled: snippetMeta.compiled,
-      native: snippetMeta.native,
-      wasm: snippetMeta.wasm,
-      staticByReason: snippetMeta.staticByReason,
-      excluded: excludedCount,
-      nativeDemos: manifestNativeIds.size,
+      total: metaEntries.length,
+      dartFullFences: docFenceCount,
+      snippetDemos: snippetDemoEntries.map(([id]) => id),
+      nativeDemos: metaEntries.length,
       nativeTeaDemos: nativeIds.size,
       nativeWidgetDemos: nativeWidgetIds.size,
       nativeExcluded: Object.keys(excludedNative).length,
       widgetExcluded: Object.keys(excludedNativeWidget).length,
       excludedWidgetIds: Object.keys(excludedNativeWidget),
       excludedWidgetReasons: excludedNativeWidget,
-      wasmDemos: wasmCompiledDemos.length,
-      wasmDemosIds: wasmCompiledDemos.map((demo) => demo.id),
-      wasmFiles: liveManifest.files.filter((file) => file.name.endsWith('.wasm')).length,
-      wasmBytes: wasmFileBytes,
     },
   });
 
@@ -555,7 +552,7 @@ try {
       if (entry.isDirectory()) walkOutput(full);
       else if (/\.(html|js|css|json|txt)$/.test(entry.name)) {
         const text = fs.readFileSync(full, 'utf8');
-        if (text.includes('/gifs/') || /\.gif\b/.test(text)) gifHits.push(path.relative(webRoot, full));
+        if (text.includes('/gifs/') || /\.gif(?=["'?#)\s]|$)/i.test(text)) gifHits.push(path.relative(webRoot, full));
       }
     }
   };
@@ -915,9 +912,8 @@ try {
   });
 
   // ---- Runnable guide snippet: embedded live demo + source toggle intact ----
-  const runnableSnippets = Array.isArray(snippetMeta.runnableDemos) ? snippetMeta.runnableDemos : [];
-  const targetSnippet = runnableSnippets.find((item) => item.doc === 'docs/guides/tui.md') ?? runnableSnippets[0];
-  assert(targetSnippet, 'manifest lists no runnable snippet demos to verify');
+  const targetSnippet = { id: 'snippet_guides_tui_0', doc: 'docs/guides/tui.md' };
+  assert(metaDemos[targetSnippet.id], `live_demo_meta.json missing runnable snippet ${targetSnippet.id}`);
   const docParts = targetSnippet.doc.replace(/^docs\//, '').replace(/\.mdx?$/, '').split('/');
   if (docParts.length > 1 && ['index', 'readme'].includes(docParts[docParts.length - 1].toLowerCase())) {
     docParts.pop();
@@ -1211,31 +1207,36 @@ try {
     },
   });
 
-  // ---- Excluded widgets fallback: excluded demos stay on the wasm dispatcher ----
-  const excludedWidgetIds = Object.keys(excludedNativeWidget);
-  for (const fallbackId of excludedWidgetIds) {
-    const fallbackEntry = entryForDemo(registry, fallbackId);
-    await navigate(routeForEntry(fallbackEntry));
-    await waitFor(async () => {
-      const s = await evaluate(CANVAS_STATE(fallbackId));
-      return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
-    }, `${fallbackId} fallback live demo ready`, 30000);
-    const fallbackState = await evaluate(CANVAS_STATE(fallbackId));
-    const fallbackResources = await currentResources();
-    const fallbackWasm = filterResources(fallbackResources, liveDemoWasmRegex);
-    assert(fallbackWasm.length > 0, `excluded ${fallbackId} demo should load the wasm fallback dispatcher`);
-    summary.checks.push({
-      name: `excluded widgets fallback (${excludedWidgetIds.join(', ')}): hybrid wasm dispatcher still serves excluded demos`,
-      ok: true,
-      detail: {
-        route: routeForEntry(fallbackEntry),
-        state: fallbackState.state,
-        nonBlack: fallbackState.nonBlack,
-        wasmRequests: basenames(fallbackWasm).slice(0, 5),
-        reasons: excludedNativeWidget,
-      },
-    });
-  }
+  // ---- Widgets dataviz example: native WidgetApp, zero /live-demos/ assets ----
+  const datavizEntry = entryForDemo(registry, 'dataviz');
+  await navigate(routeForEntry(datavizEntry));
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('dataviz'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, 'dataviz native live demo ready', 30000);
+  const datavizState = await evaluate(CANVAS_STATE('dataviz'));
+  const datavizResources = await currentResources();
+  const datavizWasm = filterResources(datavizResources, liveDemoWasmRegex);
+  const datavizLiveDemoResources = filterResources(datavizResources, liveDemoResourcesRegex);
+  const datavizNativeParts = filterResources(datavizResources, nativePartRegex);
+  assert(datavizWasm.length === 0, `dataviz must not fetch live-demos wasm, got ${datavizWasm.join(', ')}`);
+  assert(
+    datavizLiveDemoResources.length === 0,
+    `native dataviz page must make zero /live-demos/ requests, got ${datavizLiveDemoResources.join(', ')}`,
+  );
+  assert(datavizNativeParts.length > 0, 'dataviz native demo did not fetch a native deferred JS part');
+  summary.checks.push({
+    name: 'widgets dataviz example: native WidgetApp (zero /live-demos/ requests, deferred native part), ready',
+    ok: true,
+    detail: {
+      route: routeForEntry(datavizEntry),
+      state: datavizState.state,
+      nonBlack: datavizState.nonBlack,
+      nativePartsCount: datavizNativeParts.length,
+      nativePartsBytes: resourceBytes(datavizNativeParts),
+      wasmLiveDemoRequests: basenames(datavizWasm),
+    },
+  });
 
   // ---- Search: header dropdown + /search page ----
   await navigate('/docs/docs_index');
@@ -1290,34 +1291,22 @@ try {
     '/404.html',
     '/search-index.json',
     '/sitemap.xml',
-    '/live-demos/manifest.json',
     '/main.client.dart.js',
     '/favicon.svg',
   ];
-  if (wasmCompiledDemos.length > 0) {
-    directUrls.push('/live-demos/live-demos.mjs', '/live-demos/live-demos.wasm');
-  } else {
-    for (const name of ['live-demos.mjs', 'live-demos.wasm']) {
-      assert(!fs.existsSync(path.join(webRoot, 'live-demos', name)), `retired dispatcher asset remained: live-demos/${name}`);
-    }
-  }
   for (const url of directUrls) {
     const res = await fetch(origin + url);
     assert(res.ok, `URL not 200: ${url} -> ${res.status}`);
   }
-  const liveOutputFiles = fs.readdirSync(path.join(webRoot, 'live-demos')).sort();
-  const expectedLiveOutputFiles = ['manifest.json', ...liveManifest.files.map((file) => file.name)].sort();
+  assert(!fs.existsSync(path.join(webRoot, 'live-demos')), 'retired live-demos output directory remained');
   assert(
-    liveOutputFiles.join(',') === expectedLiveOutputFiles.join(','),
-    `live-demos output files [${liveOutputFiles}] != manifest [${expectedLiveOutputFiles}]`,
+    !fs.existsSync(path.join(websiteDir, 'static', 'live-demos')),
+    'SSR-only static/live-demos staging directory remained after build',
   );
   summary.checks.push({
-    name: 'static assets + key URLs return 200 (incl. /live-demos/manifest.json; dispatcher assets match fallback manifest)',
+    name: 'static assets + key URLs return 200 (no /live-demos/ output; dispatcher retired)',
     ok: true,
-    detail: {
-      liveDemosFiles: liveOutputFiles,
-      wasmFallbackDemos: wasmCompiledDemos.map((demo) => demo.id),
-    },
+    detail: { liveDemosOutput: false, staticLiveDemos: false },
   });
 
   assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join('\n')}`);

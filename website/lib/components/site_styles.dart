@@ -897,13 +897,6 @@ class SiteStyles extends StatelessComponent {
           attributes: {'id': 'artisanal-site-css'},
           children: [RawText(siteCss)],
         ),
-        // Tiny dynamic-import bridge for the hybrid live-demo client wrapper.
-        // Dynamic import is not expressible as a Dart external function, so
-        // the generated wasm loader is imported through this head helper.
-        script(
-          id: 'live-demo-module-loader',
-          content: 'globalThis.__artisanalImportLiveDemoModule = function (url) { return import(url); };',
-        ),
       ],
     );
   }
