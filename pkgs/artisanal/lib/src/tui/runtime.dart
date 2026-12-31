@@ -1,5 +1,6 @@
 export 'motion.dart';
 export 'motion_ticker.dart';
+export 'program_option.dart' show ProgramOption, ProgramBuilder, ProgramConfig;
 export 'game.dart';
 export 'behaviors/behaviors.dart';
 

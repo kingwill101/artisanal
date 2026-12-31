@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added the v1 program-options resolver preview (additive; no existing call
+  sites or `Program` construction changed): `ProgramOption` typed factories
+  (`.fullScreen()`, `.inline()`, `.fixed()`, `.fps()`, `.frameTicks()`,
+  `.filter()`, `.intercept()`, `.cancelOn()`, `.timeout()`, explicit clears,
+  and more), immutable `ProgramConfig.resolve(hostDefaults:, packageDefaults:,
+  options:)` snapshots with validation, and the setup-only `ProgramBuilder`
+  with group/configure extension support. Exported from `package:artisanal/tui.dart`.
+
 - Debug overlays and `RenderMetricsMsg` now report windowed delivered FPS
   (`RenderMetrics.deliveredFps`) against the configured target rate
   (`RenderMetrics.targetFps`) instead of the old gap-average `averageFps`.
