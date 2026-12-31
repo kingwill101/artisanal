@@ -1,0 +1,1 @@
+../../../pkgs/artisanal_widgets/example/implicitly_animated/main.dart
