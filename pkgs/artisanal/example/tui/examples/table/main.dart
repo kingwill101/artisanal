@@ -117,6 +117,25 @@ class TableDemoModel implements tui.Model {
         final city = table.selectedRow?[1] ?? '';
         return (this, tui.Cmd.printf("Let's go to %s!", [city]));
       }
+
+      // Copy the highlighted row as TSV through OSC 52 (terminal clipboard).
+      if (isRune &&
+          rune == 0x63 &&
+          !key.ctrl &&
+          !key.alt &&
+          !key.meta &&
+          !key.shift) {
+        final row = table.selectedRow;
+        if (row == null) return (this, null);
+        final payload = row.join('\t');
+        return (
+          this,
+          tui.Cmd.batch([
+            tui.Cmd.setClipboard(payload),
+            tui.Cmd.printf('Copied row: %s', [payload]),
+          ]),
+        );
+      }
     }
 
     final (newTable, cmd) = table.update(msg);
