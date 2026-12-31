@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Reworked `RenderMetrics` FPS reporting around a fixed ring buffer of
+  presented-frame timestamps (`endFrame`, including skipped frames and
+  excluding `metricsOnlyFrame` cycles). Added `deliveredFps` (frames presented
+  in the trailing one second, decaying naturally to 0 at idle),
+  `p50FrameTime`/`p95FrameTime`/`p99FrameTime` (nearest-rank percentiles over
+  retained inter-frame gaps, excluding suspension gaps of one second or more),
+  an injectable `monotonicMicros` clock for deterministic sampling, and the
+  host-configured `targetFps` field. `currentFps` is redefined to return
+  `deliveredFps`, and `summary()`/`toString()` now report delivered FPS and
+  target FPS when set. `averageFps` is deprecated in favour of `deliveredFps`
+  or `p95FrameTime` and keeps its legacy implementation, including its
+  idle-timeout behavior; `isIdle` remains diagnostic only and no longer zeros
+  the delivered rate.
 - Promoted the terminal screen interpreter from `artisanal_test` into
   Ultraviolet as `TerminalScreenDriver` plus `TerminalScreenSnapshot`,
   `TerminalScreenCell`, `TerminalScreenStyle`, colors, and match types exported

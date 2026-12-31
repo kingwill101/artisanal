@@ -22,18 +22,36 @@ import 'renderer.dart';
 /// Tracks render performance metrics including FPS, frame times, and render durations.
 ///
 /// This class maintains a rolling window of frame samples to calculate
-/// accurate averages and detect performance issues.
+/// accurate averages and detect performance issues, plus a fixed ring buffer
+/// of presented-frame timestamps for a trailing one-second delivered FPS
+/// count.
 final class RenderMetrics {
   /// Creates a new [RenderMetrics] instance.
   ///
   /// [sampleSize] determines how many frames are kept for averaging (default: 60).
-  RenderMetrics({int sampleSize = 60}) : _sampleSize = sampleSize {
+  ///
+  /// [monotonicMicros] supplies monotonic timestamps in microseconds for all
+  /// frame-timestamp sampling (inter-frame gaps and presented frames). When
+  /// omitted, an internal [Stopwatch] is used.
+  RenderMetrics({int sampleSize = 60, int Function()? monotonicMicros})
+    : _sampleSize = sampleSize,
+      // The public parameter name cannot be an initializing formal for the
+      // private field without exposing a private named parameter.
+      // ignore: prefer_initializing_formals
+      _monotonicMicros = monotonicMicros {
     _frameTimesMicros = List<int>.filled(sampleSize, 0);
     _renderTimesMicros = List<int>.filled(sampleSize, 0);
+    _presentedTimestamps = List<int>.filled(_presentedCapacity, 0);
     _clock.start();
   }
 
   final int _sampleSize;
+  final int Function()? _monotonicMicros;
+
+  /// Target frame rate configured by the renderer/host, when known.
+  ///
+  /// [RenderMetrics] only reports this value; it does not manage or enforce it.
+  double? targetFps;
 
   // Circular buffers for frame/render timing — O(1) insert, no allocations.
   late final List<int> _frameTimesMicros;
@@ -42,6 +60,16 @@ final class RenderMetrics {
   int _renderTimeCount = 0; // total items written to _renderTimes
   int _frameTimeIndex = 0; // next write position in _frameTimes
   int _renderTimeIndex = 0; // next write position in _renderTimes
+
+  /// Fixed capacity of the presented-frame timestamp ring buffer.
+  ///
+  /// Retains a full second of frames up to 512 fps in one preallocated list.
+  static const int _presentedCapacity = 512;
+  static const int _oneSecondMicros = 1000000;
+
+  late final List<int> _presentedTimestamps;
+  int _presentedCount = 0; // total presented frames recorded
+  int _presentedIndex = 0; // next write position in _presentedTimestamps
 
   // Monotonic clock — immune to wall-clock adjustments / NTP jumps.
   final Stopwatch _clock = Stopwatch();
@@ -60,7 +88,8 @@ final class RenderMetrics {
   /// automatically reset at the end of [endFrame].
   bool metricsOnlyFrame = false;
 
-  /// Duration after the last real frame beyond which FPS is reported as 0.
+  /// Duration after the last real frame beyond which [isIdle] is true and
+  /// deprecated [averageFps] reports 0.
   static const _idleTimeout = Duration(seconds: 2);
 
   /// Whether real (non-metrics-only) rendering is idle.
@@ -70,8 +99,12 @@ final class RenderMetrics {
   bool get isIdle {
     final lastFrame = _lastFrameElapsedMicros;
     if (lastFrame == null) return true;
-    return _clock.elapsedMicroseconds - lastFrame > _idleTimeout.inMicroseconds;
+    return _nowMicros() - lastFrame > _idleTimeout.inMicroseconds;
   }
+
+  int _nowMicros() => _monotonicMicros != null
+      ? _monotonicMicros()
+      : _clock.elapsedMicroseconds;
 
   /// Total number of frames rendered since creation or last reset.
   int get frameCount => _frameCount;
@@ -94,6 +127,11 @@ final class RenderMetrics {
   /// Number of valid entries in the render-time circular buffer.
   int get _renderTimeLength =>
       _renderTimeCount < _sampleSize ? _renderTimeCount : _sampleSize;
+
+  /// Number of valid entries in the presented-frame timestamp ring buffer.
+  int get _presentedLength => _presentedCount < _presentedCapacity
+      ? _presentedCount
+      : _presentedCapacity;
 
   /// Duration of the last render() call.
   Duration get lastRenderDuration =>
@@ -121,19 +159,35 @@ final class RenderMetrics {
     return Duration(microseconds: total ~/ n);
   }
 
-  /// Current FPS based on the last frame time.
-  /// Returns 0.0 when the application is idle (no real frames within the
-  /// timeout window).
-  double get currentFps {
-    if (isIdle) return 0.0;
-    final ft = lastFrameTime;
-    if (ft.inMicroseconds == 0) return 0.0;
-    return 1000000.0 / ft.inMicroseconds;
+  /// Frames presented in the trailing one second.
+  ///
+  /// Counts timestamps recorded by [endFrame] (including skipped frames, but
+  /// excluding [metricsOnlyFrame] cycles) whose age is under one second at the
+  /// current monotonic clock reading. The value decays naturally to 0 when no
+  /// frames are presented, so there is no idle-timeout cliff; suspension gaps
+  /// of a second or more fall out of the window without an explicit reset.
+  double get deliveredFps {
+    final int nowMicros = _nowMicros();
+    final int n = _presentedLength;
+    if (n == 0) return 0.0;
+    int count = 0;
+    int index = _presentedIndex;
+    for (int i = 0; i < n; i++) {
+      index = index == 0 ? _presentedCapacity - 1 : index - 1;
+      final int age = nowMicros - _presentedTimestamps[index];
+      if (age >= _oneSecondMicros) break;
+      if (age >= 0) count++;
+    }
+    return count.toDouble();
   }
+
+  /// Current FPS, redefined as [deliveredFps].
+  double get currentFps => deliveredFps;
 
   /// Average FPS over the sample window.
   /// Returns 0.0 when the application is idle (no real frames within the
   /// timeout window).
+  @Deprecated('Use deliveredFps (windowed) or p95FrameTime')
   double get averageFps {
     if (isIdle) return 0.0;
     final avg = averageFrameTime;
@@ -167,6 +221,42 @@ final class RenderMetrics {
     return 1000000.0 / minUs;
   }
 
+  /// Median frame time over retained non-suspension gap samples.
+  ///
+  /// Uses nearest-rank: with `n` eligible samples sorted ascending, the value
+  /// is the sample at 1-based rank `ceil(percentile / 100 * n)`. Gap samples
+  /// of one second or more are treated as suspension and excluded. Returns
+  /// [Duration.zero] when no eligible sample exists.
+  Duration get p50FrameTime => _frameTimePercentile(50);
+
+  /// 95th percentile frame time over retained non-suspension gap samples.
+  ///
+  /// See [p50FrameTime] for the nearest-rank definition and suspension guard.
+  Duration get p95FrameTime => _frameTimePercentile(95);
+
+  /// 99th percentile frame time over retained non-suspension gap samples.
+  ///
+  /// See [p50FrameTime] for the nearest-rank definition and suspension guard.
+  Duration get p99FrameTime => _frameTimePercentile(99);
+
+  Duration _frameTimePercentile(int percentile) {
+    final int n = _frameTimeLength;
+    if (n == 0) return Duration.zero;
+    // Allocate a copy for sorting on read only; this is outside the
+    // beginFrame/endFrame hot path and typically runs once per metrics tick.
+    final List<int> samples = <int>[];
+    for (int i = 0; i < n; i++) {
+      final int us = _frameTimesMicros[i];
+      if (us < _oneSecondMicros) {
+        samples.add(us);
+      }
+    }
+    if (samples.isEmpty) return Duration.zero;
+    samples.sort();
+    final int rank = (percentile * samples.length + 99) ~/ 100;
+    return Duration(microseconds: samples[rank - 1]);
+  }
+
   /// Percentage of time spent in render() vs total frame time.
   double get renderTimePercentage {
     final avg = averageFrameTime.inMicroseconds;
@@ -176,7 +266,7 @@ final class RenderMetrics {
 
   /// Call this at the start of each frame (before render).
   void beginFrame() {
-    final nowMicros = _clock.elapsedMicroseconds;
+    final nowMicros = _nowMicros();
     final lastFrame = _lastFrameElapsedMicros;
     if (!metricsOnlyFrame && lastFrame != null) {
       _frameTimesMicros[_frameTimeIndex] = nowMicros - lastFrame;
@@ -202,6 +292,9 @@ final class RenderMetrics {
       if (skipped) {
         _skippedFrames++;
       }
+      _presentedTimestamps[_presentedIndex] = _nowMicros();
+      _presentedIndex = (_presentedIndex + 1) % _presentedCapacity;
+      _presentedCount++;
     }
 
     _renderStopwatch.stop();
@@ -220,10 +313,13 @@ final class RenderMetrics {
   void reset() {
     _frameTimesMicros.fillRange(0, _sampleSize, 0);
     _renderTimesMicros.fillRange(0, _sampleSize, 0);
+    _presentedTimestamps.fillRange(0, _presentedCapacity, 0);
     _frameTimeIndex = 0;
     _renderTimeIndex = 0;
+    _presentedIndex = 0;
     _frameTimeCount = 0;
     _renderTimeCount = 0;
+    _presentedCount = 0;
     _lastFrameElapsedMicros = null;
     _frameCount = 0;
     _skippedFrames = 0;
@@ -232,8 +328,13 @@ final class RenderMetrics {
 
   /// Returns a summary string of current metrics.
   String summary() {
-    return 'FPS: ${averageFps.toStringAsFixed(1)} '
-        '(${minFps.toStringAsFixed(1)}-${maxFps.toStringAsFixed(1)}) | '
+    final target = targetFps;
+    final targetPart = target == null
+        ? ''
+        : ' | Target: ${target.toStringAsFixed(1)}';
+    return 'FPS: ${deliveredFps.toStringAsFixed(1)} '
+        '(${minFps.toStringAsFixed(1)}-${maxFps.toStringAsFixed(1)})'
+        '$targetPart | '
         'Frame: ${averageFrameTime.inMilliseconds}ms | '
         'Render: ${averageRenderDuration.inMicroseconds}µs '
         '(${renderTimePercentage.toStringAsFixed(1)}%) | '
@@ -241,10 +342,15 @@ final class RenderMetrics {
   }
 
   @override
-  String toString() =>
-      'RenderMetrics(fps: ${averageFps.toStringAsFixed(1)}, '
-      'frameTime: ${averageFrameTime.inMilliseconds}ms, '
-      'renderTime: ${averageRenderDuration.inMicroseconds}µs)';
+  String toString() {
+    final target = targetFps;
+    final targetPart = target == null
+        ? ''
+        : ', targetFps: ${target.toStringAsFixed(1)}';
+    return 'RenderMetrics(fps: ${deliveredFps.toStringAsFixed(1)}$targetPart, '
+        'frameTime: ${averageFrameTime.inMilliseconds}ms, '
+        'renderTime: ${averageRenderDuration.inMicroseconds}µs)';
+  }
 }
 
 // Upstream references:
@@ -393,7 +499,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
   ///
   /// Access this to monitor rendering performance:
   /// ```dart
-  /// print(renderer.metrics.averageFps);
+  /// print(renderer.metrics.deliveredFps);
   /// print(renderer.metrics.summary());
   /// ```
   final RenderMetrics metrics = RenderMetrics();
