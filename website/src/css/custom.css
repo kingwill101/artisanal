@@ -103,6 +103,35 @@
   color: #f0f4ec;
 }
 
+/* Example gallery runtime badges */
+.runtime-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 999px;
+  font-family: SFMono-Regular, 'Cascadia Code', 'Liberation Mono', consolas,
+    monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.runtime-badge--tea {
+  color: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+}
+
+.runtime-badge--widgets {
+  color: var(--ifm-color-info-dark);
+  border-color: var(--ifm-color-info-dark);
+}
+
+.runtime-badge--browser-live {
+  color: var(--ifm-color-success-dark);
+  border-color: var(--ifm-color-success-dark);
+}
+
 @media (max-width: 996px) {
   .navbar {
     padding: 0 16px;

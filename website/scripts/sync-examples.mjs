@@ -8,6 +8,9 @@
 //      (Docusaurus <Tabs>) plus a "Run it" block. Entries with
 //      `browser.supported: true` render the live <LiveExample> component in
 //      the Preview tab (the GIF, when present, stays as a collapsed fallback).
+//   4. writes docs/examples/index.md, the gallery landing page that groups
+//      every registry entry by category (alphabetical, matching llms.txt),
+//      with a runtime badge and a source reference per entry.
 //
 // Generated output (docs/examples/, website/static/gifs/) is gitignored and
 // rebuilt by `npm run sync:examples`, which also runs automatically before
@@ -45,6 +48,113 @@ function fenceFor(source) {
 
 function frontmatterValue(text) {
   return JSON.stringify(text);
+}
+
+// Read GitHub repository coordinates from docusaurus.config.ts when the site
+// declares them explicitly (editUrl, or a repo URL with a branch). The current
+// config has neither, so gallery source references stay repo-relative text --
+// never a fabricated GitHub URL.
+function githubBlobBase() {
+  const configPath = join(websiteDir, 'docusaurus.config.ts');
+  if (!existsSync(configPath)) return null;
+  const config = readFileSync(configPath, 'utf8');
+  const urls = [
+    ...config.matchAll(/^\s*(?:editUrl|repo):\s*['"]([^'"]+)['"]/gm),
+  ].map((match) => match[1]);
+  for (const url of urls) {
+    const match = url.match(
+      /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:edit|blob)\/([^/]+)\/?$/,
+    );
+    if (match) {
+      const [, owner, repo, branch] = match;
+      return `https://github.com/${owner}/${repo}/blob/${branch}/`;
+    }
+  }
+  return null;
+}
+
+function sourceReference(source, blobBase) {
+  if (blobBase) {
+    const encoded = source
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+    return `[\`${source}\`](${blobBase}${encoded})`;
+  }
+  return `\`${source}\``;
+}
+
+function sourceCell(entry, blobBase) {
+  const parts = [];
+  if (entry.source) parts.push(sourceReference(entry.source, blobBase));
+  const entrySource = entry.browser?.entrySource;
+  if (entrySource && entrySource !== entry.source) {
+    parts.push(`browser entry: ${sourceReference(entrySource, blobBase)}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : '—';
+}
+
+function runtimeBadge(entry) {
+  if (entry.browser?.supported === true) return 'browser-live';
+  return entry.category === 'widgets' ? 'widgets' : 'TEA';
+}
+
+function runtimeBadgeMarkup(entry) {
+  const badge = runtimeBadge(entry);
+  const modifier = badge.toLowerCase();
+  return `<span className="runtime-badge runtime-badge--${modifier}">${badge}</span>`;
+}
+
+function escapeTableCell(text) {
+  return String(text)
+    .replace(/\r?\n/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim();
+}
+
+function escapeLinkText(text) {
+  return escapeTableCell(text).replace(/\[/g, '\\[').replace(/\]/g, '\\]');
+}
+
+function compareEntries(a, b) {
+  const orderA = a.order ?? Number.MAX_SAFE_INTEGER;
+  const orderB = b.order ?? Number.MAX_SAFE_INTEGER;
+  return orderA - orderB || a.slug.localeCompare(b.slug);
+}
+
+function galleryPage(registry, blobBase) {
+  const grouped = new Map();
+  for (const entry of registry.entries) {
+    if (!grouped.has(entry.category)) grouped.set(entry.category, []);
+    grouped.get(entry.category).push(entry);
+  }
+  const lines = [
+    '---',
+    'title: "Example gallery"',
+    'description: "Browse every Artisanal example by category, with runtime badges, descriptions, and source references."',
+    'sidebar_position: 0',
+    '---',
+    '',
+    'Every example registered for the Artisanal docs, grouped by category. Each example page embeds its preview and the exact Dart source it runs. Examples marked `browser-live` also run in the browser on their own page.',
+    '',
+  ];
+  for (const categorySlug of [...grouped.keys()].sort()) {
+    const category = registry.categories?.[categorySlug];
+    const entries = [...grouped.get(categorySlug)].sort(compareEntries);
+    lines.push(`## ${category?.label ?? categorySlug}`, '');
+    if (category?.description) lines.push(category.description, '');
+    lines.push('| Example | Runtime | Description | Source |');
+    lines.push('| --- | --- | --- | --- |');
+    for (const entry of entries) {
+      const title = escapeLinkText(entry.title);
+      const tagline = escapeTableCell(entry.tagline ?? '');
+      lines.push(
+        `| [${title}](./${categorySlug}/${entry.slug}.md) | ${runtimeBadgeMarkup(entry)} | ${tagline} | ${sourceCell(entry, blobBase)} |`,
+      );
+    }
+    lines.push('');
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
 }
 
 function pageFor(entry, gifFile, fence, source) {
@@ -170,3 +280,7 @@ if (failures > 0) {
   console.error(`${failures} example(s) missing source or GIF`);
   process.exit(1);
 }
+
+const galleryPath = join(docsExamplesDir, 'index.md');
+writeFileSync(galleryPath, galleryPage(registry, githubBlobBase()));
+console.log('synced examples/index.md');
