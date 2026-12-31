@@ -185,6 +185,7 @@ final class BrowserHostBinding {
   bool _attached = false;
   bool _tornDown = false;
   bool _focused = false;
+  bool _hovered = false;
   int _activeMouseButton = -1;
 
   JSFunction? _onFocus;
@@ -194,6 +195,8 @@ final class BrowserHostBinding {
   JSFunction? _onMouseUp;
   JSFunction? _onMouseMove;
   JSFunction? _onWheel;
+  JSFunction? _onPointerEnter;
+  JSFunction? _onPointerLeave;
   JSFunction? _onPaste;
   JSFunction? _onBeforeUnload;
   web.ResizeObserver? _resizeObserver;
@@ -360,8 +363,20 @@ final class BrowserHostBinding {
       );
     }).toJS;
 
+    _onPointerEnter = ((web.Event _) {
+      if (!_tornDown) _hovered = true;
+    }).toJS;
+
+    _onPointerLeave = ((web.Event _) {
+      _hovered = false;
+    }).toJS;
+
     _onWheel = ((web.Event event) {
-      if (_tornDown || !mouse || !_focused) return;
+      // Wheel is captured while focused OR hovered: scrolling over an
+      // unfocused embed would otherwise scroll the host page, which makes
+      // embedded demos feel broken. Keyboard input stays focus-gated.
+      // Trade-off: the page cannot scroll via wheel over the demo rect.
+      if (_tornDown || !mouse || (!_focused && !_hovered)) return;
       final wheel = event as web.WheelEvent;
       final position = _mouseCellPosition(wheel);
       if (position == null) return;
@@ -399,6 +414,8 @@ final class BrowserHostBinding {
 
     canvas.addEventListener('focus', _onFocus!);
     canvas.addEventListener('blur', _onBlur!);
+    canvas.addEventListener('pointerenter', _onPointerEnter!);
+    canvas.addEventListener('pointerleave', _onPointerLeave!);
     canvas.addEventListener('keydown', _onKeyDown!);
     canvas.addEventListener('mousedown', _onMouseDown!);
     canvas.addEventListener('paste', _onPaste!);
@@ -435,6 +452,15 @@ final class BrowserHostBinding {
     _resizeObserver = null;
 
     final canvas = _elements.canvas;
+    _hovered = false;
+    final onPointerEnter = _onPointerEnter;
+    if (onPointerEnter != null) {
+      canvas.removeEventListener('pointerenter', onPointerEnter);
+    }
+    final onPointerLeave = _onPointerLeave;
+    if (onPointerLeave != null) {
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+    }
     final onFocus = _onFocus;
     if (onFocus != null) canvas.removeEventListener('focus', onFocus);
     final onBlur = _onBlur;

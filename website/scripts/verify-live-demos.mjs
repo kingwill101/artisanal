@@ -483,6 +483,11 @@ try {
   const counterFocused = await evaluate(STAGE_INFO);
   assert(counterFocused.focused, 'clicking counter canvas did not focus it');
   assert(counterFocused.badge.includes('Focused'), `badge not focused: ${counterFocused.badge}`);
+  // Mouse is enabled for live demos, so the focusing click itself is
+  // delivered to the model (counter shows a mouse-events line). The
+  // round-trip baseline is therefore the post-click frame, not the
+  // pre-click initial frame.
+  const counterBaseline = counterFocused;
 
   await pressKey('ArrowUp');
   const counterUp = await evaluate(STAGE_INFO);
@@ -495,7 +500,7 @@ try {
   assert(counterDown.hash === counterUp.hash, 'ArrowDown did not restore count=1 frame');
   await pressKey('j');
   const counterJ = await evaluate(STAGE_INFO);
-  assert(counterJ.hash === counterInitial.hash, 'j did not restore count=0 frame');
+  assert(counterJ.hash === counterBaseline.hash, 'j did not restore count=0 frame');
   summary.checks.push('counter: click-to-focus + ArrowUp/k/ArrowDown/j round-trip via canvas hashes');
 
   // Resize the card container; canvas backing size follows the container.
@@ -593,12 +598,13 @@ try {
   await sleep(250);
   const widgetsFocused = await evaluate(STAGE_INFO);
   assert(widgetsFocused.focused, 'clicking widgets canvas did not focus it');
+  const widgetsBaseline = widgetsFocused;
   await pressKey('=');
   const widgetsPlus = await evaluate(STAGE_INFO);
   assert(widgetsPlus.hash !== widgetsInitial.hash, 'pressing = did not repaint widgets demo');
   await pressKey('-');
   const widgetsMinus = await evaluate(STAGE_INFO);
-  assert(widgetsMinus.hash === widgetsInitial.hash, 'pressing - did not restore widgets baseline');
+  assert(widgetsMinus.hash === widgetsBaseline.hash, 'pressing - did not restore widgets baseline');
   summary.checks.push('widgets: click-to-focus + = / - round-trip updates progress value');
 
   // Keep-alive on off-screen scroll for widgets too.

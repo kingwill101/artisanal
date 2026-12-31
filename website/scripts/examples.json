@@ -28,7 +28,8 @@
         "kind": "widgets",
         "entryId": "buttons",
         "entrySource": "pkgs/artisanal_widgets/example/buttons/main.dart",
-        "entrySymbol": "ButtonShowcase"
+        "entrySymbol": "ButtonShowcase",
+        "frameTick": true
       }
     },
     {
@@ -45,7 +46,8 @@
         "kind": "widgets",
         "entryId": "inputs",
         "entrySource": "pkgs/artisanal_widgets/example/inputs/main.dart",
-        "entrySymbol": "InputShowcase"
+        "entrySymbol": "InputShowcase",
+        "frameTick": true
       }
     },
     {
@@ -62,7 +64,8 @@
         "kind": "widgets",
         "entryId": "text_field",
         "entrySource": "pkgs/artisanal_widgets/example/text-field/main.dart",
-        "entrySymbol": "TextFieldDemo"
+        "entrySymbol": "TextFieldDemo",
+        "frameTick": true
       }
     },
     {
@@ -79,7 +82,8 @@
         "kind": "widgets",
         "entryId": "text_area",
         "entrySource": "pkgs/artisanal_widgets/example/text-area/main.dart",
-        "entrySymbol": "TextAreaDemoScreen"
+        "entrySymbol": "TextAreaDemoScreen",
+        "frameTick": true
       }
     },
     {
@@ -96,7 +100,8 @@
         "kind": "widgets",
         "entryId": "tree_view",
         "entrySource": "pkgs/artisanal_widgets/example/tree_view/main.dart",
-        "entrySymbol": "TreeViewShowcase"
+        "entrySymbol": "TreeViewShowcase",
+        "frameTick": true
       }
     },
     {
@@ -113,7 +118,8 @@
         "kind": "widgets",
         "entryId": "tabs_nav",
         "entrySource": "pkgs/artisanal_widgets/example/tabs_nav/main.dart",
-        "entrySymbol": "TabsNavShowcase"
+        "entrySymbol": "TabsNavShowcase",
+        "frameTick": true
       }
     },
     {
@@ -130,7 +136,8 @@
         "kind": "widgets",
         "entryId": "selection_widgets",
         "entrySource": "pkgs/artisanal_widgets/example/selection/main.dart",
-        "entrySymbol": "SelectionShowcase"
+        "entrySymbol": "SelectionShowcase",
+        "frameTick": true
       }
     },
     {
@@ -147,7 +154,8 @@
         "kind": "widgets",
         "entryId": "progress_spinner",
         "entrySource": "pkgs/artisanal_widgets/example/progress_spinner/main.dart",
-        "entrySymbol": "ProgressSpinnerShowcase"
+        "entrySymbol": "ProgressSpinnerShowcase",
+        "frameTick": true
       }
     },
     {
@@ -164,7 +172,8 @@
         "kind": "widgets",
         "entryId": "slider",
         "entrySource": "pkgs/artisanal_widgets/example/slider/main.dart",
-        "entrySymbol": "SliderShowcase"
+        "entrySymbol": "SliderShowcase",
+        "frameTick": true
       }
     },
     {
@@ -181,7 +190,8 @@
         "kind": "widgets",
         "entryId": "scroll",
         "entrySource": "pkgs/artisanal_widgets/example/scroll/main.dart",
-        "entrySymbol": "ScrollDemo"
+        "entrySymbol": "ScrollDemo",
+        "frameTick": true
       }
     },
     {
@@ -208,7 +218,8 @@
         "kind": "widgets",
         "entryId": "help_view",
         "entrySource": "pkgs/artisanal_widgets/example/help_view/main.dart",
-        "entrySymbol": "HelpViewShowcase"
+        "entrySymbol": "HelpViewShowcase",
+        "frameTick": true
       }
     },
     {
@@ -285,7 +296,8 @@
         "kind": "widgets",
         "entryId": "action_chip",
         "entrySource": "pkgs/artisanal_widgets/example/action_chip/main.dart",
-        "entrySymbol": "ActionChipShowcase"
+        "entrySymbol": "ActionChipShowcase",
+        "frameTick": true
       }
     },
     {
@@ -302,7 +314,8 @@
         "kind": "widgets",
         "entryId": "animated_tint",
         "entrySource": "pkgs/artisanal_widgets/example/animated_tint/main.dart",
-        "entrySymbol": "AnimatedTintDemo"
+        "entrySymbol": "AnimatedTintDemo",
+        "frameTick": true
       }
     },
     {
@@ -329,7 +342,8 @@
         "kind": "widgets",
         "entryId": "ascii_text",
         "entrySource": "pkgs/artisanal_widgets/example/ascii_text/main.dart",
-        "entrySymbol": "AsciiTextDemo"
+        "entrySymbol": "AsciiTextDemo",
+        "frameTick": true
       }
     },
     {
@@ -346,7 +360,8 @@
         "kind": "widgets",
         "entryId": "badge_showcase",
         "entrySource": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
-        "entrySymbol": "BadgeShowcase"
+        "entrySymbol": "BadgeShowcase",
+        "frameTick": true
       }
     },
     {
@@ -363,7 +378,8 @@
         "kind": "widgets",
         "entryId": "block_focus",
         "entrySource": "pkgs/artisanal_widgets/example/block_focus/main.dart",
-        "entrySymbol": "BlockFocusDemo"
+        "entrySymbol": "BlockFocusDemo",
+        "frameTick": true
       }
     },
     {
@@ -380,7 +396,8 @@
         "kind": "widgets",
         "entryId": "builder",
         "entrySource": "pkgs/artisanal_widgets/example/builder/main.dart",
-        "entrySymbol": "BuilderExample"
+        "entrySymbol": "BuilderExample",
+        "frameTick": true
       }
     },
     {
@@ -397,7 +414,8 @@
         "kind": "widgets",
         "entryId": "card_panel_frame",
         "entrySource": "pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
-        "entrySymbol": "CardPanelShowcase"
+        "entrySymbol": "CardPanelShowcase",
+        "frameTick": true
       }
     },
     {
@@ -414,7 +432,8 @@
         "kind": "widgets",
         "entryId": "charting",
         "entrySource": "pkgs/artisanal_widgets/example/charting/main.dart",
-        "entrySymbol": "ChartShowcase"
+        "entrySymbol": "ChartShowcase",
+        "frameTick": true
       }
     },
     {
@@ -431,7 +450,8 @@
         "kind": "widgets",
         "entryId": "chip",
         "entrySource": "pkgs/artisanal_widgets/example/chip/main.dart",
-        "entrySymbol": "ChipShowcase"
+        "entrySymbol": "ChipShowcase",
+        "frameTick": true
       }
     },
     {
@@ -448,7 +468,8 @@
         "kind": "widgets",
         "entryId": "choice_chip",
         "entrySource": "pkgs/artisanal_widgets/example/choice_chip/main.dart",
-        "entrySymbol": "ChoiceChipShowcase"
+        "entrySymbol": "ChoiceChipShowcase",
+        "frameTick": true
       }
     },
     {
@@ -465,7 +486,8 @@
         "kind": "widgets",
         "entryId": "circular_progress_indicator",
         "entrySource": "pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
-        "entrySymbol": "CircularProgressIndicatorShowcase"
+        "entrySymbol": "CircularProgressIndicatorShowcase",
+        "frameTick": true
       }
     },
     {
@@ -482,7 +504,8 @@
         "kind": "widgets",
         "entryId": "clip_rect",
         "entrySource": "pkgs/artisanal_widgets/example/clip_rect/main.dart",
-        "entrySymbol": "ClipRectExample"
+        "entrySymbol": "ClipRectExample",
+        "frameTick": true
       }
     },
     {
@@ -499,7 +522,8 @@
         "kind": "widgets",
         "entryId": "code_editor",
         "entrySource": "pkgs/artisanal_widgets/example/code-editor/main.dart",
-        "entrySymbol": "CodeEditorDemoScreen"
+        "entrySymbol": "CodeEditorDemoScreen",
+        "frameTick": true
       }
     },
     {
@@ -516,7 +540,8 @@
         "kind": "widgets",
         "entryId": "colored_box",
         "entrySource": "pkgs/artisanal_widgets/example/colored_box/main.dart",
-        "entrySymbol": "ColoredBoxExample"
+        "entrySymbol": "ColoredBoxExample",
+        "frameTick": true
       }
     },
     {
@@ -533,7 +558,8 @@
         "kind": "widgets",
         "entryId": "command_palette",
         "entrySource": "pkgs/artisanal_widgets/example/command_palette/main.dart",
-        "entrySymbol": "CommandPaletteShowcase"
+        "entrySymbol": "CommandPaletteShowcase",
+        "frameTick": true
       }
     },
     {
@@ -550,7 +576,8 @@
         "kind": "widgets",
         "entryId": "container_align",
         "entrySource": "pkgs/artisanal_widgets/example/container_align/main.dart",
-        "entrySymbol": "ContainerAlignShowcase"
+        "entrySymbol": "ContainerAlignShowcase",
+        "frameTick": true
       }
     },
     {
@@ -567,7 +594,8 @@
         "kind": "widgets",
         "entryId": "data_table",
         "entrySource": "pkgs/artisanal_widgets/example/data_table/main.dart",
-        "entrySymbol": "DataTableShowcase"
+        "entrySymbol": "DataTableShowcase",
+        "frameTick": true
       }
     },
     {
@@ -584,7 +612,8 @@
         "kind": "widgets",
         "entryId": "dataviz",
         "entrySource": "pkgs/artisanal_widgets/example/dataviz/main.dart",
-        "entrySymbol": "DataVizDemo"
+        "entrySymbol": "DataVizDemo",
+        "frameTick": true
       }
     },
     {
@@ -601,7 +630,8 @@
         "kind": "widgets",
         "entryId": "debug_console",
         "entrySource": "pkgs/artisanal_widgets/example/debug_console/main.dart",
-        "entrySymbol": "DebugConsoleShowcaseScreen"
+        "entrySymbol": "DebugConsoleShowcaseScreen",
+        "frameTick": true
       }
     },
     {
@@ -618,7 +648,8 @@
         "kind": "widgets",
         "entryId": "debug_overlay",
         "entrySource": "pkgs/artisanal_widgets/example/debug_overlay/main.dart",
-        "entrySymbol": "DebugOverlayDemo"
+        "entrySymbol": "DebugOverlayDemo",
+        "frameTick": true
       }
     },
     {
@@ -635,7 +666,8 @@
         "kind": "widgets",
         "entryId": "decision_card",
         "entrySource": "pkgs/artisanal_widgets/example/decision_card/main.dart",
-        "entrySymbol": "DecisionCardShowcase"
+        "entrySymbol": "DecisionCardShowcase",
+        "frameTick": true
       }
     },
     {
@@ -652,7 +684,8 @@
         "kind": "widgets",
         "entryId": "decorated_box",
         "entrySource": "pkgs/artisanal_widgets/example/decorated_box/main.dart",
-        "entrySymbol": "DecoratedBoxExample"
+        "entrySymbol": "DecoratedBoxExample",
+        "frameTick": true
       }
     },
     {
@@ -669,7 +702,8 @@
         "kind": "widgets",
         "entryId": "decoration",
         "entrySource": "pkgs/artisanal_widgets/example/decoration/main.dart",
-        "entrySymbol": "DecorationShowcase"
+        "entrySymbol": "DecorationShowcase",
+        "frameTick": true
       }
     },
     {
@@ -686,7 +720,8 @@
         "kind": "widgets",
         "entryId": "drag",
         "entrySource": "pkgs/artisanal_widgets/example/drag/main.dart",
-        "entrySymbol": "DragDemo"
+        "entrySymbol": "DragDemo",
+        "frameTick": true
       }
     },
     {
@@ -703,7 +738,8 @@
         "kind": "widgets",
         "entryId": "dropdown_button",
         "entrySource": "pkgs/artisanal_widgets/example/dropdown_button/main.dart",
-        "entrySymbol": "DropdownButtonShowcase"
+        "entrySymbol": "DropdownButtonShowcase",
+        "frameTick": true
       }
     },
     {
@@ -720,7 +756,8 @@
         "kind": "widgets",
         "entryId": "editor_core_playground",
         "entrySource": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
-        "entrySymbol": "EditorCorePlaygroundScreen"
+        "entrySymbol": "EditorCorePlaygroundScreen",
+        "frameTick": true
       }
     },
     {
@@ -737,7 +774,8 @@
         "kind": "widgets",
         "entryId": "error_recovery",
         "entrySource": "pkgs/artisanal_widgets/example/error_recovery/main.dart",
-        "entrySymbol": "ErrorRecoveryDemo"
+        "entrySymbol": "ErrorRecoveryDemo",
+        "frameTick": true
       }
     },
     {
@@ -754,7 +792,8 @@
         "kind": "widgets",
         "entryId": "error_widget",
         "entrySource": "pkgs/artisanal_widgets/example/error_widget/main.dart",
-        "entrySymbol": "ErrorWidgetDemo"
+        "entrySymbol": "ErrorWidgetDemo",
+        "frameTick": true
       }
     },
     {
@@ -771,7 +810,8 @@
         "kind": "widgets",
         "entryId": "fade_modal_barrier",
         "entrySource": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
-        "entrySymbol": "FadeModalBarrierDemo"
+        "entrySymbol": "FadeModalBarrierDemo",
+        "frameTick": true
       }
     },
     {
@@ -788,7 +828,8 @@
         "kind": "widgets",
         "entryId": "filter_chip",
         "entrySource": "pkgs/artisanal_widgets/example/filter_chip/main.dart",
-        "entrySymbol": "FilterChipShowcase"
+        "entrySymbol": "FilterChipShowcase",
+        "frameTick": true
       }
     },
     {
@@ -805,7 +846,8 @@
         "kind": "widgets",
         "entryId": "flex_layout",
         "entrySource": "pkgs/artisanal_widgets/example/flex_layout/main.dart",
-        "entrySymbol": "FlexShowcase"
+        "entrySymbol": "FlexShowcase",
+        "frameTick": true
       }
     },
     {
@@ -822,7 +864,8 @@
         "kind": "widgets",
         "entryId": "focus",
         "entrySource": "pkgs/artisanal_widgets/example/focus/main.dart",
-        "entrySymbol": "FocusDemo"
+        "entrySymbol": "FocusDemo",
+        "frameTick": true
       }
     },
     {
@@ -839,7 +882,8 @@
         "kind": "widgets",
         "entryId": "gesture",
         "entrySource": "pkgs/artisanal_widgets/example/gesture/main.dart",
-        "entrySymbol": "GestureShowcase"
+        "entrySymbol": "GestureShowcase",
+        "frameTick": true
       }
     },
     {
@@ -856,7 +900,8 @@
         "kind": "widgets",
         "entryId": "git_diff",
         "entrySource": "pkgs/artisanal_widgets/example/git-diff/main.dart",
-        "entrySymbol": "DiffShowcase"
+        "entrySymbol": "DiffShowcase",
+        "frameTick": true
       }
     },
     {
@@ -873,7 +918,8 @@
         "kind": "widgets",
         "entryId": "history_panel",
         "entrySource": "pkgs/artisanal_widgets/example/history_panel/main.dart",
-        "entrySymbol": "HistoryPanelShowcase"
+        "entrySymbol": "HistoryPanelShowcase",
+        "frameTick": true
       }
     },
     {
@@ -900,7 +946,8 @@
         "kind": "widgets",
         "entryId": "hyperlink_text",
         "entrySource": "pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
-        "entrySymbol": "HyperlinkTextShowcase"
+        "entrySymbol": "HyperlinkTextShowcase",
+        "frameTick": true
       }
     },
     {
@@ -917,7 +964,8 @@
         "kind": "widgets",
         "entryId": "image",
         "entrySource": "pkgs/artisanal_widgets/example/image/main.dart",
-        "entrySymbol": "ImageDemo"
+        "entrySymbol": "ImageDemo",
+        "frameTick": true
       }
     },
     {
@@ -944,7 +992,8 @@
         "kind": "widgets",
         "entryId": "implicitly_animated",
         "entrySource": "pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
-        "entrySymbol": "ImplicitlyAnimatedDemo"
+        "entrySymbol": "ImplicitlyAnimatedDemo",
+        "frameTick": true
       }
     },
     {
@@ -961,7 +1010,8 @@
         "kind": "widgets",
         "entryId": "inherited_widget",
         "entrySource": "pkgs/artisanal_widgets/example/inherited-widget/main.dart",
-        "entrySymbol": "ThemeHost"
+        "entrySymbol": "ThemeHost",
+        "frameTick": true
       }
     },
     {
@@ -978,7 +1028,8 @@
         "kind": "widgets",
         "entryId": "inline_build_monitor",
         "entrySource": "pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
-        "entrySymbol": "InlineBuildMonitorApp"
+        "entrySymbol": "InlineBuildMonitorApp",
+        "frameTick": true
       }
     },
     {
@@ -995,7 +1046,8 @@
         "kind": "widgets",
         "entryId": "inline_status_dashboard",
         "entrySource": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
-        "entrySymbol": "InlineWidgetDashboardApp"
+        "entrySymbol": "InlineWidgetDashboardApp",
+        "frameTick": true
       }
     },
     {
@@ -1012,7 +1064,8 @@
         "kind": "widgets",
         "entryId": "input_chip",
         "entrySource": "pkgs/artisanal_widgets/example/input_chip/main.dart",
-        "entrySymbol": "InputChipShowcase"
+        "entrySymbol": "InputChipShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1029,7 +1082,8 @@
         "kind": "widgets",
         "entryId": "layout_widgets",
         "entrySource": "pkgs/artisanal_widgets/example/layout/main.dart",
-        "entrySymbol": "LayoutShowcase"
+        "entrySymbol": "LayoutShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1046,7 +1100,8 @@
         "kind": "widgets",
         "entryId": "layout_builder",
         "entrySource": "pkgs/artisanal_widgets/example/layout_builder/main.dart",
-        "entrySymbol": "LayoutBuilderExample"
+        "entrySymbol": "LayoutBuilderExample",
+        "frameTick": true
       }
     },
     {
@@ -1063,7 +1118,8 @@
         "kind": "widgets",
         "entryId": "limited_box",
         "entrySource": "pkgs/artisanal_widgets/example/limited_box/main.dart",
-        "entrySymbol": "LimitedBoxDemo"
+        "entrySymbol": "LimitedBoxDemo",
+        "frameTick": true
       }
     },
     {
@@ -1080,7 +1136,8 @@
         "kind": "widgets",
         "entryId": "linear_progress_indicator",
         "entrySource": "pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
-        "entrySymbol": "LinearProgressIndicatorShowcase"
+        "entrySymbol": "LinearProgressIndicatorShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1097,7 +1154,8 @@
         "kind": "widgets",
         "entryId": "list_accordion",
         "entrySource": "pkgs/artisanal_widgets/example/list_accordion/main.dart",
-        "entrySymbol": "ListAccordionShowcase"
+        "entrySymbol": "ListAccordionShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1114,7 +1172,8 @@
         "kind": "widgets",
         "entryId": "markdown_editor",
         "entrySource": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
-        "entrySymbol": "MarkdownEditorDemo"
+        "entrySymbol": "MarkdownEditorDemo",
+        "frameTick": true
       }
     },
     {
@@ -1131,7 +1190,8 @@
         "kind": "widgets",
         "entryId": "markdown_text",
         "entrySource": "pkgs/artisanal_widgets/example/markdown_text/main.dart",
-        "entrySymbol": "MarkdownTextDemo"
+        "entrySymbol": "MarkdownTextDemo",
+        "frameTick": true
       }
     },
     {
@@ -1148,7 +1208,8 @@
         "kind": "widgets",
         "entryId": "metric_display",
         "entrySource": "pkgs/artisanal_widgets/example/metric_display/main.dart",
-        "entrySymbol": "MetricDisplayShowcase"
+        "entrySymbol": "MetricDisplayShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1165,7 +1226,8 @@
         "kind": "widgets",
         "entryId": "modal_drawer",
         "entrySource": "pkgs/artisanal_widgets/example/modal_drawer/main.dart",
-        "entrySymbol": "ModalDrawerShowcase"
+        "entrySymbol": "ModalDrawerShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1182,7 +1244,8 @@
         "kind": "widgets",
         "entryId": "navigator",
         "entrySource": "pkgs/artisanal_widgets/example/navigator/main.dart",
-        "entrySymbol": "NavigatorDemo"
+        "entrySymbol": "NavigatorDemo",
+        "frameTick": true
       }
     },
     {
@@ -1209,7 +1272,8 @@
         "kind": "widgets",
         "entryId": "overflow_box",
         "entrySource": "pkgs/artisanal_widgets/example/overflow_box/main.dart",
-        "entrySymbol": "OverflowBoxDemo"
+        "entrySymbol": "OverflowBoxDemo",
+        "frameTick": true
       }
     },
     {
@@ -1226,7 +1290,8 @@
         "kind": "widgets",
         "entryId": "overlay",
         "entrySource": "pkgs/artisanal_widgets/example/overlay/main.dart",
-        "entrySymbol": "OverlayDemo"
+        "entrySymbol": "OverlayDemo",
+        "frameTick": true
       }
     },
     {
@@ -1253,7 +1318,8 @@
         "kind": "widgets",
         "entryId": "progress_styles",
         "entrySource": "pkgs/artisanal_widgets/example/progress_styles/main.dart",
-        "entrySymbol": "ProgressStylesExample"
+        "entrySymbol": "ProgressStylesExample",
+        "frameTick": true
       }
     },
     {
@@ -1270,7 +1336,8 @@
         "kind": "widgets",
         "entryId": "range_slider",
         "entrySource": "pkgs/artisanal_widgets/example/range_slider/main.dart",
-        "entrySymbol": "RangeSliderShowcase"
+        "entrySymbol": "RangeSliderShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1297,7 +1364,8 @@
         "kind": "widgets",
         "entryId": "rich_text",
         "entrySource": "pkgs/artisanal_widgets/example/rich_text/main.dart",
-        "entrySymbol": "RichTextDemo"
+        "entrySymbol": "RichTextDemo",
+        "frameTick": true
       }
     },
     {
@@ -1314,7 +1382,8 @@
         "kind": "widgets",
         "entryId": "row_column",
         "entrySource": "pkgs/artisanal_widgets/example/row_column/main.dart",
-        "entrySymbol": "RowColumnShowcase"
+        "entrySymbol": "RowColumnShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1331,7 +1400,8 @@
         "kind": "widgets",
         "entryId": "scroll_area",
         "entrySource": "pkgs/artisanal_widgets/example/scroll_area/main.dart",
-        "entrySymbol": "ScrollAreaShowcase"
+        "entrySymbol": "ScrollAreaShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1348,7 +1418,8 @@
         "kind": "widgets",
         "entryId": "sparkline_enhancements",
         "entrySource": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
-        "entrySymbol": "SparklineEnhancementsShowcase"
+        "entrySymbol": "SparklineEnhancementsShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1365,7 +1436,8 @@
         "kind": "widgets",
         "entryId": "splitview_sidebar",
         "entrySource": "pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
-        "entrySymbol": "SplitViewShowcase"
+        "entrySymbol": "SplitViewShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1382,7 +1454,8 @@
         "kind": "widgets",
         "entryId": "stack",
         "entrySource": "pkgs/artisanal_widgets/example/stack/main.dart",
-        "entrySymbol": "StackShowcase"
+        "entrySymbol": "StackShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1399,7 +1472,8 @@
         "kind": "widgets",
         "entryId": "status_line",
         "entrySource": "pkgs/artisanal_widgets/example/status_line/main.dart",
-        "entrySymbol": "StatusLineShowcase"
+        "entrySymbol": "StatusLineShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1416,7 +1490,8 @@
         "kind": "widgets",
         "entryId": "step_indicator",
         "entrySource": "pkgs/artisanal_widgets/example/step_indicator/main.dart",
-        "entrySymbol": "StepIndicatorShowcase"
+        "entrySymbol": "StepIndicatorShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1433,7 +1508,8 @@
         "kind": "widgets",
         "entryId": "text",
         "entrySource": "pkgs/artisanal_widgets/example/text/main.dart",
-        "entrySymbol": "TextShowcase"
+        "entrySymbol": "TextShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1450,7 +1526,8 @@
         "kind": "widgets",
         "entryId": "text_editor",
         "entrySource": "pkgs/artisanal_widgets/example/text-editor/main.dart",
-        "entrySymbol": "TextEditorDemoScreen"
+        "entrySymbol": "TextEditorDemoScreen",
+        "frameTick": true
       }
     },
     {
@@ -1467,7 +1544,8 @@
         "kind": "widgets",
         "entryId": "text_style",
         "entrySource": "pkgs/artisanal_widgets/example/text_style/main.dart",
-        "entrySymbol": "TextStyleShowcase"
+        "entrySymbol": "TextStyleShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1484,7 +1562,8 @@
         "kind": "widgets",
         "entryId": "theme",
         "entrySource": "pkgs/artisanal_widgets/example/theme/main.dart",
-        "entrySymbol": "ThemeShowcase"
+        "entrySymbol": "ThemeShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1501,7 +1580,8 @@
         "kind": "widgets",
         "entryId": "tint",
         "entrySource": "pkgs/artisanal_widgets/example/tint/main.dart",
-        "entrySymbol": "TintDemo"
+        "entrySymbol": "TintDemo",
+        "frameTick": true
       }
     },
     {
@@ -1528,7 +1608,8 @@
         "kind": "widgets",
         "entryId": "transform",
         "entrySource": "pkgs/artisanal_widgets/example/transform/main.dart",
-        "entrySymbol": "TransformDemo"
+        "entrySymbol": "TransformDemo",
+        "frameTick": true
       }
     },
     {
@@ -1545,7 +1626,8 @@
         "kind": "widgets",
         "entryId": "uv_effects",
         "entrySource": "pkgs/artisanal_widgets/example/uv_effects/main.dart",
-        "entrySymbol": "UvEffectsDemo"
+        "entrySymbol": "UvEffectsDemo",
+        "frameTick": true
       }
     },
     {
@@ -1562,7 +1644,8 @@
         "kind": "widgets",
         "entryId": "vertical_divider",
         "entrySource": "pkgs/artisanal_widgets/example/vertical_divider/main.dart",
-        "entrySymbol": "VerticalDividerExample"
+        "entrySymbol": "VerticalDividerExample",
+        "frameTick": true
       }
     },
     {
@@ -1579,7 +1662,8 @@
         "kind": "widgets",
         "entryId": "widget_app",
         "entrySource": "pkgs/artisanal_widgets/example/widget-app/main.dart",
-        "entrySymbol": "CounterApp"
+        "entrySymbol": "CounterApp",
+        "frameTick": true
       }
     },
     {
@@ -1596,7 +1680,8 @@
         "kind": "widgets",
         "entryId": "widget_features",
         "entrySource": "pkgs/artisanal_widgets/example/widget_features/main.dart",
-        "entrySymbol": "FeatureShowcase"
+        "entrySymbol": "FeatureShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1613,7 +1698,8 @@
         "kind": "widgets",
         "entryId": "wizard",
         "entrySource": "pkgs/artisanal_widgets/example/wizard/main.dart",
-        "entrySymbol": "WizardShowcaseScreen"
+        "entrySymbol": "WizardShowcaseScreen",
+        "frameTick": true
       }
     },
     {
@@ -1630,7 +1716,8 @@
         "kind": "widgets",
         "entryId": "wrap_divider",
         "entrySource": "pkgs/artisanal_widgets/example/wrap_divider/main.dart",
-        "entrySymbol": "WrapDividerShowcase"
+        "entrySymbol": "WrapDividerShowcase",
+        "frameTick": true
       }
     },
     {
@@ -1766,7 +1853,8 @@
         "entryId": "uv_tui_demo",
         "entrySource": "pkgs/artisanal/example/uv_tui_demo/model.dart",
         "entrySymbol": "NexusModel",
-        "modelFactory": "initial"
+        "modelFactory": "initial",
+        "frameTick": true
       }
     },
     {
@@ -1820,7 +1908,8 @@
         "kind": "tea",
         "entryId": "cellbuffer",
         "entrySource": "pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
-        "entrySymbol": "CellbufferModel"
+        "entrySymbol": "CellbufferModel",
+        "frameTick": true
       }
     },
     {
@@ -1847,7 +1936,8 @@
         "kind": "tea",
         "entryId": "components_host",
         "entrySource": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
-        "entrySymbol": "createBrowserModel"
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true
       }
     },
     {
@@ -1900,7 +1990,8 @@
         "kind": "tea",
         "entryId": "debounce",
         "entrySource": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
-        "entrySymbol": "DebounceModel"
+        "entrySymbol": "DebounceModel",
+        "frameTick": true
       }
     },
     {
@@ -1938,7 +2029,8 @@
         "entryId": "eyes",
         "entrySource": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
         "entrySymbol": "EyesModel",
-        "modelFactory": "initial"
+        "modelFactory": "initial",
+        "frameTick": true
       }
     },
     {
@@ -2212,7 +2304,8 @@
         "entryId": "package_manager",
         "entrySource": "pkgs/artisanal/example/tui/examples/package-manager/main.dart",
         "entrySymbol": "PackageManagerModel",
-        "modelFactory": "initial"
+        "modelFactory": "initial",
+        "frameTick": true
       }
     },
     {
@@ -2276,7 +2369,8 @@
         "kind": "tea",
         "entryId": "progress_animated",
         "entrySource": "pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
-        "entrySymbol": "ProgressAnimatedModel"
+        "entrySymbol": "ProgressAnimatedModel",
+        "frameTick": true
       }
     },
     {
@@ -2303,7 +2397,8 @@
         "kind": "tea",
         "entryId": "progress_static",
         "entrySource": "pkgs/artisanal/example/tui/examples/progress-static/main.dart",
-        "entrySymbol": "ProgressStaticModel"
+        "entrySymbol": "ProgressStaticModel",
+        "frameTick": true
       }
     },
     {
@@ -2629,7 +2724,8 @@
         "entryId": "views",
         "entrySource": "pkgs/artisanal/example/tui/examples/views/main.dart",
         "entrySymbol": "ViewsModel",
-        "modelFactory": "initial"
+        "modelFactory": "initial",
+        "frameTick": true
       }
     },
     {
@@ -2680,7 +2776,8 @@
         "kind": "widgets",
         "entryId": "scrollbar",
         "entrySource": "pkgs/artisanal_widgets/example/scrollbar/main.dart",
-        "entrySymbol": "ScrollbarDemo"
+        "entrySymbol": "ScrollbarDemo",
+        "frameTick": true
       }
     },
     {
@@ -2712,7 +2809,8 @@
         "kind": "tea",
         "entryId": "agent",
         "entrySource": "pkgs/artisanal/example/tui/agent_demo.dart",
-        "entrySymbol": "AgentDemoModel"
+        "entrySymbol": "AgentDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2728,7 +2826,8 @@
         "kind": "tea",
         "entryId": "agent_chat",
         "entrySource": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
-        "entrySymbol": "AgentChatDemoModel"
+        "entrySymbol": "AgentChatDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2760,7 +2859,8 @@
         "kind": "tea",
         "entryId": "assistant",
         "entrySource": "pkgs/artisanal/example/tui/assistant_demo.dart",
-        "entrySymbol": "AssistantDemoModel"
+        "entrySymbol": "AssistantDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2828,7 +2928,8 @@
         "kind": "tea",
         "entryId": "dashboard",
         "entrySource": "pkgs/artisanal/example/tui/dashboard_demo.dart",
-        "entrySymbol": "DashboardModel"
+        "entrySymbol": "DashboardModel",
+        "frameTick": true
       }
     },
     {
@@ -2844,7 +2945,8 @@
         "kind": "tea",
         "entryId": "deploy",
         "entrySource": "pkgs/artisanal/example/tui/deploy_demo.dart",
-        "entrySymbol": "DeployDemoModel"
+        "entrySymbol": "DeployDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2885,7 +2987,8 @@
         "kind": "tea",
         "entryId": "earth",
         "entrySource": "pkgs/artisanal/example/tui/earth_demo.dart",
-        "entrySymbol": "EarthDemoModel"
+        "entrySymbol": "EarthDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2910,7 +3013,8 @@
         "kind": "tea",
         "entryId": "events",
         "entrySource": "pkgs/artisanal/example/tui/events_demo.dart",
-        "entrySymbol": "EventsModel"
+        "entrySymbol": "EventsModel",
+        "frameTick": true
       }
     },
     {
@@ -2942,7 +3046,8 @@
         "kind": "tea",
         "entryId": "fireworks",
         "entrySource": "pkgs/artisanal/example/tui/fireworks_demo.dart",
-        "entrySymbol": "FireworksDemoModel"
+        "entrySymbol": "FireworksDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -2958,7 +3063,8 @@
         "kind": "tea",
         "entryId": "fluid",
         "entrySource": "pkgs/artisanal/example/tui/fluid_demo.dart",
-        "entrySymbol": "FluidDemoModel"
+        "entrySymbol": "FluidDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3031,7 +3137,8 @@
         "kind": "tea",
         "entryId": "globe",
         "entrySource": "pkgs/artisanal/example/tui/globe_demo.dart",
-        "entrySymbol": "GlobeDemoModel"
+        "entrySymbol": "GlobeDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3047,7 +3154,8 @@
         "kind": "tea",
         "entryId": "golden_demo",
         "entrySource": "pkgs/artisanal/example/tui/golden_demo.dart",
-        "entrySymbol": "createBrowserModel"
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true
       }
     },
     {
@@ -3063,7 +3171,8 @@
         "kind": "tea",
         "entryId": "graph",
         "entrySource": "pkgs/artisanal/example/tui/graph_demo.dart",
-        "entrySymbol": "GraphDemoModel"
+        "entrySymbol": "GraphDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3095,7 +3204,8 @@
         "kind": "tea",
         "entryId": "koi",
         "entrySource": "pkgs/artisanal/example/tui/koi_demo.dart",
-        "entrySymbol": "KoiDemoModel"
+        "entrySymbol": "KoiDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3127,7 +3237,8 @@
         "kind": "tea",
         "entryId": "logs",
         "entrySource": "pkgs/artisanal/example/tui/logs_demo.dart",
-        "entrySymbol": "LogDemoModel"
+        "entrySymbol": "LogDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3184,7 +3295,8 @@
         "kind": "tea",
         "entryId": "radar",
         "entrySource": "pkgs/artisanal/example/tui/radar_demo.dart",
-        "entrySymbol": "RadarDemoModel"
+        "entrySymbol": "RadarDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3200,7 +3312,8 @@
         "kind": "tea",
         "entryId": "regions",
         "entrySource": "pkgs/artisanal/example/tui/regions_demo.dart",
-        "entrySymbol": "RegionsDemoModel"
+        "entrySymbol": "RegionsDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3216,7 +3329,8 @@
         "kind": "tea",
         "entryId": "ridgeline",
         "entrySource": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
-        "entrySymbol": "RidgelineDemoModel"
+        "entrySymbol": "RidgelineDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3232,7 +3346,8 @@
         "kind": "tea",
         "entryId": "rollout",
         "entrySource": "pkgs/artisanal/example/tui/rollout_demo.dart",
-        "entrySymbol": "RolloutDemoModel"
+        "entrySymbol": "RolloutDemoModel",
+        "frameTick": true
       }
     },
     {
@@ -3273,7 +3388,8 @@
         "kind": "tea",
         "entryId": "shader",
         "entrySource": "pkgs/artisanal/example/tui/shader_demo.dart",
-        "entrySymbol": "ShaderDemoModel"
+        "entrySymbol": "ShaderDemoModel",
+        "frameTick": true
       }
     },
     {
