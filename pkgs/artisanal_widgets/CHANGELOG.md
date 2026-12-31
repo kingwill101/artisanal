@@ -2,6 +2,21 @@
 
 ## 0.5.0
 
+- `NavigationList` gains optional grouped rendering via `groupOf`, `headerOf`,
+  `separatorBetweenGroups`, `separatorAfter`, and `separatorText`, mirroring
+  `CollectionBehavior` (which wraps the internal `ListSource`). Headers and
+  separators are drawable-only rows: navigation, typeahead, activation, and
+  selection remain in item index space, so structural rows are never
+  focusable, highlightable, or selectable. `itemBuilder` is called only for
+  item rows; header and separator rows render through optional `headerBuilder`
+  and `separatorBuilder` (defaults exposed as
+  `NavigationList.defaultHeaderBuilder` / `defaultSeparatorBuilder`) using the
+  new `NavigationListRowSpec` facts (`kind`, `isItem`/`isHeader`/`isSeparator`,
+  `label`, `group`, `groupLabel`). `NavigationListItemSpec` now extends
+  `NavigationListRowSpec`, keeps all existing required constructor parameters,
+  and adds optional `group`/`groupLabel` defaults so existing custom specs and
+  builders stay compatible.
+
 - `NavigationList` gains optional behavior-owned selection via
   `selectionMode` (`NavigationSelectionMode.none` default, `single`,
   `multiple`), `initialSelectedValues` (uncontrolled seed), `selectedValues`

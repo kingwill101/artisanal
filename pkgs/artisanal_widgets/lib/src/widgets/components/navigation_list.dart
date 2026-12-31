@@ -3,33 +3,114 @@ import 'package:artisanal/runtime.dart';
 import '_component_foundation.dart';
 import 'widget_behavior_context.dart';
 
+/// Kind of row rendered by a [NavigationList].
+///
+/// Item rows come from [NavigationList.items]; header and separator rows are
+/// structural rows projected by grouped mode and are never focusable,
+/// highlightable, or selectable.
+enum NavigationListRowKind {
+  /// A row backed by an entry in [NavigationList.items].
+  item,
+
+  /// A section header emitted before a group's first item.
+  header,
+
+  /// A separator emitted between content rows.
+  separator,
+}
+
 /// Read-only facts about one row of a [NavigationList].
 ///
-/// Passed to [NavigationList.itemBuilder] for each item on every build. The
-/// spec reflects the list's current state; do not cache it across frames.
-class NavigationListItemSpec<T> {
+/// Base class of [NavigationListItemSpec], which adds the item-specific facts
+/// for item rows. Header and separator builders receive a plain row spec with
+/// the structural facts ([kind], [label], [group], [groupLabel]).
+class NavigationListRowSpec {
   /// Creates a row spec snapshot.
+  const NavigationListRowSpec({
+    required this.kind,
+    required this.label,
+    this.group,
+    this.groupLabel,
+  });
+
+  /// Creates a section header row spec with [label].
+  const NavigationListRowSpec.header(String label, {Object? group})
+    : this(
+        kind: NavigationListRowKind.header,
+        label: label,
+        group: group,
+        groupLabel: label,
+      );
+
+  /// Creates a separator row spec with optional [label] text.
+  const NavigationListRowSpec.separator({String label = ''})
+    : this(kind: NavigationListRowKind.separator, label: label);
+
+  /// Row kind.
+  final NavigationListRowKind kind;
+
+  /// Display text: item label, header label, or separator text.
+  ///
+  /// For item rows this is the label resolved from [NavigationList.labelOf],
+  /// or `item.toString()`. Typeahead matches this label and
+  /// [NavigationList.keywordsOf] regardless of what a builder draws.
+  final String label;
+
+  /// Group key for the row's section, or `null` when ungrouped.
+  ///
+  /// Item rows carry the value [NavigationList.groupOf] returned for the item;
+  /// header rows carry the key passed to [NavigationList.headerOf]. Separator
+  /// rows are ungrouped.
+  final Object? group;
+
+  /// Header label of the row's section, or `null` when the row has no header.
+  ///
+  /// For a header row this equals [label]. For an item row it is the text of
+  /// the header emitted for its section (or `null` when ungrouped or the
+  /// header was omitted). Separator rows have no header label.
+  final String? groupLabel;
+
+  /// Whether this row is an item row.
+  bool get isItem => kind == NavigationListRowKind.item;
+
+  /// Whether this row is a section header.
+  bool get isHeader => kind == NavigationListRowKind.header;
+
+  /// Whether this row is a separator.
+  bool get isSeparator => kind == NavigationListRowKind.separator;
+}
+
+/// Read-only facts about one item row of a [NavigationList].
+///
+/// Passed to [NavigationList.itemBuilder] for each item on every build.
+/// Header and separator rows receive [NavigationListRowSpec] instead. Item rows
+/// inherit [kind] ([NavigationListRowKind.item]),
+/// [isItem]/[isHeader]/[isSeparator], [label], [group], and [groupLabel] from
+/// [NavigationListRowSpec]. The spec reflects the list's current state; do not
+/// cache it across frames.
+class NavigationListItemSpec<T> extends NavigationListRowSpec {
+  /// Creates an item row spec snapshot.
+  ///
+  /// [group] and [groupLabel] are optional so code that constructed specs
+  /// before grouped mode existed keeps compiling unchanged; they default to
+  /// `null` (ungrouped).
   const NavigationListItemSpec({
     required this.item,
     required this.index,
-    required this.label,
+    required super.label,
     required this.enabled,
     required this.highlighted,
     required this.selected,
     required this.focused,
-  });
+    super.group,
+    super.groupLabel,
+  }) : super(kind: NavigationListRowKind.item);
 
   /// The source item at [index].
   final T item;
 
   /// Zero-based position in [NavigationList.items].
   final int index;
-
-  /// Label resolved from [NavigationList.labelOf], or `item.toString()`.
-  ///
-  /// Typeahead matches this label and [NavigationList.keywordsOf] regardless
-  /// of what the builder draws.
-  final String label;
 
   /// Whether this item can be highlighted, activated, and selected.
   ///
@@ -75,6 +156,21 @@ class NavigationListItemSpec<T> {
 typedef NavigationListItemBuilder<T> = Widget Function(
   BuildContext context,
   NavigationListItemSpec<T> spec,
+);
+
+/// Builds the row body for one structural header or separator of a
+/// [NavigationList].
+///
+/// The builder controls drawing only. Interaction stays in [NavigationList]:
+/// structural rows are never focusable, highlightable, or selectable, and
+/// their order and presence come from the grouped projection
+/// ([NavigationList.groupOf], [NavigationList.headerOf],
+/// [NavigationList.separatorBetweenGroups], [NavigationList.separatorAfter]).
+/// See [NavigationList.headerBuilder] and [NavigationList.separatorBuilder]
+/// for the full contract.
+typedef NavigationListRowBuilder = Widget Function(
+  BuildContext context,
+  NavigationListRowSpec spec,
 );
 
 /// Selection cardinality for [NavigationList].
@@ -129,9 +225,19 @@ enum NavigationSelectionMode {
 /// key to preserve).
 ///
 /// Rows draw a default marker + label unless [itemBuilder] replaces the row
-/// body while keeping the behavior-owned interaction intact. Group headers and
-/// separators from `CollectionBehavior` are not projected here; rows render in
-/// source order (grouped rendering remains a follow-up).
+/// body while keeping the behavior-owned interaction intact.
+///
+/// **Grouped mode:** supplying [groupOf] wraps the internal `ListSource` in a
+/// `CollectionBehavior` projection. Consecutive items sharing a group key form
+/// a section, [headerOf] supplies section header text, and
+/// [separatorBetweenGroups]/[separatorAfter] insert separators. Navigation and
+/// selection still operate in **item index space** (the wrapped source), so
+/// headers and separators are drawing-only rows: they are never focusable,
+/// highlightable, or selectable, and arrows/typeahead move between items across
+/// groups. Headers and separators render through [headerBuilder] and
+/// [separatorBuilder] (or their defaults); [itemBuilder] is only called for
+/// item rows. Without [groupOf]/[separatorAfter], the row projection is
+/// identical to item order.
 ///
 /// This is the widget-framework proof host for the behavior contract; it is
 /// intentionally small (no filtering, popups, or text editing).
@@ -150,7 +256,14 @@ class NavigationList<T> extends StatefulWidget {
     this.keyOf,
     this.keywordsOf,
     this.enabledOf,
+    this.groupOf,
+    this.headerOf,
+    this.separatorBetweenGroups = false,
+    this.separatorAfter,
+    this.separatorText = '',
     this.itemBuilder,
+    this.headerBuilder,
+    this.separatorBuilder,
     this.wrap = false,
     this.pageSize = 10,
     this.typeaheadTimeout = const Duration(milliseconds: 500),
@@ -159,7 +272,8 @@ class NavigationList<T> extends StatefulWidget {
     this.focusController,
     super.key,
   }) : assert(pageSize > 0),
-       assert(!typeaheadTimeout.isNegative);
+       assert(!typeaheadTimeout.isNegative),
+       assert(headerOf == null || groupOf != null, 'headerOf requires groupOf');
 
   /// Items to display in source order.
   final List<T> items;
@@ -258,6 +372,43 @@ class NavigationList<T> extends StatefulWidget {
   /// all items.
   final bool Function(T item)? enabledOf;
 
+  /// Maps an item to a group key for grouped rendering, or `null` for a flat
+  /// list.
+  ///
+  /// Consecutive items with the same group key form a section, mirroring
+  /// `CollectionBehavior` from `artisanal`. Grouping only affects the drawable
+  /// projection: item indices, keys, navigation, typeahead, and selection stay
+  /// in the flat [items] index space.
+  final CollectionGroupOf<T>? groupOf;
+
+  /// Builds the header text for a group key, or `null` to omit the header row.
+  ///
+  /// Requires [groupOf]. Defaults to `group?.toString()` when omitted (a `null`
+  /// group key omits the header under the default); returning `null` from a
+  /// supplied callback omits the header for that section.
+  final CollectionHeaderOf? headerOf;
+
+  /// Whether a separator row is inserted between sections. Defaults to `false`.
+  ///
+  /// Separators only appear between adjacent content rows (never leading or
+  /// trailing) and are collapsed when both this flag and [separatorAfter]
+  /// produce one at the same boundary.
+  final bool separatorBetweenGroups;
+
+  /// Reports whether a separator row follows the item at an item index.
+  ///
+  /// Receives the index in [items] (the navigation/selection index space, not
+  /// the drawable row index). Separators are collapsed when adjacent and are
+  /// never emitted after the last item.
+  final CollectionSeparatorAfter<T>? separatorAfter;
+
+  /// Text carried by generated separator rows. Defaults to `''`.
+  ///
+  /// The default separator builder draws a themed divider when this is empty
+  /// and the text itself otherwise; custom [separatorBuilder]s can read it
+  /// from the spec label.
+  final String separatorText;
+
   /// Custom row body builder, or `null` for the default marker + label.
   ///
   /// Receives a [NavigationListItemSpec] with the row's item, index, resolved
@@ -307,12 +458,38 @@ class NavigationList<T> extends StatefulWidget {
   /// `TreeView.itemBuilder`). Do not use exceptions for control flow or
   /// per-row fallbacks; return a widget instead.
   ///
+  /// **Item rows only:** in grouped mode, header and separator rows render
+  /// through [headerBuilder] and [separatorBuilder] (or their defaults); this
+  /// builder is never called for them. The spec still carries [group] and
+  /// [groupLabel] section facts for item rows.
+  ///
   /// **Performance:** the builder is called for every item on every build of
   /// this widget, including each highlight move and host rebuild. There is no
   /// memoization or caching of built rows. Keep the builder pure and cheap;
   /// move heavy work into the host or into a stateful row widget, and give
   /// stateful row widgets their own keys if they must survive reordering.
   final NavigationListItemBuilder<T>? itemBuilder;
+
+  /// Custom section header builder, or `null` for the default header style.
+  ///
+  /// Called only for header rows produced by grouped mode, with a
+  /// [NavigationListRowSpec] whose [NavigationListRowSpec.isHeader] is true,
+  /// [NavigationListRowSpec.label] is the header text, and
+  /// [NavigationListRowSpec.group] is the group key. The default rendering is
+  /// exposed as [defaultHeaderBuilder] for delegation. Headers are not item
+  /// rows: [itemBuilder] is not called for them and the list owns their order,
+  /// presence, and non-interactive treatment.
+  final NavigationListRowBuilder? headerBuilder;
+
+  /// Custom separator builder, or `null` for the default themed separator.
+  ///
+  /// Called only for separator rows produced by grouped mode, with a
+  /// [NavigationListRowSpec] whose [NavigationListRowSpec.isSeparator] is true
+  /// and [NavigationListRowSpec.label] is [separatorText]. The default
+  /// rendering is exposed as [defaultSeparatorBuilder] for delegation.
+  /// Separators are not item rows: [itemBuilder] is not called for them and
+  /// the list owns their order, presence, and non-interactive treatment.
+  final NavigationListRowBuilder? separatorBuilder;
 
   /// Builds the default row body: highlight/selection markers plus the
   /// [NavigationListItemSpec.label].
@@ -333,6 +510,41 @@ class NavigationList<T> extends StatefulWidget {
     NavigationListItemSpec<T> spec,
   ) {
     return _buildDefaultRow(spec, ThemeScope.of(context));
+  }
+
+  /// Builds the default section header body: the header label in the theme's
+  /// `titleSmall` style.
+  ///
+  /// This is the exact rendering used when [headerBuilder] is `null`. Call it
+  /// from a custom builder to delegate plain headers back to the default:
+  ///
+  /// ```dart
+  /// headerBuilder: (context, spec) => spec.label.isEmpty
+  ///     ? NavigationList.defaultHeaderBuilder(context, spec)
+  ///     : MyHeader(spec),
+  /// ```
+  ///
+  /// It reads the ambient [ThemeScope] and respects the [spec] facts; it
+  /// performs no interaction logic.
+  static Widget defaultHeaderBuilder(
+    BuildContext context,
+    NavigationListRowSpec spec,
+  ) {
+    return _buildDefaultHeader(spec, ThemeScope.of(context));
+  }
+
+  /// Builds the default separator body: a themed [Divider] when the spec has
+  /// no label, or the label text in the muted border style.
+  ///
+  /// This is the exact rendering used when [separatorBuilder] is `null`. Call
+  /// it from a custom builder to delegate plain separators back to the
+  /// default. It reads the ambient [ThemeScope] and respects the [spec]
+  /// facts; it performs no interaction logic.
+  static Widget defaultSeparatorBuilder(
+    BuildContext context,
+    NavigationListRowSpec spec,
+  ) {
+    return _buildDefaultSeparator(spec, ThemeScope.of(context));
   }
 
   /// Whether one-step navigation wraps past the ends.
@@ -360,6 +572,7 @@ class NavigationList<T> extends StatefulWidget {
 class _NavigationListState<T> extends State<NavigationList<T>> {
   late ListNavigationBehavior<T> _navigation;
   SelectionBehavior<T>? _selection;
+  late CollectionBehavior<T> _collection;
   late List<Object> _behaviors;
   T? _uncontrolledValue;
   bool _focused = false;
@@ -383,8 +596,11 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
     super.initState();
     _uncontrolledValue = widget.defaultValue;
     // One source instance is shared by navigation and selection; selection
-    // keys are the source keys from keyOf (row index by default).
-    final source = _buildSource();
+    // keys are the source keys from keyOf (row index by default). The
+    // CollectionBehavior wraps the list source and projects headers and
+    // separators for drawing only, so navigation and selection keep using item
+    // indices in both flat and grouped modes.
+    final source = _collection = _buildCollection();
     _navigation = ListNavigationBehavior<T>(
       source: source,
       wrap: widget.wrap,
@@ -402,11 +618,18 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
   Cmd? didUpdateWidget(covariant NavigationList<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     final itemsChanged = !identical(oldWidget.items, widget.items);
-    if (itemsChanged ||
+    final projectionChanged =
+        itemsChanged ||
         oldWidget.keyOf != widget.keyOf ||
         oldWidget.labelOf != widget.labelOf ||
         oldWidget.keywordsOf != widget.keywordsOf ||
-        oldWidget.enabledOf != widget.enabledOf) {
+        oldWidget.enabledOf != widget.enabledOf ||
+        oldWidget.groupOf != widget.groupOf ||
+        oldWidget.headerOf != widget.headerOf ||
+        oldWidget.separatorBetweenGroups != widget.separatorBetweenGroups ||
+        oldWidget.separatorAfter != widget.separatorAfter ||
+        oldWidget.separatorText != widget.separatorText;
+    if (projectionChanged) {
       // Without a stable keyOf the source keys are row indices, so selected
       // index keys stop identifying the same values after an item update.
       // Capture the selected values and re-anchor them to their new indices.
@@ -417,7 +640,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
               !_selectionControlled
           ? List<T>.of(_selection!.selectedItems)
           : null;
-      final source = _buildSource();
+      final source = _collection = _buildCollection();
       _navigation.updateSource(source);
       _selection?.updateSource(source);
       if (remapValues != null) {
@@ -523,19 +746,28 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
     }
   }
 
-  ListSource<T> _buildSource() {
-    return ListSourceAdapter<T>(
-      widget.items,
-      keyOf: widget.keyOf == null ? null : (item, index) => widget.keyOf!(item),
-      labelOf: widget.labelOf == null
-          ? null
-          : (item, index) => widget.labelOf!(item),
-      keywordsOf: widget.keywordsOf == null
-          ? null
-          : (item, index) => widget.keywordsOf!(item),
-      isEnabledOf: widget.enabledOf == null
-          ? null
-          : (item, index) => widget.enabledOf!(item),
+  CollectionBehavior<T> _buildCollection() {
+    return CollectionBehavior<T>(
+      source: ListSourceAdapter<T>(
+        widget.items,
+        keyOf: widget.keyOf == null
+            ? null
+            : (item, index) => widget.keyOf!(item),
+        labelOf: widget.labelOf == null
+            ? null
+            : (item, index) => widget.labelOf!(item),
+        keywordsOf: widget.keywordsOf == null
+            ? null
+            : (item, index) => widget.keywordsOf!(item),
+        isEnabledOf: widget.enabledOf == null
+            ? null
+            : (item, index) => widget.enabledOf!(item),
+      ),
+      groupOf: widget.groupOf,
+      headerOf: widget.headerOf,
+      separatorBetweenGroups: widget.separatorBetweenGroups,
+      separatorAfter: widget.separatorAfter,
+      separatorText: widget.separatorText,
     );
   }
 
@@ -640,27 +872,89 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
   @override
   Widget build(BuildContext context) {
     final builder = widget.itemBuilder;
+    final headerBuilder = widget.headerBuilder;
+    final separatorBuilder = widget.separatorBuilder;
     final theme = builder == null ? ThemeScope.of(context) : null;
     final selection = _selection;
     final rows = <Widget>[];
-    for (var index = 0; index < widget.items.length; index++) {
-      final item = widget.items[index];
-      final spec = NavigationListItemSpec<T>(
-        item: item,
-        index: index,
-        label: widget.labelOf?.call(item) ?? item.toString(),
-        enabled: widget.enabledOf?.call(item) ?? true,
-        highlighted: index == _navigation.highlightIndex,
-        selected: selection != null
-            ? selection.isSelectedIndex(index)
-            : item == _selectedValue,
-        focused: _focused,
-      );
-      rows.add(
-        builder != null
-            ? builder(context, spec)
-            : _buildDefaultRow(spec, theme!),
-      );
+
+    // Section facts mirror CollectionBehavior's grouping rules so item and
+    // header row specs can carry group context without builders re-deriving
+    // it from groupOf/headerOf.
+    List<Object?>? itemGroups;
+    List<String?>? itemGroupLabels;
+    final headerGroups = <int, Object?>{};
+    final groupOf = widget.groupOf;
+    if (groupOf != null) {
+      final items = widget.items;
+      itemGroups = List<Object?>.filled(items.length, null);
+      itemGroupLabels = List<String?>.filled(items.length, null);
+      final headerOf = widget.headerOf;
+      Object? previousGroup;
+      String? currentLabel;
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
+        final group = groupOf(index, item);
+        if (index == 0 || group != previousGroup) {
+          currentLabel = headerOf == null ? group?.toString() : headerOf(group);
+          previousGroup = group;
+          if (currentLabel != null) {
+            final itemRowIndex = _collection.rowIndexForItemIndex(index);
+            final headerRowIndex = itemRowIndex - 1;
+            if (headerRowIndex >= 0 &&
+                _collection.rowAt(headerRowIndex).isHeader) {
+              headerGroups[headerRowIndex] = group;
+            }
+          }
+        }
+        itemGroups[index] = group;
+        itemGroupLabels[index] = currentLabel;
+      }
+    }
+
+    final rowList = _collection.rows;
+    for (var rowIndex = 0; rowIndex < rowList.length; rowIndex++) {
+      final row = rowList[rowIndex];
+      switch (row.kind) {
+        case CollectionRowKind.header:
+          final spec = NavigationListRowSpec.header(
+            row.text,
+            group: headerGroups[rowIndex],
+          );
+          rows.add(
+            headerBuilder != null
+                ? headerBuilder(context, spec)
+                : NavigationList.defaultHeaderBuilder(context, spec),
+          );
+        case CollectionRowKind.separator:
+          final spec = NavigationListRowSpec.separator(label: row.text);
+          rows.add(
+            separatorBuilder != null
+                ? separatorBuilder(context, spec)
+                : NavigationList.defaultSeparatorBuilder(context, spec),
+          );
+        case CollectionRowKind.item:
+          final index = row.sourceIndex!;
+          final item = widget.items[index];
+          final spec = NavigationListItemSpec<T>(
+            item: item,
+            index: index,
+            label: row.text,
+            enabled: row.enabled,
+            highlighted: index == _navigation.highlightIndex,
+            selected: selection != null
+                ? selection.isSelectedIndex(index)
+                : item == _selectedValue,
+            focused: _focused,
+            group: itemGroups?[index],
+            groupLabel: itemGroupLabels?[index],
+          );
+          rows.add(
+            builder != null
+                ? builder(context, spec)
+                : _buildDefaultRow(spec, theme!),
+          );
+      }
     }
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -688,4 +982,14 @@ Widget _buildDefaultRow<T>(NavigationListItemSpec<T> spec, Theme theme) {
   if (!spec.enabled) style.dim();
   final marker = '${spec.highlighted ? '>' : ' '}${spec.selected ? '*' : ' '}';
   return Text('$marker ${spec.label}', style: style);
+}
+
+Widget _buildDefaultHeader(NavigationListRowSpec spec, Theme theme) {
+  return Text(spec.label, style: copyStyle(theme.titleSmall));
+}
+
+Widget _buildDefaultSeparator(NavigationListRowSpec spec, Theme theme) {
+  final style = copyStyle(theme.bodySmall)..foreground(theme.border);
+  if (spec.label.isEmpty) return Divider(style: style);
+  return Text(spec.label, style: style);
 }

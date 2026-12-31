@@ -1004,4 +1004,313 @@ void main() {
       },
     );
   });
+
+  group('NavigationList grouped mode', () {
+    test('renders headers and separators in projection order', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Apple', 'Banana', 'Carrot', 'Celery'],
+          value: 'Apple',
+          groupOf: (index, item) => index < 2 ? 'Fruits' : 'Vegetables',
+          separatorBetweenGroups: true,
+          keyOf: (item) => item,
+          onChanged: (_) => null,
+        ),
+      );
+
+      expect(tester.find.text('Fruits'), isTrue);
+      expect(tester.find.text('Vegetables'), isTrue);
+      expect(tester.find.text('>* Apple'), isTrue);
+      expect(tester.find.text('   Banana'), isTrue);
+      expect(tester.find.text('   Carrot'), isTrue);
+      expect(tester.find.text('   Celery'), isTrue);
+
+      // Order: Fruits header, items, separator, Vegetables header, items.
+      final fruitsY = tester.locateText('Fruits')!.y;
+      final appleY = tester.locateText('>* Apple')!.y;
+      final bananaY = tester.locateText('   Banana')!.y;
+      final separatorY = tester.locateText('─' * 40)!.y;
+      final vegetablesY = tester.locateText('Vegetables')!.y;
+      final carrotY = tester.locateText('   Carrot')!.y;
+      final celeryY = tester.locateText('   Celery')!.y;
+      expect(fruitsY, lessThan(appleY));
+      expect(appleY, lessThan(bananaY));
+      expect(bananaY, lessThan(separatorY));
+      expect(separatorY, lessThan(vegetablesY));
+      expect(vegetablesY, lessThan(carrotY));
+      expect(carrotY, lessThan(celeryY));
+
+      // Exactly one default themed divider sits between the two groups.
+      expect(tester.find.byType<Divider>().length, 1);
+    });
+
+    test('collapses consecutive group and predicate separators', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          value: 'Alpha',
+          groupOf: (index, item) => index < 2 ? 'one' : 'two',
+          headerOf: (group) => group == 'one' ? 'One' : 'Two',
+          separatorBetweenGroups: true,
+          separatorAfter: (index, item) => index == 1,
+          separatorText: '---',
+          onChanged: (_) => null,
+        ),
+      );
+
+      expect(tester.find.text('One'), isTrue);
+      expect(tester.find.text('Two'), isTrue);
+      expect(tester.find.text('---'), isTrue);
+      expect(tester.find.byType<Divider>().length, 0);
+
+      int separatorCount() => tester.find
+          .byType<Text>()
+          .where((element) => (element.widget as Text).data == '---')
+          .length;
+      expect(
+        separatorCount(),
+        1,
+        reason: 'group boundary and separatorAfter collapse to one row',
+      );
+
+      final betaY = tester.locateText('   Beta')!.y;
+      final separatorY = tester.locateText('---')!.y;
+      final twoY = tester.locateText('Two')!.y;
+      expect(betaY, lessThan(separatorY));
+      expect(separatorY, lessThan(twoY));
+    });
+
+    test('navigation and typeahead use item indices across groups', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <String>[];
+      final specs = <String, NavigationListItemSpec<String>>{};
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Apple', 'Banana', 'Carrot', 'Celery'],
+          value: 'Apple',
+          groupOf: (index, item) => index < 2 ? 'Fruits' : 'Vegetables',
+          separatorBetweenGroups: true,
+          keyOf: (item) => item,
+          autofocus: true,
+          itemBuilder: (context, spec) {
+            specs[spec.label] = spec;
+            return NavigationList.defaultItemBuilder(context, spec);
+          },
+          onChanged: (value) {
+            proposals.add(value);
+            return null;
+          },
+        ),
+      );
+
+      expect(tester.find.text('>* Apple'), isTrue);
+      expect(specs['Apple']!.index, 0);
+      expect(specs['Apple']!.group, 'Fruits');
+      expect(specs['Apple']!.groupLabel, 'Fruits');
+
+      // Arrows move between item rows; headers and separators are skipped.
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Banana'), isTrue);
+      expect(specs['Banana']!.index, 1);
+      expect(specs['Banana']!.highlighted, isTrue);
+      expect(specs['Banana']!.isItem, isTrue);
+      expect(specs['Banana']!.isHeader, isFalse);
+      expect(specs['Banana']!.isSeparator, isFalse);
+      expect(tester.find.text('>Fruits'), isFalse);
+
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Carrot'), isTrue);
+      expect(specs['Carrot']!.index, 2);
+      expect(specs['Carrot']!.group, 'Vegetables');
+      expect(specs['Carrot']!.groupLabel, 'Vegetables');
+
+      // Up crosses the header and separator boundary back to Banana.
+      tester.sendSpecialKey(KeyType.up);
+      expect(tester.find.text('>  Banana'), isTrue);
+
+      // Typeahead matches item labels only; header text is not in the item
+      // projection, so "v" does not move or highlight a header.
+      tester.sendKey('v');
+      expect(tester.find.text('>  Banana'), isTrue);
+      tester.sendKey('c');
+      expect(tester.find.text('>  Carrot'), isTrue);
+
+      // Activation proposes the item, not a structural row.
+      tester.sendSpecialKey(KeyType.enter);
+      expect(proposals, <String>['Carrot']);
+      expect(
+        specs.keys,
+        containsAll(<String>['Apple', 'Banana', 'Carrot', 'Celery']),
+      );
+      expect(specs.containsKey('Fruits'), isFalse);
+      expect(specs.containsKey('Vegetables'), isFalse);
+    });
+
+    test('selection toggles item indices across structural rows', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+      final specs = <String, NavigationListItemSpec<String>>{};
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Apple', 'Banana', 'Carrot', 'Celery'],
+          selectionMode: NavigationSelectionMode.multiple,
+          initialSelectedValues: const ['Banana'],
+          groupOf: (index, item) => index < 2 ? 'Fruits' : 'Vegetables',
+          separatorBetweenGroups: true,
+          keyOf: (item) => item,
+          autofocus: true,
+          itemBuilder: (context, spec) {
+            specs[spec.label] = spec;
+            return NavigationList.defaultItemBuilder(context, spec);
+          },
+          onSelectionChanged: (values) {
+            proposals.add(values);
+            return null;
+          },
+        ),
+      );
+
+      // Seeded selection lands on Banana (item index 1) even though headers
+      // and separators shift its drawable row.
+      expect(tester.find.text('>  Apple'), isTrue);
+      expect(tester.find.text(' * Banana'), isTrue);
+      expect(specs['Banana']!.index, 1);
+      expect(specs['Banana']!.selected, isTrue);
+
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>* Banana'), isTrue);
+      expect(specs['Banana']!.highlighted, isTrue);
+
+      // Space toggles the highlighted item off and back on.
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals, [<String>[]]);
+      expect(specs['Banana']!.selected, isFalse);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Banana']);
+      expect(specs['Banana']!.selected, isTrue);
+
+      // Moving across the group boundary highlights Carrot (item index 2),
+      // and Space adds it without selecting headers or separators.
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Carrot'), isTrue);
+      expect(specs['Carrot']!.index, 2);
+      expect(specs['Carrot']!.selected, isFalse);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Banana', 'Carrot']);
+      expect(specs['Carrot']!.selected, isTrue);
+      expect(
+        specs.keys,
+        containsAll(<String>['Apple', 'Banana', 'Carrot', 'Celery']),
+      );
+      expect(specs.containsKey('Fruits'), isFalse);
+      expect(specs.containsKey('Vegetables'), isFalse);
+    });
+
+    test(
+      'custom header and separator builders receive structural facts',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final itemSpecs = <String, NavigationListItemSpec<String>>{};
+        final headerSpecs = <String, NavigationListRowSpec>{};
+        final separatorSpecs = <String, NavigationListRowSpec>{};
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Apple', 'Banana', 'Carrot'],
+            value: 'Apple',
+            groupOf: (index, item) => index < 2 ? 'fruit' : 'veg',
+            headerOf: (group) => switch (group) {
+              'fruit' => 'Fruits',
+              'veg' => 'Vegetables',
+              _ => null,
+            },
+            separatorBetweenGroups: true,
+            separatorText: '--',
+            itemBuilder: (context, spec) {
+              itemSpecs[spec.label] = spec;
+              return NavigationList.defaultItemBuilder(context, spec);
+            },
+            headerBuilder: (context, spec) {
+              headerSpecs[spec.label] = spec;
+              return Text('== ${spec.label} ==');
+            },
+            separatorBuilder: (context, spec) {
+              separatorSpecs[spec.label] = spec;
+              return Text('[${spec.label}]');
+            },
+            onChanged: (_) => null,
+          ),
+        );
+
+        expect(tester.find.text('== Fruits =='), isTrue);
+        expect(tester.find.text('== Vegetables =='), isTrue);
+        expect(tester.find.text('[--]'), isTrue);
+        expect(tester.find.text('>* Apple'), isTrue);
+
+        // itemBuilder only ran for item rows.
+        expect(itemSpecs.keys, <String>['Apple', 'Banana', 'Carrot']);
+        expect(headerSpecs.keys, <String>['Fruits', 'Vegetables']);
+        expect(separatorSpecs.keys, <String>['--']);
+
+        final fruits = headerSpecs['Fruits']!;
+        expect(fruits.kind, NavigationListRowKind.header);
+        expect(fruits.isHeader, isTrue);
+        expect(fruits.isItem, isFalse);
+        expect(fruits.isSeparator, isFalse);
+        expect(fruits.label, 'Fruits');
+        expect(fruits.group, 'fruit');
+        expect(fruits.groupLabel, 'Fruits');
+
+        final separator = separatorSpecs['--']!;
+        expect(separator.kind, NavigationListRowKind.separator);
+        expect(separator.isSeparator, isTrue);
+        expect(separator.isItem, isFalse);
+        expect(separator.isHeader, isFalse);
+        expect(separator.group, isNull);
+        expect(separator.groupLabel, isNull);
+
+        // Item specs carry their section facts.
+        expect(itemSpecs['Apple']!.group, 'fruit');
+        expect(itemSpecs['Apple']!.groupLabel, 'Fruits');
+        expect(itemSpecs['Carrot']!.group, 'veg');
+        expect(itemSpecs['Carrot']!.groupLabel, 'Vegetables');
+      },
+    );
+
+    test('default structural builders work when passed directly', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Apple', 'Carrot'],
+          value: 'Apple',
+          groupOf: (index, item) => index == 0 ? 'Fruits' : 'Vegetables',
+          separatorBetweenGroups: true,
+          headerBuilder: NavigationList.defaultHeaderBuilder,
+          separatorBuilder: NavigationList.defaultSeparatorBuilder,
+          onChanged: (_) => null,
+        ),
+      );
+
+      expect(tester.find.text('Fruits'), isTrue);
+      expect(tester.find.text('Vegetables'), isTrue);
+      expect(tester.find.text('>* Apple'), isTrue);
+      expect(tester.find.text('   Carrot'), isTrue);
+      expect(tester.find.byType<Divider>().length, 1);
+    });
+  });
 }
