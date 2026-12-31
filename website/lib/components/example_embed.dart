@@ -65,6 +65,7 @@ class ExampleEmbed extends StatelessComponent {
         ),
       SnippetCodeView(
         source: source,
+        previewLines: 25,
         title: sourceTitle,
       ),
       if (entry.run != null && entry.run!.isNotEmpty) ...[

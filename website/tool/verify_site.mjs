@@ -8,6 +8,9 @@
 //   * widgets buttons example: hybrid wasm widget demo painting live
 //   * search: header dropdown result + /search results page for "widgets"
 //   * dart full snippet page: first-15-lines partial + full source in details
+//   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
+//   * console doc page: breadcrumb trail, prev/next links, related examples strip
+//   * example pages: first-25-lines preview + <details> full source, scroll class
 //   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
 //   * static assets 200, no GIFs in output, zero console errors/exceptions
 //
@@ -434,6 +437,10 @@ try {
       hasDetails: !!details,
       summary: details?.querySelector('summary')?.innerText ?? '',
       full: details?.querySelector('pre')?.textContent ?? '',
+      partialTok: figure?.querySelectorAll('.snippet-window > pre .tok-kw, .snippet-window > pre .tok-str, .snippet-window > pre .tok-type').length ?? 0,
+      fullTok: details?.querySelectorAll('pre .tok-kw, pre .tok-str, pre .tok-type').length ?? 0,
+      partialScroll: figure?.querySelector('.snippet-window > pre')?.classList.contains('snippet-scroll') ?? false,
+      fullScroll: details?.querySelector('pre')?.classList.contains('snippet-scroll') ?? false,
     };
   })()`);
   assert(snippet.partial.trimEnd() === snippetInfo.partial.trimEnd(), 'partial snippet does not match first 15 lines of the dart full fence');
@@ -441,10 +448,102 @@ try {
   assert(snippet.hasDetails && snippet.summary.includes(`Show full source (${snippetInfo.total} lines)`), `details missing: ${snippet.summary}`);
   assert(snippet.full.includes(snippetInfo.block[0]) && snippet.full.includes(snippetInfo.block[snippetInfo.block.length - 1]), 'full source missing from details');
   assert(snippet.partial.split('\n').length === 15, `partial should be 15 lines, got ${snippet.partial.split('\n').length}`);
+  assert(snippet.partialTok > 0 && snippet.fullTok > 0, `dart full snippet not highlighted: ${snippet.partialTok}/${snippet.fullTok}`);
+  assert(snippet.partialScroll && snippet.fullScroll, 'dart full snippet code panes missing snippet-scroll');
   summary.checks.push({
-    name: 'dart full snippet partial (first 15 lines) + details full source',
+    name: 'dart full snippet partial (first 15 lines) + details full source (highlighted, scroll-capped)',
     ok: true,
-    detail: { meta: snippet.meta, partialChars: snippet.partial.length, fullChars: snippet.full.length },
+    detail: { meta: snippet.meta, partialChars: snippet.partial.length, fullChars: snippet.full.length, partialTok: snippet.partialTok, fullTok: snippet.fullTok },
+  });
+
+  // ---- Console doc page: highlighting, breadcrumbs, prev/next, related examples ----
+  await navigate('/docs/components/console');
+  const consoleDoc = await evaluate(`(() => {
+    const breadcrumbs = document.querySelector('.breadcrumbs');
+    const crumbLabels = [...(breadcrumbs?.querySelectorAll('.breadcrumb-link, .breadcrumb-current, .breadcrumb-label') ?? [])].map((e) => e.innerText.trim());
+    const crumbLinks = [...(breadcrumbs?.querySelectorAll('a') ?? [])].map((a) => ({ label: a.innerText.trim(), href: a.getAttribute('href') }));
+    const nav = document.querySelector('.page-nav');
+    const prev = nav?.querySelector('.page-nav-prev');
+    const next = nav?.querySelector('.page-nav-next');
+    const related = document.querySelector('.related-examples');
+    const relatedLinks = [...(related?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
+    const relatedBadges = [...(related?.querySelectorAll('.pill') ?? [])].map((p) => p.innerText.trim());
+    const codePanes = [...document.querySelectorAll('.content .snippet-window pre, .content .code-block pre')];
+    const overflowX = codePanes.length ? codePanes.map((p) => getComputedStyle(p).overflowX) : [];
+    const maxHeights = codePanes.length ? codePanes.map((p) => getComputedStyle(p).maxHeight) : [];
+    const tokCounts = {};
+    for (const kind of ['kw', 'str', 'com', 'num', 'type', 'ann']) {
+      tokCounts[kind] = document.querySelectorAll('.content .tok-' + kind).length;
+    }
+    return {
+      crumbLabels,
+      crumbLinks,
+      hasNav: !!nav,
+      prevHref: prev?.getAttribute('href') ?? null,
+      nextHref: next?.getAttribute('href') ?? null,
+      relatedCount: relatedLinks.length,
+      relatedLinks,
+      relatedBadges,
+      tokCounts,
+      codePaneCount: codePanes.length,
+      allScrollCapped: codePanes.length > 0 && codePanes.every((p) => p.classList.contains('snippet-scroll') && (p.classList.contains('code-block-pre') || !!p.closest('.snippet-window'))),
+      allHorizontalAuto: overflowX.length > 0 && overflowX.every((v) => v === 'auto' || v === 'scroll'),
+      allMaxHeightCapped: maxHeights.length > 0 && maxHeights.every((v) => v !== 'none' && parseFloat(v) <= 480),
+      pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      textHasEscapedGeneric: (document.querySelector('.content')?.textContent ?? '').includes('<String>[]'),
+      rawInnerHtmlHasInfoTag: (document.querySelector('.content')?.innerHTML ?? '').includes('<info>'),
+    };
+  })()`);
+  assert(consoleDoc.crumbLabels.join('|') === 'Home|Docs|Components|Print and prompt from a CLI', `unexpected console breadcrumbs: ${consoleDoc.crumbLabels}`);
+  assert(consoleDoc.crumbLinks.some((l) => l.label === 'Home' && l.href === '/'), `Home breadcrumb missing: ${JSON.stringify(consoleDoc.crumbLinks)}`);
+  assert(consoleDoc.crumbLinks.some((l) => l.label === 'Docs' && l.href === '/docs/docs_index'), `Docs breadcrumb missing: ${JSON.stringify(consoleDoc.crumbLinks)}`);
+  assert(consoleDoc.hasNav && consoleDoc.nextHref === '/docs/components/args', `console page next link wrong: ${consoleDoc.hasNav} ${consoleDoc.nextHref}`);
+  assert(consoleDoc.relatedCount > 0, 'console doc page has no related examples strip');
+  assert(consoleDoc.relatedLinks.every((href) => href.startsWith('/docs/examples/')), `unexpected related hrefs: ${consoleDoc.relatedLinks}`);
+  assert(consoleDoc.relatedLinks.some((href) => href === '/docs/examples/widgets/debug_console' || href === '/docs/examples/core/lipgloss-console-tags'), `console related examples missing console entries: ${consoleDoc.relatedLinks}`);
+  assert(consoleDoc.relatedBadges.includes('live') && consoleDoc.relatedBadges.includes('static'), `related examples missing live/static badges: ${consoleDoc.relatedBadges}`);
+  for (const kind of ['kw', 'str', 'com', 'num', 'type', 'ann']) {
+    assert(consoleDoc.tokCounts[kind] > 0, `console doc missing tok-${kind} spans: ${JSON.stringify(consoleDoc.tokCounts)}`);
+  }
+  assert(consoleDoc.codePaneCount > 0 && consoleDoc.allScrollCapped, `console doc code panes not scroll-capped (${consoleDoc.codePaneCount})`);
+  assert(consoleDoc.allHorizontalAuto, 'console doc code panes missing horizontal scroll');
+  assert(consoleDoc.allMaxHeightCapped, 'console doc code panes not max-height capped');
+  assert(consoleDoc.pageOverflow <= 1, `console doc page overflows horizontally by ${consoleDoc.pageOverflow}px`);
+  assert(consoleDoc.textHasEscapedGeneric, 'escaped <String>[] generic text missing from console doc');
+  assert(!consoleDoc.rawInnerHtmlHasInfoTag, 'raw <info> tag leaked into console doc HTML');
+  summary.checks.push({
+    name: 'console doc: breadcrumbs, prev/next, related examples (live/static), Dart highlighting, escaped HTML, scroll-capped code',
+    ok: true,
+    detail: {
+      breadcrumbs: consoleDoc.crumbLabels,
+      next: consoleDoc.nextHref,
+      related: consoleDoc.relatedLinks,
+      tokCounts: consoleDoc.tokCounts,
+      codePanes: consoleDoc.codePaneCount,
+    },
+  });
+
+  // Middle-of-group doc has both previous and next links.
+  await navigate('/docs/components/args');
+  const argsNav = await evaluate(`(() => {
+    const nav = document.querySelector('.page-nav');
+    const prev = nav?.querySelector('.page-nav-prev');
+    const next = nav?.querySelector('.page-nav-next');
+    return {
+      prevHref: prev?.getAttribute('href') ?? null,
+      nextHref: next?.getAttribute('href') ?? null,
+      prevTitle: prev?.querySelector('.page-nav-title')?.innerText.trim() ?? null,
+      nextTitle: next?.querySelector('.page-nav-title')?.innerText.trim() ?? null,
+      annTok: document.querySelectorAll('.content .tok-ann').length,
+    };
+  })()`);
+  assert(argsNav.prevHref === '/docs/components/console', `args prev link wrong: ${argsNav.prevHref}`);
+  assert(argsNav.nextHref === '/docs/components/terminal', `args next link wrong: ${argsNav.nextHref}`);
+  assert(argsNav.annTok > 0, 'expected @override annotations highlighted on args doc');
+  summary.checks.push({
+    name: 'docs prev/next works both ways within sidebar category + annotations highlighted',
+    ok: true,
+    detail: { prev: argsNav.prevHref, next: argsNav.nextHref, pre: argsNav.prevTitle, nextTitle: argsNav.nextTitle },
   });
 
   // ---- Logs example: live + streaming ----
@@ -457,22 +556,61 @@ try {
   await sleep(1200);
   const logs2 = await evaluate(CANVAS_STATE('logs'));
   assert(logs1.hash !== logs2.hash, 'logs demo did not repaint under frameTick');
-  const logsPage = await evaluate(`(() => ({
-    title: document.querySelector('.content-header h1')?.innerText.trim(),
-    pills: [...document.querySelectorAll('.example-meta .pill')].map((p) => p.innerText.trim()),
-    source: document.querySelector('.content .snippet-window pre code')?.innerText ?? '',
-    run: [...document.querySelectorAll('.example-run-code code')].map((c) => c.innerText).join('|'),
-    sourceNote: document.querySelector('.example-source-note')?.innerText ?? '',
-  }))()`);
+  const logsEntry = registry.entries.find((entry) => entry.category === 'tui' && entry.slug === 'logs');
+  const logsSourcePath = logsEntry?.browser?.entrySource ?? logsEntry?.source;
+  const logsLines = fs.readFileSync(path.join(repoRoot, logsSourcePath), 'utf8').split(/\r?\n/);
+  if (logsLines.length && logsLines[logsLines.length - 1] === '') logsLines.pop();
+  const logsPage = await evaluate(`(() => {
+    const figure = document.querySelector('.content .example-embed .run-snippet');
+    const partialPre = figure?.querySelector('.snippet-window > pre');
+    const details = figure?.querySelector('details.snippet-more');
+    const fullPre = details?.querySelector('pre');
+    const breadcrumbs = document.querySelector('.breadcrumbs');
+    const nav = document.querySelector('.page-nav');
+    const codePanes = [...document.querySelectorAll('.content .snippet-window pre, .content .code-block pre')];
+    return {
+      title: document.querySelector('.content-header h1')?.innerText.trim(),
+      pills: [...document.querySelectorAll('.example-meta .pill')].map((p) => p.innerText.trim()),
+      partial: partialPre?.textContent ?? '',
+      partialTok: partialPre?.querySelectorAll('.tok-kw, .tok-str, .tok-type, .tok-num, .tok-com, .tok-ann').length ?? 0,
+      partialScroll: partialPre?.classList.contains('snippet-scroll') ?? false,
+      hasDetails: !!details,
+      detailsSummary: details?.querySelector('summary')?.innerText ?? '',
+      full: fullPre?.textContent ?? '',
+      fullTok: fullPre?.querySelectorAll('.tok-kw, .tok-str, .tok-type, .tok-num, .tok-com, .tok-ann').length ?? 0,
+      fullScroll: fullPre?.classList.contains('snippet-scroll') ?? false,
+      crumbLabels: [...(breadcrumbs?.querySelectorAll('.breadcrumb-link, .breadcrumb-current, .breadcrumb-label') ?? [])].map((e) => e.innerText.trim()),
+      crumbLinks: [...(breadcrumbs?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href')),
+      prevHref: nav?.querySelector('.page-nav-prev')?.getAttribute('href') ?? null,
+      nextHref: nav?.querySelector('.page-nav-next')?.getAttribute('href') ?? null,
+      hasRelatedSection: !!document.querySelector('.related-examples'),
+      codePaneCount: codePanes.length,
+      allScrollCapped: codePanes.length > 0 && codePanes.every((p) => p.classList.contains('snippet-scroll') && getComputedStyle(p).overflowX === 'auto' && getComputedStyle(p).maxHeight !== 'none' && parseFloat(getComputedStyle(p).maxHeight) <= 480),
+      pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      run: [...document.querySelectorAll('.example-run-code code')].map((c) => c.innerText).join('|'),
+      sourceNote: document.querySelector('.example-source-note')?.innerText ?? '',
+    };
+  })()`);
   assert(logsPage.title === 'Log Explorer', `unexpected logs title: ${logsPage.title}`);
   assert(logsPage.pills.includes('browser-live'), `missing browser-live pill: ${logsPage.pills}`);
-  assert(logsPage.source.includes('class LogDemoModel') && logsPage.source.includes('class LogModel'), 'logs source not rendered from entrySource');
+  assert(logsPage.partial.trimEnd() === logsLines.slice(0, 25).join('\n').trimEnd(), 'logs partial preview does not match first 25 lines');
+  assert(logsPage.partial.split('\n').length === 25, `logs preview should be 25 lines, got ${logsPage.partial.split('\n').length}`);
+  assert(logsPage.partialTok > 0 && logsPage.partialScroll, `logs partial preview not highlighted/scroll-capped: ${logsPage.partialTok} ${logsPage.partialScroll}`);
+  assert(logsPage.hasDetails && logsPage.detailsSummary.includes(`Show full source (${logsLines.length} lines)`), `logs details missing: ${logsPage.detailsSummary}`);
+  assert(logsPage.full.includes('class LogDemoModel') && logsPage.full.includes('class LogModel'), 'logs full source not rendered from entrySource');
+  assert(logsPage.fullTok > 0 && logsPage.fullScroll, `logs full source not highlighted/scroll-capped: ${logsPage.fullTok} ${logsPage.fullScroll}`);
+  assert(logsPage.crumbLabels.join('|') === 'Docs|Examples|TEA runtime recipes|Log Explorer', `unexpected logs breadcrumbs: ${logsPage.crumbLabels}`);
+  assert(logsPage.crumbLinks.includes('/docs/docs_index') && logsPage.crumbLinks.includes('/docs/examples') && logsPage.crumbLinks.includes('/docs/examples#tui'), `logs breadcrumb links wrong: ${logsPage.crumbLinks}`);
+  assert(logsPage.prevHref === '/docs/examples/tui/layout-splits' && logsPage.nextHref === '/docs/examples/tui/metadata', `logs prev/next wrong: ${logsPage.prevHref} / ${logsPage.nextHref}`);
+  assert(!logsPage.hasRelatedSection, 'example page should not render docs related-examples strip');
+  assert(logsPage.codePaneCount >= 2 && logsPage.allScrollCapped, `example code panes not scroll-capped (${logsPage.codePaneCount})`);
+  assert(logsPage.pageOverflow <= 1, `logs example page overflows horizontally by ${logsPage.pageOverflow}px`);
   assert(logsPage.run.includes('dart run pkgs/artisanal/example/tui/logs_demo.dart'), `run command missing: ${logsPage.run}`);
   assert(logsPage.sourceNote.includes('pkgs/artisanal/example/tui/logs_demo.dart'), 'source path note missing');
   summary.checks.push({
-    name: 'logs example: live wasm demo, frameTick streaming repaint, source + run command',
+    name: 'logs example: live wasm demo, frameTick streaming repaint, 25-line highlighted preview + scroll-capped details, breadcrumbs, prev/next, run command',
     ok: true,
-    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, pills: logsPage.pills },
+    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, pills: logsPage.pills, previewTok: logsPage.partialTok, fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
   });
 
   // ---- Widgets buttons example: live ----

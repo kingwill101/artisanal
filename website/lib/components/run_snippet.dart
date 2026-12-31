@@ -4,6 +4,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../server/repo_files.dart';
+import 'code_highlight.dart';
 import 'live_demo.dart';
 import 'live_demo_types.dart';
 
@@ -68,8 +69,9 @@ class FullSnippet extends StatelessComponent {
 }
 
 /// Shared server code-window renderer used by [FullSnippet], [SnippetView],
-/// and [ExampleEmbed]. Source is rendered as plain `<pre><code>` (the site
-/// does not wire a syntax highlighter; code and mermaid fences stay plain).
+/// and [ExampleEmbed]. Dart source is syntax-highlighted server-side and each
+/// code pane is scroll-capped (`.snippet-scroll`) so long source never
+/// stretches the page.
 class SnippetCodeView extends StatelessComponent {
   const SnippetCodeView({
     required this.source,
@@ -113,14 +115,14 @@ class SnippetCodeView extends StatelessComponent {
           span(classes: 'window-title', [Component.text(displayTitle)]),
           span(classes: 'window-meta', [Component.text(extraMeta ?? meta)]),
         ]),
-        pre(classes: 'snippet-code', [
-          code(classes: 'language-dart', [Component.text(visible)]),
+        pre(classes: 'snippet-code snippet-scroll', [
+          highlightedDartCode(visible),
         ]),
         if (isPartial)
           details(classes: 'snippet-more', [
             summary([Component.text('Show full source ($total lines)')]),
-            pre(classes: 'snippet-code snippet-full', [
-              code(classes: 'language-dart', [Component.text(full)]),
+            pre(classes: 'snippet-code snippet-full snippet-scroll', [
+              highlightedDartCode(full),
             ]),
           ]),
       ]),
@@ -199,14 +201,14 @@ class SnippetView extends StatelessComponent {
           span(classes: 'window-title', [Component.text(displayTitle)]),
           span(classes: 'window-meta', [Component.text(meta)]),
         ]),
-        pre(classes: 'snippet-code', [
-          code(classes: 'language-dart', [Component.text(partial)]),
+        pre(classes: 'snippet-code snippet-scroll', [
+          highlightedDartCode(partial),
         ]),
         if (isPartial)
           details(classes: 'snippet-more', [
             summary([Component.text('Show full source ($total lines)')]),
-            pre(classes: 'snippet-code snippet-full', [
-              code(classes: 'language-dart', [Component.text(full)]),
+            pre(classes: 'snippet-code snippet-full snippet-scroll', [
+              highlightedDartCode(full),
             ]),
           ]),
       ]),

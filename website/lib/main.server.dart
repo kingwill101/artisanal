@@ -8,6 +8,7 @@ import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import 'components/code_highlight.dart';
 import 'components/example_embed.dart';
 import 'components/examples_index.dart';
 import 'components/home_page.dart';
@@ -17,12 +18,14 @@ import 'components/run_snippet.dart';
 import 'components/search_page.dart';
 import 'components/site_header.dart';
 import 'layouts/home_layout.dart';
-import 'markdown/full_dart_fence_syntax.dart';
+import 'layouts/site_docs_layout.dart';
+import 'markdown/dart_fence_syntax.dart';
 import 'server/examples_registry.dart';
 import 'server/llms_txt.dart';
 import 'server/redirects.dart';
 import 'server/repo_docs.dart';
 import 'server/search_index.dart';
+import 'server/site_navigation.dart';
 import 'theme/site_theme.dart';
 import 'main.server.options.dart';
 
@@ -33,9 +36,11 @@ void main() {
   final registry = ExamplesRegistry.load();
 
   final sidebarGroups = buildSidebarGroups(repoDocs, registry);
-  final docsLayout = DocsLayout(
-    header: const SiteHeader(showSidebarToggle: true),
+  final navigation = SiteNavigation(docs: repoDocs, registry: registry);
+  final docsLayout = SiteDocsLayout(
+    headerComponent: const SiteHeader(showSidebarToggle: true),
     sidebar: Sidebar(groups: sidebarGroups),
+    navigation: navigation,
   );
 
   // Every page shares one config; pages select their layout with frontmatter.
@@ -50,7 +55,7 @@ void main() {
       MarkdownParser(
         documentBuilder: (page) => md.Document(
           blockSyntaxes: const [
-            FullDartFenceSyntax(),
+            DartFenceSyntax(),
             ...MarkdownParser.defaultBlockSyntaxes,
           ],
           extensionSet: md.ExtensionSet.gitHubWeb,
@@ -84,6 +89,12 @@ void main() {
       CustomComponent(
         pattern: 'FullSnippet',
         builder: (_, attributes, _) => fullSnippetFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'CodeBlock',
+        builder: (_, attributes, _) => CodeBlock(
+          source: decodeDartFenceSource(attr(attributes, 'data-source')),
+        ),
       ),
       CustomComponent(
         pattern: 'ExampleEmbed',
