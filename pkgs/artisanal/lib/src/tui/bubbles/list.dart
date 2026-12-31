@@ -524,6 +524,9 @@ class ListModel extends ViewComponent {
     FilterFunc? filter,
     Duration? statusMessageLifetime,
     this.onActivate,
+    int initialIndex = 0,
+    this.controlled = false,
+    this.onChanged,
   }) : _items = items ?? [],
        _delegate = delegate ?? DefaultItemDelegate(),
        keyMap = keyMap ?? ListKeyMap(),
@@ -547,6 +550,9 @@ class ListModel extends ViewComponent {
     );
     _behaviors = <Object>[_navigation];
     _updatePagination();
+    if (initialIndex != 0) {
+      select(initialIndex);
+    }
   }
 
   /// List title.
@@ -594,6 +600,25 @@ class ListModel extends ViewComponent {
   /// run with the update. When null, the proposal is returned as a
   /// `Cmd.message(ListActivatedMsg<ListItem>)` for a parent model to handle.
   Cmd? Function(int index, ListItem item)? onActivate;
+
+  /// Whether the host owns the committed highlight.
+  ///
+  /// When `true`, user navigation and typeahead compute a proposed index and
+  /// report it through [onChanged] without moving the internal highlight; the
+  /// host commits by calling [select]. When `false` (default), navigation
+  /// updates the internal highlight immediately and reports the change through
+  /// [onChanged]. A non-zero `initialIndex` seeds the highlight once and never
+  /// locks subsequent user changes.
+  final bool controlled;
+
+  /// Called with the proposed highlighted index after user navigation or
+  /// typeahead.
+  ///
+  /// Return a [Cmd] to run with the update. Not called for programmatic
+  /// [select] or filter-driven changes. In uncontrolled mode the highlight has
+  /// already moved; in controlled mode it stays at the previous index until
+  /// the host syncs through [select].
+  Cmd? Function(int index)? onChanged;
 
   // Internal state
   List<ListItem> _items;
@@ -871,6 +896,9 @@ class ListModel extends ViewComponent {
   }
 
   /// Select item at index.
+  ///
+  /// Programmatic sync point: it does not invoke [onChanged] and applies even
+  /// when [controlled] is `true`.
   void select(int index) {
     _syncNavigationSource();
     _navigation.setHighlightIndex(index);
@@ -1128,11 +1156,14 @@ class ListModel extends ViewComponent {
     List<Cmd>? cmds,
   }) {
     _syncNavigationSource();
+    final previousIndex = _navigation.highlightIndex;
+    final previousKey = _navigation.highlightKey;
     final context = _createBehaviorContext();
     final result = action(context);
     if (result is Handled) {
       _applyBehaviorResult(result, context, cmds);
     }
+    _commitHighlightChange(previousIndex, previousKey, cmds);
     _syncPaginationFromHighlight();
   }
 
@@ -1142,6 +1173,8 @@ class ListModel extends ViewComponent {
   /// bindings remain authoritative.
   void _dispatchKeyToBehaviors(KeyMsg msg, List<Cmd> cmds) {
     _syncNavigationSource();
+    final previousIndex = _navigation.highlightIndex;
+    final previousKey = _navigation.highlightKey;
     final context = _createBehaviorContext();
     for (final behavior in _behaviors) {
       if (behavior is KeyHandling) {
@@ -1152,7 +1185,33 @@ class ListModel extends ViewComponent {
         }
       }
     }
+    _commitHighlightChange(previousIndex, previousKey, cmds);
     _syncPaginationFromHighlight();
+  }
+
+  void _commitHighlightChange(
+    int previousIndex,
+    Object? previousKey,
+    List<Cmd>? cmds,
+  ) {
+    final proposedIndex = _navigation.highlightIndex;
+    if (proposedIndex == previousIndex &&
+        _navigation.highlightKey == previousKey) {
+      return;
+    }
+    if (controlled) {
+      // Proposals do not mutate the committed highlight until the host syncs
+      // through [select].
+      if (previousKey != null) {
+        _navigation.setHighlightKey(previousKey);
+      } else if (previousIndex >= 0) {
+        _navigation.setHighlightIndex(previousIndex);
+      }
+    }
+    final callback = onChanged;
+    if (callback == null) return;
+    final cmd = callback(proposedIndex);
+    if (cmd != null) cmds?.add(cmd);
   }
 
   void _applyBehaviorResult(

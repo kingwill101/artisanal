@@ -10,6 +10,17 @@
   becomes Escape; unterminated bracketed paste flushes best-effort) and
   wired `ProgramOptions.inputTimeout` to flush the legacy parser path just
   like the UV decoder path.
+- Controlled/uncontrolled contract on F1 components (additive): `TextInputModel`
+  and `TextAreaModel` gain `defaultValue`, `controlled`, and `onChanged` (with
+  `TextChangedMsg` as the controlled no-callback proposal); `ListModel` gains
+  `initialIndex`, `controlled`, and `onChanged` highlight proposals;
+  `SelectModel` gains `controlled`, `onChanged`, and `setCursor`; and
+  `MultiSelectModel` gains `controlled`, `onChanged`, `setSelectedIndices`, and
+  `setCursor`. `FormModel` gains `controlled` and `onChanged`, delegating
+  reject/commit mechanics to its hosted `TextInputModel`s and emitting
+  `FormFieldChangedMsg` when controlled without a callback. Programmatic sync
+  paths (`select`, `setCursor`, `setSelectedIndices`, `setValue`/`setText`)
+  never emit proposals.
 - Added `CollectionBehavior<T>` (plus `CollectionRow<T>`, `CollectionRowKind`,
   and `CollectionGroupOf`/`CollectionHeaderOf`/`CollectionSeparatorAfter`) to
   `package:artisanal/behaviors.dart` (also re-exported from

@@ -381,6 +381,82 @@ void main() {
       expect(tester.find.text('row blew up'), isTrue);
     });
 
+    test(
+      'uncontrolled defaultValue seeds selection and updates internally',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <String>[];
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Alpha', 'Beta', 'Gamma'],
+            defaultValue: 'Beta',
+            focusId: 'uncontrolled-list',
+            onChanged: (value) {
+              proposals.add(value);
+              return null;
+            },
+          ),
+        );
+
+        // default is a seed only: highlighted and selected at mount.
+        expect(tester.find.text('>* Beta'), isTrue);
+        expect(tester.find.text('   Alpha'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.down);
+        expect(tester.find.text('>  Gamma'), isTrue);
+
+        tester.sendSpecialKey(KeyType.enter);
+        expect(proposals, <String>['Gamma']);
+        expect(tester.find.text('>* Gamma'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+
+        // defaultValue does not lock the widget to its initial selection.
+        tester.sendSpecialKey(KeyType.up);
+        tester.sendSpecialKey(KeyType.enter);
+        expect(proposals, <String>['Gamma', 'Beta']);
+        expect(tester.find.text('>* Beta'), isTrue);
+      },
+    );
+
+    test(
+      'controlled value wins over defaultValue and rejects proposals',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <String>[];
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Alpha', 'Beta', 'Gamma'],
+            value: 'Alpha',
+            defaultValue: 'Gamma',
+            focusId: 'controlled-list',
+            onChanged: (value) {
+              proposals.add(value);
+              return null;
+            },
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('   Gamma'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.down);
+        tester.sendSpecialKey(KeyType.enter);
+        expect(proposals, <String>['Beta']);
+        expect(
+          tester.find.text(' * Alpha'),
+          isTrue,
+          reason: 'host rejection leaves controlled selection unchanged',
+        );
+        expect(tester.find.text('   Gamma'), isTrue);
+      },
+    );
+
     test('disposes its behavior when unmounted', () async {
       final tester = WidgetTester();
       await tester.pumpWidget(

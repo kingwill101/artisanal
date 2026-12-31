@@ -61,6 +61,32 @@ class FormCancelledMsg extends Msg {
   String toString() => 'FormCancelledMsg()';
 }
 
+/// Proposal emitted when a controlled [FormModel] field changes and no
+/// [FormModel.onChanged] callback was supplied.
+class FormFieldChangedMsg extends Msg {
+  /// Creates a field change proposal for [name] with proposed [value].
+  const FormFieldChangedMsg(this.name, this.value);
+
+  /// Stable field name.
+  final String name;
+
+  /// Proposed field value.
+  final String value;
+
+  @override
+  String toString() => 'FormFieldChangedMsg($name, $value)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FormFieldChangedMsg &&
+          name == other.name &&
+          value == other.value;
+
+  @override
+  int get hashCode => Object.hash(name, value);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Field definitions
 // ─────────────────────────────────────────────────────────────────────────────
@@ -104,7 +130,11 @@ class FormField {
   /// Whether this field is single-line or multi-line.
   final FormFieldType type;
 
-  /// Initial field value.
+  /// Initial field value (uncontrolled seed).
+  ///
+  /// Seeded into the hosted input once at construction and never locks later
+  /// edits; controlled callers own committed values through
+  /// [FormModel.setValue].
   final String defaultValue;
 
   /// Synchronous validator returning an error message or `null`.
@@ -293,6 +323,8 @@ class FormModel extends ViewComponent {
     FormKeyMap? keyMap,
     FormStyles? styles,
     this.inputStyles,
+    this.controlled = false,
+    this.onChanged,
   }) : fields = List<FormField>.unmodifiable(fields),
        keyMap = keyMap ?? FormKeyMap(),
        styles = styles ?? FormStyles() {
@@ -341,6 +373,23 @@ class FormModel extends ViewComponent {
   /// Optional styles passed to each hosted [TextInputModel].
   final TextInputStyles? inputStyles;
 
+  /// Whether the host owns the committed field values.
+  ///
+  /// When `true`, user edits are delivered as proposals through [onChanged]
+  /// (or [FormFieldChangedMsg] when no callback is supplied) without mutating
+  /// the hosted inputs; the host commits with [setValue]. When `false`
+  /// (default), edits update the hosted inputs immediately and still notify
+  /// [onChanged]. Per-field `FormField.defaultValue` seeds are uncontrolled
+  /// initial values and never lock later edits.
+  final bool controlled;
+
+  /// Called with the proposed field [name] and new [value] after a user edit.
+  ///
+  /// Return a [Cmd] to run with the update. Not called for programmatic
+  /// [setValue]. In controlled mode the field keeps its previous value until
+  /// the host applies the proposal through [setValue].
+  Cmd? Function(String name, String value)? onChanged;
+
   late final List<_FormEntry> _entries;
   int _focusedIndex = -1;
   bool _submitted = false;
@@ -379,6 +428,7 @@ class FormModel extends ViewComponent {
 
   /// Sets the value of field [name] programmatically.
   ///
+  /// Host sync point for controlled mode: it does not invoke [onChanged].
   /// Returns `false` when [name] is unknown. Re-validates through the hosted
   /// model when the form has already attempted a submit.
   bool setValue(String name, String value) {
@@ -411,14 +461,28 @@ class FormModel extends ViewComponent {
       : null;
 
   TextInputModel _buildInputModel(FormField field) {
-    final model = TextInputModel(
+    return TextInputModel(
       prompt: field.prompt,
       placeholder: field.placeholder,
+      defaultValue: field.defaultValue,
       multiline: field.type == FormFieldType.textarea,
       maxHeight: field.maxHeight,
       width: field.width,
       charLimit: field.charLimit,
       styles: inputStyles,
+      // Controlled mode delegates the reject/commit mechanics to the hosted
+      // TextInputModel so the form only routes field names and proposals.
+      controlled: controlled,
+      onChanged: (!controlled && onChanged == null)
+          ? null
+          : (value) {
+              final callback = onChanged;
+              if (callback != null) return callback(field.name, value);
+              if (controlled) {
+                return Cmd.message(FormFieldChangedMsg(field.name, value));
+              }
+              return null;
+            },
       // Reuse TextInputModel's validation slot for post-submit re-validation;
       // before the first submit attempt errors stay suppressed.
       validate: field.validate == null
@@ -428,10 +492,6 @@ class FormModel extends ViewComponent {
               return _validateField(field, value);
             },
     );
-    if (field.defaultValue.isNotEmpty) {
-      model.value = field.defaultValue;
-    }
-    return model;
   }
 
   String? _validateField(FormField field, String value) {

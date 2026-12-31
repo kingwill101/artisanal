@@ -719,6 +719,9 @@ class TextInputModel extends ViewComponent {
   TextInputModel({
     this.prompt = '> ',
     this.placeholder = '',
+    this.defaultValue = '',
+    this.controlled = false,
+    this.onChanged,
     this.echoMode = EchoMode.normal,
     this.echoCharacter = '*',
     this.charLimit = 0,
@@ -756,6 +759,9 @@ class TextInputModel extends ViewComponent {
           markerForState: (action, state) =>
               (cursor: state.position, length: state.value.length),
         );
+    if (defaultValue.isNotEmpty) {
+      setText(defaultValue, recordHistory: false);
+    }
     _syncCoreState();
     _updateVirtualCursorStyle();
   }
@@ -765,6 +771,28 @@ class TextInputModel extends ViewComponent {
 
   /// Placeholder text when empty.
   String placeholder;
+
+  /// Initial text seeded when the model is created.
+  ///
+  /// Uncontrolled initial: applied once and never locks later edits. Use
+  /// [controlled] when the host owns the committed value.
+  final String defaultValue;
+
+  /// Whether the host owns the committed text.
+  ///
+  /// When `true`, user edits in [update] compute a proposal without mutating
+  /// the document. Proposals are delivered through [onChanged], or as
+  /// [TextChangedMsg] when no callback is supplied; the host commits with
+  /// [value]/[setValue]/[setText]. When `false` (default), edits update the
+  /// document immediately and still notify [onChanged] when provided.
+  /// Programmatic setters never invoke [onChanged].
+  final bool controlled;
+
+  /// Called with the proposed text after a user edit in [update].
+  ///
+  /// Return a [Cmd] to run with the update. Not called for programmatic
+  /// [setText]/[value] sync or cursor-only moves.
+  Cmd? Function(String value)? onChanged;
 
   /// Echo mode for displaying text.
   EchoMode echoMode;
@@ -2458,6 +2486,37 @@ class TextInputModel extends ViewComponent {
 
   @override
   (TextInputModel, Cmd?) update(Msg msg) {
+    if (!controlled && onChanged == null) {
+      return _updateRaw(msg);
+    }
+    return _runEditFrame(() {
+      final before = _captureEditState();
+      final checkpoint = controlled ? _history.checkpoint() : null;
+      final (next, cmd) = _updateRaw(msg);
+      if (_graphemeListsEqual(before.value, _value)) {
+        return (next, cmd);
+      }
+      final proposed = TextChangedMsg(
+        text: value,
+        cursor: _pos,
+        selectionBase: selectionStart,
+        selectionExtent: selectionEnd,
+      );
+      if (controlled) {
+        _restoreEditState(before);
+        _history.restoreCheckpoint(checkpoint!);
+      }
+      final callback = onChanged;
+      final proposalCmd = callback == null
+          ? (controlled ? Cmd.message(proposed) : null)
+          : callback(proposed.text);
+      if (proposalCmd == null) return (next, cmd);
+      if (cmd == null) return (next, proposalCmd);
+      return (next, Cmd.batch([cmd, proposalCmd]));
+    });
+  }
+
+  (TextInputModel, Cmd?) _updateRaw(Msg msg) {
     return _runEditFrame(() {
       final cmds = <Cmd>[];
 

@@ -2,6 +2,11 @@
 
 ## 0.5.0
 
+- `NavigationList` gains `defaultValue` for uncontrolled mode: when `value` is
+  null the initial selection is seeded once and activation updates the internal
+  selection while still proposing through `onChanged`. A non-null `value` stays
+  controlled (host rebuild required; `defaultValue` is ignored).
+
 - `NavigationList` gains an optional `itemBuilder` for custom row bodies
   (icons, multi-line text, trailing badges, etc.) while keeping
   `ListNavigationBehavior`-owned keyboard navigation, typeahead, focus,

@@ -61,12 +61,16 @@ typedef NavigationListItemBuilder<T> = Widget Function(
   NavigationListItemSpec<T> spec,
 );
 
-/// A minimal controlled list driven by [ListNavigationBehavior].
+/// A minimal controlled/uncontrolled list driven by
+/// [ListNavigationBehavior].
 ///
 /// The shared behavior owns highlight mechanics (arrows, home/end, paging,
-/// typeahead, disabled skipping). The host widget owns [value]: activation is
-/// proposed through [onChanged] and the accepted selection only changes when
-/// the parent rebuilds with a new [value].
+/// typeahead, disabled skipping). Selection is controlled when [value] is
+/// non-null: activation is proposed through [onChanged] and the selected marker
+/// only changes when the parent rebuilds with a new [value]. When [value] is
+/// null the list is uncontrolled: [defaultValue] seeds selection once and
+/// activation updates the internal selection while still reporting [onChanged]
+/// proposals.
 ///
 /// Rows draw a default marker + label unless [itemBuilder] replaces the row
 /// body while keeping the behavior-owned interaction intact.
@@ -78,6 +82,7 @@ class NavigationList<T> extends StatefulWidget {
   NavigationList({
     required this.items,
     this.value,
+    this.defaultValue,
     this.onChanged,
     this.labelOf,
     this.keyOf,
@@ -98,12 +103,26 @@ class NavigationList<T> extends StatefulWidget {
   final List<T> items;
 
   /// Controlled selected value. The widget never changes this itself.
+  ///
+  /// A non-null value makes the list controlled: the host owns the committed
+  /// selection and must rebuild with a new [value] to accept a proposal. When
+  /// null the list is uncontrolled and uses [defaultValue] plus its own
+  /// internal selection state.
   final T? value;
+
+  /// Initial selected value for uncontrolled mode (used when [value] is null).
+  ///
+  /// Seeds selection once at mount; it is not a controlled lock-in and later
+  /// activations update the internal selection normally. Ignored while [value]
+  /// is non-null.
+  final T? defaultValue;
 
   /// Called when the behavior proposes activation of an item.
   ///
-  /// Return a [Cmd] to run with the update. The host commits selection by
-  /// rebuilding with the new [value].
+  /// Return a [Cmd] to run with the update. In controlled mode ([value] is
+  /// non-null) the host commits selection by rebuilding with the new [value];
+  /// in uncontrolled mode the widget applies the selection internally after
+  /// reporting the proposal.
   final ValueCmdCallback<T>? onChanged;
 
   /// Label text for each item, used for rendering and typeahead.
@@ -222,12 +241,16 @@ class NavigationList<T> extends StatefulWidget {
 class _NavigationListState<T> extends State<NavigationList<T>> {
   late ListNavigationBehavior<T> _navigation;
   late final List<Object> _behaviors;
+  T? _uncontrolledValue;
   bool _focused = false;
   bool _repaintRequested = false;
+
+  T? get _selectedValue => widget.value ?? _uncontrolledValue;
 
   @override
   void initState() {
     super.initState();
+    _uncontrolledValue = widget.defaultValue;
     _navigation = ListNavigationBehavior<T>(
       source: _buildSource(),
       wrap: widget.wrap,
@@ -253,7 +276,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
       pageSize: widget.pageSize,
       typeaheadTimeout: widget.typeaheadTimeout,
     );
-    if (oldWidget.value != widget.value && widget.value != null) {
+    if (oldWidget.value != widget.value) {
       _syncHighlightToValue();
     }
     return null;
@@ -282,7 +305,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
   }
 
   void _syncHighlightToValue() {
-    final value = widget.value;
+    final value = _selectedValue;
     if (value == null) return;
     final index = widget.items.indexWhere((item) => item == value);
     if (index < 0 || index >= _navigation.source.length) return;
@@ -329,6 +352,10 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
       switch (effect) {
         case Emit(:final message):
           if (message is ListActivatedMsg<T>) {
+            if (widget.value == null) {
+              _uncontrolledValue = message.item;
+              if (mounted) setState(() {});
+            }
             final callback = widget.onChanged;
             if (callback != null) {
               final cmd = callback(message.item);
@@ -377,7 +404,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
         label: widget.labelOf?.call(item) ?? item.toString(),
         enabled: widget.enabledOf?.call(item) ?? true,
         highlighted: index == _navigation.highlightIndex,
-        selected: item == widget.value,
+        selected: item == _selectedValue,
         focused: _focused,
       );
       rows.add(

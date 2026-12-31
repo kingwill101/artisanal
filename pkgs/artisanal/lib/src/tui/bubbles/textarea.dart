@@ -7,6 +7,7 @@ import 'package:artisanal/style.dart';
 import 'package:artisanal/src/tui/view.dart';
 import 'package:ultraviolet/terminal.dart';
 
+import '../behaviors/text_editing.dart' show TextChangedMsg;
 import '../component.dart';
 import '../msg.dart';
 import '../cmd.dart';
@@ -898,6 +899,9 @@ class TextAreaModel extends ViewComponent {
   TextAreaModel({
     this.prompt = '│ ',
     this.placeholder = '',
+    this.defaultValue = '',
+    this.controlled = false,
+    this.onChanged,
     this.showLineNumbers = true,
     this.minimumLineNumberDigits = 0,
     this.charLimit = 0,
@@ -939,11 +943,39 @@ class TextAreaModel extends ViewComponent {
     _editorStateDirty = true;
     _syncCoreState();
     _updateVirtualCursorStyle();
+    if (defaultValue.isNotEmpty) {
+      setText(defaultValue, recordHistory: false);
+      markSaved();
+    }
   }
 
   String prompt;
   PromptFunc? promptFunc;
   String placeholder;
+
+  /// Initial text seeded when the model is created.
+  ///
+  /// Uncontrolled initial: applied once and never locks later edits. The seeded
+  /// text is marked as the saved baseline. Use [controlled] when the host owns
+  /// the committed value.
+  final String defaultValue;
+
+  /// Whether the host owns the committed text.
+  ///
+  /// When `true`, user edits in [update] compute a proposal without mutating
+  /// the document. Proposals are delivered through [onChanged], or as
+  /// [TextChangedMsg] when no callback is supplied; the host commits with
+  /// [value]/[setValue]/[setText]. When `false` (default), edits update the
+  /// document immediately and still notify [onChanged] when provided.
+  /// Programmatic setters never invoke [onChanged].
+  final bool controlled;
+
+  /// Called with the proposed text after a user edit in [update].
+  ///
+  /// Return a [Cmd] to run with the update. Not called for programmatic
+  /// [setText]/[value] sync or cursor-only moves.
+  Cmd? Function(String value)? onChanged;
+
   bool showLineNumbers;
 
   /// Called when the line-number gutter is pressed (and no
@@ -4840,6 +4872,45 @@ class TextAreaModel extends ViewComponent {
 
   @override
   (TextAreaModel, Cmd?) update(Msg msg) {
+    if (!controlled && onChanged == null) {
+      return _updateRaw(msg);
+    }
+    return _runEditFrame(() {
+      final before = _captureEditState();
+      final checkpoint = controlled ? _history.checkpoint() : null;
+      final (next, cmd) = _updateRaw(msg);
+      final textChanged =
+          !identical(before.storageIdentity, _document.storageIdentity) ||
+          before.revision != _document.revision;
+      if (!textChanged) return (next, cmd);
+      final proposed = TextChangedMsg(
+        text: value,
+        cursor: cursorOffset,
+        selectionBase: _lineOffsetForSelection(_selectionStart),
+        selectionExtent: _lineOffsetForSelection(_selectionEnd),
+      );
+      if (controlled) {
+        _restoreEditState(before);
+        _history.restoreCheckpoint(checkpoint!);
+      }
+      final callback = onChanged;
+      final proposalCmd = callback == null
+          ? (controlled ? Cmd.message(proposed) : null)
+          : callback(proposed.text);
+      if (proposalCmd == null) return (next, cmd);
+      if (cmd == null) return (next, proposalCmd);
+      return (next, Cmd.batch([cmd, proposalCmd]));
+    });
+  }
+
+  int? _lineOffsetForSelection((int, int)? position) {
+    if (position == null) return null;
+    return _document.offsetForPosition(
+      TextPosition(line: position.$2, column: position.$1),
+    );
+  }
+
+  (TextAreaModel, Cmd?) _updateRaw(Msg msg) {
     return _runEditFrame(() {
       switch (msg) {
         case TextAreaPasteMsg(:final content):

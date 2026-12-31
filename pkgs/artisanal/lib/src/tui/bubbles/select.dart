@@ -204,6 +204,8 @@ class SelectModel<T> extends ViewComponent {
     this.display,
     SelectKeyMap? keyMap,
     SelectStyles? styles,
+    this.controlled = false,
+    this.onChanged,
   }) : _items = items,
        keyMap = keyMap ?? SelectKeyMap(),
        styles = styles ?? SelectStyles.defaults() {
@@ -245,6 +247,21 @@ class SelectModel<T> extends ViewComponent {
   /// Custom display function for items.
   final String Function(T)? display;
 
+  /// Whether the host owns the committed cursor/selection.
+  ///
+  /// When `true`, user navigation computes a proposed index and reports it
+  /// through [onChanged] without moving the cursor; the host commits by calling
+  /// [setCursor]. When `false` (default), navigation moves the cursor
+  /// immediately and reports it through [onChanged]. The constructor
+  /// `initialIndex` is an uncontrolled seed and never locks later navigation.
+  final bool controlled;
+
+  /// Called with the proposed cursor index after user navigation.
+  ///
+  /// Return a [Cmd] to run with the update. Not called for programmatic
+  /// [setCursor]. Activation still reports [SelectionMadeMsg] on Enter.
+  Cmd? Function(int index)? onChanged;
+
   // Internal state
   List<T> _items;
   late PaginatorModel _paginator;
@@ -279,6 +296,17 @@ class SelectModel<T> extends ViewComponent {
   void setItems(List<T> items) {
     _items = items;
     _syncNavigationSource();
+    _updatePagination();
+  }
+
+  /// Moves the cursor to [index] programmatically.
+  ///
+  /// This is the host sync point for controlled mode: it clamps into range,
+  /// updates pagination, and does not invoke [onChanged].
+  void setCursor(int index) {
+    if (_items.isEmpty) return;
+    _syncNavigationSource();
+    _navigation.setHighlightIndex(index);
     _updatePagination();
   }
 
@@ -359,6 +387,8 @@ class SelectModel<T> extends ViewComponent {
     List<Cmd>? cmds,
   }) {
     _syncNavigationSource();
+    final previousIndex = _navigation.highlightIndex;
+    final previousKey = _navigation.highlightKey;
     final context = _createBehaviorContext();
     final result = action(context);
     if (result is Handled) {
@@ -386,7 +416,29 @@ class SelectModel<T> extends ViewComponent {
         }
       }
     }
+    _commitCursorChange(previousIndex, previousKey, cmds);
     _updatePagination();
+  }
+
+  void _commitCursorChange(
+    int previousIndex,
+    Object? previousKey,
+    List<Cmd>? cmds,
+  ) {
+    final proposedIndex = _navigation.highlightIndex;
+    if (proposedIndex == previousIndex &&
+        _navigation.highlightKey == previousKey) {
+      return;
+    }
+    if (controlled) {
+      if (previousKey != null) {
+        _navigation.setHighlightKey(previousKey);
+      } else if (previousIndex >= 0) {
+        _navigation.setHighlightIndex(previousIndex);
+      }
+    }
+    final cmd = onChanged?.call(proposedIndex);
+    if (cmd != null) cmds?.add(cmd);
   }
 
   void _updatePagination() {
@@ -719,6 +771,8 @@ class MultiSelectModel<T> extends ViewComponent {
     this.display,
     MultiSelectKeyMap? keyMap,
     MultiSelectStyles? styles,
+    this.controlled = false,
+    this.onChanged,
   }) : _items = items,
        _selected = initialSelected ?? {},
        keyMap = keyMap ?? MultiSelectKeyMap(),
@@ -767,6 +821,22 @@ class MultiSelectModel<T> extends ViewComponent {
   /// Custom display function for items.
   final String Function(T)? display;
 
+  /// Whether the host owns the committed selected index set.
+  ///
+  /// When `true`, Space/toggle-all compute a proposed set and report it through
+  /// [onChanged] without mutating [selectedIndices]; the host commits by calling
+  /// [setSelectedIndices]. When `false` (default), toggles update the internal
+  /// selection immediately and report the new set through [onChanged].
+  /// `initialSelected` is an uncontrolled seed and never locks later toggles.
+  final bool controlled;
+
+  /// Called with the proposed selected indices after Space or toggle-all.
+  ///
+  /// Indices are provided as an unmodifiable set in source order. Return a
+  /// [Cmd] to run with the update. Not called for programmatic
+  /// [setSelectedIndices]. Confirmation still reports [MultiSelectionMadeMsg].
+  Cmd? Function(Set<int> indices)? onChanged;
+
   // Internal state
   final List<T> _items;
   late PaginatorModel _paginator;
@@ -804,6 +874,35 @@ class MultiSelectModel<T> extends ViewComponent {
 
   /// Gets the selected indices.
   Set<int> get selectedIndices => Set.unmodifiable(_selected);
+
+  /// Replaces the committed selection with [indices] programmatically.
+  ///
+  /// Out-of-range indices are ignored and duplicates collapse. This is the host
+  /// sync point for controlled mode: it does not invoke [onChanged]. Returns
+  /// whether the selection changed.
+  bool setSelectedIndices(Iterable<int> indices) {
+    final normalized = <int>{
+      for (final index in indices)
+        if (index >= 0 && index < _items.length) index,
+    };
+    final changed =
+        normalized.length != _selected.length ||
+        !_selected.containsAll(normalized);
+    _selected
+      ..clear()
+      ..addAll(normalized);
+    return changed;
+  }
+
+  /// Moves the cursor to [index] programmatically.
+  ///
+  /// Clamps into range and does not invoke [onChanged].
+  void setCursor(int index) {
+    if (_items.isEmpty) return;
+    _syncNavigationSource();
+    _navigation.setHighlightIndex(index);
+    _updatePagination();
+  }
 
   /// Gets the selected items.
   List<T> get selectedItems {
@@ -875,23 +974,37 @@ class MultiSelectModel<T> extends ViewComponent {
   }
 
   /// Toggle selection of current item.
-  void _toggleSelection() {
-    if (_items.isEmpty) return;
+  Cmd? _toggleSelection() {
+    if (_items.isEmpty) return null;
     final index = cursor;
-    if (_selected.contains(index)) {
-      _selected.remove(index);
+    final next = Set<int>.of(_selected);
+    if (next.contains(index)) {
+      next.remove(index);
     } else {
-      _selected.add(index);
+      next.add(index);
     }
+    return _proposeSelection(next);
   }
 
   /// Toggle all items.
-  void _toggleAll() {
-    if (_selected.length == _items.length) {
-      _selected.clear();
-    } else {
-      _selected.addAll(List.generate(_items.length, (i) => i));
+  Cmd? _toggleAll() {
+    final next = _selected.length == _items.length
+        ? <int>{}
+        : <int>{for (var i = 0; i < _items.length; i++) i};
+    return _proposeSelection(next);
+  }
+
+  Cmd? _proposeSelection(Set<int> proposed) {
+    final unchanged =
+        proposed.length == _selected.length && _selected.containsAll(proposed);
+    if (unchanged) return null;
+    if (!controlled) {
+      _selected
+        ..clear()
+        ..addAll(proposed);
     }
+    final sorted = proposed.toList()..sort();
+    return onChanged?.call(Set<int>.unmodifiable(sorted));
   }
 
   void _updatePagination() {
@@ -935,10 +1048,11 @@ class MultiSelectModel<T> extends ViewComponent {
         );
       }
 
+      Cmd? selectionCmd;
       if (keyMatches(key, [keyMap.toggle])) {
-        _toggleSelection();
+        selectionCmd = _toggleSelection();
       } else if (keyMatches(key, [keyMap.toggleAll])) {
-        _toggleAll();
+        selectionCmd = _toggleAll();
       } else if (keyMatches(key, [keyMap.up])) {
         _runNavigation((context) => _navigation.moveUp(context));
       } else if (keyMatches(key, [keyMap.down])) {
@@ -952,6 +1066,7 @@ class MultiSelectModel<T> extends ViewComponent {
       } else if (keyMatches(key, [keyMap.pageDown])) {
         _runNavigation((context) => _navigation.movePageDown(context));
       }
+      if (selectionCmd != null) return (this, selectionCmd);
     }
 
     return (this, null);
