@@ -2,12 +2,9 @@ import 'dart:io';
 
 import '../colorprofile/detect_impl.dart' as cp_detect;
 
-import 'package:ultraviolet/colorprofile.dart' as cp_downsample;
-import 'package:ultraviolet/colorprofile.dart' as cp;
-
 import '../style/color.dart' show ColorProfile;
-import '../terminal/ansi.dart' show Ansi;
 import 'renderer.dart' show Renderer;
+import 'renderer_terminal_core.dart';
 
 /// A renderer that outputs to a terminal.
 ///
@@ -27,44 +24,38 @@ class TerminalRenderer implements Renderer {
     bool? forceDarkBackground,
     bool? forceNoAnsi,
     bool? forceIsTty,
-  }) : _output = output ?? stdout,
-       _overrideProfile = forceProfile,
-       _overrideDarkBackground = forceDarkBackground,
-       _overrideNoAnsi = forceNoAnsi,
-       _overrideIsTty = forceIsTty;
-
-  IOSink _output;
-  ColorProfile? _overrideProfile;
-  bool? _overrideDarkBackground;
-  final bool? _overrideNoAnsi;
-  final bool? _overrideIsTty;
-
-  ColorProfile? _cachedProfile;
-  bool? _cachedDarkBackground;
-  cp.Profile? _cachedInternalProfile;
-
-  @override
-  ColorProfile get colorProfile {
-    if (_overrideProfile != null) return _overrideProfile!;
-    return _cachedProfile ??= _mapProfile(
-      _cachedInternalProfile ??= _detectInternalProfile(),
+  }) : _output = output ?? stdout {
+    _core = TerminalRendererCore(
+      forceProfile: forceProfile,
+      forceDarkBackground: forceDarkBackground,
+      forceNoAnsi: forceNoAnsi,
+      forceIsTty: forceIsTty,
+      detectProfile: (forceIsTty) => cp_detect.detectForSink(
+        _output,
+        env: Platform.environment,
+        forceIsTty: forceIsTty,
+      ),
+      detectDarkBackground: _detectDarkBackground,
     );
   }
 
+  IOSink _output;
+  late final TerminalRendererCore _core;
+
+  @override
+  ColorProfile get colorProfile => _core.colorProfile;
+
   @override
   set colorProfile(ColorProfile profile) {
-    _overrideProfile = profile;
+    _core.colorProfile = profile;
   }
 
   @override
-  bool get hasDarkBackground {
-    if (_overrideDarkBackground != null) return _overrideDarkBackground!;
-    return _cachedDarkBackground ??= _detectDarkBackground();
-  }
+  bool get hasDarkBackground => _core.hasDarkBackground;
 
   @override
   set hasDarkBackground(bool value) {
-    _overrideDarkBackground = value;
+    _core.hasDarkBackground = value;
   }
 
   @override
@@ -73,71 +64,17 @@ class TerminalRenderer implements Renderer {
   /// Sets the output sink for this renderer.
   set output(IOSink sink) {
     _output = sink;
-    _cachedProfile = null;
-    _cachedInternalProfile = null;
+    _core.invalidateProfileCache();
   }
 
   @override
   void write(String text) {
-    _output.write(_process(text));
+    _output.write(_core.process(text));
   }
 
   @override
   void writeln([String text = '']) {
-    _output.writeln(_process(text));
-  }
-
-  cp.Profile _detectInternalProfile() {
-    return cp_detect.detectForSink(
-      _output,
-      env: Platform.environment,
-      forceIsTty: _overrideIsTty,
-    );
-  }
-
-  String _process(String text) {
-    final p = _effectiveInternalProfile();
-
-    if (p == cp.Profile.noTty) {
-      return Ansi.stripAnsi(text);
-    }
-
-    if (p == cp.Profile.trueColor) {
-      return text;
-    }
-
-    return cp_downsample.downsampleSgr(text, p);
-  }
-
-  cp.Profile _effectiveInternalProfile() {
-    if (_overrideNoAnsi == true) return cp.Profile.noTty;
-
-    if (_overrideProfile != null) {
-      return _internalFromColorProfile(_overrideProfile!);
-    }
-
-    return _cachedInternalProfile ??= _detectInternalProfile();
-  }
-
-  static cp.Profile _internalFromColorProfile(ColorProfile profile) {
-    return switch (profile) {
-      ColorProfile.trueColor => cp.Profile.trueColor,
-      ColorProfile.ansi256 => cp.Profile.ansi256,
-      ColorProfile.ansi => cp.Profile.ansi,
-      ColorProfile.noColor => cp.Profile.ascii,
-      ColorProfile.ascii => cp.Profile.noTty,
-    };
-  }
-
-  static ColorProfile _mapProfile(cp.Profile profile) {
-    return switch (profile) {
-      cp.Profile.trueColor => ColorProfile.trueColor,
-      cp.Profile.ansi256 => ColorProfile.ansi256,
-      cp.Profile.ansi => ColorProfile.ansi,
-      cp.Profile.ascii => ColorProfile.noColor,
-      cp.Profile.noTty => ColorProfile.ascii,
-      cp.Profile.unknown => ColorProfile.ascii,
-    };
+    _output.writeln(_core.process(text));
   }
 
   /// Detects whether the terminal has a dark background.

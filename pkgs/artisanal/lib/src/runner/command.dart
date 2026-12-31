@@ -1,5 +1,3 @@
-import 'dart:io' as dartio;
-
 import 'package:args/command_runner.dart' as args;
 
 import '../io/console.dart';
@@ -8,6 +6,7 @@ import '../style/verbosity.dart';
 import 'command_listing.dart';
 import 'command_runner.dart';
 import 'help_color_scheme.dart';
+import 'runner_platform.dart' as platform;
 
 /// Base command class for Artisanal-style CLI commands.
 ///
@@ -53,8 +52,6 @@ abstract class Command<T> extends args.Command<T> {
     }
     return Console(
       renderer: StringRenderer(colorProfile: ColorProfile.ascii),
-      out: dartio.stdout.writeln,
-      err: dartio.stderr.writeln,
     );
   }
 
@@ -72,7 +69,7 @@ abstract class Command<T> extends args.Command<T> {
       r.writeOut(line);
       return;
     }
-    dartio.stdout.writeln(line);
+    ConsoleDefaults.backend.writeLine(line);
   }
 
   /// Writes a raw line to stderr through the owning runner.
@@ -82,7 +79,7 @@ abstract class Command<T> extends args.Command<T> {
       r.writeErr(line);
       return;
     }
-    dartio.stderr.writeln(line);
+    ConsoleDefaults.backend.writeErrorLine(line);
   }
 
   /// Requests the process exit code through the owning runner.
@@ -92,7 +89,7 @@ abstract class Command<T> extends args.Command<T> {
       r.setExitCode(code);
       return;
     }
-    dartio.exitCode = code;
+    platform.setProcessExitCode(code);
   }
 
   /// Writes an info message (Laravel-style).
@@ -171,7 +168,7 @@ abstract class Command<T> extends args.Command<T> {
       r.writeOut(formatUsage());
       return;
     }
-    dartio.stdout.writeln(formatUsage());
+    ConsoleDefaults.backend.writeLine(formatUsage());
   }
 
   /// Throws a usage error with the given message.

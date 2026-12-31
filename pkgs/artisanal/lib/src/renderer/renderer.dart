@@ -174,15 +174,14 @@ class NullRenderer implements Renderer {
 
 /// The default renderer used when none is specified.
 ///
-/// This is lazily initialized to a [NullRenderer] on first access
-/// (or [TerminalRenderer] when `dart:io` is available).
+/// This is lazily initialized to a [TerminalRenderer] on first access.
 /// You can replace it with a custom renderer for testing or other purposes.
 Renderer? _defaultRenderer;
 
 /// Gets the default renderer.
 ///
-/// Returns a [NullRenderer] if not explicitly set
-/// (or [TerminalRenderer] when `dart:io` is available).
+/// Returns a [TerminalRenderer] if not explicitly set (native writes to
+/// `stdout`; web/WASM writes raw bytes through `ConsoleDefaults.backend`).
 Renderer get defaultRenderer =>
     _defaultRenderer ??= renderer_default.createDefaultRenderer();
 

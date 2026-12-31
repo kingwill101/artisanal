@@ -1,3 +1,4 @@
-import 'renderer.dart' show NullRenderer, Renderer;
+import 'renderer.dart' show Renderer;
+import 'renderer_stub.dart' show TerminalRenderer;
 
-Renderer createDefaultRenderer() => NullRenderer();
+Renderer createDefaultRenderer() => TerminalRenderer();

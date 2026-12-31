@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- `TerminalRenderer` now compiles and runs on web/WASM with the native API
+  (`forceProfile`, `forceDarkBackground`, `forceNoAnsi`, `forceIsTty`,
+  `write`/`writeln`, `colorProfile`, `hasDarkBackground`, `output`). Browser
+  writes route raw output through the currently installed
+  `ConsoleDefaults.backend` (`writeRaw`; the default web backend discards
+  writes), and auto-detection reports `ColorProfile.ascii` because there is no
+  TTY. Native behavior is unchanged (still writes to `stdout`/the given
+  `IOSink`). `defaultRenderer` on web/WASM now returns a `TerminalRenderer`
+  (previously `NullRenderer`); its default color profile and discarded default
+  output are unchanged.
+- `Command` and `CommandRunner` (and their `package:artisanal/args.dart`
+  exports) now compile and run on web/WASM instead of using a minimal stub. All
+  helpers work: `Command.io`, option/argument helpers, namespaces, usage
+  formatting, error blocks, and explicit `out`/`err`/`outRaw`/`errRaw`/
+  `readLine`/`setExitCode` callbacks. Default `CommandRunner` I/O routes through
+  the `ConsoleDefaults.backend` captured at construction and standalone
+  `Command` fallbacks route through the active backend (native stdio by
+  default, embedder-installed backend on web/WASM), keeping native default
+  output byte-identical. `CommandRunner.detectExecutableName()` returns
+  `'artisanal'` on web/WASM (no script path), and shell completion is a no-op
+  with `ShellCompleter` throwing `UnsupportedError` on web/WASM.
+- `sharedStdinStream` on web/WASM is now a non-null empty
+  `Stream<List<int>>` matching the native type, and
+  `shutdownSharedStdinStream()` returns `Future<void>`. This aligns the
+  web/stub API so documented snippets can call `sharedStdinStream.listen(...)`
+  verbatim.
 - `Console` now compiles and runs on web/WASM. Implicit I/O routes through a
   new embedder-installable `ConsoleBackend` seam: set
   `ConsoleDefaults.backend` before creating consoles to capture

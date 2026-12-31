@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:io' as dartio;
 
 import 'package:args/command_runner.dart' as args_pkg;
 export 'package:args/command_runner.dart' show UsageException;
 export 'package:args/args.dart' show ArgParser, ArgParserException, ArgResults;
 
 export 'shell_completion.dart' show ShellCompleter;
-
-import 'package:completion/completion.dart' as completion;
 
 import '../io/console.dart';
 import '../renderer/renderer.dart';
@@ -17,6 +14,7 @@ import '../style/verbosity.dart';
 import '../terminal/stdin_stream.dart';
 import 'command_listing.dart';
 import 'help_color_scheme.dart';
+import 'runner_platform.dart' as platform;
 import 'shell_completion.dart';
 
 /// Callback for writing a line to output.
@@ -57,12 +55,13 @@ typedef UnknownCommandFallback<T> = FutureOr<T> Function(List<String> args);
 /// await runner.run(args);
 /// ```
 class CommandRunner<T> extends args_pkg.CommandRunner<T> {
-  /// Auto-detects the executable name from [Platform.script].
+  /// Auto-detects the executable name from the running script on native
+  /// platforms.
   ///
   /// For a compiled binary, returns the binary's file name (e.g. `artisan`).
   /// For a script run via `dart run` or `dart file.dart`, returns a string
   /// like `dart run path/to/script.dart` so the usage help shows the correct
-  /// invocation.
+  /// invocation. On web/WASM there is no script path; returns `'artisanal'`.
   ///
   /// ```dart
   /// final runner = CommandRunner(
@@ -70,43 +69,7 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
   ///   'My application',
   /// );
   /// ```
-  static String detectExecutableName() {
-    final script = dartio.Platform.script;
-    final scriptPath = script.toFilePath();
-    final basename = script.pathSegments.last;
-
-    try {
-      final cwd = dartio.Directory.current.path;
-      if (scriptPath.startsWith(cwd)) {
-        var relative = scriptPath.substring(cwd.length);
-        final sep = dartio.Platform.pathSeparator;
-        if (relative.startsWith(sep) ||
-            relative.startsWith('/') ||
-            relative.startsWith('\\')) {
-          relative = relative.substring(1);
-        }
-        if (relative.endsWith('.dart')) {
-          final execName = _executableName();
-          return '$execName run $relative';
-        }
-        return relative.split(sep).last;
-      }
-    } catch (_) {}
-    // Fallback: just use basename
-    if (basename.endsWith('.dart')) {
-      final execName = _executableName();
-      return '$execName run $basename';
-    }
-    return basename;
-  }
-
-  /// Returns the platform's Dart/Flutter executable name (e.g. `dart`).
-  static String _executableName() {
-    final path = dartio.Platform.executable;
-    final name = path.split(dartio.Platform.pathSeparator).last;
-    // Strip .exe on Windows for cleaner output.
-    return name.endsWith('.exe') ? name.substring(0, name.length - 4) : name;
-  }
+  static String detectExecutableName() => platform.detectExecutableName();
 
   /// Creates a new command runner.
   ///
@@ -119,6 +82,11 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
   /// - [enableShellCompletion]: Enable automatic shell tab-completion (default: true).
   /// - [unknownCommandFallback]: Optional fallback for shim-style CLIs that
   ///   delegate unknown commands to another executable.
+  ///
+  /// When [out], [err], [outRaw], [errRaw], or [readLine] are omitted, those
+  /// operations route through the `ConsoleDefaults.backend` active when the
+  /// runner is constructed (native stdio by default, or an embedder-installed
+  /// backend on web/WASM). Explicit callbacks bypass the backend.
   CommandRunner(
     super.executableName,
     super.description, {
@@ -127,20 +95,16 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
     this.enableShellCompletion = true,
     bool? ansi,
     Renderer? renderer,
-    Write? out,
-    Write? err,
-    WriteRaw? outRaw,
-    WriteRaw? errRaw,
+    this._out,
+    this._err,
+    this._outRaw,
+    this._errRaw,
     this._readLine,
-    ExitCodeSetter? setExitCode,
+    this._setExitCode,
     super.usageLineLength,
     HelpColorScheme? helpColorScheme,
     this.unknownCommandFallback,
-  }) : _out = out ?? ((line) => dartio.stdout.writeln(line)),
-       _err = err ?? ((line) => dartio.stderr.writeln(line)),
-       _outRaw = outRaw ?? ((text) => dartio.stdout.write(text)),
-       _errRaw = errRaw ?? ((text) => dartio.stderr.write(text)),
-       _setExitCode = setExitCode ?? ((code) => dartio.exitCode = code),
+  }) : _backend = ConsoleDefaults.backend,
        _ansiOverride = ansi,
        _renderer =
            renderer ??
@@ -174,12 +138,13 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
   /// respond, so completion remains automatic for the Artisanal command tree.
   final UnknownCommandFallback<T>? unknownCommandFallback;
 
-  final Write _out;
-  final Write _err;
-  final WriteRaw _outRaw;
-  final WriteRaw _errRaw;
+  final ConsoleBackend _backend;
+  final Write? _out;
+  final Write? _err;
+  final WriteRaw? _outRaw;
+  final WriteRaw? _errRaw;
   final ReadLine? _readLine;
-  final ExitCodeSetter _setExitCode;
+  final ExitCodeSetter? _setExitCode;
   final bool? _ansiOverride;
   Renderer _renderer;
   final bool _rendererInjected;
@@ -228,16 +193,17 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
   );
 
   /// Writes a line to stdout.
-  void writeOut(String line) => _out(line);
+  void writeOut(String line) => (_out ?? _backend.writeLine)(line);
 
   /// Writes a line to stderr.
-  void writeErr(String line) => _err(line);
+  void writeErr(String line) => (_err ?? _backend.writeErrorLine)(line);
 
   /// Requests the process exit code for this invocation.
   ///
   /// Commands call this to report non-zero exits without mutating
   /// `dart:io` directly, so tests can inject their own exit-code callback.
-  void setExitCode(int code) => _setExitCode(code);
+  void setExitCode(int code) =>
+      (_setExitCode ?? platform.setProcessExitCode)(code);
 
   @override
   void printUsage() => writeOut(formatGlobalUsage());
@@ -248,12 +214,12 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
 
     if (argsList.contains('--completion-script')) {
       writeOut(shellCompletionScript);
-      _setExitCode(0);
+      setExitCode(0);
       return null;
     }
 
     if (enableShellCompletion) {
-      completion.tryCompletion(
+      tryShellCompletion(
         argsList,
         (compArgs, compLine, compPoint) =>
             shellCompleter.complete(compArgs, compLine, compPoint),
@@ -293,7 +259,7 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
     } on args_pkg.UsageException catch (e) {
       if (!_handleMissingCommandAsNamespace(e)) {
         _printUsageError(e);
-        _setExitCode(usageExitCode);
+        setExitCode(usageExitCode);
       }
       return null;
     } finally {
@@ -484,7 +450,7 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
     );
 
     // Exit code 1 because no command was actually executed (matches Symfony).
-    _setExitCode(1);
+    setExitCode(1);
     return true;
   }
 
@@ -550,20 +516,18 @@ class CommandRunner<T> extends args_pkg.CommandRunner<T> {
     }
     if (last != null) return last;
     if (_ansiOverride != null) return _ansiOverride;
-    return dartio.stdout.supportsAnsiEscapes;
+    return platform.stdoutSupportsAnsiEscapes;
   }
 
   Console _buildIo() {
-    final width = dartio.stdout.hasTerminal
-        ? dartio.stdout.terminalColumns
-        : null;
+    final width = platform.stdoutTerminalColumns;
     return Console(
       renderer: _renderer,
       out: writeOut,
       err: writeErr,
-      outRaw: _outRaw,
-      errRaw: _errRaw,
-      readLine: _readLine ?? (() => dartio.stdin.readLineSync()),
+      outRaw: _outRaw ?? _backend.writeRaw,
+      errRaw: _errRaw ?? _backend.writeErrorRaw,
+      readLine: _readLine ?? _backend.readLine,
       interactive: interactive,
       verbosity: verbosity,
       terminalWidth: width,

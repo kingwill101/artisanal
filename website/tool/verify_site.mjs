@@ -18,9 +18,10 @@
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip,
 //     and 3 scripted live console playback embeds with expected output
+//   * ported renderer/args/terminal snippets: 5 live console embeds ready+finished
 //   * example pages: first-25-lines preview + <details> full source, scroll class
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
-//   * 162 native demos from generator meta + native registry coverage (0 exclusions)
+//   * native demos from generator meta + native registry coverage (0 exclusions)
 //   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
 //   * static assets 200, no /live-demos/ output, no GIFs, zero console errors
 //
@@ -971,6 +972,94 @@ try {
     name: 'console doc full programs: 3 scripted live console embeds ready with expected output',
     ok: true,
     detail: consoleSnippetDetails,
+  });
+
+  // ---- Ported web-compile snippet embeds on renderer / args / terminal docs ----
+  const portedSnippetExpectations = [
+    {
+      id: 'snippet_concepts_renderer_0',
+      route: '/docs/concepts/renderer',
+      label: 'renderer quick start',
+      contains: ['Hello from TerminalRenderer', 'ColorProfile.ansi256'],
+    },
+    {
+      id: 'snippet_concepts_renderer_1',
+      route: '/docs/concepts/renderer',
+      label: 'renderer auto-detect',
+      contains: ['Auto-detected colors'],
+    },
+    {
+      id: 'snippet_concepts_renderer_5',
+      route: '/docs/concepts/renderer',
+      label: 'renderer color profile',
+      contains: ['ColorProfile.ascii'],
+    },
+    {
+      id: 'snippet_components_args_0',
+      route: '/docs/components/args',
+      label: 'args serve command',
+      contains: ['My Application', 'serve', 'Start the development server.'],
+    },
+    {
+      id: 'snippet_components_terminal_4',
+      route: '/docs/components/terminal',
+      label: 'shared stdin stream',
+      contains: [],
+      allowEmptyOutput: true,
+    },
+  ];
+  const portedSnippetDetails = {};
+  for (const expectation of portedSnippetExpectations) {
+    const { id } = expectation;
+    assert(metaDemos[id], `live_demo_meta.json missing ported snippet ${id}`);
+    assert(metaDemos[id].kind === 'console', `ported snippet ${id} kind != console`);
+    await navigate(expectation.route);
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
+    await waitFor(
+      async () => {
+        const s = await evaluate(CANVAS_STATE(id));
+        return (
+          s.canvas &&
+          s.state === 'ready' &&
+          s.ready === 'true' &&
+          s.nonBlack > 0 &&
+          !s.overlay &&
+          s.finished &&
+          expectation.contains.every((needle) => s.output.includes(needle))
+        );
+      },
+      `ported console snippet ${expectation.label} (${id}) live scripted output`,
+      30000,
+    );
+    const s = await evaluate(CANVAS_STATE(id));
+    assert(
+      expectation.allowEmptyOutput || s.output.length > 0,
+      `ported console snippet ${id} produced no output`,
+    );
+    if (s.output.length === 0) {
+      assert(expectation.allowEmptyOutput, `ported console snippet ${id} output is empty`);
+    }
+    assert(Math.abs(s.stageHeight - 320) <= 4, `ported console snippet ${id} stage height ${s.stageHeight} != ~320`);
+    assert(
+      s.caption.toLowerCase().includes('scripted console playback'),
+      `ported console snippet ${id} missing scripted playback caption: ${s.caption}`,
+    );
+    for (const needle of expectation.contains) {
+      assert(s.output.includes(needle), `ported console snippet ${id} output missing ${JSON.stringify(needle)}: ${s.output.slice(0, 400)}`);
+    }
+    portedSnippetDetails[id] = {
+      route: expectation.route,
+      state: s.state,
+      finished: s.finished,
+      stageHeight: s.stageHeight,
+      outputChars: s.output.length,
+      outputPreview: s.output.slice(0, 240),
+    };
+  }
+  summary.checks.push({
+    name: 'ported renderer/args/terminal snippets: 5 live console embeds ready+finished with expected output',
+    ok: true,
+    detail: portedSnippetDetails,
   });
 
   // Middle-of-group doc has both previous and next links.

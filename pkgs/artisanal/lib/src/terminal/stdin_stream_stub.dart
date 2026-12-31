@@ -1,6 +1,13 @@
 /// Stub for `stdin_stream.dart` when `dart:io` is not available.
 library;
 
-Stream<List<int>>? get sharedStdinStream => null;
+import 'dart:async';
+
+/// Empty shared stdin stream on web/WASM (there is no process stdin).
+Stream<List<int>> get sharedStdinStream => const Stream<List<int>>.empty();
+
+/// False on web/WASM; nothing was started.
 bool get isSharedStdinStreamStarted => false;
-void shutdownSharedStdinStream() {}
+
+/// No-op shutdown matching the native `Future<void>` contract.
+Future<void> shutdownSharedStdinStream() async {}

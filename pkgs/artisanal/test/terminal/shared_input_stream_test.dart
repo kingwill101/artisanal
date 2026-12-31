@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:artisanal/src/terminal/stdin_stream.dart';
+import 'package:artisanal/src/terminal/stdin_stream_stub.dart' as stub;
 import 'package:test/test.dart';
 
 void main() {
@@ -45,6 +46,17 @@ void main() {
 
       expect(() => shared.stream, throwsA(isA<StateError>()));
       await shared.shutdown(); // idempotent
+    });
+
+    test('web stub exposes a non-null empty stream and Future shutdown', () async {
+      final stream = stub.sharedStdinStream;
+      expect(stream, isA<Stream<List<int>>>());
+      final events = <List<int>>[];
+      final sub = stream.listen(events.add);
+      await sub.cancel();
+      expect(events, isEmpty);
+      expect(stub.isSharedStdinStreamStarted, isFalse);
+      await stub.shutdownSharedStdinStream();
     });
   });
 }
