@@ -212,7 +212,7 @@ byte/event capture, output waits, replayable JSONL traces.
   `ultraviolet` only if it becomes a reusable ANSI->screen capability)
 - [ ] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`
   SGR helpers, `waitForCell`/style matchers; enhance existing PTY tests
-  where screen assertions are strictly stronger — `in-progress` (PTY input helpers worker)
+  where screen assertions are strictly stronger — done, merged — revised after reuse audit: uv `EventEncoder` inverting decoder tables + thin press/clickAt/wheelAt wrappers, no new key vocabulary; waitForCell/hasStyle/side-by-side diff
 
 ## J. Game helpers (lower priority)
 
