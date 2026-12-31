@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added `createModel<S>({initialState, update, view, init,
+  wantsFrameTicks, wantsRenderMetrics, onReassemble, motions})` to
+  `package:artisanal/tui.dart`: build a `Model` from closures over a state
+  value instead of declaring a model class. `initialState` is a factory;
+  `update` returns the next state (fresh value for the immutable style, or
+  the mutated same instance for the delegating style). The optional
+  `motions` callback exposes the state's `MotionTicker`s so `MotionTickMsg`s
+  are routed to the matching ticker (matched by `MotionTicker.id`) and
+  advance/settle without hand-wiring in `update`; `wantsFrameTicks` covers
+  the program-wide `FrameTickMsg` stream for manual delta animation.
+
 - Shared trace event decoding across native and browser builds so the Trace example can replay events on the web.
 
 - Added `ConsoleDefaults.runWithBackend` and `runWithWriter` to isolate

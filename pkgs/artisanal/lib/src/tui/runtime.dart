@@ -154,7 +154,8 @@ export 'model.dart'
         OutputLog,
         OutputLogEntry,
         noCmd,
-        quit;
+        quit,
+        createModel;
 
 export 'degradation.dart'
     show

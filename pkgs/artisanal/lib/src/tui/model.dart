@@ -1,4 +1,5 @@
 import 'cmd.dart';
+import 'motion_ticker.dart';
 import 'msg.dart';
 
 /// Abstract interface for TUI application models.
@@ -321,6 +322,144 @@ UpdateResult noCmd(Model model) => (model, null);
 /// // equivalent to: return (model, Cmd.quit());
 /// ```
 UpdateResult quit(Model model) => (model, Cmd.quit());
+
+/// Creates a [Model] from plain closures over a state value of type [S],
+/// without declaring a model class.
+///
+/// [initialState] is a factory (called once, when the model is created) so
+/// every program run, replay, and test starts from fresh state. [update]
+/// receives the current state and returns the next state plus an optional
+/// command; return a new state value for the immutable style, or mutate and
+/// return the same state instance for the mutable/delegating style (for
+/// example forwarding messages to child bubble models held in the state).
+/// [view] must return a `String` or a `FrameView`, exactly like
+/// [Model.view].
+///
+/// The returned model also implements [FrameTickModel],
+/// [RenderMetricsModel], and [ReassemblableModel], backed by
+/// [wantsFrameTicks], [wantsRenderMetrics], and [onReassemble].
+///
+/// For animation there are two tick sources. Set [wantsFrameTicks] to
+/// receive the program-wide `FrameTickMsg` stream and advance simulations
+/// manually by its delta ("fluid"-style). Or pass [motions] to route
+/// [MotionTickMsg]s to the [MotionTicker]s held in the state (matched by
+/// `MotionTicker.id`): the ticker advances its `Motion` and schedules the
+/// next frame itself, stopping when the motion settles. Start a ticker by
+/// returning `ticker.to(target)` (or `ticker.start()`) from [init] or
+/// [update] as usual; [motions] only routes the ticks back. Ticks whose id
+/// matches no ticker in the current state fall through to [update].
+///
+/// {@category TUI}
+///
+/// ## Example: countdown without a class
+///
+/// ```dart
+/// await runProgram(createModel<int>(
+///   initialState: () => 5,
+///   init: (_) => Cmd.tick(const Duration(seconds: 1), (_) => const TickMsg()),
+///   update: (seconds, msg) => switch (msg) {
+///     KeyMsg(key: Key(ctrl: true, runes: [0x63])) => (seconds, Cmd.quit()),
+///     TickMsg() when seconds <= 1 => (0, Cmd.quit()),
+///     TickMsg() => (
+///       seconds - 1,
+///       Cmd.tick(const Duration(seconds: 1), (_) => const TickMsg()),
+///     ),
+///     _ => (seconds, null),
+///   },
+///   view: (seconds) => 'Exits in $seconds seconds…',
+/// ));
+/// ```
+///
+/// ## Example: mutable state delegating to a child model
+///
+/// ```dart
+/// final model = createModel<_ComposerState>(
+///   initialState: _ComposerState.new,
+///   init: (state) => state.input.focus(),
+///   update: (state, msg) {
+///     final (next, cmd) = state.input.update(msg);
+///     state.input = next;
+///     return (state, cmd);
+///   },
+///   view: (state) => state.input.view(),
+/// );
+/// ```
+Model createModel<S>({
+  required S Function() initialState,
+  required (S, Cmd?) Function(S state, Msg msg) update,
+  required Object Function(S state) view,
+  Cmd? Function(S state)? init,
+  bool wantsFrameTicks = false,
+  bool wantsRenderMetrics = false,
+  void Function(S state)? onReassemble,
+  List<MotionTicker> Function(S state)? motions,
+}) {
+  return _ClosureModel<S>(
+    initialState: initialState,
+    update: update,
+    view: view,
+    init: init,
+    wantsFrameTicks: wantsFrameTicks,
+    wantsRenderMetrics: wantsRenderMetrics,
+    onReassemble: onReassemble,
+    motions: motions,
+  );
+}
+
+/// [Model] adapter created by [createModel]; holds the current state and
+/// delegates every lifecycle call to the supplied closures.
+final class _ClosureModel<S>
+    implements Model, FrameTickModel, RenderMetricsModel, ReassemblableModel {
+  _ClosureModel({
+    required S Function() initialState,
+    required this._update,
+    required this._view,
+    this._init,
+    this._wantsFrameTicks = false,
+    this._wantsRenderMetrics = false,
+    this._onReassemble,
+    this._motions,
+  }) : _state = initialState();
+
+  S _state;
+  final (S, Cmd?) Function(S state, Msg msg) _update;
+  final Object Function(S state) _view;
+  final Cmd? Function(S state)? _init;
+  final bool _wantsFrameTicks;
+  final bool _wantsRenderMetrics;
+  final void Function(S state)? _onReassemble;
+  final List<MotionTicker> Function(S state)? _motions;
+
+  @override
+  Cmd? init() => _init?.call(_state);
+
+  @override
+  (Model, Cmd?) update(Msg msg) {
+    final motions = _motions;
+    if (motions != null && msg is MotionTickMsg) {
+      for (final ticker in motions(_state)) {
+        if (ticker.id == msg.motionId) {
+          return (this, ticker.handleTick(msg));
+        }
+      }
+    }
+    final (next, cmd) = _update(_state, msg);
+    _state = next;
+    return (this, cmd);
+  }
+
+  @override
+  Object view() => _view(_state);
+
+  @override
+  bool get wantsFrameTicks => _wantsFrameTicks;
+
+  @override
+  bool get wantsRenderMetrics => _wantsRenderMetrics;
+
+  @override
+  void reassemble() => _onReassemble?.call(_state);
+}
 
 // ---------------------------------------------------------------------------
 // Captured output support
