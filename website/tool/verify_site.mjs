@@ -2,7 +2,8 @@
 //
 // Serves build/jaspr (the wrangler assets directory), drives headless Chrome
 // over the DevTools protocol, and checks:
-//   * homepage structure + live counter ready + focus badge semantics
+//   * homepage hero demo browser: 6-tab tablist, single live host, Earth tab
+//     switch (source label + ready canvas), keyboard arrows, Logs streaming
 //   * docs 101 page: real docs_index.md, sidebar IA groups, TOC, link rewrite
 //   * logs example: hybrid wasm live demo + streaming frameTick canvas changes
 //   * widgets buttons example: hybrid wasm widget demo painting live
@@ -202,6 +203,46 @@ async function clickSelector(selector) {
   assert(rect && rect.w > 0 && rect.h > 0, `selector not visible: ${selector}`);
   await clickAt(rect.x, rect.y);
 }
+
+const entryForDemo = (registry, entryId) => {
+  const entry = registry.entries.find(
+    (item) => item.browser?.supported && item.browser?.entryId === entryId,
+  );
+  assert(entry, `registry missing browser entry ${entryId}`);
+  return entry;
+};
+
+const routeForEntry = (entry) => `/docs/examples/${entry.category}/${entry.slug}`;
+
+const expectedSourceLabel = (entry) => {
+  const sourcePath = entry.browser.entrySource ?? entry.source;
+  const text = fs.readFileSync(path.join(repoRoot, sourcePath), 'utf8');
+  const lineCount = text.endsWith('\n') ? text.split(/\r?\n/).length - 1 : text.split(/\r?\n/).length;
+  return { sourcePath, lineCount, label: `${sourcePath} · ${lineCount} lines` };
+};
+
+const HERO_STATE = `(() => {
+  const browser = document.querySelector('[data-hero-demo-browser]');
+  if (!browser) return null;
+  const tabs = [...browser.querySelectorAll('[role="tab"]')];
+  const selected = tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true');
+  const figure = browser.querySelector('.live-demo');
+  return {
+    selectedDemo: browser.getAttribute('data-selected-demo'),
+    selectedTabs: selected.map((tab) => tab.getAttribute('data-hero-demo-tab')),
+    figureDemo: figure?.getAttribute('data-live-demo') ?? null,
+    figureCount: browser.querySelectorAll('.live-demo').length,
+    canvasCount: browser.querySelectorAll('canvas').length,
+    hostDemo: browser.querySelector('[data-demo]')?.getAttribute('data-demo') ?? null,
+    source: browser.querySelector('[data-hero-demo-source]')?.innerText.trim() ?? '',
+    sourceHref: browser.querySelector('[data-hero-demo-source-link]')?.getAttribute('href') ?? null,
+    caption: browser.querySelector('[data-hero-demo-caption]')?.innerText.trim() ?? '',
+    stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
+    frameTick: figure?.getAttribute('data-frame-tick') ?? null,
+    oldDashboardGone: !document.querySelector('[data-live-demo="uv_tui_demo"]'),
+    oldEarthGone: !document.querySelector('[data-live-demo="earth"]'),
+  };
+})()`;
 
 const CANVAS_STATE = (demoId) => `(() => {
   const container = document.getElementById('live-demo-${demoId}');
@@ -420,47 +461,184 @@ try {
   assert(gifHits.length === 0, `GIF references found in output: ${gifHits.slice(0, 5).join(', ')}`);
   summary.checks.push({ name: 'no GIF references anywhere in output', ok: true });
 
-  // ---- Homepage: structure + live counter ready + focus semantics ----
+  // ---- Homepage: hero tabbed live-demo browser + switch lifecycle ----
   await navigate('/');
   await waitFor(async () => {
-    const s = await evaluate(CANVAS_STATE('counter'));
+    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
     return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
-  }, 'homepage counter live demo ready', 25000);
-  const home = await evaluate(`(() => ({
-    h1: document.querySelector('h1')?.innerText.replace(/\\s+/g, ' ').trim(),
-    hasCommand: document.body.innerText.includes('dart pub add artisanal'),
-    canvasCount: document.querySelectorAll('.live-demo canvas').length,
-    statCards: document.querySelectorAll('.home-stat').length,
-    hasFooter: !!document.querySelector('.site-footer'),
-    hasSearch: !!document.querySelector('#site-search-input'),
-    focusBadge: document.querySelector('[data-live-demo="counter"] .live-demo-focus-badge')?.textContent?.trim(),
-  }))()`);
+  }, 'homepage hero dashboard live demo ready', 30000);
+
+  const dashboardEntry = entryForDemo(registry, 'uv_tui_demo');
+  const dashboardMeta = expectedSourceLabel(dashboardEntry);
+  const home = await evaluate(`(() => {
+    const browser = document.querySelector('[data-hero-demo-browser]');
+    const tabs = [...(browser?.querySelectorAll('[role="tab"]') ?? [])];
+    const selected = browser?.querySelector('[role="tab"][aria-selected="true"]');
+    const figure = browser?.querySelector('.live-demo');
+    return {
+      h1: document.querySelector('h1')?.innerText.replace(/\\s+/g, ' ').trim(),
+      hasCommand: document.body.innerText.includes('dart pub add artisanal'),
+      statCards: document.querySelectorAll('.home-stat').length,
+      hasFooter: !!document.querySelector('.site-footer'),
+      hasSearch: !!document.querySelector('#site-search-input'),
+      hasTablist: !!browser?.querySelector('[role="tablist"]'),
+      tabCount: tabs.length,
+      tabLabels: tabs.map((tab) => tab.innerText.trim()),
+      tabsAccessible: tabs.every(
+        (tab) => tab.tagName === 'BUTTON' && tab.getAttribute('role') === 'tab' && tab.hasAttribute('aria-selected'),
+      ),
+      selectedDemo: browser?.getAttribute('data-selected-demo'),
+      selectedTab: selected?.getAttribute('data-hero-demo-tab'),
+      selectedAria: selected?.getAttribute('aria-selected'),
+      figureDemo: figure?.getAttribute('data-live-demo'),
+      hostDemo: browser?.querySelector('[data-demo]')?.getAttribute('data-demo'),
+      figureCount: browser?.querySelectorAll('.live-demo').length ?? 0,
+      canvasCount: browser?.querySelectorAll('canvas').length ?? 0,
+      source: browser?.querySelector('[data-hero-demo-source]')?.innerText.trim(),
+      sourceHref: browser?.querySelector('[data-hero-demo-source-link]')?.getAttribute('href'),
+      caption: browser?.querySelector('[data-hero-demo-caption]')?.innerText.trim(),
+      stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
+      hasExpand: !!figure?.querySelector('.live-demo-expand'),
+      focusBadge: figure?.querySelector('.live-demo-focus-badge')?.textContent?.trim(),
+    };
+  })()`);
   assert(home.h1?.includes('Terminal apps.'), 'homepage hero heading missing');
   assert(home.hasCommand, 'homepage command pill missing');
   assert(home.statCards === 3, `expected 3 stat cards, got ${home.statCards}`);
   assert(home.hasFooter, 'footer missing');
   assert(home.hasSearch, 'header search box missing');
+  assert(home.hasTablist, 'hero demo browser tablist missing');
+  assert(home.tabCount >= 5, `expected at least 5 hero tabs, got ${home.tabCount}`);
+  assert(home.tabsAccessible, 'hero tabs must be button[role=tab][aria-selected] elements');
+  assert(
+    home.selectedDemo === 'uv_tui_demo' && home.selectedTab === 'uv_tui_demo' && home.selectedAria === 'true',
+    `unexpected initial hero selection: ${JSON.stringify({ selectedDemo: home.selectedDemo, selectedTab: home.selectedTab, selectedAria: home.selectedAria })}`,
+  );
+  assert(home.figureDemo === 'uv_tui_demo' && home.hostDemo === 'uv_tui_demo', 'hero initial host demo mismatch');
+  assert(home.figureCount === 1 && home.canvasCount === 1, `expected one hero live host, got figures=${home.figureCount} canvases=${home.canvasCount}`);
+  assert(home.source === dashboardMeta.label, `hero source label mismatch: ${home.source} != ${dashboardMeta.label}`);
+  assert(home.sourceHref === routeForEntry(dashboardEntry), `hero Source link mismatch: ${home.sourceHref}`);
+  assert(home.caption && home.caption.length > 10, 'hero caption missing');
+  assert(Math.abs(home.stageHeight - 580) <= 2, `hero stage height expected ~580, got ${home.stageHeight}`);
+  assert(home.hasExpand, 'hero fullscreen expand button missing');
   assert(home.focusBadge === 'Click to focus', `unexpected initial focus badge: ${home.focusBadge}`);
 
-  const counterBefore = await evaluate(CANVAS_STATE('counter'));
   await evaluate('document.body.focus()');
-  await pressKey('ArrowUp');
-  await sleep(200);
-  const counterUnfocused = await evaluate(CANVAS_STATE('counter'));
-  assert(counterUnfocused.hash === counterBefore.hash, 'unfocused ArrowUp changed counter canvas');
-  await clickSelector('#live-demo-counter canvas');
+  await clickSelector('#live-demo-uv_tui_demo canvas');
   await waitFor(async () => {
-    const s = await evaluate(CANVAS_STATE('counter'));
+    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
     return s.active && s.focusedAttr === 'true' && s.focusBadge === 'Focused · keys captured' ? s : null;
-  }, 'counter focuses and shows focused badge', 5000);
-  await pressKey('ArrowUp');
-  await sleep(200);
-  const counterAfter = await evaluate(CANVAS_STATE('counter'));
-  assert(counterAfter.hash !== counterBefore.hash, 'focused ArrowUp did not repaint counter');
+  }, 'hero dashboard focuses and shows focused badge', 5000);
+
+  const beforeEarth = await evaluate(HERO_STATE);
+  const liveDemoResourcesBeforeEarth = await evaluate(
+    `performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/live-demos/') && name.includes('.wasm'))`,
+  );
+  const earthEntry = entryForDemo(registry, 'earth');
+  const earthMeta = expectedSourceLabel(earthEntry);
+  await clickSelector('[data-hero-demo-tab="earth"]');
+  const earthSelected = await waitFor(async () => {
+    const state = await evaluate(HERO_STATE);
+    return state?.selectedDemo === 'earth' &&
+      state.selectedTabs?.length === 1 &&
+      state.selectedTabs[0] === 'earth' &&
+      state.figureDemo === 'earth' &&
+      state.hostDemo === 'earth'
+      ? state
+      : null;
+  }, 'Earth tab switches hero demo', 10000);
+  assert(earthSelected.figureCount === 1, `expected one host after Earth switch, got ${earthSelected.figureCount}`);
+  assert(earthSelected.canvasCount === 1, `expected one canvas after Earth switch, got ${earthSelected.canvasCount}`);
+  assert(earthSelected.oldDashboardGone, 'previous dashboard host was not removed on switch');
+  assert(earthSelected.source === earthMeta.label, `Earth source label mismatch: ${earthSelected.source} != ${earthMeta.label}`);
+  assert(earthSelected.sourceHref === routeForEntry(earthEntry), `Earth Source link mismatch: ${earthSelected.sourceHref}`);
+  assert(earthSelected.caption && earthSelected.caption !== beforeEarth.caption, 'Earth caption did not update');
+  assert(Math.abs(earthSelected.stageHeight - 580) <= 2, `Earth stage height expected ~580, got ${earthSelected.stageHeight}`);
+
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('earth'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay ? s : null;
+  }, 'Earth live demo ready after tab switch', 30000);
+  const earthReady = await evaluate(CANVAS_STATE('earth'));
+  assert(earthReady.focusBadge === 'Click to focus', `unexpected Earth focus badge: ${earthReady.focusBadge}`);
+  assert(earthReady.canvasWidth > 0 && earthReady.canvasHeight > 0, 'Earth canvas has zero size');
+  const liveDemoResourcesAfterEarth = await evaluate(
+    `performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/live-demos/') && name.includes('.wasm'))`,
+  );
+  const earthLoadedChunks = liveDemoResourcesAfterEarth.filter((name) => !liveDemoResourcesBeforeEarth.includes(name));
+  assert(
+    earthLoadedChunks.length > 0,
+    `Earth activation did not lazy-load a new demo chunk (before=${liveDemoResourcesBeforeEarth.length}, after=${liveDemoResourcesAfterEarth.length})`,
+  );
+
+  const keyNav = await evaluate(`(() => {
+    const tab = document.querySelector('[data-hero-demo-tab="earth"]');
+    if (!tab) return false;
+    tab.focus();
+    tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    return true;
+  })()`);
+  assert(keyNav, 'Earth tab missing for keyboard navigation check');
+  await waitFor(async () => {
+    const state = await evaluate(`(() => {
+      const browser = document.querySelector('[data-hero-demo-browser]');
+      return {
+        selectedDemo: browser?.getAttribute('data-selected-demo'),
+        activeTab: document.activeElement?.getAttribute?.('data-hero-demo-tab') ?? null,
+      };
+    })()`);
+    return state?.selectedDemo === 'uv_tui_demo' && state.activeTab === 'uv_tui_demo' ? state : null;
+  }, 'ArrowLeft moves hero tab selection and focus', 8000);
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && !s.overlay ? s : null;
+  }, 'dashboard live demo ready after switching back by keyboard', 20000);
+
+  const logsEntry = entryForDemo(registry, 'logs');
+  const logsMeta = expectedSourceLabel(logsEntry);
+  await clickSelector('[data-hero-demo-tab="logs"]');
+  await waitFor(async () => {
+    const state = await evaluate(HERO_STATE);
+    const s = await evaluate(CANVAS_STATE('logs'));
+    return state?.selectedDemo === 'logs' &&
+      state.selectedTabs?.length === 1 &&
+      state.selectedTabs[0] === 'logs' &&
+      state.figureDemo === 'logs' &&
+      state.hostDemo === 'logs' &&
+      s.canvas &&
+      s.state === 'ready' &&
+      s.ready === 'true' &&
+      s.nonBlack > 0 &&
+      !s.overlay
+      ? state
+      : null;
+  }, 'Logs live demo ready after tab switch', 30000);
+  const logsState = await evaluate(HERO_STATE);
+  assert(logsState.figureCount === 1, `expected one host after Logs switch, got ${logsState.figureCount}`);
+  assert(logsState.canvasCount === 1, `expected one canvas after Logs switch, got ${logsState.canvasCount}`);
+  assert(logsState.oldEarthGone, 'previous Earth host was not removed on switch');
+  assert(logsState.frameTick === 'true', `Logs host missing frameTick hint: ${logsState.frameTick}`);
+  assert(logsState.source === logsMeta.label, `Logs source label mismatch: ${logsState.source} != ${logsMeta.label}`);
+  assert(logsState.sourceHref === routeForEntry(logsEntry), `Logs Source link mismatch: ${logsState.sourceHref}`);
+  assert(logsState.caption && logsState.caption !== earthSelected.caption, 'Logs caption did not update');
+  assert(Math.abs(logsState.stageHeight - 580) <= 2, `Logs stage height expected ~580, got ${logsState.stageHeight}`);
+
+  const logsBefore = await evaluate(CANVAS_STATE('logs'));
+  await sleep(1200);
+  const logsAfter = await evaluate(CANVAS_STATE('logs'));
+  assert(logsBefore.hash !== logsAfter.hash, 'hero logs demo did not repaint under frameTick');
+
   summary.checks.push({
-    name: 'homepage structure + counter live demo ready + focus badge/keys',
+    name: 'homepage hero demo browser: tablist, Earth switch lifecycle, keyboard arrows, Logs streaming',
     ok: true,
-    detail: { ...home, canvasCount: home.canvasCount },
+    detail: {
+      tabs: home.tabLabels,
+      stageHeight: home.stageHeight,
+      earthSource: earthSelected.source,
+      earthChunks: earthLoadedChunks.map((name) => name.split('/').pop()),
+      logsSource: logsState.source,
+      logsHash: [logsBefore.hash, logsAfter.hash],
+    },
   });
 
   // ---- Docs 101 page ----
@@ -700,8 +878,8 @@ try {
   await sleep(1200);
   const logs2 = await evaluate(CANVAS_STATE('logs'));
   assert(logs1.hash !== logs2.hash, 'logs demo did not repaint under frameTick');
-  const logsEntry = registry.entries.find((entry) => entry.category === 'tui' && entry.slug === 'logs');
-  const logsSourcePath = logsEntry?.browser?.entrySource ?? logsEntry?.source;
+  const logsExampleEntry = registry.entries.find((entry) => entry.category === 'tui' && entry.slug === 'logs');
+  const logsSourcePath = logsExampleEntry?.browser?.entrySource ?? logsExampleEntry?.source;
   const logsLines = fs.readFileSync(path.join(repoRoot, logsSourcePath), 'utf8').split(/\r?\n/);
   if (logsLines.length && logsLines[logsLines.length - 1] === '') logsLines.pop();
   const logsPage = await evaluate(`(() => {

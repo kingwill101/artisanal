@@ -3,11 +3,12 @@ import 'package:jaspr/jaspr.dart';
 
 import '../server/examples_registry.dart';
 import '../server/repo_files.dart';
-import 'live_demo.dart';
+import 'hero_demo_browser.dart';
 
 /// The homepage, modeled on vercel-labs/tui's homepage: hero with a large
-/// statement and live terminal, alternating lit sections, metric cards, and a
-/// final command CTA. Numbers are read from the real repo instead of invented.
+/// statement and tabbed live-demo browser, alternating lit sections, metric
+/// cards, and a final command CTA. Numbers are read from the real repo instead
+/// of invented.
 class HomePage extends StatelessComponent {
   const HomePage({super.key});
 
@@ -45,11 +46,7 @@ class HomePage extends StatelessComponent {
             ]),
           ]),
           div(classes: 'home-showcase', [
-            const LiveDemo(
-              demoId: 'counter',
-              height: 260,
-              title: 'counter.dart · running in your browser',
-            ),
+            const HeroDemoBrowser(),
           ]),
         ]),
       ]),
@@ -95,36 +92,6 @@ class HomePage extends StatelessComponent {
             statCard('${registry.entries.length}', 'example pages', 'from examples.json', 1),
             statCard('${registry.browserSupportedCount}', 'browser demos', 'in the registry', registry.browserSupportedCount / registry.entries.length),
             statCard('$docs', 'hand-written docs', 'rendered from docs/', 1),
-          ]),
-        ]),
-      ]),
-      section(classes: 'home-section lit', [
-        div(classes: 'home-wrap', [
-          div(classes: 'home-section-head', [
-            h2([
-              Component.text('Runs in the browser,'),
-              br(),
-              Component.text('from the same source.'),
-            ]),
-            div([
-              p(classes: 'home-statement', [
-                strong([Component.text('No screenshots. Real programs.')]),
-                Component.text(
-                  ' A deferred-wasm dispatcher runs the same example sources in a Jaspr client wrapper, sized by its container and receiving keys only while focused.',
-                ),
-              ]),
-              a(classes: 'home-link', href: '/docs/examples/tui/logs', [
-                Component.text('Open a live example →'),
-              ]),
-            ]),
-          ]),
-          div(classes: 'home-showcase', [
-            const LiveDemo(
-              demoId: 'logs',
-              frameTick: true,
-              height: 280,
-              title: 'logs_demo.dart · streaming in your browser',
-            ),
           ]),
         ]),
       ]),

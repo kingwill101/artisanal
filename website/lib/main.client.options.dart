@@ -6,6 +6,10 @@
 
 import 'package:jaspr/client.dart';
 
+import 'package:artisanal_docs/components/hero_demo_browser_client.dart'
+    deferred as _hero_demo_browser_client;
+import 'package:artisanal_docs/components/hero_demo_browser_tab.dart'
+    as _hero_demo_browser_tab;
 import 'package:artisanal_docs/components/live_demo.dart'
     deferred as _live_demo;
 import 'package:artisanal_docs/components/search_box.dart'
@@ -35,6 +39,19 @@ import 'package:jaspr_content/components/theme_toggle.dart'
 /// ```
 ClientOptions get defaultClientOptions => ClientOptions(
   clients: {
+    'hero_demo_browser_client': ClientLoader(
+      (p) => _hero_demo_browser_client.HeroDemoBrowserClient(
+        tabs: (p['tabs'] as List<Object?>)
+            .map(
+              (i) => _hero_demo_browser_tab.HeroDemoTab.fromRaw(
+                i as Map<String, dynamic>,
+              ),
+            )
+            .toList(),
+        height: p['height'] as int,
+      ),
+      loader: _hero_demo_browser_client.loadLibrary,
+    ),
     'live_demo': ClientLoader(
       (p) => _live_demo.LiveDemo(
         demoId: p['demoId'] as String,
