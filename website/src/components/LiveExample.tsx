@@ -77,13 +77,36 @@ async function compileApplication(
   return module.compile(bytes);
 }
 
+// Cache-bust dispatcher assets by manifest content: after a deploy that
+// seeds new demos, a returning visitor's cached loader would otherwise run
+// the old dispatcher and fail with "Unknown live demo". The manifest is
+// fetched no-store and hashed into a ?v= query for loader, base wasm, and
+// deferred chunks.
+async function fetchAssetVersion(baseUrl: URL): Promise<string> {
+  try {
+    const response = await fetch(new URL('manifest.json', baseUrl).href, {
+      cache: 'no-store',
+    });
+    if (!response.ok) return '';
+    const text = await response.text();
+    let hash = 5381;
+    for (let i = 0; i < text.length; i++) {
+      hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+    }
+    return `?v=${(hash >>> 0).toString(36)}`;
+  } catch {
+    return '';
+  }
+}
+
 async function loadRuntime(basePath: string): Promise<LiveRuntime> {
   const existing = runtimePromises.get(basePath);
   if (existing) return existing;
   const promise = (async () => {
     const baseUrl = new URL(basePath, window.location.href);
-    const loaderUrl = new URL('live-demos.mjs', baseUrl).href;
-    const wasmUrl = new URL('live-demos.wasm', baseUrl).href;
+    const version = await fetchAssetVersion(baseUrl);
+    const loaderUrl = new URL('live-demos.mjs', baseUrl).href + version;
+    const wasmUrl = new URL('live-demos.wasm', baseUrl).href + version;
     const module = (await import(/* webpackIgnore: true */ loaderUrl)) as DartWasmModule;
     const app = await compileApplication(module, wasmUrl);
     const instance = await app.instantiate(
@@ -91,7 +114,7 @@ async function loadRuntime(basePath: string): Promise<LiveRuntime> {
       {
         loadDeferredModules: async (names, loadModule) => {
           for (const name of names) {
-            const response = await fetch(new URL(name, baseUrl).href);
+            const response = await fetch(new URL(name, baseUrl).href + version);
             if (!response.ok) {
               throw new Error(`Failed to load live demo chunk ${name} (${response.status})`);
             }
