@@ -56,6 +56,7 @@ export 'src/uv/mouse.dart' show MouseMode, MouseButton, Mouse;
 export 'src/uv/border.dart';
 export 'src/uv/cursor.dart';
 export 'src/uv/decoder.dart' show EventDecoder, LegacyKeyEncoding;
+export 'src/uv/encoder.dart' show EventEncoder;
 export 'src/uv/terminal_renderer.dart';
 export 'src/uv/geometry.dart' show Position, Rectangle, rect;
 export 'src/uv/capabilities.dart';

@@ -2,6 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:matcher/matcher.dart';
+import 'package:ultraviolet/input.dart'
+    show
+        EventEncoder,
+        Key,
+        Mouse,
+        MouseButton,
+        MouseClickEvent,
+        MouseReleaseEvent,
+        MouseWheelEvent,
+        tryParseKey;
+
 import 'pty_backend.dart';
 import 'pty_event.dart';
 import 'pty_screen.dart';
@@ -138,6 +150,82 @@ final class PtySession {
 
   /// UTF-8 encodes [text], writes it, and records the exact encoded bytes.
   Future<void> sendText(String text) => sendBytes(utf8.encode(text));
+
+  /// Writes the terminal bytes for [key] through [sendBytes].
+  ///
+  /// Encoding comes from ultraviolet's [EventEncoder.encodeKey], the inverse
+  /// of its input decoder. The recorded trace event is identical to one
+  /// produced by [sendBytes]: input bytes are the only stored representation.
+  /// The helper does not negotiate terminal modes; see [EventEncoder] for the
+  /// encoding table and mode assumptions.
+  Future<void> press(Key key) => sendBytes(const EventEncoder().encodeKey(key));
+
+  /// Parses [keystroke] with ultraviolet's `tryParseKey` (the same aliases and
+  /// syntax as `Key.matchString`) and writes the encoded key through [press].
+  ///
+  /// Throws [ArgumentError] when the string is not a valid keystroke spec.
+  Future<void> pressKeystroke(String keystroke) {
+    final key = tryParseKey(keystroke);
+    if (key == null) {
+      throw ArgumentError.value(
+        keystroke,
+        'keystroke',
+        'Expected a keystroke such as ctrl+c, shift+tab, enter, or f5.',
+      );
+    }
+    return press(key);
+  }
+
+  /// Sends one SGR (1006) mouse button event at zero-based cell `(x, y)`.
+  ///
+  /// Coordinates match [cellAt] and [PtyScreenSnapshot.cellAt]; ultraviolet's
+  /// [EventEncoder.encodeMouse] adds one to each axis for the SGR wire format.
+  /// With `release: false` (default) the event is a press (`M`); with
+  /// `release: true` it is a release (`m`) with the same UV mouse button. To
+  /// send a full click, call this twice:
+  ///
+  /// ```dart
+  /// await session.clickAt(4, 2);
+  /// await session.clickAt(4, 2, release: true);
+  /// ```
+  ///
+  /// The session does not enable mouse reporting. A live child only receives
+  /// these events if it requested a mouse mode (for example `?1000`/`?1002`)
+  /// and SGR coordinates (`?1006`); the bytes are written through [sendBytes]
+  /// and recorded in traces like any other input.
+  Future<void> clickAt(
+    int x,
+    int y, {
+    int button = MouseButton.left,
+    bool release = false,
+  }) {
+    final mouse = Mouse(x: x, y: y, button: button);
+    final event = release ? MouseReleaseEvent(mouse) : MouseClickEvent(mouse);
+    return sendBytes(const EventEncoder().encodeMouse(event));
+  }
+
+  /// Sends SGR (1006) wheel events at zero-based cell `(x, y)`.
+  ///
+  /// Positive [delta] scrolls up (`MouseButton.wheelUp`), negative scrolls
+  /// down (`MouseButton.wheelDown`), and `delta.abs()`
+  /// [EventEncoder.encodeMouse] events are emitted in one recorded write;
+  /// zero throws [ArgumentError]. Coordinates and mouse-mode assumptions match
+  /// [clickAt].
+  Future<void> wheelAt(int x, int y, {int delta = 1}) {
+    if (delta == 0) {
+      throw ArgumentError.value(delta, 'delta', 'Must not be zero.');
+    }
+    final button = delta > 0 ? MouseButton.wheelUp : MouseButton.wheelDown;
+    final bytes = <int>[];
+    for (var i = 0; i < delta.abs(); i++) {
+      bytes.addAll(
+        const EventEncoder().encodeMouse(
+          MouseWheelEvent(Mouse(x: x, y: y, button: button)),
+        ),
+      );
+    }
+    return sendBytes(bytes);
+  }
 
   /// Resizes the PTY and records the successful size change.
   Future<void> resize({required int columns, required int rows}) =>
@@ -342,6 +430,112 @@ final class PtySession {
               timeout: timeout,
               output: _output,
               screen: _screenDriver.snapshot(),
+            ),
+          );
+        }
+      });
+    }
+
+    return completer.future.whenComplete(() async {
+      timer?.cancel();
+      await subscription?.cancel();
+    });
+  }
+
+  /// Waits until the cell at zero-based `(x, y)` matches [matcher].
+  ///
+  /// [matcher] is applied to the [PtyScreenCell] at `(x, y)`, so use matchers
+  /// such as [hasCell] (which also accepts individual style fields) or
+  /// [hasStyle]. The wait checks the current screen after every output and
+  /// resize event and is race-safe: it subscribes before checking the initial
+  /// screen, following the same pattern as [waitForScreenText].
+  ///
+  /// Returns a [PtyCellMatch] with the matched cell and the immutable screen
+  /// snapshot taken at match time. Throws [PtyOutputClosedException] if output
+  /// closes before the cell matches, or [PtyTimeoutException] with the current
+  /// screen and a cell-specific detail if the wall-clock [timeout] expires.
+  Future<PtyCellMatch> waitForCell(
+    int x,
+    int y,
+    Matcher matcher, {
+    Duration timeout = const Duration(seconds: 5),
+  }) {
+    _ensureReadable();
+    if (x < 0) {
+      throw RangeError.range(x, 0, null, 'x');
+    }
+    if (y < 0) {
+      throw RangeError.range(y, 0, null, 'y');
+    }
+    if (timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout', 'Must be positive.');
+    }
+
+    final completer = Completer<PtyCellMatch>();
+    StreamSubscription<void>? subscription;
+    Timer? timer;
+
+    void completeFromCurrentScreen() {
+      if (completer.isCompleted) {
+        return;
+      }
+      final outputError = _outputError;
+      if (outputError != null) {
+        completer.completeError(
+          outputError,
+          _outputErrorStack ?? StackTrace.current,
+        );
+        return;
+      }
+
+      final snapshot = _screenDriver.snapshot();
+      if (x < snapshot.columns && y < snapshot.rows) {
+        final cell = snapshot.cellAt(x, y);
+        if (matcher.matches(cell, <dynamic, dynamic>{})) {
+          completer.complete(
+            PtyCellMatch(x: x, y: y, cell: cell, screen: snapshot),
+          );
+          return;
+        }
+      }
+
+      if (_outputDone) {
+        completer.completeError(
+          PtyOutputClosedException(
+            pattern: const <int>[],
+            output: _output,
+            screen: snapshot,
+            waitingFor: 'cell ($x, $y) matched the expected matcher',
+          ),
+        );
+      }
+    }
+
+    subscription = _stateController.stream.listen(
+      (_) => completeFromCurrentScreen(),
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      },
+      onDone: completeFromCurrentScreen,
+    );
+
+    // Subscribe first, then inspect the current screen so output cannot land
+    // in the gap between the initial check and listener registration.
+    completeFromCurrentScreen();
+
+    if (!completer.isCompleted) {
+      timer = Timer(timeout, () {
+        if (!completer.isCompleted) {
+          final snapshot = _screenDriver.snapshot();
+          completer.completeError(
+            PtyTimeoutException(
+              operation: 'waiting for PTY cell ($x, $y)',
+              timeout: timeout,
+              output: _output,
+              screen: snapshot,
+              detail: _describeCellWaitFailure(matcher, x, y, snapshot),
             ),
           );
         }
@@ -573,10 +767,14 @@ final class PtySessionClosedException implements Exception {
 /// Thrown when output closes before the requested pattern appears.
 final class PtyOutputClosedException implements Exception {
   /// Creates the exception and defensively copies diagnostic bytes.
+  ///
+  /// [waitingFor] optionally replaces the default base64 pattern phrase used
+  /// for waits that are expressed as a screen predicate rather than bytes.
   PtyOutputClosedException({
     required List<int> pattern,
     required List<int> output,
     this.screen,
+    this.waitingFor,
   }) : pattern = Uint8List.fromList(pattern),
        output = Uint8List.fromList(output);
 
@@ -589,6 +787,9 @@ final class PtyOutputClosedException implements Exception {
   /// Current emulated screen when the wait failed, if available.
   final PtyScreenSnapshot? screen;
 
+  /// Optional predicate description used instead of the pattern phrase.
+  final String? waitingFor;
+
   @override
   String toString() {
     final screen = this.screen;
@@ -596,20 +797,24 @@ final class PtyOutputClosedException implements Exception {
         ? ''
         : '; current screen ${screen.columns}x${screen.rows}: '
               '${_excerptForError(screen.text)}';
-    return 'PtyOutputClosedException: output closed before pattern '
-        '${base64Encode(pattern)} appeared; captured ${output.length} bytes'
-        '$screenNote.';
+    final awaited = waitingFor ?? 'pattern ${base64Encode(pattern)} appeared';
+    return 'PtyOutputClosedException: output closed before $awaited; '
+        'captured ${output.length} bytes$screenNote.';
   }
 }
 
 /// Thrown when a PTY wait exceeds its deadline.
 final class PtyTimeoutException implements Exception {
   /// Creates a timeout exception and defensively copies diagnostic output.
+  ///
+  /// [detail] optionally adds wait-specific state (for example the expected
+  /// matcher and actual cell) to [toString].
   PtyTimeoutException({
     required this.operation,
     required this.timeout,
     required List<int> output,
     this.screen,
+    this.detail,
   }) : output = Uint8List.fromList(output);
 
   /// Human-readable operation that timed out.
@@ -624,6 +829,9 @@ final class PtyTimeoutException implements Exception {
   /// Current emulated screen when the wait failed, if available.
   final PtyScreenSnapshot? screen;
 
+  /// Optional wait-specific failure details.
+  final String? detail;
+
   @override
   String toString() {
     final screen = this.screen;
@@ -631,8 +839,9 @@ final class PtyTimeoutException implements Exception {
         ? ''
         : '; current screen ${screen.columns}x${screen.rows}: '
               '${_excerptForError(screen.text)}';
+    final detailNote = detail == null ? '' : '; $detail';
     return 'PtyTimeoutException: timed out after $timeout while $operation; '
-        'captured ${output.length} bytes$screenNote.';
+        'captured ${output.length} bytes$detailNote$screenNote.';
   }
 }
 
@@ -660,6 +869,37 @@ String _excerptForError(String text, {int maxLength = 160}) {
   final singleLine = text.replaceAll('\r', r'\r').replaceAll('\n', r'\n');
   if (singleLine.length <= maxLength) return '"$singleLine"';
   return '"${singleLine.substring(0, maxLength)}…"';
+}
+
+String _describeCellWaitFailure(
+  Matcher matcher,
+  int x,
+  int y,
+  PtyScreenSnapshot snapshot,
+) {
+  final expected = matcher.describe(StringDescription()).toString();
+  if (x < 0 || y < 0 || x >= snapshot.columns || y >= snapshot.rows) {
+    return 'cell ($x, $y) is outside ${snapshot.columns}x${snapshot.rows} '
+        'screen; expected $expected';
+  }
+  final cell = snapshot.cellAt(x, y);
+  return 'expected $expected; actual cell ($x, $y): '
+      'char="${_escapeDiagnosticText(cell.char)}", width=${cell.width}, '
+      'style=${cell.style}';
+}
+
+String _escapeDiagnosticText(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.runes) {
+    if (rune == 0x1b) {
+      buffer.write(r'\x1b');
+    } else if (rune < 0x20 || rune == 0x7f) {
+      buffer.write('\\x${rune.toRadixString(16).padLeft(2, '0')}');
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  return buffer.toString();
 }
 
 void _validateTerminalSize({required int columns, required int rows}) {

@@ -103,33 +103,142 @@ Matcher findsText(String text, {int? row, int? column}) {
   );
 }
 
+/// Matches a [PtyScreenCell] whose fields satisfy every supplied expectation.
+///
+/// [char], [width], [style], and the individual style fields may each be
+/// either an exact expected value (`String`, `int`, [PtyScreenStyle], colors,
+/// [PtyUnderlineStyle], `bool`) or a package:test `Matcher`. Unspecified
+/// fields are unconstrained, so `hasCell(foreground: basic(1))` also matches
+/// cells with additional attributes. Use [hasStyle] to match a
+/// [PtyScreenStyle] directly, or [cellAt] to match a cell inside a
+/// [PtyScreenSnapshot].
+Matcher hasCell({
+  Object? char,
+  Object? width,
+  Object? style,
+  Object? foreground,
+  Object? background,
+  Object? underlineColor,
+  Object? underline,
+  Object? bold,
+  Object? dim,
+  Object? italic,
+  Object? blink,
+  Object? rapidBlink,
+  Object? reverse,
+  Object? hidden,
+  Object? strikethrough,
+}) {
+  final expectations = _cellExpectations(
+    char: char,
+    width: width,
+    style: style,
+    foreground: foreground,
+    background: background,
+    underlineColor: underlineColor,
+    underline: underline,
+    bold: bold,
+    dim: dim,
+    italic: italic,
+    blink: blink,
+    rapidBlink: rapidBlink,
+    reverse: reverse,
+    hidden: hidden,
+    strikethrough: strikethrough,
+  );
+  return _PtyCellMatcher(expectations);
+}
+
+/// Matches a [PtyScreenStyle] whose fields satisfy every supplied expectation.
+///
+/// Each parameter accepts an exact value (a [PtyScreenColor] such as
+/// [PtyBasicColor]/[PtyIndexedColor]/[PtyRgbColor], a [PtyUnderlineStyle], or
+/// a `bool`) or a package:test `Matcher`. Unspecified fields are unconstrained;
+/// pass `isNull` to assert that a color field is the default. To match a style
+/// on a screen cell, combine with [cellAt] (`style: hasStyle(...)`) or use
+/// [hasCell]'s individual style fields.
+Matcher hasStyle({
+  Object? foreground,
+  Object? background,
+  Object? underlineColor,
+  Object? underline,
+  Object? bold,
+  Object? dim,
+  Object? italic,
+  Object? blink,
+  Object? rapidBlink,
+  Object? reverse,
+  Object? hidden,
+  Object? strikethrough,
+}) {
+  final expectations = _styleExpectations(
+    foreground: foreground,
+    background: background,
+    underlineColor: underlineColor,
+    underline: underline,
+    bold: bold,
+    dim: dim,
+    italic: italic,
+    blink: blink,
+    rapidBlink: rapidBlink,
+    reverse: reverse,
+    hidden: hidden,
+    strikethrough: strikethrough,
+  );
+  return _PtyStyleMatcher(expectations);
+}
+
 /// Matches a [PtyScreenSnapshot] whose cell at zero-based `(x, y)` satisfies
 /// every supplied expectation.
 ///
-/// [char], [style], and [width] may each be either an exact expected value
-/// (`String`, [PtyScreenStyle], `int`) or a package:test `Matcher`. At least
-/// one expectation should usually be supplied; with none, the matcher only
-/// asserts that `(x, y)` is inside the screen.
-Matcher cellAt(int x, int y, {Object? char, Object? style, Object? width}) {
-  final expectations = <String, Object>{};
-  if (char != null) expectations['char'] = char;
-  if (style != null) expectations['style'] = style;
-  if (width != null) expectations['width'] = width;
+/// [char], [style], and [width] plus the individual style fields
+/// (`foreground`, `background`, `underlineColor`, `underline`, and boolean
+/// attributes) may each be either an exact expected value or a package:test
+/// `Matcher`. At least one expectation should usually be supplied; with none,
+/// the matcher only asserts that `(x, y)` is inside the screen.
+Matcher cellAt(
+  int x,
+  int y, {
+  Object? char,
+  Object? style,
+  Object? width,
+  Object? foreground,
+  Object? background,
+  Object? underlineColor,
+  Object? underline,
+  Object? bold,
+  Object? dim,
+  Object? italic,
+  Object? blink,
+  Object? rapidBlink,
+  Object? reverse,
+  Object? hidden,
+  Object? strikethrough,
+}) {
+  final expectations = _cellExpectations(
+    char: char,
+    width: width,
+    style: style,
+    foreground: foreground,
+    background: background,
+    underlineColor: underlineColor,
+    underline: underline,
+    bold: bold,
+    dim: dim,
+    italic: italic,
+    blink: blink,
+    rapidBlink: rapidBlink,
+    reverse: reverse,
+    hidden: hidden,
+    strikethrough: strikethrough,
+  );
   return _PtyScreenMatcher(
     description: _describeCellMatcher(x, y, expectations),
     matchesSnapshot: (snapshot) {
       if (x < 0 || y < 0 || x >= snapshot.columns || y >= snapshot.rows) {
         return false;
       }
-      final cell = snapshot.cellAt(x, y);
-      return expectations.entries.every(
-        (entry) => _expectationMatches(entry.value, switch (entry.key) {
-          'char' => cell.char,
-          'style' => cell.style,
-          'width' => cell.width,
-          _ => null,
-        }),
-      );
+      return _cellSatisfies(expectations, snapshot.cellAt(x, y));
     },
     describeSnapshotMismatch: (snapshot) {
       final buffer = StringBuffer()
@@ -151,6 +260,7 @@ Matcher cellAt(int x, int y, {Object? char, Object? style, Object? width}) {
             'char=${_quote(cell.char)}, width=${cell.width}, '
             'style=${cell.style}',
           );
+        _writeMismatchedFields(buffer, _cellMismatchLines(expectations, cell));
       }
       final row = y >= 0 && y < snapshot.lines.length ? snapshot.lines[y] : '';
       buffer
@@ -168,9 +278,23 @@ Matcher cellAt(int x, int y, {Object? char, Object? style, Object? width}) {
 ///
 /// [expected] is normalized the same way as [PtyScreenSnapshot.text]:
 /// trailing spaces per line and trailing blank lines are ignored, and CRLF
-/// line endings are treated as LF. Failures show a plain-text unified diff,
-/// changed-cell coordinates, screen size, and the escaped raw-output tail.
-Matcher matchesScreen(String expected) {
+/// line endings are treated as LF. By default failures show a plain-text
+/// unified diff (ANSI-free) followed by changed-cell coordinates, screen size,
+/// and the escaped raw-output tail.
+///
+/// Set [sideBySide] to opt into a width-bounded two-column diff table
+/// (`expected` on the left, `actual` on the right) instead of the unified
+/// diff. [diffWidth] bounds each table line; it defaults to 80 and must be at
+/// least 20. The output remains plain text with control characters escaped and
+/// no ANSI styling.
+Matcher matchesScreen(
+  String expected, {
+  bool sideBySide = false,
+  int diffWidth = 80,
+}) {
+  if (diffWidth < 20) {
+    throw ArgumentError.value(diffWidth, 'diffWidth', 'Must be at least 20.');
+  }
   final normalized = _normalizeExpectedScreen(expected);
   return _PtyScreenMatcher(
     description: 'a screen matching expected text',
@@ -180,7 +304,9 @@ Matcher matchesScreen(String expected) {
           ? const <String>[]
           : normalized.split('\n');
       final actualLines = snapshot.lines.toList(growable: false);
-      final diff = _unifiedDiff(expectedLines, actualLines);
+      final diff = sideBySide
+          ? _sideBySideDiff(expectedLines, actualLines, width: diffWidth)
+          : _unifiedDiff(expectedLines, actualLines);
       final changed = _changedCoordinates(snapshot, expectedLines);
       final buffer = StringBuffer()
         ..writeln('screen text did not match expected')
@@ -244,6 +370,234 @@ final class _PtyScreenMatcher extends Matcher {
     }
     return mismatchDescription.add(describeSnapshotMismatch(item));
   }
+}
+
+final class _PtyCellMatcher extends Matcher {
+  const _PtyCellMatcher(this.expectations);
+
+  final Map<String, Object> expectations;
+
+  @override
+  bool matches(dynamic item, Map matchState) {
+    if (item is! PtyScreenCell) return false;
+    matchState['cell'] = item;
+    return _cellSatisfies(expectations, item);
+  }
+
+  @override
+  Description describe(Description description) {
+    if (expectations.isEmpty) return description.add('any PtyScreenCell');
+    return description.add(
+      'a cell with ${_describeExpectations(expectations)}',
+    );
+  }
+
+  @override
+  Description describeMismatch(
+    dynamic item,
+    Description mismatchDescription,
+    Map matchState,
+    bool verbose,
+  ) {
+    if (item is! PtyScreenCell) {
+      return mismatchDescription.add(
+        'is not a PtyScreenCell (was ${item.runtimeType})',
+      );
+    }
+    final buffer = StringBuffer()
+      ..writeln('cell did not match')
+      ..writeln('expected cell: ${_describeExpectations(expectations)}')
+      ..writeln(
+        'actual cell: char=${_quote(item.char)}, width=${item.width}, '
+        'style=${item.style}',
+      );
+    _writeMismatchedFields(buffer, _cellMismatchLines(expectations, item));
+    return mismatchDescription.add(buffer.toString().trimRight());
+  }
+}
+
+final class _PtyStyleMatcher extends Matcher {
+  const _PtyStyleMatcher(this.expectations);
+
+  final Map<String, Object> expectations;
+
+  @override
+  bool matches(dynamic item, Map matchState) {
+    if (item is! PtyScreenStyle) return false;
+    matchState['style'] = item;
+    return expectations.entries.every(
+      (entry) =>
+          _expectationMatches(entry.value, _styleFieldValue(item, entry.key)),
+    );
+  }
+
+  @override
+  Description describe(Description description) {
+    if (expectations.isEmpty) return description.add('any PtyScreenStyle');
+    return description.add(
+      'a style with ${_describeExpectations(expectations)}',
+    );
+  }
+
+  @override
+  Description describeMismatch(
+    dynamic item,
+    Description mismatchDescription,
+    Map matchState,
+    bool verbose,
+  ) {
+    if (item is! PtyScreenStyle) {
+      return mismatchDescription.add(
+        'is not a PtyScreenStyle (was ${item.runtimeType})',
+      );
+    }
+    final buffer = StringBuffer()
+      ..writeln('style did not match')
+      ..writeln('expected style fields: ${_describeExpectations(expectations)}')
+      ..writeln('actual style: $item');
+    _writeMismatchedFields(buffer, _styleMismatchLines(expectations, item));
+    return mismatchDescription.add(buffer.toString().trimRight());
+  }
+}
+
+Map<String, Object> _cellExpectations({
+  Object? char,
+  Object? width,
+  Object? style,
+  Object? foreground,
+  Object? background,
+  Object? underlineColor,
+  Object? underline,
+  Object? bold,
+  Object? dim,
+  Object? italic,
+  Object? blink,
+  Object? rapidBlink,
+  Object? reverse,
+  Object? hidden,
+  Object? strikethrough,
+}) {
+  final expectations = <String, Object>{};
+  if (char != null) expectations['char'] = char;
+  if (width != null) expectations['width'] = width;
+  if (style != null) expectations['style'] = style;
+  expectations.addAll(
+    _styleExpectations(
+      foreground: foreground,
+      background: background,
+      underlineColor: underlineColor,
+      underline: underline,
+      bold: bold,
+      dim: dim,
+      italic: italic,
+      blink: blink,
+      rapidBlink: rapidBlink,
+      reverse: reverse,
+      hidden: hidden,
+      strikethrough: strikethrough,
+    ),
+  );
+  return expectations;
+}
+
+Map<String, Object> _styleExpectations({
+  Object? foreground,
+  Object? background,
+  Object? underlineColor,
+  Object? underline,
+  Object? bold,
+  Object? dim,
+  Object? italic,
+  Object? blink,
+  Object? rapidBlink,
+  Object? reverse,
+  Object? hidden,
+  Object? strikethrough,
+}) {
+  final expectations = <String, Object>{};
+  if (foreground != null) expectations['foreground'] = foreground;
+  if (background != null) expectations['background'] = background;
+  if (underlineColor != null) expectations['underlineColor'] = underlineColor;
+  if (underline != null) expectations['underline'] = underline;
+  if (bold != null) expectations['bold'] = bold;
+  if (dim != null) expectations['dim'] = dim;
+  if (italic != null) expectations['italic'] = italic;
+  if (blink != null) expectations['blink'] = blink;
+  if (rapidBlink != null) expectations['rapidBlink'] = rapidBlink;
+  if (reverse != null) expectations['reverse'] = reverse;
+  if (hidden != null) expectations['hidden'] = hidden;
+  if (strikethrough != null) expectations['strikethrough'] = strikethrough;
+  return expectations;
+}
+
+bool _cellSatisfies(Map<String, Object> expectations, PtyScreenCell cell) =>
+    expectations.entries.every(
+      (entry) =>
+          _expectationMatches(entry.value, _cellFieldValue(cell, entry.key)),
+    );
+
+Object? _cellFieldValue(PtyScreenCell cell, String field) => switch (field) {
+  'char' => cell.char,
+  'width' => cell.width,
+  'style' => cell.style,
+  _ => _styleFieldValue(cell.style, field),
+};
+
+Object? _styleFieldValue(PtyScreenStyle style, String field) => switch (field) {
+  'foreground' => style.foreground,
+  'background' => style.background,
+  'underlineColor' => style.underlineColor,
+  'underline' => style.underline,
+  'bold' => style.bold,
+  'dim' => style.dim,
+  'italic' => style.italic,
+  'blink' => style.blink,
+  'rapidBlink' => style.rapidBlink,
+  'reverse' => style.reverse,
+  'hidden' => style.hidden,
+  'strikethrough' => style.strikethrough,
+  _ => throw StateError('Unknown style field: $field'),
+};
+
+List<String> _cellMismatchLines(
+  Map<String, Object> expectations,
+  PtyScreenCell cell,
+) => _mismatchLines(expectations, (field) => _cellFieldValue(cell, field));
+
+List<String> _styleMismatchLines(
+  Map<String, Object> expectations,
+  PtyScreenStyle style,
+) => _mismatchLines(expectations, (field) => _styleFieldValue(style, field));
+
+List<String> _mismatchLines(
+  Map<String, Object> expectations,
+  Object? Function(String field) actualFor,
+) {
+  final lines = <String>[];
+  for (final entry in expectations.entries) {
+    final actual = actualFor(entry.key);
+    if (!_expectationMatches(entry.value, actual)) {
+      lines.add(
+        '${entry.key}: expected ${_describeExpected(entry.value)}, '
+        'actual ${_describeActual(actual)}',
+      );
+    }
+  }
+  return lines;
+}
+
+void _writeMismatchedFields(StringBuffer buffer, List<String> mismatches) {
+  if (mismatches.isEmpty) return;
+  buffer.writeln('mismatched fields:');
+  for (final mismatch in mismatches) {
+    buffer.writeln('  $mismatch');
+  }
+}
+
+String _describeActual(Object? value) {
+  if (value == null) return 'null';
+  if (value is String) return _quote(value);
+  return value.toString();
 }
 
 bool _expectationMatches(Object? expected, Object? actual) {
@@ -420,30 +774,8 @@ _changedCoordinates(PtyScreenSnapshot snapshot, List<String> expectedLines) {
 
 String _unifiedDiff(List<String> expected, List<String> actual) {
   final ops = _diffOps(expected, actual);
-  if (!ops.any((op) => op.kind != _DiffKind.equal)) return '';
-
-  final changeIndices = <int>[
-    for (var i = 0; i < ops.length; i++)
-      if (ops[i].kind != _DiffKind.equal) i,
-  ];
-  const context = 3;
-  final ranges = <List<int>>[];
-  var start = changeIndices.first - context;
-  if (start < 0) start = 0;
-  var end = changeIndices.first + context + 1;
-  if (end > ops.length) end = ops.length;
-  for (final index in changeIndices.skip(1)) {
-    final nextStart = index - context;
-    final nextEnd = index + context + 1;
-    if (nextStart <= end) {
-      if (nextEnd > end) end = nextEnd > ops.length ? ops.length : nextEnd;
-    } else {
-      ranges.add(<int>[start, end]);
-      start = nextStart < 0 ? 0 : nextStart;
-      end = nextEnd > ops.length ? ops.length : nextEnd;
-    }
-  }
-  ranges.add(<int>[start, end]);
+  final ranges = _changeRanges(ops);
+  if (ranges.isEmpty) return '';
 
   final buffer = StringBuffer()
     ..writeln('--- expected screen')
@@ -481,6 +813,96 @@ String _unifiedDiff(List<String> expected, List<String> actual) {
     }
   }
   return buffer.toString().trimRight();
+}
+
+String _sideBySideDiff(
+  List<String> expected,
+  List<String> actual, {
+  required int width,
+}) {
+  final ops = _diffOps(expected, actual);
+  final ranges = _changeRanges(ops);
+  if (ranges.isEmpty) return '';
+  final columnWidth = (width - 3) ~/ 2;
+  final buffer = StringBuffer()
+    ..writeln('side-by-side diff:')
+    ..writeln(
+      '${_fitDiffCell('--- expected screen', columnWidth)} | '
+      '${_fitDiffCell('+++ actual screen', columnWidth)}',
+    )
+    ..writeln('${'-' * columnWidth} | ${'-' * columnWidth}');
+
+  var firstRange = true;
+  for (final range in ranges) {
+    if (!firstRange) {
+      final separator = _fitDiffCell('...', columnWidth);
+      buffer.writeln('$separator | ${' ' * columnWidth}');
+    }
+    firstRange = false;
+    for (var i = range[0]; i < range[1]; i++) {
+      final op = ops[i];
+      final String left;
+      final String right;
+      switch (op.kind) {
+        case _DiffKind.equal:
+          left = _fitDiffCell(
+            '  ${_escapeForLog(op.expected ?? '')}',
+            columnWidth,
+          );
+          right = _fitDiffCell(
+            '  ${_escapeForLog(op.expected ?? '')}',
+            columnWidth,
+          );
+        case _DiffKind.delete:
+          left = _fitDiffCell(
+            '- ${_escapeForLog(op.expected ?? '')}',
+            columnWidth,
+          );
+          right = ' ' * columnWidth;
+        case _DiffKind.insert:
+          left = ' ' * columnWidth;
+          right = _fitDiffCell(
+            '+ ${_escapeForLog(op.actual ?? '')}',
+            columnWidth,
+          );
+      }
+      buffer.writeln('$left | $right');
+    }
+  }
+  return buffer.toString().trimRight();
+}
+
+String _fitDiffCell(String text, int width) {
+  if (text.length <= width) return text.padRight(width);
+  if (width <= 1) return text.substring(0, width);
+  return '${text.substring(0, width - 1)}…';
+}
+
+List<List<int>> _changeRanges(List<_DiffOp> ops) {
+  final changeIndices = <int>[
+    for (var i = 0; i < ops.length; i++)
+      if (ops[i].kind != _DiffKind.equal) i,
+  ];
+  if (changeIndices.isEmpty) return const <List<int>>[];
+  const context = 3;
+  final ranges = <List<int>>[];
+  var start = changeIndices.first - context;
+  if (start < 0) start = 0;
+  var end = changeIndices.first + context + 1;
+  if (end > ops.length) end = ops.length;
+  for (final index in changeIndices.skip(1)) {
+    final nextStart = index - context;
+    final nextEnd = index + context + 1;
+    if (nextStart <= end) {
+      if (nextEnd > end) end = nextEnd > ops.length ? ops.length : nextEnd;
+    } else {
+      ranges.add(<int>[start, end]);
+      start = nextStart < 0 ? 0 : nextStart;
+      end = nextEnd > ops.length ? ops.length : nextEnd;
+    }
+  }
+  ranges.add(<int>[start, end]);
+  return ranges;
 }
 
 enum _DiffKind { equal, delete, insert }

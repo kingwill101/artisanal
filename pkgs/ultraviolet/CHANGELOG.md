@@ -2,6 +2,16 @@
 
 ## 0.7.0
 
+- Added `EventEncoder` (exported from `input.dart`, `ultraviolet.dart`, and
+  `uv.dart`) as the inverse companion to `EventDecoder`: `encodeKey`,
+  `encodeKeyEvent`, and `encodeMouse` emit canonical xterm/SS3/tilde sequences,
+  C0 control bytes, ESC prefixes, and UTF-8 text, falling back to Kitty CSI-u
+  only when key modifiers or `shiftedCode`/`baseCode` fields require it, and
+  SGR (1006) mouse reports with zero-based coordinates. Unsupported key/mouse
+  shapes throw `ArgumentError` instead of being mangled.
+- Added `tryParseKey` in `key.dart` to build a `Key` from the same syntax and
+  aliases as `Key.matchString`, built on the existing shared parser and
+  `_stringKeyType` table.
 - Added character-grid game painters exported from `core.dart`,
   `rendering.dart`, `ultraviolet.dart`, and `uv.dart`: `Sprite` with
   `Paint` palette entries and `drawSprite` (transparent spaces, wide glyphs

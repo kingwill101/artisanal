@@ -320,6 +320,30 @@ final class PtyScreenMatch {
   String get text => match.text;
 }
 
+/// Result of [PtySession.waitForCell]: the matched cell, its zero-based
+/// coordinates, and the immutable screen snapshot taken at match time.
+final class PtyCellMatch {
+  /// Creates a cell match result.
+  const PtyCellMatch({
+    required this.x,
+    required this.y,
+    required this.cell,
+    required this.screen,
+  });
+
+  /// Zero-based display column of the matched cell.
+  final int x;
+
+  /// Zero-based display row of the matched cell.
+  final int y;
+
+  /// The immutable cell at `(x, y)` when it matched.
+  final PtyScreenCell cell;
+
+  /// Immutable screen snapshot taken when the cell matched.
+  final PtyScreenSnapshot screen;
+}
+
 /// Immutable, detached snapshot of the emulated terminal screen.
 ///
 /// A snapshot is a synchronous view of all output consumed so far. Later

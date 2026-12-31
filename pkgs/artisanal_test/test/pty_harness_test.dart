@@ -308,6 +308,117 @@ void main() {
         throwsA(isA<PtySessionClosedException>()),
       );
     });
+
+    test('waitForCell succeeds once the cell matches', () async {
+      final waiting = session.waitForCell(
+        0,
+        1,
+        hasCell(char: 'Z', foreground: const PtyBasicColor(2), bold: true),
+        timeout: const Duration(seconds: 2),
+      );
+      backend.emitText('\x1b[2;1H\x1b[1;32mZ\x1b[0m');
+
+      final match = await waiting;
+      expect(match.x, 0);
+      expect(match.y, 1);
+      expect(match.cell.char, 'Z');
+      expect(match.cell.style.bold, isTrue);
+      expect(match.cell.style.foreground, const PtyBasicColor(2));
+      expect(match.screen.text, '\nZ');
+    });
+
+    test('waitForCell sees a cell already on screen', () async {
+      backend.emitText('ready');
+      final match = await session.waitForCell(
+        0,
+        0,
+        hasCell(char: 'r', foreground: isNull),
+        timeout: const Duration(seconds: 2),
+      );
+      expect(match.cell.char, 'r');
+      expect(match.screen.text, 'ready');
+    });
+
+    test('waitForCell timeout carries screen and cell diagnostics', () async {
+      backend.emitText('\x1b[1;31mA');
+      try {
+        await session.waitForCell(
+          0,
+          0,
+          hasCell(char: 'B', foreground: const PtyBasicColor(2), bold: true),
+          timeout: const Duration(milliseconds: 20),
+        );
+        fail('Expected PtyTimeoutException.');
+      } on PtyTimeoutException catch (error) {
+        expect(error.operation, contains('cell (0, 0)'));
+        expect(error.detail, isNotNull);
+        final detail = error.detail!;
+        expect(
+          detail,
+          contains(
+            'expected a cell with char="B", foreground=basic(2), bold=true',
+          ),
+        );
+        expect(detail, contains('actual cell (0, 0)'));
+        expect(detail, contains('char="A"'));
+        expect(detail, contains('style=PtyScreenStyle(fg=basic(1), bold)'));
+        expect(error.screen, isNotNull);
+        expect(error.screen!.text, 'A');
+        expect(error.toString(), contains(detail));
+        expect(error.toString(), contains('current screen'));
+        expect(error.toString(), isNot(contains('\x1b')));
+      }
+    });
+
+    test('waitForCell fails when output closes before match', () async {
+      final waiting = session.waitForCell(0, 0, hasCell(char: 'Z'));
+      backend.emitText('partial');
+      await backend.finish(0);
+
+      await expectLater(
+        waiting,
+        throwsA(
+          isA<PtyOutputClosedException>()
+              .having((error) => error.screen?.text, 'screen', 'partial')
+              .having(
+                (error) => error.waitingFor,
+                'waitingFor',
+                contains('cell (0, 0)'),
+              )
+              .having(
+                (error) => error.toString(),
+                'message',
+                contains('cell (0, 0)'),
+              ),
+        ),
+      );
+    });
+
+    test('waitForCell validates coordinates, timeout, and closure', () async {
+      expect(
+        () => session.waitForCell(-1, 0, hasCell(char: 'A')),
+        throwsRangeError,
+      );
+      expect(
+        () => session.waitForCell(0, -1, hasCell(char: 'A')),
+        throwsRangeError,
+      );
+      expect(
+        () => session.waitForCell(
+          0,
+          0,
+          hasCell(char: 'A'),
+          timeout: Duration.zero,
+        ),
+        throwsArgumentError,
+      );
+
+      await session.close(terminate: false);
+      expect(
+        () => session.waitForCell(0, 0, hasCell(char: 'A')),
+        throwsA(isA<PtySessionClosedException>()),
+      );
+    });
   });
 
   group('PtyTrace', () {

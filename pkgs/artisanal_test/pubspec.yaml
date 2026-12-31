@@ -1,6 +1,6 @@
 name: artisanal_test
 description: Backend-neutral PTY scenario and trace primitives for testing Dart terminal applications.
-version: 0.1.0-dev.2
+version: 0.1.0-dev.3
 publish_to: none
 resolution: workspace
 

@@ -10,6 +10,7 @@ export 'color_utils.dart';
 export 'cell_paint.dart';
 export 'cursor.dart';
 export 'decoder.dart';
+export 'encoder.dart';
 export 'drawable.dart';
 export 'effects.dart';
 export 'game.dart';

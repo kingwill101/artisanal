@@ -609,7 +609,7 @@ final class Key {
       Object.hash(text, mod, code, shiftedCode, baseCode, isRepeat);
 }
 
-bool _keyMatchString(Key k, String s) {
+({int mod, int code, String text}) _parseKeySpec(String s) {
   var mod = 0;
   var code = 0;
   var text = '';
@@ -661,8 +661,79 @@ bool _keyMatchString(Key k, String s) {
     }
   }
 
-  return (k.mod == mod && k.code == code) ||
-      (k.text.isNotEmpty && k.text == text);
+  return (mod: mod, code: code, text: text);
+}
+
+bool _keyMatchString(Key k, String s) {
+  final spec = _parseKeySpec(s);
+  return (k.mod == spec.mod && k.code == spec.code) ||
+      (k.text.isNotEmpty && k.text == spec.text);
+}
+
+/// Parses a keystroke string into a [Key] using the same syntax and aliases as
+/// [Key.matchString] (for example `ctrl+c`, `shift+tab`, `alt+a`, `f5`).
+///
+/// Named keys and aliases come from the same table used by [Key.matchString].
+/// A single printable character produces a canonical key: uppercase ASCII
+/// letters normalize to their lowercase code plus [KeyMod.shift], and
+/// modifiers that imply printable text populate [Key.text] the way the
+/// ultraviolet decoder does. Unknown multi-character tokens and empty tokens
+/// return null. Modifier normalization failures (for example lock modifiers)
+/// still produce a key; [EventEncoder.encodeKey] reports unsupported
+/// modifier bits when encoding.
+Key? tryParseKey(String keystroke) {
+  if (keystroke.isEmpty) return null;
+  final spec = _parseKeySpec(keystroke);
+  var mod = spec.mod;
+  var code = spec.code;
+  var text = spec.text;
+  var shiftedCode = 0;
+
+  if (code == keyExtended) {
+    if (text.isEmpty) return null;
+    if (uni.graphemes(text).take(2).length != 1) return null;
+    return Key(code: keyExtended, mod: mod, text: text);
+  }
+  if (_isPrintable(code)) {
+    if (code >= 0x41 && code <= 0x5a) {
+      // Uppercase ASCII token implies Shift on the lowercase base code.
+      shiftedCode = code;
+      code += 0x20;
+      mod |= KeyMod.shift;
+      text = String.fromCharCode(shiftedCode);
+    } else {
+      final char = String.fromCharCode(code);
+      final hasCharacterModifier =
+          (mod &
+              (KeyMod.alt |
+                  KeyMod.ctrl |
+                  KeyMod.meta |
+                  KeyMod.hyper |
+                  KeyMod.superKey)) !=
+          0;
+      if (!hasCharacterModifier) {
+        final shift = (mod & KeyMod.shift) != 0;
+        text = shift ? char.toUpperCase() : char;
+        if (shift && code >= 0x61 && code <= 0x7a) {
+          shiftedCode = text.codeUnitAt(0);
+        }
+      } else if (mod == KeyMod.alt) {
+        // Legacy ESC-prefixed characters keep their text in decoded keys.
+        text = char;
+      } else if (mod == (KeyMod.alt | KeyMod.shift)) {
+        final upper = char.toUpperCase();
+        text = upper;
+        if (code >= 0x61 && code <= 0x7a) {
+          shiftedCode = upper.codeUnitAt(0);
+        }
+      } else {
+        text = '';
+      }
+    }
+  } else {
+    text = '';
+  }
+  return Key(code: code, mod: mod, text: text, shiftedCode: shiftedCode);
 }
 
 bool _isPrintable(int codePoint) {

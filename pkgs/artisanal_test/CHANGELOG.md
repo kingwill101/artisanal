@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.0-dev.3
+
+- Add thin input wrappers on `PtySession`: `press(Key)` and
+  `pressKeystroke(String)` delegate to ultraviolet's `EventEncoder` and
+  `tryParseKey`; `clickAt(x, y, {button, release})` and `wheelAt(x, y, {delta})`
+  delegate to ultraviolet's SGR (1006) mouse encoder using zero-based screen
+  coordinates. All go through `sendBytes` and appear in traces as ordinary
+  input events. Encodings, including mode assumptions, are documented on
+  `EventEncoder` in `ultraviolet`; no terminal mode is negotiated.
+- Add `hasStyle` and `hasCell` matchers, and extend `cellAt` with field-level
+  style expectations (`foreground`, `background`, `underlineColor`,
+  `underline`, and boolean attributes) that accept exact values or matchers.
+- Add `waitForCell(x, y, matcher)` using the same subscription-first pattern as
+  `waitForScreenText`, returning `PtyCellMatch` and timeout diagnostics with
+  the expected matcher and actual cell; add optional `detail` to
+  `PtyTimeoutException` and `waitingFor` to `PtyOutputClosedException`.
+- Add opt-in, width-bounded side-by-side diff formatting to `matchesScreen`
+  (`sideBySide: true`, `diffWidth`); the default unified diff remains ANSI-free.
+
 ## 0.1.0-dev.2
 
 - Add an internal virtual screen driver that consumes raw PTY output chunks

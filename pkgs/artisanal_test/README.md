@@ -56,6 +56,32 @@ abstract interface class PtyBackend {
 }
 ```
 
+## Input helpers
+
+`PtySession` wraps ultraviolet's input encoder for common test inputs; every
+helper writes through `sendBytes`, so the recorded trace contains the exact
+encoded bytes as an ordinary input event.
+
+```dart
+import 'package:ultraviolet/input.dart'
+    show Key, KeyMod, MouseButton;
+
+await session.press(const Key(code: 0x63, mod: KeyMod.ctrl)); // ctrl+c
+await session.pressKeystroke('shift+tab'); // parsed by ultraviolet tryParseKey
+await session.clickAt(4, 2); // left press at 0-based cell
+await session.clickAt(4, 2, release: true);
+await session.wheelAt(8, 4, delta: -1); // one wheel-down notch
+```
+
+`press` and `pressKeystroke` use `EventEncoder`/`tryParseKey` from
+`ultraviolet`; `clickAt` and `wheelAt` use its SGR (1006) mouse encoder.
+Coordinates are zero-based like `cellAt`, with `+1` added on the wire.
+Encoding tables, the Kitty CSI-u fallback rules for key shapes legacy bytes
+cannot preserve, and rejected shapes are documented on `EventEncoder`; the
+helpers do not negotiate terminal modes, so live children must already have
+requested mouse reporting/SGR coordinates (or keyboard enhancement) for those
+bytes to reach their decoders.
+
 ## Assertion strategy
 
 Use captured bytes for protocol-level assertions and diagnostics. For ordinary
@@ -93,9 +119,14 @@ commands while output is idle.
 
 `PtySession` feeds every captured output chunk and resize into an internal
 virtual screen driver. Use `session.screen` (or `screenText`, `cellAt`,
-`findText`, and `waitForScreenText`) for assertions against the current screen;
-`outputText` and `waitForText` remain the cumulative raw-output view. Traces can
-be replayed deterministically with `trace.screenSnapshot()`, and the
-`hasText`, `findsText`, `cellAt`, and `matchesScreen` matchers produce plain-text
-diagnostics with excerpts, changed-cell coordinates, unified diffs, and bounded
-escaped raw-output tails.
+`findText`, `waitForScreenText`, and `waitForCell`) for assertions against the
+current screen; `outputText` and `waitForText` remain the cumulative raw-output
+view. Traces can be replayed deterministically with `trace.screenSnapshot()`,
+and the `hasText`, `findsText`, `cellAt`, `hasCell`, `hasStyle`, and
+`matchesScreen` matchers produce plain-text diagnostics with excerpts,
+changed-cell coordinates, unified diffs, and bounded escaped raw-output tails.
+`waitForCell(x, y, matcher)` accepts cell matchers such as
+`hasCell(char: 'A', foreground: PtyBasicColor(1), bold: true)` and reports the
+expected matcher plus actual cell on timeout. `matchesScreen` keeps the
+ANSI-free unified diff by default and offers an opt-in, width-bounded
+side-by-side formatter via `sideBySide: true` and `diffWidth`.

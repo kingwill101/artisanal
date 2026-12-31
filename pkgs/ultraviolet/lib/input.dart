@@ -5,6 +5,7 @@ library;
 
 export 'src/uv/cancelreader.dart';
 export 'src/uv/decoder.dart' show EventDecoder, LegacyKeyEncoding;
+export 'src/uv/encoder.dart' show EventEncoder;
 export 'src/uv/environ.dart';
 export 'src/uv/event.dart';
 export 'src/uv/event_stream.dart';
