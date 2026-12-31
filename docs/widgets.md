@@ -11,7 +11,7 @@ If you prefer a smaller `Model` → `update` → `view` loop, start with the
 
 ## Quick start
 
-```dart
+```dart full
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 
@@ -497,7 +497,9 @@ class _CounterState extends State<Counter> {
 
 ## Keys and Debugging
 
-```dart
+```dart full
+import 'package:artisanal_widgets/widgets.dart';
+
 class Header extends Widget {
   Header({super.key});
 

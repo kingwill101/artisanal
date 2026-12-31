@@ -6,7 +6,7 @@ broken or unreadable styling.
 
 ## Quick Start
 
-```dart
+```dart full
 import 'dart:io';
 import 'package:ultraviolet/colorprofile.dart' as cp;
 

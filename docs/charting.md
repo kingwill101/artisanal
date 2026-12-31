@@ -9,11 +9,11 @@ The API is currently exported by `package:artisanal/artisanal.dart`.
 
 ## Quick Start (Sparkline)
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
-  final values = [12, 18, 22, 19, 25, 29, 31, 28, 24, 26, 30, 34];
+  final values = <double>[12, 18, 22, 19, 25, 29, 31, 28, 24, 26, 30, 34];
   final lines = chart.renderChartLines(40, 3, (screen, area) {
     chart.drawSparkline(
       screen,
@@ -30,7 +30,7 @@ void main() {
 
 ## Line Chart
 
-```dart
+```dart full
 import 'dart:math' as math;
 import 'package:artisanal/artisanal.dart' as chart;
 
@@ -72,7 +72,7 @@ List<double> _series(
 
 ## Ribbon / Area Chart
 
-```dart
+```dart full
 import 'dart:math' as math;
 import 'package:artisanal/artisanal.dart' as chart;
 
@@ -119,7 +119,7 @@ List<double> _series(
 
 ## Histogram
 
-```dart
+```dart full
 import 'dart:math' as math;
 import 'package:artisanal/artisanal.dart' as chart;
 
@@ -161,7 +161,7 @@ List<double> _series(
 
 ## Heatmap
 
-```dart
+```dart full
 import 'dart:math' as math;
 import 'package:artisanal/artisanal.dart' as chart;
 
@@ -199,7 +199,7 @@ List<List<double>> _heatmap(int width, int height) {
 
 ## Pie Chart
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
@@ -230,7 +230,7 @@ Notes:
 
 ## Crosshair Overlay
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
@@ -270,7 +270,7 @@ chart.drawCrosshair(
 Legend entries are typically shown in a framed panel so labels stay readable
 over dense chart regions.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
@@ -317,7 +317,7 @@ The renderer produces clean ASCII-art output with Unicode box-drawing characters
 
 #### String Convenience API
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
@@ -336,7 +336,7 @@ void main() {
 
 For fine-grained control over rendering:
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 import 'package:ultraviolet/ultraviolet.dart' show Canvas, rect;
 
@@ -599,7 +599,7 @@ or browser-identical appearance is claimed.
 
 #### Basic Sequence Diagram
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 
 void main() {
@@ -620,7 +620,7 @@ void main() {
 
 #### Parsed Diagram with Custom Rendering
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 import 'package:ultraviolet/ultraviolet.dart' show Canvas, rect, UvColor, UvStyle;
 
@@ -650,7 +650,7 @@ void main() {
 
 #### Widget Usage in TUI App
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 
 void main() {
@@ -672,7 +672,7 @@ void main() {
 
 #### Theme Customization
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart' as chart;
 import 'package:ultraviolet/ultraviolet.dart' show UvColor, UvStyle;
 

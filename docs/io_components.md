@@ -12,7 +12,7 @@ fallback behavior are consistent.
 
 ## Quick Start
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 Future<void> main() async {
@@ -62,7 +62,7 @@ horizontal tables, comments, exceptions, and other structured presentation.
 
 ## Text Area Prompt
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/bubbles.dart';
 

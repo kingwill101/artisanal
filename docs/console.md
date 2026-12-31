@@ -6,7 +6,7 @@ ANSI sequences or terminal capabilities yourself.
 
 ## Quick start
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -208,7 +208,7 @@ final password = console.secret('Enter your password:');
 
 ### Prompt Validators
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 import 'package:acanthis/acanthis.dart';
 
@@ -218,7 +218,7 @@ void main() {
   final port = console.ask('Port', validator: Validators.integer(min: 1, max: 65535));
 
   final schema = string().min(3).max(20);
-  final name = console.ask('Name', validator: schema.toValidator());
+  final name = console.ask('Name', validator: Validators.fromSchema(schema));
 
   console.info('Email: $email');
   console.info('Port: $port');
@@ -431,7 +431,7 @@ attention service and does not supply audio volume or cancellation controls.
 
 ### Inline Animations
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 Future<void> main() async {

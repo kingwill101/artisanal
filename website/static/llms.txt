@@ -1,0 +1,229 @@
+# Artisanal
+
+> Build polished command-line tools and terminal apps in Dart
+
+## Docs
+
+- [Artisanal docs](https://artisanal.dev/docs/docs_index): Artisanal helps you build command-line tools and interactive terminal apps in Dart. You can use a small piece of it for nicer console output or build an entire application with keyboard, mouse, animation, and rich layouts.
+- [How Artisanal fits together](https://artisanal.dev/docs/architecture): You do not have to adopt the whole stack to use Artisanal. A command-line tool might only use Console and Style; an interactive app can add either the TEA runtime or the widget framework; a custom renderer can work directly with Ultraviolet.
+- [Print and prompt from a CLI](https://artisanal.dev/docs/console): Console handles the everyday work of talking to someone in a terminal. Use it for status messages, questions, tables, progress, and errors without managing ANSI sequences or terminal capabilities yourself.
+- [Build commands and subcommands](https://artisanal.dev/docs/args): Use Artisanal's command runner when your program has subcommands, options, generated help, or shell completion. It builds on package:args and connects each command to Console, so parsing and user-facing output follow the same conventions.
+- [Work with the terminal](https://artisanal.dev/docs/terminal): Most applications should start with Console, the TUI runtime, or widgets. Use the terminal API directly when you need cursor control, raw mode, input events, ANSI helpers, or access to the underlying terminal dimensions.
+- [Choose where output goes](https://artisanal.dev/docs/renderer): A renderer decides where styled output goes. Use the terminal renderer for a real CLI, the string renderer when you need to capture output, and the null renderer when output should be discarded.
+- [Style terminal output](https://artisanal.dev/docs/style): Style lets you add color, borders, spacing, sizing, and alignment without assembling ANSI codes by hand. Styles are reusable and automatically adapt to the terminal's color capabilities. The API is inspired by Go's Lip Gloss.
+- [Arrange terminal content](https://artisanal.dev/docs/layout): The layout helpers place text blocks beside or above one another while respecting ANSI styles and terminal width. Use them when a full widget tree would be unnecessary but string concatenation is no longer enough.
+- [Measure terminal text correctly](https://artisanal.dev/docs/unicode): String length is not the same as terminal width. These helpers let you iterate visible graphemes and estimate how many terminal cells text will occupy, including wide CJK characters and emoji.
+- [Adapt colors to the terminal](https://artisanal.dev/docs/colorprofile): Not every terminal can display the same colors. Color-profile detection lets you choose an appropriate palette and downsample ANSI output instead of showing broken or unreadable styling.
+- [Build a TUI with the TEA runtime](https://artisanal.dev/docs/tui): Choose the TEA runtime when you want application state and event handling to be small, explicit, and easy to trace. Your model receives a message, returns its next state, and renders a view. Commands handle work that happens outside that pure update loop.
+- [Share the terminal screen with an inline TUI](https://artisanal.dev/docs/inline_tui): Inline TUIs render on the terminal's primary screen instead of the alternate screen. Use them for command workflows where users need normal shell output, native scrollback, and a small live status surface at the same time.
+- [Build a TUI with widgets](https://artisanal.dev/docs/widgets): The widget framework is a good fit for apps with several screens, forms, scrolling content, navigation, or reusable UI pieces. If you know Flutter, the shape will feel familiar: widgets describe the UI, stateful widgets own mutable state, and build() returns a tree.
+- [Add animation to a widget app](https://artisanal.dev/docs/animation): Animations follow the same message loop as the rest of an Artisanal app. An animation schedules a tick, updates its value when that message arrives, and stops scheduling ticks when it is complete. This keeps animation state visible to the normal update and testing pipeline.
+- [Add interactive prompts and components](https://artisanal.dev/docs/bubbles): Use Bubbles when you need an input, picker, list, table, spinner, progress bar, or another interactive piece without building its state machine from scratch. Simple programs can call a prompt helper; larger TEA apps can compose the underlying models.
+- [Use higher-level console components](https://artisanal.dev/docs/io_components): Console.components groups common, higher-level patterns such as titled messages, bullet lists, and spinners. Use it when a basic Console method is too small but a full TUI would be too much.
+- [Record and replay TUI sessions](https://artisanal.dev/docs/replay): Replay turns a stream of terminal events into a repeatable session. Use it to reproduce a bug, run a deterministic demo, compare performance, or inspect what the renderer did at a particular moment.
+- [Draw directly with Ultraviolet](https://artisanal.dev/docs/uv): Ultraviolet is the low-level rendering layer beneath Artisanal's TUI runtime and widget framework. Most applications do not need to begin here. Use it directly when you want to draw cells, compose layers, decode terminal input, build a renderer, or work with terminal image protocols.
+- [Show images in the terminal](https://artisanal.dev/docs/terminal_graphics): Artisanal can display images through Kitty, iTerm2, or Sixel and fall back to Unicode half blocks when none of those protocols are available. The drawable API lets application code use one image path while capability detection chooses the best output for the current terminal.
+- [Render Markdown in the terminal](https://artisanal.dev/docs/markdown): Artisanal offers a quick ANSI renderer for inline content and a richer Glamour renderer for documents. Choose based on the output you need:
+- [Draw charts in the terminal](https://artisanal.dev/docs/charting): Use the charting helpers for sparklines, line and area charts, histograms, heatmaps, pie charts, and sequence diagrams that belong naturally in terminal output. They draw into Ultraviolet buffers and can be printed as text or placed inside a widget app.
+- [Test widget apps](https://artisanal.dev/docs/testing): Widget tests run through the same message and rendering pipeline as a real app. You can mount a widget, send keyboard or mouse input, inspect the rendered terminal, and reproduce tricky resize or flicker bugs without opening an interactive session.
+- [Build terminal output with Liquid](https://artisanal.dev/docs/liquid): Liquid tags can describe panels, stacks, text, progress, and charts in a template instead of Dart code. This integration is experimental and may change in a minor release. The API is exported by package:artisanal/artisanal.dart.
+- [Native terminal captures](https://artisanal.dev/docs/capture): artisanal_capture turns actual terminal cells into reusable snapshots and native PNG images. Use it for documentation figures, visual bug reports, and deterministic Markdown/widget scenarios.
+- [Diff review rebuild](https://artisanal.dev/docs/diff_rebuild): The target is a TEA-owned review document with stable source anchors, one layout representation, and a virtualized rich widget surface. Core owns diff semantics and interaction; artisanal_widgets owns widget measurement, focus, and rich thread rendering. GitHub remains an application adapter.
+- [Editing and commands](https://artisanal.dev/docs/editors/editing): The editor core supports two complementary styles:
+- [Editor fundamentals](https://artisanal.dev/docs/editors/fundamentals): This guide covers the data model shared by every editor host. Import it with:
+- [Editor core](https://artisanal.dev/docs/editors): Artisanal's editor core is a host-independent collection of document, editing, selection, viewport, tooling, and persistence primitives. It powers the TextAreaModel TEA component and the editors in artisanal_widgets, but it can also be used directly to build a custom terminal editor, prompt composer, diff viewer, or language-tooling integration.
+- [Editor host integration](https://artisanal.dev/docs/editors/integration): Editor core supplies reusable state and rules. A complete host still owns events, effects, files, overlays, process lifecycle, and styling.
+- [Language tooling](https://artisanal.dev/docs/editors/language-tooling): Editor core defines backend-neutral contracts for language behavior and tooling. It does not start an LSP server, load a Tree-sitter library, or perform file I/O. Those adapters live in the application or a separate package.
+- [Editor presentation](https://artisanal.dev/docs/editors/presentation): Presentation is split into geometry and semantics:
+- [Terminal math rendering: dependency and design investigation](https://artisanal.dev/docs/math_rendering_design): Status: implemented for the core construct set. This describes an independent Artisanal implementation; no Bestie source is used.
+- [Program Status Protocol (OSC 7501)](https://artisanal.dev/docs/program_status): OSC 7501 lets a program report what it is doing (idle, working, done, blocked, error) with optional hierarchical id, kind, progress, app, title, and msg. Terminals keep records; hosts decide presentation. See the specification (rev 0.4) and Mitchell Hashimoto's overview.
+- [Predictable widget layout](https://artisanal.dev/docs/widget_layout): Artisanal widgets measure positions and sizes in terminal cells. A layout has three distinct pieces of information:
+
+## Examples
+
+### artisanal demos
+
+- [Styled tables](https://artisanal.dev/docs/examples/core/lipgloss-table): Lip Gloss tables: simple, bordered, and themed.
+- [Styled lists](https://artisanal.dev/docs/examples/core/lipgloss-list): Lip Gloss lists, enumerators, and nested trees-as-lists.
+- [Styled trees](https://artisanal.dev/docs/examples/core/lipgloss-tree): Lip Gloss file-system and styled trees.
+- [Charting](https://artisanal.dev/docs/examples/core/charting-demo): Sparklines, line charts, histograms, heatmaps, ribbons, and pies.
+- [Markdown showcase](https://artisanal.dev/docs/examples/core/markdown-showcase): The full MarkdownRenderer surface next to its Glamour-themed twin.
+- [Theme integration](https://artisanal.dev/docs/examples/core/theme-integration-demo): One custom OutputTheme driving titles, tasks, spinners, and progress.
+- [Compositor images](https://artisanal.dev/docs/examples/core/compositor-image-demo): Composited terminal images with capability-based protocol detection.
+- [Editor core](https://artisanal.dev/docs/examples/core/editor-core-demo): Text-buffer primitives: cursor, selection, undo/redo, and journals.
+- [Fluent style API](https://artisanal.dev/docs/examples/core/fluent-style-example): The fluent Style builder: basic styling and semantic colors.
+- [Kitty images](https://artisanal.dev/docs/examples/core/kitty-image-demo): Kitty graphics-protocol image demo.
+- [Console tags](https://artisanal.dev/docs/examples/core/lipgloss-console-tags): Angle-bracket console tags (<info> etc.) with Console integration.
+- [Lip Gloss layout](https://artisanal.dev/docs/examples/core/lipgloss-layout): The Lip Gloss layout port: tabbed dialog composition.
+- [Render recorder](https://artisanal.dev/docs/examples/core/render-recorder-demo): Render capture: generations, parsed lines, structured reports.
+- [Scanner spinner](https://artisanal.dev/docs/examples/core/scanner-demo): Knight Rider scanner spinner in styles and colors.
+- [Inline animation](https://artisanal.dev/docs/examples/core/inline-animation-demo): Inline spinners that stay visible or vanish on completion.
+- [DevTools counter](https://artisanal.dev/docs/examples/core/devtools-demo): Counter with the debug overlay; press m to cycle modes.
+- [Multi search](https://artisanal.dev/docs/examples/core/multi-search-demo): Fuzzy multi-select prompt over a fruit list.
+- [Artisanal Nexus](https://artisanal.dev/docs/examples/core/uv-tui-demo): UV metrics dashboard with live telemetry pages.
+- [Browser counter](https://artisanal.dev/docs/examples/core/counter): A TEA counter model running entirely in the browser — click to focus, then use arrows or +/-, r to reset, q to quit.
+
+### TEA runtime recipes
+
+- [Alt Screen Toggle](https://artisanal.dev/docs/examples/tui/altscreen-toggle): The altscreen-toggle example shows how to transition between the alternative screen buffer and the normal screen buffer using Bubble Tea.
+- [Autocomplete](https://artisanal.dev/docs/examples/tui/autocomplete): The autocomplete example shows tab-completion in a text input.
+- [Border Showcase](https://artisanal.dev/docs/examples/tui/border_showcase): The border_showcase example shows border styles, titles, and colors.
+- [Cell Buffer](https://artisanal.dev/docs/examples/tui/cellbuffer): The cellbuffer example demonstrates low-level cell-buffer rendering.
+- [Chat](https://artisanal.dev/docs/examples/tui/chat): The chat examples shows a basic chat application with a multi-line textarea input.
+- [Components Host](https://artisanal.dev/docs/examples/tui/components-host): The components-host example hosts view components in a demo shell.
+- [Composable Views](https://artisanal.dev/docs/examples/tui/composable-views): The composable-views example shows how to compose two bubble models (spinner and timer) together in a single application and switch between them.
+- [Credit Card Form](https://artisanal.dev/docs/examples/tui/credit-card-form): The credit-card-form example demonstrates how to build a multi-step form with textinputs bubbles and validation on the inputs.
+- [Debounce](https://artisanal.dev/docs/examples/tui/debounce): The debounce example shows how to throttle key presses to avoid overloading your Bubble Tea application.
+- [Evidence Logging](https://artisanal.dev/docs/examples/tui/evidence-logging): The evidence-logging examples show how to emit runtime TuiEvidence records to JSONL and how to parse them with TuiEvidence.tryParseLine.
+- [Exec](https://artisanal.dev/docs/examples/tui/exec): The exec example shows how to execute a running command during the execution of a Bubble Tea application such as launching an EDITOR.
+- [Eyes](https://artisanal.dev/docs/examples/tui/eyes): The eyes example is a blinking-eyes animation ported from Bubble Tea.
+- [File Picker](https://artisanal.dev/docs/examples/tui/file-picker): The file-picker example shows the file-picker bubble.
+- [Focus Blur](https://artisanal.dev/docs/examples/tui/focus-blur): The focus-blur example reports terminal focus and blur events.
+- [Full Screen](https://artisanal.dev/docs/examples/tui/fullscreen): The fullscreen example shows how to make a Bubble Tea application fullscreen.
+- [Git Diff](https://artisanal.dev/docs/examples/tui/git-diff): The git-diff example shows the git-diff viewer bubble.
+- [Glamour](https://artisanal.dev/docs/examples/tui/glamour): The glamour example shows how to use Glamour inside a viewport bubble.
+- [Harness Demo](https://artisanal.dev/docs/examples/tui/harness_demo): The harness_demo example demonstrates the program test harness with a counter model.
+- [Help](https://artisanal.dev/docs/examples/tui/help): The help example shows how to use the help bubble to display help to the user of your application.
+- [Hot Reload Test](https://artisanal.dev/docs/examples/tui/hot_reload_test): The hot_reload_test example is a minimal hot-reload test app.
+- [Http](https://artisanal.dev/docs/examples/tui/http): The http example shows how to make an http call within your Bubble Tea application.
+- [Keymap Hub](https://artisanal.dev/docs/examples/tui/keymap-hub): The keymap-hub example demonstrates the keymap-hub surface.
+- [Kitchen Sink](https://artisanal.dev/docs/examples/tui/kitchen-sink): The kitchen-sink example is a composite demo of many bubbles at once.
+- [Layout](https://artisanal.dev/docs/examples/tui/layout): The layout example shows how to use Layout.joinVertical and Layout.joinHorizontal to build a responsive, width-aware card layout.
+- [Layout Breakpoints](https://artisanal.dev/docs/examples/tui/layout-breakpoints): The layout-breakpoints example demonstrates threshold-based layout decisions using ResponsiveBreakpoints with isAtLeast, isBelow, and resolve.
+- [Default List](https://artisanal.dev/docs/examples/tui/list-default): The list-default example shows how to use the list bubble.
+- [Fancy List](https://artisanal.dev/docs/examples/tui/list-fancy): The list-fancy example shows how to use the list bubble with extra customizations.
+- [Simple List](https://artisanal.dev/docs/examples/tui/list-simple): The list-simple example shows how to use the list and customize it to have a simpler, more compact, appearance.
+- [Macro Recorder/Player](https://artisanal.dev/docs/examples/tui/macro-recorder): The macro-recorder example records runtime key traffic into a ProgramMacro, replays it, and demonstrates stopping looped playback.
+- [Markdown](https://artisanal.dev/docs/examples/tui/markdown): The markdown example parses Markdown with package:markdown, renders ANSI with renderMarkdown, and displays it inside a viewport.
+- [Mouse](https://artisanal.dev/docs/examples/tui/mouse): The mouse example shows how to receive mouse events in a Bubble Tea application.
+- [Package Manager](https://artisanal.dev/docs/examples/tui/package-manager): The package-manager example shows how to build an interface for a package manager using output commands such as tui.Cmd.println / tui.Cmd.printf.
+- [Pager](https://artisanal.dev/docs/examples/tui/pager): The pager example shows how to build a simple pager application similar to less.
+- [Paginator](https://artisanal.dev/docs/examples/tui/paginator): The paginator example shows how to build a simple paginated list.
+- [Pipe](https://artisanal.dev/docs/examples/tui/pipe): The pipe example demonstrates using shell pipes to communicate with Bubble Tea applications.
+- [Prevent Quit](https://artisanal.dev/docs/examples/tui/prevent-quit): The prevent-quit example intercepts quit and asks for confirmation first.
+- [Animated Progress](https://artisanal.dev/docs/examples/tui/progress-animated): The progress-animated example shows how to build a progress bar with an animated progression.
+- [Download Progress](https://artisanal.dev/docs/examples/tui/progress-download): The progress-download example demonstrates how to download a file while indicating download progress through Bubble Tea.
+- [Static Progress](https://artisanal.dev/docs/examples/tui/progress-static): The progress-static example shows a progress bar with static incrementation of progress.
+- [Real Time](https://artisanal.dev/docs/examples/tui/realtime): The realtime example demonstrates the use of go channels to perform realtime communication with a Bubble Tea application.
+- [Result](https://artisanal.dev/docs/examples/tui/result): The result example shows a choice menu with the ability to select an option.
+- [Send Msg](https://artisanal.dev/docs/examples/tui/send-msg): The send-msg example demonstrates the usage of custom tui.Msgs.
+- [Sequence](https://artisanal.dev/docs/examples/tui/sequence): The sequence example demonstrates the tui.Cmd.sequence command.
+- [Set Window Title](https://artisanal.dev/docs/examples/tui/set-window-title): The set-window-title example sets the terminal window title.
+- [Simple](https://artisanal.dev/docs/examples/tui/simple): The simple example shows a very simple Bubble Tea application.
+- [Spinner](https://artisanal.dev/docs/examples/tui/spinner): The spinner example demonstrates a spinner bubble being used to indicate loading.
+- [Spinners](https://artisanal.dev/docs/examples/tui/spinners): The spinner example shows various spinner types that are available.
+- [Split Editors](https://artisanal.dev/docs/examples/tui/split-editors): The split-editors example shows multiple textareas being used in a single application and being able to switch focus between them.
+- [Stop Watch](https://artisanal.dev/docs/examples/tui/stopwatch): The stopwatch example shows a sample stop watch built with Bubble Tea.
+- [Suspend](https://artisanal.dev/docs/examples/tui/suspend): The suspend example demonstrates suspend and resume, ported from Bubble Tea.
+- [Table](https://artisanal.dev/docs/examples/tui/table): The table example demonstrates the table bubble being used to display tabular data.
+- [Table Resize](https://artisanal.dev/docs/examples/tui/table-resize): The table-resize example shows a resizable data table.
+- [Tabs](https://artisanal.dev/docs/examples/tui/tabs): The tabs example demonstrates tabbed navigation styled with Lip Gloss.
+- [Text Area](https://artisanal.dev/docs/examples/tui/textarea): The textarea example demonstrates a simple Bubble Tea application using a textarea bubble.
+- [Text Input](https://artisanal.dev/docs/examples/tui/textinput): The textinput example demonstrates a simple Bubble Tea application using a textinput bubble.
+- [Multiple Text Inputs](https://artisanal.dev/docs/examples/tui/textinputs): The textinputs example shows multiple textinputs and being able to switch focus between them as well as changing the cursor mode.
+- [Timer](https://artisanal.dev/docs/examples/tui/timer): The timer example shows a simple timer built with Bubble Tea.
+- [TUI Daemon](https://artisanal.dev/docs/examples/tui/tui-daemon-combo): The tui-daemon-combo demonstrates building a text-user interface along with a daemon mode using Bubble Tea.
+- [UV Effects](https://artisanal.dev/docs/examples/tui/uv-effects): The uv-effects example shows Ultraviolet terminal effects.
+- [UV Input](https://artisanal.dev/docs/examples/tui/uv-input): The uv-input example demonstrates the UV input decoder.
+- [Views](https://artisanal.dev/docs/examples/tui/views): The views example demonstrates how to build a Bubble Tea application with multiple views and switch between them.
+- [Window Size](https://artisanal.dev/docs/examples/tui/window-size): The window-size example shows live terminal dimensions and resize handling.
+- [Zone](https://artisanal.dev/docs/examples/tui/zone): The zone example demonstrates clickable bubble zones.
+
+### artisanal_widgets
+
+- [Buttons & badges](https://artisanal.dev/docs/examples/widgets/buttons): Every button variant, size, and badge color in one scrollable showcase.
+- [Form inputs](https://artisanal.dev/docs/examples/widgets/inputs): Checkboxes, switches, and form controls with live feedback.
+- [Text field](https://artisanal.dev/docs/examples/widgets/text-field): Single-line text input with a live preview.
+- [Text area](https://artisanal.dev/docs/examples/widgets/text-area): Multi-line editor with focus and blur handling.
+- [Tree view](https://artisanal.dev/docs/examples/widgets/tree-view): Nested file and configuration trees with keyboard navigation.
+- [Tabs, breadcrumbs & pagination](https://artisanal.dev/docs/examples/widgets/tabs-nav): Click to navigate between tabs, trails, and pages.
+- [Text selection](https://artisanal.dev/docs/examples/widgets/selection): Selectable text spanning multiple views.
+- [Progress & spinner](https://artisanal.dev/docs/examples/widgets/progress-spinner): Progress indicators you can drive with +/-, plus animated spinners.
+- [Slider](https://artisanal.dev/docs/examples/widgets/slider): Drag the track or use arrow keys when focused.
+- [Scrolling](https://artisanal.dev/docs/examples/widgets/scroll): Scroll views and standalone scrollbars over long content.
+- [File picker](https://artisanal.dev/docs/examples/widgets/file-picker): Browse project files with extension filtering.
+- [Help view](https://artisanal.dev/docs/examples/widgets/help-view): Keybinding help with a ? toggle between compact and full views.
+- [ActionChip Showcase](https://artisanal.dev/docs/examples/widgets/action_chip): Demonstrates ActionChip interaction callbacks.
+- [AnimatedTint & FadeTint](https://artisanal.dev/docs/examples/widgets/animated_tint): Demonstrates AnimatedTint (animates between two colors) and FadeTint (fades a single color in/out). Press 'a' to restart AnimatedTint, 'f' to toggle FadeTint...
+- [ArtisanalApp](https://artisanal.dev/docs/examples/widgets/artisanal_app): Demonstrates the high-level app shell with title publishing, adaptive theming, and built-in navigator wiring.
+- [AsciiText & AsciiFont](https://artisanal.dev/docs/examples/widgets/ascii_text): Demonstrates AsciiText, StyledAsciiText, and the four built-in AsciiFont styles. Press 'f' to cycle fonts, 's' to toggle styled mode.
+- [Badge Showcase](https://artisanal.dev/docs/examples/widgets/badge_showcase): Demonstrates the Badge widget with per-side padding, width calculation, and various color configurations.
+- [BlockFocus](https://artisanal.dev/docs/examples/widgets/block_focus): Demonstrates blocking keyboard events from reaching child widgets. Toggle blocking on/off with 'b' and observe key events being consumed or passed through to...
+- [Builder Widget](https://artisanal.dev/docs/examples/widgets/builder): Demonstrates using Builder to create widgets with inline callbacks that have access to BuildContext.
+- [Card, PanelBox, Frame, AlertBox & Toast Showcase](https://artisanal.dev/docs/examples/widgets/card_panel_frame): Demonstrates container-style component widgets: Card, PanelBox (with title and actions), Frame, AlertBox (info/success/warning/error), and Toast.
+- [Charting Widgets Showcase](https://artisanal.dev/docs/examples/widgets/charting): Demonstrates all chart types: Sparkline, Line, Bar, Heatmap, Pie, and Ribbon. Uses tabs to switch between charts. The Line chart tab also shows ChartBuilder ...
+- [Chip Showcase](https://artisanal.dev/docs/examples/widgets/chip): Demonstrates Chip with avatar and delete action.
+- [ChoiceChip Showcase](https://artisanal.dev/docs/examples/widgets/choice_chip): Demonstrates single-selection behavior with ChoiceChip.
+- [CircularProgressIndicator Showcase](https://artisanal.dev/docs/examples/widgets/circular_progress_indicator): Demonstrates determinate and indeterminate CircularProgressIndicator.
+- [ClipRect Widget](https://artisanal.dev/docs/examples/widgets/clip_rect): Demonstrates using ClipRect to clip child content to a specified width and/or height without ellipsis.
+- [Code editor](https://artisanal.dev/docs/examples/widgets/code-editor): Full code editor with diagnostics, save (ctrl+s), and navigation.
+- [ColoredBox Widget](https://artisanal.dev/docs/examples/widgets/colored_box): Demonstrates using ColoredBox to apply background colors to child widgets.
+- [Command Palette Showcase](https://artisanal.dev/docs/examples/widgets/command_palette): Demonstrates the CommandPalette widget with Bayesian scoring, tag matching, and incremental filtering. Open with Ctrl+P or 'p'. The palette uses Bayesian sco...
+- [Container & Alignment Showcase](https://artisanal.dev/docs/examples/widgets/container_align): Demonstrates Container, Align, Center, Padding, SizedBox, ConstrainedBox, and ShrinkWrap widgets.
+- [DataTable Showcase](https://artisanal.dev/docs/examples/widgets/data_table): Demonstrates DataTable with all border styles (normal, rounded, heavy, dashed, ascii), custom header/cell styling, and dynamic row management.
+- [Data Visualization Demo](https://artisanal.dev/docs/examples/widgets/dataviz): Matches the Frankentui ftui-demo-showcase DataViz screen layout: Top: Sparklines | Bar Chart (Grouped) | Spectrum Bars (Stacked) Middle: Line Chart (Multi-se...
+- [Debug console](https://artisanal.dev/docs/examples/widgets/debug_console): REPL-style debug console docked inside a widget app.
+- [DebugOverlay](https://artisanal.dev/docs/examples/widgets/debug_overlay): Demonstrates the built-in debug overlay via WidgetApp's debugOverlay parameter and the F12 toggle. Also shows manual PerformanceOverlay usage for the simpler...
+- [DecisionCard Showcase](https://artisanal.dev/docs/examples/widgets/decision_card): Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...
+- [DecoratedBox Widget](https://artisanal.dev/docs/examples/widgets/decorated_box): Demonstrates using DecoratedBox to apply Decoration and BoxDecoration to child widgets, including borders, backgrounds, and foreground positioning.
+- [BoxDecoration Showcase](https://artisanal.dev/docs/examples/widgets/decoration): Demonstrates border presets, borderRadius, gradient, and combinations. Cards are laid out with Wrap so they reflow as the terminal is resized.
+- [Drag Interaction Demo](https://artisanal.dev/docs/examples/widgets/drag): Demonstrates drag gestures with the recognizer-based gesture system: - Draggable slider with live value feedback - Resizable split-pane with drag handle - Mo...
+- [DropdownButton Showcase](https://artisanal.dev/docs/examples/widgets/dropdown_button): Demonstrates DropdownButton and DropdownMenuItem selection behavior.
+- [Editor core playground](https://artisanal.dev/docs/examples/widgets/editor-core-playground): Live surface for the shared editor-core work.
+- [Error Recovery](https://artisanal.dev/docs/examples/widgets/error_recovery): Demonstrates the global error boundary in WidgetApp. Unhandled exceptions during update/build no longer crash the TUI. Instead, an error screen is shown with...
+- [TUIErrorWidget](https://artisanal.dev/docs/examples/widgets/error_widget): Demonstrates the TUIErrorWidget for displaying error messages with optional details and icon. Press 'd' to toggle details, 'i' to toggle icon.
+- [FadeModalBarrier](https://artisanal.dev/docs/examples/widgets/fade_modal_barrier): Demonstrates the FadeModalBarrier widget that overlays a semi-transparent barrier over content. Press 'm' to toggle visibility, 'd' to toggle dismissible mode.
+- [FilterChip Showcase](https://artisanal.dev/docs/examples/widgets/filter_chip): Demonstrates multi-selection behavior with FilterChip.
+- [Flex Layout Showcase](https://artisanal.dev/docs/examples/widgets/flex_layout): Demonstrates Flexible, Expanded, Flex, and Spacer widgets. Shows how flex distribution works in Row and Column.
+- [Focus](https://artisanal.dev/docs/examples/widgets/focus): Keyboard focus traversal across widgets and scopes.
+- [Gesture & Mouse Showcase](https://artisanal.dev/docs/examples/widgets/gesture): Demonstrates GestureDetector (tap, drag, wheel), MouseRegion (hover enter/exit), and Zone widgets with interactive feedback.
+- [Git Diff Viewer — Widget](https://artisanal.dev/docs/examples/widgets/git-diff): Demonstrates GitDiffViewer widget with a hardcoded sample diff. Scroll with j/k or pgup/pgdn. Press q to quit. Light-theme diff styles.
+- [HistoryPanel Showcase](https://artisanal.dev/docs/examples/widgets/history_panel): Demonstrates the HistoryPanel widget with undo/redo stacks, compact and full modes, custom icons, marker text, and styling.
+- [Hot reload test](https://artisanal.dev/docs/examples/widgets/hot_reload_test): Minimal hot-reload harness (needs --enable-vm-service).
+- [HyperlinkText](https://artisanal.dev/docs/examples/widgets/hyperlink_text): Text with clickable terminal hyperlinks.
+- [Image](https://artisanal.dev/docs/examples/widgets/image): Demonstrates the Image widget with MemoryImage, UV-backed auto protocol selection, and various BoxFit modes. Uses package:image to generate a synthetic gradi...
+- [Image protocol probe](https://artisanal.dev/docs/examples/widgets/image_probe): Detects terminal image support: Kitty, Sixel, iTerm2, half-blocks.
+- [ImplicitlyAnimatedWidget](https://artisanal.dev/docs/examples/widgets/implicitly_animated): Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete AnimatedBox that animates width changes. Press +/- to change width, 'c' to cycle col...
+- [InheritedWidget](https://artisanal.dev/docs/examples/widgets/inherited-widget): Theme and data propagation down the widget tree.
+- [Responsive inline build monitor.](https://artisanal.dev/docs/examples/widgets/inline_build_monitor): The dashboard stays pinned to the bottom of the primary screen while build output flows into native terminal scrollback through Cmd.println.
+- [Inline widget dashboard.](https://artisanal.dev/docs/examples/widgets/inline_status_dashboard): Runs a widget-based dashboard in the primary screen's bottom rows while streaming log lines above it through Cmd.println.
+- [InputChip Showcase](https://artisanal.dev/docs/examples/widgets/input_chip): Demonstrates InputChip selection, press, and delete behavior.
+- [Layout primitives](https://artisanal.dev/docs/examples/widgets/layout): Core layout building blocks composed in one screen.
+- [LayoutBuilder Widget](https://artisanal.dev/docs/examples/widgets/layout_builder): Demonstrates using LayoutBuilder to build responsive layouts based on available constraints from MediaQuery.
+- [LimitedBox](https://artisanal.dev/docs/examples/widgets/limited_box): Demonstrates the LimitedBox widget which limits its child's size only when the parent provides no constraints. Shows different maxWidth and maxHeight configu...
+- [LinearProgressIndicator Showcase](https://artisanal.dev/docs/examples/widgets/linear_progress_indicator): Demonstrates determinate and indeterminate LinearProgressIndicator.
+- [ListTile, Accordion, ExpansionTile & Tooltip Showcase](https://artisanal.dev/docs/examples/widgets/list_accordion): Demonstrates ListTile variants, Accordion (controlled expand/collapse), ExpansionTile with CheckboxListTile/SwitchListTile/RadioListTile, and Tooltip (hover ...
+- [Markdown editor](https://artisanal.dev/docs/examples/widgets/markdown-editor): Markdown editing with live preview.
+- [MarkdownText](https://artisanal.dev/docs/examples/widgets/markdown_text): Demonstrates the MarkdownText widget rendering different Markdown content. Press 't' to cycle through content tabs showing headings, formatting, code blocks,...
+- [MetricDisplay Showcase](https://artisanal.dev/docs/examples/widgets/metric_display): Demonstrates MetricDisplay with various metric values, units, trend indicators, and dynamic value updates.
+- [Modal & Drawer Showcase](https://artisanal.dev/docs/examples/widgets/modal_drawer): Demonstrates Modal dialog overlay and Drawer side panel, both with dismiss handling and interactive open/close.
+- [Navigator](https://artisanal.dev/docs/examples/widgets/navigator): Demonstrates the Navigator widget for stack-based page navigation. Features push, pop, named routes, push result handling, and popUntil. Controls: Enter = pu...
+- [OpenCode Chat UI — Widget](https://artisanal.dev/docs/examples/widgets/opencode): Demonstrates an OpenCode-style chat interface built with artisanal_widgets: session header, scrollable message body with text/tool/reasoning parts, prompt in...
+- [OverflowBox & SizedOverflowBox](https://artisanal.dev/docs/examples/widgets/overflow_box): Demonstrates how OverflowBox overrides child constraints and how SizedOverflowBox provides a fixed size while allowing children to overflow.
+- [Overlay](https://artisanal.dev/docs/examples/widgets/overlay): Demonstrates the Overlay and OverlayEntry widgets for managing layered content. Press 'a' to add an entry, 'r' to remove the last entry, 'c' to clear all ent...
+- [PopupMenuButton Showcase](https://artisanal.dev/docs/examples/widgets/popup_menu_button): Demonstrates PopupMenuButton, PopupMenuItem, CheckedPopupMenuItem, and PopupMenuDivider.
+- [Enhanced ProgressIndicator Styles](https://artisanal.dev/docs/examples/widgets/progress_styles): Demonstrates all ProgressStyle variants, label positioning, custom borders, and labelFormat callbacks.
+- [RangeSlider Showcase](https://artisanal.dev/docs/examples/widgets/range_slider): Demonstrates RangeSlider mouse and keyboard interactions.
+- [Reload host](https://artisanal.dev/docs/examples/widgets/reload): Hot-reload host shell for widget apps.
+- [RichText & TextSpan](https://artisanal.dev/docs/examples/widgets/rich_text): Demonstrates nested styled text spans, text alignment (left/center/right), and overflow modes (clip/ellipsis).
+- [Row & Column Showcase](https://artisanal.dev/docs/examples/widgets/row_column): Demonstrates Row, Column, HBox, VBox with gap, mainAxisAlignment, crossAxisAlignment, and mainAxisSize options.
+- [ScrollArea & ScrollView Showcase](https://artisanal.dev/docs/examples/widgets/scroll_area): Demonstrates ScrollArea (simple scrollable container with optional scrollbar), ScrollView, and SingleChildScrollView widgets.
+- [Sparkline Enhancements Showcase](https://artisanal.dev/docs/examples/widgets/sparkline_enhancements): Demonstrates the new SparklineChart features: - Color gradient (low → high value coloring) - Configurable baseline (values at/below render as empty) - Explic...
+- [SplitView & Sidebar Showcase](https://artisanal.dev/docs/examples/widgets/splitview_sidebar): Demonstrates SplitView (horizontal/vertical with flex ratios), Sidebar (left/right side panels with fixed width).
+- [Stack & Overlay Showcase](https://artisanal.dev/docs/examples/widgets/stack): Demonstrates Stack, Positioned, Visibility, and Opacity widgets.
+- [Badge & StatusLine Showcase](https://artisanal.dev/docs/examples/widgets/status_line): Demonstrates the Badge widget with per-side padding and width calculation, and the StatusLine widget with 3-region layout (left/center/right), typed StatusIt...
+- [StepIndicator Showcase](https://artisanal.dev/docs/examples/widgets/step_indicator): Demonstrates StepIndicator with all step statuses (pending, active, completed, error, skipped), descriptions, and dynamic step progression.
+- [Text Widget Showcase](https://artisanal.dev/docs/examples/widgets/text): Demonstrates Text, Text.rich, TextSpan, Label, TextAlign, TextOverflow, and styled text with theme typography.
+- [Text editor](https://artisanal.dev/docs/examples/widgets/text-editor): Multi-line text editor with selection and clipboard.
+- [TextStyle showcase](https://artisanal.dev/docs/examples/widgets/text_style): Demonstrates immutable text declarations, Style composition, nested span inheritance and resets, selectable text, decorations, and ASCII-art fonts.
+- [Theme & MediaQuery Showcase](https://artisanal.dev/docs/examples/widgets/theme): Demonstrates Theme (dark/light/adaptive), ThemeScope for propagating themes down the widget tree, theme color palette, typography styles, and MediaQuery for ...
+- [Tint](https://artisanal.dev/docs/examples/widgets/tint): Demonstrates the Tint widget with different colors and opacity levels. Cycle through colors with 'c' and adjust opacity with +/-.
+- [Tooltip trace](https://artisanal.dev/docs/examples/widgets/tooltip_trace): Tooltip demo with trace recording and replay.
+- [Transform](https://artisanal.dev/docs/examples/widgets/transform): Demonstrates the Transform widget with translate, flipHorizontal, and flipVertical operations. Press 'h' to toggle horizontal flip, 'v' to toggle vertical fl...
+- [UV effects](https://artisanal.dev/docs/examples/widgets/uv_effects): Ultraviolet effects applied to widget subtrees.
+- [VerticalDivider Widget](https://artisanal.dev/docs/examples/widgets/vertical_divider): Demonstrates using VerticalDivider to separate content horizontally with various characters, heights, and styles.
+- [WidgetApp counter](https://artisanal.dev/docs/examples/widgets/widget-app): The classic counter app running on the WidgetApp shell.
+- [Artisanal widget and rendering features.](https://artisanal.dev/docs/examples/widgets/widget_features): Demonstrates a fixed terminal viewport, cell shadows, UV buffer filters, structured table cells, and the monthly calendar.
+- [Wizard](https://artisanal.dev/docs/examples/widgets/wizard): Multi-step project-creation wizard with validation.
+- [Wrap, Divider, Icon & Spacer Showcase](https://artisanal.dev/docs/examples/widgets/wrap_divider): Demonstrates Wrap with spacing/runSpacing, Divider, Icon with built-in Icons constants, Spacer, and ShrinkWrap widgets.
+- [Standalone Scrollbar](https://artisanal.dev/docs/examples/widgets/scrollbar): Draggable standalone scrollbar over a long signal list.

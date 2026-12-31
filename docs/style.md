@@ -1232,7 +1232,7 @@ final myTheme = ThemePalette(
 
 ## Ranges and ANSI Slicing
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1250,25 +1250,31 @@ void main() {
 
 ## Color Blending Utilities
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
 void main() {
-  final palette = blend1D(Colors.red, Colors.blue, steps: 5);
+  final palette = blend1D(
+    5,
+    [Colors.red, Colors.blue],
+    hasDarkBackground: true,
+  );
   for (final color in palette) {
     print(Style().foreground(color).render('###'));
   }
 
   final grid = blend2D(
-    Colors.red,
-    Colors.yellow,
-    Colors.blue,
-    Colors.purple,
-    width: 6,
-    height: 3,
+    6,
+    3,
+    90,
+    [Colors.red, Colors.yellow, Colors.blue, Colors.purple],
+    hasDarkBackground: true,
   );
-  for (final row in grid) {
-    final line = row.map((c) => Style().foreground(c).render('#')).join('');
+  for (var i = 0; i < grid.length; i += 6) {
+    final line = grid
+        .sublist(i, i + 6)
+        .map((c) => Style().foreground(c).render('#'))
+        .join('');
     print(line);
   }
 }
@@ -1276,7 +1282,7 @@ void main() {
 
 ## Print Helpers
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1286,14 +1292,14 @@ void main() {
   final msg = Sprint(Style().foreground(Colors.yellow).render('Warning'));
   Println(msg);
 
-  final plain = stringForProfile(ColorProfile.ascii, msg);
+  final plain = stringForProfile(msg, ColorProfile.ascii);
   Println(plain);
 }
 ```
 
 ## Console Tag Parser
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
 void main() {

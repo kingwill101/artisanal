@@ -7,7 +7,7 @@ in a minor release. The API is exported by
 
 ## Quick Start
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -35,7 +35,7 @@ void main() {
 Use Liquify's `environmentSetup` callback when tags and filters should be
 registered only for one template environment.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 import 'package:liquify/liquify.dart' as liquify;
 

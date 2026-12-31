@@ -14,7 +14,7 @@ There are two primary ways to use Bubbles:
 
 ## Quick Start
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -36,7 +36,7 @@ Prompt helpers run a single bubble and return a value. They are designed to run 
 
 ### Select and Multi-Select
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -66,7 +66,7 @@ Future<void> main() async {
 
 ### Search and Anticipate
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -98,7 +98,7 @@ Future<void> main() async {
 
 Text areas run in full-screen mode by default, with `ctrl+s` to submit and `esc` to cancel.
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -129,7 +129,7 @@ position-to-offset mapping stays cheap even as the buffer changes.
 
 ### Password Prompts
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -153,7 +153,7 @@ Future<void> main() async {
 
 ### Wizard
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 
@@ -171,7 +171,7 @@ Future<void> main() async {
 
 ## Compose in a Program
 
-```dart
+```dart full
 import 'package:artisanal/tui.dart';
 import 'package:artisanal/bubbles.dart';
 
@@ -220,7 +220,7 @@ Future<void> main() async {
 
 Display components are non-interactive renderers (tables, lists, blocks). Use them directly or through `Console.components`.
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/artisanal.dart';
 
@@ -250,7 +250,7 @@ void main() {
 
 Prompt helpers accept optional `ProgramOptions`:
 
-```dart
+```dart full
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/terminal.dart';
 import 'package:artisanal/tui.dart';

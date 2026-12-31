@@ -29,7 +29,7 @@ Markdown scenarios to PNG with explicit terminal fonts and colors.
 
 ## Quick Start (ANSI)
 
-```dart
+```dart full
 import 'package:artisanal/markdown.dart';
 
 void main() {
@@ -52,7 +52,7 @@ This is **bold** and *italic*.
 
 ## ANSI Customization
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -81,7 +81,7 @@ A [link](https://example.com) and some `inline code`.
 
 ## Syntax Highlighting
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -100,7 +100,7 @@ void main() {
 
 ## Adaptive Highlighting
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -120,7 +120,7 @@ void main() {
 
 ## Quick Start (Glamour)
 
-```dart
+```dart full
 import 'package:artisanal/glamour.dart';
 
 void main() {
@@ -144,7 +144,7 @@ void main() {
 
 ## Glamour Renderer (Explicit)
 
-```dart
+```dart full
 import 'package:artisanal/glamour.dart';
 import 'package:markdown/markdown.dart' as md;
 

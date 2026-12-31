@@ -6,8 +6,8 @@ would be unnecessary but string concatenation is no longer enough.
 
 ## Quick Start
 
-```dart
-import 'package:artisanal/artisanal.dart';
+```dart full
+import 'package:artisanal/style.dart';
 
 void main() {
   final left = 'CPU\n72%';
@@ -41,7 +41,7 @@ void main() {
 
 ## Truncate Example
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {

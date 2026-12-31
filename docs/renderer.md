@@ -6,7 +6,7 @@ renderer when output should be discarded.
 
 ## Quick Start
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -44,7 +44,7 @@ expectations, see [inline_tui.md](inline_tui.md).
 
 Auto-detects terminal capabilities and applies ANSI styling.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
 
 Captures output as strings, useful for tests.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -72,7 +72,7 @@ void main() {
 
 Silences output entirely.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -85,7 +85,7 @@ void main() {
 
 The global `defaultRenderer` is used by Console unless overridden.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -103,7 +103,7 @@ void main() {
 
 Renderer color profiles map to terminal capability levels.
 
-```dart
+```dart full
 import 'package:artisanal/artisanal.dart';
 
 void main() {

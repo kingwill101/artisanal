@@ -2,6 +2,7 @@ node_modules/
 .docusaurus/
 build/
 static/gifs/
+static/api/
 .live-demos/
 static/live-demos/
 static/.live-demos-*
