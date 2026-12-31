@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/radar",
+  "title": "Radar",
+  "description": "A rotating radar sweep display with phosphor trail and fading blips.",
+  "source": "@site/../docs/examples/tui/radar.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/radar",
+  "permalink": "/docs/examples/tui/radar",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 97,
+  "frontMatter": {
+    "title": "Radar",
+    "description": "A rotating radar sweep display with phosphor trail and fading blips.",
+    "sidebar_position": 97
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Prompt Showcase",
+    "permalink": "/docs/examples/tui/prompts"
+  },
+  "next": {
+    "title": "Regions",
+    "permalink": "/docs/examples/tui/regions"
+  }
+}

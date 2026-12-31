@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/tree-view",
+  "title": "Tree view",
+  "description": "Nested file and configuration trees with keyboard navigation.",
+  "source": "@site/../docs/examples/widgets/tree-view.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/tree-view",
+  "permalink": "/docs/examples/widgets/tree-view",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 5,
+  "frontMatter": {
+    "title": "Tree view",
+    "description": "Nested file and configuration trees with keyboard navigation.",
+    "sidebar_position": 5
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Text area",
+    "permalink": "/docs/examples/widgets/text-area"
+  },
+  "next": {
+    "title": "Tabs, breadcrumbs & pagination",
+    "permalink": "/docs/examples/widgets/tabs-nav"
+  }
+}

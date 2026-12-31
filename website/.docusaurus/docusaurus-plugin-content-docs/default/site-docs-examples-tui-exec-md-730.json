@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/exec",
+  "title": "Exec",
+  "description": "The exec example shows how to execute a running command during the execution of a Bubble Tea application such as launching an EDITOR.",
+  "source": "@site/../docs/examples/tui/exec.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/exec",
+  "permalink": "/docs/examples/tui/exec",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 11,
+  "frontMatter": {
+    "title": "Exec",
+    "description": "The exec example shows how to execute a running command during the execution of a Bubble Tea application such as launching an EDITOR.",
+    "sidebar_position": 11
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Evidence Logging",
+    "permalink": "/docs/examples/tui/evidence-logging"
+  },
+  "next": {
+    "title": "Eyes",
+    "permalink": "/docs/examples/tui/eyes"
+  }
+}

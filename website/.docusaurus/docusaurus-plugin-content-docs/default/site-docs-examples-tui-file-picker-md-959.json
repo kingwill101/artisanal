@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/file-picker",
+  "title": "File Picker",
+  "description": "The file-picker example shows the file-picker bubble.",
+  "source": "@site/../docs/examples/tui/file-picker.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/file-picker",
+  "permalink": "/docs/examples/tui/file-picker",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 13,
+  "frontMatter": {
+    "title": "File Picker",
+    "description": "The file-picker example shows the file-picker bubble.",
+    "sidebar_position": 13
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Eyes",
+    "permalink": "/docs/examples/tui/eyes"
+  },
+  "next": {
+    "title": "Focus Blur",
+    "permalink": "/docs/examples/tui/focus-blur"
+  }
+}

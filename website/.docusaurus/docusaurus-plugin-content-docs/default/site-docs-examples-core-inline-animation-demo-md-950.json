@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/inline-animation-demo",
+  "title": "Inline animation",
+  "description": "Inline spinners that stay visible or vanish on completion.",
+  "source": "@site/../docs/examples/core/inline-animation-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/inline-animation-demo",
+  "permalink": "/docs/examples/core/inline-animation-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 15,
+  "frontMatter": {
+    "title": "Inline animation",
+    "description": "Inline spinners that stay visible or vanish on completion.",
+    "sidebar_position": 15
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Scanner spinner",
+    "permalink": "/docs/examples/core/scanner-demo"
+  },
+  "next": {
+    "title": "DevTools counter",
+    "permalink": "/docs/examples/core/devtools-demo"
+  }
+}

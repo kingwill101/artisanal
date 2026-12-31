@@ -1,0 +1,23 @@
+{
+  "id": "testing",
+  "title": "Test widget apps",
+  "description": "Widget tests run through the same message and rendering pipeline as a real app.",
+  "source": "@site/../docs/testing.md",
+  "sourceDirName": ".",
+  "slug": "/testing",
+  "permalink": "/docs/testing",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Build with widgets",
+    "permalink": "/docs/widgets"
+  },
+  "next": {
+    "title": "Capture terminal snapshots",
+    "permalink": "/docs/capture"
+  }
+}

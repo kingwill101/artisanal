@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/fullscreen",
+  "title": "Full Screen",
+  "description": "The fullscreen example shows how to make a Bubble Tea application fullscreen.",
+  "source": "@site/../docs/examples/tui/fullscreen.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/fullscreen",
+  "permalink": "/docs/examples/tui/fullscreen",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 15,
+  "frontMatter": {
+    "title": "Full Screen",
+    "description": "The fullscreen example shows how to make a Bubble Tea application fullscreen.",
+    "sidebar_position": 15
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Focus Blur",
+    "permalink": "/docs/examples/tui/focus-blur"
+  },
+  "next": {
+    "title": "Git Diff",
+    "permalink": "/docs/examples/tui/git-diff"
+  }
+}

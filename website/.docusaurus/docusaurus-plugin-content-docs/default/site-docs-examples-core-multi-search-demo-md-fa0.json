@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/multi-search-demo",
+  "title": "Multi search",
+  "description": "Fuzzy multi-select prompt over a fruit list.",
+  "source": "@site/../docs/examples/core/multi-search-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/multi-search-demo",
+  "permalink": "/docs/examples/core/multi-search-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 17,
+  "frontMatter": {
+    "title": "Multi search",
+    "description": "Fuzzy multi-select prompt over a fruit list.",
+    "sidebar_position": 17
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "DevTools counter",
+    "permalink": "/docs/examples/core/devtools-demo"
+  },
+  "next": {
+    "title": "Artisanal Nexus",
+    "permalink": "/docs/examples/core/uv-tui-demo"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/finder",
+  "title": "Command Finder",
+  "description": "A fuzzy command finder demo built on IncrementalFilter and ListNavigationBehavior.",
+  "source": "@site/../docs/examples/tui/finder.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/finder",
+  "permalink": "/docs/examples/tui/finder",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 80,
+  "frontMatter": {
+    "title": "Command Finder",
+    "description": "A fuzzy command finder demo built on IncrementalFilter and ListNavigationBehavior.",
+    "sidebar_position": 80
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Events Inspector",
+    "permalink": "/docs/examples/tui/events"
+  },
+  "next": {
+    "title": "Fireworks",
+    "permalink": "/docs/examples/tui/fireworks"
+  }
+}

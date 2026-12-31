@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/bridge-json",
+  "title": "JSON Bridge",
+  "description": "Demonstrates the JSON bridge protocol used by remote or browser hosts.",
+  "source": "@site/../docs/examples/tui/bridge-json.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/bridge-json",
+  "permalink": "/docs/examples/tui/bridge-json",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 69,
+  "frontMatter": {
+    "title": "JSON Bridge",
+    "description": "Demonstrates the JSON bridge protocol used by remote or browser hosts.",
+    "sidebar_position": 69
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Bridge Host",
+    "permalink": "/docs/examples/tui/bridge-host"
+  },
+  "next": {
+    "title": "Browser WebSocket Host",
+    "permalink": "/docs/examples/tui/browser-websocket"
+  }
+}

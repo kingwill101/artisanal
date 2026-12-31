@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/markdown-showcase",
+  "title": "Markdown showcase",
+  "description": "The full MarkdownRenderer surface next to its Glamour-themed twin.",
+  "source": "@site/../docs/examples/core/markdown-showcase.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/markdown-showcase",
+  "permalink": "/docs/examples/core/markdown-showcase",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 5,
+  "frontMatter": {
+    "title": "Markdown showcase",
+    "description": "The full MarkdownRenderer surface next to its Glamour-themed twin.",
+    "sidebar_position": 5
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Charting",
+    "permalink": "/docs/examples/core/charting-demo"
+  },
+  "next": {
+    "title": "Theme integration",
+    "permalink": "/docs/examples/core/theme-integration-demo"
+  }
+}

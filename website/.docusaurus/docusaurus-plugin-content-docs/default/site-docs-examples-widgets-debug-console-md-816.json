@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/debug_console",
+  "title": "Debug console",
+  "description": "REPL-style debug console docked inside a widget app.",
+  "source": "@site/../docs/examples/widgets/debug_console.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/debug_console",
+  "permalink": "/docs/examples/widgets/debug_console",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 32,
+  "frontMatter": {
+    "title": "Debug console",
+    "description": "REPL-style debug console docked inside a widget app.",
+    "sidebar_position": 32
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Data Visualization Demo",
+    "permalink": "/docs/examples/widgets/dataviz"
+  },
+  "next": {
+    "title": "DebugOverlay",
+    "permalink": "/docs/examples/widgets/debug_overlay"
+  }
+}

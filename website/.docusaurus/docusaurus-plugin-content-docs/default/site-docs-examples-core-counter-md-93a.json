@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/counter",
+  "title": "Browser counter",
+  "description": "A TEA counter model running entirely in the browser — click to focus, then use arrows or +/-, r to reset, q to quit.",
+  "source": "@site/../docs/examples/core/counter.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/counter",
+  "permalink": "/docs/examples/core/counter",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 19,
+  "frontMatter": {
+    "title": "Browser counter",
+    "description": "A TEA counter model running entirely in the browser — click to focus, then use arrows or +/-, r to reset, q to quit.",
+    "sidebar_position": 19
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Artisanal Nexus",
+    "permalink": "/docs/examples/core/uv-tui-demo"
+  },
+  "next": {
+    "title": "Alt Screen Toggle",
+    "permalink": "/docs/examples/tui/altscreen-toggle"
+  }
+}

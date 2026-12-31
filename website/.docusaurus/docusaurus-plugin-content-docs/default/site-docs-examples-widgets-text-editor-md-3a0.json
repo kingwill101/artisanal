@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/text-editor",
+  "title": "Text editor",
+  "description": "Multi-line text editor with selection and clipboard.",
+  "source": "@site/../docs/examples/widgets/text-editor.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/text-editor",
+  "permalink": "/docs/examples/widgets/text-editor",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 84,
+  "frontMatter": {
+    "title": "Text editor",
+    "description": "Multi-line text editor with selection and clipboard.",
+    "sidebar_position": 84
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Text Widget Showcase",
+    "permalink": "/docs/examples/widgets/text"
+  },
+  "next": {
+    "title": "TextStyle showcase",
+    "permalink": "/docs/examples/widgets/text_style"
+  }
+}

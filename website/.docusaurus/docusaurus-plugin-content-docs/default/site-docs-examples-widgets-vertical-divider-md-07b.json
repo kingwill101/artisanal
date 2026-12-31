@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/vertical_divider",
+  "title": "VerticalDivider Widget",
+  "description": "Demonstrates using VerticalDivider to separate content horizontally with various characters, heights, and styles.",
+  "source": "@site/../docs/examples/widgets/vertical_divider.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/vertical_divider",
+  "permalink": "/docs/examples/widgets/vertical_divider",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 91,
+  "frontMatter": {
+    "title": "VerticalDivider Widget",
+    "description": "Demonstrates using VerticalDivider to separate content horizontally with various characters, heights, and styles.",
+    "sidebar_position": 91
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "UV effects",
+    "permalink": "/docs/examples/widgets/uv_effects"
+  },
+  "next": {
+    "title": "WidgetApp counter",
+    "permalink": "/docs/examples/widgets/widget-app"
+  }
+}

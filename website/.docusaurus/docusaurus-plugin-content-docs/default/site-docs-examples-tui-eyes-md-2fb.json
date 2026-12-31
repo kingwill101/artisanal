@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/eyes",
+  "title": "Eyes",
+  "description": "The eyes example is a blinking-eyes animation ported from Bubble Tea.",
+  "source": "@site/../docs/examples/tui/eyes.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/eyes",
+  "permalink": "/docs/examples/tui/eyes",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 12,
+  "frontMatter": {
+    "title": "Eyes",
+    "description": "The eyes example is a blinking-eyes animation ported from Bubble Tea.",
+    "sidebar_position": 12
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Exec",
+    "permalink": "/docs/examples/tui/exec"
+  },
+  "next": {
+    "title": "File Picker",
+    "permalink": "/docs/examples/tui/file-picker"
+  }
+}

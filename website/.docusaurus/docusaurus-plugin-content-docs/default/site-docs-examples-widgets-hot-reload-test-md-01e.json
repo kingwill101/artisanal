@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/hot_reload_test",
+  "title": "Hot reload test",
+  "description": "Minimal hot-reload harness (needs --enable-vm-service).",
+  "source": "@site/../docs/examples/widgets/hot_reload_test.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/hot_reload_test",
+  "permalink": "/docs/examples/widgets/hot_reload_test",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 49,
+  "frontMatter": {
+    "title": "Hot reload test",
+    "description": "Minimal hot-reload harness (needs --enable-vm-service).",
+    "sidebar_position": 49
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "HistoryPanel Showcase",
+    "permalink": "/docs/examples/widgets/history_panel"
+  },
+  "next": {
+    "title": "HyperlinkText",
+    "permalink": "/docs/examples/widgets/hyperlink_text"
+  }
+}

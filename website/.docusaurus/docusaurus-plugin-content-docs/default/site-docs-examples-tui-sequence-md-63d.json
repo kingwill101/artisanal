@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/sequence",
+  "title": "Sequence",
+  "description": "The sequence example demonstrates the tui.Cmd.sequence command.",
+  "source": "@site/../docs/examples/tui/sequence.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/sequence",
+  "permalink": "/docs/examples/tui/sequence",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 43,
+  "frontMatter": {
+    "title": "Sequence",
+    "description": "The sequence example demonstrates the tui.Cmd.sequence command.",
+    "sidebar_position": 43
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Send Msg",
+    "permalink": "/docs/examples/tui/send-msg"
+  },
+  "next": {
+    "title": "Set Window Title",
+    "permalink": "/docs/examples/tui/set-window-title"
+  }
+}

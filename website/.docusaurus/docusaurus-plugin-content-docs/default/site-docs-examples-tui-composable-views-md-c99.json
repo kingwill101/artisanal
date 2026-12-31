@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/composable-views",
+  "title": "Composable Views",
+  "description": "The composable-views example shows how to compose two bubble models (spinner and timer) together in a single application and switch between them.",
+  "source": "@site/../docs/examples/tui/composable-views.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/composable-views",
+  "permalink": "/docs/examples/tui/composable-views",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 7,
+  "frontMatter": {
+    "title": "Composable Views",
+    "description": "The composable-views example shows how to compose two bubble models (spinner and timer) together in a single application and switch between them.",
+    "sidebar_position": 7
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Components Host",
+    "permalink": "/docs/examples/tui/components-host"
+  },
+  "next": {
+    "title": "Credit Card Form",
+    "permalink": "/docs/examples/tui/credit-card-form"
+  }
+}

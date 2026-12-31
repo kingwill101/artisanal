@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/splitview_sidebar",
+  "title": "SplitView & Sidebar Showcase",
+  "description": "Demonstrates SplitView (horizontal/vertical with flex ratios), Sidebar (left/right side panels with fixed width).",
+  "source": "@site/../docs/examples/widgets/splitview_sidebar.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/splitview_sidebar",
+  "permalink": "/docs/examples/widgets/splitview_sidebar",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 79,
+  "frontMatter": {
+    "title": "SplitView & Sidebar Showcase",
+    "description": "Demonstrates SplitView (horizontal/vertical with flex ratios), Sidebar (left/right side panels with fixed width).",
+    "sidebar_position": 79
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Sparkline Enhancements Showcase",
+    "permalink": "/docs/examples/widgets/sparkline_enhancements"
+  },
+  "next": {
+    "title": "Stack & Overlay Showcase",
+    "permalink": "/docs/examples/widgets/stack"
+  }
+}

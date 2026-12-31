@@ -1,8 +1,7 @@
 node_modules/
-.docusaurus/
+.dart_tool/
+.packages
 build/
-static/gifs/
-static/api/
 .live-demos/
 static/live-demos/
 static/.live-demos-*

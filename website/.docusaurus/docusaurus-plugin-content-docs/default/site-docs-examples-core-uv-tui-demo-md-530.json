@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/uv-tui-demo",
+  "title": "Artisanal Nexus",
+  "description": "UV metrics dashboard with live telemetry pages.",
+  "source": "@site/../docs/examples/core/uv-tui-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/uv-tui-demo",
+  "permalink": "/docs/examples/core/uv-tui-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 18,
+  "frontMatter": {
+    "title": "Artisanal Nexus",
+    "description": "UV metrics dashboard with live telemetry pages.",
+    "sidebar_position": 18
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Multi search",
+    "permalink": "/docs/examples/core/multi-search-demo"
+  },
+  "next": {
+    "title": "Browser counter",
+    "permalink": "/docs/examples/core/counter"
+  }
+}

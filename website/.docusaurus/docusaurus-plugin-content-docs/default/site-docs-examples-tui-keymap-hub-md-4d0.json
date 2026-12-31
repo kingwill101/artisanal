@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/keymap-hub",
+  "title": "Keymap Hub",
+  "description": "The keymap-hub example demonstrates the keymap-hub surface.",
+  "source": "@site/../docs/examples/tui/keymap-hub.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/keymap-hub",
+  "permalink": "/docs/examples/tui/keymap-hub",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 22,
+  "frontMatter": {
+    "title": "Keymap Hub",
+    "description": "The keymap-hub example demonstrates the keymap-hub surface.",
+    "sidebar_position": 22
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Http",
+    "permalink": "/docs/examples/tui/http"
+  },
+  "next": {
+    "title": "Kitchen Sink",
+    "permalink": "/docs/examples/tui/kitchen-sink"
+  }
+}

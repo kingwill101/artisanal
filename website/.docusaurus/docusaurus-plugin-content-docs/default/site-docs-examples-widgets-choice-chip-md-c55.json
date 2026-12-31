@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/choice_chip",
+  "title": "ChoiceChip Showcase",
+  "description": "Demonstrates single-selection behavior with ChoiceChip.",
+  "source": "@site/../docs/examples/widgets/choice_chip.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/choice_chip",
+  "permalink": "/docs/examples/widgets/choice_chip",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 23,
+  "frontMatter": {
+    "title": "ChoiceChip Showcase",
+    "description": "Demonstrates single-selection behavior with ChoiceChip.",
+    "sidebar_position": 23
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Chip Showcase",
+    "permalink": "/docs/examples/widgets/chip"
+  },
+  "next": {
+    "title": "CircularProgressIndicator Showcase",
+    "permalink": "/docs/examples/widgets/circular_progress_indicator"
+  }
+}

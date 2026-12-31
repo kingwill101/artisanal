@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/compositor-image-demo",
+  "title": "Compositor images",
+  "description": "Composited terminal images with capability-based protocol detection.",
+  "source": "@site/../docs/examples/core/compositor-image-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/compositor-image-demo",
+  "permalink": "/docs/examples/core/compositor-image-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 7,
+  "frontMatter": {
+    "title": "Compositor images",
+    "description": "Composited terminal images with capability-based protocol detection.",
+    "sidebar_position": 7
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Theme integration",
+    "permalink": "/docs/examples/core/theme-integration-demo"
+  },
+  "next": {
+    "title": "Editor core",
+    "permalink": "/docs/examples/core/editor-core-demo"
+  }
+}

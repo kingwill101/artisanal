@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/fluid",
+  "title": "Fluid Flow",
+  "description": "A deterministic dye-in-fluid simulation rendered through a braille PixelCanvas.",
+  "source": "@site/../docs/examples/tui/fluid.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/fluid",
+  "permalink": "/docs/examples/tui/fluid",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 82,
+  "frontMatter": {
+    "title": "Fluid Flow",
+    "description": "A deterministic dye-in-fluid simulation rendered through a braille PixelCanvas.",
+    "sidebar_position": 82
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Fireworks",
+    "permalink": "/docs/examples/tui/fireworks"
+  },
+  "next": {
+    "title": "Frame Dashboard",
+    "permalink": "/docs/examples/tui/frame-dashboard"
+  }
+}

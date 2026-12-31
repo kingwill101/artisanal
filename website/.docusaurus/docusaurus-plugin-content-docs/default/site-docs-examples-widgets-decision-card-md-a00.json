@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/decision_card",
+  "title": "DecisionCard Showcase",
+  "description": "Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...",
+  "source": "@site/../docs/examples/widgets/decision_card.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/decision_card",
+  "permalink": "/docs/examples/widgets/decision_card",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 34,
+  "frontMatter": {
+    "title": "DecisionCard Showcase",
+    "description": "Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...",
+    "sidebar_position": 34
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "DebugOverlay",
+    "permalink": "/docs/examples/widgets/debug_overlay"
+  },
+  "next": {
+    "title": "DecoratedBox Widget",
+    "permalink": "/docs/examples/widgets/decorated_box"
+  }
+}

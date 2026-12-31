@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/charting-demo",
+  "title": "Charting",
+  "description": "Sparklines, line charts, histograms, heatmaps, ribbons, and pies.",
+  "source": "@site/../docs/examples/core/charting-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/charting-demo",
+  "permalink": "/docs/examples/core/charting-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 4,
+  "frontMatter": {
+    "title": "Charting",
+    "description": "Sparklines, line charts, histograms, heatmaps, ribbons, and pies.",
+    "sidebar_position": 4
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Styled trees",
+    "permalink": "/docs/examples/core/lipgloss-tree"
+  },
+  "next": {
+    "title": "Markdown showcase",
+    "permalink": "/docs/examples/core/markdown-showcase"
+  }
+}

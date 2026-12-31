@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/metadata",
+  "title": "Metadata View",
+  "description": "Demonstrates using the View object to control terminal metadata like window title and progress bars, and compressAnsi output optimization.",
+  "source": "@site/../docs/examples/tui/metadata.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/metadata",
+  "permalink": "/docs/examples/tui/metadata",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 94,
+  "frontMatter": {
+    "title": "Metadata View",
+    "description": "Demonstrates using the View object to control terminal metadata like window title and progress bars, and compressAnsi output optimization.",
+    "sidebar_position": 94
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Log Explorer",
+    "permalink": "/docs/examples/tui/logs"
+  },
+  "next": {
+    "title": "Million Rows",
+    "permalink": "/docs/examples/tui/million"
+  }
+}

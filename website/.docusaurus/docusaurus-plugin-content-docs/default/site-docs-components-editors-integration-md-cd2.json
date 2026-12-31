@@ -1,0 +1,23 @@
+{
+  "id": "components/editors/integration",
+  "title": "Editor host integration",
+  "description": "Editor core supplies reusable state and rules. A complete host still owns",
+  "source": "@site/../docs/components/editors/integration.md",
+  "sourceDirName": "components/editors",
+  "slug": "/components/editors/integration",
+  "permalink": "/docs/components/editors/integration",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Language tooling",
+    "permalink": "/docs/components/editors/language-tooling"
+  },
+  "next": {
+    "title": "Use the TEA runtime",
+    "permalink": "/docs/guides/tui"
+  }
+}

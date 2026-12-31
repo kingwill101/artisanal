@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/text-field",
+  "title": "Text field",
+  "description": "Single-line text input with a live preview.",
+  "source": "@site/../docs/examples/widgets/text-field.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/text-field",
+  "permalink": "/docs/examples/widgets/text-field",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 3,
+  "frontMatter": {
+    "title": "Text field",
+    "description": "Single-line text input with a live preview.",
+    "sidebar_position": 3
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Form inputs",
+    "permalink": "/docs/examples/widgets/inputs"
+  },
+  "next": {
+    "title": "Text area",
+    "permalink": "/docs/examples/widgets/text-area"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/deploy",
+  "title": "Deploy Wizard",
+  "description": "An inline deploy command demo built on ScreenMode.inline.",
+  "source": "@site/../docs/examples/tui/deploy.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/deploy",
+  "permalink": "/docs/examples/tui/deploy",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 74,
+  "frontMatter": {
+    "title": "Deploy Wizard",
+    "description": "An inline deploy command demo built on ScreenMode.inline.",
+    "sidebar_position": 74
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Dashboard",
+    "permalink": "/docs/examples/tui/dashboard"
+  },
+  "next": {
+    "title": "Disk Usage Explorer",
+    "permalink": "/docs/examples/tui/disk"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/fluent-style-example",
+  "title": "Fluent style API",
+  "description": "The fluent Style builder: basic styling and semantic colors.",
+  "source": "@site/../docs/examples/core/fluent-style-example.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/fluent-style-example",
+  "permalink": "/docs/examples/core/fluent-style-example",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 9,
+  "frontMatter": {
+    "title": "Fluent style API",
+    "description": "The fluent Style builder: basic styling and semantic colors.",
+    "sidebar_position": 9
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Editor core",
+    "permalink": "/docs/examples/core/editor-core-demo"
+  },
+  "next": {
+    "title": "Kitty images",
+    "permalink": "/docs/examples/core/kitty-image-demo"
+  }
+}

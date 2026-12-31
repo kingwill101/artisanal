@@ -1,55 +1,20 @@
 {
   "name": "artisanal-docs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "Artisanal documentation site (Jaspr static site).",
   "scripts": {
-    "docusaurus": "docusaurus",
-    "sync:examples": "node scripts/sync-examples.mjs",
-    "generate:llms": "node scripts/generate-llms-txt.mjs",
-    "check:snippets": "node scripts/check-snippets.mjs",
-    "check:mcp": "node scripts/docs-mcp-smoke.mjs",
+    "build": "dart run tool/build.dart",
     "build:live-demos": "node scripts/build-live-demos.mjs",
-    "build:api-docs": "node scripts/build-api-docs.mjs",
-    "prestart": "npm run sync:examples && npm run generate:llms && npm run build:live-demos",
-    "start": "docusaurus start",
-    "build": "npm run sync:examples && npm run generate:llms && npm run build:live-demos && docusaurus build",
-    "swizzle": "docusaurus swizzle",
+    "check:snippets": "dart run tool/check_snippets.dart",
+    "check:mcp": "node scripts/docs-mcp-smoke.mjs",
+    "serve": "node tool/serve.mjs",
+    "start": "jaspr serve",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:preview": "npm run build && wrangler versions upload",
-    "clear": "docusaurus clear",
-    "serve": "docusaurus serve",
-    "write-translations": "docusaurus write-translations",
-    "write-heading-ids": "docusaurus write-heading-ids"
-  },
-  "dependencies": {
-    "@docusaurus/core": "3.10.1",
-    "@docusaurus/plugin-client-redirects": "3.10.1",
-    "@docusaurus/preset-classic": "3.10.1",
-    "@easyops-cn/docusaurus-search-local": "0.55.3",
-    "@mdx-js/react": "^3.0.0",
-    "clsx": "^2.0.0",
-    "prism-react-renderer": "^2.3.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "deploy:preview": "npm run build && wrangler versions upload"
   },
   "devDependencies": {
-    "@docusaurus/module-type-aliases": "3.10.1",
-    "@docusaurus/tsconfig": "3.10.1",
-    "@docusaurus/types": "3.10.1",
-    "typescript": "~5.6.2",
     "wrangler": "4.118.0"
-  },
-  "browserslist": {
-    "production": [
-      ">0.5%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
   },
   "engines": {
     "node": ">=18.0"

@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/tooltip_trace",
+  "title": "Tooltip trace",
+  "description": "Tooltip demo with trace recording and replay.",
+  "source": "@site/../docs/examples/widgets/tooltip_trace.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/tooltip_trace",
+  "permalink": "/docs/examples/widgets/tooltip_trace",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 88,
+  "frontMatter": {
+    "title": "Tooltip trace",
+    "description": "Tooltip demo with trace recording and replay.",
+    "sidebar_position": 88
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Tint",
+    "permalink": "/docs/examples/widgets/tint"
+  },
+  "next": {
+    "title": "Transform",
+    "permalink": "/docs/examples/widgets/transform"
+  }
+}

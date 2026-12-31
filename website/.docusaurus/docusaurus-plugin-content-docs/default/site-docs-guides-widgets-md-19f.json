@@ -1,0 +1,23 @@
+{
+  "id": "guides/widgets",
+  "title": "Build a TUI with widgets",
+  "description": "The widget framework is a good fit for apps with several screens, forms,",
+  "source": "@site/../docs/guides/widgets.md",
+  "sourceDirName": "guides",
+  "slug": "/guides/widgets",
+  "permalink": "/docs/guides/widgets",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Use the TEA runtime",
+    "permalink": "/docs/guides/tui"
+  },
+  "next": {
+    "title": "Test widget apps",
+    "permalink": "/docs/guides/testing"
+  }
+}

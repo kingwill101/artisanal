@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/selection",
+  "title": "Text selection",
+  "description": "Selectable text spanning multiple views.",
+  "source": "@site/../docs/examples/widgets/selection.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/selection",
+  "permalink": "/docs/examples/widgets/selection",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 7,
+  "frontMatter": {
+    "title": "Text selection",
+    "description": "Selectable text spanning multiple views.",
+    "sidebar_position": 7
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Tabs, breadcrumbs & pagination",
+    "permalink": "/docs/examples/widgets/tabs-nav"
+  },
+  "next": {
+    "title": "Progress & spinner",
+    "permalink": "/docs/examples/widgets/progress-spinner"
+  }
+}

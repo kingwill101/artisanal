@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/modal_drawer",
+  "title": "Modal & Drawer Showcase",
+  "description": "Demonstrates Modal dialog overlay and Drawer side panel, both with dismiss handling and interactive open/close.",
+  "source": "@site/../docs/examples/widgets/modal_drawer.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/modal_drawer",
+  "permalink": "/docs/examples/widgets/modal_drawer",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 66,
+  "frontMatter": {
+    "title": "Modal & Drawer Showcase",
+    "description": "Demonstrates Modal dialog overlay and Drawer side panel, both with dismiss handling and interactive open/close.",
+    "sidebar_position": 66
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "MetricDisplay Showcase",
+    "permalink": "/docs/examples/widgets/metric_display"
+  },
+  "next": {
+    "title": "Navigator",
+    "permalink": "/docs/examples/widgets/navigator"
+  }
+}

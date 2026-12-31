@@ -1,0 +1,1064 @@
+{
+  "/search-822": {
+    "__comp": "1a4e3797",
+    "__context": {
+      "plugin": "138e0e15"
+    }
+  },
+  "/docs-e2c": {
+    "__comp": "5e95c892",
+    "__context": {
+      "plugin": "aba21aa0"
+    }
+  },
+  "/docs-036": {
+    "__comp": "a7bd4aaa",
+    "__props": "0058b4c6"
+  },
+  "/docs-5cf": {
+    "__comp": "a94703ab"
+  },
+  "/docs/behaviors/-0ec": {
+    "__comp": "17896441",
+    "content": "74ce4461"
+  },
+  "/docs/behaviors/animation-de7": {
+    "__comp": "17896441",
+    "content": "28070766"
+  },
+  "/docs/behaviors/colorprofile-0f7": {
+    "__comp": "17896441",
+    "content": "e7a351f8"
+  },
+  "/docs/behaviors/inline_tui-1a4": {
+    "__comp": "17896441",
+    "content": "214c8d9a"
+  },
+  "/docs/behaviors/replay-341": {
+    "__comp": "17896441",
+    "content": "5fb88dfe"
+  },
+  "/docs/components/args-d21": {
+    "__comp": "17896441",
+    "content": "cd8e00e4"
+  },
+  "/docs/components/bubbles-9d1": {
+    "__comp": "17896441",
+    "content": "93d69e8b"
+  },
+  "/docs/components/charting-4a2": {
+    "__comp": "17896441",
+    "content": "81b7baae"
+  },
+  "/docs/components/console-8b4": {
+    "__comp": "17896441",
+    "content": "76b59ddf"
+  },
+  "/docs/components/editors/-67d": {
+    "__comp": "17896441",
+    "content": "da778494"
+  },
+  "/docs/components/editors/editing-3e5": {
+    "__comp": "17896441",
+    "content": "b1278649"
+  },
+  "/docs/components/editors/fundamentals-c92": {
+    "__comp": "17896441",
+    "content": "b35176ea"
+  },
+  "/docs/components/editors/integration-26b": {
+    "__comp": "17896441",
+    "content": "cd2a0038"
+  },
+  "/docs/components/editors/language-tooling-e9a": {
+    "__comp": "17896441",
+    "content": "0837e8bd"
+  },
+  "/docs/components/editors/presentation-648": {
+    "__comp": "17896441",
+    "content": "8a9a63ae"
+  },
+  "/docs/components/io_components-7ef": {
+    "__comp": "17896441",
+    "content": "33870e40"
+  },
+  "/docs/components/layout-4c4": {
+    "__comp": "17896441",
+    "content": "c71e2c2c"
+  },
+  "/docs/components/markdown-b1e": {
+    "__comp": "17896441",
+    "content": "a0a2b751"
+  },
+  "/docs/components/style-499": {
+    "__comp": "17896441",
+    "content": "ac4f6509"
+  },
+  "/docs/components/terminal-060": {
+    "__comp": "17896441",
+    "content": "fba76ed8"
+  },
+  "/docs/components/terminal_graphics-65d": {
+    "__comp": "17896441",
+    "content": "2155d938"
+  },
+  "/docs/components/uv-cf3": {
+    "__comp": "17896441",
+    "content": "8011c3e4"
+  },
+  "/docs/concepts/-f0e": {
+    "__comp": "17896441",
+    "content": "bc747cac"
+  },
+  "/docs/concepts/architecture-099": {
+    "__comp": "17896441",
+    "content": "0f8d3157"
+  },
+  "/docs/concepts/renderer-53a": {
+    "__comp": "17896441",
+    "content": "78f898cd"
+  },
+  "/docs/concepts/widget_layout-e8d": {
+    "__comp": "17896441",
+    "content": "0211f77b"
+  },
+  "/docs/docs_index-89e": {
+    "__comp": "17896441",
+    "content": "51725719"
+  },
+  "/docs/examples/-2ee": {
+    "__comp": "17896441",
+    "content": "193126c5"
+  },
+  "/docs/examples/core/charting-demo-d1f": {
+    "__comp": "17896441",
+    "content": "608709c5"
+  },
+  "/docs/examples/core/compositor-image-demo-57a": {
+    "__comp": "17896441",
+    "content": "21aedfcd"
+  },
+  "/docs/examples/core/counter-6eb": {
+    "__comp": "17896441",
+    "content": "93a8dd93"
+  },
+  "/docs/examples/core/devtools-demo-5c8": {
+    "__comp": "17896441",
+    "content": "f925e7a6"
+  },
+  "/docs/examples/core/editor-core-demo-839": {
+    "__comp": "17896441",
+    "content": "cff20d43"
+  },
+  "/docs/examples/core/fluent-style-example-f58": {
+    "__comp": "17896441",
+    "content": "9d26ded7"
+  },
+  "/docs/examples/core/inline-animation-demo-9c4": {
+    "__comp": "17896441",
+    "content": "95047f0d"
+  },
+  "/docs/examples/core/kitty-image-demo-cad": {
+    "__comp": "17896441",
+    "content": "b5b86e17"
+  },
+  "/docs/examples/core/lipgloss-console-tags-8c1": {
+    "__comp": "17896441",
+    "content": "541bfb35"
+  },
+  "/docs/examples/core/lipgloss-layout-421": {
+    "__comp": "17896441",
+    "content": "0d46d12e"
+  },
+  "/docs/examples/core/lipgloss-list-926": {
+    "__comp": "17896441",
+    "content": "c25faf99"
+  },
+  "/docs/examples/core/lipgloss-table-d2e": {
+    "__comp": "17896441",
+    "content": "29a8ea55"
+  },
+  "/docs/examples/core/lipgloss-tree-40e": {
+    "__comp": "17896441",
+    "content": "f5303379"
+  },
+  "/docs/examples/core/markdown-showcase-248": {
+    "__comp": "17896441",
+    "content": "eaa5ecf3"
+  },
+  "/docs/examples/core/multi-search-demo-3d5": {
+    "__comp": "17896441",
+    "content": "fa0634bd"
+  },
+  "/docs/examples/core/render-recorder-demo-9d2": {
+    "__comp": "17896441",
+    "content": "2799172d"
+  },
+  "/docs/examples/core/scanner-demo-38e": {
+    "__comp": "17896441",
+    "content": "31e70aed"
+  },
+  "/docs/examples/core/theme-integration-demo-e0d": {
+    "__comp": "17896441",
+    "content": "e24a4e6c"
+  },
+  "/docs/examples/core/uv-tui-demo-027": {
+    "__comp": "17896441",
+    "content": "530bad19"
+  },
+  "/docs/examples/tui/agent-aee": {
+    "__comp": "17896441",
+    "content": "454115a9"
+  },
+  "/docs/examples/tui/agent-chat-166": {
+    "__comp": "17896441",
+    "content": "12c81024"
+  },
+  "/docs/examples/tui/agent-counter-240": {
+    "__comp": "17896441",
+    "content": "91388014"
+  },
+  "/docs/examples/tui/altscreen-toggle-8d1": {
+    "__comp": "17896441",
+    "content": "fcc4d4dc"
+  },
+  "/docs/examples/tui/assistant-675": {
+    "__comp": "17896441",
+    "content": "47a73bea"
+  },
+  "/docs/examples/tui/autocomplete-c00": {
+    "__comp": "17896441",
+    "content": "013a6692"
+  },
+  "/docs/examples/tui/border_showcase-554": {
+    "__comp": "17896441",
+    "content": "4876c9dc"
+  },
+  "/docs/examples/tui/bridge-host-b50": {
+    "__comp": "17896441",
+    "content": "fe34c6be"
+  },
+  "/docs/examples/tui/bridge-json-4cf": {
+    "__comp": "17896441",
+    "content": "97f5e423"
+  },
+  "/docs/examples/tui/browser-websocket-270": {
+    "__comp": "17896441",
+    "content": "4686da3e"
+  },
+  "/docs/examples/tui/capability-probe-588": {
+    "__comp": "17896441",
+    "content": "b7ab95fe"
+  },
+  "/docs/examples/tui/cellbuffer-af9": {
+    "__comp": "17896441",
+    "content": "7c3f3641"
+  },
+  "/docs/examples/tui/chat-f4b": {
+    "__comp": "17896441",
+    "content": "d200b1a2"
+  },
+  "/docs/examples/tui/component-host-cec": {
+    "__comp": "17896441",
+    "content": "d0b9f729"
+  },
+  "/docs/examples/tui/components-host-e71": {
+    "__comp": "17896441",
+    "content": "7e58f0bb"
+  },
+  "/docs/examples/tui/composable-views-a3c": {
+    "__comp": "17896441",
+    "content": "c99e8d26"
+  },
+  "/docs/examples/tui/credit-card-form-033": {
+    "__comp": "17896441",
+    "content": "8b1d9791"
+  },
+  "/docs/examples/tui/dashboard-f83": {
+    "__comp": "17896441",
+    "content": "f169f6d2"
+  },
+  "/docs/examples/tui/debounce-8c7": {
+    "__comp": "17896441",
+    "content": "1d1985e3"
+  },
+  "/docs/examples/tui/deploy-53b": {
+    "__comp": "17896441",
+    "content": "ee0a88a9"
+  },
+  "/docs/examples/tui/disk-0e6": {
+    "__comp": "17896441",
+    "content": "27f4b00a"
+  },
+  "/docs/examples/tui/driven-bb7": {
+    "__comp": "17896441",
+    "content": "b839c4b0"
+  },
+  "/docs/examples/tui/earth-712": {
+    "__comp": "17896441",
+    "content": "ac43532c"
+  },
+  "/docs/examples/tui/ember-lite-1b9": {
+    "__comp": "17896441",
+    "content": "9d3e13c3"
+  },
+  "/docs/examples/tui/events-5c7": {
+    "__comp": "17896441",
+    "content": "6cddc29c"
+  },
+  "/docs/examples/tui/evidence-logging-e92": {
+    "__comp": "17896441",
+    "content": "1e4fb97d"
+  },
+  "/docs/examples/tui/exec-1f5": {
+    "__comp": "17896441",
+    "content": "7304df72"
+  },
+  "/docs/examples/tui/eyes-4b6": {
+    "__comp": "17896441",
+    "content": "2fb4f5ed"
+  },
+  "/docs/examples/tui/file-picker-9c0": {
+    "__comp": "17896441",
+    "content": "959950e8"
+  },
+  "/docs/examples/tui/finder-7ab": {
+    "__comp": "17896441",
+    "content": "d97bee39"
+  },
+  "/docs/examples/tui/fireworks-63f": {
+    "__comp": "17896441",
+    "content": "82fe2af2"
+  },
+  "/docs/examples/tui/fluid-493": {
+    "__comp": "17896441",
+    "content": "3b2547d1"
+  },
+  "/docs/examples/tui/focus-blur-8bb": {
+    "__comp": "17896441",
+    "content": "f3e71f67"
+  },
+  "/docs/examples/tui/frame-dashboard-bda": {
+    "__comp": "17896441",
+    "content": "bc912ec6"
+  },
+  "/docs/examples/tui/frame-glide-d85": {
+    "__comp": "17896441",
+    "content": "60325b8b"
+  },
+  "/docs/examples/tui/frame-view-173": {
+    "__comp": "17896441",
+    "content": "a7c8d53e"
+  },
+  "/docs/examples/tui/fullscreen-e6d": {
+    "__comp": "17896441",
+    "content": "e0d0ac8d"
+  },
+  "/docs/examples/tui/game-room-df5": {
+    "__comp": "17896441",
+    "content": "71619783"
+  },
+  "/docs/examples/tui/git-diff-340": {
+    "__comp": "17896441",
+    "content": "bc80c472"
+  },
+  "/docs/examples/tui/glamour-086": {
+    "__comp": "17896441",
+    "content": "1b59aa66"
+  },
+  "/docs/examples/tui/globe-12f": {
+    "__comp": "17896441",
+    "content": "08f84d48"
+  },
+  "/docs/examples/tui/golden-demo-894": {
+    "__comp": "17896441",
+    "content": "10d44ec3"
+  },
+  "/docs/examples/tui/graph-b8c": {
+    "__comp": "17896441",
+    "content": "e6de68f9"
+  },
+  "/docs/examples/tui/harness_demo-8ec": {
+    "__comp": "17896441",
+    "content": "a0dd75d9"
+  },
+  "/docs/examples/tui/help-a9f": {
+    "__comp": "17896441",
+    "content": "25bd6e79"
+  },
+  "/docs/examples/tui/hot_reload_test-afd": {
+    "__comp": "17896441",
+    "content": "4088a806"
+  },
+  "/docs/examples/tui/http-f23": {
+    "__comp": "17896441",
+    "content": "65ac9147"
+  },
+  "/docs/examples/tui/ink-92a": {
+    "__comp": "17896441",
+    "content": "5845ba79"
+  },
+  "/docs/examples/tui/keymap-hub-016": {
+    "__comp": "17896441",
+    "content": "4d017e78"
+  },
+  "/docs/examples/tui/kitchen-sink-2f4": {
+    "__comp": "17896441",
+    "content": "a3bc0eae"
+  },
+  "/docs/examples/tui/koi-24f": {
+    "__comp": "17896441",
+    "content": "ea832244"
+  },
+  "/docs/examples/tui/layout-75b": {
+    "__comp": "17896441",
+    "content": "67a0fc8f"
+  },
+  "/docs/examples/tui/layout-breakpoints-565": {
+    "__comp": "17896441",
+    "content": "3bd32255"
+  },
+  "/docs/examples/tui/layout-splits-c88": {
+    "__comp": "17896441",
+    "content": "e9ec34f2"
+  },
+  "/docs/examples/tui/list-default-128": {
+    "__comp": "17896441",
+    "content": "41a9a5aa"
+  },
+  "/docs/examples/tui/list-fancy-275": {
+    "__comp": "17896441",
+    "content": "f5dc54a1"
+  },
+  "/docs/examples/tui/list-simple-92a": {
+    "__comp": "17896441",
+    "content": "1d79745e"
+  },
+  "/docs/examples/tui/logs-b03": {
+    "__comp": "17896441",
+    "content": "b5994e03"
+  },
+  "/docs/examples/tui/macro-recorder-d96": {
+    "__comp": "17896441",
+    "content": "bddf964b"
+  },
+  "/docs/examples/tui/markdown-e90": {
+    "__comp": "17896441",
+    "content": "09b2c15c"
+  },
+  "/docs/examples/tui/metadata-329": {
+    "__comp": "17896441",
+    "content": "49da49fa"
+  },
+  "/docs/examples/tui/million-60e": {
+    "__comp": "17896441",
+    "content": "405ff142"
+  },
+  "/docs/examples/tui/mouse-f85": {
+    "__comp": "17896441",
+    "content": "a350f02f"
+  },
+  "/docs/examples/tui/package-manager-f90": {
+    "__comp": "17896441",
+    "content": "de5f013b"
+  },
+  "/docs/examples/tui/pager-b42": {
+    "__comp": "17896441",
+    "content": "18e0450f"
+  },
+  "/docs/examples/tui/paginator-ab5": {
+    "__comp": "17896441",
+    "content": "82be895e"
+  },
+  "/docs/examples/tui/pipe-d8c": {
+    "__comp": "17896441",
+    "content": "20731b89"
+  },
+  "/docs/examples/tui/prevent-quit-3f1": {
+    "__comp": "17896441",
+    "content": "41a8a234"
+  },
+  "/docs/examples/tui/progress-animated-37b": {
+    "__comp": "17896441",
+    "content": "4283e542"
+  },
+  "/docs/examples/tui/progress-download-823": {
+    "__comp": "17896441",
+    "content": "899ccb97"
+  },
+  "/docs/examples/tui/progress-static-633": {
+    "__comp": "17896441",
+    "content": "f2942738"
+  },
+  "/docs/examples/tui/prompts-10d": {
+    "__comp": "17896441",
+    "content": "ccf1d376"
+  },
+  "/docs/examples/tui/radar-26a": {
+    "__comp": "17896441",
+    "content": "9be4b8ad"
+  },
+  "/docs/examples/tui/realtime-33e": {
+    "__comp": "17896441",
+    "content": "d66caeae"
+  },
+  "/docs/examples/tui/regions-f52": {
+    "__comp": "17896441",
+    "content": "3ee7b729"
+  },
+  "/docs/examples/tui/result-511": {
+    "__comp": "17896441",
+    "content": "617297f9"
+  },
+  "/docs/examples/tui/ridgeline-46b": {
+    "__comp": "17896441",
+    "content": "3e2c4f0f"
+  },
+  "/docs/examples/tui/rollout-410": {
+    "__comp": "17896441",
+    "content": "9e3aa52a"
+  },
+  "/docs/examples/tui/runner-13a": {
+    "__comp": "17896441",
+    "content": "b28cb48c"
+  },
+  "/docs/examples/tui/selection-53f": {
+    "__comp": "17896441",
+    "content": "2a66c721"
+  },
+  "/docs/examples/tui/send-msg-d10": {
+    "__comp": "17896441",
+    "content": "0a86a8bc"
+  },
+  "/docs/examples/tui/sequence-612": {
+    "__comp": "17896441",
+    "content": "63d3ea7f"
+  },
+  "/docs/examples/tui/set-window-title-415": {
+    "__comp": "17896441",
+    "content": "330602ef"
+  },
+  "/docs/examples/tui/shader-dc4": {
+    "__comp": "17896441",
+    "content": "e45af399"
+  },
+  "/docs/examples/tui/shooter-0d9": {
+    "__comp": "17896441",
+    "content": "d8b6a60a"
+  },
+  "/docs/examples/tui/simple-cb0": {
+    "__comp": "17896441",
+    "content": "81e4b20d"
+  },
+  "/docs/examples/tui/socket-host-d76": {
+    "__comp": "17896441",
+    "content": "2a3038f7"
+  },
+  "/docs/examples/tui/spinner-008": {
+    "__comp": "17896441",
+    "content": "3fbd61d1"
+  },
+  "/docs/examples/tui/spinners-f3d": {
+    "__comp": "17896441",
+    "content": "c072cc6a"
+  },
+  "/docs/examples/tui/split-editors-419": {
+    "__comp": "17896441",
+    "content": "ed14462e"
+  },
+  "/docs/examples/tui/stopwatch-9fb": {
+    "__comp": "17896441",
+    "content": "c5c89151"
+  },
+  "/docs/examples/tui/suspend-7d9": {
+    "__comp": "17896441",
+    "content": "714eca40"
+  },
+  "/docs/examples/tui/table-4d5": {
+    "__comp": "17896441",
+    "content": "3fe14984"
+  },
+  "/docs/examples/tui/table-resize-c76": {
+    "__comp": "17896441",
+    "content": "838f481a"
+  },
+  "/docs/examples/tui/tabs-b65": {
+    "__comp": "17896441",
+    "content": "abd464ab"
+  },
+  "/docs/examples/tui/textarea-d2e": {
+    "__comp": "17896441",
+    "content": "4bb282e4"
+  },
+  "/docs/examples/tui/textinput-2ff": {
+    "__comp": "17896441",
+    "content": "27d37e06"
+  },
+  "/docs/examples/tui/textinputs-6db": {
+    "__comp": "17896441",
+    "content": "17f20ec6"
+  },
+  "/docs/examples/tui/timer-35d": {
+    "__comp": "17896441",
+    "content": "b0c4fad0"
+  },
+  "/docs/examples/tui/trace-3b9": {
+    "__comp": "17896441",
+    "content": "e308bf27"
+  },
+  "/docs/examples/tui/tui-daemon-combo-7be": {
+    "__comp": "17896441",
+    "content": "13cfa213"
+  },
+  "/docs/examples/tui/unicode-f42": {
+    "__comp": "17896441",
+    "content": "a8d24dc7"
+  },
+  "/docs/examples/tui/uv-effects-849": {
+    "__comp": "17896441",
+    "content": "26f8e483"
+  },
+  "/docs/examples/tui/uv-input-d72": {
+    "__comp": "17896441",
+    "content": "6fa0136c"
+  },
+  "/docs/examples/tui/views-030": {
+    "__comp": "17896441",
+    "content": "f3094bd6"
+  },
+  "/docs/examples/tui/window-size-2bd": {
+    "__comp": "17896441",
+    "content": "20d8fdb6"
+  },
+  "/docs/examples/tui/zone-c4a": {
+    "__comp": "17896441",
+    "content": "20393075"
+  },
+  "/docs/examples/widgets/action_chip-723": {
+    "__comp": "17896441",
+    "content": "e568a520"
+  },
+  "/docs/examples/widgets/animated_tint-aa8": {
+    "__comp": "17896441",
+    "content": "5dd1283b"
+  },
+  "/docs/examples/widgets/artisanal_app-65f": {
+    "__comp": "17896441",
+    "content": "e565d323"
+  },
+  "/docs/examples/widgets/ascii_text-290": {
+    "__comp": "17896441",
+    "content": "1f58afa4"
+  },
+  "/docs/examples/widgets/badge_showcase-2a0": {
+    "__comp": "17896441",
+    "content": "3d4f8dbc"
+  },
+  "/docs/examples/widgets/block_focus-177": {
+    "__comp": "17896441",
+    "content": "0eb71e4b"
+  },
+  "/docs/examples/widgets/builder-7b9": {
+    "__comp": "17896441",
+    "content": "b74afe2d"
+  },
+  "/docs/examples/widgets/buttons-aa6": {
+    "__comp": "17896441",
+    "content": "1ca5db96"
+  },
+  "/docs/examples/widgets/card_panel_frame-053": {
+    "__comp": "17896441",
+    "content": "f619c4f4"
+  },
+  "/docs/examples/widgets/charting-8b6": {
+    "__comp": "17896441",
+    "content": "ac583506"
+  },
+  "/docs/examples/widgets/chip-389": {
+    "__comp": "17896441",
+    "content": "d64dd8ce"
+  },
+  "/docs/examples/widgets/choice_chip-216": {
+    "__comp": "17896441",
+    "content": "c5519936"
+  },
+  "/docs/examples/widgets/circular_progress_indicator-50d": {
+    "__comp": "17896441",
+    "content": "f87d3f4a"
+  },
+  "/docs/examples/widgets/clip_rect-9d7": {
+    "__comp": "17896441",
+    "content": "ee8bccaf"
+  },
+  "/docs/examples/widgets/code-editor-6d8": {
+    "__comp": "17896441",
+    "content": "d5a7f0fd"
+  },
+  "/docs/examples/widgets/colored_box-1c1": {
+    "__comp": "17896441",
+    "content": "91c12c4c"
+  },
+  "/docs/examples/widgets/command_palette-c99": {
+    "__comp": "17896441",
+    "content": "9ea7d21e"
+  },
+  "/docs/examples/widgets/container_align-434": {
+    "__comp": "17896441",
+    "content": "68fc60de"
+  },
+  "/docs/examples/widgets/data_table-9e9": {
+    "__comp": "17896441",
+    "content": "b0da8356"
+  },
+  "/docs/examples/widgets/dataviz-b0f": {
+    "__comp": "17896441",
+    "content": "0a8e819b"
+  },
+  "/docs/examples/widgets/debug_console-7be": {
+    "__comp": "17896441",
+    "content": "8167ddb3"
+  },
+  "/docs/examples/widgets/debug_overlay-ad7": {
+    "__comp": "17896441",
+    "content": "86c2d6ba"
+  },
+  "/docs/examples/widgets/decision_card-fd4": {
+    "__comp": "17896441",
+    "content": "a00770d0"
+  },
+  "/docs/examples/widgets/decorated_box-635": {
+    "__comp": "17896441",
+    "content": "0c364196"
+  },
+  "/docs/examples/widgets/decoration-7a9": {
+    "__comp": "17896441",
+    "content": "395e2b54"
+  },
+  "/docs/examples/widgets/drag-bac": {
+    "__comp": "17896441",
+    "content": "75160ce1"
+  },
+  "/docs/examples/widgets/dropdown_button-9a1": {
+    "__comp": "17896441",
+    "content": "92c71827"
+  },
+  "/docs/examples/widgets/editor-core-playground-5f9": {
+    "__comp": "17896441",
+    "content": "fb3d4340"
+  },
+  "/docs/examples/widgets/error_recovery-fc7": {
+    "__comp": "17896441",
+    "content": "2414a64a"
+  },
+  "/docs/examples/widgets/error_widget-f07": {
+    "__comp": "17896441",
+    "content": "97c36261"
+  },
+  "/docs/examples/widgets/fade_modal_barrier-83a": {
+    "__comp": "17896441",
+    "content": "ccd1d58c"
+  },
+  "/docs/examples/widgets/file-picker-ded": {
+    "__comp": "17896441",
+    "content": "6dfa9559"
+  },
+  "/docs/examples/widgets/filter_chip-659": {
+    "__comp": "17896441",
+    "content": "e716c001"
+  },
+  "/docs/examples/widgets/flex_layout-795": {
+    "__comp": "17896441",
+    "content": "ec42e675"
+  },
+  "/docs/examples/widgets/focus-fbd": {
+    "__comp": "17896441",
+    "content": "481a6e2d"
+  },
+  "/docs/examples/widgets/gesture-5c0": {
+    "__comp": "17896441",
+    "content": "5c6fcc2c"
+  },
+  "/docs/examples/widgets/git-diff-66d": {
+    "__comp": "17896441",
+    "content": "f166b0a6"
+  },
+  "/docs/examples/widgets/help-view-1fe": {
+    "__comp": "17896441",
+    "content": "ce60509b"
+  },
+  "/docs/examples/widgets/history_panel-8ff": {
+    "__comp": "17896441",
+    "content": "cabc8332"
+  },
+  "/docs/examples/widgets/hot_reload_test-429": {
+    "__comp": "17896441",
+    "content": "01efe090"
+  },
+  "/docs/examples/widgets/hyperlink_text-b04": {
+    "__comp": "17896441",
+    "content": "b9f7bc09"
+  },
+  "/docs/examples/widgets/image-7c9": {
+    "__comp": "17896441",
+    "content": "0c18e61e"
+  },
+  "/docs/examples/widgets/image_probe-17c": {
+    "__comp": "17896441",
+    "content": "713fc728"
+  },
+  "/docs/examples/widgets/implicitly_animated-abd": {
+    "__comp": "17896441",
+    "content": "41337ac9"
+  },
+  "/docs/examples/widgets/inherited-widget-726": {
+    "__comp": "17896441",
+    "content": "24cc0b82"
+  },
+  "/docs/examples/widgets/inline_build_monitor-849": {
+    "__comp": "17896441",
+    "content": "2e250622"
+  },
+  "/docs/examples/widgets/inline_status_dashboard-38d": {
+    "__comp": "17896441",
+    "content": "41bf8322"
+  },
+  "/docs/examples/widgets/input_chip-24b": {
+    "__comp": "17896441",
+    "content": "a79a139a"
+  },
+  "/docs/examples/widgets/inputs-aa3": {
+    "__comp": "17896441",
+    "content": "be4cc62d"
+  },
+  "/docs/examples/widgets/layout-3af": {
+    "__comp": "17896441",
+    "content": "df27ba14"
+  },
+  "/docs/examples/widgets/layout_builder-2dc": {
+    "__comp": "17896441",
+    "content": "bdc9d23c"
+  },
+  "/docs/examples/widgets/limited_box-8a7": {
+    "__comp": "17896441",
+    "content": "63f21a0a"
+  },
+  "/docs/examples/widgets/linear_progress_indicator-272": {
+    "__comp": "17896441",
+    "content": "0c20e979"
+  },
+  "/docs/examples/widgets/list_accordion-2fa": {
+    "__comp": "17896441",
+    "content": "5b3e2bf5"
+  },
+  "/docs/examples/widgets/markdown_text-aec": {
+    "__comp": "17896441",
+    "content": "f6e00b88"
+  },
+  "/docs/examples/widgets/markdown-editor-023": {
+    "__comp": "17896441",
+    "content": "a808b26d"
+  },
+  "/docs/examples/widgets/metric_display-a18": {
+    "__comp": "17896441",
+    "content": "44597cc8"
+  },
+  "/docs/examples/widgets/modal_drawer-a2f": {
+    "__comp": "17896441",
+    "content": "67ecf8cd"
+  },
+  "/docs/examples/widgets/navigator-324": {
+    "__comp": "17896441",
+    "content": "70363d84"
+  },
+  "/docs/examples/widgets/opencode-d15": {
+    "__comp": "17896441",
+    "content": "8cc4ae21"
+  },
+  "/docs/examples/widgets/overflow_box-7ff": {
+    "__comp": "17896441",
+    "content": "5304345f"
+  },
+  "/docs/examples/widgets/overlay-151": {
+    "__comp": "17896441",
+    "content": "52d1519d"
+  },
+  "/docs/examples/widgets/popup_menu_button-e06": {
+    "__comp": "17896441",
+    "content": "be3b992c"
+  },
+  "/docs/examples/widgets/progress_styles-751": {
+    "__comp": "17896441",
+    "content": "a387494e"
+  },
+  "/docs/examples/widgets/progress-spinner-b59": {
+    "__comp": "17896441",
+    "content": "f802cff2"
+  },
+  "/docs/examples/widgets/range_slider-eaa": {
+    "__comp": "17896441",
+    "content": "33329e61"
+  },
+  "/docs/examples/widgets/reload-332": {
+    "__comp": "17896441",
+    "content": "3ff411dc"
+  },
+  "/docs/examples/widgets/rich_text-1a1": {
+    "__comp": "17896441",
+    "content": "eb23b94a"
+  },
+  "/docs/examples/widgets/row_column-9e4": {
+    "__comp": "17896441",
+    "content": "82b795ee"
+  },
+  "/docs/examples/widgets/scroll-ea9": {
+    "__comp": "17896441",
+    "content": "70fb2033"
+  },
+  "/docs/examples/widgets/scroll_area-76c": {
+    "__comp": "17896441",
+    "content": "99683b84"
+  },
+  "/docs/examples/widgets/scrollbar-df0": {
+    "__comp": "17896441",
+    "content": "f00994e6"
+  },
+  "/docs/examples/widgets/selection-fa0": {
+    "__comp": "17896441",
+    "content": "7a8b0a94"
+  },
+  "/docs/examples/widgets/slider-6d7": {
+    "__comp": "17896441",
+    "content": "352ab005"
+  },
+  "/docs/examples/widgets/sparkline_enhancements-af1": {
+    "__comp": "17896441",
+    "content": "838324cd"
+  },
+  "/docs/examples/widgets/splitview_sidebar-278": {
+    "__comp": "17896441",
+    "content": "37d1d6c1"
+  },
+  "/docs/examples/widgets/stack-a7e": {
+    "__comp": "17896441",
+    "content": "d1f711aa"
+  },
+  "/docs/examples/widgets/status_line-421": {
+    "__comp": "17896441",
+    "content": "43df9cd3"
+  },
+  "/docs/examples/widgets/step_indicator-93b": {
+    "__comp": "17896441",
+    "content": "4b8e98f9"
+  },
+  "/docs/examples/widgets/tabs-nav-0e6": {
+    "__comp": "17896441",
+    "content": "f71277e4"
+  },
+  "/docs/examples/widgets/text-405": {
+    "__comp": "17896441",
+    "content": "08c0701a"
+  },
+  "/docs/examples/widgets/text_style-011": {
+    "__comp": "17896441",
+    "content": "9a95e6b0"
+  },
+  "/docs/examples/widgets/text-area-339": {
+    "__comp": "17896441",
+    "content": "9fe65ca4"
+  },
+  "/docs/examples/widgets/text-editor-302": {
+    "__comp": "17896441",
+    "content": "3a0114ee"
+  },
+  "/docs/examples/widgets/text-field-4c1": {
+    "__comp": "17896441",
+    "content": "70deb7ca"
+  },
+  "/docs/examples/widgets/theme-ea4": {
+    "__comp": "17896441",
+    "content": "4bd663cc"
+  },
+  "/docs/examples/widgets/tint-29f": {
+    "__comp": "17896441",
+    "content": "ee2e2bd1"
+  },
+  "/docs/examples/widgets/tooltip_trace-93e": {
+    "__comp": "17896441",
+    "content": "6e42d225"
+  },
+  "/docs/examples/widgets/transform-026": {
+    "__comp": "17896441",
+    "content": "500b3bc8"
+  },
+  "/docs/examples/widgets/tree-view-d78": {
+    "__comp": "17896441",
+    "content": "3157f526"
+  },
+  "/docs/examples/widgets/uv_effects-f72": {
+    "__comp": "17896441",
+    "content": "4e15db40"
+  },
+  "/docs/examples/widgets/vertical_divider-fc1": {
+    "__comp": "17896441",
+    "content": "07bdebea"
+  },
+  "/docs/examples/widgets/widget_features-302": {
+    "__comp": "17896441",
+    "content": "99082047"
+  },
+  "/docs/examples/widgets/widget-app-0df": {
+    "__comp": "17896441",
+    "content": "cc871598"
+  },
+  "/docs/examples/widgets/wizard-199": {
+    "__comp": "17896441",
+    "content": "86dbd145"
+  },
+  "/docs/examples/widgets/wrap_divider-cf9": {
+    "__comp": "17896441",
+    "content": "de79a0ff"
+  },
+  "/docs/guides/capture-398": {
+    "__comp": "17896441",
+    "content": "75f4dad9"
+  },
+  "/docs/guides/experimental/liquid-f62": {
+    "__comp": "17896441",
+    "content": "21d3400c"
+  },
+  "/docs/guides/testing-cc0": {
+    "__comp": "17896441",
+    "content": "8b2f04ef"
+  },
+  "/docs/guides/tui-699": {
+    "__comp": "17896441",
+    "content": "f84bcf91"
+  },
+  "/docs/guides/widgets-d01": {
+    "__comp": "17896441",
+    "content": "19f2be03"
+  },
+  "/docs/reference/diff_rebuild-c30": {
+    "__comp": "17896441",
+    "content": "8ace5771"
+  },
+  "/docs/reference/math_rendering_design-f0c": {
+    "__comp": "17896441",
+    "content": "8e63e1e6"
+  },
+  "/docs/reference/program_status-ec1": {
+    "__comp": "17896441",
+    "content": "b7aacd66"
+  },
+  "/docs/reference/unicode-8ed": {
+    "__comp": "17896441",
+    "content": "348ba53e"
+  },
+  "/-e5f": {
+    "__comp": "1df93b7f",
+    "__context": {
+      "plugin": "a7456010"
+    },
+    "config": "5e9f5e1a"
+  }
+}

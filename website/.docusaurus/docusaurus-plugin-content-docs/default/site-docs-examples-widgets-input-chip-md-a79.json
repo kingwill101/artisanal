@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/input_chip",
+  "title": "InputChip Showcase",
+  "description": "Demonstrates InputChip selection, press, and delete behavior.",
+  "source": "@site/../docs/examples/widgets/input_chip.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/input_chip",
+  "permalink": "/docs/examples/widgets/input_chip",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 57,
+  "frontMatter": {
+    "title": "InputChip Showcase",
+    "description": "Demonstrates InputChip selection, press, and delete behavior.",
+    "sidebar_position": 57
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Inline widget dashboard.",
+    "permalink": "/docs/examples/widgets/inline_status_dashboard"
+  },
+  "next": {
+    "title": "Layout primitives",
+    "permalink": "/docs/examples/widgets/layout"
+  }
+}

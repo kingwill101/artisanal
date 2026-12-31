@@ -1,0 +1,19 @@
+{
+  "id": "docs_index",
+  "title": "Artisanal docs",
+  "description": "Artisanal helps you build command-line tools and interactive terminal apps in",
+  "source": "@site/../docs/docs_index.md",
+  "sourceDirName": ".",
+  "slug": "/docs_index",
+  "permalink": "/docs/docs_index",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "next": {
+    "title": "Concepts overview",
+    "permalink": "/docs/concepts/"
+  }
+}

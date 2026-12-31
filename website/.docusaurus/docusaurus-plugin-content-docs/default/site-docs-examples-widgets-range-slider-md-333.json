@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/range_slider",
+  "title": "RangeSlider Showcase",
+  "description": "Demonstrates RangeSlider mouse and keyboard interactions.",
+  "source": "@site/../docs/examples/widgets/range_slider.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/range_slider",
+  "permalink": "/docs/examples/widgets/range_slider",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 73,
+  "frontMatter": {
+    "title": "RangeSlider Showcase",
+    "description": "Demonstrates RangeSlider mouse and keyboard interactions.",
+    "sidebar_position": 73
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Enhanced ProgressIndicator Styles",
+    "permalink": "/docs/examples/widgets/progress_styles"
+  },
+  "next": {
+    "title": "Reload host",
+    "permalink": "/docs/examples/widgets/reload"
+  }
+}

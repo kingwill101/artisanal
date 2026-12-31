@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/credit-card-form",
+  "title": "Credit Card Form",
+  "description": "The credit-card-form example demonstrates how to build a multi-step form with textinputs bubbles and validation on the inputs.",
+  "source": "@site/../docs/examples/tui/credit-card-form.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/credit-card-form",
+  "permalink": "/docs/examples/tui/credit-card-form",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 8,
+  "frontMatter": {
+    "title": "Credit Card Form",
+    "description": "The credit-card-form example demonstrates how to build a multi-step form with textinputs bubbles and validation on the inputs.",
+    "sidebar_position": 8
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Composable Views",
+    "permalink": "/docs/examples/tui/composable-views"
+  },
+  "next": {
+    "title": "Debounce",
+    "permalink": "/docs/examples/tui/debounce"
+  }
+}

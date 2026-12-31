@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/circular_progress_indicator",
+  "title": "CircularProgressIndicator Showcase",
+  "description": "Demonstrates determinate and indeterminate CircularProgressIndicator.",
+  "source": "@site/../docs/examples/widgets/circular_progress_indicator.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/circular_progress_indicator",
+  "permalink": "/docs/examples/widgets/circular_progress_indicator",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 24,
+  "frontMatter": {
+    "title": "CircularProgressIndicator Showcase",
+    "description": "Demonstrates determinate and indeterminate CircularProgressIndicator.",
+    "sidebar_position": 24
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "ChoiceChip Showcase",
+    "permalink": "/docs/examples/widgets/choice_chip"
+  },
+  "next": {
+    "title": "ClipRect Widget",
+    "permalink": "/docs/examples/widgets/clip_rect"
+  }
+}

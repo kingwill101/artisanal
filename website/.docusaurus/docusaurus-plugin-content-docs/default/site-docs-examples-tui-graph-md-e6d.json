@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/graph",
+  "title": "Dependency Graph",
+  "description": "A force-directed monorepo dependency graph on a braille canvas.",
+  "source": "@site/../docs/examples/tui/graph.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/graph",
+  "permalink": "/docs/examples/tui/graph",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 89,
+  "frontMatter": {
+    "title": "Dependency Graph",
+    "description": "A force-directed monorepo dependency graph on a braille canvas.",
+    "sidebar_position": 89
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Golden Demo",
+    "permalink": "/docs/examples/tui/golden-demo"
+  },
+  "next": {
+    "title": "Ink Canvas",
+    "permalink": "/docs/examples/tui/ink"
+  }
+}

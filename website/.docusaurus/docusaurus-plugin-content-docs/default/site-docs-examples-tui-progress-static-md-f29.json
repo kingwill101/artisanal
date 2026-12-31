@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/progress-static",
+  "title": "Static Progress",
+  "description": "The progress-static example shows a progress bar with static incrementation of progress.",
+  "source": "@site/../docs/examples/tui/progress-static.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/progress-static",
+  "permalink": "/docs/examples/tui/progress-static",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 39,
+  "frontMatter": {
+    "title": "Static Progress",
+    "description": "The progress-static example shows a progress bar with static incrementation of progress.",
+    "sidebar_position": 39
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Download Progress",
+    "permalink": "/docs/examples/tui/progress-download"
+  },
+  "next": {
+    "title": "Real Time",
+    "permalink": "/docs/examples/tui/realtime"
+  }
+}

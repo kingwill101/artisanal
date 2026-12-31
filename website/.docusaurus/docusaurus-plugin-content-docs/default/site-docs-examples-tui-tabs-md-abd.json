@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/tabs",
+  "title": "Tabs",
+  "description": "The tabs example demonstrates tabbed navigation styled with [Lip Gloss](https://github.com/charmbracelet/lipgloss).",
+  "source": "@site/../docs/examples/tui/tabs.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/tabs",
+  "permalink": "/docs/examples/tui/tabs",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 53,
+  "frontMatter": {
+    "title": "Tabs",
+    "description": "The tabs example demonstrates tabbed navigation styled with [Lip Gloss](https://github.com/charmbracelet/lipgloss).",
+    "sidebar_position": 53
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Table Resize",
+    "permalink": "/docs/examples/tui/table-resize"
+  },
+  "next": {
+    "title": "Text Area",
+    "permalink": "/docs/examples/tui/textarea"
+  }
+}

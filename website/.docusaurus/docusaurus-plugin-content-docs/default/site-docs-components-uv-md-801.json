@@ -1,0 +1,23 @@
+{
+  "id": "components/uv",
+  "title": "Draw directly with Ultraviolet",
+  "description": "Ultraviolet is the low-level rendering layer beneath Artisanal's TUI runtime and",
+  "source": "@site/../docs/components/uv.md",
+  "sourceDirName": "components",
+  "slug": "/components/uv",
+  "permalink": "/docs/components/uv",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Use console components",
+    "permalink": "/docs/components/io_components"
+  },
+  "next": {
+    "title": "Show terminal images",
+    "permalink": "/docs/components/terminal_graphics"
+  }
+}

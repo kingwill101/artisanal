@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/action_chip",
+  "title": "ActionChip Showcase",
+  "description": "Demonstrates ActionChip interaction callbacks.",
+  "source": "@site/../docs/examples/widgets/action_chip.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/action_chip",
+  "permalink": "/docs/examples/widgets/action_chip",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 13,
+  "frontMatter": {
+    "title": "ActionChip Showcase",
+    "description": "Demonstrates ActionChip interaction callbacks.",
+    "sidebar_position": 13
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Help view",
+    "permalink": "/docs/examples/widgets/help-view"
+  },
+  "next": {
+    "title": "AnimatedTint & FadeTint",
+    "permalink": "/docs/examples/widgets/animated_tint"
+  }
+}

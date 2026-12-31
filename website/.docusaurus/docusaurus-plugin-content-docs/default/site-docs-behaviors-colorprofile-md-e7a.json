@@ -1,0 +1,23 @@
+{
+  "id": "behaviors/colorprofile",
+  "title": "Adapt colors to the terminal",
+  "description": "Not every terminal can display the same colors. Color-profile detection lets",
+  "source": "@site/../docs/behaviors/colorprofile.md",
+  "sourceDirName": "behaviors",
+  "slug": "/behaviors/colorprofile",
+  "permalink": "/docs/behaviors/colorprofile",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Add animation",
+    "permalink": "/docs/behaviors/animation"
+  },
+  "next": {
+    "title": "Share the terminal screen",
+    "permalink": "/docs/behaviors/inline_tui"
+  }
+}

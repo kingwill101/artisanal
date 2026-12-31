@@ -1,0 +1,23 @@
+{
+  "id": "program_status",
+  "title": "Program Status Protocol (OSC 7501)",
+  "description": "OSC 7501 lets a program report what it is doing (idle, working, done,",
+  "source": "@site/../docs/program_status.md",
+  "sourceDirName": ".",
+  "slug": "/program_status",
+  "permalink": "/docs/program_status",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Measure terminal text",
+    "permalink": "/docs/unicode"
+  },
+  "next": {
+    "title": "Terminal math rendering",
+    "permalink": "/docs/math_rendering_design"
+  }
+}

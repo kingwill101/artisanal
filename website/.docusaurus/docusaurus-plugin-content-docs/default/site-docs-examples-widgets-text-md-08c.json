@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/text",
+  "title": "Text Widget Showcase",
+  "description": "Demonstrates Text, Text.rich, TextSpan, Label, TextAlign, TextOverflow, and styled text with theme typography.",
+  "source": "@site/../docs/examples/widgets/text.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/text",
+  "permalink": "/docs/examples/widgets/text",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 83,
+  "frontMatter": {
+    "title": "Text Widget Showcase",
+    "description": "Demonstrates Text, Text.rich, TextSpan, Label, TextAlign, TextOverflow, and styled text with theme typography.",
+    "sidebar_position": 83
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "StepIndicator Showcase",
+    "permalink": "/docs/examples/widgets/step_indicator"
+  },
+  "next": {
+    "title": "Text editor",
+    "permalink": "/docs/examples/widgets/text-editor"
+  }
+}

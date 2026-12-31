@@ -1,0 +1,23 @@
+{
+  "id": "components/layout",
+  "title": "Arrange terminal content",
+  "description": "The layout helpers place text blocks beside or above one another while",
+  "source": "@site/../docs/components/layout.md",
+  "sourceDirName": "components",
+  "slug": "/components/layout",
+  "permalink": "/docs/components/layout",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Style terminal output",
+    "permalink": "/docs/components/style"
+  },
+  "next": {
+    "title": "Add interactive components",
+    "permalink": "/docs/components/bubbles"
+  }
+}

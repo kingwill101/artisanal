@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/send-msg",
+  "title": "Send Msg",
+  "description": "The send-msg example demonstrates the usage of custom tui.Msgs.",
+  "source": "@site/../docs/examples/tui/send-msg.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/send-msg",
+  "permalink": "/docs/examples/tui/send-msg",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 42,
+  "frontMatter": {
+    "title": "Send Msg",
+    "description": "The send-msg example demonstrates the usage of custom tui.Msgs.",
+    "sidebar_position": 42
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Result",
+    "permalink": "/docs/examples/tui/result"
+  },
+  "next": {
+    "title": "Sequence",
+    "permalink": "/docs/examples/tui/sequence"
+  }
+}

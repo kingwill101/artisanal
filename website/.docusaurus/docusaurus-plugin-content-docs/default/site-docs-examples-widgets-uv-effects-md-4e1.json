@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/uv_effects",
+  "title": "UV effects",
+  "description": "Ultraviolet effects applied to widget subtrees.",
+  "source": "@site/../docs/examples/widgets/uv_effects.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/uv_effects",
+  "permalink": "/docs/examples/widgets/uv_effects",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 90,
+  "frontMatter": {
+    "title": "UV effects",
+    "description": "Ultraviolet effects applied to widget subtrees.",
+    "sidebar_position": 90
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Transform",
+    "permalink": "/docs/examples/widgets/transform"
+  },
+  "next": {
+    "title": "VerticalDivider Widget",
+    "permalink": "/docs/examples/widgets/vertical_divider"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/socket-host",
+  "title": "Socket Host",
+  "description": "Serves an interactive TUI over a raw TCP socket host.",
+  "source": "@site/../docs/examples/tui/socket-host.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/socket-host",
+  "permalink": "/docs/examples/tui/socket-host",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 105,
+  "frontMatter": {
+    "title": "Socket Host",
+    "description": "Serves an interactive TUI over a raw TCP socket host.",
+    "sidebar_position": 105
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Shooter",
+    "permalink": "/docs/examples/tui/shooter"
+  },
+  "next": {
+    "title": "Trace Waterfall",
+    "permalink": "/docs/examples/tui/trace"
+  }
+}

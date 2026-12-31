@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/image",
+  "title": "Image",
+  "description": "Demonstrates the Image widget with MemoryImage, UV-backed auto protocol selection, and various BoxFit modes. Uses package:image to generate a synthetic gradi...",
+  "source": "@site/../docs/examples/widgets/image.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/image",
+  "permalink": "/docs/examples/widgets/image",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 51,
+  "frontMatter": {
+    "title": "Image",
+    "description": "Demonstrates the Image widget with MemoryImage, UV-backed auto protocol selection, and various BoxFit modes. Uses package:image to generate a synthetic gradi...",
+    "sidebar_position": 51
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "HyperlinkText",
+    "permalink": "/docs/examples/widgets/hyperlink_text"
+  },
+  "next": {
+    "title": "Image protocol probe",
+    "permalink": "/docs/examples/widgets/image_probe"
+  }
+}

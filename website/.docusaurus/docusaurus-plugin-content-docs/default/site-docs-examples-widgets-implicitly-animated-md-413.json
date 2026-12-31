@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/implicitly_animated",
+  "title": "ImplicitlyAnimatedWidget",
+  "description": "Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete AnimatedBox that animates width changes. Press +/- to change width, 'c' to cycle col...",
+  "source": "@site/../docs/examples/widgets/implicitly_animated.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/implicitly_animated",
+  "permalink": "/docs/examples/widgets/implicitly_animated",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 53,
+  "frontMatter": {
+    "title": "ImplicitlyAnimatedWidget",
+    "description": "Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete AnimatedBox that animates width changes. Press +/- to change width, 'c' to cycle col...",
+    "sidebar_position": 53
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Image protocol probe",
+    "permalink": "/docs/examples/widgets/image_probe"
+  },
+  "next": {
+    "title": "InheritedWidget",
+    "permalink": "/docs/examples/widgets/inherited-widget"
+  }
+}

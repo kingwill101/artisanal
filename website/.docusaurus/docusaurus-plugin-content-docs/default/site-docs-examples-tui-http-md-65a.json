@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/http",
+  "title": "Http",
+  "description": "The http example shows how to make an http call within your Bubble Tea application.",
+  "source": "@site/../docs/examples/tui/http.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/http",
+  "permalink": "/docs/examples/tui/http",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 21,
+  "frontMatter": {
+    "title": "Http",
+    "description": "The http example shows how to make an http call within your Bubble Tea application.",
+    "sidebar_position": 21
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Hot Reload Test",
+    "permalink": "/docs/examples/tui/hot_reload_test"
+  },
+  "next": {
+    "title": "Keymap Hub",
+    "permalink": "/docs/examples/tui/keymap-hub"
+  }
+}

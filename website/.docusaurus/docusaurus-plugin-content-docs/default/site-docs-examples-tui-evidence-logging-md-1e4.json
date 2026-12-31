@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/evidence-logging",
+  "title": "Evidence Logging",
+  "description": "The evidence-logging examples show how to emit runtime TuiEvidence records to JSONL and how to parse them with TuiEvidence.tryParseLine.",
+  "source": "@site/../docs/examples/tui/evidence-logging.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/evidence-logging",
+  "permalink": "/docs/examples/tui/evidence-logging",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 10,
+  "frontMatter": {
+    "title": "Evidence Logging",
+    "description": "The evidence-logging examples show how to emit runtime TuiEvidence records to JSONL and how to parse them with TuiEvidence.tryParseLine.",
+    "sidebar_position": 10
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Debounce",
+    "permalink": "/docs/examples/tui/debounce"
+  },
+  "next": {
+    "title": "Exec",
+    "permalink": "/docs/examples/tui/exec"
+  }
+}

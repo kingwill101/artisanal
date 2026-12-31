@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/component-host",
+  "title": "Component Host",
+  "description": "Hosts Bubbles text input and spinner child components through ComponentHost.",
+  "source": "@site/../docs/examples/tui/component-host.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/component-host",
+  "permalink": "/docs/examples/tui/component-host",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 72,
+  "frontMatter": {
+    "title": "Component Host",
+    "description": "Hosts Bubbles text input and spinner child components through ComponentHost.",
+    "sidebar_position": 72
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Capability Probe",
+    "permalink": "/docs/examples/tui/capability-probe"
+  },
+  "next": {
+    "title": "Dashboard",
+    "permalink": "/docs/examples/tui/dashboard"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/rich_text",
+  "title": "RichText & TextSpan",
+  "description": "Demonstrates nested styled text spans, text alignment (left/center/right), and overflow modes (clip/ellipsis).",
+  "source": "@site/../docs/examples/widgets/rich_text.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/rich_text",
+  "permalink": "/docs/examples/widgets/rich_text",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 75,
+  "frontMatter": {
+    "title": "RichText & TextSpan",
+    "description": "Demonstrates nested styled text spans, text alignment (left/center/right), and overflow modes (clip/ellipsis).",
+    "sidebar_position": 75
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Reload host",
+    "permalink": "/docs/examples/widgets/reload"
+  },
+  "next": {
+    "title": "Row & Column Showcase",
+    "permalink": "/docs/examples/widgets/row_column"
+  }
+}

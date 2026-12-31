@@ -1,0 +1,23 @@
+{
+  "id": "components/console",
+  "title": "Print and prompt from a CLI",
+  "description": "Console handles the everyday work of talking to someone in a terminal. Use it",
+  "source": "@site/../docs/components/console.md",
+  "sourceDirName": "components",
+  "slug": "/components/console",
+  "permalink": "/docs/components/console",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Replay and trace sessions",
+    "permalink": "/docs/behaviors/replay"
+  },
+  "next": {
+    "title": "Commands and arguments",
+    "permalink": "/docs/components/args"
+  }
+}

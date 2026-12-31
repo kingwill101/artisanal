@@ -1,0 +1,23 @@
+{
+  "id": "guides/capture",
+  "title": "Native terminal captures",
+  "description": "artisanal_capture turns actual terminal cells into reusable snapshots and",
+  "source": "@site/../docs/guides/capture.md",
+  "sourceDirName": "guides",
+  "slug": "/guides/capture",
+  "permalink": "/docs/guides/capture",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Test widget apps",
+    "permalink": "/docs/guides/testing"
+  },
+  "next": {
+    "title": "Build with Liquid",
+    "permalink": "/docs/guides/experimental/liquid"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "renderer",
+  "title": "Choose where output goes",
+  "description": "A renderer decides where styled output goes. Use the terminal renderer for a",
+  "source": "@site/../docs/renderer.md",
+  "sourceDirName": ".",
+  "slug": "/renderer",
+  "permalink": "/docs/renderer",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "How it fits together",
+    "permalink": "/docs/architecture"
+  },
+  "next": {
+    "title": "Predictable widget layout",
+    "permalink": "/docs/widget_layout"
+  }
+}

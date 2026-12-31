@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/filter_chip",
+  "title": "FilterChip Showcase",
+  "description": "Demonstrates multi-selection behavior with FilterChip.",
+  "source": "@site/../docs/examples/widgets/filter_chip.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/filter_chip",
+  "permalink": "/docs/examples/widgets/filter_chip",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 43,
+  "frontMatter": {
+    "title": "FilterChip Showcase",
+    "description": "Demonstrates multi-selection behavior with FilterChip.",
+    "sidebar_position": 43
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "FadeModalBarrier",
+    "permalink": "/docs/examples/widgets/fade_modal_barrier"
+  },
+  "next": {
+    "title": "Flex Layout Showcase",
+    "permalink": "/docs/examples/widgets/flex_layout"
+  }
+}

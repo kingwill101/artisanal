@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/frame-dashboard",
+  "title": "Frame Dashboard",
+  "description": "A responsive, core-only TEA dashboard using positioned styled strings.",
+  "source": "@site/../docs/examples/tui/frame-dashboard.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/frame-dashboard",
+  "permalink": "/docs/examples/tui/frame-dashboard",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 83,
+  "frontMatter": {
+    "title": "Frame Dashboard",
+    "description": "A responsive, core-only TEA dashboard using positioned styled strings.",
+    "sidebar_position": 83
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Fluid Flow",
+    "permalink": "/docs/examples/tui/fluid"
+  },
+  "next": {
+    "title": "Frame Glide",
+    "permalink": "/docs/examples/tui/frame-glide"
+  }
+}

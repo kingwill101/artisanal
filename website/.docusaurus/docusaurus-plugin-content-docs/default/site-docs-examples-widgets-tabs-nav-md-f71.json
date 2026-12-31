@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/tabs-nav",
+  "title": "Tabs, breadcrumbs & pagination",
+  "description": "Click to navigate between tabs, trails, and pages.",
+  "source": "@site/../docs/examples/widgets/tabs-nav.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/tabs-nav",
+  "permalink": "/docs/examples/widgets/tabs-nav",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 6,
+  "frontMatter": {
+    "title": "Tabs, breadcrumbs & pagination",
+    "description": "Click to navigate between tabs, trails, and pages.",
+    "sidebar_position": 6
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Tree view",
+    "permalink": "/docs/examples/widgets/tree-view"
+  },
+  "next": {
+    "title": "Text selection",
+    "permalink": "/docs/examples/widgets/selection"
+  }
+}

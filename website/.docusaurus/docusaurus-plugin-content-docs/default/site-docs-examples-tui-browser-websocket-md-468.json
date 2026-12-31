@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/browser-websocket",
+  "title": "Browser WebSocket Host",
+  "description": "Serves a TUI to a browser over a WebSocket host server.",
+  "source": "@site/../docs/examples/tui/browser-websocket.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/browser-websocket",
+  "permalink": "/docs/examples/tui/browser-websocket",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 70,
+  "frontMatter": {
+    "title": "Browser WebSocket Host",
+    "description": "Serves a TUI to a browser over a WebSocket host server.",
+    "sidebar_position": 70
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "JSON Bridge",
+    "permalink": "/docs/examples/tui/bridge-json"
+  },
+  "next": {
+    "title": "Capability Probe",
+    "permalink": "/docs/examples/tui/capability-probe"
+  }
+}

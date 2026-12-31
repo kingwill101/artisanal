@@ -1,0 +1,23 @@
+{
+  "id": "terminal_graphics",
+  "title": "Show images in the terminal",
+  "description": "Artisanal can display images through Kitty, iTerm2, or Sixel and fall back to",
+  "source": "@site/../docs/terminal_graphics.md",
+  "sourceDirName": ".",
+  "slug": "/terminal_graphics",
+  "permalink": "/docs/terminal_graphics",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Draw with Ultraviolet",
+    "permalink": "/docs/uv"
+  },
+  "next": {
+    "title": "Render Markdown",
+    "permalink": "/docs/markdown"
+  }
+}

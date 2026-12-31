@@ -1,0 +1,23 @@
+{
+  "id": "guides/experimental/liquid",
+  "title": "Build terminal output with Liquid",
+  "description": "Liquid tags can describe panels, stacks, text, progress, and charts in a",
+  "source": "@site/../docs/guides/experimental/liquid.md",
+  "sourceDirName": "guides/experimental",
+  "slug": "/guides/experimental/liquid",
+  "permalink": "/docs/guides/experimental/liquid",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Capture terminal snapshots",
+    "permalink": "/docs/guides/capture"
+  },
+  "next": {
+    "title": "Measure terminal text",
+    "permalink": "/docs/reference/unicode"
+  }
+}

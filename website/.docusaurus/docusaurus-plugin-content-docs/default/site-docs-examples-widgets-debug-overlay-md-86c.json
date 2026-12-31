@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/debug_overlay",
+  "title": "DebugOverlay",
+  "description": "Demonstrates the built-in debug overlay via WidgetApp's debugOverlay parameter and the F12 toggle. Also shows manual PerformanceOverlay usage for the simpler...",
+  "source": "@site/../docs/examples/widgets/debug_overlay.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/debug_overlay",
+  "permalink": "/docs/examples/widgets/debug_overlay",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 33,
+  "frontMatter": {
+    "title": "DebugOverlay",
+    "description": "Demonstrates the built-in debug overlay via WidgetApp's debugOverlay parameter and the F12 toggle. Also shows manual PerformanceOverlay usage for the simpler...",
+    "sidebar_position": 33
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Debug console",
+    "permalink": "/docs/examples/widgets/debug_console"
+  },
+  "next": {
+    "title": "DecisionCard Showcase",
+    "permalink": "/docs/examples/widgets/decision_card"
+  }
+}

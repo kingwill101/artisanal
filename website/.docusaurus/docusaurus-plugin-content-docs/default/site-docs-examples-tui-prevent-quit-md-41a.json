@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/prevent-quit",
+  "title": "Prevent Quit",
+  "description": "The prevent-quit example intercepts quit and asks for confirmation first.",
+  "source": "@site/../docs/examples/tui/prevent-quit.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/prevent-quit",
+  "permalink": "/docs/examples/tui/prevent-quit",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 36,
+  "frontMatter": {
+    "title": "Prevent Quit",
+    "description": "The prevent-quit example intercepts quit and asks for confirmation first.",
+    "sidebar_position": 36
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Pipe",
+    "permalink": "/docs/examples/tui/pipe"
+  },
+  "next": {
+    "title": "Animated Progress",
+    "permalink": "/docs/examples/tui/progress-animated"
+  }
+}

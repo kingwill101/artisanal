@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/focus",
+  "title": "Focus",
+  "description": "Keyboard focus traversal across widgets and scopes.",
+  "source": "@site/../docs/examples/widgets/focus.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/focus",
+  "permalink": "/docs/examples/widgets/focus",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 45,
+  "frontMatter": {
+    "title": "Focus",
+    "description": "Keyboard focus traversal across widgets and scopes.",
+    "sidebar_position": 45
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Flex Layout Showcase",
+    "permalink": "/docs/examples/widgets/flex_layout"
+  },
+  "next": {
+    "title": "Gesture & Mouse Showcase",
+    "permalink": "/docs/examples/widgets/gesture"
+  }
+}

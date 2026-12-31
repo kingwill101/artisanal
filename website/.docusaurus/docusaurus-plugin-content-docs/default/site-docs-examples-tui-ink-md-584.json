@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/ink",
+  "title": "Ink Canvas",
+  "description": "An ink-on-paper drawing surface rendered through a braille PixelCanvas.",
+  "source": "@site/../docs/examples/tui/ink.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/ink",
+  "permalink": "/docs/examples/tui/ink",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 90,
+  "frontMatter": {
+    "title": "Ink Canvas",
+    "description": "An ink-on-paper drawing surface rendered through a braille PixelCanvas.",
+    "sidebar_position": 90
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Dependency Graph",
+    "permalink": "/docs/examples/tui/graph"
+  },
+  "next": {
+    "title": "Koi Pond",
+    "permalink": "/docs/examples/tui/koi"
+  }
+}

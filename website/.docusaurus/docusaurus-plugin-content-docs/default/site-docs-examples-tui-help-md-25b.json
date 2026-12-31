@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/help",
+  "title": "Help",
+  "description": "The help example shows how to use the help bubble to display help to the user of your application.",
+  "source": "@site/../docs/examples/tui/help.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/help",
+  "permalink": "/docs/examples/tui/help",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 19,
+  "frontMatter": {
+    "title": "Help",
+    "description": "The help example shows how to use the help bubble to display help to the user of your application.",
+    "sidebar_position": 19
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Harness Demo",
+    "permalink": "/docs/examples/tui/harness_demo"
+  },
+  "next": {
+    "title": "Hot Reload Test",
+    "permalink": "/docs/examples/tui/hot_reload_test"
+  }
+}

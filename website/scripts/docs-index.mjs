@@ -11,18 +11,18 @@
 // Content sources
 // ---------------
 // - Docs: docs/**/*.md (excluding generated docs/examples/ and files listed in
-//   the Docusaurus `exclude` option). Titles/descriptions come from YAML
+//   the frozen exclude list below). Titles/descriptions come from YAML
 //   frontmatter when present, otherwise from the first H1 and first paragraph.
-// - Ordering: explicit sidebar doc ids are parsed from sidebars.ts in source
-//   order; published docs not listed in the sidebar follow alphabetically by
-//   doc id. If sidebars.ts cannot be parsed, all docs are alphabetical.
+// - Ordering: sidebar doc ids are read from the committed
+//   scripts/sidebars-data.json snapshot (frozen from the old Docusaurus
+//   sidebars.ts when the Jaspr site replaced it); published docs not listed in
+//   the snapshot follow alphabetically by doc id. If the snapshot cannot be
+//   read, all docs are alphabetical.
 // - Examples: website/scripts/examples.json, grouped by category (categories
 //   sorted alphabetically, entries by `order` then `slug`).
-// - Absolute URLs: site `url`, `baseUrl`, `title`, `tagline`, docs
-//   `routeBasePath` and `exclude` are read from docusaurus.config.ts with
-//   regexes. The config is TypeScript and cannot be imported from plain Node,
-//   so this extraction is intentionally small and fragile to config syntax
-//   changes -- keep those values as simple string literals in the config.
+// - Absolute URLs: site URL/title/tagline and docs route base/exclude are the
+//   frozen site config below (previously read from docusaurus.config.ts, which
+//   the Jaspr migration removed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,37 +31,24 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 export const websiteDir = join(scriptDir, '..');
 export const repoRoot = join(websiteDir, '..');
 export const docsDir = join(repoRoot, 'docs');
-const configPath = join(websiteDir, 'docusaurus.config.ts');
-const sidebarsPath = join(websiteDir, 'sidebars.ts');
+const sidebarsPath = join(scriptDir, 'sidebars-data.json');
 const registryPath = join(scriptDir, 'examples.json');
 
-function configString(config, key, fallback = null) {
-  const match = config.match(
-    new RegExp(`^\\s*${key}:\\s*['"]([^'"]+)['"]`, 'm'),
-  );
-  if (match) return match[1];
-  if (fallback !== null) return fallback;
-  throw new Error(
-    `Could not read \`${key}\` from docusaurus.config.ts (expected a plain string literal)`,
-  );
-}
-
-function configExcludeList(config) {
-  const match = config.match(/exclude:\s*\[([^\]]*)\]/);
-  if (!match) return [];
-  return [...match[1].matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
-}
+// Frozen copy of the values docs-index.mjs used to extract from
+// docusaurus.config.ts. The Jaspr site reads the equivalent values from its
+// own Dart loaders; keep these in sync if the published catalog metadata
+// changes.
+const SITE_CONFIG = Object.freeze({
+  title: 'Artisanal',
+  tagline: 'Build polished command-line tools and terminal apps in Dart',
+  url: 'https://artisanal.dev',
+  baseUrl: '/',
+  routeBasePath: 'docs',
+  exclude: ['workspace_architecture.md'],
+});
 
 function parseConfig() {
-  const config = readFileSync(configPath, 'utf8');
-  return {
-    title: configString(config, 'title', 'Artisanal'),
-    tagline: configString(config, 'tagline', ''),
-    url: configString(config, 'url'),
-    baseUrl: configString(config, 'baseUrl'),
-    routeBasePath: configString(config, 'routeBasePath', 'docs'),
-    exclude: configExcludeList(config),
-  };
+  return { ...SITE_CONFIG, exclude: [...SITE_CONFIG.exclude] };
 }
 
 function normalizePath(value) {
@@ -197,14 +184,16 @@ function normalizeDocSlug(id) {
 
 function readSidebarOrder() {
   if (!existsSync(sidebarsPath)) return null;
-  const text = readFileSync(sidebarsPath, 'utf8');
-  const ids = [];
-  const pattern =
-    /\{\s*type:\s*['"]doc['"]\s*,\s*id:\s*['"]([^'"]+)['"]/g;
-  for (const match of text.matchAll(pattern)) {
-    if (!ids.includes(match[1])) ids.push(match[1]);
+  try {
+    const snapshot = JSON.parse(readFileSync(sidebarsPath, 'utf8'));
+    const ids = Array.isArray(snapshot.docIds)
+      ? snapshot.docIds.filter((id) => typeof id === 'string')
+      : [];
+    const unique = [...new Set(ids)];
+    return unique.length > 0 ? unique : null;
+  } catch {
+    return null;
   }
-  return ids.length > 0 ? ids : null;
 }
 
 function buildDocs(config) {

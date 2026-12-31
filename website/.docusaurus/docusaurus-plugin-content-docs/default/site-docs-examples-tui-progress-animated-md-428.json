@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/progress-animated",
+  "title": "Animated Progress",
+  "description": "The progress-animated example shows how to build a progress bar with an animated progression.",
+  "source": "@site/../docs/examples/tui/progress-animated.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/progress-animated",
+  "permalink": "/docs/examples/tui/progress-animated",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 37,
+  "frontMatter": {
+    "title": "Animated Progress",
+    "description": "The progress-animated example shows how to build a progress bar with an animated progression.",
+    "sidebar_position": 37
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Prevent Quit",
+    "permalink": "/docs/examples/tui/prevent-quit"
+  },
+  "next": {
+    "title": "Download Progress",
+    "permalink": "/docs/examples/tui/progress-download"
+  }
+}

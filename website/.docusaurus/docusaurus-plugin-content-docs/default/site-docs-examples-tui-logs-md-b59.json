@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/logs",
+  "title": "Log Explorer",
+  "description": "A streaming log explorer demo built on IncrementalFilter and ListNavigationBehavior.",
+  "source": "@site/../docs/examples/tui/logs.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/logs",
+  "permalink": "/docs/examples/tui/logs",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 93,
+  "frontMatter": {
+    "title": "Log Explorer",
+    "description": "A streaming log explorer demo built on IncrementalFilter and ListNavigationBehavior.",
+    "sidebar_position": 93
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Layout Splits",
+    "permalink": "/docs/examples/tui/layout-splits"
+  },
+  "next": {
+    "title": "Metadata View",
+    "permalink": "/docs/examples/tui/metadata"
+  }
+}

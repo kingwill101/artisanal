@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/textinputs",
+  "title": "Multiple Text Inputs",
+  "description": "The textinputs example shows multiple textinputs and being able to switch focus between them as well as changing the cursor mode.",
+  "source": "@site/../docs/examples/tui/textinputs.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/textinputs",
+  "permalink": "/docs/examples/tui/textinputs",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 56,
+  "frontMatter": {
+    "title": "Multiple Text Inputs",
+    "description": "The textinputs example shows multiple textinputs and being able to switch focus between them as well as changing the cursor mode.",
+    "sidebar_position": 56
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Text Input",
+    "permalink": "/docs/examples/tui/textinput"
+  },
+  "next": {
+    "title": "Timer",
+    "permalink": "/docs/examples/tui/timer"
+  }
+}

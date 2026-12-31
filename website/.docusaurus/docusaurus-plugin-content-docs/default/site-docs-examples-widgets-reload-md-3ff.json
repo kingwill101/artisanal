@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/reload",
+  "title": "Reload host",
+  "description": "Hot-reload host shell for widget apps.",
+  "source": "@site/../docs/examples/widgets/reload.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/reload",
+  "permalink": "/docs/examples/widgets/reload",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 74,
+  "frontMatter": {
+    "title": "Reload host",
+    "description": "Hot-reload host shell for widget apps.",
+    "sidebar_position": 74
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "RangeSlider Showcase",
+    "permalink": "/docs/examples/widgets/range_slider"
+  },
+  "next": {
+    "title": "RichText & TextSpan",
+    "permalink": "/docs/examples/widgets/rich_text"
+  }
+}

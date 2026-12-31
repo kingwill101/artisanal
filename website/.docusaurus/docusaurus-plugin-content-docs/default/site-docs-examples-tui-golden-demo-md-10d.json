@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/golden-demo",
+  "title": "Golden Demo",
+  "description": "Renderer and input-decoder parity demo with progress, hyperlinks, and log output.",
+  "source": "@site/../docs/examples/tui/golden-demo.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/golden-demo",
+  "permalink": "/docs/examples/tui/golden-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 88,
+  "frontMatter": {
+    "title": "Golden Demo",
+    "description": "Renderer and input-decoder parity demo with progress, hyperlinks, and log output.",
+    "sidebar_position": 88
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Globe",
+    "permalink": "/docs/examples/tui/globe"
+  },
+  "next": {
+    "title": "Dependency Graph",
+    "permalink": "/docs/examples/tui/graph"
+  }
+}

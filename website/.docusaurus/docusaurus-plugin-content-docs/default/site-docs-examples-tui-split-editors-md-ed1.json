@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/split-editors",
+  "title": "Split Editors",
+  "description": "The split-editors example shows multiple textareas being used in a single application and being able to switch focus between them.",
+  "source": "@site/../docs/examples/tui/split-editors.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/split-editors",
+  "permalink": "/docs/examples/tui/split-editors",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 48,
+  "frontMatter": {
+    "title": "Split Editors",
+    "description": "The split-editors example shows multiple textareas being used in a single application and being able to switch focus between them.",
+    "sidebar_position": 48
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Spinners",
+    "permalink": "/docs/examples/tui/spinners"
+  },
+  "next": {
+    "title": "Stop Watch",
+    "permalink": "/docs/examples/tui/stopwatch"
+  }
+}

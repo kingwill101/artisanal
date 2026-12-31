@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/paginator",
+  "title": "Paginator",
+  "description": "The paginator example shows how to build a simple paginated list.",
+  "source": "@site/../docs/examples/tui/paginator.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/paginator",
+  "permalink": "/docs/examples/tui/paginator",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 34,
+  "frontMatter": {
+    "title": "Paginator",
+    "description": "The paginator example shows how to build a simple paginated list.",
+    "sidebar_position": 34
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Pager",
+    "permalink": "/docs/examples/tui/pager"
+  },
+  "next": {
+    "title": "Pipe",
+    "permalink": "/docs/examples/tui/pipe"
+  }
+}

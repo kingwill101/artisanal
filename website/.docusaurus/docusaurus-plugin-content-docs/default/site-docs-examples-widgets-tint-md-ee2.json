@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/tint",
+  "title": "Tint",
+  "description": "Demonstrates the Tint widget with different colors and opacity levels. Cycle through colors with 'c' and adjust opacity with +/-.",
+  "source": "@site/../docs/examples/widgets/tint.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/tint",
+  "permalink": "/docs/examples/widgets/tint",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 87,
+  "frontMatter": {
+    "title": "Tint",
+    "description": "Demonstrates the Tint widget with different colors and opacity levels. Cycle through colors with 'c' and adjust opacity with +/-.",
+    "sidebar_position": 87
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Theme & MediaQuery Showcase",
+    "permalink": "/docs/examples/widgets/theme"
+  },
+  "next": {
+    "title": "Tooltip trace",
+    "permalink": "/docs/examples/widgets/tooltip_trace"
+  }
+}

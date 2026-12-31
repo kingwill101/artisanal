@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/border_showcase",
+  "title": "Border Showcase",
+  "description": "The border_showcase example shows border styles, titles, and colors.",
+  "source": "@site/../docs/examples/tui/border_showcase.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/border_showcase",
+  "permalink": "/docs/examples/tui/border_showcase",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 3,
+  "frontMatter": {
+    "title": "Border Showcase",
+    "description": "The border_showcase example shows border styles, titles, and colors.",
+    "sidebar_position": 3
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Autocomplete",
+    "permalink": "/docs/examples/tui/autocomplete"
+  },
+  "next": {
+    "title": "Cell Buffer",
+    "permalink": "/docs/examples/tui/cellbuffer"
+  }
+}

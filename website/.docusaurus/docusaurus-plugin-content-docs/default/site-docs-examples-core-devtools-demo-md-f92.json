@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/devtools-demo",
+  "title": "DevTools counter",
+  "description": "Counter with the debug overlay; press m to cycle modes.",
+  "source": "@site/../docs/examples/core/devtools-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/devtools-demo",
+  "permalink": "/docs/examples/core/devtools-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 16,
+  "frontMatter": {
+    "title": "DevTools counter",
+    "description": "Counter with the debug overlay; press m to cycle modes.",
+    "sidebar_position": 16
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Inline animation",
+    "permalink": "/docs/examples/core/inline-animation-demo"
+  },
+  "next": {
+    "title": "Multi search",
+    "permalink": "/docs/examples/core/multi-search-demo"
+  }
+}

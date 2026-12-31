@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/popup_menu_button",
+  "title": "PopupMenuButton Showcase",
+  "description": "Demonstrates PopupMenuButton, PopupMenuItem, CheckedPopupMenuItem, and PopupMenuDivider.",
+  "source": "@site/../docs/examples/widgets/popup_menu_button.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/popup_menu_button",
+  "permalink": "/docs/examples/widgets/popup_menu_button",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 71,
+  "frontMatter": {
+    "title": "PopupMenuButton Showcase",
+    "description": "Demonstrates PopupMenuButton, PopupMenuItem, CheckedPopupMenuItem, and PopupMenuDivider.",
+    "sidebar_position": 71
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Overlay",
+    "permalink": "/docs/examples/widgets/overlay"
+  },
+  "next": {
+    "title": "Enhanced ProgressIndicator Styles",
+    "permalink": "/docs/examples/widgets/progress_styles"
+  }
+}

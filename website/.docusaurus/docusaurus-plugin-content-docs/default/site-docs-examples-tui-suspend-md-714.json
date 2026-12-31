@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/suspend",
+  "title": "Suspend",
+  "description": "The suspend example demonstrates suspend and resume, ported from Bubble Tea.",
+  "source": "@site/../docs/examples/tui/suspend.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/suspend",
+  "permalink": "/docs/examples/tui/suspend",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 50,
+  "frontMatter": {
+    "title": "Suspend",
+    "description": "The suspend example demonstrates suspend and resume, ported from Bubble Tea.",
+    "sidebar_position": 50
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Stop Watch",
+    "permalink": "/docs/examples/tui/stopwatch"
+  },
+  "next": {
+    "title": "Table",
+    "permalink": "/docs/examples/tui/table"
+  }
+}

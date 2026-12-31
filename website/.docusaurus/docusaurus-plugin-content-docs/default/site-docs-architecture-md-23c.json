@@ -1,0 +1,23 @@
+{
+  "id": "architecture",
+  "title": "How Artisanal fits together",
+  "description": "You do not have to adopt the whole stack to use Artisanal. A command-line tool",
+  "source": "@site/../docs/architecture.md",
+  "sourceDirName": ".",
+  "slug": "/architecture",
+  "permalink": "/docs/architecture",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Concepts overview",
+    "permalink": "/docs/concepts/"
+  },
+  "next": {
+    "title": "Choose where output goes",
+    "permalink": "/docs/renderer"
+  }
+}

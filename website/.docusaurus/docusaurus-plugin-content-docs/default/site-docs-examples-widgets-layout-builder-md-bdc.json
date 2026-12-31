@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/layout_builder",
+  "title": "LayoutBuilder Widget",
+  "description": "Demonstrates using LayoutBuilder to build responsive layouts based on available constraints from MediaQuery.",
+  "source": "@site/../docs/examples/widgets/layout_builder.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/layout_builder",
+  "permalink": "/docs/examples/widgets/layout_builder",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 59,
+  "frontMatter": {
+    "title": "LayoutBuilder Widget",
+    "description": "Demonstrates using LayoutBuilder to build responsive layouts based on available constraints from MediaQuery.",
+    "sidebar_position": 59
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Layout primitives",
+    "permalink": "/docs/examples/widgets/layout"
+  },
+  "next": {
+    "title": "LimitedBox",
+    "permalink": "/docs/examples/widgets/limited_box"
+  }
+}

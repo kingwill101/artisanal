@@ -1,0 +1,23 @@
+{
+  "id": "inline_tui",
+  "title": "Share the terminal screen with an inline TUI",
+  "description": "Inline TUIs render on the terminal's primary screen instead of the alternate",
+  "source": "@site/../docs/inline_tui.md",
+  "sourceDirName": ".",
+  "slug": "/inline_tui",
+  "permalink": "/docs/inline_tui",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Adapt terminal colors",
+    "permalink": "/docs/colorprofile"
+  },
+  "next": {
+    "title": "Replay and trace sessions",
+    "permalink": "/docs/replay"
+  }
+}

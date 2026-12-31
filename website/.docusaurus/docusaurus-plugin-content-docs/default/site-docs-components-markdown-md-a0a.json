@@ -1,0 +1,23 @@
+{
+  "id": "components/markdown",
+  "title": "Render Markdown in the terminal",
+  "description": "Artisanal offers a quick ANSI renderer for inline content and a richer Glamour",
+  "source": "@site/../docs/components/markdown.md",
+  "sourceDirName": "components",
+  "slug": "/components/markdown",
+  "permalink": "/docs/components/markdown",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Show terminal images",
+    "permalink": "/docs/components/terminal_graphics"
+  },
+  "next": {
+    "title": "Draw charts",
+    "permalink": "/docs/components/charting"
+  }
+}

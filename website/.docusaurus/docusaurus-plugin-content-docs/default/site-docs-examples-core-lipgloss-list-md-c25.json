@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/lipgloss-list",
+  "title": "Styled lists",
+  "description": "Lip Gloss lists, enumerators, and nested trees-as-lists.",
+  "source": "@site/../docs/examples/core/lipgloss-list.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/lipgloss-list",
+  "permalink": "/docs/examples/core/lipgloss-list",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 2,
+  "frontMatter": {
+    "title": "Styled lists",
+    "description": "Lip Gloss lists, enumerators, and nested trees-as-lists.",
+    "sidebar_position": 2
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Styled tables",
+    "permalink": "/docs/examples/core/lipgloss-table"
+  },
+  "next": {
+    "title": "Styled trees",
+    "permalink": "/docs/examples/core/lipgloss-tree"
+  }
+}

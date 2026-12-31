@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/render-recorder-demo",
+  "title": "Render recorder",
+  "description": "Render capture: generations, parsed lines, structured reports.",
+  "source": "@site/../docs/examples/core/render-recorder-demo.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/render-recorder-demo",
+  "permalink": "/docs/examples/core/render-recorder-demo",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 13,
+  "frontMatter": {
+    "title": "Render recorder",
+    "description": "Render capture: generations, parsed lines, structured reports.",
+    "sidebar_position": 13
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Lip Gloss layout",
+    "permalink": "/docs/examples/core/lipgloss-layout"
+  },
+  "next": {
+    "title": "Scanner spinner",
+    "permalink": "/docs/examples/core/scanner-demo"
+  }
+}

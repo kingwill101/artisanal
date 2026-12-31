@@ -1,0 +1,23 @@
+{
+  "id": "replay",
+  "title": "Record and replay TUI sessions",
+  "description": "Replay turns a stream of terminal events into a repeatable session. Use it to",
+  "source": "@site/../docs/replay.md",
+  "sourceDirName": ".",
+  "slug": "/replay",
+  "permalink": "/docs/replay",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Share the terminal screen",
+    "permalink": "/docs/inline_tui"
+  },
+  "next": {
+    "title": "Print and prompt",
+    "permalink": "/docs/console"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/block_focus",
+  "title": "BlockFocus",
+  "description": "Demonstrates blocking keyboard events from reaching child widgets. Toggle blocking on/off with 'b' and observe key events being consumed or passed through to...",
+  "source": "@site/../docs/examples/widgets/block_focus.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/block_focus",
+  "permalink": "/docs/examples/widgets/block_focus",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 18,
+  "frontMatter": {
+    "title": "BlockFocus",
+    "description": "Demonstrates blocking keyboard events from reaching child widgets. Toggle blocking on/off with 'b' and observe key events being consumed or passed through to...",
+    "sidebar_position": 18
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Badge Showcase",
+    "permalink": "/docs/examples/widgets/badge_showcase"
+  },
+  "next": {
+    "title": "Builder Widget",
+    "permalink": "/docs/examples/widgets/builder"
+  }
+}

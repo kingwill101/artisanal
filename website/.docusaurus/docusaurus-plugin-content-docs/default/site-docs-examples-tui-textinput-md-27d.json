@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/textinput",
+  "title": "Text Input",
+  "description": "The textinput example demonstrates a simple Bubble Tea application using a textinput bubble.",
+  "source": "@site/../docs/examples/tui/textinput.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/textinput",
+  "permalink": "/docs/examples/tui/textinput",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 55,
+  "frontMatter": {
+    "title": "Text Input",
+    "description": "The textinput example demonstrates a simple Bubble Tea application using a textinput bubble.",
+    "sidebar_position": 55
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Text Area",
+    "permalink": "/docs/examples/tui/textarea"
+  },
+  "next": {
+    "title": "Multiple Text Inputs",
+    "permalink": "/docs/examples/tui/textinputs"
+  }
+}

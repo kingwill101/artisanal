@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/trace",
+  "title": "Trace Waterfall",
+  "description": "A request-trace waterfall viewer built on TuiTrace event shapes.",
+  "source": "@site/../docs/examples/tui/trace.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/trace",
+  "permalink": "/docs/examples/tui/trace",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 106,
+  "frontMatter": {
+    "title": "Trace Waterfall",
+    "description": "A request-trace waterfall viewer built on TuiTrace event shapes.",
+    "sidebar_position": 106
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Socket Host",
+    "permalink": "/docs/examples/tui/socket-host"
+  },
+  "next": {
+    "title": "Unicode Inspector",
+    "permalink": "/docs/examples/tui/unicode"
+  }
+}

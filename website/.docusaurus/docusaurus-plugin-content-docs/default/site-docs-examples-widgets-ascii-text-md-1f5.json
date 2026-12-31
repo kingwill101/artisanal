@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/ascii_text",
+  "title": "AsciiText & AsciiFont",
+  "description": "Demonstrates AsciiText, StyledAsciiText, and the four built-in AsciiFont styles. Press 'f' to cycle fonts, 's' to toggle styled mode.",
+  "source": "@site/../docs/examples/widgets/ascii_text.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/ascii_text",
+  "permalink": "/docs/examples/widgets/ascii_text",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 16,
+  "frontMatter": {
+    "title": "AsciiText & AsciiFont",
+    "description": "Demonstrates AsciiText, StyledAsciiText, and the four built-in AsciiFont styles. Press 'f' to cycle fonts, 's' to toggle styled mode.",
+    "sidebar_position": 16
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "ArtisanalApp",
+    "permalink": "/docs/examples/widgets/artisanal_app"
+  },
+  "next": {
+    "title": "Badge Showcase",
+    "permalink": "/docs/examples/widgets/badge_showcase"
+  }
+}

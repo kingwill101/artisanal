@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/sparkline_enhancements",
+  "title": "Sparkline Enhancements Showcase",
+  "description": "Demonstrates the new SparklineChart features: - Color gradient (low → high value coloring) - Configurable baseline (values at/below render as empty) - Explic...",
+  "source": "@site/../docs/examples/widgets/sparkline_enhancements.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/sparkline_enhancements",
+  "permalink": "/docs/examples/widgets/sparkline_enhancements",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 78,
+  "frontMatter": {
+    "title": "Sparkline Enhancements Showcase",
+    "description": "Demonstrates the new SparklineChart features: - Color gradient (low → high value coloring) - Configurable baseline (values at/below render as empty) - Explic...",
+    "sidebar_position": 78
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "ScrollArea & ScrollView Showcase",
+    "permalink": "/docs/examples/widgets/scroll_area"
+  },
+  "next": {
+    "title": "SplitView & Sidebar Showcase",
+    "permalink": "/docs/examples/widgets/splitview_sidebar"
+  }
+}

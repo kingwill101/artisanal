@@ -1,0 +1,23 @@
+{
+  "id": "editors/editing",
+  "title": "Editing and commands",
+  "description": "The editor core supports two complementary styles:",
+  "source": "@site/../docs/editors/editing.md",
+  "sourceDirName": "editors",
+  "slug": "/editors/editing",
+  "permalink": "/docs/editors/editing",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Fundamentals",
+    "permalink": "/docs/editors/fundamentals"
+  },
+  "next": {
+    "title": "Editor presentation",
+    "permalink": "/docs/editors/presentation"
+  }
+}

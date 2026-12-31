@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/kitchen-sink",
+  "title": "Kitchen Sink",
+  "description": "The kitchen-sink example is a composite demo of many bubbles at once.",
+  "source": "@site/../docs/examples/tui/kitchen-sink.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/kitchen-sink",
+  "permalink": "/docs/examples/tui/kitchen-sink",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 23,
+  "frontMatter": {
+    "title": "Kitchen Sink",
+    "description": "The kitchen-sink example is a composite demo of many bubbles at once.",
+    "sidebar_position": 23
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Keymap Hub",
+    "permalink": "/docs/examples/tui/keymap-hub"
+  },
+  "next": {
+    "title": "Layout",
+    "permalink": "/docs/examples/tui/layout"
+  }
+}

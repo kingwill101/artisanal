@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/clip_rect",
+  "title": "ClipRect Widget",
+  "description": "Demonstrates using ClipRect to clip child content to a specified width and/or height without ellipsis.",
+  "source": "@site/../docs/examples/widgets/clip_rect.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/clip_rect",
+  "permalink": "/docs/examples/widgets/clip_rect",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 25,
+  "frontMatter": {
+    "title": "ClipRect Widget",
+    "description": "Demonstrates using ClipRect to clip child content to a specified width and/or height without ellipsis.",
+    "sidebar_position": 25
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "CircularProgressIndicator Showcase",
+    "permalink": "/docs/examples/widgets/circular_progress_indicator"
+  },
+  "next": {
+    "title": "Code editor",
+    "permalink": "/docs/examples/widgets/code-editor"
+  }
+}

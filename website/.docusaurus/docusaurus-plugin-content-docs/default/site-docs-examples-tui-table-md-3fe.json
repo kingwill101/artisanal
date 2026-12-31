@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/table",
+  "title": "Table",
+  "description": "The table example demonstrates the table bubble being used to display tabular data.",
+  "source": "@site/../docs/examples/tui/table.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/table",
+  "permalink": "/docs/examples/tui/table",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 51,
+  "frontMatter": {
+    "title": "Table",
+    "description": "The table example demonstrates the table bubble being used to display tabular data.",
+    "sidebar_position": 51
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Suspend",
+    "permalink": "/docs/examples/tui/suspend"
+  },
+  "next": {
+    "title": "Table Resize",
+    "permalink": "/docs/examples/tui/table-resize"
+  }
+}

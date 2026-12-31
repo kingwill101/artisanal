@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/animated_tint",
+  "title": "AnimatedTint & FadeTint",
+  "description": "Demonstrates AnimatedTint (animates between two colors) and FadeTint (fades a single color in/out). Press 'a' to restart AnimatedTint, 'f' to toggle FadeTint...",
+  "source": "@site/../docs/examples/widgets/animated_tint.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/animated_tint",
+  "permalink": "/docs/examples/widgets/animated_tint",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 14,
+  "frontMatter": {
+    "title": "AnimatedTint & FadeTint",
+    "description": "Demonstrates AnimatedTint (animates between two colors) and FadeTint (fades a single color in/out). Press 'a' to restart AnimatedTint, 'f' to toggle FadeTint...",
+    "sidebar_position": 14
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "ActionChip Showcase",
+    "permalink": "/docs/examples/widgets/action_chip"
+  },
+  "next": {
+    "title": "ArtisanalApp",
+    "permalink": "/docs/examples/widgets/artisanal_app"
+  }
+}

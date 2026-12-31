@@ -1,0 +1,215 @@
+/// Server entrypoint for the Jaspr static docs site.
+library;
+
+import 'package:jaspr/server.dart';
+import 'package:jaspr_content/components/callout.dart';
+import 'package:jaspr_content/components/sidebar.dart';
+import 'package:jaspr_content/jaspr_content.dart';
+import 'package:jaspr_router/jaspr_router.dart';
+import 'package:markdown/markdown.dart' as md;
+
+import 'components/example_embed.dart';
+import 'components/examples_index.dart';
+import 'components/home_page.dart';
+import 'components/link_rewrite_extension.dart';
+import 'components/not_found_page.dart';
+import 'components/run_snippet.dart';
+import 'components/search_page.dart';
+import 'components/site_header.dart';
+import 'layouts/home_layout.dart';
+import 'markdown/full_dart_fence_syntax.dart';
+import 'server/examples_registry.dart';
+import 'server/llms_txt.dart';
+import 'server/redirects.dart';
+import 'server/repo_docs.dart';
+import 'server/search_index.dart';
+import 'theme/site_theme.dart';
+import 'main.server.options.dart';
+
+void main() {
+  Jaspr.initializeApp(options: defaultServerOptions);
+
+  final repoDocs = loadRepoDocs();
+  final registry = ExamplesRegistry.load();
+
+  final sidebarGroups = buildSidebarGroups(repoDocs, registry);
+  final docsLayout = DocsLayout(
+    header: const SiteHeader(showSidebarToggle: true),
+    sidebar: Sidebar(groups: sidebarGroups),
+  );
+
+  // Every page shares one config; pages select their layout with frontmatter.
+  // Docs come from the real repository files (RepoDoc.toMemoryPage), examples
+  // come from the real examples.json registry (buildExamplePages), and raw
+  // text endpoints (llms.txt, search-index.json) use rawOutputPattern.
+  final configResolver = PageConfig.all(
+    enableFrontmatter: true,
+    dataLoaders: [FilesystemDataLoader('content/_data')],
+    templateEngine: MustacheTemplateEngine(),
+    parsers: [
+      MarkdownParser(
+        documentBuilder: (page) => md.Document(
+          blockSyntaxes: const [
+            FullDartFenceSyntax(),
+            ...MarkdownParser.defaultBlockSyntaxes,
+          ],
+          extensionSet: md.ExtensionSet.gitHubWeb,
+        ),
+      ),
+    ],
+    rawOutputPattern: RegExp(r'^(?:llms\.txt|search-index\.json)$'),
+    extensions: [
+      HeadingAnchorsExtension(),
+      TableOfContentsExtension(),
+      LinkRewriteExtension(),
+    ],
+    components: [
+      Callout(),
+      CustomComponent(
+        pattern: 'HomePage',
+        builder: (_, _, _) => const HomePage(),
+      ),
+      CustomComponent(
+        pattern: 'ExamplesIndex',
+        builder: (_, _, _) => const ExamplesIndex(),
+      ),
+      CustomComponent(
+        pattern: 'LiveDemo',
+        builder: (_, attributes, _) => liveDemoFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'RunSnippet',
+        builder: (_, attributes, _) => snippetFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'FullSnippet',
+        builder: (_, attributes, _) => fullSnippetFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'ExampleEmbed',
+        builder: (_, attributes, _) => ExampleEmbed(
+          slug: attr(attributes, 'slug') ?? '',
+          category: attr(attributes, 'category'),
+        ),
+      ),
+      CustomComponent(
+        pattern: 'SearchPage',
+        builder: (_, _, _) => const SearchPage(),
+      ),
+      CustomComponent(
+        pattern: 'NotFoundPage',
+        builder: (_, _, _) => const NotFoundPage(),
+      ),
+    ],
+    layouts: [docsLayout, const HomeLayout()],
+    theme: buildContentTheme(),
+  );
+
+  runApp(
+    ContentApp.custom(
+      loaders: [
+        FilesystemLoader('content', filterExtensions: {'.md'}),
+        MemoryLoader(
+          pages: [
+            ...buildExamplePages(registry),
+            ...repoDocs.map((doc) => doc.toMemoryPage()),
+            MemoryPage(
+              path: 'llms.txt',
+              keepSuffix: true,
+              content: buildLlmsTxt(repoDocs, registry),
+            ),
+            MemoryPage(
+              path: 'search-index.json',
+              keepSuffix: true,
+              content: buildSearchIndexJson(repoDocs, registry),
+            ),
+          ],
+        ),
+      ],
+      configResolver: configResolver,
+      routerBuilder: (routes) => Router(
+        routes: [
+          for (final group in routes) ...group,
+          // `_redirects` starts with `_`, which jaspr_content treats as a
+          // private page path; add it as a raw route instead so both the dev
+          // server and static generation can serve it. tool/build.dart moves
+          // the generated file to the output root.
+          Route(
+            path: '/_redirects',
+            builder: (context, state) => Builder(
+              builder: (context) {
+                context.setHeader('Content-Type', 'text/plain; charset=utf-8');
+                context.setStatusCode(200, responseBody: buildRedirects());
+                return Component.fragment([]);
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Sidebar groups mirror the old IA categories, take item labels from each
+/// real doc's leading H1, and add the generated example gallery/categories.
+List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry registry) {
+  final byGroup = <String, List<RepoDoc>>{};
+  for (final doc in docs) {
+    byGroup.putIfAbsent(categoryLabelForDoc(doc), () => []).add(doc);
+  }
+  const order = ['Getting Started', 'Concepts', 'Behaviors', 'Components', 'Guides', 'Reference'];
+  return [
+    for (final group in order)
+      if (byGroup[group] case final items?)
+        SidebarGroup(
+          title: group,
+          links: [for (final doc in items) SidebarLink(text: doc.title, href: doc.url)],
+        ),
+    SidebarGroup(
+      title: 'Examples',
+      links: [
+        const SidebarLink(text: 'Example gallery', href: '/docs/examples'),
+        for (final category in registry.categories)
+          SidebarLink(text: category.label, href: '/docs/examples#${category.id}'),
+      ],
+    ),
+  ];
+}
+
+/// Generates one page per examples.json entry (plus the gallery index),
+/// replacing the Docusaurus sync-examples.mjs markdown generation.
+List<MemoryPage> buildExamplePages(ExamplesRegistry registry) {
+  return [
+    MemoryPage(
+      path: 'docs/examples/index.md',
+      content: '''
+---
+title: Examples
+description: Every example entry from website/scripts/examples.json, generated as a route.
+layout: docs
+---
+
+<ExamplesIndex />
+''',
+    ),
+    for (final entry in registry.entries)
+      MemoryPage(
+        path: 'docs/examples/${entry.category}/${entry.slug}.md',
+        content: '''
+---
+title: ${_yaml(entry.title)}
+description: ${_yaml(entry.tagline)}
+layout: docs
+---
+
+<ExampleEmbed category="${_escapeAttribute(entry.category)}" slug="${_escapeAttribute(entry.slug)}" />
+''',
+      ),
+  ];
+}
+
+String _yaml(String value) =>
+    '"${value.replaceAll(r'\\', r'\\\\').replaceAll('"', r'\"').replaceAll('\n', ' ')}"';
+
+String _escapeAttribute(String value) =>
+    value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');

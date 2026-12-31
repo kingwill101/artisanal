@@ -1,0 +1,23 @@
+{
+  "id": "widget_layout",
+  "title": "Predictable widget layout",
+  "description": "Artisanal widgets measure positions and sizes in terminal cells. A layout has",
+  "source": "@site/../docs/widget_layout.md",
+  "sourceDirName": ".",
+  "slug": "/widget_layout",
+  "permalink": "/docs/widget_layout",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Choose where output goes",
+    "permalink": "/docs/renderer"
+  },
+  "next": {
+    "title": "Behaviors overview",
+    "permalink": "/docs/behaviors/"
+  }
+}

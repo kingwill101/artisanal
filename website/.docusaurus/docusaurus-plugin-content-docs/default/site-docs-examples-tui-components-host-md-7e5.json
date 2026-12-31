@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/components-host",
+  "title": "Components Host",
+  "description": "The components-host example hosts view components in a demo shell.",
+  "source": "@site/../docs/examples/tui/components-host.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/components-host",
+  "permalink": "/docs/examples/tui/components-host",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 6,
+  "frontMatter": {
+    "title": "Components Host",
+    "description": "The components-host example hosts view components in a demo shell.",
+    "sidebar_position": 6
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Chat",
+    "permalink": "/docs/examples/tui/chat"
+  },
+  "next": {
+    "title": "Composable Views",
+    "permalink": "/docs/examples/tui/composable-views"
+  }
+}

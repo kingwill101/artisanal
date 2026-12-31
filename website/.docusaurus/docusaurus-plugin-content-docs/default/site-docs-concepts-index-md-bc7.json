@@ -1,0 +1,23 @@
+{
+  "id": "concepts/index",
+  "title": "Concepts",
+  "description": "These pages explain the mental models behind Artisanal: how the pieces fit",
+  "source": "@site/../docs/concepts/index.md",
+  "sourceDirName": "concepts",
+  "slug": "/concepts/",
+  "permalink": "/docs/concepts/",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Start here",
+    "permalink": "/docs/docs_index"
+  },
+  "next": {
+    "title": "How it fits together",
+    "permalink": "/docs/concepts/architecture"
+  }
+}

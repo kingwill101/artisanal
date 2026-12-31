@@ -1,0 +1,23 @@
+{
+  "id": "args",
+  "title": "Build commands and subcommands",
+  "description": "Use Artisanal's command runner when your program has subcommands, options,",
+  "source": "@site/../docs/args.md",
+  "sourceDirName": ".",
+  "slug": "/args",
+  "permalink": "/docs/args",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Print and prompt",
+    "permalink": "/docs/console"
+  },
+  "next": {
+    "title": "Work with the terminal",
+    "permalink": "/docs/terminal"
+  }
+}

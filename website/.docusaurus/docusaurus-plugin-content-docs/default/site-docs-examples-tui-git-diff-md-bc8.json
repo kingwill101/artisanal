@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/git-diff",
+  "title": "Git Diff",
+  "description": "The git-diff example shows the git-diff viewer bubble.",
+  "source": "@site/../docs/examples/tui/git-diff.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/git-diff",
+  "permalink": "/docs/examples/tui/git-diff",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 16,
+  "frontMatter": {
+    "title": "Git Diff",
+    "description": "The git-diff example shows the git-diff viewer bubble.",
+    "sidebar_position": 16
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Full Screen",
+    "permalink": "/docs/examples/tui/fullscreen"
+  },
+  "next": {
+    "title": "Glamour",
+    "permalink": "/docs/examples/tui/glamour"
+  }
+}

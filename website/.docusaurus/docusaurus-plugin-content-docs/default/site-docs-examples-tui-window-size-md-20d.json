@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/window-size",
+  "title": "Window Size",
+  "description": "The window-size example shows live terminal dimensions and resize handling.",
+  "source": "@site/../docs/examples/tui/window-size.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/window-size",
+  "permalink": "/docs/examples/tui/window-size",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 62,
+  "frontMatter": {
+    "title": "Window Size",
+    "description": "The window-size example shows live terminal dimensions and resize handling.",
+    "sidebar_position": 62
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Views",
+    "permalink": "/docs/examples/tui/views"
+  },
+  "next": {
+    "title": "Zone",
+    "permalink": "/docs/examples/tui/zone"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/macro-recorder",
+  "title": "Macro Recorder/Player",
+  "description": "The macro-recorder example records runtime key traffic into a ProgramMacro, replays it, and demonstrates stopping looped playback.",
+  "source": "@site/../docs/examples/tui/macro-recorder.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/macro-recorder",
+  "permalink": "/docs/examples/tui/macro-recorder",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 29,
+  "frontMatter": {
+    "title": "Macro Recorder/Player",
+    "description": "The macro-recorder example records runtime key traffic into a ProgramMacro, replays it, and demonstrates stopping looped playback.",
+    "sidebar_position": 29
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Simple List",
+    "permalink": "/docs/examples/tui/list-simple"
+  },
+  "next": {
+    "title": "Markdown",
+    "permalink": "/docs/examples/tui/markdown"
+  }
+}

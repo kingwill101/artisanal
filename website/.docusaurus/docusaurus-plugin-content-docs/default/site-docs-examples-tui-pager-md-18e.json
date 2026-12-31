@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/pager",
+  "title": "Pager",
+  "description": "The pager example shows how to build a simple pager application similar to less.",
+  "source": "@site/../docs/examples/tui/pager.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/pager",
+  "permalink": "/docs/examples/tui/pager",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 33,
+  "frontMatter": {
+    "title": "Pager",
+    "description": "The pager example shows how to build a simple pager application similar to less.",
+    "sidebar_position": 33
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Package Manager",
+    "permalink": "/docs/examples/tui/package-manager"
+  },
+  "next": {
+    "title": "Paginator",
+    "permalink": "/docs/examples/tui/paginator"
+  }
+}

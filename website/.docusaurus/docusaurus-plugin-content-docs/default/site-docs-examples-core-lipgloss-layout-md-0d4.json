@@ -1,0 +1,28 @@
+{
+  "id": "examples/core/lipgloss-layout",
+  "title": "Lip Gloss layout",
+  "description": "The Lip Gloss layout port: tabbed dialog composition.",
+  "source": "@site/../docs/examples/core/lipgloss-layout.md",
+  "sourceDirName": "examples/core",
+  "slug": "/examples/core/lipgloss-layout",
+  "permalink": "/docs/examples/core/lipgloss-layout",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 12,
+  "frontMatter": {
+    "title": "Lip Gloss layout",
+    "description": "The Lip Gloss layout port: tabbed dialog composition.",
+    "sidebar_position": 12
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Console tags",
+    "permalink": "/docs/examples/core/lipgloss-console-tags"
+  },
+  "next": {
+    "title": "Render recorder",
+    "permalink": "/docs/examples/core/render-recorder-demo"
+  }
+}

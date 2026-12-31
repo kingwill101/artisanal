@@ -1,0 +1,566 @@
+// Headless end-to-end verification for the Jaspr docs site build.
+//
+// Serves build/jaspr (the wrangler assets directory), drives headless Chrome
+// over the DevTools protocol, and checks:
+//   * homepage structure + live counter ready + focus badge semantics
+//   * docs 101 page: real docs_index.md, sidebar IA groups, TOC, link rewrite
+//   * logs example: hybrid wasm live demo + streaming frameTick canvas changes
+//   * widgets buttons example: hybrid wasm widget demo painting live
+//   * search: header dropdown result + /search results page for "widgets"
+//   * dart full snippet page: first-15-lines partial + full source in details
+//   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
+//   * static assets 200, no GIFs in output, zero console errors/exceptions
+//
+// Usage: node tool/verify_site.mjs
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const websiteDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const repoRoot = path.resolve(websiteDir, '..');
+const webRoot = path.join(websiteDir, 'build', 'jaspr');
+if (!fs.existsSync(path.join(webRoot, 'index.html'))) {
+  console.error('Missing build/jaspr/index.html. Run `dart run tool/build.dart` first.');
+  process.exit(1);
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+};
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_BIN,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  ].filter(Boolean);
+  return candidates.find((candidate) => fs.existsSync(candidate));
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const server = http.createServer((req, res) => {
+  const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+  let requested = urlPath === '/' ? '/index.html' : urlPath;
+  let file = path.resolve(webRoot, '.' + requested);
+  if (file !== webRoot && !file.startsWith(webRoot + path.sep)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    file = path.join(file, 'index.html');
+  }
+  if (!fs.existsSync(file) && !path.extname(file)) {
+    const candidate = file + '.html';
+    if (fs.existsSync(candidate)) file = candidate;
+  }
+  fs.readFile(file, (error, data) => {
+    if (error) {
+      res.writeHead(404);
+      res.end('Not found: ' + requested);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
+    res.end(data);
+  });
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const chromeBin = findChrome();
+if (!chromeBin) {
+  console.error('No Chrome/Chromium found. Set CHROME_BIN and retry.');
+  server.close();
+  process.exit(2);
+}
+
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jaspr-docs-verify-'));
+const chrome = spawn(
+  chromeBin,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,960',
+    '--hide-scrollbars',
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+
+const consoleErrors = [];
+const exceptions = [];
+let ws;
+let nextId = 1;
+const pending = new Map();
+
+async function cleanup() {
+  try { ws?.close(); } catch {}
+  try { chrome.kill(); } catch {}
+  server.close();
+  try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch {}
+}
+
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+async function evaluate(expression) {
+  const response = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (response.result?.exceptionDetails) {
+    throw new Error(JSON.stringify(response.result.exceptionDetails));
+  }
+  return response.result?.result?.value;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(predicate, description, timeoutMs = 12000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const value = await predicate();
+      if (value) return value;
+    } catch {}
+    await sleep(80);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+async function navigate(url) {
+  await send('Page.navigate', { url: origin + url });
+  const pathname = new URL(url, origin).pathname;
+  await waitFor(
+    async () => await evaluate('document.readyState === "complete" && location.pathname === ' + JSON.stringify(pathname)),
+    `load ${url}`,
+  );
+}
+
+async function pressKey(key) {
+  const special = {
+    ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+    ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+    q: { code: 'KeyQ', keyCode: 81 },
+    r: { code: 'KeyR', keyCode: 82 },
+  }[key] ?? { code: 'Key' + key.toUpperCase(), keyCode: key.toUpperCase().charCodeAt(0) };
+  const base = { key, code: special.code, windowsVirtualKeyCode: special.keyCode, nativeVirtualKeyCode: special.keyCode };
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  await sleep(250);
+}
+
+async function clickAt(x, y) {
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+  await sleep(150);
+}
+
+async function clickSelector(selector) {
+  const rect = await evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
+  })()`);
+  assert(rect && rect.w > 0 && rect.h > 0, `selector not visible: ${selector}`);
+  await clickAt(rect.x, rect.y);
+}
+
+const CANVAS_STATE = (demoId) => `(() => {
+  const container = document.getElementById('live-demo-${demoId}');
+  const canvas = container?.querySelector('canvas');
+  const figure = document.querySelector('[data-live-demo="${demoId}"]');
+  if (!container || !canvas) return { container: !!container, canvas: !!canvas, figure: !!figure, state: figure?.getAttribute('data-live-demo-state') };
+  const rect = canvas.getBoundingClientRect();
+  const crect = container.getBoundingClientRect();
+  const ctx = canvas.getContext('2d');
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let hash = 0, nonBlack = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] || data[i + 1] || data[i + 2]) nonBlack++;
+  }
+  for (let i = 0; i < data.length; i += 97) {
+    hash = (hash * 31 + data[i]) | 0;
+  }
+  return {
+    container: true,
+    canvas: true,
+    figure: !!figure,
+    state: figure?.getAttribute('data-live-demo-state'),
+    overlay: !!figure?.querySelector('.live-demo-overlay'),
+    focusBadge: figure?.querySelector('.live-demo-focus-badge')?.textContent?.trim() ?? null,
+    ready: canvas.getAttribute('data-artisanal-ready'),
+    focusedAttr: canvas.getAttribute('data-artisanal-focused'),
+    active: document.activeElement === canvas,
+    hash,
+    nonBlack,
+    canvasWidth: canvas.width,
+    canvasHeight: canvas.height,
+    rectW: rect.width,
+    rectH: rect.height,
+    containerW: crect.width,
+    containerH: crect.height,
+  };
+})()`;
+
+function firstDartFullSnippet() {
+  const lines = fs
+    .readFileSync(path.join(repoRoot, 'docs/components/markdown.md'), 'utf8')
+    .split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (/^```dart\s+full\s*$/.test(lines[i])) {
+      let close = i + 1;
+      while (close < lines.length && !/^```\s*$/.test(lines[close])) close++;
+      const block = lines.slice(i + 1, close);
+      return { block, partial: block.slice(0, 15).join('\n'), total: block.length };
+    }
+  }
+  throw new Error('no dart full snippet found in docs/components/markdown.md');
+}
+
+const summary = { checks: [], consoleErrors, exceptions };
+try {
+  const debugPortFile = path.join(userDataDir, 'DevToolsActivePort');
+  await waitFor(() => fs.existsSync(debugPortFile), 'Chrome DevTools port', 8000);
+  const debugPort = fs.readFileSync(debugPortFile, 'utf8').split('\n')[0].trim();
+  let target;
+  for (let attempt = 0; attempt < 80 && !target; attempt++) {
+    const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
+    target = targets.find((entry) => entry.type === 'page');
+    if (!target) await sleep(100);
+  }
+  assert(target, 'no page target from Chrome');
+
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = reject;
+  });
+  ws.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message);
+      return;
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      consoleErrors.push(message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      exceptions.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+    }
+  };
+
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+
+  // ---- Static output sanity: 222 example routes, llms, redirects, 404, sitemap ----
+  const registry = JSON.parse(fs.readFileSync(path.join(websiteDir, 'scripts/examples.json'), 'utf8'));
+  const missing = registry.entries.filter(
+    (entry) => !fs.existsSync(path.join(webRoot, 'docs', 'examples', entry.category, entry.slug, 'index.html')),
+  );
+  assert(missing.length === 0, `missing example routes: ${missing.slice(0, 5).map((e) => e.category + '/' + e.slug)}`);
+  assert(fs.existsSync(path.join(webRoot, 'docs', 'examples', 'index.html')), 'missing examples gallery');
+  assert(fs.existsSync(path.join(webRoot, '404.html')), 'missing root 404.html');
+  assert(fs.existsSync(path.join(webRoot, 'sitemap.xml')), 'missing sitemap.xml');
+  assert(!fs.existsSync(path.join(webRoot, 'packages')), 'internal packages/ remained in output');
+  assert(!fs.existsSync(path.join(webRoot, '.build.manifest')), '.build.manifest remained in output');
+  assert(!fs.existsSync(path.join(webRoot, '.dart_tool')), '.dart_tool remained in output');
+  summary.checks.push({
+    name: `all ${registry.entries.length} registry entries have distinct category-qualified static routes`,
+    ok: true,
+    detail: { examples: registry.entries.length, gallery: true, notFound: true },
+  });
+
+  const llms = fs.readFileSync(path.join(webRoot, 'llms.txt'), 'utf8');
+  const llmsLinks = [...llms.matchAll(/https:\/\/artisanal\.dev\/docs\/[^\s)]+/g)].length;
+  assert(llms.startsWith('# Artisanal\n'), 'llms.txt header missing');
+  assert(llmsLinks === 258, `expected 258 llms links (36 docs + 222 examples), got ${llmsLinks}`);
+  assert(llms.includes('/docs/docs_index') && llms.includes('/docs/examples/tui/logs'), 'llms.txt sample links missing');
+  const redirects = fs.readFileSync(path.join(webRoot, '_redirects'), 'utf8');
+  const ruleLines = redirects.split('\n').filter((line) => / 301$/.test(line));
+  assert(ruleLines.length === 57, `expected 57 redirect rules, got ${ruleLines.length}`);
+  assert(redirects.includes('/docs/ARCHITECTURE /docs/architecture 301'), 'legacy uppercase redirect missing');
+  assert(redirects.includes('/docs/widget_layout /docs/concepts/widget_layout 301'), 'IA redirect missing');
+  const searchIndex = JSON.parse(fs.readFileSync(path.join(webRoot, 'search-index.json'), 'utf8'));
+  const docEntries = searchIndex.entries.filter((entry) => entry.kind === 'doc');
+  const exampleEntries = searchIndex.entries.filter((entry) => entry.kind === 'example');
+  assert(docEntries.length === 36 && exampleEntries.length === 222, 'search index counts wrong');
+  assert(exampleEntries.every((entry) => !entry.text), 'example source/excerpt bodies leaked into search index');
+  summary.checks.push({
+    name: 'llms.txt (258 links), _redirects (57 rules), search-index counts, 404.html present',
+    ok: true,
+    detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
+  });
+
+  // Output must not reference GIFs anywhere.
+  const gifHits = [];
+  const walkOutput = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkOutput(full);
+      else if (/\.(html|js|css|json|txt)$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf8');
+        if (text.includes('/gifs/') || /\.gif\b/i.test(text)) gifHits.push(path.relative(webRoot, full));
+      }
+    }
+  };
+  walkOutput(webRoot);
+  assert(gifHits.length === 0, `GIF references found in output: ${gifHits.slice(0, 5).join(', ')}`);
+  summary.checks.push({ name: 'no GIF references anywhere in output', ok: true });
+
+  // ---- Homepage: structure + live counter ready + focus semantics ----
+  await navigate('/');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('counter'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, 'homepage counter live demo ready', 25000);
+  const home = await evaluate(`(() => ({
+    h1: document.querySelector('h1')?.innerText.replace(/\\s+/g, ' ').trim(),
+    hasCommand: document.body.innerText.includes('dart pub add artisanal'),
+    canvasCount: document.querySelectorAll('.live-demo canvas').length,
+    statCards: document.querySelectorAll('.home-stat').length,
+    hasFooter: !!document.querySelector('.site-footer'),
+    hasSearch: !!document.querySelector('#site-search-input'),
+    focusBadge: document.querySelector('[data-live-demo="counter"] .live-demo-focus-badge')?.textContent?.trim(),
+  }))()`);
+  assert(home.h1?.includes('Terminal apps.'), 'homepage hero heading missing');
+  assert(home.hasCommand, 'homepage command pill missing');
+  assert(home.statCards === 3, `expected 3 stat cards, got ${home.statCards}`);
+  assert(home.hasFooter, 'footer missing');
+  assert(home.hasSearch, 'header search box missing');
+  assert(home.focusBadge === 'Click to focus', `unexpected initial focus badge: ${home.focusBadge}`);
+
+  const counterBefore = await evaluate(CANVAS_STATE('counter'));
+  await evaluate('document.body.focus()');
+  await pressKey('ArrowUp');
+  await sleep(200);
+  const counterUnfocused = await evaluate(CANVAS_STATE('counter'));
+  assert(counterUnfocused.hash === counterBefore.hash, 'unfocused ArrowUp changed counter canvas');
+  await clickSelector('#live-demo-counter canvas');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('counter'));
+    return s.active && s.focusedAttr === 'true' && s.focusBadge === 'Focused · keys captured' ? s : null;
+  }, 'counter focuses and shows focused badge', 5000);
+  await pressKey('ArrowUp');
+  await sleep(200);
+  const counterAfter = await evaluate(CANVAS_STATE('counter'));
+  assert(counterAfter.hash !== counterBefore.hash, 'focused ArrowUp did not repaint counter');
+  summary.checks.push({
+    name: 'homepage structure + counter live demo ready + focus badge/keys',
+    ok: true,
+    detail: { ...home, canvasCount: home.canvasCount },
+  });
+
+  // ---- Docs 101 page ----
+  await navigate('/docs/docs_index');
+  const docs = await evaluate(`(() => {
+    const h1s = [...document.querySelectorAll('h1')].map((h) => h.innerText.trim());
+    return {
+      title: document.title,
+      h1s,
+      description: document.querySelector('.content-header p')?.innerText.trim(),
+      sidebarGroups: [...document.querySelectorAll('.sidebar-group h3')].map((h) => h.innerText.trim()),
+      sidebarLinks: [...document.querySelectorAll('.sidebar a')].map((a) => a.getAttribute('href')),
+      toc: [...document.querySelectorAll('aside.toc a')].map((a) => a.innerText.trim()),
+      consoleLink: [...document.querySelectorAll('.content a')].some((a) => a.getAttribute('href') === '/docs/components/console'),
+      hasTable: !!document.querySelector('.content table'),
+    };
+  })()`);
+  assert(docs.title === 'Artisanal docs | Artisanal', `unexpected title: ${docs.title}`);
+  assert(docs.h1s.length === 1 && docs.h1s[0] === 'Artisanal docs', `h1s: ${JSON.stringify(docs.h1s)}`);
+  assert(docs.description && docs.description.length > 20, 'docs description missing');
+  for (const group of ['Getting Started', 'Concepts', 'Behaviors', 'Components', 'Guides', 'Reference', 'Examples']) {
+    assert(docs.sidebarGroups.includes(group), `sidebar group missing: ${group}`);
+  }
+  assert(!docs.sidebarGroups.includes('Spike proofs'), 'spike proofs group should be gone');
+  assert(docs.sidebarLinks.includes('/docs/docs_index'), 'sidebar link to docs_index missing');
+  assert(docs.sidebarLinks.includes('/docs/examples'), 'sidebar link to examples missing');
+  assert(docs.toc.length > 0, 'docs TOC empty');
+  assert(docs.consoleLink, 'relative .md link was not rewritten to /docs/components/console');
+  assert(docs.hasTable, 'docs table missing');
+  summary.checks.push({
+    name: 'docs 101 page from real docs/ (title/description/sidebar/TOC/link rewrite)',
+    ok: true,
+    detail: { title: docs.title, groups: docs.sidebarGroups, toc: docs.toc.length },
+  });
+
+  // ---- Snippet docs page: partial first 15 lines + details full source ----
+  await navigate('/docs/components/markdown');
+  const snippetInfo = firstDartFullSnippet();
+  const snippet = await evaluate(`(() => {
+    const figure = document.querySelector('.content .run-snippet');
+    const pre = figure?.querySelector('.snippet-window > pre');
+    const details = figure?.querySelector('details.snippet-more');
+    return {
+      partial: pre?.textContent ?? '',
+      meta: figure?.querySelector('.snippet-window .window-meta')?.innerText ?? '',
+      hasDetails: !!details,
+      summary: details?.querySelector('summary')?.innerText ?? '',
+      full: details?.querySelector('pre')?.textContent ?? '',
+    };
+  })()`);
+  assert(snippet.partial.trimEnd() === snippetInfo.partial.trimEnd(), 'partial snippet does not match first 15 lines of the dart full fence');
+  assert(snippet.meta.includes(`lines 1-15 of ${snippetInfo.total}`), `unexpected snippet meta: ${snippet.meta}`);
+  assert(snippet.hasDetails && snippet.summary.includes(`Show full source (${snippetInfo.total} lines)`), `details missing: ${snippet.summary}`);
+  assert(snippet.full.includes(snippetInfo.block[0]) && snippet.full.includes(snippetInfo.block[snippetInfo.block.length - 1]), 'full source missing from details');
+  assert(snippet.partial.split('\n').length === 15, `partial should be 15 lines, got ${snippet.partial.split('\n').length}`);
+  summary.checks.push({
+    name: 'dart full snippet partial (first 15 lines) + details full source',
+    ok: true,
+    detail: { meta: snippet.meta, partialChars: snippet.partial.length, fullChars: snippet.full.length },
+  });
+
+  // ---- Logs example: live + streaming ----
+  await navigate('/docs/examples/tui/logs');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('logs'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, 'logs example live demo ready', 25000);
+  const logs1 = await evaluate(CANVAS_STATE('logs'));
+  await sleep(1200);
+  const logs2 = await evaluate(CANVAS_STATE('logs'));
+  assert(logs1.hash !== logs2.hash, 'logs demo did not repaint under frameTick');
+  const logsPage = await evaluate(`(() => ({
+    title: document.querySelector('.content-header h1')?.innerText.trim(),
+    pills: [...document.querySelectorAll('.example-meta .pill')].map((p) => p.innerText.trim()),
+    source: document.querySelector('.content .snippet-window pre code')?.innerText ?? '',
+    run: [...document.querySelectorAll('.example-run-code code')].map((c) => c.innerText).join('|'),
+    sourceNote: document.querySelector('.example-source-note')?.innerText ?? '',
+  }))()`);
+  assert(logsPage.title === 'Log Explorer', `unexpected logs title: ${logsPage.title}`);
+  assert(logsPage.pills.includes('browser-live'), `missing browser-live pill: ${logsPage.pills}`);
+  assert(logsPage.source.includes('class LogDemoModel') && logsPage.source.includes('class LogModel'), 'logs source not rendered from entrySource');
+  assert(logsPage.run.includes('dart run pkgs/artisanal/example/tui/logs_demo.dart'), `run command missing: ${logsPage.run}`);
+  assert(logsPage.sourceNote.includes('pkgs/artisanal/example/tui/logs_demo.dart'), 'source path note missing');
+  summary.checks.push({
+    name: 'logs example: live wasm demo, frameTick streaming repaint, source + run command',
+    ok: true,
+    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, pills: logsPage.pills },
+  });
+
+  // ---- Widgets buttons example: live ----
+  await navigate('/docs/examples/widgets/buttons');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('buttons'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, 'buttons widget live demo ready', 25000);
+  const buttons = await evaluate(CANVAS_STATE('buttons'));
+  summary.checks.push({
+    name: 'widgets buttons example: hybrid wasm widget demo live',
+    ok: true,
+    detail: { state: buttons.state, nonBlack: buttons.nonBlack, canvasWidth: buttons.canvasWidth },
+  });
+
+  // ---- Search: header dropdown + /search page ----
+  await navigate('/docs/docs_index');
+  await evaluate(`(() => {
+    const el = document.querySelector('#site-search-input');
+    if (!el) return false;
+    el.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, 'widgets');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await waitFor(async () => await evaluate(`!!document.querySelector('.search-results a[href="/docs/guides/widgets"]')`), 'header search dropdown result', 8000);
+  const dropdown = await evaluate(`(() => ({
+    count: document.querySelectorAll('.search-results .search-result').length,
+    titles: [...document.querySelectorAll('.search-results .search-result-title')].map((e) => e.innerText.trim()),
+    hasWidgets: [...document.querySelectorAll('.search-results a')].some((a) => a.getAttribute('href') === '/docs/guides/widgets'),
+  }))()`);
+  assert(dropdown.hasWidgets && dropdown.count > 0, 'header search dropdown did not return widgets guide');
+
+  await navigate('/search?q=widgets');
+  await waitFor(async () => await evaluate(`!!document.querySelector('.search-page-list a[href="/docs/guides/widgets"]')`), 'search page results', 8000);
+  const searchPage = await evaluate(`(() => ({
+    query: document.querySelector('#search-page-input')?.value ?? '',
+    count: document.querySelectorAll('.search-page-list .search-result').length,
+    titles: [...document.querySelectorAll('.search-page-list .search-result-title')].map((e) => e.innerText.trim()),
+  }))()`);
+  assert(searchPage.count > 0, 'search page returned no results');
+  assert(searchPage.titles.some((title) => /widget/i.test(title)), `search results not relevant: ${searchPage.titles.slice(0, 3)}`);
+  summary.checks.push({
+    name: 'search returns widgets result in header dropdown and /search page',
+    ok: true,
+    detail: { dropdownCount: dropdown.count, searchPageCount: searchPage.count, query: searchPage.query },
+  });
+
+  // ---- Assets referenced by pages + direct URLs ----
+  await navigate('/');
+  const assetUrls = await evaluate(`[...document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]')].map((el) => el.src ?? el.href)`);
+  for (const url of assetUrls) {
+    const res = await fetch(url);
+    assert(res.ok, `asset not 200: ${url} -> ${res.status}`);
+  }
+  for (const url of [
+    '/',
+    '/docs/docs_index',
+    '/docs/concepts/architecture',
+    '/docs/examples',
+    '/docs/examples/tui/logs',
+    '/docs/examples/widgets/buttons',
+    '/llms.txt',
+    '/_redirects',
+    '/404.html',
+    '/search-index.json',
+    '/sitemap.xml',
+    '/live-demos/manifest.json',
+    '/live-demos/live-demos.mjs',
+    '/live-demos/live-demos.wasm',
+    '/main.client.dart.js',
+    '/favicon.svg',
+  ]) {
+    const res = await fetch(origin + url);
+    assert(res.ok, `URL not 200: ${url} -> ${res.status}`);
+  }
+  summary.checks.push({ name: 'static assets + key URLs return 200 (incl. /live-demos/manifest.json)', ok: true });
+
+  assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join('\n')}`);
+  assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join('\n')}`);
+  summary.checks.push({ name: 'no console errors or uncaught exceptions', ok: true });
+
+  console.log(JSON.stringify(summary, null, 2));
+} catch (error) {
+  console.error('VERIFY FAILED:', error.message);
+  console.error(JSON.stringify({ ...summary, failure: String(error) }, null, 2));
+  process.exitCode = 1;
+} finally {
+  await cleanup();
+}

@@ -1,0 +1,37 @@
+name: artisanal_docs
+description: Jaspr static documentation site for Artisanal.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  artisanal:
+    path: ../pkgs/artisanal
+  jaspr: 0.23.5
+  jaspr_content: 0.5.4
+  jaspr_router: 0.9.0
+  markdown: ^7.3.1
+  path: ^1.9.1
+  web: ^1.1.0
+
+dev_dependencies:
+  # Needed by scripts/build-live-demos.mjs: its generated dispatcher source
+  # lives under website/.live-demos and resolves packages from this package
+  # config, so the widget demo entries must be visible here too.
+  artisanal_widgets:
+    path: ../pkgs/artisanal_widgets
+  build_runner: 2.15.1
+  build_web_compilers: 4.8.5
+  jaspr_builder: 0.23.5
+  lints: ^5.0.0
+
+jaspr:
+  mode: static
+
+dependency_overrides:
+  artisanal:
+    path: ../pkgs/artisanal
+  ultraviolet:
+    path: ../pkgs/ultraviolet

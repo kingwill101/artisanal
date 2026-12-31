@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/editor-core-playground",
+  "title": "Editor core playground",
+  "description": "Live surface for the shared editor-core work.",
+  "source": "@site/../docs/examples/widgets/editor-core-playground.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/editor-core-playground",
+  "permalink": "/docs/examples/widgets/editor-core-playground",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 39,
+  "frontMatter": {
+    "title": "Editor core playground",
+    "description": "Live surface for the shared editor-core work.",
+    "sidebar_position": 39
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "DropdownButton Showcase",
+    "permalink": "/docs/examples/widgets/dropdown_button"
+  },
+  "next": {
+    "title": "Error Recovery",
+    "permalink": "/docs/examples/widgets/error_recovery"
+  }
+}

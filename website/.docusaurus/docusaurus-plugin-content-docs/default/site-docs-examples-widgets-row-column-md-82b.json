@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/row_column",
+  "title": "Row & Column Showcase",
+  "description": "Demonstrates Row, Column, HBox, VBox with gap, mainAxisAlignment, crossAxisAlignment, and mainAxisSize options.",
+  "source": "@site/../docs/examples/widgets/row_column.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/row_column",
+  "permalink": "/docs/examples/widgets/row_column",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 76,
+  "frontMatter": {
+    "title": "Row & Column Showcase",
+    "description": "Demonstrates Row, Column, HBox, VBox with gap, mainAxisAlignment, crossAxisAlignment, and mainAxisSize options.",
+    "sidebar_position": 76
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "RichText & TextSpan",
+    "permalink": "/docs/examples/widgets/rich_text"
+  },
+  "next": {
+    "title": "ScrollArea & ScrollView Showcase",
+    "permalink": "/docs/examples/widgets/scroll_area"
+  }
+}

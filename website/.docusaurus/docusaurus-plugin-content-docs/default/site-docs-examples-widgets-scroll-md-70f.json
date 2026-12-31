@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/scroll",
+  "title": "Scrolling",
+  "description": "Scroll views and standalone scrollbars over long content.",
+  "source": "@site/../docs/examples/widgets/scroll.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/scroll",
+  "permalink": "/docs/examples/widgets/scroll",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 10,
+  "frontMatter": {
+    "title": "Scrolling",
+    "description": "Scroll views and standalone scrollbars over long content.",
+    "sidebar_position": 10
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Slider",
+    "permalink": "/docs/examples/widgets/slider"
+  },
+  "next": {
+    "title": "File picker",
+    "permalink": "/docs/examples/widgets/file-picker"
+  }
+}

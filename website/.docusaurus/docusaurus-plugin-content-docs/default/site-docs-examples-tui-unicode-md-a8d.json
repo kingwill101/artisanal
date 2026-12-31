@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/unicode",
+  "title": "Unicode Inspector",
+  "description": "An interactive terminal text width inspector.",
+  "source": "@site/../docs/examples/tui/unicode.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/unicode",
+  "permalink": "/docs/examples/tui/unicode",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 107,
+  "frontMatter": {
+    "title": "Unicode Inspector",
+    "description": "An interactive terminal text width inspector.",
+    "sidebar_position": 107
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Trace Waterfall",
+    "permalink": "/docs/examples/tui/trace"
+  },
+  "next": {
+    "title": "Buttons & badges",
+    "permalink": "/docs/examples/widgets/buttons"
+  }
+}

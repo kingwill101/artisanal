@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/scroll_area",
+  "title": "ScrollArea & ScrollView Showcase",
+  "description": "Demonstrates ScrollArea (simple scrollable container with optional scrollbar), ScrollView, and SingleChildScrollView widgets.",
+  "source": "@site/../docs/examples/widgets/scroll_area.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/scroll_area",
+  "permalink": "/docs/examples/widgets/scroll_area",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 77,
+  "frontMatter": {
+    "title": "ScrollArea & ScrollView Showcase",
+    "description": "Demonstrates ScrollArea (simple scrollable container with optional scrollbar), ScrollView, and SingleChildScrollView widgets.",
+    "sidebar_position": 77
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Row & Column Showcase",
+    "permalink": "/docs/examples/widgets/row_column"
+  },
+  "next": {
+    "title": "Sparkline Enhancements Showcase",
+    "permalink": "/docs/examples/widgets/sparkline_enhancements"
+  }
+}

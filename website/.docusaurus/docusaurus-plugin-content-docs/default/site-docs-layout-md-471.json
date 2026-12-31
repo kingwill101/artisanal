@@ -1,0 +1,23 @@
+{
+  "id": "layout",
+  "title": "Arrange terminal content",
+  "description": "The layout helpers place text blocks beside or above one another while",
+  "source": "@site/../docs/layout.md",
+  "sourceDirName": ".",
+  "slug": "/layout",
+  "permalink": "/docs/layout",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Style terminal output",
+    "permalink": "/docs/style"
+  },
+  "next": {
+    "title": "Add interactive components",
+    "permalink": "/docs/bubbles"
+  }
+}

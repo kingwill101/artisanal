@@ -1,0 +1,23 @@
+{
+  "id": "components/terminal",
+  "title": "Work with the terminal",
+  "description": "Most applications should start with Console, the TUI runtime, or widgets.",
+  "source": "@site/../docs/components/terminal.md",
+  "sourceDirName": "components",
+  "slug": "/components/terminal",
+  "permalink": "/docs/components/terminal",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Commands and arguments",
+    "permalink": "/docs/components/args"
+  },
+  "next": {
+    "title": "Style terminal output",
+    "permalink": "/docs/components/style"
+  }
+}

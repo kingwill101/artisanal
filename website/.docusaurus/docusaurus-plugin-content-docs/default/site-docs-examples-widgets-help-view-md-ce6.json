@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/help-view",
+  "title": "Help view",
+  "description": "Keybinding help with a ? toggle between compact and full views.",
+  "source": "@site/../docs/examples/widgets/help-view.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/help-view",
+  "permalink": "/docs/examples/widgets/help-view",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 12,
+  "frontMatter": {
+    "title": "Help view",
+    "description": "Keybinding help with a ? toggle between compact and full views.",
+    "sidebar_position": 12
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "File picker",
+    "permalink": "/docs/examples/widgets/file-picker"
+  },
+  "next": {
+    "title": "ActionChip Showcase",
+    "permalink": "/docs/examples/widgets/action_chip"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "examples/widgets/image_probe",
+  "title": "Image protocol probe",
+  "description": "Detects terminal image support: Kitty, Sixel, iTerm2, half-blocks.",
+  "source": "@site/../docs/examples/widgets/image_probe.md",
+  "sourceDirName": "examples/widgets",
+  "slug": "/examples/widgets/image_probe",
+  "permalink": "/docs/examples/widgets/image_probe",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 52,
+  "frontMatter": {
+    "title": "Image protocol probe",
+    "description": "Detects terminal image support: Kitty, Sixel, iTerm2, half-blocks.",
+    "sidebar_position": 52
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Image",
+    "permalink": "/docs/examples/widgets/image"
+  },
+  "next": {
+    "title": "ImplicitlyAnimatedWidget",
+    "permalink": "/docs/examples/widgets/implicitly_animated"
+  }
+}

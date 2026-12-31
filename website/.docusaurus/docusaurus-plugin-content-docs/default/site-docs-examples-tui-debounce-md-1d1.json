@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/debounce",
+  "title": "Debounce",
+  "description": "The debounce example shows how to throttle key presses to avoid overloading your Bubble Tea application.",
+  "source": "@site/../docs/examples/tui/debounce.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/debounce",
+  "permalink": "/docs/examples/tui/debounce",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 9,
+  "frontMatter": {
+    "title": "Debounce",
+    "description": "The debounce example shows how to throttle key presses to avoid overloading your Bubble Tea application.",
+    "sidebar_position": 9
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Credit Card Form",
+    "permalink": "/docs/examples/tui/credit-card-form"
+  },
+  "next": {
+    "title": "Evidence Logging",
+    "permalink": "/docs/examples/tui/evidence-logging"
+  }
+}

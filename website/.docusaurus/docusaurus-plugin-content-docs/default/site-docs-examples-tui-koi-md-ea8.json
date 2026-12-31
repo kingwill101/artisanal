@@ -1,0 +1,28 @@
+{
+  "id": "examples/tui/koi",
+  "title": "Koi Pond",
+  "description": "A deterministic koi pond rendered through a half-block PixelCanvas.",
+  "source": "@site/../docs/examples/tui/koi.md",
+  "sourceDirName": "examples/tui",
+  "slug": "/examples/tui/koi",
+  "permalink": "/docs/examples/tui/koi",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 91,
+  "frontMatter": {
+    "title": "Koi Pond",
+    "description": "A deterministic koi pond rendered through a half-block PixelCanvas.",
+    "sidebar_position": 91
+  },
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Ink Canvas",
+    "permalink": "/docs/examples/tui/ink"
+  },
+  "next": {
+    "title": "Layout Splits",
+    "permalink": "/docs/examples/tui/layout-splits"
+  }
+}

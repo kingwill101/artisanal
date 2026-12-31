@@ -1,0 +1,23 @@
+{
+  "id": "components/editors/language-tooling",
+  "title": "Language tooling",
+  "description": "Editor core defines backend-neutral contracts for language behavior and",
+  "source": "@site/../docs/components/editors/language-tooling.md",
+  "sourceDirName": "components/editors",
+  "slug": "/components/editors/language-tooling",
+  "permalink": "/docs/components/editors/language-tooling",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Editor presentation",
+    "permalink": "/docs/components/editors/presentation"
+  },
+  "next": {
+    "title": "Host integration",
+    "permalink": "/docs/components/editors/integration"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "components/editors/index",
+  "title": "Editor core",
+  "description": "Artisanal's editor core is a host-independent collection of document, editing,",
+  "source": "@site/../docs/components/editors/index.md",
+  "sourceDirName": "components/editors",
+  "slug": "/components/editors/",
+  "permalink": "/docs/components/editors/",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "docsSidebar",
+  "previous": {
+    "title": "Draw charts",
+    "permalink": "/docs/components/charting"
+  },
+  "next": {
+    "title": "Fundamentals",
+    "permalink": "/docs/components/editors/fundamentals"
+  }
+}
