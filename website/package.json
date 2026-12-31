@@ -7,7 +7,7 @@
     "build": "dart run tool/build.dart",
     "build:live-demos": "node scripts/build-live-demos.mjs",
     "check:snippets": "dart run tool/check_snippets.dart",
-    "check:mcp": "node scripts/docs-mcp-smoke.mjs",
+    "check:mcp": "dart run tool/docs_mcp_smoke.dart",
     "serve": "node tool/serve.mjs",
     "start": "jaspr serve",
     "deploy": "npm run build && wrangler deploy",

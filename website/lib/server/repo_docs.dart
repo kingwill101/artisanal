@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:jaspr_content/jaspr_content.dart';
@@ -117,8 +116,8 @@ List<RepoDoc> loadRepoDocs() {
 
 String _routeForSlug(String slug) => slug.isEmpty ? '/docs' : '/docs/$slug';
 
-/// Mirrors `normalizeDocSlug` in website/scripts/docs-index.mjs so the Dart
-/// loaders and the Node MCP script compute identical routes and ids.
+/// Normalizes a doc id into its route slug (drops trailing `index`/`readme` or
+/// category-repeated leaf names).
 String normalizeDocSlug(String id) {
   final parts = id.split('/');
   if (parts.isNotEmpty) {
@@ -131,25 +130,55 @@ String normalizeDocSlug(String id) {
   return parts.join('/');
 }
 
-/// Frozen sidebar doc order (see website/scripts/sidebars-data.json).
-List<String> loadSidebarDocIds() {
-  final raw = readRepoText('website/scripts/sidebars-data.json');
-  final decoded = jsonDecode(raw) as Map<String, Object?>;
-  final ids = decoded['docIds'];
-  if (ids is! List<Object?>) return const [];
-  final seen = <String>{};
-  return [
-    for (final value in ids)
-      if (value is String && seen.add(value)) value,
-  ];
-}
+/// Sidebar doc order for the published docs (single source of truth for the
+/// sidebar, `/llms.txt`, prev/next links, and the MCP docs server). This list
+/// was previously a frozen JSON snapshot (`sidebars-data.json`) carried over
+/// from the Docusaurus `sidebars.ts`; the Dart loaders now own it directly.
+/// Published docs missing from this list are appended alphabetically by id.
+const List<String> sidebarDocOrder = [
+  'docs_index',
+  'concepts/index',
+  'concepts/architecture',
+  'concepts/renderer',
+  'concepts/widget_layout',
+  'behaviors/index',
+  'behaviors/animation',
+  'behaviors/colorprofile',
+  'behaviors/inline_tui',
+  'behaviors/replay',
+  'components/console',
+  'components/args',
+  'components/terminal',
+  'components/style',
+  'components/layout',
+  'components/bubbles',
+  'components/io_components',
+  'components/uv',
+  'components/terminal_graphics',
+  'components/markdown',
+  'components/charting',
+  'components/editors/index',
+  'components/editors/fundamentals',
+  'components/editors/editing',
+  'components/editors/presentation',
+  'components/editors/language-tooling',
+  'components/editors/integration',
+  'guides/tui',
+  'guides/widgets',
+  'guides/testing',
+  'guides/capture',
+  'guides/experimental/liquid',
+  'reference/unicode',
+  'reference/program_status',
+  'reference/math_rendering_design',
+  'reference/diff_rebuild',
+];
 
 /// Sorts docs with explicit sidebar entries first (in sidebar order), then any
 /// remaining docs alphabetically by id, matching the old Docusaurus catalog.
 int compareDocsBySidebarOrder(RepoDoc a, RepoDoc b) {
-  final order = loadSidebarDocIds();
-  final aIndex = order.indexOf(a.id);
-  final bIndex = order.indexOf(b.id);
+  final aIndex = sidebarDocOrder.indexOf(a.id);
+  final bIndex = sidebarDocOrder.indexOf(b.id);
   if (aIndex >= 0 && bIndex >= 0) return aIndex.compareTo(bIndex);
   if (aIndex >= 0) return -1;
   if (bIndex >= 0) return 1;
