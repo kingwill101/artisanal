@@ -223,7 +223,8 @@ byte/event capture, output waits, replayable JSONL traces.
 
 - [x] K1. Stack spike recommendation: stay Docusaurus vs Next/fumadocs —
   `done` (recommendation: STAY on Docusaurus and extend — live demos via registry+deferred dispatcher, snippet-parity CI, dartdoc link-out, llms.txt; build gated on B6)
-- [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/ — lite done, merged (sidebar categories + landing pages, no file moves/URL changes; full file migration deferred)
+- [x] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
+  guides/reference — done, merged (33 files moved, 57 redirects incl. legacy uppercase, links/llms/search/MCP verified; docs_index + workspace_architecture unmoved)
   guides/reference/examples — `blocked: K1`
 - [x] K3. Live demo embedding (per B4 host) — done, merged for seeded demos via B6 LiveExample (K6 gallery remains)
 - [x] K4. Snippet parity: shown code = executed code, typechecked in CI — done, merged (`dart full` marker on 70 programs/17 docs, check:snippets in CI-ready script, 6 docs bugs fixed; K2 IA deferred)
@@ -234,7 +235,7 @@ byte/event capture, output waits, replayable JSONL traces.
 
 - [x] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — done, merged (audit: components/picker already substantial; selection/layout/prompts/deploy created, table extended w/ OSC52 copy)
-- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — done, merged (logs 50k streaming, million formula-lazy 1M rows, finder fuzzy palette — all headless-tested)
+- [x] L2. Wave 2 (scale): `logs`, `million`, `finder` — done, merged (logs 50k streaming, million formula-lazy 1M rows, finder fuzzy palette — all headless-tested)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
   `markdown`, `chat`, `hello` — `in-progress` (dashboard+events done+merged; graph/shader/unicode in wave 8; motion/glide/chat/markdown pre-existing)
