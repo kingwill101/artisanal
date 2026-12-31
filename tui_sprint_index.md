@@ -184,7 +184,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
 
 ## H. Prompts & CLI DX
 
-- [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `in-progress` (prompts parity worker)
+- [x] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — done, merged (line-mode fallbacks sharing validators/parsers, documented EOF semantics, plain non-TTY spinner/progress lines; 172 tests)
 - [x] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
   done, merged (CLI v1)
 - [x] H4. `check` (analyze/wrapper separation) — done, merged (CLI v1)
