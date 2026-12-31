@@ -450,9 +450,9 @@ python analyze_trace.py "$LATEST_TRACE" --top 12
 
 ## Related Documentation
 
-- [tui.md](tui.md) - TUI runtime and Program class
-- [testing.md](testing.md) - Testing infrastructure including storms and gauntlet
-- [uv.md](uv.md) - UV renderer integration
+- [tui.md](../guides/tui.md) - TUI runtime and Program class
+- [testing.md](../guides/testing.md) - Testing infrastructure including storms and gauntlet
+- [uv.md](../components/uv.md) - UV renderer integration
 
 ## Replay Harness Mixin
 

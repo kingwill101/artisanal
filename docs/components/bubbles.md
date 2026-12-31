@@ -279,6 +279,6 @@ Use `textareaPromptOptions` for full-screen editing and `promptProgramOptions` f
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [tui.md](tui.md)
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [tui.md](../guides/tui.md)
 - [io_components.md](io_components.md)

@@ -47,6 +47,6 @@ Detection respects common env vars:
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [style.md](style.md)
-- [renderer.md](renderer.md)
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [style.md](../components/style.md)
+- [renderer.md](../concepts/renderer.md)

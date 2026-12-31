@@ -11,7 +11,7 @@ const paths = [
     title: 'Make output worth reading.',
     description:
       'Prompts, progress, tables, errors, and status messages that feel considered—not cobbled together from escape codes.',
-    link: '/docs/console',
+    link: '/docs/components/console',
     linkLabel: 'Explore console tools',
   },
   {
@@ -20,7 +20,7 @@ const paths = [
     title: 'Give the terminal a heartbeat.',
     description:
       'Build responsive interfaces with a small Model, update, and view loop that keeps state and side effects understandable.',
-    link: '/docs/tui',
+    link: '/docs/guides/tui',
     linkLabel: 'Build your first TUI',
   },
   {
@@ -29,15 +29,15 @@ const paths = [
     title: 'Compose, instead of coordinate.',
     description:
       'Reach for screens, forms, lists, editors, and navigation from a widget system that feels familiar to Dart developers.',
-    link: '/docs/widgets',
+    link: '/docs/guides/widgets',
     linkLabel: 'Browse the widgets',
   },
 ];
 
 const supportingLinks = [
-  { label: 'Style text & layouts', link: '/docs/style' },
-  { label: 'Draw with Ultraviolet', link: '/docs/uv' },
-  { label: 'Test terminal interactions', link: '/docs/testing' },
+  { label: 'Style text & layouts', link: '/docs/components/style' },
+  { label: 'Draw with Ultraviolet', link: '/docs/components/uv' },
+  { label: 'Test terminal interactions', link: '/docs/guides/testing' },
 ];
 
 export default function Home(): React.JSX.Element {
@@ -71,7 +71,7 @@ export default function Home(): React.JSX.Element {
                   Start building
                   <span aria-hidden="true">↗</span>
                 </Link>
-                <Link className={styles.secondaryAction} to="/docs/tui">
+                <Link className={styles.secondaryAction} to="/docs/guides/tui">
                   Take the TUI path
                 </Link>
               </div>

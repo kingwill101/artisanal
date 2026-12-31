@@ -293,7 +293,7 @@ dart run your_app.dart
 Structured app/domain events can be emitted via `TuiTrace.event(...)` and are
 preserved in replay conversion when they use stable typed `type` names.
 
-See the [TUI documentation](../../docs/tui.md) for replay and tracing details.
+See the [TUI documentation](../../docs/guides/tui.md) for replay and tracing details.
 
 ## Library entrypoints
 

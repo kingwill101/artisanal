@@ -1573,7 +1573,7 @@ TerminalCapabilities
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [terminal.md](terminal.md) - Terminal abstraction
 - [terminal_graphics.md](terminal_graphics.md) - Sixel / Kitty / iTerm2 image protocols
 - [charting.md](charting.md) - Charting primitives

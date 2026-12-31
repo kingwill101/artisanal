@@ -1449,7 +1449,7 @@ final output = Style().render(text);
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [console.md](console.md) - Console output and tags
 - [layout.md](layout.md) - Layout helpers
-- [colorprofile.md](colorprofile.md) - Color capability detection
+- [colorprofile.md](../behaviors/colorprofile.md) - Color capability detection

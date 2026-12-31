@@ -17,7 +17,7 @@ Choose based on how you prefer to organize application code:
 |---|---|---|
 | **A good fit for** | Small apps, custom event flows, and direct runtime control | Screens, forms, navigation, and reusable UI |
 | **Code shape** | `Model`, `update`, and `view` | `Widget`, `State`, and `build` |
-| **Start with** | [The TEA runtime](tui.md) | [The widget framework](widgets.md) |
+| **Start with** | [The TEA runtime](../guides/tui.md) | [The widget framework](../guides/widgets.md) |
 
 The two are not isolated worlds. `WidgetApp` is itself a `Model`, so advanced
 apps can mix widget screens with lower-level runtime features when needed.
@@ -69,7 +69,7 @@ flowchart TB
 ### 1. Style System (Lip Gloss-inspired)
 
 **Location:** `pkgs/artisanal/lib/src/style/`
-**Documentation:** [style.md](style.md)
+**Documentation:** [style.md](../components/style.md)
 
 The Style system provides a fluent API for terminal text styling:
 
@@ -93,7 +93,7 @@ print(style.render('Hello, World!'));
 ### 2. TUI System (Bubble Tea-inspired)
 
 **Location:** `pkgs/artisanal/lib/src/tui/`
-**Documentation:** [tui.md](tui.md)
+**Documentation:** [tui.md](../guides/tui.md)
 
 The TUI system implements the Elm Architecture for interactive terminal applications:
 
@@ -125,7 +125,7 @@ class MyModel implements Model {
 ### 3. Widget System
 
 **Location:** `pkgs/artisanal_widgets/lib/src/widgets/`  
-**Documentation:** [widgets.md](widgets.md)
+**Documentation:** [widgets.md](../guides/widgets.md)
 
 Declarative widget composition for building complex layouts:
 
@@ -153,7 +153,7 @@ Container(
 ### 4. UV System (Ultraviolet)
 
 **Location:** `pkgs/ultraviolet/lib/src/uv/`
-**Documentation:** [uv.md](uv.md)
+**Documentation:** [uv.md](../components/uv.md)
 
 Low-level cell-based terminal rendering:
 
@@ -390,14 +390,14 @@ or use `package:ultraviolet/ultraviolet.dart` for the umbrella surface.
 
 ## Related Documentation
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [args.md](args.md) - Command runner and argument parsing
-- [console.md](console.md) - Console I/O operations and styling
-- [style.md](style.md) - Detailed Style system documentation
-- [tui.md](tui.md) - TUI framework and components
-- [widgets.md](widgets.md) - Widget composition system
-- [uv.md](uv.md) - Low-level rendering engine
-- [terminal.md](terminal.md) - Terminal abstraction and ANSI utilities
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [args.md](../components/args.md) - Command runner and argument parsing
+- [console.md](../components/console.md) - Console I/O operations and styling
+- [style.md](../components/style.md) - Detailed Style system documentation
+- [tui.md](../guides/tui.md) - TUI framework and components
+- [widgets.md](../guides/widgets.md) - Widget composition system
+- [uv.md](../components/uv.md) - Low-level rendering engine
+- [terminal.md](../components/terminal.md) - Terminal abstraction and ANSI utilities
 - [renderer.md](renderer.md) - Renderer abstraction
-- [markdown.md](markdown.md) - Markdown rendering (ANSI + Glamour)
-- [charting.md](charting.md) - Charting primitives
+- [markdown.md](../components/markdown.md) - Markdown rendering (ANSI + Glamour)
+- [charting.md](../components/charting.md) - Charting primitives

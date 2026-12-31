@@ -756,5 +756,5 @@ for (final source in sources) {
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [uv.md](uv.md)

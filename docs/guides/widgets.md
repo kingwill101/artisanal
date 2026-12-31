@@ -42,7 +42,7 @@ void main() async {
 ```
 
 For sizing, flex allocation, and root-widget behavior, see
-[Predictable widget layout](widget_layout.md).
+[Predictable widget layout](../concepts/widget_layout.md).
 
 ## Where to import from
 
@@ -2050,7 +2050,7 @@ should automatically take focus on mount.
 List rows can be styled using the theme's dedicated row tokens
 (`listRow`, `listRowOdd`, `listRowHover`, `listRowEven`, `listRowSelected`)
 so hover, selection, and alternating stripe states all react consistently to
-theme switches. See [style.md → List Row Theme Tokens](style.md#list-row-theme-tokens)
+theme switches. See [style.md → List Row Theme Tokens](../components/style.md#list-row-theme-tokens)
 for the full token reference and usage examples with `LipList`.
 
 ---
@@ -2650,7 +2650,7 @@ handling untrusted previews still need a separate decoder-allocation policy.
 
 Animation support in `artisanal_widgets` includes both controller primitives and
 rebuild helpers. For the full animation timeline, curve, tween, and implicit
-animation API see **[animation.md](animation.md)**.
+animation API see **[animation.md](../behaviors/animation.md)**.
 
 - `AnimationController`, `AnimationMixin`, `AnimationTickMsg`
 - `AnimatedBuilder`, `ListenableBuilder`, `ValueListenableBuilder`
@@ -3332,8 +3332,8 @@ Alignment.bottomRight
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [tui.md](tui.md) - TEA programming model (the alternative to the Widget system)
-- [uv.md](uv.md) - UV renderer
-- [animation.md](animation.md) - Animation timeline and tween system
+- [uv.md](../components/uv.md) - UV renderer
+- [animation.md](../behaviors/animation.md) - Animation timeline and tween system
 - [testing.md](testing.md) - Widget testing infrastructure

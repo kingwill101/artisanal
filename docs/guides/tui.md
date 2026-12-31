@@ -351,7 +351,7 @@ Inline mode renders a bounded TUI region on the terminal's primary screen
 instead of switching to the alternate screen buffer.
 
 For a complete guide to scrollback-preserving command dashboards, child-process
-logs, and widget-based inline panels, see [inline_tui.md](inline_tui.md).
+logs, and widget-based inline panels, see [inline_tui.md](../behaviors/inline_tui.md).
 
 ```dart
 await runProgram(
@@ -2044,9 +2044,9 @@ import 'package:artisanal/bubbles.dart';
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [widgets.md](widgets.md) - Flutter-like Widget system (the alternative UI model)
-- [replay.md](replay.md) - Replay automation system
-- [bubbles.md](bubbles.md) - TEA-composable interactive components
-- [uv.md](uv.md) - UV renderer integration
-- [markdown.md](markdown.md) - Markdown rendering
+- [replay.md](../behaviors/replay.md) - Replay automation system
+- [bubbles.md](../components/bubbles.md) - TEA-composable interactive components
+- [uv.md](../components/uv.md) - UV renderer integration
+- [markdown.md](../components/markdown.md) - Markdown rendering

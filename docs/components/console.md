@@ -706,9 +706,9 @@ class MyCommand extends Command<void> {
 
 ## Related Documentation
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [args.md](args.md) - Command runner and argument parsing
 - [style.md](style.md) - Text styling and formatting
-- [tui.md](tui.md) - Interactive terminal applications
-- [architecture.md](architecture.md) - System architecture
+- [tui.md](../guides/tui.md) - Interactive terminal applications
+- [architecture.md](../concepts/architecture.md) - System architecture
 - [io_components.md](io_components.md) - Console components helper

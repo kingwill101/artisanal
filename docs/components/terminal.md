@@ -187,8 +187,8 @@ bash: put the same `printf` in `PROMPT_COMMAND`. fish: run it from
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [program_status.md](program_status.md) - OSC 7501 program status reports
-- [renderer.md](renderer.md)
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [program_status.md](../reference/program_status.md) - OSC 7501 program status reports
+- [renderer.md](../concepts/renderer.md)
 - [uv.md](uv.md)
-- [tui.md](tui.md)
+- [tui.md](../guides/tui.md)

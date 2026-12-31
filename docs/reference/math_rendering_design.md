@@ -18,14 +18,14 @@ storage plus a baseline row, composed using math-specific layout rules.
 
 | Need | Existing implementation | Use in math |
 | --- | --- | --- |
-| Offscreen composition | [`Canvas`](../pkgs/ultraviolet/lib/src/uv/canvas.dart#L30) | Cell-native surface with dirty tracking disabled, drawing, serialization, and disposal |
-| Cell storage and wide-character handling | [`Buffer`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L381), [`Line`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L267) | Keep existing wide-cell placeholder and overwrite semantics |
-| Fragment placement | [`Buffer.draw`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L1083) | Place a composed fragment into a target screen |
-| Width measurement | [`WidthMethod` and Unicode helpers](../pkgs/ultraviolet/lib/src/unicode/width.dart#L51) | Measure glyphs using the target's terminal-width policy |
-| Styling and ANSI input | [`StyledString`](../pkgs/ultraviolet/lib/src/uv/styled_string.dart#L35) | Reuse existing styled-text painting rather than another escape parser |
-| Rectangular enclosures | [`UvBorder`](../pkgs/ultraviolet/lib/src/uv/border.dart#L38) | Frame boxed expressions |
-| Diagonal drawing | [`drawLine`](../pkgs/artisanal/lib/src/charting/util.dart#L222) | Consider for slanted strokes; do not treat its chart-oriented glyph policy as mathematical layout |
-| ANSI output | [`Canvas.render`](../pkgs/ultraviolet/lib/src/uv/canvas.dart#L120) | Serialize only after composition, retaining dimensions separately |
+| Offscreen composition | [`Canvas`](../../pkgs/ultraviolet/lib/src/uv/canvas.dart#L30) | Cell-native surface with dirty tracking disabled, drawing, serialization, and disposal |
+| Cell storage and wide-character handling | [`Buffer`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L381), [`Line`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L267) | Keep existing wide-cell placeholder and overwrite semantics |
+| Fragment placement | [`Buffer.draw`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L1083) | Place a composed fragment into a target screen |
+| Width measurement | [`WidthMethod` and Unicode helpers](../../pkgs/ultraviolet/lib/src/unicode/width.dart#L51) | Measure glyphs using the target's terminal-width policy |
+| Styling and ANSI input | [`StyledString`](../../pkgs/ultraviolet/lib/src/uv/styled_string.dart#L35) | Reuse existing styled-text painting rather than another escape parser |
+| Rectangular enclosures | [`UvBorder`](../../pkgs/ultraviolet/lib/src/uv/border.dart#L38) | Frame boxed expressions |
+| Diagonal drawing | [`drawLine`](../../pkgs/artisanal/lib/src/charting/util.dart#L222) | Consider for slanted strokes; do not treat its chart-oriented glyph policy as mathematical layout |
+| ANSI output | [`Canvas.render`](../../pkgs/ultraviolet/lib/src/uv/canvas.dart#L120) | Serialize only after composition, retaining dimensions separately |
 
 Use direct `UvStyle` values for cells. Artisanal `Style` renders ANSI strings;
 there is no complete direct `Style` to `UvStyle` bridge. Keep any necessary
@@ -63,19 +63,19 @@ or other cell composition, and can be specified without TeX vocabulary.
 
 ### Candidate UV facilities
 
-1. **Clipped buffer blit.** [`Buffer.draw`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L1083)
+1. **Clipped buffer blit.** [`Buffer.draw`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L1083)
    currently no-ops if the destination rectangle is not fully inside the
    target. Fill and scissor already clip. A clipped blit would let callers
    compose fragments into viewports instead of allocating oversized surfaces.
    Preserve existing all-or-nothing behavior unless callers opt in.
-2. **Untrimmed buffer serialization.** [`Line.render`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L371)
-   and [`Buffer.render`](../pkgs/ultraviolet/lib/src/uv/buffer.dart#L821)
+2. **Untrimmed buffer serialization.** [`Line.render`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L371)
+   and [`Buffer.render`](../../pkgs/ultraviolet/lib/src/uv/buffer.dart#L821)
    trim trailing spaces. That is useful for ordinary TUI output, but it
    discards trailing cells that are part of a fragment's width. Add an
    explicit untrimmed path; do not change the current default.
 3. **Simple cell-buffer strokes.** Horizontal, vertical, and optional
    diagonal runs of a caller-supplied glyph and `UvStyle` belong in UV.
-   Artisanal's [`drawLine`](../pkgs/artisanal/lib/src/charting/util.dart#L222)
+   Artisanal's [`drawLine`](../../pkgs/artisanal/lib/src/charting/util.dart#L222)
    is chart-oriented: it infers box-drawing characters from Bresenham steps.
    UV should provide the generic stroke; Artisanal can keep chart-specific
    glyph selection.

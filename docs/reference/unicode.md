@@ -43,5 +43,5 @@ void main() {
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [layout.md](layout.md)
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [layout.md](../components/layout.md)

@@ -87,6 +87,6 @@ Future<void> main() async {
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [console.md](console.md)
 - [bubbles.md](bubbles.md)

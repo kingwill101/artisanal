@@ -902,8 +902,8 @@ void main() async {
 
 ## Related Documentation
 
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [console.md](console.md) - Console I/O operations and styling
 - [style.md](style.md) - Text styling and formatting
-- [tui.md](tui.md) - Interactive terminal applications
-- [architecture.md](architecture.md) - System architecture
+- [tui.md](../guides/tui.md) - Interactive terminal applications
+- [architecture.md](../concepts/architecture.md) - System architecture

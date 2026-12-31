@@ -102,9 +102,9 @@ const config: Config = {
           title: 'Docs',
           items: [
             { label: 'Start here', to: '/docs/docs_index' },
-            { label: 'Build a TUI', to: '/docs/tui' },
-            { label: 'Build with widgets', to: '/docs/widgets' },
-            { label: 'Draw with UV', to: '/docs/uv' },
+            { label: 'Build a TUI', to: '/docs/guides/tui' },
+            { label: 'Build with widgets', to: '/docs/guides/widgets' },
+            { label: 'Draw with UV', to: '/docs/components/uv' },
           ],
         },
       ],

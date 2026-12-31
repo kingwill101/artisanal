@@ -156,7 +156,7 @@ function main() {
   assert.equal(search.query, 'widgets');
   assert.ok(search.results.length > 0 && search.results.length <= 3);
   assert.ok(
-    search.results.some((entry) => entry.id === 'widgets'),
+    search.results.some((entry) => entry.id === 'guides/widgets'),
     'expected the widgets guide in search results',
   );
   for (const entry of search.results) {

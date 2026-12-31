@@ -38,7 +38,7 @@ output, and remaps absolute row-addressing sequences into the anchored inline
 region. Full-screen mode continues to use the alternate screen buffer.
 
 For application-level guidance, including log streaming and native scrollback
-expectations, see [inline_tui.md](inline_tui.md).
+expectations, see [inline_tui.md](../behaviors/inline_tui.md).
 
 ### TerminalRenderer
 
@@ -141,7 +141,7 @@ final result = sink.render(sourceBuffer, [gray], dt: 1 / 60);
 renderer.render(result);
 ```
 
-See [uv.md → Color Matrix Effects](uv.md#color-matrix-effects) for the full
+See [uv.md → Color Matrix Effects](../components/uv.md#color-matrix-effects) for the full
 `ColorMatrix` API, chaining examples, and per-channel control.
 
 ### Post-Processing Filters
@@ -158,13 +158,13 @@ final result = sink.render(sourceBuffer, [crt], dt: elapsedSeconds);
 renderer.render(result);
 ```
 
-See [uv.md → Post-Processing Filters](uv.md#post-processing-filters) for the
+See [uv.md → Post-Processing Filters](../components/uv.md#post-processing-filters) for the
 full filter catalog and `BufferRenderSink` usage.
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [terminal.md](terminal.md)
-- [style.md](style.md)
-- [colorprofile.md](colorprofile.md)
-- [uv.md](uv.md) - UV system and buffer filter pipeline
+- [docs_index.md](../docs_index.md) - Full documentation index
+- [terminal.md](../components/terminal.md)
+- [style.md](../components/style.md)
+- [colorprofile.md](../behaviors/colorprofile.md)
+- [uv.md](../components/uv.md) - UV system and buffer filter pipeline

@@ -15,7 +15,7 @@ Math is registered on the shared markdown parser. `markdownToAnsi`,
 `MarkdownRenderer`, `MarkdownText`, GitHub CLI issue/PR bodies, and the
 Artisanal editor preview all render `\(…\)`, `\[…\]`, `$$…$$`, and `$…$`
 (when it is not currency) without calling `renderMath` yourself. See the
-[math rendering notes](math_rendering_design.md).
+[math rendering notes](../reference/math_rendering_design.md).
 
 ## Nested blockquotes
 
@@ -24,7 +24,7 @@ then prefix every output row—including headings, code/table borders, wrapped
 list lines, and blank separators. Each level contributes `│ `, so a nested
 quote is displayed as `│ │ `.
 
-For visual inspection, use [native terminal captures](capture.md) to render
+For visual inspection, use [native terminal captures](../guides/capture.md) to render
 Markdown scenarios to PNG with explicit terminal fonts and colors.
 
 ## Quick Start (ANSI)
@@ -363,5 +363,5 @@ Supported shortcodes follow the GitHub emoji specification, with rendering that 
 
 - [style.md](style.md) - Style system for terminal output
 - [console.md](console.md) - Console output and markdown integration  
-- [docs_index.md](docs_index.md) - Full documentation index
+- [docs_index.md](../docs_index.md) - Full documentation index
 - [terminal.md](terminal.md)

@@ -97,7 +97,7 @@ applies; Windows differs in ANSI/wrap behavior and needs `--concurrency=1`.
 ## Documentation
 
 `docs/` holds the user documentation — start at `docs/docs_index.md`, and use
-`docs/architecture.md` for how the packages fit together and
+`docs/concepts/architecture.md` for how the packages fit together and
 `docs/workspace_architecture.md` for the boundary rules. Update the relevant
 doc when public behavior changes.
 

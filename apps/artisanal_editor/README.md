@@ -128,8 +128,8 @@ profiler finalization.
 
 Profiler overhead changes absolute timing, so compare profiled runs only with
 other profiled runs. The workspace guides document the reusable setup in
-[`docs/tui.md`](../../docs/tui.md#tui-runtime-instrumentation) and
-[`docs/replay.md`](../../docs/replay.md#replay-harness-mixin).
+[`docs/guides/tui.md`](../../docs/guides/tui.md#tui-runtime-instrumentation) and
+[`docs/behaviors/replay.md`](../../docs/behaviors/replay.md#replay-harness-mixin).
 
 ## Current milestone
 

@@ -57,6 +57,6 @@ void main() {
 
 ## Where to go next
 
-- [docs_index.md](docs_index.md) - Full documentation index
-- [style.md](style.md)
-- [uv.md](uv.md)
+- [docs_index.md](../../docs_index.md) - Full documentation index
+- [style.md](../../components/style.md)
+- [uv.md](../../components/uv.md)

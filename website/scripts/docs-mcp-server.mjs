@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Local documentation MCP server (stdio) for the Artisanal docs.
 //
-// Scope: local development tool. It reads the repository's docs/*.md files and
+// Scope: local development tool. It reads the repository's docs/**/*.md files and
 // the shared metadata catalog from scripts/docs-index.mjs (the same metadata
 // that feeds static/llms.txt). The hosted HTTP endpoint on Cloudflare is
 // deferred; this prototype is intentionally stdio-only and dependency-free.
@@ -304,7 +304,7 @@ const TOOLS = [
   {
     name: 'read_doc',
     description:
-      'Read a documentation page by id (for example "tui" or "editors/presentation") or an example entry by id (for example "examples/widgets/buttons").',
+      'Read a documentation page by id (for example "guides/tui" or "components/editors/presentation") or an example entry by id (for example "examples/widgets/buttons").',
     inputSchema: {
       type: 'object',
       properties: {
