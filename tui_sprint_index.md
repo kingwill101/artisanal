@@ -121,7 +121,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   expected 2: pictographic coverage regression, fix curated set;
   (b) `markdown/list_fenced_code_order_test` -36 — triage wrap-behaviour
   changes vs test expectations. Deferred consumers (`layout.dart` truncate, `border.dart` width) + full table generation — done, merged (Unicode 17 generated tables, `tool/generate_unicode_tables.dart` --check green; consumers migrated to cluster widths, 424 layout/style/unicode tests pass)
-- [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `in-progress` (legacy-parser escape buffering worker)
+- [x] D4. Input parity audit: key reader split-escape/paste/mouse modes — done, merged (legacy KeyParser buffers split escapes + flush via inputTimeout, X10 frame fix, every-split-point parity tests; remaining legacy-vs-UV gaps documented in code)
 - [x] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
   `ultraviolet` input vs `artisanal`) — done, merged (KeyCombo DELETED — delegates to keyMatches; scopes/when/help on KeymapHub)
 
