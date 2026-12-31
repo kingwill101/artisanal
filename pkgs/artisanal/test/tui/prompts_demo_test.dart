@@ -1,20 +1,12 @@
-import 'dart:io' as io;
-
 import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
 import '../../example/tui/prompts_demo.dart' as example;
 
-/// Pipe-like stdin that always reports non-terminal input so [Console] takes
-/// its plain line-mode fallback even when the test runner has a TTY.
-final class _PipeStdin implements io.Stdin {
-  @override
-  bool get hasTerminal => false;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    throw UnsupportedError('prompts demo test only uses readLine fixtures');
-  }
+/// Backend that always reports non-terminal input so [Console] takes its
+/// plain line-mode fallback even when the test runner has a TTY.
+class _PipeConsoleBackend extends ConsoleBackend {
+  const _PipeConsoleBackend();
 }
 
 Console _pipeConsole({
@@ -22,10 +14,12 @@ Console _pipeConsole({
   required StringBuffer output,
   required StringBuffer errors,
 }) {
+  final previousBackend = ConsoleDefaults.backend;
+  ConsoleDefaults.backend = const _PipeConsoleBackend();
+  addTearDown(() => ConsoleDefaults.backend = previousBackend);
   final iterator = input.iterator;
   return Console(
     interactive: true,
-    stdin: _PipeStdin(),
     renderer: StringRenderer(colorProfile: ColorProfile.ascii),
     readLine: () => iterator.moveNext() ? iterator.current : null,
     out: output.writeln,

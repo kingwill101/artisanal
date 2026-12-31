@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io' as io;
 
 import '../terminal/ansi.dart' show Ansi;
+import '../terminal/terminal_base.dart' show Terminal;
 import '../terminal/program_status.dart' show ProgramStatus;
 import '../tui/bubbles/components/base.dart';
 import '../tui/bubbles/components/table.dart';
@@ -18,12 +18,14 @@ import 'console_context.dart';
 import 'console_operations.dart';
 import 'console_presentation.dart';
 import 'console_prompts.dart';
-import 'desktop_notifications.dart';
+import 'console_backend.dart';
+import 'console_defaults.dart';
 import 'operation_results.dart';
 import 'output_theme.dart';
-import '../terminal/terminal_io_impl.dart' show StdioTerminal;
 import '../tui/bubbles/table.dart' show Column;
 
+export 'console_backend.dart' show ConsoleBackend, ConsoleBackendTerminal;
+export 'console_defaults.dart' show ConsoleDefaults;
 export 'operation_results.dart';
 
 /// Callback for writing a complete line to output.
@@ -120,6 +122,11 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   /// different message types (info, warning, error, etc.).
   /// The [componentTheme] parameter styles interactive prompts and built-in
   /// display components.
+  ///
+  /// Omitting [out], [err], [outRaw], [errRaw], or [readLine] routes that
+  /// operation through the [ConsoleDefaults.backend] active when the console is
+  /// created. Native platforms default to process stdio; browsers default to a
+  /// no-op/EOF backend until a host installs its own [ConsoleBackend].
   Console({
     WriteLine? out,
     WriteLine? err,
@@ -127,22 +134,13 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
     WriteRaw? errRaw,
     ReadLine? readLine,
     this._secretReader,
-    io.Stdin? stdin,
-    io.Stdout? stdout,
     this.interactive = true,
     this.verbosity = Verbosity.normal,
     int? terminalWidth,
     Renderer? renderer,
     OutputTheme? outputTheme,
     ComponentTheme? componentTheme,
-  }) : _stdout = stdout ?? io.stdout,
-       _stdin = stdin ?? io.stdin,
-       _out = out ?? ((line) => (stdout ?? io.stdout).writeln(line)),
-       _err = err ?? ((line) => io.stderr.writeln(line)),
-       _outRaw = outRaw ?? ((text) => (stdout ?? io.stdout).write(text)),
-       _errRaw = errRaw ?? ((text) => io.stderr.write(text)),
-       _readLine = readLine ?? (stdin ?? io.stdin).readLineSync,
-       terminalWidth = terminalWidth ?? 120,
+  }) : terminalWidth = terminalWidth ?? 120,
        _renderer = renderer ?? defaultRenderer,
        _componentTheme = componentTheme ?? ComponentTheme.dark,
        _outputTheme = outputTheme ?? const OutputTheme(),
@@ -150,6 +148,13 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
          colorProfile: (renderer ?? defaultRenderer).colorProfile,
          hasDarkBackground: (renderer ?? defaultRenderer).hasDarkBackground,
        )..registerStyle('alert', Style().foreground(Colors.yellow)) {
+    final backend = ConsoleDefaults.backend;
+    _backend = backend;
+    _out = out ?? backend.writeLine;
+    _err = err ?? backend.writeErrorLine;
+    _outRaw = outRaw ?? backend.writeRaw;
+    _errRaw = errRaw ?? backend.writeErrorRaw;
+    _readLine = readLine;
     _applyOutputTheme();
   }
 
@@ -226,15 +231,16 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   @override
   final bool interactive;
 
-  /// Whether the configured input stream is attached to a terminal.
+  /// Whether the configured input source is attached to a terminal.
   ///
   /// Used by prompt capability detection to choose the plain line-mode
-  /// fallback when stdin is piped or redirected. Uses dart:io's existing
-  /// [io.Stdin.hasTerminal] check rather than environment variables.
+  /// fallback when input is piped or redirected. Uses the backend captured at
+  /// construction rather than environment variables; backends without a TTY
+  /// report `false`.
   @override
   bool get inputIsTerminal {
     try {
-      return _stdin?.hasTerminal ?? false;
+      return _backend.inputIsTerminal;
     } catch (_) {
       return false;
     }
@@ -246,21 +252,19 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   /// The terminal width for formatting.
   final int terminalWidth;
 
-  StdioTerminal? _cachedPromptTerminal;
+  Terminal? _cachedPromptTerminal;
 
-  final WriteLine _out;
-  final WriteLine _err;
-  final WriteRaw _outRaw;
-  final WriteRaw _errRaw;
-  final ReadLine? _readLine;
+  late final ConsoleBackend _backend;
+  late final WriteLine _out;
+  late final WriteLine _err;
+  late final WriteRaw _outRaw;
+  late final WriteRaw _errRaw;
+  late final ReadLine? _readLine;
   final SecretReader? _secretReader;
-  final io.Stdin? _stdin;
-  final io.Stdout? _stdout;
 
   Components? _components;
   ConsoleOperations? _operations;
   ConsolePrompts? _prompts;
-  static const _desktopNotifications = DesktopNotifications();
 
   /// Whether output is suppressed (quiet mode).
   bool get quiet => verbosity == Verbosity.quiet;
@@ -286,7 +290,8 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   ConsolePrompts get _consolePrompts => _prompts ??= ConsolePrompts(this);
 
   @override
-  String? readConsoleLine() => _readLine?.call();
+  String? readConsoleLine() =>
+      _readLine != null ? _readLine() : _backend.readLine();
 
   @override
   String? readConfiguredSecret(String prompt, {String? fallback}) =>
@@ -534,7 +539,7 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
     String sound = '',
     String icon = '',
     bool silent = false,
-  }) => _desktopNotifications.send(
+  }) => _backend.notify(
     title,
     body: body,
     subtitle: subtitle,
@@ -681,11 +686,14 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   // ─────────────────────────────────────────────────────────────────────────────
 
   /// Terminal instance used for inline prompts and animations.
+  ///
+  /// Obtained lazily from the backend captured when this console was created.
+  /// Native platforms return a `StdioTerminal` bound to process stdio;
+  /// browser/stub backends return a plain-output terminal whose writes forward
+  /// to the backend raw writer.
   @override
-  StdioTerminal get promptTerminal => _cachedPromptTerminal ??= StdioTerminal(
-    stdout: _stdout ?? io.stdout,
-    stdin: _stdin ?? io.stdin,
-  );
+  Terminal get promptTerminal =>
+      _cachedPromptTerminal ??= _backend.createPromptTerminal();
 
   /// Iterates over items while showing a progress bar.
   ///

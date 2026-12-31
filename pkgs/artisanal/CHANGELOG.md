@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- `Console` now compiles and runs on web/WASM. Implicit I/O routes through a
+  new embedder-installable `ConsoleBackend` seam: set
+  `ConsoleDefaults.backend` before creating consoles to capture
+  `out`/`err`/raw output, supply `readLine` answers, report `inputIsTerminal`,
+  or provide a `promptTerminal` (each `Console` captures the active backend at
+  construction).
+  The base `ConsoleBackend` is a no-op/EOF backend (`readLine` returns `null`,
+  `notify` returns `false`) used on web/WASM; native platforms keep a stdio
+  backend whose behavior matches the previous defaults. Explicit `out`, `err`,
+  `outRaw`, `errRaw`, `readLine`, and secret callbacks work on every platform.
+- Breaking: removed the `io.Stdin? stdin` and `io.Stdout? stdout` parameters
+  and backing fields from `Console`. Pass callbacks or install a
+  `ConsoleDefaults.backend` instead. `Console.promptTerminal` is now typed as
+  `Terminal` (native still returns `StdioTerminal`; web/WASM returns a
+  plain-output `ConsoleBackendTerminal` forwarding raw writes to the backend).
+- `DesktopNotifications` is platform-split: on web/WASM `send` returns `false`
+  without spawning commands, matching the documented best-effort fallback.
+- `Console.notify` delegates to `ConsoleDefaults.backend.notify`, which
+  returns `false` on web/WASM and keeps the previous native implementation.
+
 ## 0.7.0
 
 - Added `typeaheadEnabled` (default `true`) to `ListNavigationBehavior`

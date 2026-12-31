@@ -16,7 +16,8 @@
 //   * search: header dropdown result + /search results page for "widgets"
 //   * dart full snippet page: first-15-lines partial + full source in details
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
-//   * console doc page: breadcrumb trail, prev/next links, related examples strip
+//   * console doc page: breadcrumb trail, prev/next links, related examples strip,
+//     and 3 scripted live console playback embeds with expected output
 //   * example pages: first-25-lines preview + <details> full source, scroll class
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
 //   * 162 native demos from generator meta + native registry coverage (0 exclusions)
@@ -293,6 +294,9 @@ const CANVAS_STATE = (demoId) => `(() => {
     containerH: crect.height,
     canvasCount: container.querySelectorAll('canvas').length,
     stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
+    output: canvas?.getAttribute('data-live-demo-output') ?? figure?.getAttribute('data-live-demo-output') ?? '',
+    finished: canvas?.getAttribute('data-live-demo-finished') === 'true' || figure?.getAttribute('data-live-demo-finished') === 'true',
+    caption: figure?.querySelector('.live-demo-caption')?.innerText ?? '',
   };
 })()`;
 
@@ -489,8 +493,17 @@ try {
       meta.height === null || meta.height === undefined || typeof meta.height === 'number',
       `live_demo_meta.json entry ${id} height is not a number`,
     );
-    const expectedKind = nativeWidgetIds.has(id) ? 'widgets' : 'tea';
+    const isSnippetId = id.startsWith('snippet_');
+    const expectedKind = nativeWidgetIds.has(id)
+      ? 'widgets'
+      : isSnippetId && meta.kind === 'console'
+        ? 'console'
+        : 'tea';
     assert(meta.kind === expectedKind, `live_demo_meta.json entry ${id} kind ${meta.kind} != ${expectedKind}`);
+    if (meta.kind === 'console') {
+      assert(isSnippetId, `live_demo_meta.json console kind is only valid for snippets: ${id}`);
+      assert(typeof meta.height === 'number', `console snippet ${id} missing numeric height`);
+    }
   }
   const registryTeaIds = new Set(
     registry.entries
@@ -509,8 +522,8 @@ try {
     `live_demo_meta.json has ${snippetDemoEntries.length} snippet demos, expected ${expectedSnippetIds.length}`,
   );
   assert(
-    snippetDemoEntries.every(([, meta]) => meta.kind === 'tea' && typeof meta.frameTick === 'boolean'),
-    'snippet demos must be TEA entries with boolean frameTick',
+    snippetDemoEntries.every(([, meta]) => (meta.kind === 'tea' || meta.kind === 'console') && typeof meta.frameTick === 'boolean'),
+    'snippet demos must be TEA/console entries with boolean frameTick',
   );
   const docFenceCount = countDartFullFences();
   assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
@@ -527,13 +540,16 @@ try {
     'native metadata total mismatch',
   );
 
+  const consoleSnippetIds = snippetDemoEntries.filter(([, meta]) => meta.kind === 'console').map(([id]) => id);
+  assert(consoleSnippetIds.length > 0, 'no console snippet demos were generated');
   summary.checks.push({
-    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets, ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences`,
+    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences`,
     ok: true,
     detail: {
       total: metaEntries.length,
       dartFullFences: docFenceCount,
       snippetDemos: snippetDemoEntries.map(([id]) => id),
+      consoleSnippetDemos: consoleSnippetIds,
       nativeDemos: metaEntries.length,
       nativeTeaDemos: nativeIds.size,
       nativeWidgetDemos: nativeWidgetIds.size,
@@ -886,6 +902,75 @@ try {
       tokCounts: consoleDoc.tokCounts,
       codePanes: consoleDoc.codePaneCount,
     },
+  });
+
+  // ---- Console doc full programs: live scripted playback embeds ----
+  const consoleSnippetExpectations = [
+    {
+      id: 'snippet_components_console_0',
+      label: 'quick start',
+      contains: ['Hello, Ada Lovelace', '> Ada Lovelace', '> y'],
+    },
+    {
+      id: 'snippet_components_console_1',
+      label: 'prompt validators',
+      contains: ['Email: ada@example.com', 'Port: 8080', 'Name: Ada Lovelace', '> ada@example.com'],
+    },
+    {
+      id: 'snippet_components_console_2',
+      label: 'inline animations',
+      contains: ['Downloading'],
+      matches: [/Downloading \d+%/],
+    },
+  ];
+  const consoleSnippetDetails = {};
+  for (const expectation of consoleSnippetExpectations) {
+    const { id } = expectation;
+    assert(metaDemos[id], `live_demo_meta.json missing console snippet ${id}`);
+    assert(metaDemos[id].kind === 'console', `console snippet ${id} kind != console`);
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
+    await waitFor(
+      async () => {
+        const s = await evaluate(CANVAS_STATE(id));
+        return (
+          s.canvas &&
+          s.state === 'ready' &&
+          s.ready === 'true' &&
+          s.nonBlack > 0 &&
+          !s.overlay &&
+          s.finished &&
+          expectation.contains.every((needle) => s.output.includes(needle)) &&
+          (expectation.matches ?? []).every((pattern) => pattern.test(s.output))
+        );
+      },
+      `console snippet ${expectation.label} (${id}) live scripted output`,
+      30000,
+    );
+    const s = await evaluate(CANVAS_STATE(id));
+    assert(s.output.length > 0, `console snippet ${id} produced no output`);
+    assert(Math.abs(s.stageHeight - 320) <= 4, `console snippet ${id} stage height ${s.stageHeight} != ~320`);
+    assert(
+      s.caption.toLowerCase().includes('scripted console playback'),
+      `console snippet ${id} missing scripted playback caption: ${s.caption}`,
+    );
+    for (const needle of expectation.contains) {
+      assert(s.output.includes(needle), `console snippet ${id} output missing ${JSON.stringify(needle)}: ${s.output.slice(0, 400)}`);
+    }
+    for (const pattern of expectation.matches ?? []) {
+      assert(pattern.test(s.output), `console snippet ${id} output missing ${pattern}: ${s.output.slice(0, 400)}`);
+    }
+    consoleSnippetDetails[id] = {
+      state: s.state,
+      finished: s.finished,
+      stageHeight: s.stageHeight,
+      outputChars: s.output.length,
+      outputPreview: s.output.slice(0, 240),
+    };
+  }
+  summary.checks.push({
+    name: 'console doc full programs: 3 scripted live console embeds ready with expected output',
+    ok: true,
+    detail: consoleSnippetDetails,
   });
 
   // Middle-of-group doc has both previous and next links.

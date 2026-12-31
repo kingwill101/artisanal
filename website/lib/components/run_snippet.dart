@@ -79,13 +79,14 @@ class FullSnippet extends StatelessComponent {
     );
     final demo = snippetId == null ? null : liveSnippetDemo(snippetId!);
     if (demo == null) return code;
+    final isConsole = demo.kind == 'console';
     return Component.fragment([
       code,
       LiveDemo(
         demoId: demo.id,
-        title: 'Live demo: ${demo.id}',
-        caption: defaultLiveDemoCaption,
-        height: _fullSnippetDemoHeight,
+        title: isConsole ? 'Live console playback: ${demo.id}' : 'Live demo: ${demo.id}',
+        caption: isConsole ? consolePlaybackCaption : defaultLiveDemoCaption,
+        height: demo.height ?? _fullSnippetDemoHeight,
         frameTick: demo.frameTick,
       ),
     ]);

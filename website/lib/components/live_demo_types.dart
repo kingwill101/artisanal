@@ -4,6 +4,10 @@ const String defaultLiveDemoCaption =
     'Click the demo to focus. Keys are captured only while it has focus.';
 const int defaultLiveDemoHeight = 480;
 
+/// Caption for scripted Console/print playback embeds.
+const String consolePlaybackCaption =
+    'Scripted console playback: prompt answers come from a fixed script, not live input.';
+
 abstract interface class LiveDemoWarmHandle {
   void dispose();
 }

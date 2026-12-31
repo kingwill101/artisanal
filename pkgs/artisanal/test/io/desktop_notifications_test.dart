@@ -156,7 +156,9 @@ void main() {
         final notifications = DesktopNotifications(
           searchPath: directory.path,
           platform: DesktopNotificationPlatform.linux,
-          timeout: const Duration(milliseconds: 200),
+          // Generous enough for shell startup under load while still well
+          // below the 3s assertion and the fixture's 30s stall.
+          timeout: const Duration(milliseconds: 500),
         );
         final watch = Stopwatch()..start();
         expect(await notifications.send('title'), isFalse);
