@@ -15,8 +15,8 @@ import 'package:artisanal_docs/server/redirects.dart';
 ///    examples + gallery, search, 404, llms.txt, search-index.json,
 ///    `_redirects`) with sitemap generation. The hero reads demo ids from
 ///    `live_demo_meta.json` via `server/live_demos.dart` at SSR time.
-/// 3. Promote `404/index.html` to `404.html`, move `_redirects` to the root
-///    as a raw file, and remove Jaspr/internal build artifacts
+/// 3. Promote `404/index.html` to `404.html`, write `_redirects` and
+///    `_headers` at the root, and remove Jaspr/internal build artifacts
 ///    (`.build.manifest`, `.dart_tool/`, `packages/`).
 /// 4. Verify the output tree.
 Future<void> main(List<String> args) async {
@@ -132,6 +132,18 @@ void _finalizeOutput(Directory website) {
   }
   File(p.join(out.path, '_redirects')).writeAsStringSync(buildRedirects());
 
+  // Deferred JS part filenames (`main.client.dart.js_<n>.part.js`) are not
+  // content-hashed, and part numbering shifts between builds. A returning
+  // visitor holding a previous deploy's `main.client.dart.js` would import
+  // parts that no longer exist ("Importing a module script failed"), so
+  // everything must revalidate; only the version-stable Geist font files
+  // are immutable. Local `tool/serve.mjs` already sends `no-store`.
+  File(p.join(out.path, '_headers')).writeAsStringSync('''/*
+  Cache-Control: no-cache
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+''');
+
   // Jaspr internal build metadata that must not become public assets.
   final internalFiles = [
     File(p.join(out.path, '.build.manifest')),
@@ -161,6 +173,7 @@ void _verifyOutput(Directory website) {
   requireFile('docs/examples/index.html');
   requireFile('llms.txt');
   requireFile('_redirects');
+  requireFile('_headers');
   requireFile('404.html');
   requireFile('search-index.json');
   requireFile('sitemap.xml');

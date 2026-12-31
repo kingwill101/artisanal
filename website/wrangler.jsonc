@@ -1,7 +1,8 @@
 // Deploying serves the Jaspr static output ./build/jaspr as static assets.
-// Produce it with `npm run build` (`dart run tool/build.dart`), which runs the
-// live-demos wasm dispatcher build, `jaspr build`, copies live-demos assets,
-// writes 404.html and _redirects, and strips internal build artifacts.
+// Produce it with `dart run tool/build.dart`, which generates the native
+// demo registries, runs `jaspr build`, writes 404.html, _redirects and
+// _headers (no-cache: JS part filenames are not content-hashed), and strips
+// internal build artifacts.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "artisanal",
