@@ -22,7 +22,14 @@
       "order": 1,
       "source": "pkgs/artisanal_widgets/example/buttons/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/buttons.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/buttons/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/buttons/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "buttons",
+        "entrySource": "pkgs/artisanal_widgets/example/buttons/main.dart",
+        "entrySymbol": "ButtonShowcase"
+      }
     },
     {
       "slug": "inputs",
@@ -32,7 +39,14 @@
       "order": 2,
       "source": "pkgs/artisanal_widgets/example/inputs/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/inputs.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/inputs/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/inputs/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "inputs",
+        "entrySource": "pkgs/artisanal_widgets/example/inputs/main.dart",
+        "entrySymbol": "InputShowcase"
+      }
     },
     {
       "slug": "text-field",
@@ -42,7 +56,14 @@
       "order": 3,
       "source": "pkgs/artisanal_widgets/example/text-field/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/text-field.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text-field/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/text-field/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "text_field",
+        "entrySource": "pkgs/artisanal_widgets/example/text-field/main.dart",
+        "entrySymbol": "TextFieldDemo"
+      }
     },
     {
       "slug": "text-area",
@@ -52,7 +73,14 @@
       "order": 4,
       "source": "pkgs/artisanal_widgets/example/text-area/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/text-area.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text-area/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/text-area/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "text_area",
+        "entrySource": "pkgs/artisanal_widgets/example/text-area/main.dart",
+        "entrySymbol": "TextAreaDemoScreen"
+      }
     },
     {
       "slug": "tree-view",
@@ -62,7 +90,14 @@
       "order": 5,
       "source": "pkgs/artisanal_widgets/example/tree_view/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/tree_view.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tree_view/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/tree_view/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "tree_view",
+        "entrySource": "pkgs/artisanal_widgets/example/tree_view/main.dart",
+        "entrySymbol": "TreeViewShowcase"
+      }
     },
     {
       "slug": "tabs-nav",
@@ -72,7 +107,14 @@
       "order": 6,
       "source": "pkgs/artisanal_widgets/example/tabs_nav/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/tabs_nav.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tabs_nav/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/tabs_nav/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "tabs_nav",
+        "entrySource": "pkgs/artisanal_widgets/example/tabs_nav/main.dart",
+        "entrySymbol": "TabsNavShowcase"
+      }
     },
     {
       "slug": "selection",
@@ -82,7 +124,14 @@
       "order": 7,
       "source": "pkgs/artisanal_widgets/example/selection/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/selection.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/selection/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/selection/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "selection_widgets",
+        "entrySource": "pkgs/artisanal_widgets/example/selection/main.dart",
+        "entrySymbol": "SelectionShowcase"
+      }
     },
     {
       "slug": "progress-spinner",
@@ -92,7 +141,14 @@
       "order": 8,
       "source": "pkgs/artisanal_widgets/example/progress_spinner/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/progress_spinner.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/progress_spinner/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/progress_spinner/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "progress_spinner",
+        "entrySource": "pkgs/artisanal_widgets/example/progress_spinner/main.dart",
+        "entrySymbol": "ProgressSpinnerShowcase"
+      }
     },
     {
       "slug": "slider",
@@ -102,7 +158,14 @@
       "order": 9,
       "source": "pkgs/artisanal_widgets/example/slider/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/slider.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/slider/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/slider/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "slider",
+        "entrySource": "pkgs/artisanal_widgets/example/slider/main.dart",
+        "entrySymbol": "SliderShowcase"
+      }
     },
     {
       "slug": "scroll",
@@ -112,7 +175,14 @@
       "order": 10,
       "source": "pkgs/artisanal_widgets/example/scroll/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/scroll.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/scroll/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/scroll/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "scroll",
+        "entrySource": "pkgs/artisanal_widgets/example/scroll/main.dart",
+        "entrySymbol": "ScrollDemo"
+      }
     },
     {
       "slug": "file-picker",
@@ -132,7 +202,14 @@
       "order": 12,
       "source": "pkgs/artisanal_widgets/example/help_view/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/help_view.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/help_view/main.dart"
+      "run": "dart run pkgs/artisanal_widgets/example/help_view/main.dart",
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "help_view",
+        "entrySource": "pkgs/artisanal_widgets/example/help_view/main.dart",
+        "entrySymbol": "HelpViewShowcase"
+      }
     },
     {
       "slug": "lipgloss-table",
@@ -202,7 +279,14 @@
       "source": "pkgs/artisanal_widgets/example/action_chip/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/action_chip.gif",
       "run": "dart run pkgs/artisanal_widgets/example/action_chip/main.dart",
-      "order": 13
+      "order": 13,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "action_chip",
+        "entrySource": "pkgs/artisanal_widgets/example/action_chip/main.dart",
+        "entrySymbol": "ActionChipShowcase"
+      }
     },
     {
       "slug": "animated_tint",
@@ -212,7 +296,14 @@
       "source": "pkgs/artisanal_widgets/example/animated_tint/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/animated_tint.gif",
       "run": "dart run pkgs/artisanal_widgets/example/animated_tint/main.dart",
-      "order": 14
+      "order": 14,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "animated_tint",
+        "entrySource": "pkgs/artisanal_widgets/example/animated_tint/main.dart",
+        "entrySymbol": "AnimatedTintDemo"
+      }
     },
     {
       "slug": "artisanal_app",
@@ -232,7 +323,14 @@
       "source": "pkgs/artisanal_widgets/example/ascii_text/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/ascii_text.gif",
       "run": "dart run pkgs/artisanal_widgets/example/ascii_text/main.dart",
-      "order": 16
+      "order": 16,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "ascii_text",
+        "entrySource": "pkgs/artisanal_widgets/example/ascii_text/main.dart",
+        "entrySymbol": "AsciiTextDemo"
+      }
     },
     {
       "slug": "badge_showcase",
@@ -242,7 +340,14 @@
       "source": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/badge_showcase.gif",
       "run": "dart run pkgs/artisanal_widgets/example/badge_showcase/main.dart",
-      "order": 17
+      "order": 17,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "badge_showcase",
+        "entrySource": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
+        "entrySymbol": "BadgeShowcase"
+      }
     },
     {
       "slug": "block_focus",
@@ -252,7 +357,14 @@
       "source": "pkgs/artisanal_widgets/example/block_focus/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/block_focus.gif",
       "run": "dart run pkgs/artisanal_widgets/example/block_focus/main.dart",
-      "order": 18
+      "order": 18,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "block_focus",
+        "entrySource": "pkgs/artisanal_widgets/example/block_focus/main.dart",
+        "entrySymbol": "BlockFocusDemo"
+      }
     },
     {
       "slug": "builder",
@@ -262,7 +374,14 @@
       "source": "pkgs/artisanal_widgets/example/builder/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/builder.gif",
       "run": "dart run pkgs/artisanal_widgets/example/builder/main.dart",
-      "order": 19
+      "order": 19,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "builder",
+        "entrySource": "pkgs/artisanal_widgets/example/builder/main.dart",
+        "entrySymbol": "BuilderExample"
+      }
     },
     {
       "slug": "card_panel_frame",
@@ -272,7 +391,14 @@
       "source": "pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/card_panel_frame.gif",
       "run": "dart run pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
-      "order": 20
+      "order": 20,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "card_panel_frame",
+        "entrySource": "pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
+        "entrySymbol": "CardPanelShowcase"
+      }
     },
     {
       "slug": "charting",
@@ -282,7 +408,14 @@
       "source": "pkgs/artisanal_widgets/example/charting/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/charting.gif",
       "run": "dart run pkgs/artisanal_widgets/example/charting/main.dart",
-      "order": 21
+      "order": 21,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "charting",
+        "entrySource": "pkgs/artisanal_widgets/example/charting/main.dart",
+        "entrySymbol": "ChartShowcase"
+      }
     },
     {
       "slug": "chip",
@@ -292,7 +425,14 @@
       "source": "pkgs/artisanal_widgets/example/chip/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/chip.gif",
       "run": "dart run pkgs/artisanal_widgets/example/chip/main.dart",
-      "order": 22
+      "order": 22,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "chip",
+        "entrySource": "pkgs/artisanal_widgets/example/chip/main.dart",
+        "entrySymbol": "ChipShowcase"
+      }
     },
     {
       "slug": "choice_chip",
@@ -302,7 +442,14 @@
       "source": "pkgs/artisanal_widgets/example/choice_chip/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/choice_chip.gif",
       "run": "dart run pkgs/artisanal_widgets/example/choice_chip/main.dart",
-      "order": 23
+      "order": 23,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "choice_chip",
+        "entrySource": "pkgs/artisanal_widgets/example/choice_chip/main.dart",
+        "entrySymbol": "ChoiceChipShowcase"
+      }
     },
     {
       "slug": "circular_progress_indicator",
@@ -312,7 +459,14 @@
       "source": "pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/circular_progress_indicator.gif",
       "run": "dart run pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
-      "order": 24
+      "order": 24,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "circular_progress_indicator",
+        "entrySource": "pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
+        "entrySymbol": "CircularProgressIndicatorShowcase"
+      }
     },
     {
       "slug": "clip_rect",
@@ -322,7 +476,14 @@
       "source": "pkgs/artisanal_widgets/example/clip_rect/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/clip_rect.gif",
       "run": "dart run pkgs/artisanal_widgets/example/clip_rect/main.dart",
-      "order": 25
+      "order": 25,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "clip_rect",
+        "entrySource": "pkgs/artisanal_widgets/example/clip_rect/main.dart",
+        "entrySymbol": "ClipRectExample"
+      }
     },
     {
       "slug": "code-editor",
@@ -332,7 +493,14 @@
       "source": "pkgs/artisanal_widgets/example/code-editor/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/code-editor.gif",
       "run": "dart run pkgs/artisanal_widgets/example/code-editor/main.dart",
-      "order": 26
+      "order": 26,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "code_editor",
+        "entrySource": "pkgs/artisanal_widgets/example/code-editor/main.dart",
+        "entrySymbol": "CodeEditorDemoScreen"
+      }
     },
     {
       "slug": "colored_box",
@@ -342,7 +510,14 @@
       "source": "pkgs/artisanal_widgets/example/colored_box/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/colored_box.gif",
       "run": "dart run pkgs/artisanal_widgets/example/colored_box/main.dart",
-      "order": 27
+      "order": 27,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "colored_box",
+        "entrySource": "pkgs/artisanal_widgets/example/colored_box/main.dart",
+        "entrySymbol": "ColoredBoxExample"
+      }
     },
     {
       "slug": "command_palette",
@@ -352,7 +527,14 @@
       "source": "pkgs/artisanal_widgets/example/command_palette/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/command_palette.gif",
       "run": "dart run pkgs/artisanal_widgets/example/command_palette/main.dart",
-      "order": 28
+      "order": 28,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "command_palette",
+        "entrySource": "pkgs/artisanal_widgets/example/command_palette/main.dart",
+        "entrySymbol": "CommandPaletteShowcase"
+      }
     },
     {
       "slug": "container_align",
@@ -362,7 +544,14 @@
       "source": "pkgs/artisanal_widgets/example/container_align/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/container_align.gif",
       "run": "dart run pkgs/artisanal_widgets/example/container_align/main.dart",
-      "order": 29
+      "order": 29,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "container_align",
+        "entrySource": "pkgs/artisanal_widgets/example/container_align/main.dart",
+        "entrySymbol": "ContainerAlignShowcase"
+      }
     },
     {
       "slug": "data_table",
@@ -372,7 +561,14 @@
       "source": "pkgs/artisanal_widgets/example/data_table/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/data_table.gif",
       "run": "dart run pkgs/artisanal_widgets/example/data_table/main.dart",
-      "order": 30
+      "order": 30,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "data_table",
+        "entrySource": "pkgs/artisanal_widgets/example/data_table/main.dart",
+        "entrySymbol": "DataTableShowcase"
+      }
     },
     {
       "slug": "dataviz",
@@ -382,7 +578,14 @@
       "source": "pkgs/artisanal_widgets/example/dataviz/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/dataviz.gif",
       "run": "dart run pkgs/artisanal_widgets/example/dataviz/main.dart",
-      "order": 31
+      "order": 31,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "dataviz",
+        "entrySource": "pkgs/artisanal_widgets/example/dataviz/main.dart",
+        "entrySymbol": "DataVizDemo"
+      }
     },
     {
       "slug": "debug_console",
@@ -392,7 +595,14 @@
       "source": "pkgs/artisanal_widgets/example/debug_console/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/debug_console.gif",
       "run": "dart run pkgs/artisanal_widgets/example/debug_console/main.dart",
-      "order": 32
+      "order": 32,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "debug_console",
+        "entrySource": "pkgs/artisanal_widgets/example/debug_console/main.dart",
+        "entrySymbol": "DebugConsoleShowcaseScreen"
+      }
     },
     {
       "slug": "debug_overlay",
@@ -402,7 +612,14 @@
       "source": "pkgs/artisanal_widgets/example/debug_overlay/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/debug_overlay.gif",
       "run": "dart run pkgs/artisanal_widgets/example/debug_overlay/main.dart",
-      "order": 33
+      "order": 33,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "debug_overlay",
+        "entrySource": "pkgs/artisanal_widgets/example/debug_overlay/main.dart",
+        "entrySymbol": "DebugOverlayDemo"
+      }
     },
     {
       "slug": "decision_card",
@@ -412,7 +629,14 @@
       "source": "pkgs/artisanal_widgets/example/decision_card/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/decision_card.gif",
       "run": "dart run pkgs/artisanal_widgets/example/decision_card/main.dart",
-      "order": 34
+      "order": 34,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "decision_card",
+        "entrySource": "pkgs/artisanal_widgets/example/decision_card/main.dart",
+        "entrySymbol": "DecisionCardShowcase"
+      }
     },
     {
       "slug": "decorated_box",
@@ -422,7 +646,14 @@
       "source": "pkgs/artisanal_widgets/example/decorated_box/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/decorated_box.gif",
       "run": "dart run pkgs/artisanal_widgets/example/decorated_box/main.dart",
-      "order": 35
+      "order": 35,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "decorated_box",
+        "entrySource": "pkgs/artisanal_widgets/example/decorated_box/main.dart",
+        "entrySymbol": "DecoratedBoxExample"
+      }
     },
     {
       "slug": "decoration",
@@ -432,7 +663,14 @@
       "source": "pkgs/artisanal_widgets/example/decoration/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/decoration.gif",
       "run": "dart run pkgs/artisanal_widgets/example/decoration/main.dart",
-      "order": 36
+      "order": 36,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "decoration",
+        "entrySource": "pkgs/artisanal_widgets/example/decoration/main.dart",
+        "entrySymbol": "DecorationShowcase"
+      }
     },
     {
       "slug": "drag",
@@ -442,7 +680,14 @@
       "source": "pkgs/artisanal_widgets/example/drag/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/drag.gif",
       "run": "dart run pkgs/artisanal_widgets/example/drag/main.dart",
-      "order": 37
+      "order": 37,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "drag",
+        "entrySource": "pkgs/artisanal_widgets/example/drag/main.dart",
+        "entrySymbol": "DragDemo"
+      }
     },
     {
       "slug": "dropdown_button",
@@ -452,7 +697,14 @@
       "source": "pkgs/artisanal_widgets/example/dropdown_button/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/dropdown_button.gif",
       "run": "dart run pkgs/artisanal_widgets/example/dropdown_button/main.dart",
-      "order": 38
+      "order": 38,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "dropdown_button",
+        "entrySource": "pkgs/artisanal_widgets/example/dropdown_button/main.dart",
+        "entrySymbol": "DropdownButtonShowcase"
+      }
     },
     {
       "slug": "editor-core-playground",
@@ -462,7 +714,14 @@
       "source": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/editor-core-playground.gif",
       "run": "dart run pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
-      "order": 39
+      "order": 39,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "editor_core_playground",
+        "entrySource": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
+        "entrySymbol": "EditorCorePlaygroundScreen"
+      }
     },
     {
       "slug": "error_recovery",
@@ -472,7 +731,14 @@
       "source": "pkgs/artisanal_widgets/example/error_recovery/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/error_recovery.gif",
       "run": "dart run pkgs/artisanal_widgets/example/error_recovery/main.dart",
-      "order": 40
+      "order": 40,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "error_recovery",
+        "entrySource": "pkgs/artisanal_widgets/example/error_recovery/main.dart",
+        "entrySymbol": "ErrorRecoveryDemo"
+      }
     },
     {
       "slug": "error_widget",
@@ -482,7 +748,14 @@
       "source": "pkgs/artisanal_widgets/example/error_widget/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/error_widget.gif",
       "run": "dart run pkgs/artisanal_widgets/example/error_widget/main.dart",
-      "order": 41
+      "order": 41,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "error_widget",
+        "entrySource": "pkgs/artisanal_widgets/example/error_widget/main.dart",
+        "entrySymbol": "ErrorWidgetDemo"
+      }
     },
     {
       "slug": "fade_modal_barrier",
@@ -492,7 +765,14 @@
       "source": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/fade_modal_barrier.gif",
       "run": "dart run pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
-      "order": 42
+      "order": 42,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "fade_modal_barrier",
+        "entrySource": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
+        "entrySymbol": "FadeModalBarrierDemo"
+      }
     },
     {
       "slug": "filter_chip",
@@ -502,7 +782,14 @@
       "source": "pkgs/artisanal_widgets/example/filter_chip/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/filter_chip.gif",
       "run": "dart run pkgs/artisanal_widgets/example/filter_chip/main.dart",
-      "order": 43
+      "order": 43,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "filter_chip",
+        "entrySource": "pkgs/artisanal_widgets/example/filter_chip/main.dart",
+        "entrySymbol": "FilterChipShowcase"
+      }
     },
     {
       "slug": "flex_layout",
@@ -512,7 +799,14 @@
       "source": "pkgs/artisanal_widgets/example/flex_layout/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/flex_layout.gif",
       "run": "dart run pkgs/artisanal_widgets/example/flex_layout/main.dart",
-      "order": 44
+      "order": 44,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "flex_layout",
+        "entrySource": "pkgs/artisanal_widgets/example/flex_layout/main.dart",
+        "entrySymbol": "FlexShowcase"
+      }
     },
     {
       "slug": "focus",
@@ -522,7 +816,14 @@
       "source": "pkgs/artisanal_widgets/example/focus/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/focus.gif",
       "run": "dart run pkgs/artisanal_widgets/example/focus/main.dart",
-      "order": 45
+      "order": 45,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "focus",
+        "entrySource": "pkgs/artisanal_widgets/example/focus/main.dart",
+        "entrySymbol": "FocusDemo"
+      }
     },
     {
       "slug": "gesture",
@@ -532,7 +833,14 @@
       "source": "pkgs/artisanal_widgets/example/gesture/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/gesture.gif",
       "run": "dart run pkgs/artisanal_widgets/example/gesture/main.dart",
-      "order": 46
+      "order": 46,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "gesture",
+        "entrySource": "pkgs/artisanal_widgets/example/gesture/main.dart",
+        "entrySymbol": "GestureShowcase"
+      }
     },
     {
       "slug": "git-diff",
@@ -542,7 +850,14 @@
       "source": "pkgs/artisanal_widgets/example/git-diff/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/git-diff.gif",
       "run": "dart run pkgs/artisanal_widgets/example/git-diff/main.dart",
-      "order": 47
+      "order": 47,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "git_diff",
+        "entrySource": "pkgs/artisanal_widgets/example/git-diff/main.dart",
+        "entrySymbol": "DiffShowcase"
+      }
     },
     {
       "slug": "history_panel",
@@ -552,7 +867,14 @@
       "source": "pkgs/artisanal_widgets/example/history_panel/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/history_panel.gif",
       "run": "dart run pkgs/artisanal_widgets/example/history_panel/main.dart",
-      "order": 48
+      "order": 48,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "history_panel",
+        "entrySource": "pkgs/artisanal_widgets/example/history_panel/main.dart",
+        "entrySymbol": "HistoryPanelShowcase"
+      }
     },
     {
       "slug": "hot_reload_test",
@@ -572,7 +894,14 @@
       "source": "pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/hyperlink_text.gif",
       "run": "dart run pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
-      "order": 50
+      "order": 50,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "hyperlink_text",
+        "entrySource": "pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
+        "entrySymbol": "HyperlinkTextShowcase"
+      }
     },
     {
       "slug": "image",
@@ -582,7 +911,14 @@
       "source": "pkgs/artisanal_widgets/example/image/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/image.gif",
       "run": "dart run pkgs/artisanal_widgets/example/image/main.dart",
-      "order": 51
+      "order": 51,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "image",
+        "entrySource": "pkgs/artisanal_widgets/example/image/main.dart",
+        "entrySymbol": "ImageDemo"
+      }
     },
     {
       "slug": "image_probe",
@@ -602,7 +938,14 @@
       "source": "pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/implicitly_animated.gif",
       "run": "dart run pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
-      "order": 53
+      "order": 53,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "implicitly_animated",
+        "entrySource": "pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
+        "entrySymbol": "ImplicitlyAnimatedDemo"
+      }
     },
     {
       "slug": "inherited-widget",
@@ -612,7 +955,14 @@
       "source": "pkgs/artisanal_widgets/example/inherited-widget/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/inherited-widget.gif",
       "run": "dart run pkgs/artisanal_widgets/example/inherited-widget/main.dart",
-      "order": 54
+      "order": 54,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "inherited_widget",
+        "entrySource": "pkgs/artisanal_widgets/example/inherited-widget/main.dart",
+        "entrySymbol": "ThemeHost"
+      }
     },
     {
       "slug": "inline_build_monitor",
@@ -622,7 +972,14 @@
       "source": "pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/inline_build_monitor.gif",
       "run": "dart run pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
-      "order": 55
+      "order": 55,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "inline_build_monitor",
+        "entrySource": "pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
+        "entrySymbol": "InlineBuildMonitorApp"
+      }
     },
     {
       "slug": "inline_status_dashboard",
@@ -632,7 +989,14 @@
       "source": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/inline_status_dashboard.gif",
       "run": "dart run pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
-      "order": 56
+      "order": 56,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "inline_status_dashboard",
+        "entrySource": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
+        "entrySymbol": "InlineWidgetDashboardApp"
+      }
     },
     {
       "slug": "input_chip",
@@ -642,7 +1006,14 @@
       "source": "pkgs/artisanal_widgets/example/input_chip/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/input_chip.gif",
       "run": "dart run pkgs/artisanal_widgets/example/input_chip/main.dart",
-      "order": 57
+      "order": 57,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "input_chip",
+        "entrySource": "pkgs/artisanal_widgets/example/input_chip/main.dart",
+        "entrySymbol": "InputChipShowcase"
+      }
     },
     {
       "slug": "layout",
@@ -652,7 +1023,14 @@
       "source": "pkgs/artisanal_widgets/example/layout/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/layout.gif",
       "run": "dart run pkgs/artisanal_widgets/example/layout/main.dart",
-      "order": 58
+      "order": 58,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "layout_widgets",
+        "entrySource": "pkgs/artisanal_widgets/example/layout/main.dart",
+        "entrySymbol": "LayoutShowcase"
+      }
     },
     {
       "slug": "layout_builder",
@@ -662,7 +1040,14 @@
       "source": "pkgs/artisanal_widgets/example/layout_builder/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/layout_builder.gif",
       "run": "dart run pkgs/artisanal_widgets/example/layout_builder/main.dart",
-      "order": 59
+      "order": 59,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "layout_builder",
+        "entrySource": "pkgs/artisanal_widgets/example/layout_builder/main.dart",
+        "entrySymbol": "LayoutBuilderExample"
+      }
     },
     {
       "slug": "limited_box",
@@ -672,7 +1057,14 @@
       "source": "pkgs/artisanal_widgets/example/limited_box/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/limited_box.gif",
       "run": "dart run pkgs/artisanal_widgets/example/limited_box/main.dart",
-      "order": 60
+      "order": 60,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "limited_box",
+        "entrySource": "pkgs/artisanal_widgets/example/limited_box/main.dart",
+        "entrySymbol": "LimitedBoxDemo"
+      }
     },
     {
       "slug": "linear_progress_indicator",
@@ -699,7 +1091,14 @@
       "source": "pkgs/artisanal_widgets/example/list_accordion/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/list_accordion.gif",
       "run": "dart run pkgs/artisanal_widgets/example/list_accordion/main.dart",
-      "order": 62
+      "order": 62,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "list_accordion",
+        "entrySource": "pkgs/artisanal_widgets/example/list_accordion/main.dart",
+        "entrySymbol": "ListAccordionShowcase"
+      }
     },
     {
       "slug": "markdown-editor",
@@ -709,7 +1108,14 @@
       "source": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/markdown-editor.gif",
       "run": "dart run pkgs/artisanal_widgets/example/markdown-editor/main.dart",
-      "order": 63
+      "order": 63,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "markdown_editor",
+        "entrySource": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
+        "entrySymbol": "MarkdownEditorDemo"
+      }
     },
     {
       "slug": "markdown_text",
@@ -719,7 +1125,14 @@
       "source": "pkgs/artisanal_widgets/example/markdown_text/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/markdown_text.gif",
       "run": "dart run pkgs/artisanal_widgets/example/markdown_text/main.dart",
-      "order": 64
+      "order": 64,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "markdown_text",
+        "entrySource": "pkgs/artisanal_widgets/example/markdown_text/main.dart",
+        "entrySymbol": "MarkdownTextDemo"
+      }
     },
     {
       "slug": "metric_display",
@@ -729,7 +1142,14 @@
       "source": "pkgs/artisanal_widgets/example/metric_display/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/metric_display.gif",
       "run": "dart run pkgs/artisanal_widgets/example/metric_display/main.dart",
-      "order": 65
+      "order": 65,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "metric_display",
+        "entrySource": "pkgs/artisanal_widgets/example/metric_display/main.dart",
+        "entrySymbol": "MetricDisplayShowcase"
+      }
     },
     {
       "slug": "modal_drawer",
@@ -739,7 +1159,14 @@
       "source": "pkgs/artisanal_widgets/example/modal_drawer/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/modal_drawer.gif",
       "run": "dart run pkgs/artisanal_widgets/example/modal_drawer/main.dart",
-      "order": 66
+      "order": 66,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "modal_drawer",
+        "entrySource": "pkgs/artisanal_widgets/example/modal_drawer/main.dart",
+        "entrySymbol": "ModalDrawerShowcase"
+      }
     },
     {
       "slug": "navigator",
@@ -749,7 +1176,14 @@
       "source": "pkgs/artisanal_widgets/example/navigator/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/navigator.gif",
       "run": "dart run pkgs/artisanal_widgets/example/navigator/main.dart",
-      "order": 67
+      "order": 67,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "navigator",
+        "entrySource": "pkgs/artisanal_widgets/example/navigator/main.dart",
+        "entrySymbol": "NavigatorDemo"
+      }
     },
     {
       "slug": "opencode",
@@ -769,7 +1203,14 @@
       "source": "pkgs/artisanal_widgets/example/overflow_box/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/overflow_box.gif",
       "run": "dart run pkgs/artisanal_widgets/example/overflow_box/main.dart",
-      "order": 69
+      "order": 69,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "overflow_box",
+        "entrySource": "pkgs/artisanal_widgets/example/overflow_box/main.dart",
+        "entrySymbol": "OverflowBoxDemo"
+      }
     },
     {
       "slug": "overlay",
@@ -779,7 +1220,14 @@
       "source": "pkgs/artisanal_widgets/example/overlay/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/overlay.gif",
       "run": "dart run pkgs/artisanal_widgets/example/overlay/main.dart",
-      "order": 70
+      "order": 70,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "overlay",
+        "entrySource": "pkgs/artisanal_widgets/example/overlay/main.dart",
+        "entrySymbol": "OverlayDemo"
+      }
     },
     {
       "slug": "popup_menu_button",
@@ -799,7 +1247,14 @@
       "source": "pkgs/artisanal_widgets/example/progress_styles/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/progress_styles.gif",
       "run": "dart run pkgs/artisanal_widgets/example/progress_styles/main.dart",
-      "order": 72
+      "order": 72,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "progress_styles",
+        "entrySource": "pkgs/artisanal_widgets/example/progress_styles/main.dart",
+        "entrySymbol": "ProgressStylesExample"
+      }
     },
     {
       "slug": "range_slider",
@@ -809,7 +1264,14 @@
       "source": "pkgs/artisanal_widgets/example/range_slider/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/range_slider.gif",
       "run": "dart run pkgs/artisanal_widgets/example/range_slider/main.dart",
-      "order": 73
+      "order": 73,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "range_slider",
+        "entrySource": "pkgs/artisanal_widgets/example/range_slider/main.dart",
+        "entrySymbol": "RangeSliderShowcase"
+      }
     },
     {
       "slug": "reload",
@@ -829,7 +1291,14 @@
       "source": "pkgs/artisanal_widgets/example/rich_text/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/rich_text.gif",
       "run": "dart run pkgs/artisanal_widgets/example/rich_text/main.dart",
-      "order": 75
+      "order": 75,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "rich_text",
+        "entrySource": "pkgs/artisanal_widgets/example/rich_text/main.dart",
+        "entrySymbol": "RichTextDemo"
+      }
     },
     {
       "slug": "row_column",
@@ -839,7 +1308,14 @@
       "source": "pkgs/artisanal_widgets/example/row_column/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/row_column.gif",
       "run": "dart run pkgs/artisanal_widgets/example/row_column/main.dart",
-      "order": 76
+      "order": 76,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "row_column",
+        "entrySource": "pkgs/artisanal_widgets/example/row_column/main.dart",
+        "entrySymbol": "RowColumnShowcase"
+      }
     },
     {
       "slug": "scroll_area",
@@ -849,7 +1325,14 @@
       "source": "pkgs/artisanal_widgets/example/scroll_area/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/scroll_area.gif",
       "run": "dart run pkgs/artisanal_widgets/example/scroll_area/main.dart",
-      "order": 77
+      "order": 77,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "scroll_area",
+        "entrySource": "pkgs/artisanal_widgets/example/scroll_area/main.dart",
+        "entrySymbol": "ScrollAreaShowcase"
+      }
     },
     {
       "slug": "sparkline_enhancements",
@@ -859,7 +1342,14 @@
       "source": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/sparkline_enhancements.gif",
       "run": "dart run pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
-      "order": 78
+      "order": 78,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "sparkline_enhancements",
+        "entrySource": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
+        "entrySymbol": "SparklineEnhancementsShowcase"
+      }
     },
     {
       "slug": "splitview_sidebar",
@@ -869,7 +1359,14 @@
       "source": "pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/splitview_sidebar.gif",
       "run": "dart run pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
-      "order": 79
+      "order": 79,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "splitview_sidebar",
+        "entrySource": "pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
+        "entrySymbol": "SplitViewShowcase"
+      }
     },
     {
       "slug": "stack",
@@ -879,7 +1376,14 @@
       "source": "pkgs/artisanal_widgets/example/stack/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/stack.gif",
       "run": "dart run pkgs/artisanal_widgets/example/stack/main.dart",
-      "order": 80
+      "order": 80,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "stack",
+        "entrySource": "pkgs/artisanal_widgets/example/stack/main.dart",
+        "entrySymbol": "StackShowcase"
+      }
     },
     {
       "slug": "status_line",
@@ -889,7 +1393,14 @@
       "source": "pkgs/artisanal_widgets/example/status_line/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/status_line.gif",
       "run": "dart run pkgs/artisanal_widgets/example/status_line/main.dart",
-      "order": 81
+      "order": 81,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "status_line",
+        "entrySource": "pkgs/artisanal_widgets/example/status_line/main.dart",
+        "entrySymbol": "StatusLineShowcase"
+      }
     },
     {
       "slug": "step_indicator",
@@ -899,7 +1410,14 @@
       "source": "pkgs/artisanal_widgets/example/step_indicator/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/step_indicator.gif",
       "run": "dart run pkgs/artisanal_widgets/example/step_indicator/main.dart",
-      "order": 82
+      "order": 82,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "step_indicator",
+        "entrySource": "pkgs/artisanal_widgets/example/step_indicator/main.dart",
+        "entrySymbol": "StepIndicatorShowcase"
+      }
     },
     {
       "slug": "text",
@@ -909,7 +1427,14 @@
       "source": "pkgs/artisanal_widgets/example/text/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/text.gif",
       "run": "dart run pkgs/artisanal_widgets/example/text/main.dart",
-      "order": 83
+      "order": 83,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "text",
+        "entrySource": "pkgs/artisanal_widgets/example/text/main.dart",
+        "entrySymbol": "TextShowcase"
+      }
     },
     {
       "slug": "text-editor",
@@ -919,7 +1444,14 @@
       "source": "pkgs/artisanal_widgets/example/text-editor/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/text-editor.gif",
       "run": "dart run pkgs/artisanal_widgets/example/text-editor/main.dart",
-      "order": 84
+      "order": 84,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "text_editor",
+        "entrySource": "pkgs/artisanal_widgets/example/text-editor/main.dart",
+        "entrySymbol": "TextEditorDemoScreen"
+      }
     },
     {
       "slug": "text_style",
@@ -929,7 +1461,14 @@
       "source": "pkgs/artisanal_widgets/example/text_style/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/text_style.gif",
       "run": "dart run pkgs/artisanal_widgets/example/text_style/main.dart",
-      "order": 85
+      "order": 85,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "text_style",
+        "entrySource": "pkgs/artisanal_widgets/example/text_style/main.dart",
+        "entrySymbol": "TextStyleShowcase"
+      }
     },
     {
       "slug": "theme",
@@ -939,7 +1478,14 @@
       "source": "pkgs/artisanal_widgets/example/theme/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/theme.gif",
       "run": "dart run pkgs/artisanal_widgets/example/theme/main.dart",
-      "order": 86
+      "order": 86,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "theme",
+        "entrySource": "pkgs/artisanal_widgets/example/theme/main.dart",
+        "entrySymbol": "ThemeShowcase"
+      }
     },
     {
       "slug": "tint",
@@ -949,7 +1495,14 @@
       "source": "pkgs/artisanal_widgets/example/tint/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/tint.gif",
       "run": "dart run pkgs/artisanal_widgets/example/tint/main.dart",
-      "order": 87
+      "order": 87,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "tint",
+        "entrySource": "pkgs/artisanal_widgets/example/tint/main.dart",
+        "entrySymbol": "TintDemo"
+      }
     },
     {
       "slug": "tooltip_trace",
@@ -969,7 +1522,14 @@
       "source": "pkgs/artisanal_widgets/example/transform/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/transform.gif",
       "run": "dart run pkgs/artisanal_widgets/example/transform/main.dart",
-      "order": 89
+      "order": 89,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "transform",
+        "entrySource": "pkgs/artisanal_widgets/example/transform/main.dart",
+        "entrySymbol": "TransformDemo"
+      }
     },
     {
       "slug": "uv_effects",
@@ -979,7 +1539,14 @@
       "source": "pkgs/artisanal_widgets/example/uv_effects/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/uv_effects.gif",
       "run": "dart run pkgs/artisanal_widgets/example/uv_effects/main.dart",
-      "order": 90
+      "order": 90,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "uv_effects",
+        "entrySource": "pkgs/artisanal_widgets/example/uv_effects/main.dart",
+        "entrySymbol": "UvEffectsDemo"
+      }
     },
     {
       "slug": "vertical_divider",
@@ -989,7 +1556,14 @@
       "source": "pkgs/artisanal_widgets/example/vertical_divider/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/vertical_divider.gif",
       "run": "dart run pkgs/artisanal_widgets/example/vertical_divider/main.dart",
-      "order": 91
+      "order": 91,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "vertical_divider",
+        "entrySource": "pkgs/artisanal_widgets/example/vertical_divider/main.dart",
+        "entrySymbol": "VerticalDividerExample"
+      }
     },
     {
       "slug": "widget-app",
@@ -999,7 +1573,14 @@
       "source": "pkgs/artisanal_widgets/example/widget-app/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/widget-app.gif",
       "run": "dart run pkgs/artisanal_widgets/example/widget-app/main.dart",
-      "order": 92
+      "order": 92,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "widget_app",
+        "entrySource": "pkgs/artisanal_widgets/example/widget-app/main.dart",
+        "entrySymbol": "CounterApp"
+      }
     },
     {
       "slug": "widget_features",
@@ -1009,7 +1590,14 @@
       "source": "pkgs/artisanal_widgets/example/widget_features/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/widget_features.gif",
       "run": "dart run pkgs/artisanal_widgets/example/widget_features/main.dart",
-      "order": 93
+      "order": 93,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "widget_features",
+        "entrySource": "pkgs/artisanal_widgets/example/widget_features/main.dart",
+        "entrySymbol": "FeatureShowcase"
+      }
     },
     {
       "slug": "wizard",
@@ -1019,7 +1607,14 @@
       "source": "pkgs/artisanal_widgets/example/wizard/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/wizard.gif",
       "run": "dart run pkgs/artisanal_widgets/example/wizard/main.dart",
-      "order": 94
+      "order": 94,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "wizard",
+        "entrySource": "pkgs/artisanal_widgets/example/wizard/main.dart",
+        "entrySymbol": "WizardShowcaseScreen"
+      }
     },
     {
       "slug": "wrap_divider",
@@ -1029,7 +1624,14 @@
       "source": "pkgs/artisanal_widgets/example/wrap_divider/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/wrap_divider.gif",
       "run": "dart run pkgs/artisanal_widgets/example/wrap_divider/main.dart",
-      "order": 95
+      "order": 95,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "wrap_divider",
+        "entrySource": "pkgs/artisanal_widgets/example/wrap_divider/main.dart",
+        "entrySymbol": "WrapDividerShowcase"
+      }
     },
     {
       "slug": "compositor-image-demo",
@@ -2072,7 +2674,14 @@
       "source": "pkgs/artisanal_widgets/example/scrollbar/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/scrollbar.gif",
       "run": "dart run pkgs/artisanal_widgets/example/scrollbar/main.dart",
-      "order": 96
+      "order": 96,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "scrollbar",
+        "entrySource": "pkgs/artisanal_widgets/example/scrollbar/main.dart",
+        "entrySymbol": "ScrollbarDemo"
+      }
     },
     {
       "slug": "counter",
