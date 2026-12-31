@@ -1,0 +1,1 @@
+../../../pkgs/artisanal/example/tui/logs_demo.dart

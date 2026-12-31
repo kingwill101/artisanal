@@ -1,0 +1,1 @@
+../../../pkgs/artisanal/example/web_demos/counter_model.dart

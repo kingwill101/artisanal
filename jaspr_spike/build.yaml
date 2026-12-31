@@ -1,0 +1,10 @@
+# artisanal's package barrel (`package:artisanal/tui.dart` used by the example
+# models) exports a `dart:io`-importing host library. dart2js handles the
+# unused library (verified: `dart compile js` succeeds), but build_web_compilers'
+# static module scan rejects it unless we opt in here.
+targets:
+  $default:
+    builders:
+      build_web_compilers:entrypoint:
+        options:
+          unsafe-allow-unsupported-modules: true
