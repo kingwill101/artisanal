@@ -67,19 +67,26 @@ enum ListNavigationAxis {
 /// Keys handled by [onKey]:
 /// - vertical mode (default): `up`/`down` move by one enabled row; wraps with
 ///   [wrap]. `pageUp`/`pageDown` move by the effective page size, clamped.
-///   Unmodified printable text runs typeahead over labels and keywords.
+///   When [typeaheadEnabled] is `true` (the default), unmodified printable
+///   text runs typeahead over labels and keywords; when it is `false`
+///   printable keys bubble untouched without reading the source.
 /// - horizontal mode: `left`/`right` move by one enabled item; wraps with
 ///   [wrap]. Printable keys and vertical arrows bubble so hosts can use
-///   space/typeahead themselves.
+///   space/typeahead themselves. Horizontal mode never runs typeahead, so
+///   [typeaheadEnabled] has no effect there.
 /// - both modes: `home`/`end` jump to the first/last enabled item; `enter`
 ///   proposes activation of the highlighted item.
 ///
 /// Navigation keys are handled whenever the source has at least one enabled
 /// item, even at a boundary that cannot move further; with no enabled items or
 /// when unfocused they bubble. Typeahead keys are handled only when they match
-/// an item and only in vertical mode. Timeouts advance exclusively through
-/// [tick] / [onFrame] (never a wall-clock global), so behavior is deterministic
-/// in tests.
+/// an item, only in vertical mode, and only when [typeaheadEnabled] is `true`.
+/// A typeahead key scans the source linearly from the highlight (calling
+/// [ListSource.isEnabled], [ListSource.labelAt], and [ListSource.keywordsAt]
+/// per candidate), so lazy or very large sources that handle printable input
+/// themselves should disable [typeaheadEnabled]. Timeouts advance exclusively
+/// through [tick] / [onFrame] (never a wall-clock global), so behavior is
+/// deterministic in tests.
 ///
 /// {@category TUI}
 final class ListNavigationBehavior<T>
@@ -91,6 +98,7 @@ final class ListNavigationBehavior<T>
     bool wrap = false,
     int pageSize = defaultPageSize,
     Duration typeaheadTimeout = defaultTypeaheadTimeout,
+    bool typeaheadEnabled = true,
   }) : assert(pageSize > 0),
        assert(!typeaheadTimeout.isNegative) {
     _source = source;
@@ -98,6 +106,7 @@ final class ListNavigationBehavior<T>
     _wrap = wrap;
     _pageSize = pageSize;
     _typeaheadTimeout = typeaheadTimeout;
+    _typeaheadEnabled = typeaheadEnabled;
     _syncHighlight();
   }
 
@@ -114,6 +123,7 @@ final class ListNavigationBehavior<T>
   int _pageSize = defaultPageSize;
   int? _layoutPageSize;
   Duration _typeaheadTimeout = defaultTypeaheadTimeout;
+  bool _typeaheadEnabled = true;
   int _highlightIndex = -1;
   Object? _highlightKey;
   String _typeaheadBuffer = '';
@@ -135,6 +145,14 @@ final class ListNavigationBehavior<T>
   /// Current typeahead timeout.
   Duration get typeaheadTimeout => _typeaheadTimeout;
 
+  /// Whether unmodified printable keys run typeahead over the source.
+  ///
+  /// Defaults to `true`. When `false`, printable keys bubble untouched from
+  /// [onKey] with no source scan and no typeahead timeout state; disabling
+  /// also clears any active prefix. Horizontal mode never runs typeahead, so
+  /// this option has no effect there.
+  bool get typeaheadEnabled => _typeaheadEnabled;
+
   /// Highlighted source index, or `-1` when the source has no enabled row.
   int get highlightIndex => _highlightIndex;
 
@@ -147,7 +165,7 @@ final class ListNavigationBehavior<T>
     return _source.itemAt(_highlightIndex);
   }
 
-  /// Current typeahead prefix (empty when inactive).
+  /// Current typeahead prefix (empty when inactive or disabled).
   String get typeaheadQuery => _typeaheadBuffer;
 
   /// Whether this behavior has been disposed.
@@ -164,11 +182,15 @@ final class ListNavigationBehavior<T>
   }
 
   /// Rebinds options after host state changes.
+  ///
+  /// Disabling [typeaheadEnabled] clears any active typeahead prefix and
+  /// timeout state. Re-enabling restores normal typeahead scanning.
   void updateOptions({
     ListNavigationAxis? axis,
     bool? wrap,
     int? pageSize,
     Duration? typeaheadTimeout,
+    bool? typeaheadEnabled,
   }) {
     if (_disposed) return;
     if (axis != null) _axis = axis;
@@ -193,11 +215,15 @@ final class ListNavigationBehavior<T>
         _typeaheadAge = Duration.zero;
       }
     }
+    if (typeaheadEnabled != null) {
+      _typeaheadEnabled = typeaheadEnabled;
+      if (!typeaheadEnabled) _resetTypeahead();
+    }
   }
 
   /// Advances the typeahead timer by [delta] using injected time.
   void tick(Duration delta) {
-    if (_disposed || _typeaheadBuffer.isEmpty) return;
+    if (_disposed || !_typeaheadEnabled || _typeaheadBuffer.isEmpty) return;
     if (delta <= Duration.zero) return;
     _typeaheadAge += delta;
     if (_typeaheadAge >= _typeaheadTimeout) {
@@ -272,6 +298,7 @@ final class ListNavigationBehavior<T>
       default:
         break;
     }
+    if (!_typeaheadEnabled) return const Bubble();
     final text = _typeaheadText(key);
     if (text == null) return const Bubble();
     return _handleTypeahead(text, context);

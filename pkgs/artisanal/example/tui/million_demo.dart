@@ -14,11 +14,13 @@ import 'package:artisanal/tui.dart';
 /// Nothing is materialized: [MillionListSource] computes row fields from a
 /// deterministic formula over `(seed, index)` and counts each generated row.
 /// [ListNavigationBehavior] handles arrows, paging, home, and end directly on
-/// the lazy source, while [MillionFrame] formats only the visible window per
-/// frame. Press `g`, type a 1-based row number, and press `enter` to jump
+/// the lazy source with typeahead disabled, so printable keys bubble without
+/// scanning or generating rows; [MillionFrame] formats only the visible window
+/// per frame. Press `g`, type a 1-based row number, and press `enter` to jump
 /// anywhere in the million rows (out-of-range values clamp; non-numeric input
-/// reports an error and stays in the input). `q` (or `ctrl+c`) quits and the
-/// mouse wheel moves the selection when mouse reporting is enabled.
+/// reports an error and stays in the input). `j`/`k` move by one row, `q` (or
+/// `ctrl+c`) quits, and the mouse wheel moves the selection when mouse
+/// reporting is enabled.
 Future<void> main() async {
   await runProgram(
     MillionDemoModel(),
@@ -206,8 +208,9 @@ final class MillionRow {
 /// [itemAt] runs the deterministic formula and increments [generated]. Keys,
 /// `isEnabled`, and `indexOfKey` are O(1) and never generate row content, so
 /// navigation over the full million-row space costs no generations until a
-/// window is actually painted. [labelAt] (used by typeahead) does generate the
-/// row because it returns the formatted line.
+/// window is actually painted. [labelAt] (the typeahead projection) does
+/// materialize the row because it returns the formatted line, which is why
+/// [MillionModel] disables typeahead on its navigation behavior.
 final class MillionListSource implements ListSource<MillionRow> {
   /// Creates a source of [count] rows seeded with [seed].
   MillionListSource({this.seed = defaultSeed, this.count = defaultCount})
@@ -350,6 +353,11 @@ final class MillionWindow {
 /// here touches a terminal, timer, or wall clock. Navigation mutates only the
 /// highlight and scroll offset, while [buildWindow] is the single place that
 /// materializes row content for a frame.
+///
+/// Every key routes through the [ListNavigationBehavior], which runs with
+/// typeahead disabled: printable keys bubble back to [handleKey] without
+/// scanning the source, so `g`, `j`, `k`, and `q` stay host bindings and row
+/// generation remains zero until a window is built.
 final class MillionModel {
   /// Creates a model over a lazy source of [count] formula-generated rows.
   MillionModel({
@@ -365,6 +373,9 @@ final class MillionModel {
       source: source,
       pageSize: viewportRows,
       wrap: wrap,
+      // Typeahead would scan labels across the million-row source and
+      // materialize rows, so printable keys bubble to the host instead.
+      typeaheadEnabled: false,
     );
   }
 
@@ -538,6 +549,14 @@ final class MillionModel {
       _handleGotoEditingKey(key);
       return false;
     }
+    // After the global quit and goto-input checks every key routes through
+    // the behavior. Navigation keys are consumed there; printable keys bubble
+    // untouched because typeahead is disabled, so the host bindings below
+    // only see leftover keys.
+    if (_navigation.onKey(msg, _context) is Handled) {
+      _revealSelection();
+      return false;
+    }
     if (_isPlainRune(key, 0x67)) {
       beginGoto();
       return false;
@@ -550,17 +569,6 @@ final class MillionModel {
     if (_isPlainRune(key, 0x6b)) {
       if (_navigation.moveUp(_context) is Handled) _revealSelection();
       return false;
-    }
-    switch (key.type) {
-      case KeyType.up:
-      case KeyType.down:
-      case KeyType.pageUp:
-      case KeyType.pageDown:
-      case KeyType.home:
-      case KeyType.end:
-        if (_navigation.onKey(msg, _context) is Handled) _revealSelection();
-      default:
-        break;
     }
     return false;
   }

@@ -27,6 +27,55 @@ ListSourceAdapter<_Row> _source(List<_Row> rows) {
   );
 }
 
+class _CountingSource implements ListSource<_Row> {
+  _CountingSource(List<_Row> rows) : _rows = rows;
+
+  final List<_Row> _rows;
+
+  int labelReads = 0;
+  int keywordReads = 0;
+  int enabledReads = 0;
+  int itemReads = 0;
+
+  @override
+  int get length => _rows.length;
+
+  @override
+  Object keyAt(int index) => _rows[index].id;
+
+  @override
+  _Row itemAt(int index) {
+    itemReads++;
+    return _rows[index];
+  }
+
+  @override
+  String labelAt(int index) {
+    labelReads++;
+    return _rows[index].label;
+  }
+
+  @override
+  bool isEnabled(int index) {
+    enabledReads++;
+    return _rows[index].enabled;
+  }
+
+  @override
+  List<String> keywordsAt(int index) {
+    keywordReads++;
+    return _rows[index].keywords;
+  }
+
+  @override
+  int indexOfKey(Object? key) {
+    for (var index = 0; index < _rows.length; index++) {
+      if (_rows[index].id == key) return index;
+    }
+    return -1;
+  }
+}
+
 class _FakeContext implements BehaviorContext {
   _FakeContext({this.isFocused = true, this.layout});
 
@@ -473,6 +522,83 @@ void main() {
       expect(behavior.typeaheadQuery, 'a');
     });
 
+    test('bubbles printable keys without scanning when disabled', () {
+      final source = _CountingSource(const <_Row>[
+        _Row('a', 'Apple'),
+        _Row('b', 'Banana', keywords: <String>['yellow']),
+        _Row('c', 'Blueberry'),
+      ]);
+      final behavior = ListNavigationBehavior<_Row>(
+        source: source,
+        typeaheadEnabled: false,
+      );
+      final context = _FakeContext();
+
+      expect(behavior.typeaheadEnabled, isFalse);
+      expect(behavior.highlightIndex, 0);
+      final enabledBefore = source.enabledReads;
+      expect(source.labelReads, 0);
+      expect(source.keywordReads, 0);
+
+      expect(behavior.onKey(_text('b'), context), isA<Bubble>());
+      expect(behavior.onKey(_key(KeyType.space), context), isA<Bubble>());
+      expect(behavior.onKey(_text('z'), context), isA<Bubble>());
+      expect(behavior.highlightIndex, 0);
+      expect(behavior.typeaheadQuery, isEmpty);
+      expect(source.labelReads, 0);
+      expect(source.keywordReads, 0);
+      expect(source.enabledReads, enabledBefore);
+      expect(source.itemReads, 0);
+      expect(context.rebuildRequested, isFalse);
+
+      // No timeout state accumulates while disabled.
+      behavior.onFrame(const Duration(seconds: 1), context);
+      expect(behavior.typeaheadQuery, isEmpty);
+
+      // Navigation still works over the source and never reads labels.
+      expect(behavior.onKey(_key(KeyType.down), context), isA<Handled>());
+      expect(behavior.highlightIndex, 1);
+      expect(source.labelReads, 0);
+      expect(source.keywordReads, 0);
+    });
+
+    test(
+      'updateOptions clears active typeahead and re-enabling scans again',
+      () {
+        final source = _CountingSource(const <_Row>[
+          _Row('a', 'Apple'),
+          _Row('b', 'Banana'),
+          _Row('c', 'Cherry'),
+        ]);
+        final behavior = ListNavigationBehavior<_Row>(source: source);
+        final context = _FakeContext();
+
+        expect(behavior.typeaheadEnabled, isTrue);
+        expect(behavior.onKey(_text('b'), context), isA<Handled>());
+        expect(behavior.highlightIndex, 1);
+        expect(behavior.typeaheadQuery, 'b');
+        final labelsAfterFirstScan = source.labelReads;
+        expect(labelsAfterFirstScan, greaterThan(0));
+
+        behavior.updateOptions(typeaheadEnabled: false);
+        expect(behavior.typeaheadEnabled, isFalse);
+        expect(behavior.typeaheadQuery, isEmpty);
+
+        expect(behavior.onKey(_text('a'), context), isA<Bubble>());
+        expect(behavior.highlightIndex, 1);
+        expect(source.labelReads, labelsAfterFirstScan);
+        behavior.onFrame(const Duration(seconds: 1), context);
+        expect(behavior.typeaheadQuery, isEmpty);
+
+        behavior.updateOptions(typeaheadEnabled: true);
+        expect(behavior.typeaheadEnabled, isTrue);
+        expect(behavior.onKey(_text('a'), context), isA<Handled>());
+        expect(behavior.highlightIndex, 0);
+        expect(behavior.typeaheadQuery, 'a');
+        expect(source.labelReads, greaterThan(labelsAfterFirstScan));
+      },
+    );
+
     test('resets prefix on navigation and rejects modified keys', () {
       final behavior = ListNavigationBehavior<_Row>(
         source: _source(const <_Row>[
@@ -498,6 +624,33 @@ void main() {
   });
 
   group('ListNavigationBehavior horizontal mode', () {
+    test('never runs typeahead over the source', () {
+      final source = _CountingSource(const <_Row>[
+        _Row('a', 'Apple'),
+        _Row('b', 'Banana'),
+      ]);
+      final behavior = ListNavigationBehavior<_Row>(
+        source: source,
+        axis: ListNavigationAxis.horizontal,
+      );
+      final context = _FakeContext();
+
+      expect(behavior.typeaheadEnabled, isTrue);
+      final enabledBefore = source.enabledReads;
+      expect(behavior.onKey(_text('b'), context), isA<Bubble>());
+      expect(behavior.onKey(_key(KeyType.space), context), isA<Bubble>());
+      expect(behavior.highlightIndex, 0);
+      expect(behavior.typeaheadQuery, isEmpty);
+      expect(source.labelReads, 0);
+      expect(source.keywordReads, 0);
+      expect(source.enabledReads, enabledBefore);
+
+      expect(behavior.onKey(_key(KeyType.right), context), isA<Handled>());
+      expect(behavior.highlightIndex, 1);
+      expect(source.labelReads, 0);
+      expect(source.keywordReads, 0);
+    });
+
     test('moves left/right, honors wrap, and skips disabled items', () {
       final compact = ListNavigationBehavior<_Row>(
         source: _source(const <_Row>[

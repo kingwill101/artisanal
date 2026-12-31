@@ -26,7 +26,8 @@ import 'package:artisanal/tui.dart';
 /// candidate list is ranked by [CommandScorer] after filtering. Selection is
 /// owned by [ListNavigationBehavior] over the live [FinderListSource] whose
 /// stable keys are command ids, so the highlighted command survives query
-/// changes when it is still a match.
+/// changes when it is still a match. Typeahead is disabled on the navigation
+/// behavior because printable keys edit the query instead of jumping the list.
 Future<void> main() async {
   await runProgram(
     FinderDemoModel(),
@@ -1374,6 +1375,8 @@ final class FinderModel {
     _navigation = ListNavigationBehavior<FinderCommand>(
       source: _source,
       pageSize: viewportRows,
+      // Printable keys edit the query; the behavior only owns navigation.
+      typeaheadEnabled: false,
     );
     _recomputeRanking();
   }
@@ -1545,17 +1548,12 @@ final class FinderModel {
       clearQuery();
       return false;
     }
-    switch (key.type) {
-      case KeyType.up:
-      case KeyType.down:
-      case KeyType.pageUp:
-      case KeyType.pageDown:
-      case KeyType.home:
-      case KeyType.end:
-        _dispatchNavigation(msg);
-        return false;
-      default:
-        break;
+    // Navigation keys are handled by the behavior; printable keys bubble here
+    // untouched because typeahead is disabled on it.
+    if (_navigation.onKey(msg, _context) is Handled) {
+      _cancelPendingConfirm();
+      _revealSelection();
+      return false;
     }
     if (!key.ctrl && !key.alt && !key.meta && !key.hyper && !key.superKey) {
       if (key.type == KeyType.space) {
@@ -1632,13 +1630,6 @@ final class FinderModel {
         !_rankById.containsKey(previousKey)) {
       _navigation.setHighlightIndex(0);
     }
-    _revealSelection();
-  }
-
-  void _dispatchNavigation(KeyMsg msg) {
-    final result = _navigation.onKey(msg, _context);
-    if (result is! Handled) return;
-    _cancelPendingConfirm();
     _revealSelection();
   }
 

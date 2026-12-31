@@ -2,6 +2,15 @@
 
 ## 0.7.0
 
+- Added `typeaheadEnabled` (default `true`) to `ListNavigationBehavior`
+  constructor and `updateOptions`. When `false`, unmodified printable keys
+  bubble untouched with no `ListSource` label/keyword scan and no typeahead
+  timeout state, and disabling clears any active prefix; re-enabling restores
+  scanning. Horizontal mode never runs typeahead, so the option has no effect
+  there. `million_demo` runs with typeahead disabled and forwards all keys
+  through the behavior (printable keys bubble to host `g`/`j`/`k`/`q`
+  bindings, so no row is generated for printable input); `finder_demo` also
+  disables typeahead so printable keys route to query editing.
 - Added `RangeBehavior` and `RangeChangedMsg` to
   `package:artisanal/behaviors.dart` (also re-exported through
   `runtime.dart`/`tui.dart`): shared bounded numeric range mechanics with

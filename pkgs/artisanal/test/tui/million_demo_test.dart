@@ -357,6 +357,44 @@ void main() {
       expect(wrapped.source.generated, 0);
     });
 
+    test('printable keys forward through behavior and bubble lazily', () {
+      final model = example.MillionModel(seed: 19, viewportRows: 4);
+      expect(model.selectedIndex, 0);
+      expect(model.source.generated, 0);
+
+      // Printable input reaches the navigation behavior first (typeahead is
+      // disabled there) and bubbles back to the host without reading labels,
+      // so no row is generated.
+      expect(
+        model.handleKey(const KeyMsg(Key(KeyType.runes, runes: <int>[0x62]))),
+        isFalse,
+        reason: 'plain b bubbles',
+      );
+      expect(
+        model.handleKey(const KeyMsg(Key(KeyType.space))),
+        isFalse,
+        reason: 'space bubbles',
+      );
+      expect(
+        model.handleKey(const KeyMsg(Key(KeyType.runes, runes: <int>[0x7a]))),
+        isFalse,
+        reason: 'plain z bubbles',
+      );
+      expect(model.selectedIndex, 0);
+      expect(model.gotoEditing, isFalse);
+      expect(model.source.generated, 0);
+
+      // Navigation keys and j/k host bindings share the forwarding path and
+      // still stay generation-free.
+      model.handleKey(const KeyMsg(Key(KeyType.down)));
+      expect(model.selectedIndex, 1);
+      _typeKey(model, 0x6a);
+      expect(model.selectedIndex, 2);
+      _typeKey(model, 0x6b);
+      expect(model.selectedIndex, 1);
+      expect(model.source.generated, 0);
+    });
+
     test('layout updates viewport rows and behavior page size', () {
       final model = example.MillionModel(seed: 19, count: 100, viewportRows: 4);
       expect(example.millionTableRows(80, 20), 13);
