@@ -4,11 +4,12 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/redirects.dart';
+import 'package:artisanal_docs/server/repo_files.dart';
 
 /// Complete website build for the Jaspr static site:
 /// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA and
 ///    widgets client registries (`lib/components/native_demos.g.dart`,
-///    `lib/components/native_widgets.g.dart` + wrappers in `.native-demos/`),
+///    `lib/components/native_widgets.g.dart` + grouped libraries under `lib/`),
 ///    the excluded-id records, and `.native-demos/live_demo_meta.json`.
 /// 2. Run `jaspr build` — compile client assets (including deferred native
 ///    demo JS parts) and statically render all routes (home, 36 docs, 222
@@ -20,7 +21,7 @@ import 'package:artisanal_docs/server/redirects.dart';
 ///    (`.build.manifest`, `.dart_tool/`, `packages/`).
 /// 4. Verify the output tree.
 Future<void> main(List<String> args) async {
-  final website = _findWebsiteDir();
+  final website = websiteDir();
   final started = DateTime.now();
   stdout.writeln('[build] website: ${website.path}');
 
@@ -31,23 +32,6 @@ Future<void> main(List<String> args) async {
 
   final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
   stdout.writeln('[build] done in ${seconds}s');
-}
-
-Directory _findWebsiteDir() {
-  final candidates = <Directory>[
-    Directory.current.absolute,
-    Directory(p.join(Directory.current.absolute.path, 'website')),
-    Directory.current.absolute.parent,
-  ];
-  for (final candidate in candidates) {
-    final pubspec = File(p.join(candidate.path, 'pubspec.yaml'));
-    if (!pubspec.existsSync()) continue;
-    final text = pubspec.readAsStringSync();
-    if (RegExp(r'^name:\s*artisanal_docs\s*$', multiLine: true).hasMatch(text)) {
-      return candidate;
-    }
-  }
-  throw StateError('Could not locate website/pubspec.yaml (name: artisanal_docs) from ${Directory.current.path}');
 }
 
 Future<void> _generateNativeDemos(Directory website) async {
@@ -86,6 +70,7 @@ Future<void> _jasprBuild(Directory website) async {
   final started = DateTime.now();
   final args = [
     'build',
+    '--verbose',
     '--sitemap-domain',
     'https://artisanal.dev',
     '--sitemap-exclude',
@@ -170,6 +155,11 @@ void _verifyOutput(Directory website) {
   }
 
   requireFile('index.html');
+  requireFile('main.client.dart.js');
+  requireFile('favicon.svg');
+  if (!out.listSync().whereType<File>().any((file) => file.path.endsWith('.part.js'))) {
+    throw StateError('Missing deferred client bundles');
+  }
   requireFile('docs/examples/index.html');
   requireFile('llms.txt');
   requireFile('_redirects');

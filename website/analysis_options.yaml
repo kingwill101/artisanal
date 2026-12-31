@@ -16,7 +16,7 @@ include: package:lints/recommended.yaml
 analyzer:
   exclude:
     - lib/repo_examples/**
-    # Generated mirrors of .native-demos/{src,widgets_src} + real example
+    # Generated bundle factories and links to real example
     # sources (see tool/generate_native_demos.dart). Analyzed in their home
     # packages.
     - lib/native_demos_src/**

@@ -197,7 +197,7 @@ List<MemoryPage> buildExamplePages(ExamplesRegistry registry) {
       content: '''
 ---
 title: Examples
-description: Every example entry from website/scripts/examples.json, generated as a route.
+description: Try terminal apps here, inspect the Dart source and run them locally.
 layout: docs
 ---
 

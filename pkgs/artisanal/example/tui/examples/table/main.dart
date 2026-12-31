@@ -147,7 +147,8 @@ class TableDemoModel implements tui.Model {
 }
 // #endregion
 
-Future<void> main() async {
+/// Builds the shared table for native and browser hosts.
+TableDemoModel createBrowserModel() {
   final columns = [
     bubbles.Column(title: 'Rank', width: 4),
     bubbles.Column(title: 'City', width: 10),
@@ -272,8 +273,12 @@ Future<void> main() async {
       ),
     );
 
+  return TableDemoModel(table);
+}
+
+Future<void> main() async {
   await tui.runProgram(
-    TableDemoModel(table),
+    createBrowserModel(),
     options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

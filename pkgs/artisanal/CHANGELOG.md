@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Shared trace event decoding across native and browser builds so the Trace example can replay events on the web.
+
+- Added `ConsoleDefaults.runWithBackend` and `runWithWriter` to isolate
+  console and styled output across concurrent asynchronous tasks.
+
 - Web/WASM `StdioTerminal` is now a real canvas-backed terminal when used inside
   `startBrowserProgram` (and `runBrowserProgram`). Each `StdioTerminal()`
   attaches to the active browser host's canvas: ANSI output feeds the

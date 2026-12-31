@@ -28,16 +28,23 @@ class DartFenceSyntax extends md.BlockSyntax {
   /// Zero-based ordinal among `dart full` fences in the current document.
   int _fenceIndex = 0;
 
-  static final RegExp _opening = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*(.*)$');
-  static final RegExp _closing = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*$');
+  static final RegExp openingFence = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*(.*)$');
+  static final RegExp closingFence = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*$');
+
+  static bool closes(String line, String marker) {
+    final close = closingFence.firstMatch(line)?.group(1);
+    return close != null && close[0] == marker[0] && close.length >= marker.length;
+  }
+
+  static String snippetId(String slug, int index) => 'snippet_${slug}_$index';
 
   @override
-  RegExp get pattern => _opening;
+  RegExp get pattern => openingFence;
 
   @override
   bool canParse(md.BlockParser parser) {
     if (parser.isDone) return false;
-    final match = _opening.firstMatch(parser.current.content);
+    final match = openingFence.firstMatch(parser.current.content);
     if (match == null) return false;
     final tokens = match.group(2)!.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     return tokens.isNotEmpty && tokens.first == 'dart';
@@ -45,20 +52,15 @@ class DartFenceSyntax extends md.BlockSyntax {
 
   @override
   md.Node? parse(md.BlockParser parser) {
-    final opening = _opening.firstMatch(parser.current.content)!;
+    final opening = openingFence.firstMatch(parser.current.content)!;
     final marker = opening.group(1)!;
     final tokens = opening.group(2)!.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final isFull = tokens.length >= 2 && tokens.skip(1).contains('full');
-    final markerChar = marker[0];
-    final markerLength = marker.length;
     parser.advance();
 
     final codeLines = <String>[];
     while (!parser.isDone) {
-      final close = _closing.firstMatch(parser.current.content);
-      if (close != null &&
-          close.group(1)![0] == markerChar &&
-          close.group(1)!.length >= markerLength) {
+      if (closes(parser.current.content, marker)) {
         parser.advance();
         break;
       }
@@ -72,7 +74,7 @@ class DartFenceSyntax extends md.BlockSyntax {
     if (isFull) {
       final fenceIndex = _fenceIndex++;
       if (docSlug.isNotEmpty) {
-        element.attributes['data-snippet-id'] = 'snippet_${docSlug}_$fenceIndex';
+        element.attributes['data-snippet-id'] = snippetId(docSlug, fenceIndex);
       }
     }
     return element;

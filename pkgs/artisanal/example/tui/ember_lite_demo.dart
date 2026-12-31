@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart';
+
+import 'game_model.dart';
 
 /// An ember-lite cave shooter proof built on the J1 game helpers.
 ///
@@ -18,77 +19,23 @@ import 'package:ultraviolet/ultraviolet.dart';
 /// adds score. Touching an enemy respawns the player at the start with a short
 /// invulnerability window. Press `q`, `esc`, or `ctrl+c` to quit.
 ///
-/// The simulation runs on [FixedStep] ticks while the view interpolates
-/// between the previous and current tick with [lerp], following the same
-/// headless model + manual [Terminal] loop pattern as `game_room_demo.dart`.
+/// Both hosts drive the same fixed-step simulation through TEA.
 Future<void> main() async {
-  final terminal = Terminal();
-  await terminal.start();
-  terminal.enterAltScreen();
-  terminal.hideCursor();
-  terminal.setScrollOptim(false);
-  terminal.setSynchronizedOutput(true);
+  await runProgram(
+    createBrowserModel(),
+    options: const ProgramOptions(altScreen: true, frameTick: true),
+  );
+}
 
+/// A new simulation for each mounted terminal.
+Model createBrowserModel() {
   final game = EmberLiteGame();
-  final clock = Stopwatch()..start();
-  var lastFrame = clock.elapsed;
-  var lastMove = clock.elapsed;
-  var lastFire = clock.elapsed;
-
-  void render() {
-    game.paint(terminal);
-    terminal.draw();
-  }
-
-  final timer = Timer.periodic(const Duration(milliseconds: 16), (_) {
-    final now = clock.elapsed;
-    final elapsed = now - lastFrame;
-    lastFrame = now;
-    // Terminals that do not report key release keep a direction alive through
-    // key repeat; stop shortly after repeat events stop arriving.
-    if (now - lastMove > const Duration(milliseconds: 350)) {
-      game.setInput(0, 0);
-    }
-    if (now - lastFire > const Duration(milliseconds: 350)) {
-      game.setFiring(false);
-    }
-    game.advance(elapsed);
-    render();
-  });
-
-  try {
-    render();
-    await for (final event in terminal.events) {
-      if (event is WindowSizeEvent) {
-        terminal.resize(event.width, event.height);
-        terminal.clearScreen();
-        render();
-      } else if (event is KeyEvent) {
-        if (event.matchString('q', 'esc', 'ctrl+c')) break;
-        if (event.matchString('up', 'w')) {
-          game.setInput(0, -1);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('down', 's')) {
-          game.setInput(0, 1);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('left', 'a')) {
-          game.setInput(-1, 0);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('right', 'd')) {
-          game.setInput(1, 0);
-          lastMove = clock.elapsed;
-        } else if (event.matchString(' ', 'f')) {
-          game.setFiring(true);
-          lastFire = clock.elapsed;
-        }
-      }
-    }
-  } finally {
-    timer.cancel();
-    terminal.showCursor();
-    terminal.exitAltScreen();
-    await terminal.stop();
-  }
+  return GameModel(
+    advance: game.advance,
+    paint: game.paint,
+    move: game.setInput,
+    fire: game.setFiring,
+  );
 }
 
 const _background = UvRgb(8, 10, 18);

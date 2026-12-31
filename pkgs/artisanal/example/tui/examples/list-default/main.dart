@@ -209,9 +209,12 @@ tui.ListModel _buildList() {
   return list;
 }
 
+/// Builds the same list for the browser and terminal.
+ListDefaultModel createBrowserModel() => ListDefaultModel(list: _buildList());
+
 Future<void> main() async {
   await tui.runProgram(
-    ListDefaultModel(list: _buildList()),
+    createBrowserModel(),
     options: const tui.ProgramOptions(),
   );
 }

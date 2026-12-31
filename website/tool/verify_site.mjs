@@ -14,15 +14,15 @@
 //   * widgets dataviz example: native WidgetApp demo (zero /live-demos/
 //     requests, deferred native part, ready canvas)
 //   * search: header dropdown result + /search results page for "widgets"
-//   * dart full snippet page: first-15-lines partial + full source in details
+//   * full snippets share a window with their live preview
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip,
 //     and 3 scripted live console playback embeds with expected output
 //   * ported renderer/args/terminal snippets: 5 live console embeds ready+finished
-//   * example pages: first-25-lines preview + <details> full source, scroll class
+//   * example pages switch between the running app and highlighted Dart
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
 //   * native demos from generator meta + native registry coverage (0 exclusions)
-//   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
+//   * category-qualified example routes, llms.txt, _redirects, 404, sitemap
 //   * static assets 200, no /live-demos/ output, no GIFs, zero console errors
 //
 // Usage: node tool/verify_site.mjs
@@ -253,7 +253,7 @@ const HERO_STATE = `(() => {
     caption: browser.querySelector('[data-hero-demo-caption]')?.innerText.trim() ?? '',
     stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
     frameTick: figure?.getAttribute('data-frame-tick') ?? null,
-    oldDashboardGone: !document.querySelector('[data-live-demo="uv_tui_demo"]'),
+    oldDashboardGone: !document.querySelector('[data-live-demo="dashboard"]'),
     oldEarthGone: !document.querySelector('[data-live-demo="earth"]'),
   };
 })()`;
@@ -295,7 +295,7 @@ const CANVAS_STATE = (demoId) => `(() => {
     containerH: crect.height,
     canvasCount: container.querySelectorAll('canvas').length,
     stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
-    output: canvas?.getAttribute('data-live-demo-output') ?? figure?.getAttribute('data-live-demo-output') ?? '',
+    output: canvas?.getAttribute('data-live-demo-output') ?? canvas?.getAttribute('data-artisanal-output') ?? '',
     liveOutput: canvas?.getAttribute('data-artisanal-output') ?? '',
     error: canvas?.getAttribute('data-live-demo-error') ?? figure?.getAttribute('data-live-demo-error') ?? '',
     finished: canvas?.getAttribute('data-live-demo-finished') === 'true' || figure?.getAttribute('data-live-demo-finished') === 'true',
@@ -329,52 +329,30 @@ function firstDartFullSnippet() {
       let close = i + 1;
       while (close < lines.length && !/^```\s*$/.test(lines[close])) close++;
       const block = lines.slice(i + 1, close);
-      return { block, partial: block.slice(0, 15).join('\n'), total: block.length };
+      return { block };
     }
   }
   throw new Error('no dart full snippet found in docs/components/markdown.md');
 }
 
-// Counts ```dart full fences the same way tool/check_snippets.dart does
-// (docs/**/*.md excluding generated docs/examples/).
-function countDartFullFences() {
-  const docsRoot = path.join(repoRoot, 'docs');
+// Verify what Jaspr actually rendered, independently of the Dart scanner.
+// Example pages also contain source previews and are checked separately.
+function countRenderedDocSnippets() {
+  const docs = path.join(webRoot, 'docs');
   let count = 0;
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (dir === docsRoot && entry.name === 'examples') continue;
-        walk(full);
-      } else if (entry.name.endsWith('.md')) {
-        const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
-        let i = 0;
-        while (i < lines.length) {
-          const opening = /^ {0,3}(`{3,})(.*)$/.exec(lines[i]);
-          if (!opening) {
-            i += 1;
-            continue;
-          }
-          const marker = opening[1];
-          let close = i + 1;
-          while (close < lines.length) {
-            const closing = /^ {0,3}(`{3,})\s*$/.exec(lines[close]);
-            if (closing && closing[1].length >= marker.length) break;
-            close += 1;
-          }
-          if (close >= lines.length) break;
-          const tokens = opening[2].trim().split(/\s+/).filter(Boolean);
-          if (tokens[0] === 'dart' && tokens.slice(1).includes('full')) count += 1;
-          i = close + 1;
-        }
-      }
-    }
-  };
-  walk(docsRoot);
+  for (const relative of fs.readdirSync(docs, { recursive: true })) {
+    if (relative.startsWith('examples' + path.sep) || path.basename(relative) !== 'index.html') continue;
+    const html = fs.readFileSync(path.join(docs, relative), 'utf8');
+    count += (html.match(/<figure class="run-snippet"/g) ?? []).length;
+  }
   return count;
 }
 
-const summary = { checks: [], consoleErrors, exceptions };
+const clientFiles = fs.readdirSync(webRoot);
+const summary = {
+  checks: [], consoleErrors, exceptions,
+  deferredParts: clientFiles.filter((name) => nativePartRegex.test('/' + name)).length,
+};
 try {
   const debugPortFile = path.join(userDataDir, 'DevToolsActivePort');
   await waitFor(() => fs.existsSync(debugPortFile), 'Chrome DevTools port', 8000);
@@ -414,7 +392,7 @@ try {
   await send('Page.bringToFront');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
 
-  // ---- Static output sanity: 222 example routes, llms, redirects, 404, sitemap ----
+  // ---- Static output sanity: example routes, llms, redirects, 404, sitemap ----
   const registry = JSON.parse(fs.readFileSync(path.join(websiteDir, 'scripts/examples.json'), 'utf8'));
   const missing = registry.entries.filter(
     (entry) => !fs.existsSync(path.join(webRoot, 'docs', 'examples', entry.category, entry.slug, 'index.html')),
@@ -435,7 +413,7 @@ try {
   const llms = fs.readFileSync(path.join(webRoot, 'llms.txt'), 'utf8');
   const llmsLinks = [...llms.matchAll(/https:\/\/artisanal\.dev\/docs\/[^\s)]+/g)].length;
   assert(llms.startsWith('# Artisanal\n'), 'llms.txt header missing');
-  assert(llmsLinks === 258, `expected 258 llms links (36 docs + 222 examples), got ${llmsLinks}`);
+  assert(llmsLinks === 36 + registry.entries.length, `expected ${36 + registry.entries.length} llms links, got ${llmsLinks}`);
   assert(llms.includes('/docs/docs_index') && llms.includes('/docs/examples/tui/logs'), 'llms.txt sample links missing');
   const redirects = fs.readFileSync(path.join(webRoot, '_redirects'), 'utf8');
   const ruleLines = redirects.split('\n').filter((line) => / 301$/.test(line));
@@ -445,10 +423,10 @@ try {
   const searchIndex = JSON.parse(fs.readFileSync(path.join(webRoot, 'search-index.json'), 'utf8'));
   const docEntries = searchIndex.entries.filter((entry) => entry.kind === 'doc');
   const exampleEntries = searchIndex.entries.filter((entry) => entry.kind === 'example');
-  assert(docEntries.length === 36 && exampleEntries.length === 222, 'search index counts wrong');
+  assert(docEntries.length === 36 && exampleEntries.length === registry.entries.length, 'search index counts wrong');
   assert(exampleEntries.every((entry) => !entry.text), 'example source/excerpt bodies leaked into search index');
   summary.checks.push({
-    name: 'llms.txt (258 links), _redirects (57 rules), search-index counts, 404.html present',
+    name: 'llms.txt, _redirects (57 rules), search-index counts, 404.html present',
     ok: true,
     detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
   });
@@ -534,8 +512,8 @@ try {
     ),
     'snippet demos must be TEA/console/terminal entries with boolean frameTick',
   );
-  const docFenceCount = countDartFullFences();
-  assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
+  const docFenceCount = countRenderedDocSnippets();
+  assert(docFenceCount === 70, `expected 70 rendered snippets in docs/, got ${docFenceCount}`);
   const classification = JSON.parse(
     fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
   );
@@ -607,6 +585,7 @@ try {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walkOutput(full);
+      else if (entry.name.endsWith('.mjs')) throw new Error('Unexpected module loader: ' + full);
       else if (/\.(html|js|css|json|txt)$/.test(entry.name)) {
         const text = fs.readFileSync(full, 'utf8');
         if (text.includes('/gifs/') || /\.gif(?=["'?#)\s]|$)/i.test(text)) gifHits.push(path.relative(webRoot, full));
@@ -620,11 +599,11 @@ try {
   // ---- Homepage: hero tabbed live-demo browser + switch lifecycle ----
   await navigate('/');
   await waitFor(async () => {
-    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
+    const s = await evaluate(CANVAS_STATE('dashboard'));
     return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
   }, 'homepage hero dashboard live demo ready', 30000);
 
-  const dashboardEntry = entryForDemo(registry, 'uv_tui_demo');
+  const dashboardEntry = entryForDemo(registry, 'dashboard');
   const dashboardMeta = expectedSourceLabel(dashboardEntry);
   const homeResources = await currentResources();
   const homeWasm = filterResources(homeResources, liveDemoWasmRegex);
@@ -672,10 +651,10 @@ try {
   assert(home.tabCount >= 5, `expected at least 5 hero tabs, got ${home.tabCount}`);
   assert(home.tabsAccessible, 'hero tabs must be button[role=tab][aria-selected] elements');
   assert(
-    home.selectedDemo === 'uv_tui_demo' && home.selectedTab === 'uv_tui_demo' && home.selectedAria === 'true',
+    home.selectedDemo === 'dashboard' && home.selectedTab === 'dashboard' && home.selectedAria === 'true',
     `unexpected initial hero selection: ${JSON.stringify({ selectedDemo: home.selectedDemo, selectedTab: home.selectedTab, selectedAria: home.selectedAria })}`,
   );
-  assert(home.figureDemo === 'uv_tui_demo' && home.hostDemo === 'uv_tui_demo', 'hero initial host demo mismatch');
+  assert(home.figureDemo === 'dashboard' && home.hostDemo === 'dashboard', 'hero initial host demo mismatch');
   assert(home.figureCount === 1 && home.canvasCount === 1, `expected one hero live host, got figures=${home.figureCount} canvases=${home.canvasCount}`);
   assert(home.source === dashboardMeta.label, `hero source label mismatch: ${home.source} != ${dashboardMeta.label}`);
   assert(home.sourceHref === routeForEntry(dashboardEntry), `hero Source link mismatch: ${home.sourceHref}`);
@@ -685,9 +664,12 @@ try {
   assert(home.focusBadge === 'Click to focus', `unexpected initial focus badge: ${home.focusBadge}`);
 
   await evaluate('document.body.focus()');
-  await clickSelector('#live-demo-uv_tui_demo canvas');
+  await clickSelector('[data-hero-toggle]');
+  await waitFor(() => evaluate(`document.querySelector('#hero-demo-panel .demo-source')?.textContent.includes('class DashboardModel')`), 'dashboard source');
+  await clickSelector('[data-hero-toggle]');
+  await clickSelector('#live-demo-dashboard canvas');
   await waitFor(async () => {
-    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
+    const s = await evaluate(CANVAS_STATE('dashboard'));
     return s.active && s.focusedAttr === 'true' && s.focusBadge === 'Focused · keys captured' ? s : null;
   }, 'hero dashboard focuses and shows focused badge', 5000);
 
@@ -748,10 +730,10 @@ try {
         activeTab: document.activeElement?.getAttribute?.('data-hero-demo-tab') ?? null,
       };
     })()`);
-    return state?.selectedDemo === 'uv_tui_demo' && state.activeTab === 'uv_tui_demo' ? state : null;
+    return state?.selectedDemo === 'dashboard' && state.activeTab === 'dashboard' ? state : null;
   }, 'ArrowLeft moves hero tab selection and focus', 8000);
   await waitFor(async () => {
-    const s = await evaluate(CANVAS_STATE('uv_tui_demo'));
+    const s = await evaluate(CANVAS_STATE('dashboard'));
     return s.canvas && s.state === 'ready' && s.ready === 'true' && !s.overlay ? s : null;
   }, 'dashboard live demo ready after switching back by keyboard', 20000);
 
@@ -805,6 +787,8 @@ try {
       stageHeight: home.stageHeight,
       earthSource: earthSelected.source,
       earthChunks: basenames(earthLoadedChunks),
+      initialDashboardParts: homeNativeParts.length,
+      initialDashboardBytes: resourceBytes(homeNativeParts),
       nativePartsCount: filterResources(heroAfterLogsResources, nativePartRegex).length,
       nativePartsBytes: resourceBytes(filterResources(heroAfterLogsResources, nativePartRegex)),
       wasmRequests: basenames(heroWasmRequests),
@@ -846,37 +830,28 @@ try {
     detail: { title: docs.title, groups: docs.sidebarGroups, toc: docs.toc.length },
   });
 
-  // ---- Snippet docs page: partial first 15 lines + details full source ----
+  async function checkWindow(id) {
+    const result = await evaluate(`(() => {
+      const demo = document.querySelector('[data-live-demo="${id}"]');
+      const win = demo.closest('.demo-window');
+      const pane = win.querySelector('.demo-source');
+      const canvas = demo.querySelector('canvas');
+      const height = win.offsetHeight;
+      win.querySelector('[data-view="Source"]').click();
+      const visible = pane.offsetHeight > 0 && getComputedStyle(pane).visibility === 'visible' &&
+        win.offsetHeight === height && getComputedStyle(demo).visibility === 'hidden';
+      win.querySelector('[data-view="Preview"]').click();
+      return {visible, full: pane.textContent, highlighted: !!pane.querySelector('.tok-kw'),
+        restored: canvas === demo.querySelector('canvas') && getComputedStyle(demo).visibility === 'visible',
+        stageHeight: demo.querySelector('.live-demo-stage').getBoundingClientRect().height};
+    })()`);
+    assert(result.visible && result.restored && result.highlighted, 'view switch failed for ' + id);
+    return result;
+  }
   await navigate('/docs/components/markdown');
-  const snippetInfo = firstDartFullSnippet();
-  const snippet = await evaluate(`(() => {
-    const figure = document.querySelector('.content .run-snippet');
-    const pre = figure?.querySelector('.snippet-window > pre');
-    const details = figure?.querySelector('details.snippet-more');
-    return {
-      partial: pre?.textContent ?? '',
-      meta: figure?.querySelector('.snippet-window .window-meta')?.innerText ?? '',
-      hasDetails: !!details,
-      summary: details?.querySelector('summary')?.innerText ?? '',
-      full: details?.querySelector('pre')?.textContent ?? '',
-      partialTok: figure?.querySelectorAll('.snippet-window > pre .tok-kw, .snippet-window > pre .tok-str, .snippet-window > pre .tok-type').length ?? 0,
-      fullTok: details?.querySelectorAll('pre .tok-kw, pre .tok-str, pre .tok-type').length ?? 0,
-      partialScroll: figure?.querySelector('.snippet-window > pre')?.classList.contains('snippet-scroll') ?? false,
-      fullScroll: details?.querySelector('pre')?.classList.contains('snippet-scroll') ?? false,
-    };
-  })()`);
-  assert(snippet.partial.trimEnd() === snippetInfo.partial.trimEnd(), 'partial snippet does not match first 15 lines of the dart full fence');
-  assert(snippet.meta.includes(`lines 1-15 of ${snippetInfo.total}`), `unexpected snippet meta: ${snippet.meta}`);
-  assert(snippet.hasDetails && snippet.summary.includes(`Show full source (${snippetInfo.total} lines)`), `details missing: ${snippet.summary}`);
-  assert(snippet.full.includes(snippetInfo.block[0]) && snippet.full.includes(snippetInfo.block[snippetInfo.block.length - 1]), 'full source missing from details');
-  assert(snippet.partial.split('\n').length === 15, `partial should be 15 lines, got ${snippet.partial.split('\n').length}`);
-  assert(snippet.partialTok > 0 && snippet.fullTok > 0, `dart full snippet not highlighted: ${snippet.partialTok}/${snippet.fullTok}`);
-  assert(snippet.partialScroll && snippet.fullScroll, 'dart full snippet code panes missing snippet-scroll');
-  summary.checks.push({
-    name: 'dart full snippet partial (first 15 lines) + details full source (highlighted, scroll-capped)',
-    ok: true,
-    detail: { meta: snippet.meta, partialChars: snippet.partial.length, fullChars: snippet.full.length, partialTok: snippet.partialTok, fullTok: snippet.fullTok },
-  });
+  const snippet = await checkWindow('snippet_components_markdown_0');
+  assert(snippet.full.trimEnd() === firstDartFullSnippet().block.join('\n').trimEnd(), 'markdown source mismatch');
+  summary.checks.push({name:'Markdown preview and highlighted source share one window', ok:true});
 
   // ---- Console doc page: highlighting, breadcrumbs, prev/next, related examples ----
   await navigate('/docs/components/console');
@@ -1281,29 +1256,8 @@ try {
   assert(snippetWasm.length === 0, `snippet demo must not fetch live-demos wasm, got ${snippetWasm.join(', ')}`);
   assert(snippetLiveDemoResources.length === 0, `native snippet must not load /live-demos/ assets, got ${snippetLiveDemoResources.join(', ')}`);
   assert(snippetNativeParts.length > 0, 'snippet demo did not fetch a native deferred JS part');
-  const snippetEmbed = await evaluate(`(() => {
-    const demoId = ${JSON.stringify(targetSnippet.id)};
-    const figure = document.querySelector('[data-live-demo="' + demoId + '"]');
-    const runSnippet = document.querySelector('.content .run-snippet');
-    const details = runSnippet?.querySelector('details.snippet-more');
-    const pre = runSnippet?.querySelector('.snippet-window > pre');
-    return {
-      embeds: document.querySelectorAll('[data-live-demo="' + demoId + '"]').length,
-      hasSnippetWindow: !!runSnippet?.querySelector('.snippet-window'),
-      partial: pre?.textContent ?? '',
-      partialLines: (pre?.textContent ?? '').split(String.fromCharCode(10)).length,
-      hasDetails: !!details,
-      summary: details?.querySelector('summary')?.textContent ?? '',
-      fullChars: details?.querySelector('pre')?.textContent.length ?? 0,
-      stageHeight: figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0,
-    };
-  })()`);
-  assert(snippetEmbed.embeds === 1, `expected 1 live embed for ${targetSnippet.id}, got ${snippetEmbed.embeds}`);
-  assert(snippetEmbed.hasSnippetWindow, 'snippet source window missing beside live embed');
-  assert(snippetEmbed.partial.includes('class CounterModel'), 'runnable snippet partial source missing');
-  assert(snippetEmbed.partialLines === 15, `expected 15-line partial beside embed, got ${snippetEmbed.partialLines}`);
-  assert(snippetEmbed.hasDetails && snippetEmbed.summary.includes('Show full source'), 'full source details missing beside live embed');
-  assert(snippetEmbed.fullChars > snippetEmbed.partial.length, 'full source details did not contain the complete snippet');
+  const snippetEmbed = await checkWindow(targetSnippet.id);
+  assert(snippetEmbed.full.includes('class CounterModel'), 'counter source missing');
   assert(Math.abs(snippetEmbed.stageHeight - 400) <= 4, `expected ~400px snippet demo stage, got ${snippetEmbed.stageHeight}`);
   const snippetBefore = await evaluate(CANVAS_STATE(targetSnippet.id));
   await clickSelector(`#live-demo-${targetSnippet.id} canvas`);
@@ -1331,8 +1285,7 @@ try {
       nativePartsBytes: resourceBytes(snippetNativeParts),
       wasmRequests: basenames(snippetWasm),
       stageHeight: snippetEmbed.stageHeight,
-      partialLines: snippetEmbed.partialLines,
-      fullChars: snippetEmbed.fullChars,
+      fullChars: snippetEmbed.full.length,
     },
   });
 
@@ -1359,20 +1312,13 @@ try {
   if (logsLines.length && logsLines[logsLines.length - 1] === '') logsLines.pop();
   const logsPage = await evaluate(`(() => {
     const figure = document.querySelector('.content .example-embed .run-snippet');
-    const partialPre = figure?.querySelector('.snippet-window > pre');
-    const details = figure?.querySelector('details.snippet-more');
-    const fullPre = details?.querySelector('pre');
+    const fullPre = figure?.querySelector('.demo-source');
     const breadcrumbs = document.querySelector('.breadcrumbs');
     const nav = document.querySelector('.page-nav');
     const codePanes = [...document.querySelectorAll('.content .snippet-window pre, .content .code-block pre')];
     return {
       title: document.querySelector('.content-header h1')?.innerText.trim(),
-      pills: [...document.querySelectorAll('.example-meta .pill')].map((p) => p.innerText.trim()),
-      partial: partialPre?.textContent ?? '',
-      partialTok: partialPre?.querySelectorAll('.tok-kw, .tok-str, .tok-type, .tok-num, .tok-com, .tok-ann').length ?? 0,
-      partialScroll: partialPre?.classList.contains('snippet-scroll') ?? false,
-      hasDetails: !!details,
-      detailsSummary: details?.querySelector('summary')?.innerText ?? '',
+
       full: fullPre?.textContent ?? '',
       fullTok: fullPre?.querySelectorAll('.tok-kw, .tok-str, .tok-type, .tok-num, .tok-com, .tok-ann').length ?? 0,
       fullScroll: fullPre?.classList.contains('snippet-scroll') ?? false,
@@ -1385,29 +1331,26 @@ try {
       allScrollCapped: codePanes.length > 0 && codePanes.every((p) => p.classList.contains('snippet-scroll') && getComputedStyle(p).overflowX === 'auto' && getComputedStyle(p).maxHeight !== 'none' && parseFloat(getComputedStyle(p).maxHeight) <= 480),
       pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
       run: [...document.querySelectorAll('.example-run-code code')].map((c) => c.innerText).join('|'),
-      sourceNote: document.querySelector('.example-source-note')?.innerText ?? '',
+      sourceNote: document.querySelector('.demo-filename')?.innerText ?? '',
     };
   })()`);
   assert(logsPage.title === 'Log Explorer', `unexpected logs title: ${logsPage.title}`);
-  assert(logsPage.pills.includes('browser-live'), `missing browser-live pill: ${logsPage.pills}`);
-  assert(logsPage.partial.trimEnd() === logsLines.slice(0, 25).join('\n').trimEnd(), 'logs partial preview does not match first 25 lines');
-  assert(logsPage.partial.split('\n').length === 25, `logs preview should be 25 lines, got ${logsPage.partial.split('\n').length}`);
-  assert(logsPage.partialTok > 0 && logsPage.partialScroll, `logs partial preview not highlighted/scroll-capped: ${logsPage.partialTok} ${logsPage.partialScroll}`);
-  assert(logsPage.hasDetails && logsPage.detailsSummary.includes(`Show full source (${logsLines.length} lines)`), `logs details missing: ${logsPage.detailsSummary}`);
+  await checkWindow('logs');
+  assert(logsPage.full.trimEnd() === logsLines.join('\n').trimEnd(), 'logs source mismatch');
   assert(logsPage.full.includes('class LogDemoModel') && logsPage.full.includes('class LogModel'), 'logs full source not rendered from entrySource');
   assert(logsPage.fullTok > 0 && logsPage.fullScroll, `logs full source not highlighted/scroll-capped: ${logsPage.fullTok} ${logsPage.fullScroll}`);
   assert(logsPage.crumbLabels.join('|') === 'Docs|Examples|TEA runtime recipes|Log Explorer', `unexpected logs breadcrumbs: ${logsPage.crumbLabels}`);
   assert(logsPage.crumbLinks.includes('/docs/docs_index') && logsPage.crumbLinks.includes('/docs/examples') && logsPage.crumbLinks.includes('/docs/examples#tui'), `logs breadcrumb links wrong: ${logsPage.crumbLinks}`);
   assert(logsPage.prevHref === '/docs/examples/tui/layout-splits' && logsPage.nextHref === '/docs/examples/tui/metadata', `logs prev/next wrong: ${logsPage.prevHref} / ${logsPage.nextHref}`);
   assert(!logsPage.hasRelatedSection, 'example page should not render docs related-examples strip');
-  assert(logsPage.codePaneCount >= 2 && logsPage.allScrollCapped, `example code panes not scroll-capped (${logsPage.codePaneCount})`);
+  assert(logsPage.codePaneCount === 1 && logsPage.allScrollCapped, `example code panes not scroll-capped (${logsPage.codePaneCount})`);
   assert(logsPage.pageOverflow <= 1, `logs example page overflows horizontally by ${logsPage.pageOverflow}px`);
   assert(logsPage.run.includes('dart run pkgs/artisanal/example/tui/logs_demo.dart'), `run command missing: ${logsPage.run}`);
   assert(logsPage.sourceNote.includes('pkgs/artisanal/example/tui/logs_demo.dart'), 'source path note missing');
   summary.checks.push({
-    name: 'logs example: native TEA demo (no wasm), frameTick streaming repaint, 25-line highlighted preview + scroll-capped details, breadcrumbs, prev/next, run command',
+    name: 'logs example: native TEA demo (no wasm), frameTick streaming repaint, shared source window, breadcrumbs, prev/next, run command',
     ok: true,
-    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, nativePartsCount: logsNativeParts.length, nativePartsBytes: resourceBytes(logsNativeParts), wasmRequests: basenames(logsWasm), pills: logsPage.pills, previewTok: logsPage.partialTok, fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
+    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, nativePartsCount: logsNativeParts.length, nativePartsBytes: resourceBytes(logsNativeParts), wasmRequests: basenames(logsWasm), fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
   });
 
   // ---- Widgets buttons example: native WidgetApp, zero /live-demos/ assets ----
@@ -1581,6 +1524,37 @@ try {
       wasmLiveDemoRequests: basenames(datavizWasm),
     },
   });
+
+  await navigate('/docs/examples');
+  const gallery = await evaluate(`Array.from(document.querySelectorAll('#showcase .showpiece [data-live-demo]'), el => el.dataset.liveDemo)`);
+  const ports = registry.entries.filter(e => e.browser?.port);
+  const expectedPorts = 'agent agent-chat assistant chat components dashboard deploy desktop disk driven earth ember events finder fireworks fluid glide globe graph hello image ink keys koi layout logs markdown maze million motion picker prompt prompts radar regions rendering ridgeline rollout runner selection shader shooter table trace unicode';
+  assert(ports.map(e => e.browser.port).sort().join(' ') === expectedPorts, 'TUI port inventory mismatch');
+  assert(new Set(gallery).size === 17, 'incomplete TUI gallery');
+  const links = await evaluate(`Array.from(document.querySelectorAll('.port-links a'), a => a.pathname)`);
+  assert(links.length === ports.length && ports.every(e => links.includes(routeForEntry(e))), 'missing port links');
+  const guides = await evaluate(`Array.from(document.querySelectorAll('.guide-links a'), a => a.pathname)`);
+  assert(new Set(guides).size === 9, 'missing guide links');
+  const routes = new Set([...ports.map(routeForEntry), ...guides]);
+  const ids = [...gallery];
+  for (const route of routes) {
+    const entry = registry.entries.find(e => routeForEntry(e) === route);
+    assert(entry?.browser?.supported, 'missing live demo for ' + route);
+    if (!gallery.includes(entry.browser.entryId)) ids.push(entry.browser.entryId);
+  }
+  for (const id of ids) {
+    if (!gallery.includes(id)) await navigate(routeForEntry(entryForDemo(registry, id)));
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]').scrollIntoView({block:'center',behavior:'instant'})`);
+    await waitFor(async () => {
+      const s = await evaluate(CANVAS_STATE(id));
+      return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+    }, 'TUI example ' + id, 12000);
+    if (gallery.includes(id)) {
+      await waitFor(() => evaluate(`document.querySelectorAll('#showcase [data-live-demo-state="ready"]').length <= 4`), 'release offscreen gallery demos');
+    }
+    await checkWindow(id);
+  }
+  summary.checks.push({name:'17 gallery previews, 9 guides and all 45 TUI examples', ok:true});
 
   // ---- Search: header dropdown + /search page ----
   await navigate('/docs/docs_index');

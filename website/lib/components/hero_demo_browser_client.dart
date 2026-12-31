@@ -3,8 +3,8 @@ import 'package:jaspr/jaspr.dart';
 
 import 'hero_demo_browser_dom.dart';
 import 'hero_demo_browser_tab.dart';
-import 'live_demo_platform.dart';
-import 'live_demo_types.dart';
+import 'demo_stage.dart';
+import 'code_highlight.dart';
 
 /// Stage height for the homepage hero browser. Taller than the standard 480px
 /// docs embed so the featured live program has presence.
@@ -36,12 +36,25 @@ final class HeroDemoBrowserClient extends StatefulComponent {
 
 class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
   int _selected = 0;
+  bool _source = false;
+  final _sources = <String, String>{};
+
+  Future<void> _toggleSource() async {
+    final tab = _selectedTab;
+    setState(() => _source = !_source);
+    if (!_source || _sources.containsKey(tab.demoId)) return;
+    final text = await fetchDemoSource(tab.sourceHref);
+    if (mounted) setState(() => _sources[tab.demoId] = text);
+  }
 
   HeroDemoTab get _selectedTab => component.tabs[_selected];
 
   void _select(int index) {
     if (index < 0 || index >= component.tabs.length || index == _selected) return;
-    setState(() => _selected = index);
+    setState(() {
+      _selected = index;
+      _source = false;
+    });
   }
 
   void _handleTabKey(int index, Object event) {
@@ -118,29 +131,44 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
                 attributes: {'data-hero-demo-source': ''},
                 [Component.text('${tab.sourcePath} · ${tab.lineCount} lines')],
               ),
+              button(
+                classes: 'hero-demo-source-link',
+                type: ButtonType.button,
+                attributes: {'aria-pressed': '$_source', 'data-hero-toggle': ''},
+                onClick: _toggleSource,
+                [Component.text(_source ? 'Preview' : 'Source')],
+              ),
               a(
                 classes: 'hero-demo-source-link',
                 href: tab.sourceHref,
                 attributes: {'data-hero-demo-source-link': ''},
-                [Component.text('Source')],
+                [Component.text('Open ↗')],
               ),
             ]),
           ]),
           div(
             id: 'hero-demo-panel',
-            classes: 'hero-demo-panel',
+            classes: _source ? 'hero-demo-panel showing-source' : 'hero-demo-panel',
             attributes: {
               'role': 'tabpanel',
               'aria-labelledby': 'hero-demo-tab-${tab.demoId}',
             },
             [
-              _HeroLiveDemoStage(
+              DemoStage(
                 demoId: tab.demoId,
                 title: tab.title,
                 height: component.height,
                 frameTick: tab.frameTick,
                 mouse: tab.mouse,
               ),
+              if (_source)
+                pre(
+                  classes: 'snippet-code demo-source',
+                  attributes: {'tabindex': '0'},
+                  [
+                    highlightedDartCode(_sources[tab.demoId] ?? '// Loading source…'),
+                  ],
+                ),
             ],
           ),
         ]),
@@ -151,225 +179,6 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
             'aria-live': 'polite',
           },
           [Component.text(tab.caption)],
-        ),
-      ],
-    );
-  }
-}
-
-/// Single live-demo host for the hero browser.
-///
-/// Jaspr does not allow nested `@client` boundaries, so the hero island cannot
-/// embed the standalone `LiveDemo` component. This mirrors its platform
-/// session/warmth wiring (`startLiveDemoSession`, `watchLiveDemoWarmth`),
-/// markup/classes, focus badge, fullscreen expand, retry, and registry hints,
-/// and adds prop-change teardown/restart for tab switches: a new `demoId`
-/// disposes the previous session (calling `handle.stop()`), then starts the
-/// new demo after the new figure/container ids are in the DOM.
-class _HeroLiveDemoStage extends StatefulComponent {
-  const _HeroLiveDemoStage({
-    required this.demoId,
-    required this.title,
-    required this.height,
-    required this.frameTick,
-    required this.mouse,
-  });
-
-  final String demoId;
-  final String title;
-  final int height;
-  final bool frameTick;
-  final bool mouse;
-
-  @override
-  State<_HeroLiveDemoStage> createState() => _HeroLiveDemoStageState();
-}
-
-enum _HeroLiveDemoStatus { idle, loading, ready, error }
-
-class _HeroLiveDemoStageState extends State<_HeroLiveDemoStage> {
-  _HeroLiveDemoStatus _status = _HeroLiveDemoStatus.idle;
-  String? _error;
-  bool _focused = false;
-  bool _fullscreen = false;
-  bool _started = false;
-  LiveDemoWarmHandle? _warmth;
-  LiveDemoSessionHandle? _session;
-
-  String get _safeId => component.demoId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
-  String get _figureId => 'live-demo-card-$_safeId';
-  String get _containerId => 'live-demo-$_safeId';
-
-  @override
-  void initState() {
-    super.initState();
-    if (!kIsWeb) return;
-    context.binding.addPostFrameCallback(_setup);
-  }
-
-  @override
-  void didUpdateComponent(covariant _HeroLiveDemoStage oldComponent) {
-    super.didUpdateComponent(oldComponent);
-    final changed =
-        oldComponent.demoId != component.demoId ||
-        oldComponent.frameTick != component.frameTick ||
-        oldComponent.mouse != component.mouse;
-    if (!changed) return;
-    // Tab switch: stop the previous program (handle.stop via dispose) before
-    // the rebuilt DOM exposes the new figure/container ids, then start the new
-    // demo once that DOM is in place. The dispatcher lazy-loads the new demo's
-    // deferred chunk on first activation inside startLiveDemoSession.
-    _stopSession();
-    _warmth?.dispose();
-    _warmth = null;
-    _started = false;
-    _status = _HeroLiveDemoStatus.idle;
-    _error = null;
-    _focused = false;
-    if (!kIsWeb) return;
-    context.binding.addPostFrameCallback(() {
-      if (!mounted) return;
-      _setup();
-      _warm();
-    });
-  }
-
-  void _setup() {
-    if (!mounted || _warmth != null) return;
-    _warmth = watchLiveDemoWarmth(_figureId, _warm);
-  }
-
-  void _warm() {
-    if (!mounted || _started) return;
-    _started = true;
-    _startSession();
-  }
-
-  void _startSession() {
-    _session?.dispose();
-    _session = null;
-    if (mounted) {
-      setState(() {
-        _status = _HeroLiveDemoStatus.loading;
-        _error = null;
-        _focused = false;
-      });
-    }
-    _session = startLiveDemoSession(
-      demoId: component.demoId,
-      containerId: _containerId,
-      figureId: _figureId,
-      hooks: LiveDemoHooks(
-        onReady: () {
-          if (mounted) setState(() => _status = _HeroLiveDemoStatus.ready);
-        },
-        onError: (message) {
-          if (mounted) {
-            setState(() {
-              _status = _HeroLiveDemoStatus.error;
-              _error = message;
-            });
-          }
-        },
-        onFocusChange: (focused) {
-          if (mounted) setState(() => _focused = focused);
-        },
-        onFullscreenChange: (fullscreen) {
-          if (mounted) setState(() => _fullscreen = fullscreen);
-        },
-      ),
-    );
-  }
-
-  void _stopSession() {
-    _session?.dispose();
-    _session = null;
-  }
-
-  void _retry() {
-    clearLiveDemoRuntimeCache();
-    _stopSession();
-    _started = true;
-    _startSession();
-  }
-
-  @override
-  void dispose() {
-    _warmth?.dispose();
-    _warmth = null;
-    _stopSession();
-    super.dispose();
-  }
-
-  @override
-  Component build(BuildContext context) {
-    final label = component.title.isEmpty ? 'Live demo: ${component.demoId}' : component.title;
-    final statusName = _status.name;
-    return figure(
-      id: _figureId,
-      classes: 'live-demo',
-      attributes: {
-        'aria-label': label,
-        'data-live-demo': component.demoId,
-        'data-live-demo-state': statusName,
-        'data-frame-tick': component.frameTick ? 'true' : 'false',
-        'data-mouse': component.mouse ? 'true' : 'false',
-      },
-      [
-        div(
-          id: 'live-demo-stage-$_safeId',
-          classes: 'live-demo-stage',
-          styles: Styles(height: component.height.px),
-          [
-            div(
-              id: _containerId,
-              classes: 'live-demo-host',
-              attributes: {
-                'data-demo': component.demoId,
-                'data-demo-state': statusName,
-                'role': 'application',
-              },
-              [],
-            ),
-            if (_status != _HeroLiveDemoStatus.ready)
-              div(
-                classes: _status == _HeroLiveDemoStatus.error
-                    ? 'live-demo-overlay live-demo-overlay-error'
-                    : 'live-demo-overlay',
-                attributes: {'role': _status == _HeroLiveDemoStatus.error ? 'alert' : 'status'},
-                [
-                  if (_status == _HeroLiveDemoStatus.error) ...[
-                    span([Component.text('Live demo failed to load: ${_error ?? 'unknown error'}')]),
-                    button(
-                      classes: 'live-demo-retry',
-                      attributes: {'type': 'button'},
-                      onClick: _retry,
-                      [Component.text('Retry')],
-                    ),
-                  ] else
-                    Component.text('Loading live demo…'),
-                ],
-              ),
-            if (_status == _HeroLiveDemoStatus.ready) ...[
-              button(
-                classes: 'live-demo-expand',
-                attributes: {
-                  'type': 'button',
-                  'aria-label': _fullscreen ? 'Exit fullscreen' : 'Expand demo fullscreen',
-                  'title': _fullscreen ? 'Exit fullscreen' : 'Expand demo fullscreen',
-                },
-                onClick: () {
-                  _session?.toggleFullscreen();
-                },
-                [Component.text(_fullscreen ? '✕' : '⛶')],
-              ),
-              div(
-                classes: 'live-demo-focus-badge',
-                attributes: {'aria-hidden': 'true'},
-                [Component.text(_focused ? 'Focused · keys captured' : 'Click to focus')],
-              ),
-            ],
-          ],
         ),
       ],
     );

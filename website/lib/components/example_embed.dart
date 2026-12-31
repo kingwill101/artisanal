@@ -26,66 +26,31 @@ class ExampleEmbed extends StatelessComponent {
       return p([Component.text('Unknown example entry: ${category ?? ''}/$slug')]);
     }
     final sourcePath = entry.displaySource;
-    final sourceTitle = sourcePath.split('/').last;
-    final source = _safeRead(sourcePath);
-    final height = entry.browserHeight ?? defaultLiveDemoHeight;
-
+    final source = readRepoText(sourcePath);
     return div(classes: 'example-embed', [
-      div(classes: 'example-meta', [
-        span(classes: 'pill', [Component.text(registry.categoryLabel(entry.category))]),
-        span(
-          classes: entry.browserSupported ? 'pill pill-live' : 'pill',
-          [
-            Component.text(
-              entry.browserSupported
-                  ? 'browser-live'
-                  : (entry.category == 'widgets' ? 'widgets' : 'TEA'),
-            ),
-          ],
-        ),
-        if (entry.browserKind != null) span(classes: 'pill', [Component.text(entry.browserKind!)]),
-        if (entry.order != 0) span(classes: 'pill', [Component.text('order ${entry.order}')]),
-      ]),
-      p(classes: 'example-source-note', [
-        Component.text('Source file: '),
-        code([Component.text(entry.source)]),
-        if (entry.entrySource != null && entry.entrySource != entry.source) ...[
-          Component.text(' · browser entry: '),
-          code([Component.text(entry.entrySource!)]),
-        ],
-      ]),
-      if (entry.browserSupported && entry.liveDemoId != null)
-        LiveDemo(
-          demoId: entry.liveDemoId!,
-          title: entry.title,
-          caption: defaultLiveDemoCaption,
-          height: height,
-          frameTick: entry.frameTick,
-          mouse: entry.mouse,
-        ),
-      SnippetCodeView(
-        source: source,
-        previewLines: 25,
-        title: sourceTitle,
-      ),
+      if (entry.liveDemoId != null)
+        DemoWindow(
+          title: sourcePath,
+          source: source,
+          preview: LiveDemo(
+            demoId: entry.liveDemoId!,
+            title: entry.title,
+            caption: entry.answers == null
+                ? defaultLiveDemoCaption
+                : 'Scripted playback. Run locally to try your own input.',
+            height: entry.browserHeight ?? defaultLiveDemoHeight,
+            frameTick: entry.frameTick,
+            mouse: entry.mouse,
+          ),
+        )
+      else
+        SnippetCodeView(source: source, title: sourcePath),
       if (entry.run != null && entry.run!.isNotEmpty) ...[
-        h2([Component.text('Run it')]),
+        h2([Component.text('Run locally')]),
         pre(classes: 'snippet-code example-run-code', [
           code(classes: 'language-bash', [Component.text(entry.run!)]),
         ]),
       ],
-      if (!entry.browserSupported)
-        p(classes: 'example-note', [
-          Component.text('No browser demo is registered for this entry; the real source is shown above.'),
-        ]),
     ]);
-  }
-
-  static String _safeRead(String path) {
-    try {
-      return readRepoText(path);
-    } catch (_) {
-      return '// Source file not found: $path';
-    }
   }
 }

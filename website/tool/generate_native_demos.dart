@@ -1,45 +1,17 @@
-// Generates the native Jaspr client registries for TEA and widgets live demos.
-//
-// Every browser-supported live demo renders in-process through
-// `startBrowserProgram`; the deferred-wasm dispatcher has been retired. This
-// tool reads `website/scripts/examples.json` and the ```dart full
-// documentation-fence classifier, then generates:
-//
-//   * `.native-demos/src/demo_<id>.dart` wrappers for class-mode TEA registry
-//     entries (`Model createBrowserModel() => root.<ModelClass>();`);
-//   * `.native-demos/src/snippet_<docslug>_<idx>.dart` sources extracted from
-//     docs fences (factory-mode registry entries import their source directly),
-//     plus self-contained console playback wrappers (renamed `_snippetMain`,
-//     scripted answer queue, `ConsoleDefaults.backend` capture, and FrameView
-//     host model);
-//   * `lib/components/native_demos.g.dart` with deferred imports per demo, the
-//     `nativeDemoIds` set, the per-demo flags map, and
-//     `Future<Model?> createNativeDemoModel(String id)`;
-//   * `.native-demos/widgets_src/demo_<id>.dart` wrappers for widgets registry
-//     entries (`WidgetApp createBrowserWidgetApp() => WidgetApp(root.X());`, or
-//     `root.X()` directly when the entry symbol is a `WidgetApp` subclass);
-//   * `lib/components/native_widgets.g.dart` with deferred imports per widget
-//     demo, the `nativeWidgetDemoIds` set, the per-demo flags map, and
-//     `Future<WidgetApp?> createNativeWidgetApp(String id)`;
-//   * `.native-demos/native_ids.json` and
-//     `.native-demos/native_widget_ids.json` (`{native: [...], excluded: {...}}`)
-//     recording the native ids and any committed exclusions with reasons;
-//   * `.native-demos/live_demo_meta.json` (`{demos: {<id>: {kind, frameTick,
-//     height}}}`) describing every native demo for server-side snippet
-//     resolution (`kind` is `tea`, `widgets`, `console`, or `terminal`);
-//   * `.native-demos/snippet_classification.json` recording static
-//     dart-full reasons/details, console answer scripts, and the plain-fragment
-//     note.
-//
-// All generated paths are gitignored build outputs; `tool/build.dart` runs this
-// generator before `jaspr build`. The snippet fence/classifier probe below
-// keeps the deterministic snippet ids and runnable classification of the
-// retired dispatcher scanner.
-
+// Generate grouped deferred Jaspr registries from examples.json and full
+// documentation snippets. Only the bundle factories and snippet sources are
+// generated under lib/. Original examples are linked once per source path.
+// Metadata and coverage reports live in .native-demos/.
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:artisanal_docs/server/examples_registry.dart';
+import 'package:artisanal_docs/server/live_demos.dart';
+import 'package:artisanal_docs/server/repo_files.dart';
 import 'package:path/path.dart' as p;
+
+import 'demo_source.dart';
+import 'doc_snippets.dart';
 
 /// Committed exclusion list: TEA demo/snippet ids that fail to compile in the
 /// native Jaspr/dart2js client build. `native_ids.json` shares the reason with
@@ -96,25 +68,6 @@ const String plainDartFenceNote =
     'that reference surrounding locals (for example unifiedDiff, '
     'addReviewComment) and cannot run verbatim.';
 
-Directory _findWebsiteDir() {
-  final candidates = <Directory>[
-    Directory.current.absolute,
-    Directory(p.join(Directory.current.absolute.path, 'website')),
-    Directory.current.absolute.parent,
-  ];
-  for (final candidate in candidates) {
-    final pubspec = File(p.join(candidate.path, 'pubspec.yaml'));
-    if (!pubspec.existsSync()) continue;
-    final text = pubspec.readAsStringSync();
-    if (RegExp(r'^name:\s*artisanal_docs\s*$', multiLine: true).hasMatch(text)) {
-      return candidate;
-    }
-  }
-  throw StateError(
-    'Could not locate website/pubspec.yaml (name: artisanal_docs) from ${Directory.current.path}',
-  );
-}
-
 String _posixRelative(String fromDir, String toPath) {
   var rel = p.relative(toPath, from: fromDir).replaceAll('\\', '/');
   if (!rel.startsWith('.')) rel = './$rel';
@@ -124,49 +77,6 @@ String _posixRelative(String fromDir, String toPath) {
 String _dartString(String value) {
   final text = jsonEncode(value);
   return text;
-}
-
-String _escapeRegExp(String value) => RegExp.escape(value);
-
-// ---------------------------------------------------------------------------
-// dart-full fence extraction (snippet id scheme shared with DartFenceSyntax)
-// ---------------------------------------------------------------------------
-
-final RegExp _dartFullOpening = RegExp(r'^ {0,3}(`{3,})(.*)$');
-final RegExp _dartFullClosing = RegExp(r'^ {0,3}(`{3,})\s*$');
-
-List<String> _walkDocsMarkdown(String dir, String docsRoot, [List<String>? files]) {
-  final out = files ?? <String>[];
-  final entries = Directory(dir).listSync()..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
-  for (final entity in entries) {
-    final absolute = entity.path;
-    if (entity is Directory) {
-      // docs/examples/ is generated from examples.json, not hand-written docs.
-      if (p.equals(absolute, p.join(docsRoot, 'examples'))) continue;
-      _walkDocsMarkdown(absolute, docsRoot, out);
-    } else if (entity is File && entity.path.endsWith('.md')) {
-      out.add(absolute);
-    }
-  }
-  return out..sort();
-}
-
-class _ExtractedSnippet {
-  _ExtractedSnippet({
-    required this.id,
-    required this.docPath,
-    required this.docRelativePath,
-    required this.fenceIndex,
-    required this.fenceLine,
-    required this.source,
-  });
-
-  final String id;
-  final String docPath;
-  final String docRelativePath;
-  final int fenceIndex;
-  final int fenceLine;
-  final String source;
 }
 
 class _SnippetClassification {
@@ -184,7 +94,7 @@ class _SnippetClassification {
   final List<_RunnableSnippet> runnable;
   final List<_ConsoleSnippet> consoleSnippets;
   final List<_TerminalSnippet> terminalSnippets;
-  final List<_ExtractedSnippet> staticSnippets;
+  final List<DocSnippet> staticSnippets;
   final Map<String, int> staticByReason;
   final Map<String, String> staticReasons;
   final Map<String, String> staticDetails;
@@ -198,7 +108,7 @@ class _TerminalSnippet {
     required this.mainCall,
   });
 
-  final _ExtractedSnippet snippet;
+  final DocSnippet snippet;
   final String source;
   final String mainCall;
 }
@@ -213,18 +123,13 @@ class _ConsoleSnippet {
     required this.usesPrompts,
   });
 
-  final _ExtractedSnippet snippet;
+  final DocSnippet snippet;
   final String source;
   final String mainCall;
   final List<String> answers;
   final bool tailoredAnswers;
   final bool usesPrompts;
 }
-
-String _docSlugFor(String docRelativePath) => docRelativePath
-    .replaceFirst(RegExp(r'\.mdx?$'), '')
-    .toLowerCase()
-    .replaceAll(RegExp(r'[/-]'), '_');
 
 class _RunnableSnippet {
   _RunnableSnippet({
@@ -234,505 +139,113 @@ class _RunnableSnippet {
     required this.frameTick,
   });
 
-  final _ExtractedSnippet snippet;
+  final DocSnippet snippet;
   final String className;
   final String? modelFactory;
   final bool frameTick;
 }
 
-List<_ExtractedSnippet> _extractDartFullFences(String filePath, String docRelativePath) {
-  final lines = File(filePath).readAsStringSync().split(RegExp(r'\r?\n'));
-  final snippets = <_ExtractedSnippet>[];
-  var fenceIndex = 0;
-  var i = 0;
-  while (i < lines.length) {
-    final opening = _dartFullOpening.firstMatch(lines[i]);
-    if (opening == null) {
-      i += 1;
-      continue;
-    }
-    final marker = opening.group(1)!;
-    var close = i + 1;
-    while (close < lines.length) {
-      final closing = _dartFullClosing.firstMatch(lines[close]);
-      if (closing != null && closing.group(1)!.length >= marker.length) break;
-      close += 1;
-    }
-    if (close >= lines.length) {
-      throw FormatException('docs/$docRelativePath:${i + 1}: unterminated code fence');
-    }
-    final tokens = opening.group(2)!.trim().split(RegExp(r'\s+')).where((token) => token.isNotEmpty).toList();
-    final isDart = tokens.isNotEmpty && tokens.first == 'dart';
-    if (isDart && tokens.skip(1).contains('full')) {
-      final docSlug = _docSlugFor(docRelativePath);
-      final id = 'snippet_${docSlug}_$fenceIndex';
-      snippets.add(
-        _ExtractedSnippet(
-          id: id,
-          docPath: 'docs/$docRelativePath',
-          docRelativePath: docRelativePath,
-          fenceIndex: fenceIndex,
-          fenceLine: i + 1,
-          source: lines.sublist(i + 1, close).join('\n'),
-        ),
-      );
-      fenceIndex += 1;
-    }
-    i = close + 1;
-  }
-  return snippets;
-}
-
-// Blanks Dart comments and string literals (preserving newlines) so structural
-// probes never match text inside comments, strings, or doc examples. Indices
-// stay aligned with the original source.
-String _stripDartCommentsAndStrings(String source) {
-  final out = List<int>.from(source.codeUnits);
-  void blank(int start, int end) {
-    final limit = end < out.length ? end : out.length;
-    for (var k = start; k < limit; k += 1) {
-      if (out[k] != 0x0a && out[k] != 0x0d) out[k] = 0x20;
-    }
-  }
-
-  bool isIdentifierPart(int unit) =>
-      (unit >= 0x30 && unit <= 0x39) ||
-      (unit >= 0x41 && unit <= 0x5a) ||
-      (unit >= 0x61 && unit <= 0x7a) ||
-      unit == 0x5f ||
-      unit == 0x24;
-
-  int unitAt(int index) => index >= 0 && index < source.length ? source.codeUnitAt(index) : -1;
-
-  var i = 0;
-  while (i < source.length) {
-    final c = unitAt(i);
-    final n = unitAt(i + 1);
-    if (c == 0x2f && n == 0x2f) {
-      var j = source.indexOf('\n', i);
-      if (j == -1) j = source.length;
-      blank(i, j);
-      i = j;
-      continue;
-    }
-    if (c == 0x2f && n == 0x2a) {
-      var depth = 1;
-      var j = i + 2;
-      while (j < source.length && depth > 0) {
-        if (unitAt(j) == 0x2f && unitAt(j + 1) == 0x2a) {
-          depth += 1;
-          j += 2;
-        } else if (unitAt(j) == 0x2a && unitAt(j + 1) == 0x2f) {
-          depth -= 1;
-          j += 2;
-        } else {
-          j += 1;
-        }
-      }
-      blank(i, j);
-      i = j;
-      continue;
-    }
-    final raw = c == 0x72 && (n == 0x27 || n == 0x22) && !isIdentifierPart(unitAt(i - 1));
-    if (c == 0x27 || c == 0x22 || raw) {
-      final quote = raw ? n : c;
-      final quoteChar = String.fromCharCode(quote);
-      final triple = raw ? source.startsWith(quoteChar * 3, i + 2) : source.startsWith(quoteChar * 3, i);
-      var j = triple ? (raw ? i + 2 : i) + 3 : (raw ? i + 2 : i + 1);
-      while (j < source.length) {
-        if (!raw && unitAt(j) == 0x5c) {
-          j += 2;
-          continue;
-        }
-        if (triple) {
-          if (source.startsWith(quoteChar * 3, j)) {
-            j += 3;
-            break;
-          }
-        } else if (unitAt(j) == quote) {
-          j += 1;
-          break;
-        } else if (unitAt(j) == 0x0a) {
-          break;
-        }
-        j += 1;
-      }
-      blank(i, j);
-      i = j;
-      continue;
-    }
-    i += 1;
-  }
-  return String.fromCharCodes(out);
-}
-
-String? _readBalancedParens(String text, int openIndex) {
-  if (openIndex < 0 || openIndex >= text.length || text[openIndex] != '(') return null;
-  var depth = 0;
-  for (var i = openIndex; i < text.length; i += 1) {
-    final ch = text[i];
-    if (ch == '(') {
-      depth += 1;
-    } else if (ch == ')') {
-      depth -= 1;
-      if (depth == 0) return text.substring(openIndex + 1, i);
-    }
-  }
-  return null;
-}
-
-List<String> _splitTopLevelParams(String text) {
-  final segments = <String>[];
-  final current = StringBuffer();
-  var depth = 0;
-  for (final rune in text.runes) {
-    final ch = String.fromCharCode(rune);
-    if ('([{<'.contains(ch)) {
-      depth += 1;
-      current.write(ch);
-      continue;
-    }
-    if (')]}>'.contains(ch)) {
-      depth = depth > 0 ? depth - 1 : 0;
-      current.write(ch);
-      continue;
-    }
-    if (ch == ',' && depth == 0) {
-      segments.add(current.toString());
-      current.clear();
-      continue;
-    }
-    current.write(ch);
-  }
-  segments.add(current.toString());
-  return segments.map((segment) => segment.trim()).where((segment) => segment.isNotEmpty).toList();
-}
-
-// True when calling the constructor/factory with zero arguments is invalid.
-bool _paramsRequireArgs(String paramsText) {
-  final trimmed = paramsText.trim();
-  if (trimmed.isEmpty) return false;
-  for (final segment in _splitTopLevelParams(trimmed)) {
-    if (segment.startsWith('{') && segment.endsWith('}')) {
-      final inner = segment.substring(1, segment.length - 1);
-      for (final item in _splitTopLevelParams(inner)) {
-        if (RegExp(r'^required\b').hasMatch(item)) return true;
-      }
-      continue;
-    }
-    if (segment.startsWith('[') && segment.endsWith(']')) continue;
-    return true;
-  }
-  return false;
-}
-
-class _ClassDeclaration {
-  _ClassDeclaration({required this.name, required this.header, required this.body});
-
-  final String name;
-  final String header;
-  final String body;
-}
-
-List<_ClassDeclaration> _findClassDeclarations(String stripped) {
-  final declarations = <_ClassDeclaration>[];
-  final pattern = RegExp(r'\bclass\s+([A-Za-z_$][\w$]*)\b');
-  for (final match in pattern.allMatches(stripped)) {
-    final openBrace = stripped.indexOf('{', match.start);
-    if (openBrace == -1) continue;
-    var depth = 0;
-    var closeBrace = stripped.length;
-    for (var i = openBrace; i < stripped.length; i += 1) {
-      if (stripped[i] == '{') {
-        depth += 1;
-      } else if (stripped[i] == '}') {
-        depth -= 1;
-        if (depth == 0) {
-          closeBrace = i;
-          break;
-        }
-      }
-    }
-    declarations.add(
-      _ClassDeclaration(
-        name: match.group(1)!,
-        header: stripped.substring(match.start, openBrace),
-        body: stripped.substring(openBrace + 1, closeBrace),
-      ),
-    );
-  }
-  return declarations;
-}
-
-class _ConstructorInfo {
-  _ConstructorInfo({required this.constructible});
-
-  final bool constructible;
-}
-
-// Parses constructor/factory declarations at class-member depth. Returns a map
-// keyed by constructor name ('' for the unnamed constructor) to whether the
-// constructor is no-arg constructible.
-Map<String, _ConstructorInfo> _parseClassConstructors(String className, String body) {
-  final depthAt = List<int>.filled(body.length + 1, 0);
-  var depth = 0;
-  for (var i = 0; i < body.length; i += 1) {
-    depthAt[i] = depth;
-    final ch = body[i];
-    if ('{(['.contains(ch)) {
-      depth += 1;
-    } else if ('})]'.contains(ch)) {
-      depth = depth > 0 ? depth - 1 : 0;
-    }
-  }
-  depthAt[body.length] = depth;
-
-  final constructors = <String, _ConstructorInfo>{};
-  final ctorPattern = RegExp(
-    '(?:^|[;{}\\n])\\s*(?:const\\s+)?(?:factory\\s+)?'
-    '${_escapeRegExp(className)}\\s*(?:\\.\\s*([A-Za-z_\$][\\w\$]*))?\\s*\\(',
-  );
-  for (final match in ctorPattern.allMatches(body)) {
-    final nameIndex = body.indexOf(className, match.start);
-    if (nameIndex < 0 || depthAt[nameIndex] != 0) continue;
-    final openParen = match.end - 1;
-    final inner = _readBalancedParens(body, openParen);
-    if (inner == null) continue;
-    final named = match.group(1) ?? '';
-    constructors[named] = _ConstructorInfo(constructible: !_paramsRequireArgs(inner));
-  }
-
-  final staticPattern = RegExp(
-    '\\bstatic\\s+${_escapeRegExp(className)}\\s+([A-Za-z_\$][\\w\$]*)\\s*\\(',
-  );
-  for (final match in staticPattern.allMatches(body)) {
-    if (depthAt[match.start] != 0) continue;
-    final openParen = match.end - 1;
-    final inner = _readBalancedParens(body, openParen);
-    if (inner == null) continue;
-    final name = match.group(1)!;
-    constructors.putIfAbsent(name, () => _ConstructorInfo(constructible: !_paramsRequireArgs(inner)));
-  }
-
-  if (constructors.isEmpty) {
-    // No explicit constructors: Dart supplies an implicit no-arg constructor.
-    constructors[''] = _ConstructorInfo(constructible: true);
-  }
-  return constructors;
-}
-
-bool _detectFrameTick(String source) {
-  return RegExp(r'\bFrameTickMsg\b|\bCmd\s*\.\s*tick\b').hasMatch(source);
-}
-
-class _RunCall {
-  _RunCall({
-    required this.kind,
-    this.className,
-    this.namedConstructor = '',
-    this.constructorArgs = '',
-    this.raw = '',
-  });
-
-  final String kind;
-  final String? className;
-  final String namedConstructor;
-  final String constructorArgs;
-  final String raw;
-}
-
-List<_RunCall> _findRunCalls(String stripped) {
-  final calls = <_RunCall>[];
-  final pattern = RegExp(r'\b(runProgram|runApp)\s*\(');
-  for (final match in pattern.allMatches(stripped)) {
-    final openParen = match.end - 1;
-    final inner = _readBalancedParens(stripped, openParen);
-    if (inner == null) continue;
-    final leading = inner.trimLeft();
-    final callMatch = RegExp(
-      r'^(?:const\s+)?([A-Za-z_$][\w$]*)\s*(?:\.\s*([A-Za-z_$][\w$]*)\s*)?\(',
-    ).firstMatch(leading);
-    if (callMatch == null) {
-      calls.add(
-        _RunCall(
-          kind: 'non-class',
-          raw: leading.substring(0, leading.length < 40 ? leading.length : 40),
-        ),
-      );
-      continue;
-    }
-    final leadingOffset = inner.length - leading.length;
-    final ctorOpen = openParen + 1 + leadingOffset + callMatch.group(0)!.length - 1;
-    final ctorArgs = _readBalancedParens(stripped, ctorOpen);
-    calls.add(
-      _RunCall(
-        kind: 'class',
-        className: callMatch.group(1),
-        namedConstructor: callMatch.group(2) ?? '',
-        constructorArgs: (ctorArgs ?? '').trim(),
-      ),
-    );
-  }
-  return calls;
-}
-
-_ClassifySnippetResult _classifySnippet(_ExtractedSnippet snippet) {
-  if (RegExp(r'''^\s*import\s+(['"])dart:io\1''', multiLine: true).hasMatch(snippet.source)) {
+_ClassifySnippetResult _classifySnippet(DocSnippet snippet, SnippetCalls facts) {
+  final unit = parseDemo(snippet.source, '${snippet.docPath}:${snippet.fenceLine}');
+  if (unit.sourceUris.contains('dart:io')) {
     return _ClassifySnippetResult(runnable: false, reason: 'dart-io');
   }
-  final stripped = _stripDartCommentsAndStrings(snippet.source);
-  final calls = _findRunCalls(stripped);
-  if (calls.isEmpty) {
-    return _classifyConsoleCandidate(snippet, stripped);
-  }
-  final declarations = _findClassDeclarations(stripped);
-  String? firstFailure;
-  void fail(String reason) => firstFailure ??= reason;
-  for (final call in calls) {
-    if (call.kind != 'class') {
-      fail('run-call-not-constructor');
-      continue;
+  unit.accept(facts);
+  if (facts.runs.isNotEmpty) {
+    final call = modelCall(facts.runs.first);
+    if (call == null || facts.runs.length != 1) {
+      return _ClassifySnippetResult(runnable: false, reason: 'ambiguous-run-call');
     }
-    final declaration = declarations.where((item) => item.name == call.className).firstOrNull;
-    if (declaration == null) {
-      fail('class-not-declared');
-      continue;
+    final declaration = unit.classNamed(call.name);
+    if (declaration == null || !declaration.isModel || call.name.startsWith('_')) {
+      return _ClassifySnippetResult(runnable: false, reason: 'no-public-model');
     }
-    if (declaration.name.startsWith('_')) {
-      fail('private-class');
-      continue;
-    }
-    if (!RegExp(r'\bModel\b').hasMatch(declaration.header)) {
-      fail('not-a-model');
-      continue;
-    }
-    if (call.constructorArgs.isNotEmpty) {
-      fail('required-args');
-      continue;
-    }
-    final constructors = _parseClassConstructors(declaration.name, declaration.body);
-    final selected = constructors[call.namedConstructor];
-    if (selected == null) {
-      fail('no-matching-constructor');
-      continue;
-    }
-    if (!selected.constructible) {
-      fail('required-args');
-      continue;
+    if (call.hasArguments || !declaration.canCreate(call.factory)) {
+      return _ClassifySnippetResult(runnable: false, reason: 'required-args');
     }
     return _ClassifySnippetResult(
       runnable: true,
-      className: declaration.name,
-      modelFactory: call.namedConstructor.isEmpty ? null : call.namedConstructor,
-      frameTick: _detectFrameTick(snippet.source),
+      className: call.name,
+      modelFactory: call.factory,
+      frameTick: facts.frameTick || facts.names.contains('FrameTickMsg'),
     );
   }
-  return _ClassifySnippetResult(runnable: false, reason: firstFailure ?? 'no-run-call');
-}
 
-bool _isWhitespaceCodeUnit(int unit) =>
-    unit == 0x20 || unit == 0x09 || unit == 0x0a || unit == 0x0d;
-
-_ClassifySnippetResult _classifyConsoleCandidate(_ExtractedSnippet snippet, String stripped) {
-  final importPattern = RegExp(r'''^\s*(?:import|export|part)\s+(['"])([^'"]+)\1''', multiLine: true);
-  for (final match in importPattern.allMatches(snippet.source)) {
-    final uri = match.group(2)!;
+  final calls = facts.calls;
+  for (final uri in unit.sourceUris) {
     for (final prefix in webIncompatibleImportPrefixes) {
       if (uri == prefix || uri.startsWith('$prefix/')) {
         return _ClassifySnippetResult(runnable: false, reason: 'web-import', detail: uri);
       }
     }
   }
-  if (RegExp(r'\bconsole\s*\.\s*notify\s*\(').hasMatch(stripped)) {
+  if (facts.notifies) {
     return _ClassifySnippetResult(runnable: false, reason: 'console-notify', detail: 'calls console.notify');
   }
-  if (RegExp(r'\bProcess\b').hasMatch(stripped)) {
+  if (facts.names.contains('Process')) {
     return _ClassifySnippetResult(runnable: false, reason: 'process', detail: 'uses Process');
   }
-  if (RegExp(r'\brunWidgetApp\s*\(').hasMatch(stripped)) {
+  if (calls.contains('runWidgetApp')) {
     return _ClassifySnippetResult(
       runnable: false,
       reason: 'widget-app',
       detail: 'widget apps render into their own canvas and wait for keys',
     );
   }
-  if (RegExp(r'\bTerminal\s*\(\s*\)').hasMatch(stripped)) {
+  if (calls.contains('Terminal')) {
     return _ClassifySnippetResult(
       runnable: false,
       reason: 'interactive-terminal',
-      detail:
-          'raw ultraviolet Terminal() event loop has no browser host wiring in the web export',
+      detail: 'raw ultraviolet Terminal() event loop has no browser host wiring in the web export',
     );
   }
   var terminalCandidate = false;
-  if (RegExp(r'\bStdioTerminal\s*\(').hasMatch(stripped)) {
-    if (RegExp(r'\.\s*(?:readByte|readLine)\s*\(').hasMatch(stripped)) {
+  if (calls.contains('StdioTerminal')) {
+    if (calls.contains('readByte') || calls.contains('readLine')) {
       return _ClassifySnippetResult(
         runnable: false,
         reason: 'stdio-sync-input',
-        detail:
-            'synchronous readByte()/readLine() loop blocks the browser event loop',
+        detail: 'synchronous readByte()/readLine() loop blocks the browser event loop',
       );
     }
-    if (RegExp(r'\b(?:KittyImage|ITerm2Image|SixelImage)\b').hasMatch(stripped)) {
+    if (facts.names.any(const {'KittyImage', 'ITerm2Image', 'SixelImage'}.contains)) {
       return _ClassifySnippetResult(
         runnable: false,
         reason: 'terminal-graphics',
-        detail:
-            'terminal graphics protocol output has no canvas renderer in the web export',
+        detail: 'terminal graphics protocol output has no canvas renderer in the web export',
       );
     }
     terminalCandidate = true;
   }
-  if (RegExp(r'\brun[A-Za-z_$][\w$]*Prompt\s*\(').hasMatch(stripped) ||
-      RegExp(r'\.\s*textArea\s*\(').hasMatch(stripped)) {
+  if (calls.any((name) => name.startsWith('run') && name.endsWith('Prompt')) || calls.contains('textArea')) {
     terminalCandidate = true;
   }
 
-  RegExpMatch? mainMatch;
-  for (final match in RegExp(r'\bmain\s*\(').allMatches(stripped)) {
-    var previous = match.start - 1;
-    while (previous >= 0 && _isWhitespaceCodeUnit(snippet.source.codeUnitAt(previous))) {
-      previous -= 1;
-    }
-    if (previous >= 0 && snippet.source[previous] == '.') continue;
-    mainMatch = match;
-    break;
-  }
-  if (mainMatch == null) {
+  final main = unit.functionNamed('main');
+  if (main == null) {
     return _ClassifySnippetResult(runnable: false, reason: 'no-main');
   }
-  final openParen = mainMatch.end - 1;
-  final params = _readBalancedParens(stripped, openParen);
-  if (params == null) {
-    return _ClassifySnippetResult(runnable: false, reason: 'no-main');
-  }
-  final paramsTrimmed = params.trim();
-  final String mainCall;
-  if (paramsTrimmed.isEmpty) {
-    mainCall = '_snippetMain()';
-  } else if (RegExp(r'^List<\s*String\s*>\s+[A-Za-z_$][\w$]*$').hasMatch(paramsTrimmed)) {
-    mainCall = '_snippetMain(<String>[])';
-  } else {
+  final args = mainArguments(main);
+  if (args == null) {
     return _ClassifySnippetResult(
       runnable: false,
       reason: 'main-params',
-      detail: 'unsupported main parameters: $paramsTrimmed',
+      detail: 'unsupported main parameters: ${main.functionExpression.parameters}',
     );
   }
-  final renamed = snippet.source.replaceRange(mainMatch.start, mainMatch.start + 4, '_snippetMain');
+  final mainCall = 'main$args';
   if (terminalCandidate) {
     return _ClassifySnippetResult(
       runnable: false,
       terminal: true,
-      terminalSource: renamed,
+      terminalSource: snippet.source,
       terminalMainCall: mainCall,
     );
   }
   return _ClassifySnippetResult(
     runnable: false,
     console: true,
-    consoleSource: renamed,
+    consoleSource: snippet.source,
     consoleMainCall: mainCall,
   );
 }
@@ -842,8 +355,7 @@ String _truncateOutput(String value, [int max = 1200]) {
         errors.add('web-compile probe failed:\n${_truncateOutput(output)}');
       } else {
         for (final snippetIndex in failedIndices) {
-          failures[snippets[snippetIndex].id] =
-              detailByIndex[snippetIndex] ?? 'dart2js web compile error';
+          failures[snippets[snippetIndex].id] = detailByIndex[snippetIndex] ?? 'dart2js web compile error';
         }
       }
     }
@@ -854,26 +366,15 @@ String _truncateOutput(String value, [int max = 1200]) {
 }
 
 _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath) {
-  final allSnippets = <_ExtractedSnippet>[];
-  final errors = <String>[];
-  if (Directory(docsDir).existsSync()) {
-    for (final filePath in _walkDocsMarkdown(docsDir, docsDir)) {
-      final docRelativePath = p.relative(filePath, from: docsDir).replaceAll('\\', '/');
-      try {
-        allSnippets.addAll(_extractDartFullFences(filePath, docRelativePath));
-      } on FormatException catch (error) {
-        errors.add(error.message);
-      }
-    }
-  }
+  final (snippets: allSnippets, :errors) = scanDocs(docsDir);
   final runnable = <_RunnableSnippet>[];
   final consoleCandidates = <_ConsoleSnippet>[];
   final terminalCandidates = <_TerminalSnippet>[];
-  final staticSnippets = <_ExtractedSnippet>[];
+  final staticSnippets = <DocSnippet>[];
   final staticByReason = <String, int>{};
   final staticReasons = <String, String>{};
   final staticDetails = <String, String>{};
-  void recordStatic(_ExtractedSnippet snippet, String reason, [String? detail]) {
+  void recordStatic(DocSnippet snippet, String reason, [String? detail]) {
     staticSnippets.add(snippet);
     staticByReason[reason] = (staticByReason[reason] ?? 0) + 1;
     staticReasons[snippet.id] = reason;
@@ -881,7 +382,8 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
   }
 
   for (final snippet in allSnippets) {
-    final result = _classifySnippet(snippet);
+    final facts = SnippetCalls();
+    final result = _classifySnippet(snippet, facts);
     if (result.runnable) {
       runnable.add(
         _RunnableSnippet(
@@ -892,11 +394,8 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
         ),
       );
     } else if (result.console) {
-      final key = '${_docSlugFor(snippet.docRelativePath)}#${snippet.fenceIndex}';
+      final key = '${snippetDocSlugForPagePath(snippet.docRelativePath)}#${snippet.fenceIndex}';
       final tailored = consoleSnippetAnswerScripts[key];
-      final usesPrompts = RegExp(
-        r'\b(?:ask|confirm|choice|secret|number|selectChoice|multiSelectChoice|search|multiSearch|dataTable|suggest)\s*\(',
-      ).hasMatch(_stripDartCommentsAndStrings(snippet.source));
       consoleCandidates.add(
         _ConsoleSnippet(
           snippet: snippet,
@@ -904,7 +403,7 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
           mainCall: result.consoleMainCall!,
           answers: tailored ?? genericConsoleAnswerScripts,
           tailoredAnswers: tailored != null,
-          usesPrompts: usesPrompts,
+          usesPrompts: facts.usesPrompts,
         ),
       );
     } else if (result.terminal) {
@@ -922,10 +421,8 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
 
   final probe = _probeWebSnippetSources(
     <({String id, String source})>[
-      for (final candidate in consoleCandidates)
-        (id: candidate.snippet.id, source: candidate.source),
-      for (final candidate in terminalCandidates)
-        (id: candidate.snippet.id, source: candidate.source),
+      for (final candidate in consoleCandidates) (id: candidate.snippet.id, source: candidate.source),
+      for (final candidate in terminalCandidates) (id: candidate.snippet.id, source: candidate.source),
     ],
     websitePath: websitePath,
   );
@@ -960,29 +457,10 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
   );
 }
 
-// Returns the header (from `class` up to the opening brace) of a Dart class
-// declaration named `name`. Ignores matches inside line comments.
-String? _findDartClassHeader(String sourceText, String name) {
-  final pattern = RegExp('\\bclass\\s+${_escapeRegExp(name)}\\b');
-  for (final match in pattern.allMatches(sourceText)) {
-    final lineStart = sourceText.lastIndexOf('\n', match.start) + 1;
-    final prefix = sourceText.substring(lineStart, match.start);
-    if (prefix.contains('//')) continue;
-    final brace = sourceText.indexOf('{', match.start);
-    return sourceText.substring(match.start, brace < 0 ? sourceText.length : brace);
-  }
-  return null;
-}
-
-// ---------------------------------------------------------------------------
-// Registry + native demo model
-// ---------------------------------------------------------------------------
-
 class _NativeDemoEntry {
   _NativeDemoEntry({
     required this.id,
     required this.kind,
-    required this.entryMode,
     required this.entrySource,
     required this.sourceAbsolute,
     required this.entrySymbol,
@@ -990,6 +468,7 @@ class _NativeDemoEntry {
     required this.frameTick,
     this.height,
     this.snippetSource,
+    this.answers,
     this.widgetRootMode = 'widget',
     this.docPath,
     this.fenceLine,
@@ -1000,7 +479,6 @@ class _NativeDemoEntry {
 
   /// `tea`, `widgets`, `console`, or `terminal`.
   final String kind;
-  final String entryMode;
   final String entrySource;
   final String sourceAbsolute;
   final String entrySymbol;
@@ -1012,6 +490,7 @@ class _NativeDemoEntry {
   /// Widgets entries: `app` when [entrySymbol] names a `WidgetApp` subclass,
   /// otherwise `widget` (wrapped in `WidgetApp(...)`).
   final String widgetRootMode;
+  final List<String>? answers;
 
   /// Snippet-only provenance from the docs fence classifier.
   final String? docPath;
@@ -1055,149 +534,49 @@ String _resolveRegistrySource(String repoRoot, String raw, String label) {
   return realFile;
 }
 
-List<_NativeDemoEntry> _collectRegistryTeaDemos(String repoRoot, String registryPath) {
-  final raw = jsonDecode(File(registryPath).readAsStringSync()) as Map<String, Object?>;
-  final entries = raw['entries'] as List<Object?>? ?? const [];
+List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
   final result = <_NativeDemoEntry>[];
-  final seenIds = <String>{};
-  for (var index = 0; index < entries.length; index += 1) {
-    final entry = entries[index] as Map<String, Object?>;
-    final browser = entry['browser'] as Map<String, Object?>?;
-    if (browser == null || browser['supported'] != true || browser['kind'] != 'tea') continue;
-    final label = 'entries[$index] (${entry['slug'] ?? '?'})';
-    final id = browser['entryId'];
-    if (id is! String) {
-      throw StateError('$label: browser.entryId must be a string');
+  final identifier = RegExp(r'^[A-Za-z][A-Za-z0-9_]*$');
+  for (final entry in ExamplesRegistry.load().entries) {
+    if (!entry.browserSupported) continue;
+    final kind = entry.browserKind;
+    final label = '${entry.category}/${entry.slug}';
+    final id = entry.entryId;
+    final symbol = entry.entrySymbol;
+    final factory = entry.modelFactory;
+    final source = entry.entrySource;
+    if (kind != 'tea' && kind != 'widgets') throw StateError('$label: unsupported browser kind $kind');
+    if (id == null || !RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id)) {
+      throw StateError('$label: invalid browser.entryId: $id');
     }
-    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id)) {
-      throw StateError('$label: browser.entryId must match ^[a-z][a-z0-9_]*\$ (got ${jsonEncode(id)})');
+    if (symbol == null || !identifier.hasMatch(symbol) || source == null) {
+      throw StateError('$label: expected a public entrySymbol and entrySource');
     }
-    if (!seenIds.add(id)) {
-      throw StateError('$label: duplicate browser.entryId "$id"');
+    if (factory != null && (kind != 'tea' || !identifier.hasMatch(factory))) {
+      throw StateError('$label: invalid modelFactory: $factory');
     }
-    final symbol = browser['entrySymbol'];
-    if (symbol is! String || !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(symbol)) {
-      throw StateError('$label: browser.entrySymbol must be a Dart identifier (got ${jsonEncode(symbol)})');
-    }
-    final modelFactory = browser['modelFactory'];
-    if (modelFactory != null &&
-        (modelFactory is! String || !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(modelFactory))) {
-      throw StateError('$label: browser.modelFactory must be a Dart identifier (got ${jsonEncode(modelFactory)})');
-    }
-    final rawSource = browser['entrySource'];
-    if (rawSource is! String) {
-      throw StateError('$label: browser.entrySource must be a string');
-    }
-    final sourceAbsolute = _resolveRegistrySource(repoRoot, rawSource, label);
-    final sourceText = File(sourceAbsolute).readAsStringSync();
-    if (!RegExp('\\b${_escapeRegExp(symbol)}\\b').hasMatch(sourceText)) {
-      throw StateError('$label: entrySymbol "$symbol" not found in $rawSource');
-    }
-    final classHeader = _findDartClassHeader(sourceText, symbol);
-    String entryMode;
-    if (classHeader != null) {
-      entryMode = 'class';
-      if (symbol.startsWith('_')) {
-        throw StateError(
-          '$label: entrySymbol "$symbol" is a private Model class; add a public createBrowserModel factory instead',
-        );
+    final path = _resolveRegistrySource(repoRoot, source, label);
+    final unit = parseDemo(File(path).readAsStringSync(), path);
+    final declaration = unit.classNamed(symbol);
+    if (declaration == null) {
+      if (unit.functionNamed(symbol) == null || factory != null) {
+        throw StateError('$label: missing class or factory "$symbol" in $source');
       }
-      if (!RegExp(r'\bModel\b').hasMatch(classHeader)) {
-        throw StateError('$label: entrySymbol "$symbol" is not a Model class');
-      }
-      if (modelFactory is String) {
-        final escapedSymbol = _escapeRegExp(symbol);
-        final escapedFactory = _escapeRegExp(modelFactory);
-        final namedCtorPattern = RegExp('\\b$escapedSymbol\\s*\\.\\s*$escapedFactory\\s*\\(');
-        final staticPattern = RegExp('\\bstatic\\b[^;{}]*\\b$escapedFactory\\s*\\(');
-        if (!namedCtorPattern.hasMatch(sourceText) && !staticPattern.hasMatch(sourceText)) {
-          throw StateError('$label: modelFactory "$modelFactory" not found on $symbol in $rawSource');
-        }
-      }
-    } else {
-      entryMode = 'factory';
-      if (modelFactory != null) {
-        throw StateError('$label: browser.modelFactory requires entrySymbol to name a Model class');
-      }
-      if (symbol.startsWith('_')) {
-        throw StateError('$label: entrySymbol "$symbol" must be public');
-      }
+    } else if (kind == 'tea' && (!declaration.isModel || !declaration.canCreate(factory))) {
+      throw StateError('$label: cannot construct Model $symbol with factory $factory');
     }
-    final rawHeight = browser['height'];
-    final height = rawHeight is num ? rawHeight.toInt() : null;
     result.add(
       _NativeDemoEntry(
         id: id,
-        kind: 'tea',
-        entryMode: entryMode,
-        entrySource: rawSource,
-        sourceAbsolute: sourceAbsolute,
+        kind: kind!,
+        entrySource: source,
+        sourceAbsolute: path,
         entrySymbol: symbol,
-        modelFactory: modelFactory is String ? modelFactory : null,
-        frameTick: browser['frameTick'] == true,
-        height: height,
-      ),
-    );
-  }
-  return result;
-}
-
-List<_NativeDemoEntry> _collectRegistryWidgetDemos(String repoRoot, String registryPath) {
-  final raw = jsonDecode(File(registryPath).readAsStringSync()) as Map<String, Object?>;
-  final entries = raw['entries'] as List<Object?>? ?? const [];
-  final result = <_NativeDemoEntry>[];
-  final seenIds = <String>{};
-  for (var index = 0; index < entries.length; index += 1) {
-    final entry = entries[index] as Map<String, Object?>;
-    final browser = entry['browser'] as Map<String, Object?>?;
-    if (browser == null || browser['supported'] != true || browser['kind'] != 'widgets') continue;
-    final label = 'entries[$index] (${entry['slug'] ?? '?'})';
-    final id = browser['entryId'];
-    if (id is! String) {
-      throw StateError('$label: browser.entryId must be a string');
-    }
-    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id)) {
-      throw StateError('$label: browser.entryId must match ^[a-z][a-z0-9_]*\$ (got ${jsonEncode(id)})');
-    }
-    if (!seenIds.add(id)) {
-      throw StateError('$label: duplicate browser.entryId "$id"');
-    }
-    final symbol = browser['entrySymbol'];
-    if (symbol is! String || !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(symbol)) {
-      throw StateError('$label: browser.entrySymbol must be a Dart identifier (got ${jsonEncode(symbol)})');
-    }
-    if (browser['modelFactory'] != null) {
-      throw StateError('$label: browser.modelFactory is only supported for kind "tea"');
-    }
-    final rawSource = browser['entrySource'];
-    if (rawSource is! String) {
-      throw StateError('$label: browser.entrySource must be a string');
-    }
-    final sourceAbsolute = _resolveRegistrySource(repoRoot, rawSource, label);
-    final sourceText = File(sourceAbsolute).readAsStringSync();
-    if (!RegExp('\\b${_escapeRegExp(symbol)}\\b').hasMatch(sourceText)) {
-      throw StateError('$label: entrySymbol "$symbol" not found in $rawSource');
-    }
-    if (symbol.startsWith('_')) {
-      throw StateError('$label: entrySymbol "$symbol" must be public');
-    }
-    final classHeader = _findDartClassHeader(sourceText, symbol);
-    final widgetRootMode = classHeader != null && RegExp(r'\bextends\s+(?:[\w.]+\.)?WidgetApp\b').hasMatch(classHeader)
-        ? 'app'
-        : 'widget';
-    final rawHeight = browser['height'];
-    final height = rawHeight is num ? rawHeight.toInt() : null;
-    result.add(
-      _NativeDemoEntry(
-        id: id,
-        kind: 'widgets',
-        entryMode: 'factory',
-        entrySource: rawSource,
-        sourceAbsolute: sourceAbsolute,
-        entrySymbol: symbol,
-        frameTick: browser['frameTick'] == true,
-        height: height,
-        widgetRootMode: widgetRootMode,
+        modelFactory: factory,
+        frameTick: entry.frameTick,
+        height: entry.browserHeight,
+        answers: entry.answers,
+        widgetRootMode: declaration?.extendsClause?.superclass.name.lexeme == 'WidgetApp' ? 'app' : 'widget',
       ),
     );
   }
@@ -1218,7 +597,6 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
       _NativeDemoEntry(
         id: id,
         kind: 'tea',
-        entryMode: 'class',
         entrySource: snippet.snippet.docPath,
         sourceAbsolute: p.join(srcDir, '$id.dart'),
         entrySymbol: snippet.className,
@@ -1242,13 +620,12 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
       _NativeDemoEntry(
         id: id,
         kind: 'console',
-        entryMode: 'console',
         entrySource: snippet.snippet.docPath,
         sourceAbsolute: p.join(srcDir, '$id.dart'),
         entrySymbol: 'createBrowserModel',
         frameTick: false,
         height: consoleSnippetDemoHeight,
-        snippetSource: _consoleWrapperSource(snippet),
+        snippetSource: _snippetWrapper(snippet.snippet, snippet.source, snippet.mainCall, answers: snippet.answers),
         docPath: snippet.snippet.docPath,
         fenceLine: snippet.snippet.fenceLine,
         fenceIndex: snippet.snippet.fenceIndex,
@@ -1266,12 +643,11 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
       _NativeDemoEntry(
         id: id,
         kind: 'terminal',
-        entryMode: 'terminal',
         entrySource: snippet.snippet.docPath,
         sourceAbsolute: p.join(srcDir, '$id.dart'),
         entrySymbol: 'createBrowserModel',
         frameTick: false,
-        snippetSource: _terminalWrapperSource(snippet),
+        snippetSource: _snippetWrapper(snippet.snippet, snippet.source, snippet.mainCall),
         docPath: snippet.snippet.docPath,
         fenceLine: snippet.snippet.fenceLine,
         fenceIndex: snippet.snippet.fenceIndex,
@@ -1281,386 +657,19 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
   return result;
 }
 
-String _terminalWrapperSource(_TerminalSnippet terminal) {
-  final source = terminal.source.endsWith('\n') ? terminal.source : '${terminal.source}\n';
-  final buffer = StringBuffer()
-    ..writeln('// GENERATED FILE — DO NOT EDIT.')
-    ..writeln('// Regenerated by $_generatorPath from ${terminal.snippet.docPath}')
-    ..writeln('// (dart full fence line ${terminal.snippet.fenceLine}, index ${terminal.snippet.fenceIndex}).')
-    ..writeln('// Terminal snippet host: the snippet runs verbatim inside the browser')
-    ..writeln('// canvas host; its StdioTerminal/Console prompts paint the shared canvas')
-    ..writeln('// and receive the embed keyboard input.')
-    ..writeln('// ignore_for_file: depend_on_referenced_packages, type=lint')
-    ..writeln("import 'dart:async' as host_async;")
-    ..writeln("import 'package:artisanal/tui.dart' as host_tui;")
-    ..writeln("import 'package:web/web.dart' as host_web;")
-    ..writeln();
-  buffer.write(source);
-  buffer.writeln();
-  buffer.write(
-    _terminalHostTemplate
-        .replaceAll('__SNIPPET_ID__', terminal.snippet.id)
-        .replaceAll('__MAIN_CALL__', terminal.mainCall),
-  );
-  return buffer.toString();
-}
+String _snippetWrapper(DocSnippet snippet, String source, String mainCall, {List<String>? answers}) {
+  final script = answers == null ? '' : ', answers: <String>[${answers.map(_dartString).join(', ')}]';
+  return '''
+// GENERATED FILE — DO NOT EDIT.
+// Regenerated by $_generatorPath from ${snippet.docPath}:${snippet.fenceLine}
+// ignore_for_file: depend_on_referenced_packages, type=lint
+import 'package:artisanal_docs/components/snippet_host.dart' as host;
 
-const String _terminalHostTemplate = r'''
-// ── Terminal snippet host ────────────────────────────────────────────────────
-const String _terminalSnippetId = '__SNIPPET_ID__';
+$source
 
-/// Creates a fresh host model for this snippet.
-host_tui.Model createBrowserModel() => _TerminalSnippetModel();
-
-final class _TerminalSnippetModel implements host_tui.Model {
-  _TerminalSnippetModel() : _host = _TerminalSnippetHost();
-
-  final _TerminalSnippetHost _host;
-  static const Object _emptyView = '';
-
-  @override
-  host_tui.Cmd? init() {
-    _host.start();
-    return null;
-  }
-
-  @override
-  (host_tui.Model, host_tui.Cmd?) update(host_tui.Msg msg) => (this, null);
-
-  @override
-  Object view() => _emptyView;
-}
-
-final class _TerminalSnippetHost {
-  host_async.Timer? _mirrorTimer;
-  String _lastMirroredOutput = '';
-
-  void start() {
-    // Mirror the live canvas screen text onto the console-compatible
-    // `data-live-demo-output` attribute while the snippet runs.
-    _mirrorTimer = host_async.Timer.periodic(
-      const Duration(milliseconds: 50),
-      (_) {
-        if (_mirrorOutput() == null) {
-          _mirrorTimer?.cancel();
-          _mirrorTimer = null;
-        }
-      },
-    );
-    // Wait until the host has painted its initial frame before running the
-    // snippet, so the initial blank frame does not clear terminal output.
-    host_async.Future<void>.delayed(Duration.zero, _run);
-  }
-
-  Future<void> _run() async {
-    Object? error;
-    try {
-      await host_async.Future<void>.sync(() => __MAIN_CALL__);
-    } catch (caught) {
-      error = caught;
-    } finally {
-      // Let the terminal's queued screen repaint run before snapshotting the
-      // final canvas output attribute.
-      await host_async.Future<void>.delayed(Duration.zero);
-      _mirrorTimer?.cancel();
-      _mirrorTimer = null;
-      _syncDom(error: error);
-    }
-  }
-
-  /// Mirrors the canvas output attribute; returns null once the demo host is
-  /// no longer in the document so the polling timer can stop.
-  String? _mirrorOutput() {
-    final figure = host_web.document.querySelector(
-      '[data-live-demo="$_terminalSnippetId"]',
-    );
-    if (figure == null) return null;
-    final canvas = figure.querySelector('canvas');
-    final output = canvas?.getAttribute('data-artisanal-output');
-    if (canvas != null && output != null && output != _lastMirroredOutput) {
-      _lastMirroredOutput = output;
-      canvas.setAttribute('data-live-demo-output', output);
-    }
-    return output ?? '';
-  }
-
-  void _syncDom({Object? error}) {
-    final figure = host_web.document.querySelector(
-      '[data-live-demo="$_terminalSnippetId"]',
-    );
-    final canvas = figure?.querySelector('canvas');
-    final target = canvas ?? figure;
-    if (target == null) return;
-    final output = canvas?.getAttribute('data-artisanal-output');
-    if (output != null) {
-      target.setAttribute('data-live-demo-output', output);
-    }
-    if (error != null) {
-      target.setAttribute('data-live-demo-error', '$error');
-    }
-    target.setAttribute('data-live-demo-finished', 'true');
-  }
-}
+host.SnippetHost createBrowserModel() => host.SnippetHost(() => $mainCall$script);
 ''';
-
-String _consoleWrapperSource(_ConsoleSnippet console) {
-  final answers = console.answers.map(_dartString).join(', ');
-  final source = console.source.endsWith('\n') ? console.source : '${console.source}\n';
-  final buffer = StringBuffer()
-    ..writeln('// GENERATED FILE — DO NOT EDIT.')
-    ..writeln('// Regenerated by $_generatorPath from ${console.snippet.docPath}')
-    ..writeln('// (dart full fence line ${console.snippet.fenceLine}, index ${console.snippet.fenceIndex}).')
-    ..writeln('// Console playback host: prompts read the scripted answers below and')
-    ..writeln('// echo them; an exhausted queue returns EOF (null).')
-    ..writeln('// ignore_for_file: depend_on_referenced_packages, type=lint')
-    ..writeln("import 'dart:async' as host_async;")
-    ..writeln("import 'package:artisanal/artisanal.dart' as host_artisanal;")
-    ..writeln("import 'package:artisanal/style.dart' as host_style;")
-    ..writeln("import 'package:artisanal/tui.dart' as host_tui;")
-    ..writeln("import 'package:web/web.dart' as host_web;")
-    ..writeln();
-  buffer.write(source);
-  buffer.writeln();
-  buffer.write(
-    _consoleHostTemplate
-        .replaceAll('__SNIPPET_ID__', console.snippet.id)
-        .replaceAll('__ANSWERS__', answers)
-        .replaceAll('__MAIN_CALL__', console.mainCall),
-  );
-  return buffer.toString();
 }
-
-const String _consoleHostTemplate = r'''
-// ── Console snippet host ─────────────────────────────────────────────────────
-const String _consoleSnippetId = '__SNIPPET_ID__';
-const List<String> _consoleSnippetAnswers = <String>[__ANSWERS__];
-
-/// Creates a fresh host model (and a fresh answer queue) for this snippet.
-host_tui.Model createBrowserModel() => _ConsoleSnippetModel();
-
-final class _ConsoleSnippetModel implements host_tui.Model {
-  _ConsoleSnippetModel() : _host = _ConsoleSnippetHost();
-
-  final _ConsoleSnippetHost _host;
-
-  @override
-  host_tui.Cmd? init() => host_tui.Cmd.listen<host_tui.Msg>(
-    _host.updates,
-    onData: (message) => message,
-  );
-
-  @override
-  (host_tui.Model, host_tui.Cmd?) update(host_tui.Msg msg) => (this, null);
-
-  @override
-  Object view() => host_tui.FrameView(
-    content: _host.plainText,
-    paint: (frame) {
-      final lines = _host.visibleLines(frame.area.height);
-      if (lines.isEmpty) return;
-      frame.write(lines.join('\n'), target: frame.area, wrap: false);
-    },
-  );
-}
-
-final class _ConsoleSnippetChangedMsg extends host_tui.Msg {
-  const _ConsoleSnippetChangedMsg();
-}
-
-final class _ConsoleSnippetHost {
-  final List<String> _lines = <String>[];
-  final StringBuffer _pending = StringBuffer();
-  late final host_async.StreamController<host_tui.Msg> _updates =
-      host_async.StreamController<host_tui.Msg>(
-        onListen: () {
-          host_async.scheduleMicrotask(() {
-            host_async.unawaited(_run());
-          });
-        },
-      );
-  int _nextAnswer = 0;
-  bool _finished = false;
-
-  host_async.Stream<host_tui.Msg> get updates => _updates.stream;
-
-  String get plainText => _lines.join('\n');
-
-  List<String> visibleLines(int height) {
-    final maxLines = height > 0 ? height : 1;
-    final lines = _lines.isNotEmpty
-        ? _lines
-        : (_finished
-              ? const <String>['(program finished with no output)']
-              : const <String>[]);
-    if (lines.length <= maxLines) return lines;
-    return lines.sublist(lines.length - maxLines);
-  }
-
-  void _emit() {
-    _syncDom();
-    if (_updates.isClosed) return;
-    _updates.add(const _ConsoleSnippetChangedMsg());
-  }
-
-  void _syncDom() {
-    final figure = host_web.document.querySelector(
-      '[data-live-demo="$_consoleSnippetId"]',
-    );
-    final target = figure?.querySelector('canvas') ?? figure;
-    if (target == null) return;
-    target.setAttribute('data-live-demo-output', _lines.join('\n'));
-    if (_finished) {
-      target.setAttribute('data-live-demo-finished', 'true');
-    }
-  }
-
-  void _appendLine(String line) {
-    _lines.add(line);
-    _emit();
-  }
-
-  void _flushPending() {
-    if (_pending.isEmpty) return;
-    _lines.add(_pending.toString());
-    _pending.clear();
-  }
-
-  void _ingest(String text) {
-    if (text.isEmpty) return;
-    _pending.write(text);
-    final combined = _pending.toString();
-    final parts = combined.split('\n');
-    _pending.clear();
-    _pending.write(parts.removeLast());
-    if (parts.isEmpty) return;
-    _lines.addAll(parts);
-    _emit();
-  }
-
-  String? _readScriptedLine() {
-    _flushPending();
-    _emit();
-    if (_nextAnswer < _consoleSnippetAnswers.length) {
-      final answer = _consoleSnippetAnswers[_nextAnswer];
-      _nextAnswer += 1;
-      _appendLine('> $answer');
-      return answer;
-    }
-    _appendLine('> <EOF>');
-    return null;
-  }
-
-  Future<void> _run() async {
-    final previousBackend = host_artisanal.ConsoleDefaults.backend;
-    final previousWriter = host_style.Writer;
-    final backend = _ConsoleSnippetBackend(this);
-    host_artisanal.ConsoleDefaults.backend = backend;
-    host_style.Writer = _ConsoleSnippetWriter(backend);
-    try {
-      await host_async.runZoned<Future<void>>(
-        () async {
-          try {
-            await host_async.Future<void>.sync(() => __MAIN_CALL__);
-          } catch (error) {
-            _appendLine(
-              host_artisanal.Style()
-                  .foreground(host_artisanal.Colors.error)
-                  .render('Error: $error'),
-            );
-          }
-        },
-        zoneSpecification: host_async.ZoneSpecification(
-          print: (self, parent, zone, line) {
-            _appendLine(line);
-          },
-        ),
-      );
-    } finally {
-      host_artisanal.ConsoleDefaults.backend = previousBackend;
-      host_style.Writer = previousWriter;
-      _flushPending();
-      _finished = true;
-      _emit();
-    }
-  }
-}
-
-final class _ConsoleSnippetBackend extends host_artisanal.ConsoleBackend {
-  _ConsoleSnippetBackend(this._host);
-
-  final _ConsoleSnippetHost _host;
-
-  @override
-  void writeLine(String line) => _host._ingest('$line\n');
-
-  @override
-  void writeErrorLine(String line) => _host._ingest('$line\n');
-
-  @override
-  void writeRaw(String text) => _host._ingest(text);
-
-  @override
-  void writeErrorRaw(String text) => _host._ingest(text);
-
-  @override
-  String? readLine() => _host._readScriptedLine();
-
-  @override
-  bool get inputIsTerminal => false;
-
-  @override
-  Future<bool> notify(
-    String title, {
-    String body = '',
-    String subtitle = '',
-    String sound = '',
-    String icon = '',
-    bool silent = false,
-  }) async => false;
-}
-
-final class _ConsoleSnippetWriter implements host_artisanal.Renderer {
-  _ConsoleSnippetWriter(this._backend);
-
-  final _ConsoleSnippetBackend _backend;
-
-  @override
-  host_artisanal.ColorProfile colorProfile =
-      host_artisanal.ColorProfile.trueColor;
-
-  @override
-  bool hasDarkBackground = true;
-
-  @override
-  Object? get output => null;
-
-  @override
-  void write(String text) => _backend.writeRaw(text);
-
-  @override
-  void writeln([String text = '']) => _backend.writeLine(text);
-}
-''';
-
-
-String _wrapperSource({
-  required String relativeImport,
-  required String constructorCall,
-}) {
-  return '// GENERATED FILE — DO NOT EDIT.\n'
-      '// Regenerated by $_generatorPath from website/scripts/examples.json\n'
-      '// and docs/**/*.md dart-full fences.\n'
-      '// ignore_for_file: depend_on_referenced_packages, type=lint\n'
-      "import 'package:artisanal/tui.dart' show Model;\n\n"
-      'import ${_dartString(relativeImport)} as root;\n\n'
-      "// Browser-hosted TEA entry wrapper around the demo's public Model class.\n"
-      'Model createBrowserModel() => root.$constructorCall;\n';
-}
-
-final RegExp _relativeSourceImport = RegExp(
-  r'''^\s*(?:import|export|part)\s+(['"])([^'"]+)\1''',
-  multiLine: true,
-);
 
 /// Returns every repo-relative source file in [entryAbsolute]'s closure of
 /// relative imports/exports/parts (package and dart: imports are skipped).
@@ -1674,11 +683,11 @@ Map<String, String> _collectRelativeSourceClosure(String entryAbsolute, String r
     result[relative] = normalized;
     final directory = p.dirname(normalized);
     final source = File(normalized).readAsStringSync();
-    for (final match in _relativeSourceImport.allMatches(source)) {
-      final uri = match.group(2)!;
-      if (uri.startsWith('dart:') || uri.startsWith('package:')) continue;
-      if (uri.contains('://') || p.isAbsolute(uri)) continue;
-      final target = p.normalize(p.join(directory, uri));
+    for (final raw in parseDemo(source, normalized).sourceUris) {
+      final uri = Uri.parse(raw);
+      if (uri.hasScheme || uri.hasAuthority || uri.hasAbsolutePath) continue;
+      final target = p.normalize(p.join(directory, uri.toFilePath()));
+      if (!p.isWithin(repoRoot, target)) throw StateError('Source outside repository: $target');
       if (FileSystemEntity.typeSync(target) == FileSystemEntityType.file) {
         visit(target);
       }
@@ -1702,276 +711,143 @@ void _createSourceLink(String linkPath, String targetAbsolutePath, String label)
   }
 }
 
-/// Mirrors a registry demo's relative source closure under
-/// `.native-demos/{src,widgets_src}/entry_<id>/<repo-relative path>` so relative
-/// imports resolve inside the generated tree.
-String _mirrorSourceClosure(
-  String srcDir,
-  String repoRoot,
-  _NativeDemoEntry demo,
-) {
+// Keep the initial dashboard separate from the other homepage tabs.
+// Each extra deferred import can split shared dependencies into more JS parts.
+String _bundle(_NativeDemoEntry demo) {
+  // Keep the Markdown parser, math fonts and syntax grammars off ordinary pages.
+  if (demo.docPath == 'docs/components/markdown.md') return 'markdown';
+  // Liquid includes timezone data used by the date filter.
+  if (demo.docPath == 'docs/guides/experimental/liquid.md') return 'liquid';
+  if (demo.entrySymbol == 'main') return 'programs';
+  if (demo.isSnippet) return 'snippets_${demo.kind}';
+  if (demo.kind == 'widgets') {
+    return switch (demo.id) {
+      'buttons' ||
+      'action_chip' ||
+      'chip' ||
+      'choice_chip' ||
+      'filter_chip' ||
+      'input_chip' ||
+      'slider' ||
+      'range_slider' ||
+      'implicitly_animated' ||
+      'animated_tint' ||
+      'progress_spinner' ||
+      'linear_progress_indicator' ||
+      'circular_progress_indicator' => 'controls',
+      'dataviz' || 'charting' || 'uv_effects' => 'visuals',
+      'selection_widgets' ||
+      'image' ||
+      'markdown_editor' ||
+      'markdown_text' ||
+      'editor_core_playground' ||
+      'text_editor' ||
+      'code_editor' ||
+      'git_diff' => 'editors',
+      _ => 'widgets',
+    };
+  }
+  return switch (demo.id) {
+    'maze' || 'shooter' || 'ember_lite' || 'runner' => 'games',
+    'dashboard' || 'uv_tui_demo' => 'dashboard',
+    'earth' || 'fluid' || 'globe' || 'koi' || 'fireworks' || 'shader' => 'animation',
+    'logs' || 'finder' || 'agent_chat' => 'interactive',
+    'glamour' || 'markdown' => 'markdown',
+    _ => 'tea',
+  };
+}
+
+// Jaspr's build graph can only import package libraries under lib/. Expose
+// each original file once, preserving its relative imports and library identity.
+String _linkExample(String srcDir, String repoRoot, _NativeDemoEntry demo) {
   final closure = _collectRelativeSourceClosure(demo.sourceAbsolute, repoRoot);
-  final entryDir = p.join(srcDir, 'entry_${demo.id}');
-  for (final MapEntry(:key, :value) in closure.entries) {
-    final linkPath = p.joinAll(<String>[entryDir, ...key.split('/')]);
-    _createSourceLink(linkPath, value, 'native-demos (${demo.id})');
+  for (final entry in closure.entries) {
+    final path = p.join(srcDir, entry.key);
+    if (!Link(path).existsSync()) _createSourceLink(path, entry.value, demo.id);
   }
-  final entryRel = p.relative(demo.sourceAbsolute, from: repoRoot).replaceAll('\\', '/');
-  return 'entry_${demo.id}/$entryRel';
+  return p.relative(demo.sourceAbsolute, from: repoRoot).replaceAll('\\', '/');
 }
 
-String _generateRegistry(
-  String outRegistryPath,
+void _generateRegistry(
+  String output,
   String srcDir,
   String repoRoot,
-  List<_NativeDemoEntry> demos,
-) {
-  Directory(srcDir).createSync(recursive: true);
-  final imports = <String>[];
-  final idEntries = <String>[];
-  final flagEntries = <String>[];
-  final cases = <String>[];
-
-  for (final demo in demos) {
-    final alias = 'demo_${demo.id}';
-    final String importTarget;
-    final String callExpression;
-    if (demo.entryMode == 'class') {
-      final wrapperName = 'demo_${demo.id}.dart';
-      final constructorCall = demo.modelFactory != null
-          ? '${demo.entrySymbol}.${demo.modelFactory}()'
-          : '${demo.entrySymbol}()';
-      final wrapperPath = p.join(srcDir, wrapperName);
-      final String relSource;
-      if (demo.isSnippet) {
-        relSource = '${demo.id}.dart';
-      } else {
-        relSource = _mirrorSourceClosure(srcDir, repoRoot, demo);
-      }
-      final wrapper = _wrapperSource(relativeImport: relSource, constructorCall: constructorCall);
-      File(wrapperPath).writeAsStringSync(wrapper);
-      importTarget = '../native_demos_src/$wrapperName';
-      callExpression = '$alias.createBrowserModel()';
-    } else if (demo.kind == 'console' || demo.kind == 'terminal') {
-      // Console/terminal snippet wrappers are self-contained generated
-      // libraries (the renamed snippet entry and its host model share one
-      // library so the private entry symbol stays accessible).
-      importTarget = '../native_demos_src/${demo.id}.dart';
-      callExpression = '$alias.createBrowserModel()';
-    } else {
-      // Factory-mode entries import the demo source directly (mirrored with
-      // its relative closure), without a Model wrapper library.
-      final relSource = _mirrorSourceClosure(srcDir, repoRoot, demo);
-      importTarget = '../native_demos_src/$relSource';
-      callExpression = '$alias.${demo.entrySymbol}()';
-    }
-    imports.add('import ${_dartString(importTarget)} deferred as $alias;');
-    idEntries.add('  ${_dartString(demo.id)},');
-    final heightArg = demo.height == null ? '' : ', height: ${demo.height}';
-    flagEntries.add(
-      '  ${_dartString(demo.id)}: NativeDemoFlags(frameTick: ${demo.frameTick}$heightArg),',
-    );
-    cases.add(
-      '    case ${_dartString(demo.id)}:\n'
-      '      await _ensureLoaded(id, $alias.loadLibrary);\n'
-      '      return $callExpression;',
-    );
-  }
-
-  final source =
-      '// GENERATED FILE — DO NOT EDIT.\n'
-      '// Generated by $_generatorPath from website/scripts/examples.json\n'
-      '// and docs/**/*.md dart-full fences.\n'
-      '// ignore_for_file: depend_on_referenced_packages, type=lint\n\n'
-      "import 'package:artisanal/tui.dart' show Model;\n\n"
-      '${imports.join('\n')}\n\n'
-      '/// Per-demo flags mirrored from the registry / snippet probe.\n'
-      'final class NativeDemoFlags {\n'
-      '  const NativeDemoFlags({required this.frameTick, this.height});\n'
-      '\n'
-      '  final bool frameTick;\n'
-      '  final int? height;\n'
-      '}\n\n'
-      '/// Demo ids served by the native client path.\n'
-      'const Set<String> nativeDemoIds = <String>{\n${idEntries.join('\n')}\n};\n\n'
-      '/// Registry/snippet flags keyed by native demo id.\n'
-      'const Map<String, NativeDemoFlags> nativeDemoFlags = <String, NativeDemoFlags>{\n${flagEntries.join('\n')}\n};\n\n'
-      '// Deferred-library load futures cache one load per id:\n'
-      '// keep model construction fresh per host, and drop\n'
-      '// failed loads so Retry can attempt the chunk fetch again.\n'
-      'final Map<String, Future<void>> _loaded = <String, Future<void>>{};\n\n'
-      'Future<void> _ensureLoaded(String id, Future<void> Function() loader) {\n'
-      '  final pending = _loaded[id];\n'
-      '  if (pending != null) return pending;\n'
-      '  final future = loader();\n'
-      '  _loaded[id] = future;\n'
-      '  future.then<void>(\n'
-      '    (_) {},\n'
-      '    onError: (Object _, StackTrace __) {\n'
-      '      if (identical(_loaded[id], future)) {\n'
-      '        _loaded.remove(id);\n'
-      '      }\n'
-      '    },\n'
-      '  );\n'
-      '  return future;\n'
-      '}\n\n'
-      '/// Clears cached deferred loads (used by the live-demo Retry path).\n'
-      'void clearNativeDemoLoadCache() => _loaded.clear();\n\n'
-      '/// Loads the deferred library for [id] and constructs a new model instance.\n'
-      '///\n'
-      '/// Returns null for ids not present in [nativeDemoIds].\n'
-      'Future<Model?> createNativeDemoModel(String id) async {\n'
-      '  switch (id) {\n${cases.join('\n')}\n'
-      '    default:\n'
-      '      return null;\n'
-      '  }\n'
-      '}\n';
-
-  File(outRegistryPath).writeAsStringSync(source);
-  return source;
-}
-
-String _widgetWrapperSource({
-  required String relativeImport,
-  required String expression,
+  List<_NativeDemoEntry> demos, {
+  bool widgets = false,
 }) {
-  return '// GENERATED FILE — DO NOT EDIT.\n'
-      '// Regenerated by $_generatorPath from website/scripts/examples.json.\n'
-      '// ignore_for_file: depend_on_referenced_packages, type=lint\n'
-      "import 'package:artisanal_widgets/app.dart' show WidgetApp;\n\n"
-      'import ${_dartString(relativeImport)} as root;\n\n'
-      "// Browser-hosted widgets entry wrapper around the demo's root widget.\n"
-      'WidgetApp createBrowserWidgetApp() => $expression;\n';
-}
-
-String _generateWidgetRegistry(
-  String outRegistryPath,
-  String srcDir,
-  String repoRoot,
-  List<_NativeDemoEntry> demos,
-) {
-  Directory(srcDir).createSync(recursive: true);
-  final imports = <String>[];
-  final idEntries = <String>[];
-  final flagEntries = <String>[];
-  final cases = <String>[];
-
+  final type = widgets ? 'WidgetApp' : 'Model';
+  final name = widgets ? 'NativeWidget' : 'NativeDemo';
+  final prefix = widgets ? 'nativeWidget' : 'nativeDemo';
+  final api = widgets ? 'artisanal_widgets/app.dart' : 'artisanal/tui.dart';
+  final header =
+      """
+// Generated by $_generatorPath. Do not edit.
+import 'package:$api' show $type;
+""";
+  final registry = StringBuffer(header);
+  final groups = <String, List<_NativeDemoEntry>>{};
   for (final demo in demos) {
-    final alias = 'demo_${demo.id}';
-    final wrapperName = 'demo_${demo.id}.dart';
-    final relSource = _mirrorSourceClosure(srcDir, repoRoot, demo);
-    final expression = demo.widgetRootMode == 'app'
-        ? 'root.${demo.entrySymbol}()'
-        : 'WidgetApp(root.${demo.entrySymbol}())';
-    final wrapperPath = p.join(srcDir, wrapperName);
-    File(wrapperPath).writeAsStringSync(
-      _widgetWrapperSource(relativeImport: relSource, expression: expression),
-    );
-    final importTarget = '../native_widgets_src/$wrapperName';
-    imports.add('import ${_dartString(importTarget)} deferred as $alias;');
-    idEntries.add('  ${_dartString(demo.id)},');
-    flagEntries.add(
-      '  ${_dartString(demo.id)}: NativeWidgetFlags(frameTick: ${demo.frameTick}),',
-    );
-    cases.add(
-      '    case ${_dartString(demo.id)}:\n'
-      '      await _ensureLoaded(id, $alias.loadLibrary);\n'
-      '      return $alias.createBrowserWidgetApp();',
-    );
+    groups.putIfAbsent(_bundle(demo), () => []).add(demo);
   }
+  final cases = StringBuffer();
+  for (final MapEntry(key: group, value: members) in groups.entries) {
+    final file = 'bundle_$group.dart';
+    final alias = 'bundle_$group';
+    registry.writeln("import '../${p.basename(srcDir)}/$file' deferred as $alias;");
+    final bundle = StringBuffer(header);
+    if (members.any((demo) => demo.entrySymbol == 'main')) {
+      bundle.writeln("import '../components/snippet_host.dart' show SnippetHost;");
+    }
+    final factories = StringBuffer();
+    for (final demo in members) {
+      final source = demo.isSnippet ? '${demo.id}.dart' : _linkExample(srcDir, repoRoot, demo);
+      final library = 'demo_${demo.id}';
+      bundle.writeln('import ${_dartString(source)} as $library;');
+      final factory = demo.modelFactory == null ? '' : '.${demo.modelFactory}';
+      final call = '$library.${demo.entrySymbol}$factory()';
+      final expression = switch (demo.entrySymbol) {
+        'main' => 'SnippetHost($library.main, answers: ${jsonEncode(demo.answers)})',
+        _ when widgets && demo.widgetRootMode != 'app' => 'WidgetApp($call)',
+        _ => call,
+      };
+      factories.writeln('  ${_dartString(demo.id)} => $expression,');
+      cases.writeln('    case ${_dartString(demo.id)}:');
+    }
+    bundle.writeln("""
+$type create(String id) => switch (id) {
+$factories  _ => throw ArgumentError.value(id),
+};
+""");
+    File(p.join(srcDir, file)).writeAsStringSync(bundle.toString());
+    cases.writeln("""
+      await _load('$group', $alias.loadLibrary);
+      return $alias.create(id);""");
+  }
+  registry.writeln("""
+const ${prefix}Flags = <String, ({bool frameTick, int? height})>{
+${demos.map((d) => '  ${_dartString(d.id)}: (frameTick: ${d.frameTick}, height: ${d.height}),').join('\n')}
+};
 
-  final source =
-      '// GENERATED FILE — DO NOT EDIT.\n'
-      '// Generated by $_generatorPath from website/scripts/examples.json.\n'
-      '// ignore_for_file: depend_on_referenced_packages, type=lint\n\n'
-      "import 'package:artisanal_widgets/app.dart' show WidgetApp;\n\n"
-      '${imports.join('\n')}\n\n'
-      '/// Per-demo flags mirrored from the registry.\n'
-      'final class NativeWidgetFlags {\n'
-      '  const NativeWidgetFlags({required this.frameTick});\n'
-      '\n'
-      '  final bool frameTick;\n'
-      '}\n\n'
-      '/// Widget demo ids served by the native client path.\n'
-      'const Set<String> nativeWidgetDemoIds = <String>{\n${idEntries.join('\n')}\n};\n\n'
-      '/// Registry flags keyed by native widget demo id.\n'
-      'const Map<String, NativeWidgetFlags> nativeWidgetFlags = <String, NativeWidgetFlags>{\n${flagEntries.join('\n')}\n};\n\n'
-      '// Deferred-library load futures cache one load per id:\n'
-      '// keep app construction fresh per host, and drop\n'
-      '// failed loads so Retry can attempt the chunk fetch again.\n'
-      'final Map<String, Future<void>> _loaded = <String, Future<void>>{};\n\n'
-      'Future<void> _ensureLoaded(String id, Future<void> Function() loader) {\n'
-      '  final pending = _loaded[id];\n'
-      '  if (pending != null) return pending;\n'
-      '  final future = loader();\n'
-      '  _loaded[id] = future;\n'
-      '  future.then<void>(\n'
-      '    (_) {},\n'
-      '    onError: (Object _, StackTrace __) {\n'
-      '      if (identical(_loaded[id], future)) {\n'
-      '        _loaded.remove(id);\n'
-      '      }\n'
-      '    },\n'
-      '  );\n'
-      '  return future;\n'
-      '}\n\n'
-      '/// Clears cached deferred loads (used by the live-demo Retry path).\n'
-      'void clearNativeWidgetLoadCache() => _loaded.clear();\n\n'
-      '/// Loads the deferred library for [id] and constructs a fresh [WidgetApp].\n'
-      '///\n'
-      '/// Returns null for ids not present in [nativeWidgetDemoIds].\n'
-      'Future<WidgetApp?> createNativeWidgetApp(String id) async {\n'
-      '  switch (id) {\n${cases.join('\n')}\n'
-      '    default:\n'
-      '      return null;\n'
-      '  }\n'
-      '}\n';
+final _loads = <String, Future<void>>{};
+void clear${name}LoadCache() => _loads.clear();
 
-  File(outRegistryPath).writeAsStringSync(source);
-  return source;
+Future<void> _load(String key, Future<void> Function() loader) async {
+  final pending = _loads.putIfAbsent(key, loader);
+  try {
+    await pending;
+  } catch (_) {
+    if (identical(_loads[key], pending)) _loads.remove(key);
+    rethrow;
+  }
 }
 
-/// Mirrors [srcDir] into `lib/<bridgeDirName>/` with one file link per
-/// generated or source file.
-///
-/// Dart libraries under `lib/` cannot relative-import files outside `lib/`, so
-/// the generated registry imports through these links. Linking files (rather
-/// than a directory link) keeps the analyzer/compiler resolving each link to
-/// its canonical target while the generated wrappers and real `pkgs/` demo
-/// sources stay the single source of truth.
-void _installBridge(
-  String websitePath,
-  String srcDir, {
-  required String bridgeDirName,
-  required String label,
-}) {
-  final bridgePath = p.join(websitePath, 'lib', bridgeDirName);
-  final bridgeEntity = FileSystemEntity.typeSync(bridgePath, followLinks: false);
-  if (bridgeEntity != FileSystemEntityType.notFound) {
-    if (bridgeEntity == FileSystemEntityType.link) {
-      Link(bridgePath).deleteSync();
-    } else {
-      Directory(bridgePath).deleteSync(recursive: true);
-    }
+Future<$type?> create$name${widgets ? 'App' : 'Model'}(String id) async {
+  switch (id) {
+$cases    default: return null;
   }
-  final bridge = Directory(bridgePath)..createSync(recursive: true);
-
-  final srcRoot = Directory(srcDir);
-  for (final entity in srcRoot.listSync(recursive: true, followLinks: false)) {
-    final relative = p.relative(entity.path, from: srcRoot.path);
-    final destination = p.join(bridge.path, relative);
-    if (entity is Directory) {
-      Directory(destination).createSync(recursive: true);
-    } else if (entity is Link) {
-      final rawTarget = entity.targetSync();
-      final resolved = p.normalize(
-        p.isAbsolute(rawTarget) ? rawTarget : p.join(p.dirname(entity.path), rawTarget),
-      );
-      _createSourceLink(destination, resolved, label);
-    } else if (entity is File) {
-      _createSourceLink(destination, entity.path, label);
-    }
-  }
+}
+""");
+  File(output).writeAsStringSync(registry.toString());
 }
 
 void _writeLiveDemoMeta(String path, List<_NativeDemoEntry> demos) {
@@ -1992,21 +868,21 @@ void _writeLiveDemoMeta(String path, List<_NativeDemoEntry> demos) {
 }
 
 void main(List<String> args) {
-  final website = _findWebsiteDir();
+  final website = websiteDir();
   final repoRoot = website.parent.path;
-  final registryPath = p.join(website.path, 'scripts', 'examples.json');
   final docsDir = p.join(repoRoot, 'docs');
   final generatedDir = p.join(website.path, '.native-demos');
-  final srcDir = p.join(generatedDir, 'src');
-  final widgetSrcDir = p.join(generatedDir, 'widgets_src');
+  final srcDir = p.join(website.path, 'lib', 'native_demos_src');
+  final widgetSrcDir = p.join(website.path, 'lib', 'native_widgets_src');
   final outRegistry = p.join(website.path, 'lib', 'components', 'native_demos.g.dart');
   final outWidgetRegistry = p.join(website.path, 'lib', 'components', 'native_widgets.g.dart');
   final idsJsonPath = p.join(generatedDir, 'native_ids.json');
   final widgetIdsJsonPath = p.join(generatedDir, 'native_widget_ids.json');
 
   final errors = <String>[];
-  final registryTeaDemos = _collectRegistryTeaDemos(repoRoot, registryPath);
-  final registryWidgetDemos = _collectRegistryWidgetDemos(repoRoot, registryPath);
+  final registry = _collectRegistryDemos(repoRoot);
+  final registryTeaDemos = registry.where((d) => d.kind == 'tea');
+  final registryWidgetDemos = registry.where((d) => d.kind == 'widgets');
   final classification = _classifyDocsSnippets(docsDir, website.path);
   for (final error in classification.errors) {
     errors.add(error);
@@ -2065,6 +941,7 @@ void main(List<String> args) {
   final allExcluded = <String, String>{...excludedTea, ...excludedWidgets};
 
   // Clean generated sources so removed/excluded demos do not linger.
+  Directory(generatedDir).createSync(recursive: true);
   final srcDirectory = Directory(srcDir);
   if (srcDirectory.existsSync()) srcDirectory.deleteSync(recursive: true);
   srcDirectory.createSync(recursive: true);
@@ -2080,19 +957,7 @@ void main(List<String> args) {
   }
 
   _generateRegistry(outRegistry, srcDir, repoRoot, nativeTeaDemos);
-  _installBridge(
-    website.path,
-    srcDir,
-    bridgeDirName: 'native_demos_src',
-    label: 'native-demos',
-  );
-  _generateWidgetRegistry(outWidgetRegistry, widgetSrcDir, repoRoot, nativeWidgetDemos);
-  _installBridge(
-    website.path,
-    widgetSrcDir,
-    bridgeDirName: 'native_widgets_src',
-    label: 'native-widget-demos',
-  );
+  _generateRegistry(outWidgetRegistry, widgetSrcDir, repoRoot, nativeWidgetDemos, widgets: true);
 
   void writeIdsJson(String path, List<_NativeDemoEntry> demos, Map<String, String> excludedMap) {
     final sortedExcluded = {
@@ -2123,8 +988,7 @@ void main(List<String> args) {
   final consoleSnippetCount = nativeTeaDemos.where((demo) => demo.kind == 'console').length;
   final terminalSnippetCount = nativeTeaDemos.where((demo) => demo.kind == 'terminal').length;
   final staticReasons = {
-    for (final key in classification.staticByReason.keys.toList()..sort())
-      key: classification.staticByReason[key]!,
+    for (final key in classification.staticByReason.keys.toList()..sort()) key: classification.staticByReason[key]!,
   };
   final staticSummary = staticReasons.entries.map((entry) => '${entry.key}=${entry.value}').join(', ');
 
@@ -2135,9 +999,11 @@ void main(List<String> args) {
       .toList();
   if (tailored.isNotEmpty) {
     final scripts = tailored
-        .map((snippet) =>
-            '${_docSlugFor(snippet.snippet.docRelativePath)}#${snippet.snippet.fenceIndex}='
-            '${jsonEncode(snippet.answers)}')
+        .map(
+          (snippet) =>
+              '${snippetDocSlugForPagePath(snippet.snippet.docRelativePath)}#${snippet.snippet.fenceIndex}='
+              '${jsonEncode(snippet.answers)}',
+        )
         .join('; ');
     stdout.writeln('[native-demos] tailored console answer scripts: $scripts');
   }
@@ -2151,16 +1017,17 @@ void main(List<String> args) {
     '[native-demos] static dart-full snippets: ${classification.staticSnippets.length} '
     '(${staticSummary.isEmpty ? 'none' : staticSummary})',
   );
-  final staticDetails = classification.staticReasons.entries.map((entry) {
-    final detail = classification.staticDetails[entry.key];
-    return detail == null ? '${entry.key} (${entry.value})' : '${entry.key} (${entry.value}: $detail)';
-  }).join('; ');
+  final staticDetails = classification.staticReasons.entries
+      .map((entry) {
+        final detail = classification.staticDetails[entry.key];
+        return detail == null ? '${entry.key} (${entry.value})' : '${entry.key} (${entry.value}: $detail)';
+      })
+      .join('; ');
   if (staticDetails.isNotEmpty) {
     stdout.writeln('[native-demos] static dart-full ids: $staticDetails');
   }
   stdout.writeln('[native-demos] $plainDartFenceNote');
-  final excludedSummary =
-      allExcluded.isEmpty ? '0 excluded' : '${allExcluded.length} excluded fallback(s)';
+  final excludedSummary = allExcluded.isEmpty ? '0 excluded' : '${allExcluded.length} excluded fallback(s)';
   stdout.writeln(
     '[native-demos] terminal snippets: $terminalSnippetCount runnable (live canvas-driven StdioTerminal/console prompts)',
   );
@@ -2185,11 +1052,9 @@ void _writeSnippetManifest(String path, _SnippetClassification classification) {
       'reason': reason,
       if (detail != null) 'detail': detail,
     };
-  }).toList()
-    ..sort((a, b) => (a['id']! as String).compareTo(b['id']! as String));
+  }).toList()..sort((a, b) => (a['id']! as String).compareTo(b['id']! as String));
   final sortedByReason = {
-    for (final key in classification.staticByReason.keys.toList()..sort())
-      key: classification.staticByReason[key]!,
+    for (final key in classification.staticByReason.keys.toList()..sort()) key: classification.staticByReason[key]!,
   };
   final consoleEntries = [
     for (final snippet in classification.consoleSnippets)

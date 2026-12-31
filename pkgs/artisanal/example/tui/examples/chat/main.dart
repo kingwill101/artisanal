@@ -195,7 +195,7 @@ class ChatModel implements tui.Model {
   String view() => '${viewport.view()}$_gap${textarea.view()}';
 }
 
-ChatModel _initialModel() {
+ChatModel createBrowserModel() {
   final ta =
       tui.TextAreaModel(
           placeholder: 'Send a message...',
@@ -227,7 +227,7 @@ ChatModel _initialModel() {
 
 Future<void> main() async {
   await tui.runProgram(
-    _initialModel(),
+    createBrowserModel(),
     options: const tui.ProgramOptions(
       altScreen: false,
       hideCursor: false,

@@ -46,7 +46,7 @@ String decodeFullSnippetSource(String? encoded) {
 }
 
 /// Builds the server-rendered full-source snippet component produced by
-/// [FullDartFenceSyntax] for ```dart full fences.
+/// [DartFenceSyntax] for ```dart full fences.
 Component fullSnippetFromAttributes(Map<String, String> attributes) {
   final source = decodeFullSnippetSource(attr(attributes, 'data-source'));
   return FullSnippet(
@@ -57,17 +57,14 @@ Component fullSnippetFromAttributes(Map<String, String> attributes) {
 
 const int _fullSnippetDemoHeight = 400;
 
-/// Server component for a ```dart full fence: shows the first 15 lines and
-/// places the complete source behind a native `<details>` disclosure. When the
-/// dispatcher manifest contains a compiled demo for [snippetId], the snippet
-/// also embeds its live TEA demo below the source; otherwise it stays static.
+/// Complete examples share a single preview/source window when runnable.
 class FullSnippet extends StatelessComponent {
   const FullSnippet({required this.source, this.snippetId, super.key});
 
   final String source;
 
   /// Deterministic `snippet_<docslug>_<index>` id emitted by
-  /// [FullDartFenceSyntax]; null for fences outside the published docs.
+  /// [DartFenceSyntax]; null for fences outside the published docs.
   final String? snippetId;
 
   @override
@@ -80,15 +77,68 @@ class FullSnippet extends StatelessComponent {
     final demo = snippetId == null ? null : liveSnippetDemo(snippetId!);
     if (demo == null) return code;
     final isConsole = demo.kind == 'console';
-    return Component.fragment([
-      code,
-      LiveDemo(
+    return DemoWindow(
+      source: source,
+      title: isConsole ? 'Console playback' : 'Dart',
+      preview: LiveDemo(
         demoId: demo.id,
-        title: isConsole ? 'Live console playback: ${demo.id}' : 'Live demo: ${demo.id}',
+        title: isConsole ? 'Live console playback' : 'Live Dart example',
         caption: isConsole ? consolePlaybackCaption : defaultLiveDemoCaption,
         height: demo.height ?? _fullSnippetDemoHeight,
         frameTick: demo.frameTick,
       ),
+    );
+  }
+}
+
+/// Server-rendered switch. Keeping the canvas mounted preserves app state,
+/// scroll position and the terminal's measured size while reading source.
+class DemoWindow extends StatelessComponent {
+  const DemoWindow({required this.title, required this.source, required this.preview, super.key});
+  final String title;
+  final String source;
+  final LiveDemo preview;
+
+  @override
+  Component build(BuildContext context) {
+    final name = 'view-${preview.demoId}';
+    return figure(classes: 'run-snippet', [
+      div(classes: 'window snippet-window demo-window', [
+        div(classes: 'demo-toolbar', [
+          span(
+            classes: 'window-dots',
+            attributes: {'aria-hidden': 'true'},
+            [
+              for (var i = 0; i < 3; i++) span(classes: 'window-dot', []),
+            ],
+          ),
+          span(classes: 'demo-filename', attributes: {'title': title}, [Component.text(title)]),
+          div(
+            classes: 'demo-switch',
+            attributes: {'role': 'radiogroup', 'aria-label': 'View $title'},
+            [
+              for (final mode in ['Preview', 'Source'])
+                label([
+                  input<bool>(
+                    name: name,
+                    type: InputType.radio,
+                    checked: mode == 'Preview',
+                    attributes: {'data-view': mode},
+                  ),
+                  span([Component.text(mode)]),
+                ]),
+            ],
+          ),
+        ]),
+        div(classes: 'demo-body', [
+          preview,
+          pre(
+            classes: 'snippet-code snippet-scroll demo-source',
+            attributes: {'tabindex': '0', 'aria-label': 'Dart source for $title'},
+            [highlightedDartCode(source)],
+          ),
+        ]),
+      ]),
     ]);
   }
 }
@@ -125,9 +175,7 @@ class SnippetCodeView extends StatelessComponent {
     final visible = isPartial ? allLines.sublist(0, previewCount).join('\n') : allLines.join('\n');
     final full = allLines.join('\n');
     final displayTitle = title ?? 'Dart';
-    final meta = isPartial
-        ? 'lines 1-$previewCount of $total'
-        : '$total lines';
+    final meta = isPartial ? 'lines 1-$previewCount of $total' : '$total lines';
 
     return figure(classes: 'run-snippet', [
       div(classes: 'window snippet-window', [
@@ -213,6 +261,20 @@ class SnippetView extends StatelessComponent {
     final partial = allLines.sublist(start - 1, end).join('\n');
     final full = allLines.join('\n');
     final displayTitle = title ?? src.split('/').last;
+    if (demoId != null && demoId!.isNotEmpty) {
+      return DemoWindow(
+        title: displayTitle,
+        source: full,
+        preview: LiveDemo(
+          demoId: demoId!,
+          title: displayTitle,
+          caption: caption ?? defaultLiveDemoCaption,
+          frameTick: frameTick,
+          mouse: mouse,
+          height: height,
+        ),
+      );
+    }
     final meta = isPartial ? 'lines $start-$end of $total' : '$total lines';
 
     return figure(classes: 'run-snippet', [
@@ -237,15 +299,6 @@ class SnippetView extends StatelessComponent {
             ]),
           ]),
       ]),
-      if (demoId != null && demoId!.isNotEmpty)
-        LiveDemo(
-          demoId: demoId!,
-          title: displayTitle,
-          caption: caption ?? defaultLiveDemoCaption,
-          frameTick: frameTick,
-          mouse: mouse,
-          height: height,
-        ),
       if (caption != null && caption!.isNotEmpty) figcaption([Component.text(caption!)]),
     ]);
   }

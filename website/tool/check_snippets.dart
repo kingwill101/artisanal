@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/repo_files.dart';
 
+import 'doc_snippets.dart';
+
 /// Checks that documentation snippets marked as complete programs still compile.
 ///
 /// Marker convention: a fenced code block whose info string starts with `dart`
@@ -31,24 +33,15 @@ Future<void> main() async {
     return;
   }
 
-  final allSnippets = <_Snippet>[];
-  final fenceErrors = <String>[];
-  final docFiles = _walkMarkdown(docsDir, docsRoot: docsDir);
-  for (final file in docFiles) {
-    final relPath = p.relative(file.path, from: repoRoot).replaceAll('\\', '/');
-    final result = _extractSnippets(file, relPath);
-    allSnippets.addAll(result.snippets);
-    fenceErrors.addAll(result.fenceErrors);
-  }
-
+  final (snippets: allSnippets, errors: fenceErrors) = scanDocs(docsDir);
   final temp = Directory(tempDir);
   if (temp.existsSync()) temp.deleteSync(recursive: true);
   temp.createSync(recursive: true);
   try {
-    final snippetByFile = <String, _Snippet>{};
+    final snippetByFile = <String, DocSnippet>{};
     for (var i = 0; i < allSnippets.length; i++) {
       final snippet = allSnippets[i];
-      final safeName = snippet.relPath.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+      final safeName = snippet.docPath.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
       final fileName = 's${(i + 1).toString().padLeft(3, '0')}_${safeName}_${snippet.fenceLine}.dart';
       File(p.join(tempDir, fileName)).writeAsStringSync('${snippet.source}\n');
       snippetByFile[fileName] = snippet;
@@ -73,6 +66,10 @@ Future<void> main() async {
     );
     final output = '${result.stdout ?? ''}\n${result.stderr ?? ''}';
     final parsed = _parseAnalyzerOutput(output, snippetByFile);
+    if ((result.exitCode != 0 && parsed.errors.isEmpty && parsed.warnings == 0 && parsed.infos == 0) ||
+        (result.exitCode >= 3 && parsed.errors.isEmpty)) {
+      throw StateError('Analyzer failed without mapped snippet diagnostics: $output');
+    }
     final errors = parsed.errors;
     errors.sort((a, b) {
       final byPath = a.relPath.compareTo(b.relPath);
@@ -101,70 +98,9 @@ Future<void> main() async {
   }
 }
 
-List<File> _walkMarkdown(String dir, {required String docsRoot}) {
-  final entries = Directory(dir).listSync()..sort((a, b) => a.path.compareTo(b.path));
-  final files = <File>[];
-  for (final entity in entries) {
-    if (entity is Directory) {
-      // docs/examples/ is generated from examples.json and is not hand-written docs.
-      if (p.equals(entity.path, p.join(docsRoot, 'examples'))) continue;
-      files.addAll(_walkMarkdown(entity.path, docsRoot: docsRoot));
-    } else if (entity is File && entity.path.endsWith('.md')) {
-      files.add(entity);
-    }
-  }
-  return files..sort((a, b) => a.path.compareTo(b.path));
-}
-
-RegExpMatch? _openingFence(String line) => RegExp(r'^ {0,3}(`{3,})(.*)$').firstMatch(line);
-
-bool _isClosingFence(String line, String fence) {
-  final match = RegExp(r'^ {0,3}(`{3,})\s*$').firstMatch(line);
-  return match != null && match.group(1)!.length >= fence.length;
-}
-
-({List<_Snippet> snippets, List<String> fenceErrors}) _extractSnippets(File file, String relPath) {
-  final lines = file.readAsStringSync().split(RegExp(r'\r?\n'));
-  final snippets = <_Snippet>[];
-  final fenceErrors = <String>[];
-  var i = 0;
-  while (i < lines.length) {
-    final fence = _openingFence(lines[i]);
-    if (fence == null) {
-      i += 1;
-      continue;
-    }
-    final marker = fence.group(1)!;
-    final info = fence.group(2)!.trim();
-    var close = i + 1;
-    while (close < lines.length && !_isClosingFence(lines[close], marker)) {
-      close += 1;
-    }
-    if (close >= lines.length) {
-      fenceErrors.add('$relPath:${i + 1}: unterminated code fence');
-      break;
-    }
-    final tokens = info.split(RegExp(r'\s+')).where((token) => token.isNotEmpty).toList();
-    final isDart = tokens.isNotEmpty && tokens.first == 'dart';
-    final marked = isDart && tokens.skip(1).contains('full');
-    if (marked) {
-      snippets.add(
-        _Snippet(
-          relPath: relPath,
-          fenceLine: i + 1,
-          contentStartLine: i + 2,
-          source: lines.sublist(i + 1, close).join('\n'),
-        ),
-      );
-    }
-    i = close + 1;
-  }
-  return (snippets: snippets, fenceErrors: fenceErrors);
-}
-
 ({List<_Diagnostic> errors, int warnings, int infos}) _parseAnalyzerOutput(
   String output,
-  Map<String, _Snippet> snippetByFile,
+  Map<String, DocSnippet> snippetByFile,
 ) {
   final errors = <_Diagnostic>[];
   var warnings = 0;
@@ -193,8 +129,8 @@ bool _isClosingFence(String line, String fence) {
     if (snippet == null) continue;
     errors.add(
       _Diagnostic(
-        relPath: snippet.relPath,
-        line: snippet.contentStartLine + lineNumber - 1,
+        relPath: snippet.docPath,
+        line: snippet.fenceLine + lineNumber,
         column: column,
         code: code,
         type: type,
@@ -203,19 +139,6 @@ bool _isClosingFence(String line, String fence) {
     );
   }
   return (errors: errors, warnings: warnings, infos: infos);
-}
-
-class _Snippet {
-  _Snippet({
-    required this.relPath,
-    required this.fenceLine,
-    required this.contentStartLine,
-    required this.source,
-  });
-  final String relPath;
-  final int fenceLine;
-  final int contentStartLine;
-  final String source;
 }
 
 class _Diagnostic {

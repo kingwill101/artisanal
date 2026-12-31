@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart';
+
+import 'game_model.dart';
 
 /// An endless runner built on the J1 game helpers.
 ///
@@ -18,68 +19,27 @@ import 'package:ultraviolet/ultraviolet.dart';
 /// quit. Distance raises the scroll speed up to [RunnerGame.maxSpeed] and
 /// obstacles spawn deterministically from a seed.
 ///
-/// The simulation runs on [FixedStep] ticks while the view interpolates
-/// between the previous and current tick with [lerp], following the same
-/// headless model + manual [Terminal] loop pattern as `ember_lite_demo.dart`.
-/// The playfield is a fixed 40 × 12 tilemap centred in the terminal; obstacle
-/// positions are already view-relative, so no J1 [Camera] is needed.
+/// Both hosts drive the same fixed-step simulation through TEA.
 Future<void> main() async {
-  final terminal = Terminal();
-  await terminal.start();
-  terminal.enterAltScreen();
-  terminal.hideCursor();
-  terminal.setScrollOptim(false);
-  terminal.setSynchronizedOutput(true);
+  await runProgram(
+    createBrowserModel(),
+    options: const ProgramOptions(altScreen: true, frameTick: true),
+  );
+}
 
+/// A new simulation for each mounted terminal.
+Model createBrowserModel() {
   final game = RunnerGame();
-  final clock = Stopwatch()..start();
-  var lastFrame = clock.elapsed;
-  var lastDuck = clock.elapsed;
-
-  void render() {
-    game.paint(terminal);
-    terminal.draw();
-  }
-
-  final timer = Timer.periodic(const Duration(milliseconds: 16), (_) {
-    final now = clock.elapsed;
-    final elapsed = now - lastFrame;
-    lastFrame = now;
-    // Terminals that do not report key release keep ducking through key
-    // repeat; stand back up shortly after repeat events stop arriving.
-    if (now - lastDuck > const Duration(milliseconds: 350)) {
-      game.setDucking(false);
-    }
-    game.advance(elapsed);
-    render();
-  });
-
-  try {
-    render();
-    await for (final event in terminal.events) {
-      if (event is WindowSizeEvent) {
-        terminal.resize(event.width, event.height);
-        terminal.clearScreen();
-        render();
-      } else if (event is KeyEvent) {
-        if (event.matchString('q', 'esc', 'ctrl+c')) break;
-        if (event.matchString(' ', 'up', 'w')) {
-          game.jump();
-        } else if (event.matchString('down', 's')) {
-          game.setDucking(true);
-          lastDuck = clock.elapsed;
-        } else if (event.matchString('r')) {
-          game.restart();
-          render();
-        }
-      }
-    }
-  } finally {
-    timer.cancel();
-    terminal.showCursor();
-    terminal.exitAltScreen();
-    await terminal.stop();
-  }
+  return GameModel(
+    advance: game.advance,
+    paint: game.paint,
+    onKey: (key) {
+      if (key == ' ' || key == 'up' || key == 'w') game.jump();
+      if (key == 'down' || key == 's') game.setDucking(true);
+      if (key == 'r') game.restart();
+    },
+    stopMoving: () => game.setDucking(false),
+  );
 }
 
 const _background = UvRgb(8, 10, 18);

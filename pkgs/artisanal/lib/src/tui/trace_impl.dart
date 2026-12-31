@@ -1,45 +1,8 @@
 import 'dart:convert';
 import 'dart:io' as io;
 
-/// Trace categories for filtering and grouping trace output.
-enum TraceTag {
-  input,
-  queue,
-  dispatch,
-  rebuild,
-  layout,
-  paint,
-  render,
-  flush,
-  focus,
-  scroll,
-  metrics,
-  cmd,
-  general,
-}
-
-/// Structured trace event names emitted by [TuiTrace.event].
-final class TraceEventType {
-  const TraceEventType._();
-
-  static const String inputBatch = 'input.batch';
-  static const String windowSize = 'window.size';
-}
-
-/// A structured event decoded from one trace log line.
-final class TraceEventRecord {
-  const TraceEventRecord({
-    required this.timestampUs,
-    required this.tag,
-    required this.type,
-    required this.fields,
-  });
-
-  final int timestampUs;
-  final TraceTag tag;
-  final String type;
-  final Map<String, Object?> fields;
-}
+import 'trace_event.dart';
+export 'trace_event.dart' show TraceTag, TraceEventRecord, TraceEventType;
 
 /// A timing span for hierarchical tracing.
 final class TraceSpan {
@@ -84,8 +47,8 @@ final class TuiTrace {
   static const _pathEnv = 'ARTISANAL_TUI_TRACE_PATH';
   static const _captureEnv = 'ARTISANAL_TUI_TRACE_CAPTURE';
   static const _tagsEnv = 'ARTISANAL_TUI_TRACE_TAGS';
-  static const _eventMarker = '@event ';
-  static const _eventSchemaVersion = 1;
+  static const _eventMarker = TraceEventCodec.marker;
+  static const _eventSchemaVersion = TraceEventCodec.version;
 
   static bool? _testEnabled;
   static String? _testPath;
@@ -103,9 +66,7 @@ final class TuiTrace {
   static bool _closed = false;
   static bool _clearOnOpen = false;
   static final Stopwatch _traceClock = Stopwatch();
-  static final Map<String, TraceTag> _traceTagByName = <String, TraceTag>{
-    for (final tag in TraceTag.values) tag.name: tag,
-  };
+  static final _traceTagByName = TraceEventCodec.tags;
 
   static bool get enabled {
     if (_closed) return false;
@@ -214,55 +175,8 @@ final class TuiTrace {
     _writeRaw(line);
   }
 
-  static TraceEventRecord? parseEventLine(String line) {
-    final trimmed = line.trim();
-    if (trimmed.isEmpty) return null;
-    final markerIndex = trimmed.indexOf(_eventMarker);
-    if (markerIndex == -1) return null;
-    final prefix = trimmed.substring(0, markerIndex).trimRight();
-    // Accept an unprefixed event or the tracer's elapsed-time prefix. Do not
-    // scan arbitrary log messages for an embedded marker: message content is
-    // untrusted and must not be able to forge replayable trace events.
-    if (prefix.isNotEmpty &&
-        !RegExp(r'^\[\+\d+us\](?: \[[a-zA-Z]+\])?$').hasMatch(prefix)) {
-      return null;
-    }
-    final json = trimmed.substring(markerIndex + _eventMarker.length);
-    try {
-      final decoded = jsonDecode(json);
-      if (decoded is! Map) return null;
-      final data = Map<String, Object?>.from(decoded);
-      final version = data['v'];
-      if (version is! int || version != _eventSchemaVersion) return null;
-      final ts = data['ts'] ?? _parseTimestampUs(prefix);
-      if (ts is! int) return null;
-      final tagName = data['tag'] ?? _parseTagName(prefix);
-      if (tagName is! String) return null;
-      final tag = _traceTagByName[tagName];
-      if (tag == null) return null;
-      final type = data['type'];
-      if (type is! String) return null;
-      final explicitFields = data['fields'];
-      final fields = explicitFields is Map
-          ? Map<String, Object?>.from(explicitFields)
-          : <String, Object?>{
-              for (final entry in data.entries)
-                if (entry.key != 'v' &&
-                    entry.key != 'ts' &&
-                    entry.key != 'tag' &&
-                    entry.key != 'type')
-                  entry.key: entry.value,
-            };
-      return TraceEventRecord(
-        timestampUs: ts,
-        tag: tag,
-        type: type,
-        fields: fields,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
+  static TraceEventRecord? parseEventLine(String line) =>
+      TraceEventCodec.parseEventLine(line);
 
   static TraceEventRecord? tryParseEventLine(String line) =>
       parseEventLine(line);
@@ -441,18 +355,6 @@ final class TuiTrace {
     final dir = io.Directory('$baseDir/traces');
     if (!dir.existsSync()) dir.createSync(recursive: true);
     return '${dir.path}/artisanal-$ts.log';
-  }
-
-  static int? _parseTimestampUs(String prefix) {
-    final match = RegExp(r'\[\+(\d+)us\]').firstMatch(prefix);
-    if (match == null) return null;
-    return int.tryParse(match.group(1)!);
-  }
-
-  static String? _parseTagName(String prefix) {
-    final matches = RegExp(r'\[([^\]]+)\]').allMatches(prefix).toList();
-    if (matches.isEmpty) return null;
-    return matches.last.group(1);
   }
 
   static bool _isEnabled(String value) {

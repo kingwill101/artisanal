@@ -38,20 +38,23 @@ class _CuratedDemo {
   final List<String> fallbacks;
 }
 
-/// Featured lineup: dashboard, globe, fluid sim, logs, finder, chat. The first
+/// Featured lineup: dashboard, globe, maze, fluid sim, assistant, logs. The first
 /// available id (verified in both the registry and the native-demo metadata) is
 /// used, so a missing demo falls back to a nearest neighbour.
 const List<_CuratedDemo> _curatedDemos = [
-  _CuratedDemo('uv_tui_demo', 'Dashboard', ['frame_dashboard', 'globe']),
+  _CuratedDemo('dashboard', 'Dashboard', ['uv_tui_demo']),
   _CuratedDemo('earth', 'Earth', ['globe']),
+  _CuratedDemo('maze', 'Maze', ['shooter']),
   _CuratedDemo('fluid', 'Fluid', ['fireworks', 'koi']),
-  _CuratedDemo('logs', 'Logs', ['events', 'rollout']),
-  _CuratedDemo('finder', 'Finder', ['selection', 'million']),
-  _CuratedDemo('agent_chat', 'Chat', ['agent']),
+  _CuratedDemo('assistant', 'Assistant', ['agent_chat']),
+  _CuratedDemo('logs', 'Logs', ['events']),
 ];
 
 /// Curated instruction lines; fallback tabs use the registry tagline.
 const Map<String, String> _captionsByDemoId = {
+  'dashboard': 'Press Space to pause or resume the dashboard.',
+  'assistant': 'Press 1, 2 or 3 for a suggestion, or type a question and press Enter.',
+  'maze': 'Walk with W and S, turn with A and D, and press M for the map.',
   'uv_tui_demo': 'Click it, then press [ or ] to flip telemetry pages; ? shows all shortcuts.',
   'earth': 'Click it, then turn the globe with the arrow keys; space toggles auto-rotation.',
   'fluid': 'Click it, then drag to stir the dye; space pauses and f cycles the field.',

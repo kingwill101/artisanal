@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'console_backend.dart';
 import 'console_defaults_platform.dart';
 
@@ -16,6 +18,22 @@ import 'console_defaults_platform.dart';
 final class ConsoleDefaults {
   ConsoleDefaults._();
 
-  /// Backend used by `Console()` for operations without explicit callbacks.
-  static ConsoleBackend backend = createDefaultConsoleBackend();
+  static final _key = Object();
+  static final _default = ConsoleDefaults._()
+    .._backend = createDefaultConsoleBackend();
+  late ConsoleBackend _backend;
+
+  static ConsoleDefaults get _current =>
+      Zone.current[_key] as ConsoleDefaults? ?? _default;
+
+  /// Backend used by new consoles in the current scope.
+  static ConsoleBackend get backend => _current._backend;
+  static set backend(ConsoleBackend value) => _current._backend = value;
+
+  /// Runs [body] and its asynchronous descendants with a local [backend].
+  static T runWithBackend<T>(ConsoleBackend backend, T Function() body) =>
+      runZoned(
+        body,
+        zoneValues: {_key: ConsoleDefaults._().._backend = backend},
+      );
 }

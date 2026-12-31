@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart';
+
+import 'game_model.dart';
 
 /// A top-down arena shooter built on the J1 game helpers.
 ///
@@ -18,86 +19,26 @@ import 'package:ultraviolet/ultraviolet.dart';
 /// contact costs a life. Losing every life ends the run until `r` restarts it.
 /// Press `q`, `esc`, or `ctrl+c` to quit.
 ///
-/// The simulation runs on [FixedStep] ticks while the view interpolates
-/// between the previous and current tick with [lerp], following the same
-/// headless model + manual [Terminal] loop pattern as `ember_lite_demo.dart`.
-///
-/// The arena is a fixed [ShooterGame.arenaColumns] × [ShooterGame.arenaRows]
-/// tilemap centred in the terminal instead of a scrolling camera. A static
-/// arena keeps gameplay identical at every terminal size and fits the play
-/// area without the J1 [Camera] helper; a terminal smaller than the arena
-/// clips the view to its top-left rather than scrolling.
+/// Both hosts drive the same fixed-step simulation through TEA.
 Future<void> main() async {
-  final terminal = Terminal();
-  await terminal.start();
-  terminal.enterAltScreen();
-  terminal.hideCursor();
-  terminal.setScrollOptim(false);
-  terminal.setSynchronizedOutput(true);
+  await runProgram(
+    createBrowserModel(),
+    options: const ProgramOptions(altScreen: true, frameTick: true),
+  );
+}
 
+/// A new simulation for each mounted terminal.
+Model createBrowserModel() {
   final game = ShooterGame();
-  final clock = Stopwatch()..start();
-  var lastFrame = clock.elapsed;
-  var lastMove = clock.elapsed;
-  var lastFire = clock.elapsed;
-
-  void render() {
-    game.paint(terminal);
-    terminal.draw();
-  }
-
-  final timer = Timer.periodic(const Duration(milliseconds: 16), (_) {
-    final now = clock.elapsed;
-    final elapsed = now - lastFrame;
-    lastFrame = now;
-    // Terminals that do not report key release keep a direction alive through
-    // key repeat; stop shortly after repeat events stop arriving.
-    if (now - lastMove > const Duration(milliseconds: 350)) {
-      game.setInput(0, 0);
-    }
-    if (now - lastFire > const Duration(milliseconds: 350)) {
-      game.setFiring(false);
-    }
-    game.advance(elapsed);
-    render();
-  });
-
-  try {
-    render();
-    await for (final event in terminal.events) {
-      if (event is WindowSizeEvent) {
-        terminal.resize(event.width, event.height);
-        terminal.clearScreen();
-        render();
-      } else if (event is KeyEvent) {
-        if (event.matchString('q', 'esc', 'ctrl+c')) break;
-        if (event.matchString('up', 'w')) {
-          game.setInput(0, -1);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('down', 's')) {
-          game.setInput(0, 1);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('left', 'a')) {
-          game.setInput(-1, 0);
-          lastMove = clock.elapsed;
-        } else if (event.matchString('right', 'd')) {
-          game.setInput(1, 0);
-          lastMove = clock.elapsed;
-        } else if (event.matchString(' ')) {
-          game.setFiring(true);
-          lastFire = clock.elapsed;
-        } else if (event.matchString('r')) {
-          game.restart();
-          render();
-        }
-      }
-    }
-  } finally {
-    timer.cancel();
-    terminal.showCursor();
-    terminal.exitAltScreen();
-    await terminal.stop();
-  }
+  return GameModel(
+    advance: game.advance,
+    paint: game.paint,
+    move: game.setInput,
+    fire: game.setFiring,
+    onKey: (key) {
+      if (key == 'r') game.restart();
+    },
+  );
 }
 
 const _background = UvRgb(8, 10, 18);
@@ -165,9 +106,7 @@ final _boltSprite = Sprite(
 /// The [Body] is a one-cell collision box and the enemy sprite is centred on
 /// it when painted.
 final class Enemy {
-  Enemy({required this.body})
-    : previousX = body.x,
-      previousY = body.y;
+  Enemy({required this.body}) : previousX = body.x, previousY = body.y;
 
   /// Collision box in arena cells.
   final Body body;
@@ -523,8 +462,7 @@ final class ShooterGame {
     for (var i = enemies.length - 1; i >= 0; i--) {
       final enemy = enemies[i];
       final dx =
-          (player.x + player.width / 2) -
-          (enemy.body.x + enemy.body.width / 2);
+          (player.x + player.width / 2) - (enemy.body.x + enemy.body.width / 2);
       final dy =
           (player.y + player.height / 2) -
           (enemy.body.y + enemy.body.height / 2);
@@ -638,11 +576,9 @@ final class ShooterGame {
 }
 
 Tilemap _buildArena() {
-  final wall = List<String>.filled(
-    ShooterGame.arenaColumns,
-    '#',
-  ).join();
-  final floor = '#${List<String>.filled(ShooterGame.arenaColumns - 2, '.').join()}#';
+  final wall = List<String>.filled(ShooterGame.arenaColumns, '#').join();
+  final floor =
+      '#${List<String>.filled(ShooterGame.arenaColumns - 2, '.').join()}#';
   final rows = <String>[
     wall,
     for (var y = 1; y < ShooterGame.arenaRows - 1; y++) floor,

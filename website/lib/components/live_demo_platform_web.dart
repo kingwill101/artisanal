@@ -6,6 +6,7 @@ import 'package:artisanal/web.dart' show BrowserProgramHandle, BrowserRunOptions
 import 'package:web/web.dart' as web;
 
 import 'live_demo_types.dart';
+import 'snippet_host.dart';
 import 'native_demos.g.dart' as native_demos;
 import 'native_widgets.g.dart' as native_widgets;
 
@@ -34,7 +35,7 @@ class _WarmHandle implements LiveDemoWarmHandle {
   void dispose() => _cleanup();
 }
 
-LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm) {
+LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm, {void Function()? onCold}) {
   final figure = web.document.getElementById(figureId);
   if (figure == null) return _WarmHandle(() {});
   var warmed = false;
@@ -54,8 +55,11 @@ LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm) 
     final callback = ((JSArray<web.IntersectionObserverEntry> entries, web.IntersectionObserver obs) {
       final intersecting = entries.toDart.any((entry) => entry.isIntersecting);
       if (intersecting) {
-        obs.disconnect();
+        if (onCold == null) obs.disconnect();
         warm();
+      } else if (onCold != null && warmed) {
+        warmed = false;
+        onCold();
       }
     }).toJS;
     observer = web.IntersectionObserver(
@@ -134,9 +138,9 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     try {
       // Native TEA and widgets demos run in-process through
       // `startBrowserProgram` and load their deferred JS parts.
-      if (native_demos.nativeDemoIds.contains(demoId)) {
+      if (native_demos.nativeDemoFlags.containsKey(demoId)) {
         await _runNative();
-      } else if (native_widgets.nativeWidgetDemoIds.contains(demoId)) {
+      } else if (native_widgets.nativeWidgetFlags.containsKey(demoId)) {
         await _runNativeWidgets();
       } else {
         throw StateError('Unknown live demo: $demoId');
@@ -171,6 +175,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
       ),
     );
     await _attachHandle(handle);
+    if (model is SnippetHost) model.attach(handle.canvas);
   }
 
   Future<void> _runNativeWidgets() async {

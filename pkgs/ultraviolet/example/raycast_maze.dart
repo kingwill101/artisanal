@@ -125,19 +125,12 @@ void _writeLine(
   return (glyph: '#', style: _floorNearStyle);
 }
 
-void main() async {
-  final terminal = Terminal();
-  await terminal.start();
-  terminal.enterAltScreen();
-  terminal.hideCursor();
-  terminal.setScrollOptim(false);
-  terminal.setSynchronizedOutput(true);
-
+/// Raycast scene and controls independent of the terminal event loop.
+final class RaycastMaze {
   var playerX = 10.5;
   var playerY = 6.5;
   var playerA = 0.0;
 
-  var hardClear = true;
   var showMiniMap = false;
   var paused = false;
   var fpsEstimate = 0.0;
@@ -146,11 +139,9 @@ void main() async {
   var moveSpeed = 3.8; // cells/sec
   var rotateSpeed = 2.4; // rad/sec
 
-  int playWidth = math.max(20, terminal.bounds().width);
-  int playHeight = math.max(6, terminal.bounds().height - 2);
-
-  final clock = Stopwatch()..start();
-  var lastElapsed = clock.elapsed;
+  late int playWidth;
+  late int playHeight;
+  Duration elapsed = Duration.zero;
 
   void clampPlayerToMap() {
     final maxX = _mapRows.first.length - 1.001;
@@ -185,14 +176,7 @@ void main() async {
     }
   }
 
-  void handleResize(int width, int height) {
-    terminal.resize(width, height);
-    playWidth = math.max(20, width);
-    playHeight = math.max(6, height - 2);
-    hardClear = true;
-  }
-
-  void drawMiniMap() {
+  void drawMiniMap(Screen terminal) {
     if (!showMiniMap) return;
     const ox = 1;
     const oy = 1;
@@ -223,27 +207,17 @@ void main() async {
     terminal.setCell(fx, fy, Cell(content: '•', style: _miniPlayerStyle));
   }
 
-  void render() {
-    if (hardClear) {
-      terminal.clear();
-      terminal.clearScreen();
-      hardClear = false;
-    } else {
-      terminal.clear();
-    }
-
-    if (playWidth <= 0 || playHeight <= 0) {
-      terminal.draw();
-      return;
-    }
-
+  /// Paint into the current terminal or an off-screen canvas.
+  void paint(FillAreaScreen terminal) {
+    playWidth = terminal.bounds().width;
+    playHeight = terminal.bounds().height - 2;
+    if (playWidth <= 0 || playHeight <= 0) return;
     terminal.fillArea(
       Cell(content: '.', style: _sceneBgStyle),
       rect(0, 0, playWidth, playHeight),
     );
 
-    final skyFlicker =
-        0.92 + math.sin(clock.elapsedMilliseconds / 430.0) * 0.08;
+    final skyFlicker = 0.92 + math.sin(elapsed.inMilliseconds / 430.0) * 0.08;
 
     for (var x = 0; x < playWidth; x++) {
       final rayAngle = (playerA - _fov / 2) + (x / playWidth) * _fov;
@@ -316,7 +290,7 @@ void main() async {
       }
     }
 
-    drawMiniMap();
+    drawMiniMap(terminal);
 
     final hud1 =
         'RAYCAST MAZE  fps:${fpsEstimate.toStringAsFixed(1)}  pos:${playerX.toStringAsFixed(2)},${playerY.toStringAsFixed(2)}  a:${playerA.toStringAsFixed(2)}';
@@ -351,14 +325,13 @@ void main() async {
         maxWidth: terminal.bounds().width,
       );
     }
-
-    terminal.draw();
   }
 
-  final timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
-    final now = clock.elapsed;
-    final dt = (now - lastElapsed).inMicroseconds / 1000000.0;
-    lastElapsed = now;
+  /// Advance the animation by a frame.
+  void advance(Duration delta) {
+    if (paused) return;
+    elapsed += delta;
+    final dt = delta.inMicroseconds / 1000000;
     if (dt > 0) {
       fpsEstimate = fpsEstimate == 0
           ? (1.0 / dt)
@@ -366,48 +339,88 @@ void main() async {
     }
     frameCount++;
 
-    if (!paused) {
-      // Subtle idle sway to show motion even when standing still.
-      if (frameCount % 120 == 0) {
-        playerA += 0.0001;
-      }
+    if (frameCount % 120 == 0) playerA += 0.0001;
+  }
+
+  /// Handle a key shared by native and browser hosts.
+  void handle(String key) {
+    switch (key) {
+      case 'w' || 'up':
+        moveBy(moveSpeed * 0.09);
+      case 's' || 'down':
+        moveBy(-moveSpeed * 0.09);
+      case 'a' || 'left':
+        turnBy(-rotateSpeed * 0.09);
+      case 'd' || 'right':
+        turnBy(rotateSpeed * 0.09);
+      case 'j':
+        strafeBy(-moveSpeed * 0.08);
+      case 'l':
+        strafeBy(moveSpeed * 0.08);
+      case 'm':
+        showMiniMap = !showMiniMap;
+      case 'p' || ' ':
+        paused = !paused;
+      case 'r':
+        playerX = 10.5;
+        playerY = 6.5;
+        playerA = 0;
     }
+  }
+}
+
+void main() async {
+  final terminal = Terminal();
+  await terminal.start();
+  terminal.enterAltScreen();
+  terminal.hideCursor();
+  terminal.setScrollOptim(false);
+  terminal.setSynchronizedOutput(true);
+
+  final scene = RaycastMaze();
+  final clock = Stopwatch()..start();
+  var last = clock.elapsed;
+  void render() {
+    terminal.clear();
+    scene.paint(terminal);
+    terminal.draw();
+  }
+
+  final timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
+    final now = clock.elapsed;
+    scene.advance(now - last);
+    last = now;
     render();
   });
-
   try {
     render();
     await for (final event in terminal.events) {
       if (event is WindowSizeEvent) {
-        handleResize(event.width, event.height);
-        render();
-        continue;
-      }
-      if (event is! KeyEvent) continue;
-
-      if (event.matchString('q', 'esc', 'ctrl+c')) {
-        break;
-      } else if (event.matchString('w', 'up')) {
-        moveBy(moveSpeed * 0.09);
-      } else if (event.matchString('s', 'down')) {
-        moveBy(-moveSpeed * 0.09);
-      } else if (event.matchString('a', 'left')) {
-        turnBy(-rotateSpeed * 0.09);
-      } else if (event.matchString('d', 'right')) {
-        turnBy(rotateSpeed * 0.09);
-      } else if (event.matchString('j')) {
-        strafeBy(-moveSpeed * 0.08);
-      } else if (event.matchString('l')) {
-        strafeBy(moveSpeed * 0.08);
-      } else if (event.matchString('m')) {
-        showMiniMap = !showMiniMap;
-      } else if (event.matchString('p', ' ')) {
-        paused = !paused;
-      } else if (event.matchString('r')) {
-        playerX = 10.5;
-        playerY = 6.5;
-        playerA = 0.0;
-        hardClear = true;
+        terminal.resize(event.width, event.height);
+        terminal.clearScreen();
+      } else if (event is KeyEvent) {
+        if (event.matchString('q', 'esc', 'ctrl+c')) break;
+        for (final key in const [
+          'up',
+          'down',
+          'left',
+          'right',
+          'w',
+          'a',
+          's',
+          'd',
+          'j',
+          'l',
+          'm',
+          'p',
+          ' ',
+          'r',
+        ]) {
+          if (event.matchString(key)) {
+            scene.handle(key);
+            break;
+          }
+        }
       }
       render();
     }

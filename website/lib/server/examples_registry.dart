@@ -18,6 +18,9 @@ class ExampleEntry {
     this.entryId,
     this.entrySource,
     this.entrySymbol,
+    this.modelFactory,
+    this.port,
+    this.answers,
     this.frameTick = false,
     this.mouse = false,
     this.browserHeight,
@@ -39,6 +42,9 @@ class ExampleEntry {
       entryId: browser['entryId'] as String?,
       entrySource: browser['entrySource'] as String?,
       entrySymbol: browser['entrySymbol'] as String?,
+      modelFactory: browser['modelFactory'] as String?,
+      port: browser['port'] as String?,
+      answers: (browser['answers'] as List?)?.cast<String>(),
       frameTick: browser['frameTick'] == true,
       mouse: browser['mouse'] == true,
       browserHeight: (browser['height'] as num?)?.toInt(),
@@ -58,6 +64,15 @@ class ExampleEntry {
   final String? entryId;
   final String? entrySource;
   final String? entrySymbol;
+
+  /// Named constructor or static factory for a TEA model.
+  final String? modelFactory;
+
+  /// Corresponding example in the TUI catalog, when present.
+  final String? port;
+
+  /// Script for a line-oriented program. Null selects live terminal input.
+  final List<String>? answers;
   final bool frameTick;
   final bool mouse;
 
@@ -136,8 +151,7 @@ class ExamplesRegistry {
   /// repeat across categories in the registry).
   String routeFor(ExampleEntry entry) => '/docs/examples/${entry.category}/${entry.slug}';
 
-  List<ExampleEntry> inCategory(String category) =>
-      entries.where((e) => e.category == category).toList();
+  List<ExampleEntry> inCategory(String category) => entries.where((e) => e.category == category).toList();
 
   String categoryLabel(String id) {
     for (final category in categories) {

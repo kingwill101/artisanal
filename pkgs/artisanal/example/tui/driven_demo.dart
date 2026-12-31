@@ -55,7 +55,7 @@ Future<void> main() async {
   // The driver is a separate async loop and only ever receives the runtime.
   final result = await DrivenDriver().run(
     program.agentRuntime!,
-    onLine: stdout.writeln,
+    onLine: print,
   );
 
   if (program.isRunning) program.quit();

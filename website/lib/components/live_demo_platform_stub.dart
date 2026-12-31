@@ -9,7 +9,7 @@ class _NoopWarm implements LiveDemoWarmHandle {
   void dispose() {}
 }
 
-LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm) =>
+LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm, {void Function()? onCold}) =>
     const _NoopWarm();
 
 LiveDemoSessionHandle? startLiveDemoSession({

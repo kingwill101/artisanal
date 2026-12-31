@@ -917,7 +917,8 @@
         "kind": "widgets",
         "entryId": "image",
         "entrySource": "pkgs/artisanal_widgets/example/image/main.dart",
-        "entrySymbol": "ImageDemo"
+        "entrySymbol": "ImageDemo",
+        "port": "image"
       }
     },
     {
@@ -1829,12 +1830,22 @@
     {
       "slug": "chat",
       "title": "Chat",
-      "tagline": "The chat examples shows a basic chat application with a multi-line textarea input.",
+      "tagline": "Compose messages in a multiline text area and send them to the chat.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/chat/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/chat/chat.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/chat/main.dart",
-      "order": 5
+      "order": 5,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "chat",
+        "entrySource": "pkgs/artisanal/example/tui/examples/chat/main.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": false,
+        "mouse": true,
+        "port": "chat"
+      }
     },
     {
       "slug": "components-host",
@@ -1851,7 +1862,8 @@
         "entryId": "components_host",
         "entrySource": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
         "entrySymbol": "createBrowserModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "components"
       }
     },
     {
@@ -2136,7 +2148,16 @@
       "source": "pkgs/artisanal/example/tui/examples/list-default/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/list-default/list-default.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/list-default/main.dart",
-      "order": 26
+      "order": 26,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "list_default",
+        "entrySource": "pkgs/artisanal/example/tui/examples/list-default/main.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": false,
+        "mouse": true
+      }
     },
     {
       "slug": "list-fancy",
@@ -2156,7 +2177,16 @@
       "source": "pkgs/artisanal/example/tui/examples/list-simple/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/list-simple/list-simple.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/list-simple/main.dart",
-      "order": 28
+      "order": 28,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "list_simple",
+        "entrySource": "pkgs/artisanal/example/tui/examples/list-simple/main.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": false,
+        "mouse": true
+      }
     },
     {
       "slug": "macro-recorder",
@@ -2183,7 +2213,8 @@
         "entryId": "markdown",
         "entrySource": "pkgs/artisanal/example/tui/examples/markdown/main.dart",
         "entrySymbol": "MarkdownExample",
-        "modelFactory": "initial"
+        "modelFactory": "initial",
+        "port": "markdown"
       }
     },
     {
@@ -2493,7 +2524,17 @@
       "source": "pkgs/artisanal/example/tui/examples/table/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/table/table.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/table/main.dart",
-      "order": 51
+      "order": 51,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "table",
+        "entrySource": "pkgs/artisanal/example/tui/examples/table/main.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": false,
+        "mouse": true,
+        "port": "table"
+      }
     },
     {
       "slug": "table-resize",
@@ -2620,7 +2661,8 @@
         "kind": "tea",
         "entryId": "uv_input",
         "entrySource": "pkgs/artisanal/example/tui/examples/uv-input/main.dart",
-        "entrySymbol": "createBrowserModel"
+        "entrySymbol": "createBrowserModel",
+        "port": "keys"
       }
     },
     {
@@ -2723,7 +2765,8 @@
         "entryId": "agent",
         "entrySource": "pkgs/artisanal/example/tui/agent_demo.dart",
         "entrySymbol": "AgentDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "agent"
       }
     },
     {
@@ -2740,7 +2783,8 @@
         "entryId": "agent_chat",
         "entrySource": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
         "entrySymbol": "AgentChatDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "agent-chat"
       }
     },
     {
@@ -2773,7 +2817,8 @@
         "entryId": "assistant",
         "entrySource": "pkgs/artisanal/example/tui/assistant_demo.dart",
         "entrySymbol": "AssistantDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "assistant"
       }
     },
     {
@@ -2842,7 +2887,8 @@
         "entryId": "dashboard",
         "entrySource": "pkgs/artisanal/example/tui/dashboard_demo.dart",
         "entrySymbol": "DashboardModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "dashboard"
       }
     },
     {
@@ -2859,7 +2905,8 @@
         "entryId": "deploy",
         "entrySource": "pkgs/artisanal/example/tui/deploy_demo.dart",
         "entrySymbol": "DeployDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "deploy"
       }
     },
     {
@@ -2875,17 +2922,29 @@
         "kind": "tea",
         "entryId": "disk",
         "entrySource": "pkgs/artisanal/example/tui/disk_demo.dart",
-        "entrySymbol": "DiskDemoModel"
+        "entrySymbol": "DiskDemoModel",
+        "port": "disk"
       }
     },
     {
       "slug": "driven",
       "title": "Driven Agent",
-      "tagline": "External-driver demo: a deterministic script drives a small hosted TEA app through AgentRuntime.snapshot and AgentRuntime.act.",
+      "tagline": "Watch a script inspect and operate a running app through the agent API.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/driven_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/driven_demo.dart",
-      "order": 76
+      "order": 76,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "driven",
+        "entrySource": "pkgs/artisanal/example/tui/driven_demo.dart",
+        "entrySymbol": "main",
+        "frameTick": false,
+        "mouse": true,
+        "answers": [],
+        "port": "driven"
+      }
     },
     {
       "slug": "earth",
@@ -2901,17 +2960,28 @@
         "entryId": "earth",
         "entrySource": "pkgs/artisanal/example/tui/earth_demo.dart",
         "entrySymbol": "EarthDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "earth"
       }
     },
     {
       "slug": "ember-lite",
       "title": "Ember-lite",
-      "tagline": "An ember-lite cave shooter proof built on the J1 game helpers.",
+      "tagline": "Use the arrows to move through the arena and Space to fire.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ember_lite_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/ember_lite_demo.dart",
-      "order": 78
+      "order": 78,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "ember_lite",
+        "entrySource": "pkgs/artisanal/example/tui/ember_lite_demo.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "ember"
+      }
     },
     {
       "slug": "events",
@@ -2927,7 +2997,8 @@
         "entryId": "events",
         "entrySource": "pkgs/artisanal/example/tui/events_demo.dart",
         "entrySymbol": "EventsModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "events"
       }
     },
     {
@@ -2943,13 +3014,14 @@
         "kind": "tea",
         "entryId": "finder",
         "entrySource": "pkgs/artisanal/example/tui/finder_demo.dart",
-        "entrySymbol": "FinderDemoModel"
+        "entrySymbol": "FinderDemoModel",
+        "port": "finder"
       }
     },
     {
       "slug": "fireworks",
       "title": "Fireworks",
-      "tagline": "A deterministic fireworks show rendered through a braille PixelCanvas.",
+      "tagline": "Click the sky or press Space to launch fireworks. Press C to clear the sky.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/fireworks_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/fireworks_demo.dart",
@@ -2960,7 +3032,8 @@
         "entryId": "fireworks",
         "entrySource": "pkgs/artisanal/example/tui/fireworks_demo.dart",
         "entrySymbol": "FireworksDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "fireworks"
       }
     },
     {
@@ -2977,7 +3050,8 @@
         "entryId": "fluid",
         "entrySource": "pkgs/artisanal/example/tui/fluid_demo.dart",
         "entrySymbol": "FluidDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "fluid"
       }
     },
     {
@@ -3009,7 +3083,8 @@
         "kind": "tea",
         "entryId": "frame_glide",
         "entrySource": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
-        "entrySymbol": "GlideModel"
+        "entrySymbol": "GlideModel",
+        "port": "glide"
       }
     },
     {
@@ -3051,7 +3126,8 @@
         "entryId": "globe",
         "entrySource": "pkgs/artisanal/example/tui/globe_demo.dart",
         "entrySymbol": "GlobeDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "globe"
       }
     },
     {
@@ -3085,7 +3161,8 @@
         "entryId": "graph",
         "entrySource": "pkgs/artisanal/example/tui/graph_demo.dart",
         "entrySymbol": "GraphDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "graph"
       }
     },
     {
@@ -3101,7 +3178,8 @@
         "kind": "tea",
         "entryId": "ink",
         "entrySource": "pkgs/artisanal/example/tui/ink_demo.dart",
-        "entrySymbol": "InkDemoModel"
+        "entrySymbol": "InkDemoModel",
+        "port": "ink"
       }
     },
     {
@@ -3118,7 +3196,8 @@
         "entryId": "koi",
         "entrySource": "pkgs/artisanal/example/tui/koi_demo.dart",
         "entrySymbol": "KoiDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "koi"
       }
     },
     {
@@ -3134,7 +3213,8 @@
         "kind": "tea",
         "entryId": "layout_splits",
         "entrySource": "pkgs/artisanal/example/tui/layout_demo.dart",
-        "entrySymbol": "LayoutDemoModel"
+        "entrySymbol": "LayoutDemoModel",
+        "port": "layout"
       }
     },
     {
@@ -3151,7 +3231,8 @@
         "entryId": "logs",
         "entrySource": "pkgs/artisanal/example/tui/logs_demo.dart",
         "entrySymbol": "LogDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "logs"
       }
     },
     {
@@ -3183,17 +3264,36 @@
         "kind": "tea",
         "entryId": "million",
         "entrySource": "pkgs/artisanal/example/tui/million_demo.dart",
-        "entrySymbol": "MillionDemoModel"
+        "entrySymbol": "MillionDemoModel",
+        "port": "million"
       }
     },
     {
       "slug": "prompts",
       "title": "Prompt Showcase",
-      "tagline": "Console prompt showcase for text, select, confirm, secret, number, and multi-select prompts.",
+      "tagline": "Watch a scripted sequence of project setup questions and answers.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/prompts_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/prompts_demo.dart",
-      "order": 96
+      "order": 96,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "prompts",
+        "entrySource": "pkgs/artisanal/example/tui/prompts_demo.dart",
+        "entrySymbol": "main",
+        "frameTick": false,
+        "mouse": true,
+        "answers": [
+          "demo",
+          "1",
+          "y",
+          "sample",
+          "3",
+          "0, 2"
+        ],
+        "port": "prompts"
+      }
     },
     {
       "slug": "radar",
@@ -3209,7 +3309,8 @@
         "entryId": "radar",
         "entrySource": "pkgs/artisanal/example/tui/radar_demo.dart",
         "entrySymbol": "RadarDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "radar"
       }
     },
     {
@@ -3226,7 +3327,8 @@
         "entryId": "regions",
         "entrySource": "pkgs/artisanal/example/tui/regions_demo.dart",
         "entrySymbol": "RegionsDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "regions"
       }
     },
     {
@@ -3243,7 +3345,8 @@
         "entryId": "ridgeline",
         "entrySource": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
         "entrySymbol": "RidgelineDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "ridgeline"
       }
     },
     {
@@ -3260,17 +3363,28 @@
         "entryId": "rollout",
         "entrySource": "pkgs/artisanal/example/tui/rollout_demo.dart",
         "entrySymbol": "RolloutDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "rollout"
       }
     },
     {
       "slug": "runner",
       "title": "Runner",
-      "tagline": "An endless runner built on the J1 game helpers.",
+      "tagline": "Press Space to jump and Down to duck. Press R to restart.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/runner_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/runner_demo.dart",
-      "order": 101
+      "order": 101,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "runner",
+        "entrySource": "pkgs/artisanal/example/tui/runner_demo.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "runner"
+      }
     },
     {
       "slug": "selection",
@@ -3285,7 +3399,8 @@
         "kind": "tea",
         "entryId": "selection",
         "entrySource": "pkgs/artisanal/example/tui/selection_demo.dart",
-        "entrySymbol": "SelectionDemoModel"
+        "entrySymbol": "SelectionDemoModel",
+        "port": "selection"
       }
     },
     {
@@ -3302,17 +3417,28 @@
         "entryId": "shader",
         "entrySource": "pkgs/artisanal/example/tui/shader_demo.dart",
         "entrySymbol": "ShaderDemoModel",
-        "frameTick": true
+        "frameTick": true,
+        "port": "shader"
       }
     },
     {
       "slug": "shooter",
       "title": "Shooter",
-      "tagline": "A top-down arena shooter built on the J1 game helpers.",
+      "tagline": "Move with WASD, fire with Space and restart with R.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/shooter_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/shooter_demo.dart",
-      "order": 104
+      "order": 104,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "shooter",
+        "entrySource": "pkgs/artisanal/example/tui/shooter_demo.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "shooter"
+      }
     },
     {
       "slug": "socket-host",
@@ -3326,11 +3452,21 @@
     {
       "slug": "trace",
       "title": "Trace Waterfall",
-      "tagline": "A request-trace waterfall viewer built on TuiTrace event shapes.",
+      "tagline": "Explore a checkout request by service. Use the arrows to select a span and Space to pause.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/trace_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/trace_demo.dart",
-      "order": 106
+      "order": 106,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "trace",
+        "entrySource": "pkgs/artisanal/example/tui/trace_demo.dart",
+        "entrySymbol": "TraceDemoModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "trace"
+      }
     },
     {
       "slug": "unicode",
@@ -3345,7 +3481,141 @@
         "kind": "tea",
         "entryId": "unicode",
         "entrySource": "pkgs/artisanal/example/tui/unicode_demo.dart",
-        "entrySymbol": "UnicodeDemoModel"
+        "entrySymbol": "UnicodeDemoModel",
+        "port": "unicode"
+      }
+    },
+    {
+      "slug": "desktop",
+      "title": "Tiny desktop",
+      "tagline": "Drag windows by their title bars. Click a taskbar item to bring it forward.",
+      "category": "widgets",
+      "source": "pkgs/artisanal_widgets/example/desktop/main.dart",
+      "run": "dart run pkgs/artisanal_widgets/example/desktop/main.dart",
+      "order": 97,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "desktop",
+        "entrySource": "pkgs/artisanal_widgets/example/desktop/main.dart",
+        "entrySymbol": "DesktopDemo",
+        "frameTick": false,
+        "mouse": true,
+        "port": "desktop"
+      }
+    },
+    {
+      "slug": "motion_glide",
+      "title": "Motion and glide",
+      "tagline": "Move between rows to see springs, transitions and animated charts.",
+      "category": "widgets",
+      "source": "pkgs/artisanal_widgets/example/motion_glide/main.dart",
+      "run": "dart run pkgs/artisanal_widgets/example/motion_glide/main.dart",
+      "order": 98,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "motion_glide",
+        "entrySource": "pkgs/artisanal_widgets/example/motion_glide/main.dart",
+        "entrySymbol": "MotionGlideDemo",
+        "frameTick": true,
+        "mouse": true,
+        "port": "motion"
+      }
+    },
+    {
+      "slug": "maze",
+      "title": "Raycast maze",
+      "tagline": "Walk with W and S, turn with A and D, and press M for the map.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/maze_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/maze_demo.dart",
+      "order": 108,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "maze",
+        "entrySource": "pkgs/artisanal/example/tui/maze_demo.dart",
+        "entrySymbol": "createBrowserModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "maze"
+      }
+    },
+    {
+      "slug": "hello",
+      "title": "Hello",
+      "tagline": "Type a message, press Enter and scroll through the conversation.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/hello_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/hello_demo.dart",
+      "order": 109,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "hello",
+        "entrySource": "pkgs/artisanal/example/tui/hello_demo.dart",
+        "entrySymbol": "HelloModel",
+        "frameTick": false,
+        "mouse": true,
+        "port": "hello"
+      }
+    },
+    {
+      "slug": "picker",
+      "title": "Fruit picker",
+      "tagline": "Type to filter, use the arrows to move, Enter to pick and Tab to add fruit.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/picker_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/picker_demo.dart",
+      "order": 110,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "picker",
+        "entrySource": "pkgs/artisanal/example/tui/picker_demo.dart",
+        "entrySymbol": "PickerModel",
+        "frameTick": false,
+        "mouse": true,
+        "port": "picker"
+      }
+    },
+    {
+      "slug": "rendering",
+      "title": "Rendering changes",
+      "tagline": "Follow the cells changed by each frame and the bytes emitted by the renderer.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/rendering_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/rendering_demo.dart",
+      "order": 111,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "rendering",
+        "entrySource": "pkgs/artisanal/example/tui/rendering_demo.dart",
+        "entrySymbol": "RenderingModel",
+        "frameTick": true,
+        "mouse": true,
+        "port": "rendering"
+      }
+    },
+    {
+      "slug": "prompt",
+      "title": "Interactive prompts",
+      "tagline": "Enter a project, choose an environment and select features with Space.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/prompt_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/prompt_demo.dart",
+      "order": 112,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "prompt",
+        "entrySource": "pkgs/artisanal/example/tui/prompt_demo.dart",
+        "entrySymbol": "main",
+        "frameTick": false,
+        "mouse": true,
+        "port": "prompt"
       }
     }
   ]

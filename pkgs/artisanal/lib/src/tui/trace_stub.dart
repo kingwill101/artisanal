@@ -3,45 +3,8 @@
 /// Debug tracing utilities — web stub with no-op tracer.
 library;
 
-/// Trace categories for filtering and grouping trace output.
-enum TraceTag {
-  input,
-  queue,
-  dispatch,
-  rebuild,
-  layout,
-  paint,
-  render,
-  flush,
-  focus,
-  scroll,
-  metrics,
-  cmd,
-  general,
-}
-
-/// Structured trace event names emitted by [TuiTrace.event].
-final class TraceEventType {
-  const TraceEventType._();
-
-  static const String inputBatch = 'input.batch';
-  static const String windowSize = 'window.size';
-}
-
-/// A structured event decoded from one trace log line.
-final class TraceEventRecord {
-  const TraceEventRecord({
-    required this.timestampUs,
-    required this.tag,
-    required this.type,
-    required this.fields,
-  });
-
-  final int timestampUs;
-  final TraceTag tag;
-  final String type;
-  final Map<String, Object?> fields;
-}
+import 'trace_event.dart';
+export 'trace_event.dart' show TraceTag, TraceEventRecord, TraceEventType;
 
 /// A timing span for hierarchical tracing.
 final class TraceSpan {
@@ -127,7 +90,8 @@ final class TuiTrace {
 
   static void logTrace(String line) {}
 
-  static TraceEventRecord? parseEventLine(String line) => null;
+  static TraceEventRecord? parseEventLine(String line) =>
+      TraceEventCodec.parseEventLine(line);
 
   static TraceEventRecord? tryParseEventLine(String line) =>
       parseEventLine(line);

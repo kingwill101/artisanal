@@ -202,9 +202,12 @@ tui.ListModel _buildList() {
   );
 }
 
+/// Builds the same list for the browser and terminal.
+ListSimpleModel createBrowserModel() => ListSimpleModel(list: _buildList());
+
 Future<void> main() async {
   await tui.runProgram(
-    ListSimpleModel(list: _buildList()),
+    createBrowserModel(),
     options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

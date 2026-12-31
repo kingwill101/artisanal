@@ -21,14 +21,12 @@ export 'writer.dart'
     show
         Writer,
         resetWriter,
+        runWithWriter,
         Print,
         PrintAll,
         Println,
         PrintlnAll,
         Printf,
-        Fprint,
-        Fprintln,
-        Fprintf,
         Sprint,
         SprintAll,
         Sprintln,
@@ -36,3 +34,7 @@ export 'writer.dart'
         Sprintf,
         SprintfAll,
         stringForProfile;
+// IOSink helpers are available only on the native platform.
+export 'writer_stub.dart'
+    if (dart.library.io) 'writer_impl.dart'
+    hide createWriter;

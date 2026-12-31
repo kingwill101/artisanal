@@ -4,6 +4,12 @@
 for status messages, questions, tables, progress, and errors without managing
 ANSI sequences or terminal capabilities yourself.
 
+For concurrent tasks, use `ConsoleDefaults.runWithBackend(backend, body)`
+to scope the defaults for consoles created inside `body`, including after
+an `await`. Existing consoles keep their original callbacks. For styled
+helpers such as `Println`, use `runWithWriter(renderer, body)` from
+`package:artisanal/style.dart`. Both scopes can be nested.
+
 ## Quick start
 
 ```dart full

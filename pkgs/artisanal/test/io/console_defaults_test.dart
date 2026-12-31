@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
@@ -27,8 +28,7 @@ final class _FakeConsoleBackend extends ConsoleBackend {
   void writeErrorRaw(String text) => errorRaw.write(text);
 
   @override
-  String? readLine() =>
-      _index < answers.length ? answers[_index++] : null;
+  String? readLine() => _index < answers.length ? answers[_index++] : null;
 
   @override
   bool get inputIsTerminal => terminal;
@@ -48,6 +48,31 @@ final class _FakeConsoleBackend extends ConsoleBackend {
 }
 
 void main() {
+  test('overlapping async runs isolate console and styled output', () async {
+    final backend = ConsoleDefaults.backend;
+    final writer = style.Writer;
+    Future<void> run(String label) async {
+      final capture = _FakeConsoleBackend(terminal: true);
+      final renderer = StringRenderer();
+      await ConsoleDefaults.runWithBackend(
+        capture,
+        () => style.runWithWriter(renderer, () async {
+          await Future<void>.delayed(Duration.zero);
+          Console().writeln(label);
+          style.Println(label);
+          style.Writer = StringRenderer();
+          ConsoleDefaults.backend = _FakeConsoleBackend();
+        }),
+      );
+      expect(capture.lines, [label]);
+      expect(renderer.stringOutput, '$label\n');
+    }
+
+    await Future.wait([run('first'), run('second')]);
+    expect(ConsoleDefaults.backend, same(backend));
+    expect(style.Writer, same(writer));
+  });
+
   test('Console() routes implicit I/O through the installed backend', () async {
     final previous = ConsoleDefaults.backend;
     final backend = _FakeConsoleBackend(answers: <String?>['Ada', null]);
@@ -103,20 +128,23 @@ void main() {
     console.dispose();
   });
 
-  test('base ConsoleBackend defaults are no-op writers and EOF reads', () async {
-    const backend = ConsoleBackend();
-    expect(backend.inputIsTerminal, isFalse);
-    expect(backend.readLine(), isNull);
-    expect(await backend.notify('title'), isFalse);
-    backend.writeLine('dropped');
-    backend.writeErrorLine('dropped');
-    backend.writeRaw('dropped');
-    backend.writeErrorRaw('dropped');
+  test(
+    'base ConsoleBackend defaults are no-op writers and EOF reads',
+    () async {
+      const backend = ConsoleBackend();
+      expect(backend.inputIsTerminal, isFalse);
+      expect(backend.readLine(), isNull);
+      expect(await backend.notify('title'), isFalse);
+      backend.writeLine('dropped');
+      backend.writeErrorLine('dropped');
+      backend.writeRaw('dropped');
+      backend.writeErrorRaw('dropped');
 
-    final terminal = backend.createPromptTerminal();
-    expect(terminal.isTerminal, isFalse);
-    expect(terminal.supportsAnsi, isFalse);
-    expect(terminal.readByte(), -1);
-    expect(terminal.readLine(), isNull);
-  });
+      final terminal = backend.createPromptTerminal();
+      expect(terminal.isTerminal, isFalse);
+      expect(terminal.supportsAnsi, isFalse);
+      expect(terminal.readByte(), -1);
+      expect(terminal.readLine(), isNull);
+    },
+  );
 }

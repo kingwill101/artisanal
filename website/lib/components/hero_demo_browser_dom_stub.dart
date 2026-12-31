@@ -4,3 +4,5 @@
 String? heroTabNavigationKey(Object event) => null;
 
 void focusHeroElement(String id) {}
+
+Future<String> fetchDemoSource(String route) async => '';

@@ -19,6 +19,7 @@ dependencies:
   web: ^1.1.0
 
 dev_dependencies:
+  analyzer: ^12.1.0
   build_runner: 2.15.1
   build_web_compilers: 4.8.5
   jaspr_builder: 0.23.5
