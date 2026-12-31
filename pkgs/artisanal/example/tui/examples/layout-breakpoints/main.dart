@@ -29,6 +29,9 @@ void main() async {
   await tui.runProgram(_BreakpointDemoModel(width: 0, height: 0));
 }
 
+/// Browser live-demo entry: initial model state without CLI arguments.
+tui.Model createBrowserModel() => _BreakpointDemoModel(width: 0, height: 0);
+
 final class _BreakpointDemoModel implements tui.Model {
   const _BreakpointDemoModel({
     required this.width,

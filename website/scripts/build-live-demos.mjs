@@ -7,8 +7,17 @@
 //      path traversal, unsupported runtime);
 //   2. generates ONE Dart dispatcher source in the gitignored `.live-demos/`
 //      directory, with deferred imports per demo and a stable id -> loader +
-//      explicit start API; widgets demos get a generated wrapper that builds
-//      WidgetApp(root) around the registry's widget factory symbol;
+//      explicit start API. For tea entries `entrySymbol` can be either:
+//        - the legacy top-level factory function (counter's
+//          `createBrowserModel`): the demo file is deferred-imported directly;
+//        - a public `Model` class declared in `entrySource`: a generated
+//          wrapper (`demo_<id>.dart`) is deferred-imported and exposes
+//          `Model createBrowserModel() => <ModelClass>();` (or
+//          `<ModelClass>.<modelFactory>()` when the optional `modelFactory`
+//          names a no-argument named constructor / static factory such as
+//          `initial`).
+//      Widgets demos get a generated wrapper that builds WidgetApp(root) around
+//      the registry's widget factory symbol;
 //   3. compiles the dispatcher with `dart compile wasm --enable-deferred-loading
 //      -O4 --no-source-maps` into a staging directory, verifies the expected
 //      base/support/deferred outputs, and atomically publishes them to
@@ -112,6 +121,28 @@ function dartString(value) {
   return JSON.stringify(value);
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Returns the header (from `class` up to the opening brace) of a Dart class
+// declaration named `name`. Ignores matches inside line comments.
+function findDartClassHeader(sourceText, name) {
+  const pattern = new RegExp(
+    `\\bclass\\s+${escapeRegExp(name)}\\b`,
+    'g',
+  );
+  let match;
+  while ((match = pattern.exec(sourceText))) {
+    const lineStart = sourceText.lastIndexOf('\n', match.index) + 1;
+    const prefix = sourceText.slice(lineStart, match.index);
+    if (prefix.includes('//')) continue;
+    const brace = sourceText.indexOf('{', match.index);
+    return sourceText.slice(match.index, brace < 0 ? sourceText.length : brace);
+  }
+  return null;
+}
+
 function posixRelative(fromDir, toFile) {
   const rel = relative(fromDir, toFile).split(sep).join('/');
   return rel.startsWith('.') ? rel : `./${rel}`;
@@ -168,23 +199,75 @@ function validateRegistry(registry) {
     }
 
     const symbol = browser.entrySymbol;
-    if (typeof symbol !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(symbol)) {
+    const symbolIsValid =
+      typeof symbol === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(symbol);
+    if (!symbolIsValid) {
       fail(`${label}: browser.entrySymbol must be a Dart identifier (got ${JSON.stringify(symbol)})`);
     }
+    const modelFactory = browser.modelFactory;
+    const modelFactoryIsValid =
+      modelFactory === undefined ||
+      (typeof modelFactory === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(modelFactory));
+    if (!modelFactoryIsValid) {
+      fail(`${label}: browser.modelFactory must be a Dart identifier (got ${JSON.stringify(modelFactory)})`);
+    }
+    if (browser.modelFactory !== undefined && browser.kind !== 'tea') {
+      fail(`${label}: browser.modelFactory is only supported for kind "tea"`);
+    }
     const sourcePath = resolveSourcePath(browser.entrySource, label);
-    if (sourcePath && typeof symbol === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(symbol)) {
+    let entryMode = 'factory';
+    if (sourcePath && symbolIsValid) {
       const sourceText = readFileSync(sourcePath.absolute, 'utf8');
-      const symbolPattern = new RegExp(`\\b${symbol}\\b`);
+      const symbolPattern = new RegExp(`\\b${escapeRegExp(symbol)}\\b`);
       if (!symbolPattern.test(sourceText)) {
         fail(`${label}: entrySymbol "${symbol}" not found in ${browser.entrySource}`);
+      }
+      if (browser.kind === 'tea') {
+        const classHeader = findDartClassHeader(sourceText, symbol);
+        if (classHeader) {
+          entryMode = 'class';
+          if (symbol.startsWith('_')) {
+            fail(
+              `${label}: entrySymbol "${symbol}" is a private Model class; ` +
+                'add a public createBrowserModel factory instead',
+            );
+          }
+          if (!/\bModel\b/.test(classHeader)) {
+            fail(`${label}: entrySymbol "${symbol}" is not a Model class`);
+          }
+          if (modelFactoryIsValid && typeof modelFactory === 'string') {
+            const escapedSymbol = escapeRegExp(symbol);
+            const escapedFactory = escapeRegExp(modelFactory);
+            const namedCtorPattern = new RegExp(
+              `\\b${escapedSymbol}\\s*\\.\\s*${escapedFactory}\\s*\\(`,
+            );
+            const staticPattern = new RegExp(
+              `\\bstatic\\b[^;{}]*\\b${escapedFactory}\\s*\\(`,
+            );
+            if (!namedCtorPattern.test(sourceText) && !staticPattern.test(sourceText)) {
+              fail(
+                `${label}: modelFactory "${modelFactory}" not found on ${symbol} in ${browser.entrySource}`,
+              );
+            }
+          }
+        } else {
+          if (browser.modelFactory !== undefined) {
+            fail(`${label}: browser.modelFactory requires entrySymbol to name a Model class`);
+          }
+          if (symbol.startsWith('_')) {
+            fail(`${label}: entrySymbol "${symbol}" must be public`);
+          }
+        }
       }
     }
     if (sourcePath && typeof id === 'string' && /^[a-z][a-z0-9_]*$/.test(id)) {
       demos.push({
         id,
         kind: browser.kind,
+        entryMode,
         entrySource: sourcePath.relative,
         entrySymbol: symbol,
+        modelFactory: typeof modelFactory === 'string' ? modelFactory : null,
         sourceAbsolute: sourcePath.absolute,
         slug: entry.slug,
         title: entry.title,
@@ -207,10 +290,30 @@ function generateSource(demos) {
   for (const demo of demos) {
     const alias = `demo_${demo.id}`;
     const relSource = posixRelative(srcDir, demo.sourceAbsolute);
-    if (demo.kind === 'tea') {
+    if (demo.kind === 'tea' && demo.entryMode === 'class') {
+      const wrapperName = `demo_${demo.id}.dart`;
+      const constructorCall = demo.modelFactory
+        ? `${demo.entrySymbol}.${demo.modelFactory}()`
+        : `${demo.entrySymbol}()`;
+      const wrapper = `// GENERATED FILE — DO NOT EDIT.\n` +
+        `// Regenerated by website/scripts/build-live-demos.mjs from website/scripts/examples.json.\n` +
+        `// ignore_for_file: depend_on_referenced_packages\n` +
+        `import 'package:artisanal/tui.dart' show Model;\n\n` +
+        `import ${dartString(relSource)} as root;\n\n` +
+        `// Browser-hosted TEA entry wrapper around the demo's public Model class.\n` +
+        `Model createBrowserModel() => root.${constructorCall};\n`;
+      writeFileSync(join(srcDir, wrapperName), wrapper);
+      imports.push(`import ${dartString(`./${wrapperName}`)}\n    deferred as ${alias};`);
+      cases.push(`    case ${dartString(demo.id)}:\n` +
+        `      await ${alias}.loadLibrary();\n` +
+        `      return _startTea(${alias}.createBrowserModel(), containerId);`);
+    } else if (demo.kind === 'tea') {
       imports.push(
         `import ${dartString(relSource)}\n    deferred as ${alias};`,
       );
+      cases.push(`    case ${dartString(demo.id)}:\n` +
+        `      await ${alias}.loadLibrary();\n` +
+        `      return _startTea(${alias}.${demo.entrySymbol}(), containerId);`);
     } else {
       const wrapperName = `demo_${demo.id}.dart`;
       const wrapper = `// GENERATED FILE — DO NOT EDIT.\n` +
@@ -223,19 +326,13 @@ function generateSource(demos) {
         `WidgetApp createBrowserWidgetApp() => WidgetApp(root.${demo.entrySymbol}());\n`;
       writeFileSync(join(srcDir, wrapperName), wrapper);
       imports.push(`import ${dartString(`./${wrapperName}`)}\n    deferred as ${alias};`);
-    }
-
-    loaderEntries.push(`  ${dartString(demo.id)}: () => ${alias}.loadLibrary(),`);
-    idEntries.push(`  ${dartString(demo.id)},`);
-    if (demo.kind === 'tea') {
-      cases.push(`    case ${dartString(demo.id)}:\n` +
-        `      await ${alias}.loadLibrary();\n` +
-        `      return _startTea(${alias}.${demo.entrySymbol}(), containerId);`);
-    } else {
       cases.push(`    case ${dartString(demo.id)}:\n` +
         `      await ${alias}.loadLibrary();\n` +
         `      return _startWidgets(${alias}.createBrowserWidgetApp(), containerId);`);
     }
+
+    loaderEntries.push(`  ${dartString(demo.id)}: () => ${alias}.loadLibrary(),`);
+    idEntries.push(`  ${dartString(demo.id)},`);
   }
 
   const dispatcher = `// GENERATED FILE — DO NOT EDIT.\n` +
@@ -458,11 +555,13 @@ const manifest = {
     wasm: `${baseName}.wasm`,
     support: `${baseName}.support.js`,
   },
-  demos: demos.map(({ id, kind, entrySource, entrySymbol }) => ({
+  demos: demos.map(({ id, kind, entryMode, entrySource, entrySymbol, modelFactory }) => ({
     id,
     kind,
+    entryMode,
     entrySource,
     entrySymbol,
+    ...(modelFactory ? { modelFactory } : {}),
   })),
   chunks,
   files: files.map((name) => ({
@@ -495,3 +594,9 @@ for (const file of manifest.files) {
   console.log(`  ${file.name.padEnd(28)} ${String(file.bytes).padStart(9)} B`);
 }
 console.log('  manifest.json');
+const wasmFiles = manifest.files.filter((file) => file.name.endsWith('.wasm'));
+const wasmBytes = wasmFiles.reduce((sum, file) => sum + file.bytes, 0);
+console.log(
+  `live-demos: ${wasmFiles.length} wasm file(s), ` +
+    `${(wasmBytes / (1024 * 1024)).toFixed(2)} MiB total`,
+);

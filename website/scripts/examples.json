@@ -1129,7 +1129,15 @@
       "source": "pkgs/artisanal/example/devtools_demo.dart",
       "gif": "pkgs/artisanal/assets/devtools_demo.gif",
       "run": "dart run pkgs/artisanal/example/devtools_demo.dart",
-      "order": 16
+      "order": 16,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "devtools_demo",
+        "entrySource": "pkgs/artisanal/example/devtools_demo.dart",
+        "entrySymbol": "DemoModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "multi-search-demo",
@@ -1149,7 +1157,15 @@
       "source": "pkgs/artisanal/example/uv_tui_demo.dart",
       "gif": "pkgs/artisanal/assets/uv_tui_demo.gif",
       "run": "dart run pkgs/artisanal/example/uv_tui_demo.dart",
-      "order": 18
+      "order": 18,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "uv_tui_demo",
+        "entrySource": "pkgs/artisanal/example/uv_tui_demo/model.dart",
+        "entrySymbol": "NexusModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "altscreen-toggle",
@@ -1159,7 +1175,14 @@
       "source": "pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/altscreen-toggle/altscreen-toggle.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
-      "order": 1
+      "order": 1,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "altscreen_toggle",
+        "entrySource": "pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
+        "entrySymbol": "AltScreenModel"
+      }
     },
     {
       "slug": "autocomplete",
@@ -1189,7 +1212,14 @@
       "source": "pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/cellbuffer/cellbuffer.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
-      "order": 4
+      "order": 4,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "cellbuffer",
+        "entrySource": "pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
+        "entrySymbol": "CellbufferModel"
+      }
     },
     {
       "slug": "chat",
@@ -1209,7 +1239,14 @@
       "source": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/components-host/components-host.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/components-host/main.dart",
-      "order": 6
+      "order": 6,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "components_host",
+        "entrySource": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "composable-views",
@@ -1219,7 +1256,15 @@
       "source": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/composable-views/composable-views.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/composable-views/main.dart",
-      "order": 7
+      "order": 7,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "composable_views",
+        "entrySource": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
+        "entrySymbol": "ComposableViewsModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "credit-card-form",
@@ -1229,7 +1274,15 @@
       "source": "pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/credit-card-form/credit-card-form.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
-      "order": 8
+      "order": 8,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "credit_card_form",
+        "entrySource": "pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
+        "entrySymbol": "CreditCardModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "debounce",
@@ -1239,7 +1292,14 @@
       "source": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/debounce/debounce.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/debounce/main.dart",
-      "order": 9
+      "order": 9,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "debounce",
+        "entrySource": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
+        "entrySymbol": "DebounceModel"
+      }
     },
     {
       "slug": "evidence-logging",
@@ -1269,7 +1329,15 @@
       "source": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/eyes/eyes.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/eyes/main.dart",
-      "order": 12
+      "order": 12,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "eyes",
+        "entrySource": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
+        "entrySymbol": "EyesModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "file-picker",
@@ -1289,7 +1357,15 @@
       "source": "pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/focus-blur/focus-blur.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
-      "order": 14
+      "order": 14,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "focus_blur",
+        "entrySource": "pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
+        "entrySymbol": "FocusBlurModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "fullscreen",
@@ -1319,7 +1395,15 @@
       "source": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/glamour/glamour.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/glamour/main.dart",
-      "order": 17
+      "order": 17,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "glamour",
+        "entrySource": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
+        "entrySymbol": "GlamourExample",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "harness_demo",
@@ -1329,7 +1413,14 @@
       "source": "pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/harness_demo/harness_demo.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
-      "order": 18
+      "order": 18,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "harness_demo",
+        "entrySource": "pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "help",
@@ -1339,7 +1430,14 @@
       "source": "pkgs/artisanal/example/tui/examples/help/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/help/help.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/help/main.dart",
-      "order": 19
+      "order": 19,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "help",
+        "entrySource": "pkgs/artisanal/example/tui/examples/help/main.dart",
+        "entrySymbol": "HelpModel"
+      }
     },
     {
       "slug": "hot_reload_test",
@@ -1349,7 +1447,14 @@
       "source": "pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/hot_reload_test/hot_reload_test.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
-      "order": 20
+      "order": 20,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "hot_reload_test",
+        "entrySource": "pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "http",
@@ -1389,7 +1494,14 @@
       "source": "pkgs/artisanal/example/tui/examples/layout/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/layout/layout.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/layout/main.dart",
-      "order": 24
+      "order": 24,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "layout",
+        "entrySource": "pkgs/artisanal/example/tui/examples/layout/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "layout-breakpoints",
@@ -1399,7 +1511,14 @@
       "source": "pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/layout-breakpoints/layout-breakpoints.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
-      "order": 25
+      "order": 25,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "layout_breakpoints",
+        "entrySource": "pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "list-default",
@@ -1449,7 +1568,15 @@
       "source": "pkgs/artisanal/example/tui/examples/markdown/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/markdown/markdown.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/markdown/main.dart",
-      "order": 30
+      "order": 30,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "markdown",
+        "entrySource": "pkgs/artisanal/example/tui/examples/markdown/main.dart",
+        "entrySymbol": "MarkdownExample",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "mouse",
@@ -1459,7 +1586,14 @@
       "source": "pkgs/artisanal/example/tui/examples/mouse/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/mouse/mouse.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/mouse/main.dart",
-      "order": 31
+      "order": 31,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "mouse",
+        "entrySource": "pkgs/artisanal/example/tui/examples/mouse/main.dart",
+        "entrySymbol": "MouseModel"
+      }
     },
     {
       "slug": "package-manager",
@@ -1469,7 +1603,15 @@
       "source": "pkgs/artisanal/example/tui/examples/package-manager/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/package-manager/package-manager.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/package-manager/main.dart",
-      "order": 32
+      "order": 32,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "package_manager",
+        "entrySource": "pkgs/artisanal/example/tui/examples/package-manager/main.dart",
+        "entrySymbol": "PackageManagerModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "pager",
@@ -1509,7 +1651,14 @@
       "source": "pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/prevent-quit/prevent-quit.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
-      "order": 36
+      "order": 36,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "prevent_quit",
+        "entrySource": "pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
+        "entrySymbol": "PreventQuitModel"
+      }
     },
     {
       "slug": "progress-animated",
@@ -1519,7 +1668,14 @@
       "source": "pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/progress-animated/progress-animated.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
-      "order": 37
+      "order": 37,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "progress_animated",
+        "entrySource": "pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
+        "entrySymbol": "ProgressAnimatedModel"
+      }
     },
     {
       "slug": "progress-download",
@@ -1539,7 +1695,14 @@
       "source": "pkgs/artisanal/example/tui/examples/progress-static/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/progress-static/progress-static.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/progress-static/main.dart",
-      "order": 39
+      "order": 39,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "progress_static",
+        "entrySource": "pkgs/artisanal/example/tui/examples/progress-static/main.dart",
+        "entrySymbol": "ProgressStaticModel"
+      }
     },
     {
       "slug": "realtime",
@@ -1559,7 +1722,14 @@
       "source": "pkgs/artisanal/example/tui/examples/result/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/result/result.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/result/main.dart",
-      "order": 41
+      "order": 41,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "result",
+        "entrySource": "pkgs/artisanal/example/tui/examples/result/main.dart",
+        "entrySymbol": "ResultModel"
+      }
     },
     {
       "slug": "send-msg",
@@ -1569,7 +1739,15 @@
       "source": "pkgs/artisanal/example/tui/examples/send-msg/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/send-msg/send-msg.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/send-msg/main.dart",
-      "order": 42
+      "order": 42,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "send_msg",
+        "entrySource": "pkgs/artisanal/example/tui/examples/send-msg/main.dart",
+        "entrySymbol": "SendMsgModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "sequence",
@@ -1589,7 +1767,14 @@
       "source": "pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/set-window-title/set-window-title.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
-      "order": 44
+      "order": 44,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "set_window_title",
+        "entrySource": "pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
+        "entrySymbol": "SetTitleModel"
+      }
     },
     {
       "slug": "simple",
@@ -1609,7 +1794,14 @@
       "source": "pkgs/artisanal/example/tui/examples/spinner/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/spinner/spinner.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/spinner/main.dart",
-      "order": 46
+      "order": 46,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "spinner",
+        "entrySource": "pkgs/artisanal/example/tui/examples/spinner/main.dart",
+        "entrySymbol": "SpinnerExampleModel"
+      }
     },
     {
       "slug": "spinners",
@@ -1619,7 +1811,15 @@
       "source": "pkgs/artisanal/example/tui/examples/spinners/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/spinners/spinners.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/spinners/main.dart",
-      "order": 47
+      "order": 47,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "spinners",
+        "entrySource": "pkgs/artisanal/example/tui/examples/spinners/main.dart",
+        "entrySymbol": "SpinnersModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "split-editors",
@@ -1629,7 +1829,15 @@
       "source": "pkgs/artisanal/example/tui/examples/split-editors/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/split-editors/split-editors.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/split-editors/main.dart",
-      "order": 48
+      "order": 48,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "split_editors",
+        "entrySource": "pkgs/artisanal/example/tui/examples/split-editors/main.dart",
+        "entrySymbol": "SplitEditorsModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "stopwatch",
@@ -1639,7 +1847,15 @@
       "source": "pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/stopwatch/stopwatch.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
-      "order": 49
+      "order": 49,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "stopwatch",
+        "entrySource": "pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
+        "entrySymbol": "StopwatchExampleModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "suspend",
@@ -1649,7 +1865,14 @@
       "source": "pkgs/artisanal/example/tui/examples/suspend/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/suspend/suspend.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/suspend/main.dart",
-      "order": 50
+      "order": 50,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "suspend",
+        "entrySource": "pkgs/artisanal/example/tui/examples/suspend/main.dart",
+        "entrySymbol": "SuspendModel"
+      }
     },
     {
       "slug": "table",
@@ -1689,7 +1912,15 @@
       "source": "pkgs/artisanal/example/tui/examples/textarea/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/textarea/textarea.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/textarea/main.dart",
-      "order": 54
+      "order": 54,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "textarea",
+        "entrySource": "pkgs/artisanal/example/tui/examples/textarea/main.dart",
+        "entrySymbol": "TextareaModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "textinput",
@@ -1699,7 +1930,14 @@
       "source": "pkgs/artisanal/example/tui/examples/textinput/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/textinput/textinput.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/textinput/main.dart",
-      "order": 55
+      "order": 55,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "textinput",
+        "entrySource": "pkgs/artisanal/example/tui/examples/textinput/main.dart",
+        "entrySymbol": "TextInputExampleModel"
+      }
     },
     {
       "slug": "textinputs",
@@ -1709,7 +1947,15 @@
       "source": "pkgs/artisanal/example/tui/examples/textinputs/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/textinputs/textinputs.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/textinputs/main.dart",
-      "order": 56
+      "order": 56,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "textinputs",
+        "entrySource": "pkgs/artisanal/example/tui/examples/textinputs/main.dart",
+        "entrySymbol": "TextInputsModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "timer",
@@ -1719,7 +1965,15 @@
       "source": "pkgs/artisanal/example/tui/examples/timer/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/timer/timer.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/timer/main.dart",
-      "order": 57
+      "order": 57,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "timer",
+        "entrySource": "pkgs/artisanal/example/tui/examples/timer/main.dart",
+        "entrySymbol": "TimerExampleModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "tui-daemon-combo",
@@ -1749,7 +2003,14 @@
       "source": "pkgs/artisanal/example/tui/examples/uv-input/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/uv-input/uv-input.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/uv-input/main.dart",
-      "order": 60
+      "order": 60,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "uv_input",
+        "entrySource": "pkgs/artisanal/example/tui/examples/uv-input/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "views",
@@ -1759,7 +2020,15 @@
       "source": "pkgs/artisanal/example/tui/examples/views/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/views/views.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/views/main.dart",
-      "order": 61
+      "order": 61,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "views",
+        "entrySource": "pkgs/artisanal/example/tui/examples/views/main.dart",
+        "entrySymbol": "ViewsModel",
+        "modelFactory": "initial"
+      }
     },
     {
       "slug": "window-size",
@@ -1769,7 +2038,14 @@
       "source": "pkgs/artisanal/example/tui/examples/window-size/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/window-size/window-size.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/window-size/main.dart",
-      "order": 62
+      "order": 62,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "window_size",
+        "entrySource": "pkgs/artisanal/example/tui/examples/window-size/main.dart",
+        "entrySymbol": "WindowSizeModel"
+      }
     },
     {
       "slug": "zone",
@@ -1779,7 +2055,14 @@
       "source": "pkgs/artisanal/example/tui/examples/zone/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/zone/zone.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/zone/main.dart",
-      "order": 63
+      "order": 63,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "zone",
+        "entrySource": "pkgs/artisanal/example/tui/examples/zone/main.dart",
+        "entrySymbol": "createBrowserModel"
+      }
     },
     {
       "slug": "scrollbar",

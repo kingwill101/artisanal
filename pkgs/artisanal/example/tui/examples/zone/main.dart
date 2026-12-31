@@ -8,6 +8,12 @@
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Browser live-demo entry: initializes the global zone manager first.
+Model createBrowserModel() {
+  initGlobalZone();
+  return ZoneExampleModel();
+}
+
 void main() async {
   // Initialize the global zone manager before running the program
   initGlobalZone();

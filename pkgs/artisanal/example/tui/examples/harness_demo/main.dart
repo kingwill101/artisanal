@@ -26,6 +26,9 @@ class _CounterModel implements Model {
   String view() => 'Count: $count\n\nq to quit, up/down to change.\n';
 }
 
+/// Browser live-demo entry: initial counter state without harness args.
+Model createBrowserModel() => const _CounterModel(0);
+
 /// Run the counter app directly.
 Future<void> main(List<String> args) async {
   if (args.isNotEmpty) {

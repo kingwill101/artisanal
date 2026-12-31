@@ -21,6 +21,9 @@ void main() async {
   await tui.runProgram(const _LayoutDemoModel(width: 0, height: 0));
 }
 
+/// Browser live-demo entry: initial model state without CLI arguments.
+tui.Model createBrowserModel() => const _LayoutDemoModel(width: 0, height: 0);
+
 final class _LayoutDemoModel implements tui.Model {
   const _LayoutDemoModel({required this.width, required this.height});
 

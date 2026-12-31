@@ -3,6 +3,12 @@
 // pattern from pkgs/artisanal/example/web_demos/tool/verify_headless.mjs.
 // Verifies that live demos render above the tabs, load lazily, stay alive
 // across off-screen scrolls, and preserve focus/input behavior.
+//
+// The script checks every demo in the built live-demos manifest on its own
+// example page (waiting for `data-live-demo-state="ready"`, verifying the
+// canvas exists and painted non-black pixels), reports PASS/FAIL per demo id,
+// and exits nonzero if any demo fails. It also runs the detailed interaction
+// checks for the counter and linear_progress_indicator demos.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +19,29 @@ const webRoot = path.resolve('website/build');
 if (!fs.existsSync(path.join(webRoot, 'docs/examples/core/counter/index.html'))) {
   console.error('Missing built counter page. Run `cd website && npm run build` first.');
   process.exit(1);
+}
+
+const manifestPath = path.join(webRoot, 'live-demos', 'manifest.json');
+if (!fs.existsSync(manifestPath)) {
+  console.error('Missing built live-demos manifest. Run `cd website && npm run build` first.');
+  process.exit(1);
+}
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const manifestDemos = Array.isArray(manifest.demos) ? manifest.demos : [];
+if (manifestDemos.length === 0) {
+  console.error('Built live-demos manifest has no demos.');
+  process.exit(1);
+}
+
+const registry = JSON.parse(
+  fs.readFileSync(path.join('website', 'scripts', 'examples.json'), 'utf8'),
+);
+const routeById = new Map();
+for (const entry of registry.entries ?? []) {
+  const browser = entry?.browser;
+  if (browser?.supported === true && typeof browser.entryId === 'string') {
+    routeById.set(browser.entryId, `/docs/examples/${entry.category}/${entry.slug}/`);
+  }
 }
 
 const MIME = {
@@ -207,6 +236,9 @@ const STAGE_INFO = `(() => {
   const overlay = stage.querySelector('[role="status"], [role="alert"]');
   const badge = [...stage.querySelectorAll('div')].map((el) => el.textContent ?? '').find((t) => t.includes('Click to focus') || t.includes('Focused'));
   return {
+    pathname: location.pathname,
+    demoId: card.getAttribute('data-live-demo'),
+    state: card.getAttribute('data-live-demo-state'),
     hostId: host.id,
     hostClientWidth: host.clientWidth,
     hostClientHeight: host.clientHeight,
@@ -243,6 +275,7 @@ try {
     ws.onopen = resolve;
     ws.onerror = reject;
   });
+  let loadResolver = null;
   ws.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.id && pending.has(message.id)) {
@@ -251,6 +284,11 @@ try {
       if (message.error) reject(new Error(message.error.message));
       else resolve(message);
       return;
+    }
+    if (message.method === 'Page.loadEventFired' && loadResolver) {
+      const resolve = loadResolver;
+      loadResolver = null;
+      resolve();
     }
     if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
       consoleErrors.push(message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
@@ -268,26 +306,128 @@ try {
   await send('Page.bringToFront');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
 
-  async function navigate(route) {
-    currentPage = route;
-    await send('Page.navigate', { url: `http://127.0.0.1:${port}${route}` });
-    await waitFor(async () => {
-      const info = await evaluate(STAGE_INFO);
-      return info ? info : null;
-    }, `live demo card on ${route}`, 15000);
+  function resetErrors() {
+    consoleErrors.length = 0;
+    exceptions.length = 0;
+    networkFailures.length = 0;
   }
 
-  async function waitReady(label) {
+  function takeErrors() {
+    const snapshot = {
+      consoleErrors: [...consoleErrors],
+      exceptions: [...exceptions],
+      networkFailures: [...networkFailures],
+    };
+    resetErrors();
+    return snapshot;
+  }
+
+  async function navigate(route, demoId) {
+    currentPage = route;
+    loadResolver = null;
+    const loaded = new Promise((resolve) => {
+      loadResolver = resolve;
+    });
+    const navigation = send('Page.navigate', { url: `http://127.0.0.1:${port}${route}` });
+    await Promise.race([navigation, sleep(15000)]);
+    await Promise.race([loaded, sleep(15000)]);
+    const normalizedRoute = route.endsWith('/') ? route.slice(0, -1) : route;
+    await waitFor(async () => {
+      let info;
+      try {
+        info = await evaluate(STAGE_INFO);
+      } catch {
+        return null;
+      }
+      if (!info) return null;
+      const normalizedPath = info.pathname.endsWith('/')
+        ? info.pathname.slice(0, -1)
+        : info.pathname;
+      return info.demoId === demoId && normalizedPath === normalizedRoute ? info : null;
+    }, `live demo card for ${demoId} on ${route}`, 15000);
+  }
+
+  async function waitDemoReady(id, timeoutMs = 20000) {
     const info = await waitFor(async () => {
-      const state = await evaluate(STAGE_INFO);
-      return state && state.readyAttr === 'true' && state.overlay === null && state.hash !== null ? state : null;
-    }, `${label} first frame ready`, 20000);
+      let state;
+      try {
+        state = await evaluate(STAGE_INFO);
+      } catch {
+        return null;
+      }
+      if (!state) return null;
+      if (state.state === 'error') {
+        throw new Error(
+          `${id}: page reported live demo error: ${state.overlay ?? 'unknown error'}`,
+        );
+      }
+      return state.state === 'ready' &&
+        state.readyAttr === 'true' &&
+        state.overlay === null &&
+        state.hash !== null &&
+        state.canvasExists
+        ? state
+        : null;
+    }, `${id} data-live-demo-state=ready`, timeoutMs);
     await sleep(250);
     return await evaluate(STAGE_INFO);
   }
 
-  // ---- Counter page (TEA, deferred chunk) ----
-  await navigate('/docs/examples/core/counter/');
+  // ---- Every demo in the built manifest: ready state + painted canvas ----
+  const results = [];
+  for (const demo of manifestDemos) {
+    const route = routeById.get(demo.id);
+    const record = { id: demo.id, kind: demo.kind, route: route ?? null, ok: false };
+    if (!route) {
+      record.error = 'no registry browser entry with this entryId';
+      console.log(`FAIL ${demo.id}: ${record.error}`);
+      results.push(record);
+      continue;
+    }
+    resetErrors();
+    try {
+      await navigate(route, demo.id);
+      const info = await waitDemoReady(demo.id, 20000);
+      assert(info.canvasExists, `${demo.id}: canvas missing`);
+      assert(info.nonBlack > 100, `${demo.id}: canvas looks blank (${info.nonBlack})`);
+      const demoErrors = takeErrors();
+      assert(
+        demoErrors.consoleErrors.length === 0,
+        `${demo.id}: console errors: ${demoErrors.consoleErrors.join(' | ')}`,
+      );
+      assert(
+        demoErrors.exceptions.length === 0,
+        `${demo.id}: uncaught exceptions: ${demoErrors.exceptions.join(' | ')}`,
+      );
+      assert(
+        demoErrors.networkFailures.length === 0,
+        `${demo.id}: network failures: ${demoErrors.networkFailures.join(' | ')}`,
+      );
+      record.ok = true;
+      record.canvas = [info.canvasWidth, info.canvasHeight];
+      record.host = [info.hostClientWidth, info.hostClientHeight];
+      record.nonBlack = info.nonBlack;
+    } catch (error) {
+      record.error = String(error?.message ?? error);
+      const demoErrors = takeErrors();
+      if (demoErrors.consoleErrors.length) record.consoleErrors = demoErrors.consoleErrors;
+      if (demoErrors.exceptions.length) record.exceptions = demoErrors.exceptions;
+      if (demoErrors.networkFailures.length) record.networkFailures = demoErrors.networkFailures;
+    }
+    if (record.ok) {
+      console.log(
+        `PASS ${record.id} canvas=${record.canvas[0]}x${record.canvas[1]} nonBlack=${record.nonBlack}`,
+      );
+    } else {
+      console.log(`FAIL ${record.id}: ${record.error}`);
+    }
+    results.push(record);
+  }
+  summary.results = results;
+
+  // ---- Counter detailed checks (TEA, deferred chunk) ----
+  resetErrors();
+  await navigate('/docs/examples/core/counter/', 'counter');
   const counterPlacement = await evaluate(`(() => {
     const figure = document.querySelector('figure[data-live-demo]');
     const tabs = document.querySelector('.tabs-container');
@@ -304,11 +444,15 @@ try {
   assert(counterPlacement.visibleHeight > 0, 'counter live demo is not visible by default');
   assert(!counterPlacement.tabLabels.includes('Preview'), `counter should omit Preview tab without a GIF: ${JSON.stringify(counterPlacement.tabLabels)}`);
   summary.checks.push('counter: live demo renders above tabs with no Preview tab when no GIF');
-  const counterInitial = await waitReady('counter');
+  const counterInitial = await waitDemoReady('counter');
   assert(counterInitial.canvasExists, 'counter canvas missing');
   assert(counterInitial.nonBlack > 1000, `counter canvas looks blank (${counterInitial.nonBlack})`);
   const ids = await evaluate('window.artisanalLiveDemos.ids.slice()');
-  assert(ids.includes('counter') && ids.includes('linear_progress_indicator'), `unexpected dispatcher ids: ${JSON.stringify(ids)}`);
+  const expectedIds = [...manifestDemos.map((demo) => demo.id)].sort();
+  assert(
+    JSON.stringify([...ids].sort()) === JSON.stringify(expectedIds),
+    `dispatcher ids ${JSON.stringify([...ids].sort())} != manifest ids ${JSON.stringify(expectedIds)}`,
+  );
   assert(counterInitial.canvasWidth === Math.ceil(counterInitial.hostClientWidth * counterInitial.dpr), `counter canvas width ${counterInitial.canvasWidth} != host ${counterInitial.hostClientWidth}`);
   assert(counterInitial.canvasHeight === Math.ceil(counterInitial.hostClientHeight * counterInitial.dpr), `counter canvas height ${counterInitial.canvasHeight} != host ${counterInitial.hostClientHeight}`);
   summary.counterInitial = {
@@ -410,7 +554,7 @@ try {
   await evaluate(`(() => { document.getElementById('verify-spacer')?.remove(); return true; })()`);
 
   // ---- Widgets page (linear_progress_indicator, generated wrapper) ----
-  await navigate('/docs/examples/widgets/linear_progress_indicator/');
+  await navigate('/docs/examples/widgets/linear_progress_indicator/', 'linear_progress_indicator');
   const widgetsPlacement = await evaluate(`(() => {
     const figure = document.querySelector('figure[data-live-demo]');
     const tablist = document.querySelector('[role="tablist"]');
@@ -427,7 +571,7 @@ try {
   assert(widgetsPlacement.visibleHeight > 0, 'widgets live demo is not visible by default');
   assert(widgetsPlacement.tabLabels.includes('Preview'), `widgets page should keep the Preview tab for its GIF: ${JSON.stringify(widgetsPlacement.tabLabels)}`);
   summary.checks.push('widgets: live demo renders above tabs with Preview GIF tab intact');
-  const widgetsInitial = await waitReady('linear_progress_indicator');
+  const widgetsInitial = await waitDemoReady('linear_progress_indicator');
   assert(widgetsInitial.canvasExists, 'widgets canvas missing');
   assert(widgetsInitial.nonBlack > 500, `widgets canvas looks blank (${widgetsInitial.nonBlack})`);
   summary.widgetsInitial = {
@@ -485,7 +629,18 @@ try {
   assert(networkFailures.length === 0, 'network failures: ' + networkFailures.join(' | '));
   summary.checks.push('no console errors, uncaught exceptions, or failed network requests');
 
-  console.log(JSON.stringify({ ok: true, ...summary }, null, 2));
+  const failedDemos = results.filter((record) => !record.ok);
+  const payload = {
+    ok: failedDemos.length === 0,
+    ...summary,
+    failed: failedDemos.map((record) => record.id),
+  };
+  if (failedDemos.length > 0) {
+    console.log(JSON.stringify(payload, null, 2));
+    await cleanup();
+    process.exit(1);
+  }
+  console.log(JSON.stringify(payload, null, 2));
   await cleanup();
   process.exit(0);
 } catch (error) {

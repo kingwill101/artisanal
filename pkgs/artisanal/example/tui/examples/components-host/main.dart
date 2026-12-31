@@ -292,6 +292,10 @@ class _ComponentsHostModel extends tui.Model {
   }
 }
 
+/// Browser live-demo entry: default UV input decoder, legacy renderer.
+tui.Model createBrowserModel() =>
+    _ComponentsHostModel(useUvInput: true, useUvRenderer: false);
+
 Future<void> main(List<String> args) async {
   final legacy = args.contains('--legacy-input');
   final uvRenderer = args.contains('--uv-renderer');

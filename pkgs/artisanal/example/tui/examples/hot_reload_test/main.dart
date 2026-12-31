@@ -60,6 +60,9 @@ class _HotReloadTestModel implements Model {
   }
 }
 
+/// Browser live-demo entry: initial model without hot-reload state.
+Model createBrowserModel() => const _HotReloadTestModel();
+
 Future<void> main() async {
   await runProgram(
     const _HotReloadTestModel(),

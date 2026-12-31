@@ -266,6 +266,10 @@ String _palettePreview(tui.TerminalPaletteSnapshot snapshot) {
   return 'palette[0..7]=${preview.join(' ')}';
 }
 
+/// Browser live-demo entry: default UV input decoder, legacy renderer.
+tui.Model createBrowserModel() =>
+    _LogModel(useUvInput: true, useUvRenderer: false);
+
 void main(List<String> args) async {
   if (args.contains('-h') || args.contains('--help')) {
     tui.Cmd.println(''' // tui:allow-stdout
