@@ -51,8 +51,8 @@ agent/MCP, browser runtime) over the local clone in
 ## A. Catalog & decisions — `done` (persist = todo)
 
 - [x] A1. Research all tui docs/src/examples (7 scouts) — synthesis in thread
-- [ ] A2. Persist catalog as a repo doc (this file's companion) — `not-started`
-- [ ] A3. Behavior contract decision record (see E1) — `blocked: E1`
+- [ ] A2. Persist catalog as a repo doc (this file's companion) — `in-progress` (catalog worker: research/tui_catalog.md)
+- [ ] A3. Behavior contract decision record (see E1) — `in-progress` (decision-record worker: research/behavior_contract.md)
 
 ## B. Browser demos (no server) — docs-site critical path
 
@@ -75,9 +75,9 @@ Owner: browser-prototype worker — delta://thread/ksQQRvnNxsGnRsCQBFs7IlNvtJLOA
   (modifiers/paste/IME), idle frame-tick opt-out — done, merged (wave-2 scoped-host worker finished + headless-verified before halt landed; spike worker redirected to Worker-phase only)
 - [x] B5. `ultraviolet`: `CanvasTerminalRenderer` accepts DOM + Offscreen 2D contexts (JSObject view) — done, merged with B4
 - [x] B7. Worker phase: `runBrowserProgramInWorker` + `startBrowserWorkerProgram` bridge (same handle surface), counter worker demo — done, merged + headless-verified (Ctrl/Cmd+V paste pass-through fix included)
-- [ ] B6. Docs demo pipeline: registry in `website/scripts/`, generated
+- [x] B6. Docs demo pipeline: registry in `website/scripts/`, generated
   dispatcher entry w/ deferred imports, `dart compile wasm -O4
-  `in-progress` (live-demo pipeline worker)
+  done, merged (registry browser fields, deferred wasm dispatcher, LiveExample; counter+widgets demos headless-verified; site build blockers fixed)
 
 Existing proven pieces: `CanvasTerminalRenderer`
 (`pkgs/ultraviolet/lib/src/web/`), `runBrowserProgram`
@@ -93,7 +93,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   harmonica integrator (ω=√(k/m), ζ=c/2√(km)), 4ms sub-step / 64ms clamp,
   settle precision — done, merged
 - [x] C3. Widgets: `animateWith` + `ImplicitlyAnimatedWidget(motion:)` simulation factory — done in worker (merged)
-- [ ] C4. Prove in widgets: tui `motion`/`glide` ports — done, merged (widgets + FrameView proofs)
+- [x] C4. Prove in widgets: tui `motion`/`glide` ports — done, merged (widgets + FrameView proofs)
 - [x] C5. Bubbles/`FrameView`: progress migrated (wave 1) + `MotionTicker`/`MotionTickMsg` tick adapter w/ demo proof — done in worker (merged)
 - [x] C6. Example duplicates deleted: cellbuffer on `SpringMotion`; views bounce kept local w/ equivalence comment (standalone TEA example can't import widgets)
 
@@ -120,10 +120,9 @@ Existing proven pieces: `CanvasTerminalRenderer`
   -3 — enclosed-alphanumerics emoji (U+1F100..1F1FF e.g. 🆎) now width 1,
   expected 2: pictographic coverage regression, fix curated set;
   (b) `markdown/list_fenced_code_order_test` -36 — triage wrap-behaviour
-  changes vs test expectations. Deferred consumers: `layout.dart`
-  truncate, `border.dart` _maxRuneWidth.
-- [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `ready`
-- [ ] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
+  changes vs test expectations. Deferred consumers (`layout.dart` truncate, `border.dart` width) + full table generation — done, merged (Unicode 17 generated tables, `tool/generate_unicode_tables.dart` --check green; consumers migrated to cluster widths, 424 layout/style/unicode tests pass)
+- [ ] D4. Input parity audit: key reader split-escape/paste/mouse modes — `in-progress` (legacy-parser escape buffering worker)
+- [x] D5. Keymap: scopes, `when` predicates, help rendering (home TBD:
   `ultraviolet` input vs `artisanal`) — done, merged (KeyCombo DELETED — delegates to keyMatches; scopes/when/help on KeymapHub)
 
 ## E. Behaviors layer (Bubbles first, widgets reuse)
@@ -138,9 +137,9 @@ Existing proven pieces: `CanvasTerminalRenderer`
   Immediate next: ListNavigationBehavior vertical slice (Bubbles +
   widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
   app-global vs subtree-scoped (default app-level + scope IDs).
-- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection adapters done, merged (`CollectionBehavior` ListSource projection; tree-collection delegated via F2)
-- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection + scroll-reveal done, merged (`SelectionBehavior` controlled/uncontrolled + `ScrollBehavior.ensureVisible`)
-- [ ] E4. Popup stack: dismiss + focus-trap + position; layers — done, merged (`LayerHost` + Position/Dismiss/FocusTrap/Popup behaviors, `PopupModel` proof; widget dialog adapter deferred)
+- [x] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection adapters done, merged (`CollectionBehavior` ListSource projection; tree-collection delegated via F2)
+- [x] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection + scroll-reveal done, merged (`SelectionBehavior` controlled/uncontrolled + `ScrollBehavior.ensureVisible`)
+- [x] E4. Popup stack: dismiss + focus-trap + position; layers — done, merged (`LayerHost` + Position/Dismiss/FocusTrap/Popup behaviors, `PopupModel` proof; widget dialog adapter deferred)
 - [x] E5. Pointer: capture, drag, press, resize — done, merged (ViewportScrollPane proof; widget pointer adapter + RangeBehavior deferred)
 - [x] E6. Text: text-editing core, input-history, range, grid-navigation — done, merged (TextEditing + InputHistory behaviors; textarea/visual-line movement deferred)
 - [x] E7. Incremental filter (`createFilter` parity: budgeted scan,
@@ -149,13 +148,13 @@ Existing proven pieces: `CanvasTerminalRenderer`
 ## F. Components (Bubbles + widgets)
 
 - [ ] F1. Controlled/`defaultValue`/change-callback contract translated to
-  TEA bubbles and widget props — `blocked: E1`
-- [ ] F2. List family on E2/E3: listbox, select, radio, checkbox,
+  TEA bubbles and widget props — `in-progress` (controlled-contract audit worker)
+- [x] F2. List family on E2/E3: listbox, select, radio, checkbox,
   table, tree — done, merged (Select/MultiSelect/Table/Tree delegate; widgets deferred with reasons)
-- [ ] F3. Text family: input, textarea, form (validate→focus-first-invalid),
-  text marks, text selection — `in-progress` (form/marks worker)
-- [ ] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `in-progress` (controls delegation worker)
-- [ ] F5. Parts/custom-body adaptation for widgets (interaction kept,
+- [x] F3. Text family: input, textarea, form (validate→focus-first-invalid),
+  text marks, text selection — done, merged (TextEditing/InputHistory behaviors + TextMarks; widgets Form deferred)
+- [x] F4. Controls: button, switch, slider, tabs, dialog, scroll-area — `in-progress` (controls delegation worker)
+- [x] F5. Parts/custom-body adaptation for widgets (interaction kept,
   drawing replaced) — done, merged (NavigationList itemBuilder proof: NavigationListItemSpec + defaultItemBuilder delegation, behavior-owned interaction; generalization deferred)
 
 ## G. Agent / MCP subsystem
@@ -167,7 +166,7 @@ Existing proven pieces: `CanvasTerminalRenderer`
   preflight policy only, NO general model rollback claimed (TEA models
   mutable/Cmd effects irreversible); widget-focus restore unsafe until
   proven callback-safe
-- [ ] G0. ack (pub.dev `ack` 1.7.1, schema validation/codecs) exploration — done:
+- [x] G0. ack (pub.dev `ack` 1.7.1, schema validation/codecs) exploration — done:
   wins on JSON-Schema fidelity (formats preserved) + bidirectional codecs;
   nested error DX worse than acanthis (generic top-level message vs
   structured field-path errors); acanthis already covers validation +
@@ -175,17 +174,17 @@ Existing proven pieces: `CanvasTerminalRenderer`
   core validation stays acanthis; REVISED by user: ack IS adopted for the
   agent layer (G1 pivot — schema-first codecs/validation/JSON-Schema
   export instead of hand-rolled DTO parsing).
-- [ ] G3. Stdio MCP bridge (`initialize/ping/tools/list/tools/call`,
+- [x] G3. Stdio MCP bridge (`initialize/ping/tools/list/tools/call`,
   `snapshot`+`act`) — `done`, merged (`ProgramOptions.agent`, loopback token transport, MCP bridge; widget auto-registration deferred)
 - [x] G4. **Decision:** Windows transport — loopback TCP on all native
   platforms, ephemeral port + per-run bearer token in private rendezvous
   file (design recommendation; Unix sockets optional later, named pipes
   rejected: no portable dart:io API)
-- [ ] G5. Tests: semantic API w/o PTY, refusal/rollback, ambiguity — done, merged (67 agent tests green)
+- [x] G5. Tests: semantic API w/o PTY, refusal/rollback, ambiguity — done, merged (67 agent tests green)
 
 ## H. Prompts & CLI DX
 
-- [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `ready`
+- [ ] H1. Prompts: non-TTY line-mode parity, spinner/progress gaps — `in-progress` (prompts parity worker)
 - [x] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
   done, merged (CLI v1)
 - [x] H4. `check` (analyze/wrapper separation) — done, merged (CLI v1)
@@ -210,24 +209,24 @@ byte/event capture, output waits, replayable JSONL traces.
   matchers with diff diagnostics, `waitForScreenText` — `in-progress` (screen-driver worker)
   (parser logic placement: API in `artisanal_test`; move parser to
   `ultraviolet` only if it becomes a reusable ANSI->screen capability)
-- [ ] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`
+- [x] I3. Polish: screen-diff formatting, `press`/`clickAt`/`wheelAt`
   SGR helpers, `waitForCell`/style matchers; enhance existing PTY tests
   where screen assertions are strictly stronger — done, merged — revised after reuse audit: uv `EventEncoder` inverting decoder tables + thin press/clickAt/wheelAt wrappers, no new key vocabulary; waitForCell/hasStyle/side-by-side diff
 
 ## J. Game helpers (lower priority)
 
-- [ ] J1. Sprite/tilemap/camera/fixed-step (`draw*` in `ultraviolet`,
+- [x] J1. Sprite/tilemap/camera/fixed-step (`draw*` in `ultraviolet`,
   simulation in `artisanal`) — done, merged (uv painters + artisanal sim + game_room proof)
-  `in-progress` (ember-lite worker)
+  (ember-lite follow-up also merged)
 
 ## K. Documentation site (worker; gated on B)
 
-- [ ] K1. Stack spike recommendation: stay Docusaurus vs Next/fumadocs —
+- [x] K1. Stack spike recommendation: stay Docusaurus vs Next/fumadocs —
   `done` (recommendation: STAY on Docusaurus and extend — live demos via registry+deferred dispatcher, snippet-parity CI, dartdoc link-out, llms.txt; build gated on B6)
 - [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
   guides/reference/examples — `blocked: K1`
 - [x] K3. Live demo embedding (per B4 host) — done, merged for seeded demos via B6 LiveExample (K6 gallery remains)
-- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — done, merged (`dart full` marker on 70 programs/17 docs, check:snippets in CI-ready script, 6 docs bugs fixed; K2 IA deferred)
+- [x] K4. Snippet parity: shown code = executed code, typechecked in CI — done, merged (`dart full` marker on 70 programs/17 docs, check:snippets in CI-ready script, 6 docs bugs fixed; K2 IA deferred)
 - [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — partial, merged first slice (deterministic `llms.txt` in prebuild + `build:api-docs` dartdoc script verified on ultraviolet; search + docs MCP endpoint deferred)
 - [ ] K6. Example gallery with source view — `blocked: K3`
 
@@ -235,14 +234,14 @@ byte/event capture, output waits, replayable JSONL traces.
 
 - [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
-- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs demo done+merged: 50k lazy backlog/streaming demo on IncrementalFilter+ListNavigationBehavior; million/finder later)
+- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs done+merged; million + finder demos in wave 6)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
   `markdown`, `chat`, `hello` — `blocked: D, C`
 - [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
   `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
   `maze`, `runner`, `disk`, `rollout`, `trace` — `blocked: D2, J`
-- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `blocked: G`
+- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat demo slice; rest later)
 - [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
 
 ---
