@@ -232,15 +232,15 @@ byte/event capture, output waits, replayable JSONL traces.
 
 ## L. Example ports (proofs, 45 total — track per wave)
 
-- [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
-  `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
+- [x] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
+  `selection`, `layout`, `prompt(s)`, `deploy` — done, merged (audit: components/picker already substantial; selection/layout/prompts/deploy created, table extended w/ OSC52 copy)
 - [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — done, merged (logs 50k streaming, million formula-lazy 1M rows, finder fuzzy palette — all headless-tested)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
-  `markdown`, `chat`, `hello` — `blocked: D, C`
+  `markdown`, `chat`, `hello` — `in-progress` (dashboard+events done+merged; graph/shader/unicode in wave 8; motion/glide/chat/markdown pre-existing)
 - [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
   `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
-  `maze`, `runner`, `disk`, `rollout`, `trace` — `blocked: D2, J`
+  `maze`, `runner`, `disk`, `rollout`, `trace` — `in-progress` (earth/radar/fireworks/regions/shooter/runner in waves 7-8; ember/maze pre-existing)
 - [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat + driven + agent demos done+merged on real AgentRuntime/allow(); assistant later)
 - [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
 
