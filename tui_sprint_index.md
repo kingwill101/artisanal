@@ -16,6 +16,8 @@ Source of truth for research: thread synthesis of 7 scout reports
 agent/MCP, browser runtime) over the local clone in
 `third_party/vercel-tui/` (gitignored, shallow @ `908ff8e`).
 
+Related proposal — [Artisanal v1 program configuration and hosting plan](program_options_v1.md).
+
 ## Decisions settled (do not relitigate)
 
 - [x] **No immediate-mode replacement.** TEA remains the runtime. We already
