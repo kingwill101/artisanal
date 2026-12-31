@@ -189,9 +189,9 @@ Existing proven pieces: `CanvasTerminalRenderer`
 - [x] H2. `doctor` (toolchain/terminal/project report) — `design done` (scout: executable at pkgs/artisanal/bin/artisanal.dart on CommandRunner; doctor→init→check→examples→run/build phases)
   done, merged (CLI v1)
 - [x] H4. `check` (analyze/wrapper separation) — done, merged (CLI v1)
-- [ ] H5. Example launcher/gallery in terminal (previews optional) — `in-progress` (picker worker; list/run done in CLI v1)
+- [x] H5. Example launcher/gallery in terminal (previews optional) — done, merged (ListModel picker reusing IncrementalFilter, suspend/re-enter around child; previews deferred)
   (richer version `blocked: B4`)
-- [ ] H6. `run`/`build` thin wrapper over `dart run`/`dart compile` — `in-progress` (CLI worker)
+- [x] H6. `run`/`build` thin wrapper over `dart run`/`dart compile` — done, merged (argv wrappers, -- forwarding, exit passthrough)
 
 ## I. Testing platform improvements (`artisanal_test` — improve, don't replace)
 
