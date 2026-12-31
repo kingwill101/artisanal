@@ -1,5 +1,5 @@
-import 'package:artisanal/runtime.dart' show Cmd, KeyType;
-import 'package:artisanal_widgets/widgets.dart';
+import 'package:artisanal/runtime.dart' show Cmd, Key, KeyMsg, KeyType;
+import 'package:artisanal_widgets/widgets.dart' hide Key;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
@@ -50,6 +50,49 @@ class _ControlledHostState extends State<_ControlledHost> {
       itemBuilder: widget.itemBuilder,
       focusId: 'navigation-list',
       onChanged: _onChanged,
+    );
+  }
+}
+
+class _ControlledSelectionHost extends StatefulWidget {
+  _ControlledSelectionHost({
+    required this.items,
+    required this.initialSelectedValues,
+    required this.proposals,
+    this.applyProposals = false,
+  });
+
+  final List<String> items;
+  final List<String> initialSelectedValues;
+  final List<List<String>> proposals;
+  final bool applyProposals;
+
+  @override
+  State<_ControlledSelectionHost> createState() =>
+      _ControlledSelectionHostState();
+}
+
+class _ControlledSelectionHostState extends State<_ControlledSelectionHost> {
+  late List<String> _selected = List<String>.of(widget.initialSelectedValues);
+
+  Cmd? _onSelectionChanged(List<String> values) {
+    widget.proposals.add(values);
+    if (widget.applyProposals) {
+      setState(() {
+        _selected = List<String>.of(values);
+      });
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationList<String>(
+      items: widget.items,
+      selectionMode: NavigationSelectionMode.multiple,
+      selectedValues: _selected,
+      focusId: 'controlled-selection-list',
+      onSelectionChanged: _onSelectionChanged,
     );
   }
 }
@@ -469,5 +512,496 @@ void main() {
 
       await tester.dispose();
     });
+  });
+
+  group('NavigationList selection', () {
+    test('uncontrolled selection seeds once and Space toggles it', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          selectionMode: NavigationSelectionMode.multiple,
+          initialSelectedValues: const ['Beta'],
+          focusId: 'uncontrolled-selection-list',
+          onSelectionChanged: (values) {
+            proposals.add(values);
+            return null;
+          },
+        ),
+      );
+
+      // The seed marks Beta without moving the highlight off the first row.
+      expect(tester.find.text('>  Alpha'), isTrue);
+      expect(tester.find.text(' * Beta'), isTrue);
+      expect(tester.find.text('   Gamma'), isTrue);
+
+      tester.tapAt(0, 0);
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>* Beta'), isTrue);
+
+      // Space toggles the highlighted row off, then back on.
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals, [<String>[]]);
+      expect(tester.find.text('>  Beta'), isTrue);
+      expect(tester.find.text('   Alpha'), isTrue);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Beta']);
+      expect(tester.find.text('>* Beta'), isTrue);
+
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Gamma'), isTrue);
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Beta', 'Gamma']);
+      expect(tester.find.text('>* Gamma'), isTrue);
+      expect(tester.find.text(' * Beta'), isTrue);
+    });
+
+    test(
+      'single selection mode replaces the selection and toggles off',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <List<String>>[];
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Alpha', 'Beta', 'Gamma'],
+            selectionMode: NavigationSelectionMode.single,
+            initialSelectedValues: const ['Alpha'],
+            focusId: 'single-selection-list',
+            onSelectionChanged: (values) {
+              proposals.add(values);
+              return null;
+            },
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.down);
+        expect(tester.find.text(' * Alpha'), isTrue);
+        expect(tester.find.text('>  Beta'), isTrue);
+
+        tester.sendSpecialKey(KeyType.space);
+        expect(proposals.last, <String>['Beta']);
+        expect(tester.find.text('>* Beta'), isTrue);
+        expect(tester.find.text('   Alpha'), isTrue);
+
+        tester.sendSpecialKey(KeyType.down);
+        tester.sendSpecialKey(KeyType.space);
+        expect(proposals.last, <String>['Gamma']);
+        expect(tester.find.text('>* Gamma'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+
+        tester.sendSpecialKey(KeyType.space);
+        expect(proposals.last, <String>[]);
+        expect(tester.find.text('>  Gamma'), isTrue);
+      },
+    );
+
+    test(
+      'controlled selection rejects proposals until the host accepts',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final proposals = <List<String>>[];
+
+        await tester.pumpWidget(
+          _ControlledSelectionHost(
+            items: const ['Alpha', 'Beta', 'Gamma'],
+            initialSelectedValues: const ['Alpha'],
+            proposals: proposals,
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.space);
+        expect(proposals, [<String>[]]);
+        expect(
+          tester.find.text('>* Alpha'),
+          isTrue,
+          reason: 'host rejection leaves controlled selection unchanged',
+        );
+
+        tester.sendSpecialKey(KeyType.down);
+        tester.sendSpecialKey(KeyType.space);
+        expect(proposals.last, <String>['Alpha', 'Beta']);
+        expect(tester.find.text(' * Alpha'), isTrue);
+        expect(tester.find.text('>  Beta'), isTrue);
+      },
+    );
+
+    test('controlled selection commits when the host accepts', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      await tester.pumpWidget(
+        _ControlledSelectionHost(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          initialSelectedValues: const ['Alpha'],
+          proposals: proposals,
+          applyProposals: true,
+        ),
+      );
+
+      expect(tester.find.text('>* Alpha'), isTrue);
+      tester.tapAt(0, 0);
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text(' * Alpha'), isTrue);
+      expect(tester.find.text('>  Beta'), isTrue);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Alpha', 'Beta']);
+      expect(tester.find.text('>* Beta'), isTrue);
+      expect(tester.find.text(' * Alpha'), isTrue);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Alpha']);
+      expect(tester.find.text('>  Beta'), isTrue);
+      expect(tester.find.text(' * Alpha'), isTrue);
+    });
+
+    test('disabled items are not selectable', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Blocked'],
+          selectionMode: NavigationSelectionMode.multiple,
+          enabledOf: (_) => false,
+          autofocus: true,
+          onSelectionChanged: (values) {
+            proposals.add(values);
+            return null;
+          },
+        ),
+      );
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals, isEmpty);
+      expect(tester.find.text('   Blocked'), isTrue);
+    });
+
+    test('Shift+Space range extension skips disabled rows', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha', 'Beta', 'Gamma', 'Delta'],
+          selectionMode: NavigationSelectionMode.multiple,
+          initialSelectedValues: const ['Alpha'],
+          enabledOf: (item) => item != 'Beta',
+          keyOf: (item) => item,
+          focusId: 'range-selection-list',
+          onSelectionChanged: (values) {
+            proposals.add(values);
+            return null;
+          },
+        ),
+      );
+
+      expect(tester.find.text('>* Alpha'), isTrue);
+      expect(tester.find.text('   Beta'), isTrue);
+
+      tester.tapAt(0, 0);
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Gamma'), isTrue);
+
+      tester.sendMsg(const KeyMsg(Key(KeyType.space, shift: true)));
+      expect(proposals, [
+        <String>['Alpha', 'Gamma'],
+      ]);
+      expect(tester.find.text(' * Alpha'), isTrue);
+      expect(tester.find.text('   Beta'), isTrue);
+      expect(tester.find.text('>* Gamma'), isTrue);
+
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Delta'), isTrue);
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Alpha', 'Gamma', 'Delta']);
+      expect(tester.find.text('   Beta'), isTrue);
+    });
+
+    test('selection survives item list updates when keys are stable', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      Widget buildList(List<String> items) => NavigationList<String>(
+        items: items,
+        selectionMode: NavigationSelectionMode.multiple,
+        initialSelectedValues: const ['Beta'],
+        keyOf: (item) => item,
+        focusId: 'stable-key-selection-list',
+        onSelectionChanged: (values) {
+          proposals.add(values);
+          return null;
+        },
+      );
+
+      await tester.pumpWidget(buildList(const ['Alpha', 'Beta', 'Gamma']));
+      expect(tester.find.text('>  Alpha'), isTrue);
+      expect(tester.find.text(' * Beta'), isTrue);
+
+      // Removal and reordering keep Beta selected by its stable key.
+      await tester.pumpWidget(buildList(const ['Gamma', 'Delta', 'Beta']));
+      expect(tester.find.text(' * Beta'), isTrue);
+      expect(tester.find.text('>* Beta'), isFalse);
+
+      // A temporarily absent selection is retained by key.
+      await tester.pumpWidget(buildList(const ['Gamma', 'Delta']));
+      expect(tester.find.text(' * Beta'), isFalse);
+      await tester.pumpWidget(buildList(const ['Beta', 'Gamma', 'Delta']));
+      expect(tester.find.text(' * Beta'), isTrue);
+      expect(proposals, isEmpty);
+    });
+
+    test('selection follows values across updates without keyOf', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+
+      Widget buildList(List<String> items) => NavigationList<String>(
+        items: items,
+        selectionMode: NavigationSelectionMode.multiple,
+        initialSelectedValues: const ['Beta'],
+        focusId: 'index-key-selection-list',
+        onSelectionChanged: (values) {
+          proposals.add(values);
+          return null;
+        },
+      );
+
+      await tester.pumpWidget(buildList(const ['Alpha', 'Beta', 'Gamma']));
+      expect(tester.find.text(' * Beta'), isTrue);
+
+      // Reordering moves Beta to index 0; selection follows the value.
+      await tester.pumpWidget(buildList(const ['Beta', 'Gamma', 'Alpha']));
+      expect(tester.find.text('>* Beta'), isTrue);
+      expect(tester.find.text('   Alpha'), isTrue);
+      expect(proposals, isEmpty);
+    });
+
+    test('Enter activation and Space selection stay independent', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final activated = <String>[];
+      final selections = <List<String>>[];
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          defaultValue: 'Alpha',
+          selectionMode: NavigationSelectionMode.multiple,
+          focusId: 'interplay-list',
+          onChanged: (value) {
+            activated.add(value);
+            return null;
+          },
+          onSelectionChanged: (values) {
+            selections.add(values);
+            return null;
+          },
+        ),
+      );
+
+      expect(tester.find.text('>  Alpha'), isTrue);
+      expect(tester.find.text('   Beta'), isTrue);
+
+      tester.tapAt(0, 0);
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('>  Beta'), isTrue);
+
+      // Enter proposes activation and does not change selection.
+      tester.sendSpecialKey(KeyType.enter);
+      expect(activated, <String>['Beta']);
+      expect(selections, isEmpty);
+      expect(tester.find.text('>  Beta'), isTrue);
+
+      // Space toggles selection and does not invoke activation.
+      tester.sendSpecialKey(KeyType.space);
+      expect(selections, [
+        <String>['Beta'],
+      ]);
+      expect(activated, <String>['Beta']);
+      expect(tester.find.text('>* Beta'), isTrue);
+    });
+
+    test('spec.selected reflects selection state instead of value', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final specs = <String, NavigationListItemSpec<String>>{};
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          value: 'Alpha',
+          selectionMode: NavigationSelectionMode.multiple,
+          initialSelectedValues: const ['Beta'],
+          itemBuilder: (context, spec) {
+            specs[spec.item] = spec;
+            return NavigationList.defaultItemBuilder(context, spec);
+          },
+        ),
+      );
+
+      expect(specs['Alpha']!.highlighted, isTrue);
+      expect(specs['Alpha']!.selected, isFalse);
+      expect(specs['Beta']!.highlighted, isFalse);
+      expect(specs['Beta']!.selected, isTrue);
+      expect(specs['Gamma']!.selected, isFalse);
+    });
+
+    test('custom itemBuilder receives behavior-owned selected facts', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      final proposals = <List<String>>[];
+      final specs = <String, NavigationListItemSpec<String>>{};
+      const icons = <String, String>{
+        'Deploy': '◆',
+        'Build': '▣',
+        'Legacy': '◇',
+        'Docs': '●',
+      };
+
+      Widget richBuilder(
+        BuildContext context,
+        NavigationListItemSpec<String> spec,
+      ) {
+        specs[spec.item] = spec;
+        final cursor = spec.highlighted ? (spec.focused ? '»' : '>') : ' ';
+        final selection = spec.selected ? '*' : ' ';
+        final icon = spec.enabled ? icons[spec.item]! : '⊘';
+        return Row(
+          gap: 1,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$cursor$selection$icon'),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(spec.label),
+                  Text(spec.selected ? 'chosen' : 'plain'),
+                ],
+              ),
+            ),
+            Badge(
+              spec.selected
+                  ? 'ACTIVE'
+                  : spec.disabled
+                  ? 'OFFLINE'
+                  : 'READY',
+            ),
+          ],
+        );
+      }
+
+      await tester.pumpWidget(
+        NavigationList<String>(
+          items: const ['Deploy', 'Build', 'Legacy', 'Docs'],
+          selectionMode: NavigationSelectionMode.multiple,
+          initialSelectedValues: const ['Deploy'],
+          enabledOf: (item) => item != 'Legacy',
+          keyOf: (item) => item,
+          focusId: 'rich-selection-list',
+          onSelectionChanged: (values) {
+            proposals.add(values);
+            return null;
+          },
+          itemBuilder: richBuilder,
+        ),
+      );
+
+      expect(tester.find.text('>*◆ Deploy'), isTrue);
+      expect(specs['Deploy']!.selected, isTrue);
+      expect(specs['Build']!.selected, isFalse);
+      expect(specs['Legacy']!.disabled, isTrue);
+      expect(specs['Legacy']!.selected, isFalse);
+
+      tester.tapAt(0, 0);
+      expect(tester.find.text('»*◆ Deploy'), isTrue);
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('» ▣ Build'), isTrue);
+      expect(specs['Deploy']!.selected, isTrue);
+      expect(specs['Build']!.highlighted, isTrue);
+      expect(specs['Build']!.selected, isFalse);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals, [
+        <String>['Deploy', 'Build'],
+      ]);
+      expect(tester.find.text('»*▣ Build'), isTrue);
+      expect(specs['Deploy']!.selected, isTrue);
+      expect(specs['Build']!.selected, isTrue);
+
+      // Navigation still skips the disabled custom row; Space selects Docs.
+      tester.sendSpecialKey(KeyType.down);
+      expect(tester.find.text('» ● Docs'), isTrue);
+      expect(specs['Legacy']!.highlighted, isFalse);
+      expect(specs['Legacy']!.selected, isFalse);
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Deploy', 'Build', 'Docs']);
+      expect(specs['Docs']!.selected, isTrue);
+      expect(tester.find.text('»*● Docs'), isTrue);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(proposals.last, <String>['Deploy', 'Build']);
+      expect(specs['Docs']!.selected, isFalse);
+      expect(tester.find.text('» ● Docs'), isTrue);
+    });
+
+    test(
+      'none mode ignores selection props and preserves F1 behavior',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        final activated = <String>[];
+        final selections = <List<String>>[];
+
+        await tester.pumpWidget(
+          NavigationList<String>(
+            items: const ['Alpha', 'Beta'],
+            value: 'Alpha',
+            initialSelectedValues: const ['Beta'],
+            focusId: 'none-selection-list',
+            onChanged: (value) {
+              activated.add(value);
+              return null;
+            },
+            onSelectionChanged: (values) {
+              selections.add(values);
+              return null;
+            },
+          ),
+        );
+
+        expect(tester.find.text('>* Alpha'), isTrue);
+        expect(tester.find.text('   Beta'), isTrue);
+
+        tester.tapAt(0, 0);
+        tester.sendSpecialKey(KeyType.space);
+        expect(selections, isEmpty);
+        expect(tester.find.text('>* Alpha'), isTrue);
+
+        tester.sendSpecialKey(KeyType.enter);
+        expect(activated, <String>['Alpha']);
+        expect(selections, isEmpty);
+      },
+    );
   });
 }

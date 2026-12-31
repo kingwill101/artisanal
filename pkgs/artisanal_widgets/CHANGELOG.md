@@ -2,6 +2,22 @@
 
 ## 0.5.0
 
+- `NavigationList` gains optional behavior-owned selection via
+  `selectionMode` (`NavigationSelectionMode.none` default, `single`,
+  `multiple`), `initialSelectedValues` (uncontrolled seed), `selectedValues`
+  (controlled; null = uncontrolled), and `onSelectionChanged` (proposal
+  callback receiving selected values in source order). Selection is hosted by
+  `SelectionBehavior` over the same internal `ListSource` as
+  `ListNavigationBehavior`: Space toggles the highlighted row, Shift+Space
+  extends the range from the anchor and skips disabled rows, and Enter
+  activation through `onChanged` is unchanged. Selection keys come from the
+  shared source key projection (`keyOf`, default row index); without `keyOf`,
+  uncontrolled selection re-anchors selected values to their new indices when
+  `items` changes, while a stable `keyOf` also retains selections across
+  temporary absence. `NavigationListItemSpec.selected` reflects
+  `SelectionBehavior` state when selection is enabled and keeps the F1
+  active-value meaning when disabled.
+
 - Add `Dialog`, a general-purpose modal dialog panel built from
   `titleBuilder`/`contentBuilder`/`actionsBuilder` or a custom `child`, with
   optional `width`/`height`/`padding` and `DialogThemeData` surface styling.

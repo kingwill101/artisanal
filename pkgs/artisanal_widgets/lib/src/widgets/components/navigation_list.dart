@@ -31,13 +31,28 @@ class NavigationListItemSpec<T> {
   /// of what the builder draws.
   final String label;
 
-  /// Whether this item can be highlighted and activated.
+  /// Whether this item can be highlighted, activated, and selected.
+  ///
+  /// Disabled rows are skipped by navigation and refused by behavior-owned
+  /// selection.
   final bool enabled;
 
-  /// Whether the behavior's highlight cursor is on this row.
+  /// Whether the navigation behavior's highlight cursor is on this row.
+  ///
+  /// Highlight and selection are independent: the cursor can sit on an
+  /// unselected row, and a row can stay selected while the cursor moves away.
   final bool highlighted;
 
-  /// Whether this item equals the controlled [NavigationList.value].
+  /// Whether this row is selected.
+  ///
+  /// When [NavigationList.selectionMode] is [NavigationSelectionMode.none],
+  /// this preserves the F1 active-value marker: the item equals the non-null
+  /// [NavigationList.value], or the internally updated uncontrolled value
+  /// seeded by [NavigationList.defaultValue] and changed by activation.
+  ///
+  /// When selection is enabled, this reflects `SelectionBehavior` membership
+  /// (Space toggles, Shift+Space extends the range) and is independent of
+  /// [NavigationList.value] and activation.
   final bool selected;
 
   /// Whether the list currently owns keyboard focus.
@@ -52,8 +67,9 @@ class NavigationListItemSpec<T> {
 /// Builds the row body for one [NavigationList] item.
 ///
 /// The builder controls drawing only. Interaction stays in [NavigationList]
-/// and [ListNavigationBehavior]: highlight movement, typeahead, disabled
-/// skipping, focus, activation proposals, and item order cannot be changed
+/// and its hosted behaviors ([ListNavigationBehavior] and, when enabled,
+/// `SelectionBehavior`): highlight movement, typeahead, disabled skipping,
+/// focus, activation and selection proposals, and item order cannot be changed
 /// by returning a different widget. See [NavigationList.itemBuilder] for the
 /// full contract.
 typedef NavigationListItemBuilder<T> = Widget Function(
@@ -61,29 +77,75 @@ typedef NavigationListItemBuilder<T> = Widget Function(
   NavigationListItemSpec<T> spec,
 );
 
-/// A minimal controlled/uncontrolled list driven by
-/// [ListNavigationBehavior].
+/// Selection cardinality for [NavigationList].
 ///
-/// The shared behavior owns highlight mechanics (arrows, home/end, paging,
-/// typeahead, disabled skipping). Selection is controlled when [value] is
-/// non-null: activation is proposed through [onChanged] and the selected marker
-/// only changes when the parent rebuilds with a new [value]. When [value] is
-/// null the list is uncontrolled: [defaultValue] seeds selection once and
-/// activation updates the internal selection while still reporting [onChanged]
-/// proposals.
+/// [none] is the default and preserves the F1 active-value contract exactly:
+/// [NavigationList.value]/[NavigationList.defaultValue] drive
+/// [NavigationListItemSpec.selected], and Space is not consumed by selection.
+/// [single] and [multiple] host a `SelectionBehavior` over the same internal
+/// `ListSource` as [ListNavigationBehavior]: Space toggles the highlighted row
+/// and Shift+Space extends the range from the selection anchor, while Enter
+/// keeps activating the highlighted row through [NavigationList.onChanged].
+enum NavigationSelectionMode {
+  /// No behavior-owned membership selection; the active-value marker only.
+  none,
+
+  /// At most one item is selected; selecting another replaces the selection.
+  single,
+
+  /// Multiple items may be selected.
+  multiple,
+}
+
+/// A minimal controlled/uncontrolled list driven by
+/// [ListNavigationBehavior] with optional selection hosted by
+/// `SelectionBehavior`.
+///
+/// The shared navigation behavior owns highlight mechanics (arrows, home/end,
+/// paging, typeahead, disabled skipping). Activation of the highlighted item
+/// is proposed through [onChanged] (Enter): controlled when [value] is
+/// non-null, uncontrolled via [defaultValue] when [value] is null. In the
+/// default [NavigationSelectionMode.none] mode, the selected marker reflects
+/// that active value and the F1 contract is unchanged.
+///
+/// [selectionMode] enables behavior-owned selection over the same internally
+/// built `ListSource`: Space toggles the highlighted row and Shift+Space
+/// extends the range from the selection anchor, skipping disabled rows.
+/// Selection is controlled when [selectedValues] is non-null (the host accepts
+/// proposals by rebuilding with new [selectedValues]) and uncontrolled
+/// otherwise, seeded once by [initialSelectedValues]. Enter activation stays
+/// independent: it proposes through [onChanged] without changing selection,
+/// and while selection is enabled [NavigationListItemSpec.selected] reflects
+/// `SelectionBehavior` membership rather than [value] equality. Space and
+/// Shift+Space are owned by `SelectionBehavior`; all other keys (including
+/// Enter) bubble to [ListNavigationBehavior].
+///
+/// Selection uses the shared source keys from [keyOf] (defaulting to the row
+/// index). Pass a stable [keyOf] so highlight and selection survive item list
+/// updates, reorders, and temporary removal from [items]. Without [keyOf], the
+/// shared source keys are row indices; uncontrolled selection re-anchors its
+/// selected values to their new indices when [items] changes, and controlled
+/// selection re-maps [selectedValues] on every update (absent values have no
+/// key to preserve).
 ///
 /// Rows draw a default marker + label unless [itemBuilder] replaces the row
-/// body while keeping the behavior-owned interaction intact.
+/// body while keeping the behavior-owned interaction intact. Group headers and
+/// separators from `CollectionBehavior` are not projected here; rows render in
+/// source order (grouped rendering remains a follow-up).
 ///
 /// This is the widget-framework proof host for the behavior contract; it is
 /// intentionally small (no filtering, popups, or text editing).
 class NavigationList<T> extends StatefulWidget {
-  /// Creates a controlled navigation list.
+  /// Creates a navigation list.
   NavigationList({
     required this.items,
     this.value,
     this.defaultValue,
     this.onChanged,
+    this.selectionMode = NavigationSelectionMode.none,
+    this.initialSelectedValues,
+    this.selectedValues,
+    this.onSelectionChanged,
     this.labelOf,
     this.keyOf,
     this.keywordsOf,
@@ -102,41 +164,98 @@ class NavigationList<T> extends StatefulWidget {
   /// Items to display in source order.
   final List<T> items;
 
-  /// Controlled selected value. The widget never changes this itself.
+  /// Controlled active value. The widget never changes this itself.
   ///
-  /// A non-null value makes the list controlled: the host owns the committed
-  /// selection and must rebuild with a new [value] to accept a proposal. When
-  /// null the list is uncontrolled and uses [defaultValue] plus its own
-  /// internal selection state.
+  /// A non-null value makes activation controlled: the host owns the
+  /// committed active value and must rebuild with a new [value] to accept a
+  /// proposal. When null activation is uncontrolled and uses [defaultValue]
+  /// plus its own internal value. When [selectionMode] is
+  /// [NavigationSelectionMode.none], this also drives the selected marker;
+  /// when selection is enabled, the marker reflects [selectedValues]
+  /// membership instead and this value only drives highlight seeding and
+  /// activation proposals.
   final T? value;
 
-  /// Initial selected value for uncontrolled mode (used when [value] is null).
+  /// Initial active value for uncontrolled mode (used when [value] is null).
   ///
-  /// Seeds selection once at mount; it is not a controlled lock-in and later
-  /// activations update the internal selection normally. Ignored while [value]
-  /// is non-null.
+  /// Seeds the active value once at mount; it is not a controlled lock-in and
+  /// later activations update the internal value normally. Ignored while
+  /// [value] is non-null. Independent of [initialSelectedValues].
   final T? defaultValue;
 
-  /// Called when the behavior proposes activation of an item.
+  /// Called when the navigation behavior proposes activation of an item (Enter).
   ///
   /// Return a [Cmd] to run with the update. In controlled mode ([value] is
-  /// non-null) the host commits selection by rebuilding with the new [value];
-  /// in uncontrolled mode the widget applies the selection internally after
-  /// reporting the proposal.
+  /// non-null) the host commits the active value by rebuilding with the new
+  /// [value]; in uncontrolled mode the widget applies the value internally
+  /// after reporting the proposal. Activation does not change behavior-owned
+  /// selection; Space and Shift+Space are reported through [onSelectionChanged]
+  /// instead.
   final ValueCmdCallback<T>? onChanged;
+
+  /// Selection cardinality hosted on `SelectionBehavior`.
+  ///
+  /// Defaults to [NavigationSelectionMode.none], preserving the F1
+  /// active-value behavior exactly. [NavigationSelectionMode.single] and
+  /// [NavigationSelectionMode.multiple] host a `SelectionBehavior` over the
+  /// same internal `ListSource` as [ListNavigationBehavior]: Space toggles the
+  /// highlighted row, Shift+Space extends the range from the selection anchor
+  /// (replacing the selection and skipping disabled rows), and Enter continues
+  /// to activate the highlighted row through [onChanged].
+  final NavigationSelectionMode selectionMode;
+
+  /// Initial selected values for uncontrolled selection.
+  ///
+  /// Used when [selectionMode] is not [NavigationSelectionMode.none] and
+  /// [selectedValues] is null. Seeds selection once at mount; later Space
+  /// toggles update internal selection while reporting proposals through
+  /// [onSelectionChanged]. Ignored while [selectedValues] is non-null or in
+  /// [NavigationSelectionMode.none] mode.
+  final Iterable<T>? initialSelectedValues;
+
+  /// Controlled selected values for behavior-owned selection.
+  ///
+  /// A non-null value (including an empty list) makes selection controlled:
+  /// the widget never commits a proposal itself and the host accepts one by
+  /// rebuilding with new [selectedValues]. When null, selection is uncontrolled
+  /// and seeded from [initialSelectedValues]. Ignored in
+  /// [NavigationSelectionMode.none] mode.
+  ///
+  /// Values are matched to [items] by `==`, so include only values present in
+  /// the current list. Selection state itself is keyed by the shared source key
+  /// ([keyOf], or the row index by default), so provide a stable [keyOf] for
+  /// selection to survive item list updates and reorders.
+  final Iterable<T>? selectedValues;
+
+  /// Called when behavior-owned selection proposes a complete replacement.
+  ///
+  /// Receives the selected items present in the current [items] in source
+  /// order; keys retained while absent from [items] are not included. Return a
+  /// [Cmd] to run with the update. In controlled mode ([selectedValues]
+  /// non-null) selection only changes when the host rebuilds with new
+  /// [selectedValues]; in uncontrolled mode the internal selection updates
+  /// before the proposal is reported. Ignored in [NavigationSelectionMode.none]
+  /// mode.
+  final ValueCmdCallback<List<T>>? onSelectionChanged;
 
   /// Label text for each item, used for rendering and typeahead.
   final String Function(T item)? labelOf;
 
-  /// Stable key for each item, used to keep highlight across reorders.
+  /// Stable key for each item, used to keep highlight and selection across
+  /// reorders and item list updates.
   ///
-  /// Defaults to the item index. Pass item identity for reorder stability.
+  /// Defaults to the row index. Pass item identity (for example an id field)
+  /// for stable highlight and selection across list updates; without it,
+  /// uncontrolled selection still follows selected values to their new row
+  /// indices when [items] changes, but selections cannot be retained while an
+  /// item is temporarily absent.
   final Object Function(T item)? keyOf;
 
   /// Extra typeahead keywords for each item.
   final List<String> Function(T item)? keywordsOf;
 
-  /// Whether an item can be highlighted and activated. Defaults to all.
+  /// Whether an item can be highlighted, activated, and selected. Defaults to
+  /// all items.
   final bool Function(T item)? enabledOf;
 
   /// Custom row body builder, or `null` for the default marker + label.
@@ -240,42 +359,78 @@ class NavigationList<T> extends StatefulWidget {
 
 class _NavigationListState<T> extends State<NavigationList<T>> {
   late ListNavigationBehavior<T> _navigation;
-  late final List<Object> _behaviors;
+  SelectionBehavior<T>? _selection;
+  late List<Object> _behaviors;
   T? _uncontrolledValue;
   bool _focused = false;
   bool _repaintRequested = false;
 
   T? get _selectedValue => widget.value ?? _uncontrolledValue;
 
+  bool get _selectionEnabled =>
+      widget.selectionMode != NavigationSelectionMode.none;
+
+  bool get _selectionControlled => widget.selectedValues != null;
+
+  SelectionMode get _selectionBehaviorMode => switch (widget.selectionMode) {
+    NavigationSelectionMode.none => throw StateError('selection disabled'),
+    NavigationSelectionMode.single => SelectionMode.single,
+    NavigationSelectionMode.multiple => SelectionMode.multiple,
+  };
+
   @override
   void initState() {
     super.initState();
     _uncontrolledValue = widget.defaultValue;
+    // One source instance is shared by navigation and selection; selection
+    // keys are the source keys from keyOf (row index by default).
+    final source = _buildSource();
     _navigation = ListNavigationBehavior<T>(
-      source: _buildSource(),
+      source: source,
       wrap: widget.wrap,
       pageSize: widget.pageSize,
       typeaheadTimeout: widget.typeaheadTimeout,
     );
-    _behaviors = <Object>[_navigation];
+    if (_selectionEnabled) {
+      _selection = _createSelection(source, keys: _seedSelectionKeys(source));
+    }
+    _behaviors = _composeBehaviors();
     _syncHighlightToValue();
   }
 
   @override
   Cmd? didUpdateWidget(covariant NavigationList<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.items, widget.items) ||
+    final itemsChanged = !identical(oldWidget.items, widget.items);
+    if (itemsChanged ||
         oldWidget.keyOf != widget.keyOf ||
         oldWidget.labelOf != widget.labelOf ||
         oldWidget.keywordsOf != widget.keywordsOf ||
         oldWidget.enabledOf != widget.enabledOf) {
-      _navigation.updateSource(_buildSource());
+      // Without a stable keyOf the source keys are row indices, so selected
+      // index keys stop identifying the same values after an item update.
+      // Capture the selected values and re-anchor them to their new indices.
+      final remapValues =
+          itemsChanged &&
+              (widget.keyOf == null || oldWidget.keyOf == null) &&
+              _selection != null &&
+              !_selectionControlled
+          ? List<T>.of(_selection!.selectedItems)
+          : null;
+      final source = _buildSource();
+      _navigation.updateSource(source);
+      _selection?.updateSource(source);
+      if (remapValues != null) {
+        _selection!.clear();
+        _selection!.setSelectedKeys(_keysForValues(source, remapValues));
+      }
     }
     _navigation.updateOptions(
       wrap: widget.wrap,
       pageSize: widget.pageSize,
       typeaheadTimeout: widget.typeaheadTimeout,
     );
+    _rebindSelection(oldWidget);
     if (oldWidget.value != widget.value) {
       _syncHighlightToValue();
     }
@@ -284,8 +439,88 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
 
   @override
   void dispose() {
+    _selection?.dispose();
     _navigation.dispose();
     super.dispose();
+  }
+
+  List<Object> _composeBehaviors() => <Object>[
+    // Selection runs before navigation so it owns Space/Shift+Space while
+    // navigation (typeahead, arrows, Enter) handles everything else.
+    if (_selection != null) _selection!,
+    _navigation,
+  ];
+
+  SelectionBehavior<T> _createSelection(
+    ListSource<T> source, {
+    required Iterable<Object> keys,
+  }) {
+    return SelectionBehavior<T>(
+      source: source,
+      mode: _selectionBehaviorMode,
+      initialSelectedKeys: keys,
+      controlled: _selectionControlled,
+      activeIndex: () => _navigation.highlightIndex,
+    );
+  }
+
+  /// Seed keys for a newly created selection behavior at mount (or when
+  /// selection is first enabled): controlled `selectedValues` wins over
+  /// `initialSelectedValues`.
+  List<Object> _seedSelectionKeys(ListSource<T> source) {
+    final values = widget.selectedValues ?? widget.initialSelectedValues;
+    if (values == null) return const <Object>[];
+    return _keysForValues(source, values);
+  }
+
+  /// Maps item values to keys in the shared [source]. Values are matched by
+  /// `==` to the first present item; absent values have no key.
+  List<Object> _keysForValues(ListSource<T> source, Iterable<T> values) {
+    final keys = <Object>[];
+    for (final value in values) {
+      for (var index = 0; index < source.length; index++) {
+        if (source.itemAt(index) == value) {
+          keys.add(source.keyAt(index));
+          break;
+        }
+      }
+    }
+    return keys;
+  }
+
+  void _rebindSelection(NavigationList<T> oldWidget) {
+    if (!_selectionEnabled) {
+      final existing = _selection;
+      if (existing != null) {
+        existing.dispose();
+        _selection = null;
+        _behaviors = _composeBehaviors();
+      }
+      return;
+    }
+    final existing = _selection;
+    final sameMode = oldWidget.selectionMode == widget.selectionMode;
+    final sameControlled =
+        (oldWidget.selectedValues != null) == (widget.selectedValues != null);
+    if (existing == null || !sameMode || !sameControlled) {
+      final List<Object> keys;
+      if (_selectionControlled) {
+        keys = _keysForValues(_navigation.source, widget.selectedValues!);
+      } else if (existing != null) {
+        keys = List<Object>.of(existing.selectedKeys);
+      } else {
+        keys = _seedSelectionKeys(_navigation.source);
+      }
+      existing?.dispose();
+      _selection = _createSelection(_navigation.source, keys: keys);
+      _behaviors = _composeBehaviors();
+      return;
+    }
+    if (_selectionControlled) {
+      existing.setSelectedKeys(
+        _keysForValues(_navigation.source, widget.selectedValues!),
+      );
+    }
   }
 
   ListSource<T> _buildSource() {
@@ -363,6 +598,17 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
             } else {
               cmds.add(Cmd.message(message));
             }
+          } else if (message is SelectionChangedMsg<T>) {
+            // SelectionBehavior updates its own state in uncontrolled mode
+            // and leaves the committed keys untouched in controlled mode.
+            // The widget reports the complete replacement proposal as values.
+            final callback = widget.onSelectionChanged;
+            if (callback != null) {
+              final cmd = callback(message.items);
+              if (cmd != null) cmds.add(cmd);
+            } else {
+              cmds.add(Cmd.message(message));
+            }
           } else {
             cmds.add(Cmd.message(message));
           }
@@ -395,6 +641,7 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
   Widget build(BuildContext context) {
     final builder = widget.itemBuilder;
     final theme = builder == null ? ThemeScope.of(context) : null;
+    final selection = _selection;
     final rows = <Widget>[];
     for (var index = 0; index < widget.items.length; index++) {
       final item = widget.items[index];
@@ -404,7 +651,9 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
         label: widget.labelOf?.call(item) ?? item.toString(),
         enabled: widget.enabledOf?.call(item) ?? true,
         highlighted: index == _navigation.highlightIndex,
-        selected: item == _selectedValue,
+        selected: selection != null
+            ? selection.isSelectedIndex(index)
+            : item == _selectedValue,
         focused: _focused,
       );
       rows.add(
