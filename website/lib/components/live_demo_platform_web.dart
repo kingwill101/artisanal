@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import 'live_demo_types.dart';
 import 'native_demos.g.dart' as native_demos;
+import 'native_widgets.g.dart' as native_widgets;
 
 // The tiny bootstrap helper injected by SiteStyles into every page head:
 // `globalThis.__artisanalImportLiveDemoModule = (url) => import(url);`
@@ -26,6 +27,7 @@ final Map<String, Future<_Runtime>> _runtimePromises = {};
 void clearLiveDemoRuntimeCache(String basePath) {
   _runtimePromises.remove(basePath);
   native_demos.clearNativeDemoLoadCache();
+  native_widgets.clearNativeWidgetLoadCache();
 }
 
 String _errorMessage(Object error) {
@@ -263,11 +265,13 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
 
   Future<void> _run() async {
     try {
-      // Native TEA demos run in-process through `startBrowserProgram` and load
-      // their deferred JS parts; the wasm dispatcher remains the hybrid path
-      // for widgets demos (and any excluded TEA fallbacks).
+      // Native TEA and widgets demos run in-process through
+      // `startBrowserProgram` and load their deferred JS parts; the wasm
+      // dispatcher remains only for excluded fallbacks.
       if (native_demos.nativeDemoIds.contains(demoId)) {
         await _runNative();
+      } else if (native_widgets.nativeWidgetDemoIds.contains(demoId)) {
+        await _runNativeWidgets();
       } else {
         await _runHybrid();
       }
@@ -323,6 +327,65 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
         fps: 60,
         bracketedPaste: true,
         frameTick: flags?.frameTick ?? false,
+      ),
+    );
+    if (_disposed) {
+      handle.stop();
+      return;
+    }
+    _nativeHandle = handle;
+    if (handle.isReady) {
+      hooks.onReady();
+      return;
+    }
+    try {
+      await handle.ready;
+      if (!_disposed) hooks.onReady();
+    } catch (error) {
+      if (!_disposed) hooks.onError(_errorMessage(error));
+    }
+  }
+
+  Future<void> _runNativeWidgets() async {
+    final app = await native_widgets.createNativeWidgetApp(demoId);
+    if (_disposed) {
+      app?.dispose();
+      return;
+    }
+    if (app == null) {
+      throw Exception('Unknown native widgets live demo: $demoId');
+    }
+    final host = _host;
+    if (host == null) {
+      app.dispose();
+      throw Exception('Missing live demo host element #$containerId.');
+    }
+    final flags = native_widgets.nativeWidgetFlags[demoId];
+    final BrowserProgramHandle handle;
+    try {
+      handle = startBrowserProgram(
+        app,
+        options: BrowserRunOptions(
+          container: host,
+          fontSize: 14,
+          fontFamily: 'monospace',
+          autofocus: false,
+          mouse: true,
+          fps: 60,
+          bracketedPaste: true,
+          frameTick: flags?.frameTick ?? false,
+        ),
+      );
+    } catch (_) {
+      app.dispose();
+      rethrow;
+    }
+    // Mirrors the dispatcher's `_startWidgets`: a WidgetApp owns its element
+    // tree, which the program runtime does not tear down on exit.
+    unawaited(
+      handle.exited.then<void>(
+        (_) => app.dispose(),
+        onError: (Object _) => app.dispose(),
       ),
     );
     if (_disposed) {

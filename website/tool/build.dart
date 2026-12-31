@@ -6,13 +6,15 @@ import 'package:path/path.dart' as p;
 import 'package:artisanal_docs/server/redirects.dart';
 
 /// Complete website build for the Jaspr static site:
-/// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA
-///    client registry (`lib/components/native_demos.g.dart` + wrappers in
-///    `.native-demos/src/`) and `.native-demos/native_ids.json`.
+/// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA and
+///    widgets client registries (`lib/components/native_demos.g.dart`,
+///    `lib/components/native_widgets.g.dart` + wrappers in `.native-demos/`),
+///    the excluded-id records under `.native-demos/`, and the metadata-only
+///    `static/live-demos/manifest.json`.
 /// 2. `node scripts/build-live-demos.mjs` — compile the deferred wasm
-///    dispatcher for widgets demos + excluded TEA fallbacks into
-///    `website/static/live-demos/` (it reads `native_ids.json` to skip native
-///    TEA entries).
+///    dispatcher fallback for excluded TEA/widgets entries into
+///    `website/static/live-demos/` (it reads `native_ids.json` and
+///    `native_widget_ids.json` to skip native entries).
 /// 3. `jaspr build` — compile client assets (including deferred native demo
 ///    JS parts) and statically render all routes (home, 36 docs, 222 examples
 ///    + gallery, search, 404, llms.txt, search-index.json, `_redirects`) with
@@ -72,11 +74,13 @@ Future<void> _generateNativeDemos(Directory website) async {
       'tool/generate_native_demos.dart',
     ], 'native demos generation failed (${result.exitCode})');
   }
-  final idsFile = File(p.join(website.path, '.native-demos', 'native_ids.json'));
-  if (!idsFile.existsSync()) {
-    stdout.writeln(stdoutText);
-    stderr.writeln(stderrText);
-    throw StateError('generate_native_demos.dart did not produce .native-demos/native_ids.json');
+  for (final name in ['native_ids.json', 'native_widget_ids.json']) {
+    final idsFile = File(p.join(website.path, '.native-demos', name));
+    if (!idsFile.existsSync()) {
+      stdout.writeln(stdoutText);
+      stderr.writeln(stderrText);
+      throw StateError('generate_native_demos.dart did not produce .native-demos/$name');
+    }
   }
   final summary = stdoutText.trim().split('\n').lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
   final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
@@ -84,7 +88,7 @@ Future<void> _generateNativeDemos(Directory website) async {
 }
 
 Future<void> _buildLiveDemos(Directory website) async {
-  stdout.writeln('[build] 2/5 compiling live demos (node scripts/build-live-demos.mjs)…');
+  stdout.writeln('[build] 2/5 compiling fallback live demos (node scripts/build-live-demos.mjs)…');
   final started = DateTime.now();
   final result = await Process.run(
     'node',

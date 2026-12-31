@@ -17,7 +17,6 @@ import 'components/not_found_page.dart';
 import 'components/run_snippet.dart';
 import 'components/search_page.dart';
 import 'components/site_header.dart';
-import 'components/widgets_pilot_demo.dart'; // PILOT: temporary native-widgets proof route
 import 'layouts/home_layout.dart';
 import 'layouts/site_docs_layout.dart';
 import 'markdown/dart_fence_syntax.dart';
@@ -83,11 +82,6 @@ void main() {
       CustomComponent(
         pattern: 'LiveDemo',
         builder: (_, attributes, _) => liveDemoFromAttributes(attributes),
-      ),
-      // PILOT: temporary native-widgets proof page (/pilot-widgets).
-      CustomComponent(
-        pattern: 'WidgetsPilotDemo',
-        builder: (_, _, _) => const WidgetsPilotDemo(),
       ),
       CustomComponent(
         pattern: 'RunSnippet',

@@ -9,6 +9,8 @@ environment:
 dependencies:
   artisanal:
     path: ../pkgs/artisanal
+  artisanal_widgets:
+    path: ../pkgs/artisanal_widgets
   jaspr: 0.23.5
   jaspr_content: 0.5.4
   jaspr_router: 0.9.0
@@ -17,11 +19,6 @@ dependencies:
   web: ^1.1.0
 
 dev_dependencies:
-  # Needed by scripts/build-live-demos.mjs: its generated dispatcher source
-  # lives under website/.live-demos and resolves packages from this package
-  # config, so the widget demo entries must be visible here too.
-  artisanal_widgets:
-    path: ../pkgs/artisanal_widgets
   build_runner: 2.15.1
   build_web_compilers: 4.8.5
   jaspr_builder: 0.23.5

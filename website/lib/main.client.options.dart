@@ -16,8 +16,6 @@ import 'package:artisanal_docs/components/search_box.dart'
     deferred as _search_box;
 import 'package:artisanal_docs/components/search_page.dart'
     deferred as _search_page;
-import 'package:artisanal_docs/components/widgets_pilot_demo.dart'
-    deferred as _widgets_pilot_demo;
 import 'package:jaspr_content/components/sidebar_toggle_button.dart'
     deferred as _sidebar_toggle_button;
 import 'package:jaspr_content/components/theme_toggle.dart'
@@ -72,10 +70,6 @@ ClientOptions get defaultClientOptions => ClientOptions(
     'search_page': ClientLoader(
       (p) => _search_page.SearchPage(),
       loader: _search_page.loadLibrary,
-    ),
-    'widgets_pilot_demo': ClientLoader(
-      (p) => _widgets_pilot_demo.WidgetsPilotDemo(),
-      loader: _widgets_pilot_demo.loadLibrary,
     ),
     'jaspr_content:sidebar_toggle_button': ClientLoader(
       (p) => _sidebar_toggle_button.SidebarToggleButton(),

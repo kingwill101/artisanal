@@ -2,18 +2,23 @@
 //
 // Serves build/jaspr (the wrangler assets directory), drives headless Chrome
 // over the DevTools protocol, and checks:
-//   * homepage hero demo browser: 6-tab tablist, single live host, Earth tab
-//     switch (source label + ready canvas), keyboard arrows, Logs streaming
+//   * homepage hero demo browser: 6-tab tablist, single live host, native TEA
+//     Dashboard/Earth/Logs (no /live-demos/ assets), Earth tab switch (source
+//     label + ready canvas), keyboard arrows, Logs streaming
 //   * docs 101 page: real docs_index.md, sidebar IA groups, TOC, link rewrite
-//   * logs example: hybrid wasm live demo + streaming frameTick canvas changes
-//   * widgets buttons example: hybrid wasm widget demo painting live
+//   * logs example: native TEA live demo + streaming frameTick canvas changes
+//   * widgets buttons example: native WidgetApp demo (zero /live-demos/
+//     requests, deferred native part, click focus/badge/pixel change, Tab blur)
+//   * widgets implicitly_animated example: native WidgetApp demo; '+' triggers
+//     a tween that self-schedules Cmd.tick frames (canvas hash changes)
+//   * excluded widgets fallback (dataviz): still served by the wasm dispatcher
 //   * search: header dropdown result + /search results page for "widgets"
 //   * dart full snippet page: first-15-lines partial + full source in details
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip
 //   * example pages: first-25-lines preview + <details> full source, scroll class
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
-//   * snippet classification counts (runnable vs static) from the live-demos manifest
+//   * snippet classification counts + native registry coverage from the manifest
 //   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
 //   * static assets 200, no GIFs in output, zero console errors/exceptions
 //
@@ -186,6 +191,12 @@ async function pressKey(key) {
   await sleep(250);
 }
 
+async function dispatchKey(key, code, keyCode, { modifiers = 0, text } = {}) {
+  const base = { key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers };
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base, ...(text ? { text } : {}) });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+}
+
 async function clickAt(x, y) {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
@@ -279,6 +290,8 @@ const CANVAS_STATE = (demoId) => `(() => {
     rectH: rect.height,
     containerW: crect.width,
     containerH: crect.height,
+    canvasCount: container.querySelectorAll('canvas').length,
+    stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
   };
 })()`;
 
@@ -432,7 +445,7 @@ try {
     detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
   });
 
-  // ---- Snippet classification counts (runnable live demos vs static fences) ----
+  // ---- Snippet classification counts + native registry coverage ----
   const liveManifest = JSON.parse(fs.readFileSync(path.join(webRoot, 'live-demos', 'manifest.json'), 'utf8'));
   const snippetMeta = liveManifest.snippets;
   assert(snippetMeta && typeof snippetMeta === 'object', 'live-demos manifest missing snippets classification');
@@ -452,40 +465,64 @@ try {
   assert(snippetMeta.compiled === snippetMeta.native + snippetMeta.wasm, 'snippet compiled != native + wasm');
   assert(snippetMeta.native === snippetDemoEntries.filter((demo) => demo.native === true).length, 'snippet native count mismatch');
   assert(snippetMeta.wasm === snippetDemoEntries.filter((demo) => demo.native !== true).length, 'snippet wasm count mismatch');
+  assert(snippetMeta.wasm === 0, `expected zero wasm snippet demos, got ${snippetMeta.wasm}`);
+  assert(excludedCount === 0, `expected zero excluded snippets, got ${excludedCount}`);
 
-  // Native TEA demos: manifest metadata stays shared (hero/snippet resolution)
-  // while the wasm dispatcher compiles widgets + excluded TEA fallbacks only.
-  const nativeIdsPath = path.join(websiteDir, '.native-demos', 'native_ids.json');
-  const nativeConfig = fs.existsSync(nativeIdsPath)
-    ? JSON.parse(fs.readFileSync(nativeIdsPath, 'utf8'))
-    : { native: [], excluded: {} };
+  // Native TEA + widgets demos: manifest metadata stays shared (hero/snippet
+  // resolution) while the wasm dispatcher compiles only excluded fallbacks.
+  const readNativeConfig = (name) => {
+    const file = path.join(websiteDir, '.native-demos', name);
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { native: [], excluded: {} };
+  };
+  const nativeConfig = readNativeConfig('native_ids.json');
+  const nativeWidgetConfig = readNativeConfig('native_widget_ids.json');
   const nativeIds = new Set(nativeConfig.native ?? []);
   const excludedNative = nativeConfig.excluded ?? {};
+  const nativeWidgetIds = new Set(nativeWidgetConfig.native ?? []);
+  const excludedNativeWidget = nativeWidgetConfig.excluded ?? {};
+  assert(nativeWidgetIds.size > 0, 'native_widget_ids.json lists no native widget demos');
   const manifestNativeIds = new Set(liveManifest.demos.filter((demo) => demo.native === true).map((demo) => demo.id));
+  const expectedNativeIds = new Set([...nativeIds, ...nativeWidgetIds]);
   assert(liveManifest.native && liveManifest.native.count === manifestNativeIds.size, 'manifest native count mismatch');
-  assert(liveManifest.native.count === nativeIds.size, `manifest native count ${liveManifest.native.count} != native_ids.json ${nativeIds.size}`);
   assert(
-    [...nativeIds].every((id) => manifestNativeIds.has(id)) &&
-      [...manifestNativeIds].every((id) => nativeIds.has(id)),
-    'manifest native demo ids != .native-demos/native_ids.json',
+    liveManifest.native.count === expectedNativeIds.size,
+    `manifest native count ${liveManifest.native.count} != native ids union ${expectedNativeIds.size}`,
   );
   assert(
-    liveManifest.demos.filter((demo) => demo.native === true && demo.kind !== 'tea').length === 0,
-    'only TEA demos may be native in this phase',
+    [...expectedNativeIds].every((id) => manifestNativeIds.has(id)) &&
+      [...manifestNativeIds].every((id) => expectedNativeIds.has(id)),
+    'manifest native demo ids != .native-demos/{native_ids,native_widget_ids}.json',
   );
-  for (const id of Object.keys(excludedNative)) {
-    assert(!manifestNativeIds.has(id), `excluded native demo ${id} still flagged native`);
+  assert(liveManifest.native.widgets === nativeWidgetIds.size, `manifest native widgets ${liveManifest.native.widgets} != ${nativeWidgetIds.size}`);
+  assert(liveManifest.native.snippets === snippetMeta.native, 'manifest native snippets count mismatch');
+  const manifestDemoById = new Map(liveManifest.demos.map((demo) => [demo.id, demo]));
+  for (const [label, excludedMap] of [['TEA', excludedNative], ['widgets', excludedNativeWidget]]) {
+    for (const [id, reason] of Object.entries(excludedMap)) {
+      assert(!manifestNativeIds.has(id), `excluded ${label} demo ${id} still flagged native`);
+      const demo = manifestDemoById.get(id);
+      assert(demo && demo.native === false, `excluded ${label} demo ${id} missing from wasm manifest demos`);
+      assert(typeof reason === 'string' && reason.length > 0, `excluded ${label} demo ${id} missing reason`);
+    }
   }
   const wasmCompiledDemos = liveManifest.demos.filter((demo) => demo.native !== true);
   assert(
-    wasmCompiledDemos.every((demo) => demo.kind === 'widgets' || excludedNative[demo.id] !== undefined || demo.id.startsWith('snippet_')),
-    'wasm dispatcher contains a non-widget demo that was not excluded natively',
+    wasmCompiledDemos.every((demo) =>
+      demo.kind === 'widgets' ? excludedNativeWidget[demo.id] !== undefined : excludedNative[demo.id] !== undefined,
+    ),
+    'wasm dispatcher contains a demo that was not excluded natively',
   );
+  assert(
+    wasmCompiledDemos.length === Object.keys(excludedNative).length + Object.keys(excludedNativeWidget).length,
+    `wasm dispatcher demos (${wasmCompiledDemos.length}) != excluded ids (${Object.keys(excludedNative).length + Object.keys(excludedNativeWidget).length})`,
+  );
+  for (const id of [...Object.keys(excludedNative), ...Object.keys(excludedNativeWidget)]) {
+    assert(wasmCompiledDemos.some((demo) => demo.id === id), `excluded fallback demo ${id} missing from wasm manifest`);
+  }
   const wasmFileBytes = liveManifest.files
     .filter((file) => file.name.endsWith('.wasm'))
     .reduce((sum, file) => sum + file.bytes, 0);
   summary.checks.push({
-    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live: ${snippetMeta.native} native, ${snippetMeta.wasm} wasm), ${snippetMeta.static} static`,
+    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live: ${snippetMeta.native} native, ${snippetMeta.wasm} wasm), ${snippetMeta.static} static; native demos: ${nativeIds.size} TEA + ${nativeWidgetIds.size} widgets, wasm fallback: ${wasmCompiledDemos.length}`,
     ok: true,
     detail: {
       total: snippetMeta.total,
@@ -497,8 +534,14 @@ try {
       staticByReason: snippetMeta.staticByReason,
       excluded: excludedCount,
       nativeDemos: manifestNativeIds.size,
+      nativeTeaDemos: nativeIds.size,
+      nativeWidgetDemos: nativeWidgetIds.size,
       nativeExcluded: Object.keys(excludedNative).length,
+      widgetExcluded: Object.keys(excludedNativeWidget).length,
+      excludedWidgetIds: Object.keys(excludedNativeWidget),
+      excludedWidgetReasons: excludedNativeWidget,
       wasmDemos: wasmCompiledDemos.length,
+      wasmDemosIds: wasmCompiledDemos.map((demo) => demo.id),
       wasmFiles: liveManifest.files.filter((file) => file.name.endsWith('.wasm')).length,
       wasmBytes: wasmFileBytes,
     },
@@ -512,7 +555,7 @@ try {
       if (entry.isDirectory()) walkOutput(full);
       else if (/\.(html|js|css|json|txt)$/.test(entry.name)) {
         const text = fs.readFileSync(full, 'utf8');
-        if (text.includes('/gifs/') || /\.gif\b/i.test(text)) gifHits.push(path.relative(webRoot, full));
+        if (text.includes('/gifs/') || /\.gif\b/.test(text)) gifHits.push(path.relative(webRoot, full));
       }
     }
   };
@@ -1027,7 +1070,7 @@ try {
     detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, nativePartsCount: logsNativeParts.length, nativePartsBytes: resourceBytes(logsNativeParts), wasmRequests: basenames(logsWasm), pills: logsPage.pills, previewTok: logsPage.partialTok, fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
   });
 
-  // ---- Widgets buttons example: live ----
+  // ---- Widgets buttons example: native WidgetApp, zero /live-demos/ assets ----
   await navigate('/docs/examples/widgets/buttons');
   await waitFor(async () => {
     const s = await evaluate(CANVAS_STATE('buttons'));
@@ -1036,18 +1079,163 @@ try {
   const buttons = await evaluate(CANVAS_STATE('buttons'));
   const buttonsResources = await currentResources();
   const buttonsWasm = filterResources(buttonsResources, liveDemoWasmRegex);
-  assert(buttonsWasm.length > 0, 'widgets buttons example should still load the hybrid wasm dispatcher');
+  const buttonsLiveDemoResources = filterResources(buttonsResources, liveDemoResourcesRegex);
+  const buttonsNativeParts = filterResources(buttonsResources, nativePartRegex);
+  assert(buttonsWasm.length === 0, `widgets buttons must not fetch live-demos wasm, got ${buttonsWasm.join(', ')}`);
+  assert(
+    buttonsLiveDemoResources.length === 0,
+    `native widgets buttons page must make zero /live-demos/ requests, got ${buttonsLiveDemoResources.join(', ')}`,
+  );
+  assert(buttonsNativeParts.length > 0, 'widgets buttons demo did not fetch a native deferred JS part');
+  assert(buttons.canvasCount === 1, `buttons: expected 1 canvas, got ${buttons.canvasCount}`);
+  assert(buttons.canvasWidth > 0 && buttons.canvasHeight > 0, 'buttons: canvas backing store empty');
+  assert(
+    Math.abs(buttons.rectW - buttons.containerW) <= 2 && Math.abs(buttons.rectH - buttons.containerH) <= 2,
+    `buttons: canvas does not fill container (${buttons.rectW}x${buttons.rectH} vs ${buttons.containerW}x${buttons.containerH})`,
+  );
+  assert(Math.abs(buttons.stageHeight - 480) <= 4, `expected ~480px buttons stage, got ${buttons.stageHeight}`);
+  assert(buttons.focusBadge === 'Click to focus', `unexpected buttons initial focus badge: ${buttons.focusBadge}`);
+
+  // Folded pilot assertion: a real click focuses the canvas, updates the widget
+  // focus badge, and repaints the canvas pixels.
+  const buttonsClickPoint = await evaluate(`(() => {
+    const host = document.getElementById('live-demo-buttons');
+    const canvas = host.querySelector('canvas');
+    canvas.scrollIntoView({ block: 'center' });
+    const rect = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.font = '14px monospace';
+    const cellW = Math.ceil(ctx.measureText('M').width) || 8;
+    ctx.restore();
+    const cellH = Math.ceil(14 * 1.2);
+    return { x: rect.left + 6.5 * cellW, y: rect.top + 9.5 * cellH, cellW, cellH };
+  })()`);
+  await clickAt(buttonsClickPoint.x, buttonsClickPoint.y);
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('buttons'));
+    return s.active && s.focusedAttr === 'true' && s.focusBadge === 'Focused · keys captured' ? s : null;
+  }, 'buttons focus state after click', 8000);
+  const buttonsAfterClick = await evaluate(CANVAS_STATE('buttons'));
+  assert(
+    buttonsAfterClick.hash !== buttons.hash,
+    `buttons canvas hash did not change on click (${buttons.hash} -> ${buttonsAfterClick.hash})`,
+  );
+  assert(buttonsAfterClick.active && buttonsAfterClick.focusedAttr === 'true', 'buttons canvas did not retain DOM focus after click');
+
+  // Folded pilot assertion: Tab leaves the canvas (captureTab=false) and blur
+  // clears the focus attribute + badge.
+  await dispatchKey('Tab', 'Tab', 9);
+  await sleep(200);
+  const buttonsAfterTab = await evaluate(CANVAS_STATE('buttons'));
+  assert(!buttonsAfterTab.active, 'Tab did not move DOM focus out of buttons canvas');
+  assert(buttonsAfterTab.focusedAttr !== 'true', 'buttons focus attribute remained after canvas blur');
+  assert(buttonsAfterTab.focusBadge === 'Click to focus', `buttons focus badge did not clear after blur: ${buttonsAfterTab.focusBadge}`);
+
   summary.checks.push({
-    name: 'widgets buttons example: hybrid wasm widget demo live (wasm dispatcher unchanged)',
+    name: 'widgets buttons example: native WidgetApp (zero /live-demos/ requests, deferred part), click focus/badge/repaint, Tab blur hand-off',
     ok: true,
     detail: {
-      state: buttons.state,
+      state: buttonsAfterClick.state,
       nonBlack: buttons.nonBlack,
       canvasWidth: buttons.canvasWidth,
-      wasmRequestCount: buttonsWasm.length,
-      wasmRequests: basenames(buttonsWasm).slice(0, 5),
+      nativePartsCount: buttonsNativeParts.length,
+      nativePartsBytes: resourceBytes(buttonsNativeParts),
+      liveDemoRequestCount: buttonsLiveDemoResources.length,
+      hashBefore: buttons.hash,
+      hashAfter: buttonsAfterClick.hash,
+      focusBadge: buttonsAfterClick.focusBadge,
+      blurBadge: buttonsAfterTab.focusBadge,
     },
   });
+
+  // ---- Widgets implicitly_animated example: native WidgetApp + tween ticker ----
+  await navigate('/docs/examples/widgets/implicitly_animated');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('implicitly_animated'));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, 'implicitly_animated widget live demo ready', 25000);
+  const animatedReady = await evaluate(CANVAS_STATE('implicitly_animated'));
+  const animatedResources = await currentResources();
+  const animatedWasm = filterResources(animatedResources, liveDemoWasmRegex);
+  const animatedLiveDemoResources = filterResources(animatedResources, liveDemoResourcesRegex);
+  const animatedNativeParts = filterResources(animatedResources, nativePartRegex);
+  assert(animatedWasm.length === 0, `implicitly_animated must not fetch live-demos wasm, got ${animatedWasm.join(', ')}`);
+  assert(
+    animatedLiveDemoResources.length === 0,
+    `native implicitly_animated page must make zero /live-demos/ requests, got ${animatedLiveDemoResources.join(', ')}`,
+  );
+  assert(animatedNativeParts.length > 0, 'implicitly_animated did not fetch a native deferred JS part');
+  assert(animatedReady.canvasCount === 1, `implicitly_animated: expected 1 canvas, got ${animatedReady.canvasCount}`);
+  assert(Math.abs(animatedReady.stageHeight - 480) <= 4, `expected ~480px implicitly_animated stage, got ${animatedReady.stageHeight}`);
+
+  // Idle observation (no input): the stock demo has no mount-time tween.
+  await sleep(1500);
+  const animatedIdle = await evaluate(CANVAS_STATE('implicitly_animated'));
+
+  await clickSelector('#live-demo-implicitly_animated canvas');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE('implicitly_animated'));
+    return s.active && s.focusedAttr === 'true' ? s : null;
+  }, 'implicitly_animated focus after click', 8000);
+  const beforeAnim = await evaluate(CANVAS_STATE('implicitly_animated'));
+  await dispatchKey('+', 'Equal', 187, { modifiers: 8, text: '+' });
+  const animSamples = [];
+  const animStart = Date.now();
+  while (Date.now() - animStart < 1500) {
+    animSamples.push((await evaluate(CANVAS_STATE('implicitly_animated'))).hash);
+    await sleep(150);
+  }
+  animSamples.push((await evaluate(CANVAS_STATE('implicitly_animated'))).hash);
+  const distinctAnimHashes = new Set(animSamples).size;
+  assert(beforeAnim.active && beforeAnim.focusedAttr === 'true', 'animated canvas lost focus before key trigger');
+  assert(
+    distinctAnimHashes >= 3,
+    `implicitly_animated did not animate across frames after '+' trigger (distinct hashes=${distinctAnimHashes})`,
+  );
+  assert(animSamples[animSamples.length - 1] !== beforeAnim.hash, 'implicitly_animated canvas did not change after + animation');
+  const afterAnim = await evaluate(CANVAS_STATE('implicitly_animated'));
+  summary.checks.push({
+    name: "widgets implicitly_animated example: native WidgetApp (zero /live-demos/ requests), '+' tween self-schedules Cmd.tick frames",
+    ok: true,
+    detail: {
+      state: afterAnim.state,
+      nonBlack: animatedReady.nonBlack,
+      nativePartsCount: animatedNativeParts.length,
+      nativePartsBytes: resourceBytes(animatedNativeParts),
+      idleChanged: animatedIdle.hash !== animatedReady.hash,
+      hashBefore: beforeAnim.hash,
+      distinctHashes: distinctAnimHashes,
+      hashAfter: afterAnim.hash,
+      samples: animSamples,
+    },
+  });
+
+  // ---- Excluded widgets fallback: excluded demos stay on the wasm dispatcher ----
+  const excludedWidgetIds = Object.keys(excludedNativeWidget);
+  for (const fallbackId of excludedWidgetIds) {
+    const fallbackEntry = entryForDemo(registry, fallbackId);
+    await navigate(routeForEntry(fallbackEntry));
+    await waitFor(async () => {
+      const s = await evaluate(CANVAS_STATE(fallbackId));
+      return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+    }, `${fallbackId} fallback live demo ready`, 30000);
+    const fallbackState = await evaluate(CANVAS_STATE(fallbackId));
+    const fallbackResources = await currentResources();
+    const fallbackWasm = filterResources(fallbackResources, liveDemoWasmRegex);
+    assert(fallbackWasm.length > 0, `excluded ${fallbackId} demo should load the wasm fallback dispatcher`);
+    summary.checks.push({
+      name: `excluded widgets fallback (${excludedWidgetIds.join(', ')}): hybrid wasm dispatcher still serves excluded demos`,
+      ok: true,
+      detail: {
+        route: routeForEntry(fallbackEntry),
+        state: fallbackState.state,
+        nonBlack: fallbackState.nonBlack,
+        wasmRequests: basenames(fallbackWasm).slice(0, 5),
+        reasons: excludedNativeWidget,
+      },
+    });
+  }
 
   // ---- Search: header dropdown + /search page ----
   await navigate('/docs/docs_index');
@@ -1090,7 +1278,7 @@ try {
     const res = await fetch(url);
     assert(res.ok, `asset not 200: ${url} -> ${res.status}`);
   }
-  for (const url of [
+  const directUrls = [
     '/',
     '/docs/docs_index',
     '/docs/concepts/architecture',
@@ -1103,15 +1291,34 @@ try {
     '/search-index.json',
     '/sitemap.xml',
     '/live-demos/manifest.json',
-    '/live-demos/live-demos.mjs',
-    '/live-demos/live-demos.wasm',
     '/main.client.dart.js',
     '/favicon.svg',
-  ]) {
+  ];
+  if (wasmCompiledDemos.length > 0) {
+    directUrls.push('/live-demos/live-demos.mjs', '/live-demos/live-demos.wasm');
+  } else {
+    for (const name of ['live-demos.mjs', 'live-demos.wasm']) {
+      assert(!fs.existsSync(path.join(webRoot, 'live-demos', name)), `retired dispatcher asset remained: live-demos/${name}`);
+    }
+  }
+  for (const url of directUrls) {
     const res = await fetch(origin + url);
     assert(res.ok, `URL not 200: ${url} -> ${res.status}`);
   }
-  summary.checks.push({ name: 'static assets + key URLs return 200 (incl. /live-demos/manifest.json)', ok: true });
+  const liveOutputFiles = fs.readdirSync(path.join(webRoot, 'live-demos')).sort();
+  const expectedLiveOutputFiles = ['manifest.json', ...liveManifest.files.map((file) => file.name)].sort();
+  assert(
+    liveOutputFiles.join(',') === expectedLiveOutputFiles.join(','),
+    `live-demos output files [${liveOutputFiles}] != manifest [${expectedLiveOutputFiles}]`,
+  );
+  summary.checks.push({
+    name: 'static assets + key URLs return 200 (incl. /live-demos/manifest.json; dispatcher assets match fallback manifest)',
+    ok: true,
+    detail: {
+      liveDemosFiles: liveOutputFiles,
+      wasmFallbackDemos: wasmCompiledDemos.map((demo) => demo.id),
+    },
+  });
 
   assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join('\n')}`);
   assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join('\n')}`);

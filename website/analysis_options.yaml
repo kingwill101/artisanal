@@ -16,9 +16,11 @@ include: package:lints/recommended.yaml
 analyzer:
   exclude:
     - lib/repo_examples/**
-    # Generated mirror of .native-demos/src + real example sources (see
-    # tool/generate_native_demos.dart). Analyzed in their home packages.
+    # Generated mirrors of .native-demos/{src,widgets_src} + real example
+    # sources (see tool/generate_native_demos.dart). Analyzed in their home
+    # packages.
     - lib/native_demos_src/**
+    - lib/native_widgets_src/**
 
 # Jaspr has a custom analyzer plugin 'jaspr_lints', which is enabled here.
 #
