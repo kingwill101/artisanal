@@ -2,6 +2,24 @@
 
 ## 0.5.0
 
+- Add `Dialog`, a general-purpose modal dialog panel built from
+  `titleBuilder`/`contentBuilder`/`actionsBuilder` or a custom `child`, with
+  optional `width`/`height`/`padding` and `DialogThemeData` surface styling.
+  `Dialog.show<T>` presents it through `DialogRoute`, forwards
+  `barrierDismissible`, `barrierColor`, `barrierLabel`, `alignment`, route
+  settings, and `animationStyle`, and returns a `Future<T?>` completed by
+  `Navigator.of(context).pop(result)`. Escape/backdrop dismissal, stacked
+  dialogs, modal input blocking, and focus trapping reuse the Navigator route
+  and widget focus system; `PopupBehavior` is intentionally not hosted because
+  those mechanics already exist natively on the widget side.
+- `FocusController` now saves focus per nested trap frame and restores it in
+  LIFO order, so closing a dialog (including stacked dialogs) returns focus to
+  the previously focused node in the enclosing scope. Re-pushing the same
+  trap id remains a no-op and preserves the original saved focus.
+- `DialogRoute` now hit-tests only the centered panel bounds and lets backdrop
+  taps reach the barrier while still blocking pointer input to content below
+  when `barrierDismissible` is false.
+
 - `NavigationList` gains `defaultValue` for uncontrolled mode: when `value` is
   null the initial selection is seeded once and activation updates the internal
   selection while still proposing through `onChanged`. A non-null `value` stays

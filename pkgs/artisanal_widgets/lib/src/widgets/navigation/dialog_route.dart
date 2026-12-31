@@ -234,11 +234,21 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
     final effectiveOpacity = _controller.value.clamp(0.0, 1.0);
 
     // -- Barrier layer --
-    Widget barrier = GestureDetector(
-      onTap: widget.barrierDismissible ? _dismiss : null,
-      child: Opacity(
-        opacity: effectiveOpacity,
-        child: Container(color: widget.barrierColor),
+    // Positioned.fill keeps the barrier full-screen while the dialog panel is
+    // the only non-positioned child: a loose Stack centers the panel at its
+    // intrinsic size and hit-tests the panel box rather than the whole
+    // viewport, so backdrop taps reach the barrier and panel taps do not.
+    Widget barrier = Positioned(
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      child: GestureDetector(
+        onTap: widget.barrierDismissible ? _dismiss : null,
+        child: Opacity(
+          opacity: effectiveOpacity,
+          child: Container(color: widget.barrierColor),
+        ),
       ),
     );
 
@@ -261,14 +271,17 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
         child: dialog,
       );
     }
-    dialog = Align(alignment: widget.alignment, child: dialog);
 
     // Trap focus inside the dialog so search/prompt TextFields with autofocus
     // claim the caret instead of the field behind the modal (e.g. home prompt).
     dialog = FocusScope(isTrapped: true, child: dialog);
 
     // -- Assemble stack --
-    return Stack(fit: StackFit.expand, children: <Widget>[barrier, dialog]);
+    return Stack(
+      fit: StackFit.loose,
+      alignment: widget.alignment,
+      children: <Widget>[barrier, dialog],
+    );
   }
 }
 

@@ -16,6 +16,7 @@ export 'data_table.dart';
 export 'debug_console.dart';
 export 'debug_overlay.dart';
 export 'decision_card.dart';
+export 'dialog.dart';
 export 'dialog_alert.dart';
 export 'dialog_confirm.dart';
 export 'dialog_prompt.dart';

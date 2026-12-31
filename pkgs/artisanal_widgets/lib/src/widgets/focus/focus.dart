@@ -47,8 +47,12 @@ class FocusController {
   /// Nested focus traps (outer → inner). [trapId] is the last entry.
   final List<String> _trapStack = <String>[];
 
-  /// Saved focus ID to restore when the outermost trap is cleared.
-  String? _savedFocusId;
+  /// Focus captured when each trap was pushed, parallel to [_trapStack].
+  ///
+  /// Restoring per frame keeps nested traps (for example stacked dialogs)
+  /// in LIFO order: closing an inner modal returns focus to the control that
+  /// was focused before it opened, not to the outermost pre-trap focus.
+  final List<String?> _trapSavedFocus = <String?>[];
 
   /// The currently focused ID, if any.
   String? get focusedId => _focusedId;
@@ -111,7 +115,7 @@ class FocusController {
   void unregister(String id) {
     if (TuiTrace.enabled) {
       TuiTrace.log(
-        'focus.unregister id=$id wasFocused=${_focusedId == id} trapId=$_trapId savedFocus=$_savedFocusId',
+        'focus.unregister id=$id wasFocused=${_focusedId == id} trapId=$_trapId savedFocus=$_trapSavedFocus',
       );
     }
     _parents.remove(id);
@@ -127,8 +131,10 @@ class FocusController {
     if (_trapId == id) {
       _trapId = null;
     }
-    if (_savedFocusId == id) {
-      _savedFocusId = null;
+    for (var i = 0; i < _trapSavedFocus.length; i++) {
+      if (_trapSavedFocus[i] == id) {
+        _trapSavedFocus[i] = null;
+      }
     }
   }
 
@@ -137,26 +143,26 @@ class FocusController {
   /// Traps nest: push with a non-null [id], pop with `null`. Only the
   /// innermost trap is active. When a trap is pushed, focus that sits
   /// outside it is cleared so dialog/palette fields with autofocus can
-  /// claim the caret. When the outermost trap is popped, the previously
-  /// focused ID is restored when still registered.
+  /// claim the caret. Each trap frame saves the focus that was active when
+  /// it was pushed, and popping restores that focus when it is still
+  /// registered and inside the remaining trap. Nested dialogs therefore
+  /// restore focus in order as they close.
   void setTrap(String? id) {
     if (TuiTrace.enabled) {
       TuiTrace.log(
         'focus.setTrap id=$id prev=$_trapId stack=$_trapStack '
-        'focusedId=$_focusedId savedFocus=$_savedFocusId',
+        'focusedId=$_focusedId savedFocus=$_trapSavedFocus',
       );
     }
 
     if (id != null) {
-      if (_trapStack.isEmpty) {
-        _savedFocusId = _focusedId;
-        if (TuiTrace.enabled) {
-          TuiTrace.log('focus.setTrap saved=$_savedFocusId');
-        }
-      }
       // Re-pushing the same id is a no-op (rebuild of trapped scope).
       if (_trapStack.isEmpty || _trapStack.last != id) {
         _trapStack.add(id);
+        _trapSavedFocus.add(_focusedId);
+        if (TuiTrace.enabled) {
+          TuiTrace.log('focus.setTrap saved=$_focusedId');
+        }
       }
       _trapId = id;
       if (_focusedId != null && !isDescendant(_focusedId!, id)) {
@@ -177,12 +183,22 @@ class FocusController {
       return;
     }
     _trapStack.removeLast();
+    final restore = _trapSavedFocus.isEmpty
+        ? null
+        : _trapSavedFocus.removeLast();
     if (_trapStack.isNotEmpty) {
       _trapId = _trapStack.last;
       if (TuiTrace.enabled) {
-        TuiTrace.log('focus.setTrap pop → trapId=$_trapId');
+        TuiTrace.log('focus.setTrap pop → trapId=$_trapId restore=$restore');
       }
-      if (_focusedId != null && !isDescendant(_focusedId!, _trapId!)) {
+      if (restore != null &&
+          _focusableIds.contains(restore) &&
+          isDescendant(restore, _trapId!)) {
+        _focusedId = restore;
+        if (TuiTrace.enabled) {
+          TuiTrace.log('focus.setTrap inner restored focusedId=$_focusedId');
+        }
+      } else if (_focusedId != null && !isDescendant(_focusedId!, _trapId!)) {
         _focusedId = null;
       }
       _notify();
@@ -190,8 +206,6 @@ class FocusController {
     }
 
     // Outermost trap cleared — restore pre-trap focus when possible.
-    final restore = _savedFocusId;
-    _savedFocusId = null;
     _trapId = null;
     if (TuiTrace.enabled) {
       TuiTrace.log(

@@ -87,6 +87,52 @@ void main() {
       }
     });
 
+    test('nested traps restore focus in LIFO order', () {
+      final controller = w.FocusController();
+      controller.register('root', focusable: false);
+      controller.register('home', parentId: 'root');
+      controller.register('dialog-one', parentId: 'root', focusable: false);
+      controller.register('one-action', parentId: 'dialog-one');
+      controller.register('dialog-two', parentId: 'root', focusable: false);
+      controller.register('two-action', parentId: 'dialog-two');
+
+      controller.requestFocus('home');
+      controller.setTrap('dialog-one');
+      expect(controller.focusedId, isNull);
+      controller.requestFocus('one-action');
+
+      controller.setTrap('dialog-two');
+      expect(controller.focusedId, isNull);
+      controller.requestFocus('two-action');
+
+      controller.setTrap(null);
+      expect(controller.trapId, 'dialog-one');
+      expect(controller.focusedId, 'one-action');
+
+      controller.setTrap(null);
+      expect(controller.trapId, isNull);
+      expect(controller.focusedId, 'home');
+    });
+
+    test('re-pushing the same trap keeps the original saved focus', () {
+      final controller = w.FocusController();
+      controller.register('root', focusable: false);
+      controller.register('home', parentId: 'root');
+      controller.register('dialog', parentId: 'root', focusable: false);
+      controller.register('inside', parentId: 'dialog');
+
+      controller.requestFocus('home');
+      controller.setTrap('dialog');
+      controller.requestFocus('inside');
+      // A rebuild of the trapped scope re-pushes the same id and must not
+      // overwrite the pre-trap focus with the inner control.
+      controller.setTrap('dialog');
+      controller.setTrap(null);
+
+      expect(controller.trapId, isNull);
+      expect(controller.focusedId, 'home');
+    });
+
     test('releasing trap allows focusing outside', () async {
       final tester = WidgetTester();
       try {
