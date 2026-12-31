@@ -6,13 +6,19 @@ import 'package:path/path.dart' as p;
 import 'package:artisanal_docs/server/redirects.dart';
 
 /// Complete website build for the Jaspr static site:
-/// 1. `node scripts/build-live-demos.mjs` — compile the 159-demo deferred wasm
-///    dispatcher into `website/static/live-demos/`.
-/// 2. `jaspr build` — compile client assets and statically render all routes
-///    (home, 36 docs, 222 examples + gallery, search, 404, llms.txt,
-///    search-index.json, `_redirects`) with sitemap generation.
-/// 3. Copy the hybrid live-demo assets into `build/jaspr/live-demos/`.
-/// 4. Promote `404/index.html` to `404.html`, move `_redirects` to the root
+/// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA
+///    client registry (`lib/components/native_demos.g.dart` + wrappers in
+///    `.native-demos/src/`) and `.native-demos/native_ids.json`.
+/// 2. `node scripts/build-live-demos.mjs` — compile the deferred wasm
+///    dispatcher for widgets demos + excluded TEA fallbacks into
+///    `website/static/live-demos/` (it reads `native_ids.json` to skip native
+///    TEA entries).
+/// 3. `jaspr build` — compile client assets (including deferred native demo
+///    JS parts) and statically render all routes (home, 36 docs, 222 examples
+///    + gallery, search, 404, llms.txt, search-index.json, `_redirects`) with
+///    sitemap generation.
+/// 4. Copy the hybrid live-demo assets into `build/jaspr/live-demos/`.
+/// 5. Promote `404/index.html` to `404.html`, move `_redirects` to the root
 ///    as a raw file, and remove Jaspr/internal build artifacts
 ///    (`.build.manifest`, `.dart_tool/`, `packages/`).
 Future<void> main(List<String> args) async {
@@ -20,6 +26,7 @@ Future<void> main(List<String> args) async {
   final started = DateTime.now();
   stdout.writeln('[build] website: ${website.path}');
 
+  await _generateNativeDemos(website);
   await _buildLiveDemos(website);
   await _jasprBuild(website);
   _copyLiveDemos(website);
@@ -47,8 +54,37 @@ Directory _findWebsiteDir() {
   throw StateError('Could not locate website/pubspec.yaml (name: artisanal_docs) from ${Directory.current.path}');
 }
 
+Future<void> _generateNativeDemos(Directory website) async {
+  stdout.writeln('[build] 1/5 generating native TEA demos (dart run tool/generate_native_demos.dart)…');
+  final started = DateTime.now();
+  final result = await Process.run(
+    'dart',
+    ['run', 'tool/generate_native_demos.dart'],
+    workingDirectory: website.path,
+  );
+  final stdoutText = '${result.stdout ?? ''}';
+  final stderrText = '${result.stderr ?? ''}';
+  if (result.exitCode != 0) {
+    stdout.writeln(stdoutText);
+    stderr.writeln(stderrText);
+    throw ProcessException('dart', [
+      'run',
+      'tool/generate_native_demos.dart',
+    ], 'native demos generation failed (${result.exitCode})');
+  }
+  final idsFile = File(p.join(website.path, '.native-demos', 'native_ids.json'));
+  if (!idsFile.existsSync()) {
+    stdout.writeln(stdoutText);
+    stderr.writeln(stderrText);
+    throw StateError('generate_native_demos.dart did not produce .native-demos/native_ids.json');
+  }
+  final summary = stdoutText.trim().split('\n').lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
+  final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
+  stdout.writeln('[build]   ${summary.trim()} (${seconds}s)');
+}
+
 Future<void> _buildLiveDemos(Directory website) async {
-  stdout.writeln('[build] 1/4 compiling live demos (node scripts/build-live-demos.mjs)…');
+  stdout.writeln('[build] 2/5 compiling live demos (node scripts/build-live-demos.mjs)…');
   final started = DateTime.now();
   final result = await Process.run(
     'node',
@@ -76,7 +112,7 @@ Future<void> _buildLiveDemos(Directory website) async {
 }
 
 Future<void> _jasprBuild(Directory website) async {
-  stdout.writeln('[build] 2/4 building Jaspr static site…');
+  stdout.writeln('[build] 3/5 building Jaspr static site…');
   final started = DateTime.now();
   final args = [
     'build',
@@ -115,7 +151,7 @@ void _copyLiveDemos(Directory website) {
   }
   if (dest.existsSync()) dest.deleteSync(recursive: true);
   _copyDirectory(src, dest);
-  stdout.writeln('[build] 3/4 copied static/live-demos -> build/jaspr/live-demos');
+  stdout.writeln('[build] 4/5 copied static/live-demos -> build/jaspr/live-demos');
 }
 
 void _copyDirectory(Directory source, Directory destination) {
@@ -158,7 +194,7 @@ void _finalizeOutput(Directory website) {
   for (final entity in internalFiles) {
     if (entity.existsSync()) entity.deleteSync(recursive: true);
   }
-  stdout.writeln('[build] 4/4 finalized output (404.html, _redirects, cleaned internal artifacts)');
+  stdout.writeln('[build] 5/5 finalized output (404.html, _redirects, cleaned internal artifacts)');
 }
 
 void _verifyOutput(Directory website) {
@@ -180,7 +216,8 @@ void _verifyOutput(Directory website) {
   requireFile('sitemap.xml');
   requireFile('live-demos/manifest.json');
 
-  final registry = jsonDecode(File(p.join(website.path, 'scripts', 'examples.json')).readAsStringSync()) as Map<String, Object?>;
+  final registry =
+      jsonDecode(File(p.join(website.path, 'scripts', 'examples.json')).readAsStringSync()) as Map<String, Object?>;
   final entries = registry['entries'] as List<Object?>;
   final missingExamples = <String>[];
   for (final raw in entries) {
@@ -216,5 +253,7 @@ void _verifyOutput(Directory website) {
   }
 
   final files = out.listSync(recursive: true).whereType<File>().length;
-  stdout.writeln('[build] verified: home + $docsCount docs + ${entries.length} examples + gallery + llms.txt + _redirects + 404.html + search-index.json + sitemap.xml + live-demos ($files files)');
+  stdout.writeln(
+    '[build] verified: home + $docsCount docs + ${entries.length} examples + gallery + llms.txt + _redirects + 404.html + search-index.json + sitemap.xml + live-demos ($files files)',
+  );
 }

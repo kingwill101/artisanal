@@ -3,5 +3,8 @@ node_modules/
 .packages
 build/
 .live-demos/
+.native-demos/
+lib/components/native_demos.g.dart
+lib/native_demos_src
 static/live-demos/
 static/.live-demos-*

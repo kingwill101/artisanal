@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:artisanal/web.dart' show BrowserProgramHandle, BrowserRunOptions, startBrowserProgram;
 import 'package:web/web.dart' as web;
 
 import 'live_demo_types.dart';
+import 'native_demos.g.dart' as native_demos;
 
 // The tiny bootstrap helper injected by SiteStyles into every page head:
 // `globalThis.__artisanalImportLiveDemoModule = (url) => import(url);`
@@ -23,6 +25,7 @@ final Map<String, Future<_Runtime>> _runtimePromises = {};
 
 void clearLiveDemoRuntimeCache(String basePath) {
   _runtimePromises.remove(basePath);
+  native_demos.clearNativeDemoLoadCache();
 }
 
 String _errorMessage(Object error) {
@@ -73,9 +76,7 @@ Future<void> _loadDeferredModules(
 ) async {
   for (final nameJs in names.toDart) {
     final name = nameJs.toDart;
-    final response = await web.window
-        .fetch((baseUrl.resolve(name).toString() + version).toJS)
-        .toDart;
+    final response = await web.window.fetch((baseUrl.resolve(name).toString() + version).toJS).toDart;
     if (!response.ok) {
       throw Exception('Failed to load live demo chunk $name (${response.status})');
     }
@@ -98,9 +99,7 @@ Future<JSObject> _compileApplication(JSObject module, String wasmUrl) async {
   if (_isFunction(wasm, 'compileStreaming') && _isFunction(module, 'compileStreaming')) {
     try {
       final responsePromise = web.window.fetch(wasmUrl.toJS);
-      return await module
-          .callMethod<JSPromise<JSObject>>('compileStreaming'.toJS, responsePromise)
-          .toDart;
+      return await module.callMethod<JSPromise<JSObject>>('compileStreaming'.toJS, responsePromise).toDart;
     } catch (_) {
       // Static hosts often serve .wasm as application/octet-stream (or another
       // non-wasm MIME), which makes compileStreaming reject even though the
@@ -131,9 +130,7 @@ Future<_Runtime> _createRuntime(String basePath) async {
     }).toJS,
   );
   final imports = JSObject();
-  final instance = await app
-      .callMethod<JSPromise<JSObject>>('instantiate'.toJS, imports, options)
-      .toDart;
+  final instance = await app.callMethod<JSPromise<JSObject>>('instantiate'.toJS, imports, options).toDart;
   instance.callMethod<JSAny?>('invokeMain'.toJS);
   final api = globalContext['artisanalLiveDemos'];
   if (api == null) {
@@ -223,12 +220,12 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
         if (!_disposed) hooks.onFocusChange(false);
       }).toJS;
       _onClick = ((web.Event _) {
-        _handle?.callMethod<JSAny?>('focus'.toJS);
+        focus();
       }).toJS;
       _onKeyDown = ((web.Event event) {
         final keyEvent = event as web.KeyboardEvent;
         if (keyEvent.key == 'Escape') {
-          _handle?.callMethod<JSAny?>('blur'.toJS);
+          blur();
         }
       }).toJS;
       _host!.addEventListener('focusin', _onFocusIn);
@@ -261,40 +258,93 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
   JSFunction? _onKeyDown;
   late final JSFunction _onFullscreen;
   JSObject? _handle;
+  BrowserProgramHandle? _nativeHandle;
   bool _disposed = false;
 
   Future<void> _run() async {
     try {
-      final runtime = await _loadRuntime(basePath);
-      if (_disposed) return;
-      await runtime.api
-          .callMethod<JSPromise<JSBoolean>>('load'.toJS, demoId.toJS)
-          .toDart;
-      if (_disposed) return;
-      final handle = await runtime.api
-          .callMethod<JSPromise<JSObject>>('start'.toJS, demoId.toJS, containerId.toJS)
-          .toDart;
-      if (_disposed) {
-        handle.callMethod<JSAny?>('stop'.toJS);
-        return;
-      }
-      _handle = handle;
-      if (_isReady()) {
-        hooks.onReady();
-        return;
-      }
-      try {
-        await handle.callMethod<JSPromise<JSAny?>>('ready'.toJS).toDart;
-        if (!_disposed) hooks.onReady();
-      } catch (error) {
-        if (!_disposed) hooks.onError(_errorMessage(error));
+      // Native TEA demos run in-process through `startBrowserProgram` and load
+      // their deferred JS parts; the wasm dispatcher remains the hybrid path
+      // for widgets demos (and any excluded TEA fallbacks).
+      if (native_demos.nativeDemoIds.contains(demoId)) {
+        await _runNative();
+      } else {
+        await _runHybrid();
       }
     } catch (error) {
       if (!_disposed) hooks.onError(_errorMessage(error));
     }
   }
 
+  Future<void> _runHybrid() async {
+    final runtime = await _loadRuntime(basePath);
+    if (_disposed) return;
+    await runtime.api.callMethod<JSPromise<JSBoolean>>('load'.toJS, demoId.toJS).toDart;
+    if (_disposed) return;
+    final handle = await runtime.api
+        .callMethod<JSPromise<JSObject>>('start'.toJS, demoId.toJS, containerId.toJS)
+        .toDart;
+    if (_disposed) {
+      handle.callMethod<JSAny?>('stop'.toJS);
+      return;
+    }
+    _handle = handle;
+    if (_isReady()) {
+      hooks.onReady();
+      return;
+    }
+    try {
+      await handle.callMethod<JSPromise<JSAny?>>('ready'.toJS).toDart;
+      if (!_disposed) hooks.onReady();
+    } catch (error) {
+      if (!_disposed) hooks.onError(_errorMessage(error));
+    }
+  }
+
+  Future<void> _runNative() async {
+    final model = await native_demos.createNativeDemoModel(demoId);
+    if (_disposed) return;
+    if (model == null) {
+      throw Exception('Unknown native live demo: $demoId');
+    }
+    final host = _host;
+    if (host == null) {
+      throw Exception('Missing live demo host element #$containerId.');
+    }
+    final flags = native_demos.nativeDemoFlags[demoId];
+    final handle = startBrowserProgram(
+      model,
+      options: BrowserRunOptions(
+        container: host,
+        fontSize: 14,
+        fontFamily: 'monospace',
+        autofocus: false,
+        mouse: true,
+        fps: 60,
+        bracketedPaste: true,
+        frameTick: flags?.frameTick ?? false,
+      ),
+    );
+    if (_disposed) {
+      handle.stop();
+      return;
+    }
+    _nativeHandle = handle;
+    if (handle.isReady) {
+      hooks.onReady();
+      return;
+    }
+    try {
+      await handle.ready;
+      if (!_disposed) hooks.onReady();
+    } catch (error) {
+      if (!_disposed) hooks.onError(_errorMessage(error));
+    }
+  }
+
   bool _isReady() {
+    final native = _nativeHandle;
+    if (native != null) return native.isReady;
     final handle = _handle;
     if (handle == null) return false;
     return handle.callMethod<JSBoolean>('isReady'.toJS).toDart;
@@ -302,11 +352,21 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
 
   @override
   void focus() {
+    final native = _nativeHandle;
+    if (native != null) {
+      native.focus();
+      return;
+    }
     _handle?.callMethod<JSAny?>('focus'.toJS);
   }
 
   @override
   void blur() {
+    final native = _nativeHandle;
+    if (native != null) {
+      native.blur();
+      return;
+    }
     _handle?.callMethod<JSAny?>('blur'.toJS);
   }
 
@@ -337,6 +397,9 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     if (handle != null) {
       handle.callMethod<JSAny?>('stop'.toJS);
     }
+    final native = _nativeHandle;
+    _nativeHandle = null;
+    native?.stop();
   }
 }
 

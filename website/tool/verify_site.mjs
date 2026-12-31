@@ -282,6 +282,23 @@ const CANVAS_STATE = (demoId) => `(() => {
   };
 })()`;
 
+const liveDemoResourcesRegex = /\/live-demos\//;
+const liveDemoWasmRegex = /\/live-demos\/[^/]*\.wasm(?:\?|$)/;
+const nativePartRegex = /\/main\.client\.dart\.js_\d+\.part\.js(?:\?|$)/;
+const currentResources = () =>
+  evaluate(`performance.getEntriesByType('resource').map((entry) => entry.name)`);
+const filterResources = (names, regex) => names.filter((name) => regex.test(name));
+const basenames = (names) => names.map((name) => name.split('/').pop());
+function resourceBytes(names) {
+  let total = 0;
+  for (const name of new Set(names)) {
+    const base = name.split('?')[0].split('/').pop();
+    const file = path.join(webRoot, base);
+    if (fs.existsSync(file)) total += fs.statSync(file).size;
+  }
+  return total;
+}
+
 function firstDartFullSnippet() {
   const lines = fs
     .readFileSync(path.join(repoRoot, 'docs/components/markdown.md'), 'utf8')
@@ -432,16 +449,58 @@ try {
   );
   const excludedCount = Array.isArray(snippetMeta.excluded) ? snippetMeta.excluded.length : 0;
   assert(snippetMeta.runnable - excludedCount === snippetMeta.compiled, 'runnable - excluded != compiled snippets');
+  assert(snippetMeta.compiled === snippetMeta.native + snippetMeta.wasm, 'snippet compiled != native + wasm');
+  assert(snippetMeta.native === snippetDemoEntries.filter((demo) => demo.native === true).length, 'snippet native count mismatch');
+  assert(snippetMeta.wasm === snippetDemoEntries.filter((demo) => demo.native !== true).length, 'snippet wasm count mismatch');
+
+  // Native TEA demos: manifest metadata stays shared (hero/snippet resolution)
+  // while the wasm dispatcher compiles widgets + excluded TEA fallbacks only.
+  const nativeIdsPath = path.join(websiteDir, '.native-demos', 'native_ids.json');
+  const nativeConfig = fs.existsSync(nativeIdsPath)
+    ? JSON.parse(fs.readFileSync(nativeIdsPath, 'utf8'))
+    : { native: [], excluded: {} };
+  const nativeIds = new Set(nativeConfig.native ?? []);
+  const excludedNative = nativeConfig.excluded ?? {};
+  const manifestNativeIds = new Set(liveManifest.demos.filter((demo) => demo.native === true).map((demo) => demo.id));
+  assert(liveManifest.native && liveManifest.native.count === manifestNativeIds.size, 'manifest native count mismatch');
+  assert(liveManifest.native.count === nativeIds.size, `manifest native count ${liveManifest.native.count} != native_ids.json ${nativeIds.size}`);
+  assert(
+    [...nativeIds].every((id) => manifestNativeIds.has(id)) &&
+      [...manifestNativeIds].every((id) => nativeIds.has(id)),
+    'manifest native demo ids != .native-demos/native_ids.json',
+  );
+  assert(
+    liveManifest.demos.filter((demo) => demo.native === true && demo.kind !== 'tea').length === 0,
+    'only TEA demos may be native in this phase',
+  );
+  for (const id of Object.keys(excludedNative)) {
+    assert(!manifestNativeIds.has(id), `excluded native demo ${id} still flagged native`);
+  }
+  const wasmCompiledDemos = liveManifest.demos.filter((demo) => demo.native !== true);
+  assert(
+    wasmCompiledDemos.every((demo) => demo.kind === 'widgets' || excludedNative[demo.id] !== undefined || demo.id.startsWith('snippet_')),
+    'wasm dispatcher contains a non-widget demo that was not excluded natively',
+  );
+  const wasmFileBytes = liveManifest.files
+    .filter((file) => file.name.endsWith('.wasm'))
+    .reduce((sum, file) => sum + file.bytes, 0);
   summary.checks.push({
-    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live), ${snippetMeta.static} static`,
+    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live: ${snippetMeta.native} native, ${snippetMeta.wasm} wasm), ${snippetMeta.static} static`,
     ok: true,
     detail: {
       total: snippetMeta.total,
       runnable: snippetMeta.runnable,
       static: snippetMeta.static,
       compiled: snippetMeta.compiled,
+      native: snippetMeta.native,
+      wasm: snippetMeta.wasm,
       staticByReason: snippetMeta.staticByReason,
       excluded: excludedCount,
+      nativeDemos: manifestNativeIds.size,
+      nativeExcluded: Object.keys(excludedNative).length,
+      wasmDemos: wasmCompiledDemos.length,
+      wasmFiles: liveManifest.files.filter((file) => file.name.endsWith('.wasm')).length,
+      wasmBytes: wasmFileBytes,
     },
   });
 
@@ -470,6 +529,11 @@ try {
 
   const dashboardEntry = entryForDemo(registry, 'uv_tui_demo');
   const dashboardMeta = expectedSourceLabel(dashboardEntry);
+  const homeResources = await currentResources();
+  const homeWasm = filterResources(homeResources, liveDemoWasmRegex);
+  const homeNativeParts = filterResources(homeResources, nativePartRegex);
+  assert(homeWasm.length === 0, `hero dashboard must not fetch live-demos wasm, got ${homeWasm.join(', ')}`);
+  assert(homeNativeParts.length > 0, 'hero dashboard did not fetch a native deferred demo part');
   const home = await evaluate(`(() => {
     const browser = document.querySelector('[data-hero-demo-browser]');
     const tabs = [...(browser?.querySelectorAll('[role="tab"]') ?? [])];
@@ -531,9 +595,7 @@ try {
   }, 'hero dashboard focuses and shows focused badge', 5000);
 
   const beforeEarth = await evaluate(HERO_STATE);
-  const liveDemoResourcesBeforeEarth = await evaluate(
-    `performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/live-demos/') && name.includes('.wasm'))`,
-  );
+  const resourcesBeforeEarth = await currentResources();
   const earthEntry = entryForDemo(registry, 'earth');
   const earthMeta = expectedSourceLabel(earthEntry);
   await clickSelector('[data-hero-demo-tab="earth"]');
@@ -562,13 +624,15 @@ try {
   const earthReady = await evaluate(CANVAS_STATE('earth'));
   assert(earthReady.focusBadge === 'Click to focus', `unexpected Earth focus badge: ${earthReady.focusBadge}`);
   assert(earthReady.canvasWidth > 0 && earthReady.canvasHeight > 0, 'Earth canvas has zero size');
-  const liveDemoResourcesAfterEarth = await evaluate(
-    `performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/live-demos/') && name.includes('.wasm'))`,
+  const resourcesAfterEarth = await currentResources();
+  const earthWasm = filterResources(resourcesAfterEarth, liveDemoWasmRegex);
+  assert(earthWasm.length === 0, `Earth switch must not fetch live-demos wasm, got ${earthWasm.join(', ')}`);
+  const earthLoadedChunks = filterResources(resourcesAfterEarth, nativePartRegex).filter(
+    (name) => !resourcesBeforeEarth.includes(name),
   );
-  const earthLoadedChunks = liveDemoResourcesAfterEarth.filter((name) => !liveDemoResourcesBeforeEarth.includes(name));
   assert(
     earthLoadedChunks.length > 0,
-    `Earth activation did not lazy-load a new demo chunk (before=${liveDemoResourcesBeforeEarth.length}, after=${liveDemoResourcesAfterEarth.length})`,
+    `Earth activation did not lazy-load a native JS part (before=${resourcesBeforeEarth.length}, after=${resourcesAfterEarth.length})`,
   );
 
   const keyNav = await evaluate(`(() => {
@@ -627,15 +691,26 @@ try {
   await sleep(1200);
   const logsAfter = await evaluate(CANVAS_STATE('logs'));
   assert(logsBefore.hash !== logsAfter.hash, 'hero logs demo did not repaint under frameTick');
+  const heroAfterLogsResources = await currentResources();
+  const heroWasmRequests = filterResources(heroAfterLogsResources, liveDemoWasmRegex);
+  assert(heroWasmRequests.length === 0, `hero must not fetch live-demos wasm, got ${heroWasmRequests.join(', ')}`);
+  const heroLiveDemoRequests = filterResources(heroAfterLogsResources, liveDemoResourcesRegex);
+  assert(
+    heroLiveDemoRequests.length === 0,
+    `native hero demo must not load /live-demos/ assets, got ${heroLiveDemoRequests.join(', ')}`,
+  );
 
   summary.checks.push({
-    name: 'homepage hero demo browser: tablist, Earth switch lifecycle, keyboard arrows, Logs streaming',
+    name: 'homepage hero demo browser: tablist, native Dashboard/Earth/Logs (no wasm), Earth switch lifecycle, keyboard arrows, Logs streaming',
     ok: true,
     detail: {
       tabs: home.tabLabels,
       stageHeight: home.stageHeight,
       earthSource: earthSelected.source,
-      earthChunks: earthLoadedChunks.map((name) => name.split('/').pop()),
+      earthChunks: basenames(earthLoadedChunks),
+      nativePartsCount: filterResources(heroAfterLogsResources, nativePartRegex).length,
+      nativePartsBytes: resourceBytes(filterResources(heroAfterLogsResources, nativePartRegex)),
+      wasmRequests: basenames(heroWasmRequests),
       logsSource: logsState.source,
       logsHash: [logsBefore.hash, logsAfter.hash],
     },
@@ -816,6 +891,13 @@ try {
     const s = await evaluate(CANVAS_STATE(targetSnippet.id));
     return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
   }, `runnable snippet ${targetSnippet.id} live demo ready`, 30000);
+  const snippetResources = await currentResources();
+  const snippetWasm = filterResources(snippetResources, liveDemoWasmRegex);
+  const snippetNativeParts = filterResources(snippetResources, nativePartRegex);
+  const snippetLiveDemoResources = filterResources(snippetResources, liveDemoResourcesRegex);
+  assert(snippetWasm.length === 0, `snippet demo must not fetch live-demos wasm, got ${snippetWasm.join(', ')}`);
+  assert(snippetLiveDemoResources.length === 0, `native snippet must not load /live-demos/ assets, got ${snippetLiveDemoResources.join(', ')}`);
+  assert(snippetNativeParts.length > 0, 'snippet demo did not fetch a native deferred JS part');
   const snippetEmbed = await evaluate(`(() => {
     const demoId = ${JSON.stringify(targetSnippet.id)};
     const figure = document.querySelector('[data-live-demo="' + demoId + '"]');
@@ -854,7 +936,7 @@ try {
   const snippetAfter = await evaluate(CANVAS_STATE(targetSnippet.id));
   assert(snippetAfter.hash !== snippetBefore.hash, 'ArrowUp did not change snippet live canvas');
   summary.checks.push({
-    name: `runnable guide snippet live embed: ${targetSnippet.id} on ${targetRoute} (ready, focus, ArrowUp repaint, 400px stage, source toggle intact)`,
+    name: `runnable guide snippet live embed: ${targetSnippet.id} on ${targetRoute} (native ready, focus, ArrowUp repaint, 400px stage, source toggle intact)`,
     ok: true,
     detail: {
       demoId: targetSnippet.id,
@@ -862,6 +944,9 @@ try {
       state: snippetAfter.state,
       hashBefore: snippetBefore.hash,
       hashAfter: snippetAfter.hash,
+      nativePartsCount: snippetNativeParts.length,
+      nativePartsBytes: resourceBytes(snippetNativeParts),
+      wasmRequests: basenames(snippetWasm),
       stageHeight: snippetEmbed.stageHeight,
       partialLines: snippetEmbed.partialLines,
       fullChars: snippetEmbed.fullChars,
@@ -878,6 +963,13 @@ try {
   await sleep(1200);
   const logs2 = await evaluate(CANVAS_STATE('logs'));
   assert(logs1.hash !== logs2.hash, 'logs demo did not repaint under frameTick');
+  const logsResources = await currentResources();
+  const logsWasm = filterResources(logsResources, liveDemoWasmRegex);
+  const logsNativeParts = filterResources(logsResources, nativePartRegex);
+  const logsLiveDemoResources = filterResources(logsResources, liveDemoResourcesRegex);
+  assert(logsWasm.length === 0, `logs TEA demo must not fetch live-demos wasm, got ${logsWasm.join(', ')}`);
+  assert(logsLiveDemoResources.length === 0, `logs TEA demo must not load /live-demos/ assets, got ${logsLiveDemoResources.join(', ')}`);
+  assert(logsNativeParts.length > 0, 'logs TEA demo did not fetch a native deferred JS part');
   const logsExampleEntry = registry.entries.find((entry) => entry.category === 'tui' && entry.slug === 'logs');
   const logsSourcePath = logsExampleEntry?.browser?.entrySource ?? logsExampleEntry?.source;
   const logsLines = fs.readFileSync(path.join(repoRoot, logsSourcePath), 'utf8').split(/\r?\n/);
@@ -930,9 +1022,9 @@ try {
   assert(logsPage.run.includes('dart run pkgs/artisanal/example/tui/logs_demo.dart'), `run command missing: ${logsPage.run}`);
   assert(logsPage.sourceNote.includes('pkgs/artisanal/example/tui/logs_demo.dart'), 'source path note missing');
   summary.checks.push({
-    name: 'logs example: live wasm demo, frameTick streaming repaint, 25-line highlighted preview + scroll-capped details, breadcrumbs, prev/next, run command',
+    name: 'logs example: native TEA demo (no wasm), frameTick streaming repaint, 25-line highlighted preview + scroll-capped details, breadcrumbs, prev/next, run command',
     ok: true,
-    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, pills: logsPage.pills, previewTok: logsPage.partialTok, fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
+    detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, nativePartsCount: logsNativeParts.length, nativePartsBytes: resourceBytes(logsNativeParts), wasmRequests: basenames(logsWasm), pills: logsPage.pills, previewTok: logsPage.partialTok, fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
   });
 
   // ---- Widgets buttons example: live ----
@@ -942,10 +1034,19 @@ try {
     return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
   }, 'buttons widget live demo ready', 25000);
   const buttons = await evaluate(CANVAS_STATE('buttons'));
+  const buttonsResources = await currentResources();
+  const buttonsWasm = filterResources(buttonsResources, liveDemoWasmRegex);
+  assert(buttonsWasm.length > 0, 'widgets buttons example should still load the hybrid wasm dispatcher');
   summary.checks.push({
-    name: 'widgets buttons example: hybrid wasm widget demo live',
+    name: 'widgets buttons example: hybrid wasm widget demo live (wasm dispatcher unchanged)',
     ok: true,
-    detail: { state: buttons.state, nonBlack: buttons.nonBlack, canvasWidth: buttons.canvasWidth },
+    detail: {
+      state: buttons.state,
+      nonBlack: buttons.nonBlack,
+      canvasWidth: buttons.canvasWidth,
+      wasmRequestCount: buttonsWasm.length,
+      wasmRequests: basenames(buttonsWasm).slice(0, 5),
+    },
   });
 
   // ---- Search: header dropdown + /search page ----

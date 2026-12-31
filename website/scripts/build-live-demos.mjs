@@ -25,6 +25,16 @@
 //      website/static/live-demos/;
 //   4. writes a manifest.json describing the published demos and files.
 //
+// Native TEA demos are excluded before step 2: when
+// `.native-demos/native_ids.json` exists (written by
+// `tool/generate_native_demos.dart`), ids in its `native` list are skipped by
+// the wasm compile (and their snippet sources are not extracted here). Native
+// demos still appear in manifest.json with `native: true` so server-side
+// consumers (hero tab resolution, runnable snippet embeds) keep resolving them;
+// only the wasm chunks/files cover widgets + excluded TEA fallbacks. The
+// `excluded` map in native_ids.json records ids whose native compile failed;
+// they are intentionally absent from `native` and so stay in this wasm build.
+//
 // Generated source and published artifacts are gitignored build outputs (see
 // website/.gitignore). Run via `npm run build:live-demos` (wired into the
 // `npm run build` and `prestart` chains next to sync:examples).
@@ -54,6 +64,10 @@ const outDir = join(generatedDir, 'out');
 const staticDir = join(websiteDir, 'static');
 const outputDir = join(staticDir, 'live-demos');
 const baseName = 'live-demos';
+// Written by website/tool/generate_native_demos.dart before this script runs.
+// `native` holds TEA demo ids served by the native client path; `excluded`
+// maps ids whose native compile failed to a reason (they stay in wasm).
+const nativeIdsPath = join(websiteDir, '.native-demos', 'native_ids.json');
 
 const errors = [];
 
@@ -71,6 +85,26 @@ function readRegistry() {
   } catch (error) {
     console.error(`failed to read ${relative(repoRoot, registryPath)}: ${error.message}`);
     process.exit(1);
+  }
+}
+
+function readNativeIds() {
+  if (!existsSync(nativeIdsPath)) {
+    return { native: new Set(), excluded: {} };
+  }
+  try {
+    const raw = JSON.parse(readFileSync(nativeIdsPath, 'utf8'));
+    const native = new Set(
+      Array.isArray(raw?.native) ? raw.native.filter((id) => typeof id === 'string') : [],
+    );
+    const excluded =
+      raw?.excluded && typeof raw.excluded === 'object' && !Array.isArray(raw.excluded)
+        ? raw.excluded
+        : {};
+    return { native, excluded };
+  } catch (error) {
+    fail(`.native-demos/native_ids.json: ${error.message}`);
+    return { native: new Set(), excluded: {} };
   }
 }
 
@@ -942,11 +976,21 @@ function publishAtomically(sourceDir, targetDir) {
 }
 
 const registry = readRegistry();
-const registryDemos = validateRegistry(registry);
+const nativeConfig = readNativeIds();
+const allRegistryDemos = validateRegistry(registry);
 if (errors.length > 0) {
   for (const error of errors) console.error(`live-demos: ${error}`);
   console.error(`live-demos: ${errors.length} registry error(s); refusing to build.`);
   process.exit(1);
+}
+const isNativeTeaDemo = (demo) => demo.kind === 'tea' && nativeConfig.native.has(demo.id);
+const registryDemos = allRegistryDemos.filter((demo) => !isNativeTeaDemo(demo));
+const nativeRegistryDemos = allRegistryDemos.filter((demo) => isNativeTeaDemo(demo));
+if (nativeRegistryDemos.length > 0) {
+  console.log(
+    `live-demos: skipping ${nativeRegistryDemos.length} native TEA registry demo(s) ` +
+      '(compiled by website/tool/generate_native_demos.dart)',
+  );
 }
 
 const classification = classifyDocsSnippets();
@@ -969,7 +1013,7 @@ for (const snippet of classification.runnable) {
   );
 }
 
-const registryIds = new Set(registryDemos.map((demo) => demo.id));
+const registryIds = new Set(allRegistryDemos.map((demo) => demo.id));
 const runnableSnippetDemos = [];
 for (const snippet of classification.runnable) {
   if (!/^[a-z][a-z0-9_]*$/.test(snippet.id)) {
@@ -1004,6 +1048,30 @@ if (errors.length > 0) {
   for (const error of errors) console.error(`live-demos: ${error}`);
   console.error(`live-demos: ${errors.length} snippet configuration error(s); refusing to build.`);
   process.exit(1);
+}
+
+const nativeSnippetDemos = runnableSnippetDemos.filter((demo) => nativeConfig.native.has(demo.id));
+const wasmSnippetDemos = runnableSnippetDemos.filter((demo) => !nativeConfig.native.has(demo.id));
+const knownDemoIds = new Set([
+  ...allRegistryDemos.map((demo) => demo.id),
+  ...runnableSnippetDemos.map((demo) => demo.id),
+]);
+const unknownNativeIds = [...nativeConfig.native].filter((id) => !knownDemoIds.has(id));
+if (unknownNativeIds.length > 0) {
+  console.log(
+    `live-demos: warning: .native-demos/native_ids.json lists unknown native id(s): ` +
+      unknownNativeIds.join(', '),
+  );
+}
+if (nativeSnippetDemos.length > 0) {
+  console.log(
+    `live-demos: skipping ${nativeSnippetDemos.length} native TEA snippet demo(s) ` +
+      idsSummary(nativeSnippetDemos),
+  );
+}
+
+function idsSummary(demos) {
+  return `(${demos.map((demo) => demo.id).join(', ')})`;
 }
 
 const dart = process.env.DART ?? 'dart';
@@ -1059,10 +1127,12 @@ function compileFailureReason(compile) {
   return diagnostic ? diagnostic.slice(0, 240) : `dart compile wasm exited ${compile.status}`;
 }
 
+const nativeDemoCount = nativeRegistryDemos.length + nativeSnippetDemos.length;
 console.log(
-  `live-demos: compiling ${registryDemos.length} registry + ${runnableSnippetDemos.length} snippet demo(s)`,
+  `live-demos: compiling ${registryDemos.length} wasm registry + ${wasmSnippetDemos.length} wasm snippet demo(s)` +
+    (nativeDemoCount > 0 ? ` (${nativeDemoCount} native demo(s) skipped)` : ''),
 );
-let activeSnippetDemos = [...runnableSnippetDemos];
+let activeSnippetDemos = [...wasmSnippetDemos];
 let build = buildWithSnippets(activeSnippetDemos);
 const excludedSnippets = [];
 if (build.compile.error) {
@@ -1077,10 +1147,10 @@ if (build.compile.status !== 0) {
     process.exit(1);
   }
   console.log(
-    `live-demos: base registry demos compile; isolating ${runnableSnippetDemos.length} snippet demo(s)…`,
+    `live-demos: base registry demos compile; isolating ${wasmSnippetDemos.length} snippet demo(s)…`,
   );
   activeSnippetDemos = [];
-  for (const candidate of runnableSnippetDemos) {
+  for (const candidate of wasmSnippetDemos) {
     const attemptSnippets = [...activeSnippetDemos, candidate];
     const attempt = buildWithSnippets(attemptSnippets);
     if (attempt.compile.error || attempt.compile.status !== 0) {
@@ -1106,13 +1176,29 @@ if (build.compile.status !== 0) {
   }
 }
 const dispatcherPath = build.dispatcherPath;
-const demos = [...registryDemos, ...activeSnippetDemos];
-const { files, chunks } = verifyOutputs(demos);
+const wasmDemos = [...registryDemos, ...activeSnippetDemos];
+const { files, chunks } = verifyOutputs(wasmDemos);
 if (errors.length > 0) {
   for (const error of errors) console.error(`live-demos: ${error}`);
   console.error(`live-demos: ${errors.length} output error(s); refusing to publish.`);
   process.exit(1);
 }
+
+const nativeDemoIds = new Set([
+  ...nativeRegistryDemos.map((demo) => demo.id),
+  ...nativeSnippetDemos.map((demo) => demo.id),
+]);
+const compiledSnippetDemos = runnableSnippetDemos.filter(
+  (demo) => nativeDemoIds.has(demo.id) || activeSnippetDemos.some((item) => item.id === demo.id),
+);
+// Manifest demos include native TEA entries (flagged `native: true`) alongside
+// the wasm-compiled demos so server-side consumers (hero browser resolution and
+// runnable snippet embeds) keep resolving ids without loading wasm. The wasm
+// dispatcher itself (chunks/files) only contains wasm demos.
+const manifestDemos = [
+  ...allRegistryDemos.map((demo) => ({ ...demo, native: isNativeTeaDemo(demo) })),
+  ...compiledSnippetDemos.map((demo) => ({ ...demo, native: nativeDemoIds.has(demo.id) })),
+];
 
 const manifest = {
   generatedBy: 'website/scripts/build-live-demos.mjs',
@@ -1123,20 +1209,30 @@ const manifest = {
     wasm: `${baseName}.wasm`,
     support: `${baseName}.support.js`,
   },
-  demos: demos.map(({ id, kind, entryMode, entrySource, entrySymbol, modelFactory, frameTick }) => ({
-    id,
-    kind,
-    entryMode,
-    entrySource,
-    entrySymbol,
-    ...(modelFactory ? { modelFactory } : {}),
-    frameTick,
-  })),
+  demos: manifestDemos.map(
+    ({ id, kind, entryMode, entrySource, entrySymbol, modelFactory, frameTick, native }) => ({
+      id,
+      kind,
+      entryMode,
+      entrySource,
+      entrySymbol,
+      ...(modelFactory ? { modelFactory } : {}),
+      frameTick,
+      native,
+    }),
+  ),
+  native: {
+    count: nativeDemoCount,
+    registry: nativeRegistryDemos.length,
+    snippets: nativeSnippetDemos.length,
+  },
   snippets: {
     total: classification.total,
     runnable: classification.runnable.length,
     static: classification.static.length,
-    compiled: activeSnippetDemos.length,
+    compiled: activeSnippetDemos.length + nativeSnippetDemos.length,
+    native: nativeSnippetDemos.length,
+    wasm: activeSnippetDemos.length,
     staticByReason,
     runnableDemos: classification.runnable.map(
       ({ id, docPath, fenceLine, fenceIndex, className, modelFactory, frameTick }) => ({
@@ -1165,7 +1261,7 @@ if (existsSync(previousManifestPath)) {
   try {
     const previous = JSON.parse(readFileSync(previousManifestPath, 'utf8'));
     const previousIds = new Set((previous.demos ?? []).map((demo) => demo.id));
-    const currentIds = new Set(demos.map((demo) => demo.id));
+    const currentIds = new Set(manifestDemos.map((demo) => demo.id));
     const stale = [...previousIds].filter((id) => !currentIds.has(id));
     if (stale.length > 0) {
       console.log(`live-demos: dropping stale published demo(s): ${stale.join(', ')}`);
@@ -1177,7 +1273,10 @@ if (existsSync(previousManifestPath)) {
 
 publishAtomically(outDir, outputDir);
 
-console.log(`live-demos: published ${demos.length} demo(s) to ${relative(repoRoot, outputDir)}`);
+console.log(
+  `live-demos: published ${manifestDemos.length} demo(s) to ${relative(repoRoot, outputDir)} ` +
+    `(${wasmDemos.length} wasm, ${nativeDemoCount} native)`,
+);
 for (const file of manifest.files) {
   console.log(`  ${file.name.padEnd(28)} ${String(file.bytes).padStart(9)} B`);
 }
