@@ -138,8 +138,8 @@ Existing proven pieces: `CanvasTerminalRenderer`
   Immediate next: ListNavigationBehavior vertical slice (Bubbles +
   widgets proofs) before E2/E3 expand. Open Q (pre-E4): layer stack
   app-global vs subtree-scoped (default app-level + scope IDs).
-- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection adapters `in-progress` (wave-5 collection/selection worker); tree-collection delegated via F2
-- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection + scroll-reveal `in-progress` (same worker)
+- [ ] E2. List engine: `ListSource<T>` + adapter done in worker (merged); collection adapters done, merged (`CollectionBehavior` ListSource projection; tree-collection delegated via F2)
+- [ ] E3. List-navigation + typeahead done in worker (merged, both runtimes proven: Bubbles `ListModel` delegation + widgets `NavigationList`); selection + scroll-reveal done, merged (`SelectionBehavior` controlled/uncontrolled + `ScrollBehavior.ensureVisible`)
 - [ ] E4. Popup stack: dismiss + focus-trap + position; layers — done, merged (`LayerHost` + Position/Dismiss/FocusTrap/Popup behaviors, `PopupModel` proof; widget dialog adapter deferred)
 - [x] E5. Pointer: capture, drag, press, resize — done, merged (ViewportScrollPane proof; widget pointer adapter + RangeBehavior deferred)
 - [x] E6. Text: text-editing core, input-history, range, grid-navigation — done, merged (TextEditing + InputHistory behaviors; textarea/visual-line movement deferred)
@@ -235,7 +235,7 @@ byte/event capture, output waits, replayable JSONL traces.
 
 - [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
-- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs demo worker; million/finder later)
+- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs demo done+merged: 50k lazy backlog/streaming demo on IncrementalFilter+ListNavigationBehavior; million/finder later)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
   `markdown`, `chat`, `hello` — `blocked: D, C`
