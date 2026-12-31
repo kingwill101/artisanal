@@ -5,7 +5,8 @@ import '_component_foundation.dart';
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Style;
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
+
+import 'widget_behavior_context.dart';
 
 /// An immutable pair of values used by [RangeSlider].
 class RangeValues {
@@ -35,6 +36,12 @@ class RangeValues {
 ///
 /// The slider is disabled when [enabled] is `false` or when [onChanged] is `null`.
 /// Use [divisions] to snap the value to discrete steps.
+///
+/// Clamping, [divisions] snapping, keyboard stepping/paging, track-position
+/// mapping, and [format] display are delegated to `RangeBehavior` from
+/// `artisanal`. The widget stays controlled by [value]/[onChanged]: gesture
+/// drag, hover/focus styling, and focus registration remain host-owned, and
+/// gesture local coordinates are mapped through the behavior's track extent.
 ///
 /// Example:
 /// ```dart
@@ -101,6 +108,7 @@ class Slider extends StatefulWidget {
 }
 
 class _SliderState extends State<Slider> {
+  late RangeBehavior _range;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
@@ -108,45 +116,53 @@ class _SliderState extends State<Slider> {
   bool get _enabled =>
       widget.enabled && widget.onChanged != null && widget.max > widget.min;
 
-  double get _range => widget.max - widget.min;
+  @override
+  void initState() {
+    super.initState();
+    _range = _createRange();
+  }
 
-  double _clampValue(double value) => value.clamp(widget.min, widget.max);
-
-  double _snapValue(double value) {
-    var next = _clampValue(value);
-    final divisions = widget.divisions;
-    if (divisions == null || divisions <= 0 || _range <= 0) {
-      return next;
+  @override
+  Cmd? didUpdateWidget(covariant Slider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final rangeChanged =
+        oldWidget.min != widget.min ||
+        oldWidget.max != widget.max ||
+        oldWidget.divisions != widget.divisions ||
+        oldWidget.enabled != widget.enabled ||
+        (oldWidget.onChanged == null) != (widget.onChanged == null) ||
+        oldWidget.format != widget.format;
+    if (rangeChanged) {
+      final previous = _range;
+      _range = _createRange();
+      previous.dispose();
+    } else if (oldWidget.value != widget.value) {
+      // Controlled host sync: widget.value owns the committed value and the
+      // behavior syncs silently without proposing.
+      _range.setValue(widget.value);
     }
-    final step = _range / divisions;
-    if (step <= 0) return next;
-    final snapped = ((next - widget.min) / step).round() * step + widget.min;
-    next = snapped;
-    return _clampValue(next);
+    return null;
   }
 
-  int _thumbIndexForValue(double value) {
-    final width = math.max(1, widget.width);
-    if (width == 1) return 0;
-    final normalized = (_clampValue(value) - widget.min) / _range;
-    return (normalized * (width - 1)).round().clamp(0, width - 1);
+  @override
+  void dispose() {
+    _range.dispose();
+    super.dispose();
   }
 
-  double _valueForLocalX(double x) {
-    final width = math.max(1, widget.width);
-    if (width == 1) return widget.min;
-    final localX = x.clamp(0.0, (width - 1).toDouble());
-    final t = localX / (width - 1);
-    return _snapValue(widget.min + _range * t);
-  }
-
-  double get _keyboardStep {
-    final divisions = widget.divisions;
-    if (divisions != null && divisions > 0 && _range > 0) {
-      return _range / divisions;
-    }
-    if (widget.width <= 1 || _range <= 0) return 0.0;
-    return _range / (widget.width - 1);
+  RangeBehavior _createRange() {
+    return RangeBehavior(
+      value: widget.value,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      format: widget.format,
+      enabled: _enabled,
+      // Widget sliders are Flutter-style controlled: the host owns value and
+      // callback delivery; the behavior computes and proposes only.
+      controlled: true,
+      trackExtent: () => widget.width,
+    );
   }
 
   void _setHovered(bool value) {
@@ -164,41 +180,58 @@ class _SliderState extends State<Slider> {
     setState(() => _dragging = value);
   }
 
-  Cmd? _emitValue(double value) {
+  Cmd? _emitLocalX(double localX, int extent) {
     if (!_enabled) return null;
-    final current = _snapValue(widget.value);
-    final next = _snapValue(value);
-    if ((next - current).abs() < 1e-9) return null;
-    // Consume the key when the value changed even if the callback
-    // returned no command, so arrows don't also scroll ancestors.
-    return widget.onChanged?.call(next) ?? Cmd.none();
+    // GestureDetector reports fractional local dx (drag included); the
+    // behavior clamps to the host-supplied track extent and snaps to divisions.
+    final proposal = _range.proposeValue(
+      _range.valueForLocalX(localX, extent: extent),
+    );
+    if (proposal == null) return null;
+    // Consume the gesture when the value changed even if the callback
+    // returned no command.
+    return widget.onChanged?.call(proposal.value) ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!_enabled) return null;
-
-    final key = msg.key;
-    switch (key.type) {
-      case terminal_keys.KeyType.left:
-      case terminal_keys.KeyType.down:
-        return _emitValue(widget.value - _keyboardStep);
-      case terminal_keys.KeyType.right:
-      case terminal_keys.KeyType.up:
-        return _emitValue(widget.value + _keyboardStep);
-      case terminal_keys.KeyType.home:
-        return _emitValue(widget.min);
-      case terminal_keys.KeyType.end:
-        return _emitValue(widget.max);
-      default:
-        return null;
+    final context = WidgetBehaviorContext(
+      ownerId: widget.focusId ?? widget.id,
+      isFocused: true,
+      onRebuild: () {},
+      onRepaint: () {},
+    );
+    final result = _range.onKey(msg, context);
+    if (result is! Handled) return null;
+    // Tabs/NavigationList precedent: apply behavior Emit effects host-side.
+    // A RangeChangedMsg proposal becomes widget.onChanged's callback result,
+    // falling back to Cmd.none() so changed keys still consume input.
+    final cmds = <Cmd>[];
+    for (final effect in <BehaviorEffect>[
+      ...context.effects,
+      ...result.effects,
+    ]) {
+      switch (effect) {
+        case Emit(:final message):
+          if (message is RangeChangedMsg) {
+            final cmd = widget.onChanged?.call(message.value) ?? Cmd.none();
+            cmds.add(cmd);
+          } else {
+            cmds.add(Cmd.message(message));
+          }
+        case Run(:final command):
+          cmds.add(command);
+      }
     }
+    if (cmds.isEmpty) return null;
+    return cmds.length == 1 ? cmds.single : Cmd.batch(cmds);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final width = math.max(1, widget.width);
-    final thumbIndex = _thumbIndexForValue(widget.value);
+    final thumbIndex = _range.indexForValue(widget.value, extent: width);
 
     final activeStyle = copyStyle(Style())
       ..foreground(widget.activeColor ?? theme.primary);
@@ -229,7 +262,9 @@ class _SliderState extends State<Slider> {
     }
 
     Widget result = Text(buffer.toString());
-    final displayLabel = widget.format?.call(widget.value) ?? widget.label;
+    final displayLabel = widget.format == null
+        ? widget.label
+        : _range.formatValue(widget.value);
     if (displayLabel != null && displayLabel.isNotEmpty) {
       final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
       result = Row(
@@ -244,14 +279,14 @@ class _SliderState extends State<Slider> {
     if (_enabled) {
       result = GestureDetector(
         onTapDown: (details) {
-          return _emitValue(_valueForLocalX(details.localPosition.dx));
+          return _emitLocalX(details.localPosition.dx, width);
         },
         onDragStart: (details) {
           _setDragging(true);
-          return _emitValue(_valueForLocalX(details.localPosition.dx));
+          return _emitLocalX(details.localPosition.dx, width);
         },
         onDragUpdate: (details) {
-          return _emitValue(_valueForLocalX(details.localPosition.dx));
+          return _emitLocalX(details.localPosition.dx, width);
         },
         onDragEnd: (_) {
           _setDragging(false);

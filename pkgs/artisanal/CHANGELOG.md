@@ -2,6 +2,20 @@
 
 ## 0.7.0
 
+- Added `RangeBehavior` and `RangeChangedMsg` to
+  `package:artisanal/behaviors.dart` (also re-exported through
+  `runtime.dart`/`tui.dart`): shared bounded numeric range mechanics with
+  min/max clamping, `step`/`divisions` snapping (absolute step vs snap
+  interval documented on `snapInterval`), effective arrow and page increments,
+  format callback, keyboard handling (arrows, Home/End, PageUp/PageDown),
+  pointer fraction/track-extent mapping without layout ownership, and an
+  F1-style `controlled` mode where user actions propose through `onChanged` or
+  `Emit(RangeChangedMsg)` when no callback exists; programmatic `setValue` is
+  silent in both modes.
+- `SliderModel` now delegates bounded range mechanics, formatting, thumb/pointer
+  mapping, and keyboard handling to `RangeBehavior` while preserving its public
+  surface and `SliderChangedMsg` proposal contract. PageUp/PageDown paging is
+  additive.
 - Fixed legacy `KeyParser` streaming of chunk-split input: a lone ESC is
   buffered instead of emitting Escape immediately (so ESC followed by a
   later chunk parses as Alt+key/CSI/SS3/UTF-8), X10 mouse frames wait for

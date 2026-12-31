@@ -8,9 +8,11 @@ import 'dart:math' as math;
 
 import 'package:artisanal/style.dart';
 
+import '../behaviors/behavior.dart';
+import '../behaviors/model_behavior_context.dart';
+import '../behaviors/range_behavior.dart';
 import '../cmd.dart';
 import '../component.dart';
-import '../key.dart' show KeyType;
 import '../msg.dart';
 
 /// Proposal emitted when a [SliderModel] value changes and no `onChanged`
@@ -36,17 +38,16 @@ final class SliderChangedMsg extends Msg {
 
 /// Minimal TEA slider model.
 ///
-/// Supports arrow keys, Home/End, and left-click-to-set over a fixed [width]
-/// track. Values are clamped to [min]/[max] and snapped to [step] when one is
-/// supplied; [format] renders the displayed value in [view]. Disabled sliders
-/// ignore input and stay out of the interaction path (hosts skip them when
-/// building focus order).
+/// Supports arrow keys, Home/End, PageUp/PageDown, and click-to-set over a
+/// fixed [width] track. Values are clamped to [min]/[max] and snapped to
+/// [step] when one is supplied; [format] renders the displayed value in
+/// [view]. Disabled sliders ignore input and remain out of the focus order
+/// (hosts skip them when building focus order).
 ///
-/// Range mechanics are intentionally local for now: RangeBehavior is not yet
-/// implemented in `behaviors/`. Extraction path: move [clampValue],
-/// [snapValue], [effectiveStep], [thumbIndex], and [valueForLocalX] into a
-/// shared range behavior once that contract lands, then have this model
-/// delegate to it.
+/// Mechanics are delegated to `RangeBehavior`: bounded clamping/snapping,
+/// effective arrow and page increments, formatting, point-to-value mapping,
+/// and keyboard handling live in the shared behavior. This model keeps its
+/// existing public surface and [SliderChangedMsg] proposal contract.
 ///
 /// {@category TUI}
 /// {@category Components}
@@ -78,7 +79,23 @@ class SliderModel extends ViewComponent {
        activeStyle = activeStyle ?? Style(),
        inactiveStyle = inactiveStyle ?? Style(),
        thumbStyle = thumbStyle ?? Style() {
-    _value = snapValue(value);
+    final callback = onChanged;
+    _range = RangeBehavior(
+      value: value,
+      min: min,
+      max: max,
+      step: step,
+      format: format,
+      enabled: enabled,
+      // Inline layout stays model-owned; the callback only supplies the track
+      // extent to the shared range mechanics.
+      trackExtent: () => width,
+      onChanged: callback == null
+          ? null
+          : (next) {
+              _pendingCommand = callback(next);
+            },
+    );
   }
 
   /// Lower bound.
@@ -129,76 +146,57 @@ class SliderModel extends ViewComponent {
   /// Style for the thumb.
   final Style thumbStyle;
 
-  late double _value;
+  late final RangeBehavior _range;
+
+  /// Cmd returned by [onChanged] during a behavior proposal. RangeBehavior
+  /// reports proposals through a void callback, so the model captures the
+  /// callback's command here while dispatching.
+  Cmd? _pendingCommand;
 
   /// Current snapped/clamped value.
-  double get value => _value;
+  double get value => _range.value;
 
   /// Whether the slider accepts input.
-  bool get isEnabled => enabled && max > min;
-
-  /// Range width.
-  double get _range => max - min;
+  bool get isEnabled => _range.isEnabled;
 
   /// Keyboard movement distance.
-  double get effectiveStep {
-    final explicit = step;
-    if (explicit != null && explicit > 0) return explicit;
-    if (width <= 1 || _range <= 0) return 0;
-    return _range / (width - 1);
-  }
+  double get effectiveStep => _range.effectiveStep;
 
   /// Clamps [value] into `[min, max]`.
-  double clampValue(double value) {
-    if (max <= min) return min;
-    return value.clamp(min, max).toDouble();
-  }
+  double clampValue(double value) => _range.clampValue(value);
 
-  /// Clamps and, when [step] is set, snaps [value] to the step grid from
-  /// [min].
-  double snapValue(double value) {
-    final clamped = clampValue(value);
-    final explicit = step;
-    if (explicit == null || explicit <= 0 || _range <= 0) return clamped;
-    final snapped = ((clamped - min) / explicit).round() * explicit + min;
-    return clampValue(snapped);
-  }
+  /// Clamps and snaps [value] to the [step] grid from [min].
+  double snapValue(double value) => _range.snapValue(value);
 
   /// Thumb cell index for [value] across the track width.
-  int thumbIndex() {
-    final w = math.max(1, width);
-    if (w == 1 || _range <= 0) return 0;
-    final normalized = (clampValue(_value) - min) / _range;
-    return (normalized * (w - 1)).round().clamp(0, w - 1);
-  }
+  int thumbIndex() => _range.indexForValue(_range.value);
 
   /// Value corresponding to track cell [localX] (0..width-1).
-  double valueForLocalX(int localX) {
-    final w = math.max(1, width);
-    if (w == 1 || _range <= 0) return snapValue(min);
-    final x = localX.clamp(0, w - 1);
-    final t = x / (w - 1);
-    return snapValue(min + _range * t);
-  }
+  double valueForLocalX(int localX) => _range.valueForLocalX(localX);
 
   Cmd? _emitValue(double next) {
     if (!isEnabled) return null;
-    final snapped = snapValue(next);
-    if ((snapped - _value).abs() < 1e-9) return null;
-    _value = snapped;
-    final callback = onChanged;
-    if (callback != null) return callback(snapped);
-    return Cmd.message(SliderChangedMsg(snapped));
+    _pendingCommand = null;
+    // RangeBehavior owns snapping, clamping, and proposal/no-op detection;
+    // this model retains its SliderChangedMsg and callback-Cmd contract.
+    final proposal = _range.proposeValue(next);
+    if (proposal == null) return null;
+    if (onChanged == null) {
+      return Cmd.message(SliderChangedMsg(proposal.value));
+    }
+    final cmd = _pendingCommand;
+    _pendingCommand = null;
+    return cmd;
   }
 
   /// Sets the value to the snapped/clamped [next].
   Cmd? setValue(double next) => _emitValue(next);
 
   /// Moves one step up.
-  Cmd? increment() => _emitValue(_value + effectiveStep);
+  Cmd? increment() => _emitValue(_range.value + effectiveStep);
 
   /// Moves one step down.
-  Cmd? decrement() => _emitValue(_value - effectiveStep);
+  Cmd? decrement() => _emitValue(_range.value - effectiveStep);
 
   /// Jumps to [min].
   Cmd? goToMin() => _emitValue(min);
@@ -216,17 +214,7 @@ class SliderModel extends ViewComponent {
   (SliderModel, Cmd?) update(Msg msg) {
     if (!isEnabled) return (this, null);
     if (msg is KeyMsg) {
-      final key = msg.key;
-      if (key.ctrl || key.alt || key.meta || key.hyper || key.superKey) {
-        return (this, null);
-      }
-      return switch (key.type) {
-        KeyType.left || KeyType.down => (this, decrement()),
-        KeyType.right || KeyType.up => (this, increment()),
-        KeyType.home => (this, goToMin()),
-        KeyType.end => (this, goToMax()),
-        _ => (this, null),
-      };
+      return (this, _handleKey(msg));
     }
     if (msg is MouseMsg &&
         msg.button == MouseButton.left &&
@@ -234,6 +222,29 @@ class SliderModel extends ViewComponent {
       return (this, clickAt(msg.x - originX));
     }
     return (this, null);
+  }
+
+  Cmd? _handleKey(KeyMsg msg) {
+    _pendingCommand = null;
+    final context = ModelBehaviorContext(ownerId: 'SliderModel');
+    final result = _range.onKey(msg, context);
+    if (result is! Handled) return null;
+    for (final effect in <BehaviorEffect>[
+      ...context.effects,
+      ...result.effects,
+    ]) {
+      switch (effect) {
+        case Emit(:final message):
+          if (message is RangeChangedMsg) {
+            // Keep the model's existing SliderChangedMsg proposal contract.
+            return Cmd.message(SliderChangedMsg(message.value));
+          }
+          return Cmd.message(message);
+        case Run(:final command):
+          return command;
+      }
+    }
+    return _pendingCommand;
   }
 
   @override
@@ -255,19 +266,10 @@ class SliderModel extends ViewComponent {
         buffer.write(inactiveStyle.render(inactiveTrackChar));
       }
     }
-    final formatted = format?.call(_value) ?? _formatNumber(_value);
+    final formatted = _range.formatValue(_range.value);
     buffer
       ..write(' ')
       ..write(formatted);
     return buffer.toString();
-  }
-
-  static String _formatNumber(double value) {
-    if (!value.isFinite) return value.toString();
-    if (value == value.roundToDouble()) return value.toInt().toString();
-    final fixed = value.toStringAsFixed(3);
-    return fixed
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
   }
 }

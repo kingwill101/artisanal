@@ -19,6 +19,7 @@ export 'pointer_capture_behavior.dart';
 export 'popup_behavior.dart';
 export 'position_behavior.dart';
 export 'press_behavior.dart';
+export 'range_behavior.dart';
 export 'resize_behavior.dart';
 export 'scroll_behavior.dart';
 export 'selection_behavior.dart';

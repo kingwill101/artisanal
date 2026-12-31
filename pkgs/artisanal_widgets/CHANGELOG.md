@@ -18,6 +18,13 @@
   `SelectionBehavior` state when selection is enabled and keeps the F1
   active-value meaning when disabled.
 
+- `Slider` now delegates clamping, `divisions` snapping, keyboard
+  stepping/paging, pointer track mapping, and `format` display to
+  `RangeBehavior` from `artisanal` via `WidgetBehaviorContext`; the widget
+  stays controlled by `value`/`onChanged` and keeps gesture drag/hover/focus
+  presentation host-owned. `RangeSlider` (dual thumb) stays deferred because
+  `RangeBehavior` is single-value and does not own active-thumb selection,
+  nearest-thumb picking, or cross-thumb collision clamping.
 - Add `Dialog`, a general-purpose modal dialog panel built from
   `titleBuilder`/`contentBuilder`/`actionsBuilder` or a custom `child`, with
   optional `width`/`height`/`padding` and `DialogThemeData` surface styling.
