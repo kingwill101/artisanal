@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Promoted the terminal screen interpreter from `artisanal_test` into
+  Ultraviolet as `TerminalScreenDriver` plus `TerminalScreenSnapshot`,
+  `TerminalScreenCell`, `TerminalScreenStyle`, colors, and match types exported
+  from `package:ultraviolet/terminal.dart` (and `ultraviolet.dart`/`uv.dart`).
+  `TerminalScreenSnapshot.copyToBuffer` maps cells and styles into a UV
+  `Buffer` for `CanvasTerminalRenderer`.
+
 ## 0.7.0
 
 - Added `EventEncoder` (exported from `input.dart`, `ultraviolet.dart`, and

@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:artisanal_test/src/pty/pty_screen.dart';
+import 'package:ultraviolet/terminal.dart';
 import 'package:test/test.dart';
 
-PtyScreenDriver _driver({int columns = 20, int rows = 5}) =>
-    PtyScreenDriver(columns: columns, rows: rows);
+TerminalScreenDriver _driver({int columns = 20, int rows = 5}) =>
+    TerminalScreenDriver(columns: columns, rows: rows);
 
-void _feed(PtyScreenDriver driver, String text) =>
+void _feed(TerminalScreenDriver driver, String text) =>
     driver.feed(utf8.encode(text));
 
 void main() {
@@ -146,7 +146,7 @@ void main() {
       _feed(driver, '\x1b[2;3H\x1b[31m\x1b7\x1b[4;8H\x1b8A');
       final first = driver.snapshot().cellAt(2, 1);
       expect(first.char, 'A');
-      expect(first.style.foreground, const PtyBasicColor(1));
+      expect(first.style.foreground, const TerminalBasicColor(1));
 
       _feed(driver, '\x1b[3;5H\x1b[s\x1b[1;1H\x1b[uB');
       expect(driver.snapshot().cellAt(4, 2).char, 'B');
@@ -157,7 +157,7 @@ void main() {
   });
 
   group('erase', () {
-    PtyScreenDriver filled() {
+    TerminalScreenDriver filled() {
       final driver = _driver(columns: 6, rows: 3);
       _feed(driver, 'abcdef\r\nghijkl\r\nmnopqr');
       return driver;
@@ -206,12 +206,12 @@ void main() {
       _feed(driver, '\x1b[41m\x1b[2;2H\x1b[K');
       final blank = driver.snapshot().cellAt(1, 1);
       expect(blank.char, ' ');
-      expect(blank.style.background, const PtyBasicColor(1));
+      expect(blank.style.background, const TerminalBasicColor(1));
       expect(blank.style.foreground, isNull);
       expect(blank.style.bold, isFalse);
 
       _feed(driver, '\x1b[0m\x1b[3;1H\x1b[K');
-      expect(driver.snapshot().cellAt(0, 2).style, PtyScreenStyle.none);
+      expect(driver.snapshot().cellAt(0, 2).style, TerminalScreenStyle.none);
     });
 
     test('erasing half of a wide character clears both halves', () {
@@ -231,50 +231,50 @@ void main() {
       expect(styled.char, 'A');
       expect(
         styled.style,
-        const PtyScreenStyle(
+        const TerminalScreenStyle(
           bold: true,
           italic: true,
-          underline: PtyUnderlineStyle.single,
-          foreground: PtyBasicColor(1),
+          underline: TerminalUnderlineStyle.single,
+          foreground: TerminalBasicColor(1),
         ),
       );
 
       _feed(driver, '\x1b[0mB');
-      expect(driver.snapshot().cellAt(1, 0).style, PtyScreenStyle.none);
+      expect(driver.snapshot().cellAt(1, 0).style, TerminalScreenStyle.none);
 
       _feed(driver, '\x1b[92;104mC');
       expect(
         driver.snapshot().cellAt(2, 0).style,
-        const PtyScreenStyle(
-          foreground: PtyBasicColor(2, bright: true),
-          background: PtyBasicColor(4, bright: true),
+        const TerminalScreenStyle(
+          foreground: TerminalBasicColor(2, bright: true),
+          background: TerminalBasicColor(4, bright: true),
         ),
       );
 
       _feed(driver, '\x1b[38;5;200;48;5;17mD');
       expect(
         driver.snapshot().cellAt(3, 0).style,
-        const PtyScreenStyle(
-          foreground: PtyIndexedColor(200),
-          background: PtyIndexedColor(17),
+        const TerminalScreenStyle(
+          foreground: TerminalIndexedColor(200),
+          background: TerminalIndexedColor(17),
         ),
       );
 
       _feed(driver, '\x1b[38;2;1;2;3;48;2;4;5;6mE');
       expect(
         driver.snapshot().cellAt(4, 0).style,
-        const PtyScreenStyle(
-          foreground: PtyRgbColor(1, 2, 3),
-          background: PtyRgbColor(4, 5, 6),
+        const TerminalScreenStyle(
+          foreground: TerminalRgbColor(1, 2, 3),
+          background: TerminalRgbColor(4, 5, 6),
         ),
       );
 
       _feed(driver, '\x1b[0m\x1b[4:3;58:2::10:20:30mF');
       expect(
         driver.snapshot().cellAt(5, 0).style,
-        const PtyScreenStyle(
-          underline: PtyUnderlineStyle.curly,
-          underlineColor: PtyRgbColor(10, 20, 30),
+        const TerminalScreenStyle(
+          underline: TerminalUnderlineStyle.curly,
+          underlineColor: TerminalRgbColor(10, 20, 30),
         ),
       );
     });
@@ -290,7 +290,7 @@ void main() {
       expect(style.bold, isFalse);
       expect(style.dim, isFalse);
       expect(style.italic, isFalse);
-      expect(style.underline, PtyUnderlineStyle.none);
+      expect(style.underline, TerminalUnderlineStyle.none);
       expect(style.blink, isFalse);
       expect(style.rapidBlink, isFalse);
       expect(style.reverse, isFalse);
@@ -305,7 +305,7 @@ void main() {
       _feed(driver, '\x1b[1;123;31mX');
       final cell = driver.snapshot().cellAt(0, 0);
       expect(cell.style.bold, isTrue);
-      expect(cell.style.foreground, const PtyBasicColor(1));
+      expect(cell.style.foreground, const TerminalBasicColor(1));
       expect(
         driver.snapshot().diagnostics,
         containsPair('unsupported SGR 123', 1),
@@ -376,7 +376,7 @@ void main() {
       expect(driver.snapshot().text, 'main');
       final cell = driver.snapshot().cellAt(0, 0);
       expect(cell.char, 'm');
-      expect(cell.style.foreground, const PtyBasicColor(1));
+      expect(cell.style.foreground, const TerminalBasicColor(1));
     });
 
     test('resizes both primary and alternate buffers', () {
@@ -444,7 +444,7 @@ void main() {
       expect(driver.snapshot().text, 'AB');
       expect(
         driver.snapshot().cellAt(1, 0).style.foreground,
-        const PtyBasicColor(1),
+        const TerminalBasicColor(1),
       );
     });
 
@@ -512,7 +512,7 @@ void main() {
       expect(driver.snapshot().text, 'X');
       expect(
         driver.snapshot().cellAt(0, 0).style.foreground,
-        const PtyBasicColor(1),
+        const TerminalBasicColor(1),
       );
       expect(driver.snapshot().diagnostics, containsPair('malformed CSI', 1));
     });

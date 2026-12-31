@@ -16,7 +16,8 @@ class LiveSnippetDemo {
   final String id;
 
   /// `'tea'` for `runProgram` snippets, `'console'` for scripted
-  /// Console/print playback snippets.
+  /// Console/print playback snippets, or `'terminal'` for live canvas-driven
+  /// terminal/prompt snippets.
   final String kind;
   final bool frameTick;
 
@@ -36,7 +37,7 @@ class LiveDemoMeta {
 
   final String id;
 
-  /// `'tea'`, `'widgets'`, or `'console'`.
+  /// `'tea'`, `'widgets'`, `'console'`, or `'terminal'`.
   final String kind;
 
   final bool frameTick;

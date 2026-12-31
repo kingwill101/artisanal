@@ -1,10 +1,5 @@
-/// Stub for `terminal_io_impl.dart` when `dart:io` is not available.
+/// Web-safe terminal entrypoints when `dart:io` is not available.
 library;
 
-import 'terminal_base.dart';
-
-/// Web-safe API stub for the native stdio terminal implementation.
-class StdioTerminal extends StringTerminal {
-  /// Creates a stub terminal on platforms without `dart:io`.
-  StdioTerminal({Object? stdout, Object? stdin, void Function(String)? output});
-}
+export 'terminal_web_stub.dart'
+    if (dart.library.js_interop) 'terminal_web_impl.dart';

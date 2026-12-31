@@ -132,7 +132,7 @@ void main() {
       expect(message, contains('changed cell coordinates: (0, 0)'));
       expect(message, contains('expected cell (0, 0): char="B", width=2'));
       expect(message, contains('actual cell (0, 0): char="A", width=1'));
-      expect(message, contains('style=PtyScreenStyle(fg=basic(1), bold)'));
+      expect(message, contains('style=TerminalScreenStyle(fg=basic(1), bold)'));
       expect(message, contains('actual text excerpt (row 0):'));
       expect(message, contains('  | A界'));
       expect(message, contains('screen size: 10x2'));
@@ -149,9 +149,9 @@ void main() {
       );
       expect(
         message,
-        contains('expected cell (0, 0): style=PtyScreenStyle(italic)'),
+        contains('expected cell (0, 0): style=TerminalScreenStyle(italic)'),
       );
-      expect(message, contains('style=PtyScreenStyle(bold)'));
+      expect(message, contains('style=TerminalScreenStyle(bold)'));
     });
 
     test('describes out-of-bounds cells and wrong types', () {
@@ -206,7 +206,7 @@ void main() {
       expect(
         message,
         contains(
-          'actual style: PtyScreenStyle('
+          'actual style: TerminalScreenStyle('
           'fg=basic(1), bg=indexed(17), underline=curly, bold)',
         ),
       );

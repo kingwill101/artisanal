@@ -1,4 +1,4 @@
-part of 'pty_screen.dart';
+part of 'terminal_screen.dart';
 
 const int _maxRawTailBytes = 4096;
 const int _maxCsiBytes = 128;
@@ -27,7 +27,7 @@ final class _SavedCursor {
 
   final int x;
   final int y;
-  final PtyScreenStyle style;
+  final TerminalScreenStyle style;
   final bool wrapPending;
 }
 
@@ -43,10 +43,10 @@ final class _ScreenState {
     required this.lastPrintedGrapheme,
   });
 
-  List<List<PtyScreenCell>> grid;
+  List<List<TerminalScreenCell>> grid;
   int cursorX;
   int cursorY;
-  PtyScreenStyle style;
+  TerminalScreenStyle style;
   bool wrapPending;
   int scrollTop;
   int scrollBottom;
@@ -84,13 +84,13 @@ final class _ScreenState {
 ///   render as text.
 ///
 /// Unsupported or malformed sequences are consumed or cancelled, recorded in
-/// [PtyScreenSnapshot.diagnostics] (capped at [_maxDiagnosticKinds] distinct
+/// [TerminalScreenSnapshot.diagnostics] (capped at [_maxDiagnosticKinds] distinct
 /// descriptions), and never rendered as text. Incomplete sequences and
 /// incomplete UTF-8 byte sequences remain buffered across [feed] calls; a
 /// snapshot taken mid-sequence leaves the screen unchanged for those bytes.
-final class PtyScreenDriver {
+final class TerminalScreenDriver {
   /// Creates a blank screen with [columns] x [rows] cells.
-  PtyScreenDriver({required int columns, required int rows})
+  TerminalScreenDriver({required int columns, required int rows})
     : _columns = columns,
       _rows = rows {
     _validateScreenSize(columns: columns, rows: rows);
@@ -98,7 +98,7 @@ final class PtyScreenDriver {
     _savedCursor = const _SavedCursor(
       x: 0,
       y: 0,
-      style: PtyScreenStyle.none,
+      style: TerminalScreenStyle.none,
       wrapPending: false,
     );
   }
@@ -166,12 +166,12 @@ final class PtyScreenDriver {
   }
 
   /// Returns an immutable detached snapshot of the current screen.
-  PtyScreenSnapshot snapshot() {
-    final cells = <PtyScreenCell>[];
+  TerminalScreenSnapshot snapshot() {
+    final cells = <TerminalScreenCell>[];
     for (final row in _active.grid) {
       cells.addAll(row);
     }
-    return PtyScreenSnapshot._(
+    return TerminalScreenSnapshot._(
       columns: _columns,
       rows: _rows,
       cells: cells,
@@ -882,9 +882,9 @@ final class PtyScreenDriver {
     if (width >= 2) {
       _clearWideOverlap(x + 1, y);
     }
-    row[x] = PtyScreenCell(char: grapheme, width: width, style: style);
+    row[x] = TerminalScreenCell(char: grapheme, width: width, style: style);
     if (width >= 2) {
-      row[x + 1] = PtyScreenCell(char: '', width: 0, style: style);
+      row[x + 1] = TerminalScreenCell(char: '', width: 0, style: style);
     }
     active.lastPrintedGrapheme = grapheme;
     if (width >= 2) {
@@ -908,10 +908,10 @@ final class PtyScreenDriver {
     final row = _active.grid[y];
     final cell = row[x];
     if (cell.width == 0 && x > 0 && row[x - 1].width == 2) {
-      row[x - 1] = PtyScreenCell.blank;
+      row[x - 1] = TerminalScreenCell.blank;
     }
     if (cell.width == 2 && x + 1 < _columns) {
-      row[x + 1] = PtyScreenCell.blank;
+      row[x + 1] = TerminalScreenCell.blank;
     }
   }
 
@@ -937,7 +937,7 @@ final class PtyScreenDriver {
       _diagnose('combining mark without base cell');
       return;
     }
-    row[x] = PtyScreenCell(
+    row[x] = TerminalScreenCell(
       char: cell.char + grapheme,
       width: cell.width,
       style: cell.style,
@@ -1049,14 +1049,14 @@ final class PtyScreenDriver {
     final height = bottom - top + 1;
     if (height <= 0) return;
     final n = _clampInt(count, 1, height);
-    final blankRow = List<PtyScreenCell>.filled(
+    final blankRow = List<TerminalScreenCell>.filled(
       _columns,
       _blankCellForStyle(),
       growable: true,
     );
     for (var i = 0; i < n; i++) {
       active.grid.removeAt(top);
-      active.grid.insert(bottom, List<PtyScreenCell>.of(blankRow));
+      active.grid.insert(bottom, List<TerminalScreenCell>.of(blankRow));
     }
   }
 
@@ -1067,14 +1067,14 @@ final class PtyScreenDriver {
     final height = bottom - top + 1;
     if (height <= 0) return;
     final n = _clampInt(count, 1, height);
-    final blankRow = List<PtyScreenCell>.filled(
+    final blankRow = List<TerminalScreenCell>.filled(
       _columns,
       _blankCellForStyle(),
       growable: true,
     );
     for (var i = 0; i < n; i++) {
       active.grid.removeAt(bottom);
-      active.grid.insert(top, List<PtyScreenCell>.of(blankRow));
+      active.grid.insert(top, List<TerminalScreenCell>.of(blankRow));
     }
   }
 
@@ -1084,14 +1084,14 @@ final class PtyScreenDriver {
     final bottom = active.scrollBottom;
     if (active.cursorY < top || active.cursorY > bottom) return;
     final n = _clampInt(count, 1, bottom - active.cursorY + 1);
-    final blankRow = List<PtyScreenCell>.filled(
+    final blankRow = List<TerminalScreenCell>.filled(
       _columns,
       _blankCellForStyle(),
       growable: true,
     );
     for (var i = 0; i < n; i++) {
       active.grid.removeAt(bottom);
-      active.grid.insert(active.cursorY, List<PtyScreenCell>.of(blankRow));
+      active.grid.insert(active.cursorY, List<TerminalScreenCell>.of(blankRow));
     }
     active.wrapPending = false;
   }
@@ -1102,14 +1102,14 @@ final class PtyScreenDriver {
     final bottom = active.scrollBottom;
     if (active.cursorY < top || active.cursorY > bottom) return;
     final n = _clampInt(count, 1, bottom - active.cursorY + 1);
-    final blankRow = List<PtyScreenCell>.filled(
+    final blankRow = List<TerminalScreenCell>.filled(
       _columns,
       _blankCellForStyle(),
       growable: true,
     );
     for (var i = 0; i < n; i++) {
       active.grid.removeAt(active.cursorY);
-      active.grid.insert(bottom, List<PtyScreenCell>.of(blankRow));
+      active.grid.insert(bottom, List<TerminalScreenCell>.of(blankRow));
     }
     active.wrapPending = false;
   }
@@ -1119,7 +1119,7 @@ final class PtyScreenDriver {
     final n = _clampInt(count, 1, _columns - active.cursorX);
     final row = active.grid[active.cursorY];
     final blank = _blankCellForStyle();
-    row.insertAll(active.cursorX, List<PtyScreenCell>.filled(n, blank));
+    row.insertAll(active.cursorX, List<TerminalScreenCell>.filled(n, blank));
     row.removeRange(_columns, row.length);
     _normalizeRow(row);
     active.wrapPending = false;
@@ -1130,7 +1130,7 @@ final class PtyScreenDriver {
     final n = _clampInt(count, 1, _columns - active.cursorX);
     final row = active.grid[active.cursorY];
     row.removeRange(active.cursorX, active.cursorX + n);
-    row.addAll(List<PtyScreenCell>.filled(n, _blankCellForStyle()));
+    row.addAll(List<TerminalScreenCell>.filled(n, _blankCellForStyle()));
     _normalizeRow(row);
     active.wrapPending = false;
   }
@@ -1143,16 +1143,16 @@ final class PtyScreenDriver {
     active.wrapPending = false;
   }
 
-  void _normalizeRow(List<PtyScreenCell> row) {
+  void _normalizeRow(List<TerminalScreenCell> row) {
     for (var x = 0; x < row.length; x++) {
       final cell = row[x];
       if (cell.width == 2) {
         if (x + 1 >= row.length || row[x + 1].width != 0) {
-          row[x] = PtyScreenCell.blank;
+          row[x] = TerminalScreenCell.blank;
         }
       } else if (cell.width == 0) {
         if (x == 0 || row[x - 1].width != 2) {
-          row[x] = PtyScreenCell.blank;
+          row[x] = TerminalScreenCell.blank;
         }
       }
     }
@@ -1221,13 +1221,13 @@ final class PtyScreenDriver {
     }
   }
 
-  PtyScreenCell _blankCellForStyle() {
+  TerminalScreenCell _blankCellForStyle() {
     final background = _active.style.background;
-    if (background == null) return PtyScreenCell.blank;
-    return PtyScreenCell(
+    if (background == null) return TerminalScreenCell.blank;
+    return TerminalScreenCell(
       char: ' ',
       width: 1,
-      style: PtyScreenStyle(background: background),
+      style: TerminalScreenStyle(background: background),
     );
   }
 
@@ -1259,7 +1259,7 @@ final class PtyScreenDriver {
       final code = sub[0];
       switch (code) {
         case 0:
-          _setStyle(PtyScreenStyle.none);
+          _setStyle(TerminalScreenStyle.none);
         case 1:
           _setStyle(_styleWith(bold: true));
         case 2:
@@ -1269,7 +1269,7 @@ final class PtyScreenDriver {
         case 4:
           final underline = sub.length > 1
               ? _underlineFromCode(sub[1])
-              : PtyUnderlineStyle.single;
+              : TerminalUnderlineStyle.single;
           _setStyle(_styleWith(underline: underline));
         case 5:
           _setStyle(_styleWith(blink: true));
@@ -1282,13 +1282,13 @@ final class PtyScreenDriver {
         case 9:
           _setStyle(_styleWith(strikethrough: true));
         case 21:
-          _setStyle(_styleWith(underline: PtyUnderlineStyle.double));
+          _setStyle(_styleWith(underline: TerminalUnderlineStyle.double));
         case 22:
           _setStyle(_styleWith(bold: false, dim: false));
         case 23:
           _setStyle(_styleWith(italic: false));
         case 24:
-          _setStyle(_styleWith(underline: PtyUnderlineStyle.none));
+          _setStyle(_styleWith(underline: TerminalUnderlineStyle.none));
         case 25:
           _setStyle(_styleWith(blink: false, rapidBlink: false));
         case 27:
@@ -1305,7 +1305,7 @@ final class PtyScreenDriver {
         case 35:
         case 36:
         case 37:
-          _setStyle(_styleWith(foreground: PtyBasicColor(code - 30)));
+          _setStyle(_styleWith(foreground: TerminalBasicColor(code - 30)));
         case 39:
           _setStyle(_styleWith(foreground: null));
         case 40:
@@ -1316,7 +1316,7 @@ final class PtyScreenDriver {
         case 45:
         case 46:
         case 47:
-          _setStyle(_styleWith(background: PtyBasicColor(code - 40)));
+          _setStyle(_styleWith(background: TerminalBasicColor(code - 40)));
         case 49:
           _setStyle(_styleWith(background: null));
         case 59:
@@ -1330,7 +1330,7 @@ final class PtyScreenDriver {
         case 96:
         case 97:
           _setStyle(
-            _styleWith(foreground: PtyBasicColor(code - 90, bright: true)),
+            _styleWith(foreground: TerminalBasicColor(code - 90, bright: true)),
           );
         case 100:
         case 101:
@@ -1341,7 +1341,7 @@ final class PtyScreenDriver {
         case 106:
         case 107:
           _setStyle(
-            _styleWith(background: PtyBasicColor(code - 100, bright: true)),
+            _styleWith(background: TerminalBasicColor(code - 100, bright: true)),
           );
         case 38:
         case 48:
@@ -1367,7 +1367,7 @@ final class PtyScreenDriver {
     }
   }
 
-  ({PtyScreenColor color, int nextIndex})? _parseExtendedColor(
+  ({TerminalScreenColor color, int nextIndex})? _parseExtendedColor(
     List<List<int>> tokens,
     int tokenIndex,
     List<int> sub,
@@ -1377,14 +1377,14 @@ final class PtyScreenDriver {
       if (kind == 5) {
         if (sub.length < 3) return null;
         return (
-          color: PtyIndexedColor(_clampInt(sub[2], 0, 255)),
+          color: TerminalIndexedColor(_clampInt(sub[2], 0, 255)),
           nextIndex: tokenIndex,
         );
       }
       if (kind == 2) {
         if (sub.length >= 6) {
           return (
-            color: PtyRgbColor(
+            color: TerminalRgbColor(
               _clampInt(sub[3], 0, 255),
               _clampInt(sub[4], 0, 255),
               _clampInt(sub[5], 0, 255),
@@ -1394,7 +1394,7 @@ final class PtyScreenDriver {
         }
         if (sub.length == 5) {
           return (
-            color: PtyRgbColor(
+            color: TerminalRgbColor(
               _clampInt(sub[2], 0, 255),
               _clampInt(sub[3], 0, 255),
               _clampInt(sub[4], 0, 255),
@@ -1416,7 +1416,7 @@ final class PtyScreenDriver {
           ? 0
           : tokens[tokenIndex + 2][0];
       return (
-        color: PtyIndexedColor(_clampInt(index, 0, 255)),
+        color: TerminalIndexedColor(_clampInt(index, 0, 255)),
         nextIndex: tokenIndex + 2,
       );
     }
@@ -1428,7 +1428,7 @@ final class PtyScreenDriver {
       }
 
       return (
-        color: PtyRgbColor(
+        color: TerminalRgbColor(
           _clampInt(channel(2), 0, 255),
           _clampInt(channel(3), 0, 255),
           _clampInt(channel(4), 0, 255),
@@ -1439,23 +1439,23 @@ final class PtyScreenDriver {
     return null;
   }
 
-  PtyUnderlineStyle _underlineFromCode(int code) {
+  TerminalUnderlineStyle _underlineFromCode(int code) {
     return switch (code) {
-      0 => PtyUnderlineStyle.none,
-      1 => PtyUnderlineStyle.single,
-      2 => PtyUnderlineStyle.double,
-      3 => PtyUnderlineStyle.curly,
-      4 => PtyUnderlineStyle.dotted,
-      5 => PtyUnderlineStyle.dashed,
-      _ => PtyUnderlineStyle.single,
+      0 => TerminalUnderlineStyle.none,
+      1 => TerminalUnderlineStyle.single,
+      2 => TerminalUnderlineStyle.double,
+      3 => TerminalUnderlineStyle.curly,
+      4 => TerminalUnderlineStyle.dotted,
+      5 => TerminalUnderlineStyle.dashed,
+      _ => TerminalUnderlineStyle.single,
     };
   }
 
-  PtyScreenStyle _styleWith({
+  TerminalScreenStyle _styleWith({
     Object? foreground = _unset,
     Object? background = _unset,
     Object? underlineColor = _unset,
-    PtyUnderlineStyle? underline,
+    TerminalUnderlineStyle? underline,
     bool? bold,
     bool? dim,
     bool? italic,
@@ -1466,16 +1466,16 @@ final class PtyScreenDriver {
     bool? strikethrough,
   }) {
     final current = _active.style;
-    return PtyScreenStyle(
+    return TerminalScreenStyle(
       foreground: identical(foreground, _unset)
           ? current.foreground
-          : foreground as PtyScreenColor?,
+          : foreground as TerminalScreenColor?,
       background: identical(background, _unset)
           ? current.background
-          : background as PtyScreenColor?,
+          : background as TerminalScreenColor?,
       underlineColor: identical(underlineColor, _unset)
           ? current.underlineColor
-          : underlineColor as PtyScreenColor?,
+          : underlineColor as TerminalScreenColor?,
       underline: underline ?? current.underline,
       bold: bold ?? current.bold,
       dim: dim ?? current.dim,
@@ -1488,7 +1488,7 @@ final class PtyScreenDriver {
     );
   }
 
-  void _setStyle(PtyScreenStyle style) {
+  void _setStyle(TerminalScreenStyle style) {
     _active.style = style;
   }
 
@@ -1501,11 +1501,11 @@ final class PtyScreenDriver {
     int newColumns,
     int newRows,
   ) {
-    final newGrid = <List<PtyScreenCell>>[];
+    final newGrid = <List<TerminalScreenCell>>[];
     for (var y = 0; y < newRows; y++) {
-      final row = List<PtyScreenCell>.filled(
+      final row = List<TerminalScreenCell>.filled(
         newColumns,
-        PtyScreenCell.blank,
+        TerminalScreenCell.blank,
         growable: true,
       );
       if (y < oldRows) {
@@ -1515,7 +1515,7 @@ final class PtyScreenDriver {
           row[x] = oldRow[x];
         }
         if (limit > 0 && row[limit - 1].width == 2) {
-          row[limit - 1] = PtyScreenCell.blank;
+          row[limit - 1] = TerminalScreenCell.blank;
         }
         _normalizeRow(row);
       }
@@ -1546,7 +1546,7 @@ final class PtyScreenDriver {
   }
 
   void _softReset() {
-    _active.style = PtyScreenStyle.none;
+    _active.style = TerminalScreenStyle.none;
     _active.wrapPending = false;
     _active.scrollTop = 0;
     _active.scrollBottom = _rows - 1;
@@ -1559,7 +1559,7 @@ final class PtyScreenDriver {
     _savedCursor = const _SavedCursor(
       x: 0,
       y: 0,
-      style: PtyScreenStyle.none,
+      style: TerminalScreenStyle.none,
       wrapPending: false,
     );
     _autoWrap = true;
@@ -1571,15 +1571,15 @@ final class PtyScreenDriver {
     return _ScreenState(
       grid: List.generate(
         rows,
-        (_) => List<PtyScreenCell>.filled(
+        (_) => List<TerminalScreenCell>.filled(
           columns,
-          PtyScreenCell.blank,
+          TerminalScreenCell.blank,
           growable: true,
         ),
       ),
       cursorX: 0,
       cursorY: 0,
-      style: PtyScreenStyle.none,
+      style: TerminalScreenStyle.none,
       wrapPending: false,
       scrollTop: 0,
       scrollBottom: rows - 1,

@@ -361,7 +361,7 @@ void main() {
         );
         expect(detail, contains('actual cell (0, 0)'));
         expect(detail, contains('char="A"'));
-        expect(detail, contains('style=PtyScreenStyle(fg=basic(1), bold)'));
+        expect(detail, contains('style=TerminalScreenStyle(fg=basic(1), bold)'));
         expect(error.screen, isNotNull);
         expect(error.screen!.text, 'A');
         expect(error.toString(), contains(detail));

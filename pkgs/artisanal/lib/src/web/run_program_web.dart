@@ -10,6 +10,7 @@ import '../tui/program.dart' show ProgramOptions, runProgram;
 import '../tui/renderer.dart' show TuiRendererOptions;
 import 'backend_web.dart' show WebTerminalBackend;
 import 'browser_host_binding.dart';
+import 'browser_terminal_session.dart';
 import 'renderer_web.dart' show WebUltravioletRenderer;
 
 // Main-thread scoped host. Worker-per-demo hosting lives in
@@ -224,11 +225,23 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
       onPainted: _markPainted,
     );
 
+    _terminalSession = BrowserTerminalSession(
+      canvas: _canvas,
+      canvasRenderer: _canvasRenderer,
+      initialSize: (width: _cols, height: _rows),
+    );
+
     _binding.attach(
-      onBytes: _backend.addInput,
+      onBytes: (bytes) {
+        _backend.addInput(bytes);
+        _terminalSession?.addInput(bytes);
+      },
       onResize: _handleResize,
       metricsProvider: _mouseMetrics,
-      onBeforeUnload: _backend.requestShutdown,
+      onBeforeUnload: () {
+        _terminalSession?.requestShutdown();
+        _backend.requestShutdown();
+      },
     );
   }
 
@@ -242,6 +255,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
   late final WebTerminalBackend _backend;
   late final BackendTerminal _terminal;
   late final WebUltravioletRenderer _renderer;
+  BrowserTerminalSession? _terminalSession;
 
   final Completer<void> _readyCompleter = Completer<void>();
   final Completer<void> _exitedCompleter = Completer<void>();
@@ -300,18 +314,20 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
     Object? error;
     StackTrace? stackTrace;
     try {
-      await runProgram<Model>(
-        _model,
-        options: ProgramOptions(
-          frameTick: _options.frameTick,
-          fps: _options.fps,
-          mouse: _options.mouse,
-          bracketedPaste: _options.bracketedPaste,
-          useUltravioletInputDecoder: true,
+      await _terminalSession!.runWith(
+        () => runProgram<Model>(
+          _model,
+          options: ProgramOptions(
+            frameTick: _options.frameTick,
+            fps: _options.fps,
+            mouse: _options.mouse,
+            bracketedPaste: _options.bracketedPaste,
+            useUltravioletInputDecoder: true,
+          ),
+          host: null,
+          terminal: _terminal,
+          renderer: _renderer,
         ),
-        host: null,
-        terminal: _terminal,
-        renderer: _renderer,
       );
     } catch (e, st) {
       error = e;
@@ -322,6 +338,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
       if (!_readyCompleter.isCompleted) {
         _readyCompleter.complete();
       }
+      _terminalSession?.dispose();
       _backend.dispose();
       if (!_exitedCompleter.isCompleted) {
         if (error != null) {
@@ -412,6 +429,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
     _canvas.height = (layout.height * layout.scale).ceil();
     _canvas.style.width = '${layout.width}px';
     _canvas.style.height = '${layout.height}px';
+    _terminalSession?.resize(layout.cols, layout.rows);
 
     if (!notify) return;
     if (gridChanged) {

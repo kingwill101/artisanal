@@ -1,17 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:artisanal_test/src/pty/pty_screen.dart';
+import 'package:ultraviolet/terminal.dart';
 import 'package:test/test.dart';
 
-PtyScreenDriver _driver({int columns = 20, int rows = 4}) =>
-    PtyScreenDriver(columns: columns, rows: rows);
+TerminalScreenDriver _driver({int columns = 20, int rows = 4}) =>
+    TerminalScreenDriver(columns: columns, rows: rows);
 
-void _feed(PtyScreenDriver driver, String text) =>
+void _feed(TerminalScreenDriver driver, String text) =>
     driver.feed(utf8.encode(text));
 
 void main() {
-  group('PtyScreenSnapshot', () {
+  group('TerminalScreenSnapshot', () {
     test('is detached from later output, erases, and resizes', () {
       final driver = _driver(columns: 10, rows: 3);
       _feed(driver, '\x1b[1;31mhello\x1b[0m');
@@ -29,7 +29,7 @@ void main() {
       expect(snapshot.cellAt(0, 0), equals(originalCell));
       expect(snapshot.cellAt(0, 0).char, 'h');
       expect(snapshot.cellAt(0, 0).style.bold, isTrue);
-      expect(snapshot.cellAt(0, 0).style.foreground, const PtyBasicColor(1));
+      expect(snapshot.cellAt(0, 0).style.foreground, const TerminalBasicColor(1));
       expect(snapshot.cellAt(4, 0).char, 'o');
       expect(snapshot.cellAt(5, 0).char, ' ');
       expect(snapshot.rawOutputTail, orderedEquals(originalTail));
@@ -69,7 +69,7 @@ void main() {
       expect(snapshot.cellAt(0, 0).char, 'h');
       expect(snapshot.cellAt(2, 0).char, ' ');
       expect(snapshot.cellAt(2, 0).width, 1);
-      expect(snapshot.cellAt(4, 2).style, PtyScreenStyle.none);
+      expect(snapshot.cellAt(4, 2).style, TerminalScreenStyle.none);
 
       _feed(driver, '\x1b[2;1H x');
       expect(driver.snapshot().text, 'hi\n x');
@@ -83,7 +83,7 @@ void main() {
       final cell = snapshot.cellAt(0, 0);
       expect(cell.char, 'Z');
       expect(cell.width, 1);
-      expect(cell.style.foreground, const PtyBasicColor(2));
+      expect(cell.style.foreground, const TerminalBasicColor(2));
       expect(() => snapshot.cellAt(-1, 0), throwsRangeError);
       expect(() => snapshot.cellAt(3, 0), throwsRangeError);
       expect(() => snapshot.cellAt(0, -1), throwsRangeError);
@@ -133,6 +133,50 @@ void main() {
       expect(matches.single.column, 1);
       expect(matches.single.endRow, 1);
       expect(matches.single.endColumn, 1);
+    });
+
+
+    test('copyToBuffer maps cells, colors, attributes, and wide cells', () {
+      final driver = _driver(columns: 6, rows: 2);
+      _feed(
+        driver,
+        '\x1b[1;3;4;31;44m界A\x1b[0m'
+        '\x1b[38;5;200;48;2;10;20;30;58:2::1:2:3mB',
+      );
+      final snapshot = driver.snapshot();
+      final buffer = Buffer.create(1, 1);
+      snapshot.copyToBuffer(buffer);
+      expect(buffer.width(), 6);
+      expect(buffer.height(), 2);
+
+      final lead = buffer.cellAt(0, 0)!;
+      expect(lead.content, '界');
+      expect(lead.width, 2);
+      expect(lead.style.fg, const UvBasic16(1));
+      expect(lead.style.bg, const UvBasic16(4));
+      expect(lead.style.underline, UnderlineStyle.single);
+      expect(lead.style.attrs & Attr.bold, isNonZero);
+      expect(lead.style.attrs & Attr.italic, isNonZero);
+
+      final continuation = buffer.cellAt(1, 0)!;
+      expect(continuation.content, isEmpty);
+      expect(continuation.width, 0);
+
+      final second = buffer.cellAt(2, 0)!;
+      expect(second.content, 'A');
+      expect(second.style.fg, const UvBasic16(1));
+      expect(second.style.bg, const UvBasic16(4));
+
+      final rgb = buffer.cellAt(3, 0)!;
+      expect(rgb.content, 'B');
+      expect(rgb.style.fg, const UvIndexed256(200));
+      expect(rgb.style.bg, const UvRgb(10, 20, 30));
+      expect(rgb.style.underlineColor, const UvRgb(1, 2, 3));
+      expect(rgb.style.attrs, 0);
+
+      expect(buffer.cellAt(0, 1)!.content, ' ');
+      expect(buffer.cellAt(0, 1)!.style.isZero, isTrue);
+      buffer.dispose();
     });
 
     test(

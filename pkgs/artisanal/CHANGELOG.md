@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Web/WASM `StdioTerminal` is now a real canvas-backed terminal when used inside
+  `startBrowserProgram` (and `runBrowserProgram`). Each `StdioTerminal()`
+  attaches to the active browser host's canvas: ANSI output feeds the
+  Ultraviolet terminal screen interpreter and paints through
+  `CanvasTerminalRenderer`, while focus-gated keyboard/mouse/paste bytes from
+  the host binding return as terminal input. `dispose()` detaches the instance
+  normally and a later prompt can reuse the same terminal; mouse reports are
+  only delivered to terminals that enabled mouse tracking. Outside a browser
+  host the terminal remains a safe non-interactive stub (writes discarded, EOF
+  input, ASCII).
+- The web default `Console` backend (`ConsoleDefaults.backend`) now routes
+  writes and `promptTerminal` through the active browser host session when one
+  exists, so `Console().components.textArea` and other prompt components render
+  and accept input on the canvas without embedders installing a backend.
+  Outside a browser host the previous no-op/EOF behavior is unchanged.
+- No changes to `ConsoleBackend`'s line-oriented surface or native terminal
+  behavior. Breaking: none.
+
 - `TerminalRenderer` now compiles and runs on web/WASM with the native API
   (`forceProfile`, `forceDarkBackground`, `forceNoAnsi`, `forceIsTty`,
   `write`/`writeln`, `colorProfile`, `hasDarkBackground`, `output`). Browser

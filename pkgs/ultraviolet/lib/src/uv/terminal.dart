@@ -66,6 +66,7 @@ import 'terminal_stub.dart' if (dart.library.io) 'terminal_io.dart';
 
 export 'buffer.dart';
 export 'capabilities.dart';
+export 'terminal_screen.dart';
 export 'cell.dart';
 export 'event.dart';
 export 'geometry.dart';

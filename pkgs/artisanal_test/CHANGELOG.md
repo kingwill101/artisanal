@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The virtual terminal screen interpreter now lives in `ultraviolet`
+  (`TerminalScreenDriver` and supporting screen types). The `Pty*` screen names
+  remain available as type aliases; `toString`/diagnostic style names use the
+  Ultraviolet `TerminalScreenStyle` name. No PTY harness API changed.
+
 ## 0.1.0-dev.3
 
 - Add thin input wrappers on `PtySession`: `press(Key)` and

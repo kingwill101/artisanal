@@ -296,6 +296,8 @@ const CANVAS_STATE = (demoId) => `(() => {
     canvasCount: container.querySelectorAll('canvas').length,
     stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
     output: canvas?.getAttribute('data-live-demo-output') ?? figure?.getAttribute('data-live-demo-output') ?? '',
+    liveOutput: canvas?.getAttribute('data-artisanal-output') ?? '',
+    error: canvas?.getAttribute('data-live-demo-error') ?? figure?.getAttribute('data-live-demo-error') ?? '',
     finished: canvas?.getAttribute('data-live-demo-finished') === 'true' || figure?.getAttribute('data-live-demo-finished') === 'true',
     caption: figure?.querySelector('.live-demo-caption')?.innerText ?? '',
   };
@@ -499,7 +501,9 @@ try {
       ? 'widgets'
       : isSnippetId && meta.kind === 'console'
         ? 'console'
-        : 'tea';
+        : isSnippetId && meta.kind === 'terminal'
+          ? 'terminal'
+          : 'tea';
     assert(meta.kind === expectedKind, `live_demo_meta.json entry ${id} kind ${meta.kind} != ${expectedKind}`);
     if (meta.kind === 'console') {
       assert(isSnippetId, `live_demo_meta.json console kind is only valid for snippets: ${id}`);
@@ -523,11 +527,44 @@ try {
     `live_demo_meta.json has ${snippetDemoEntries.length} snippet demos, expected ${expectedSnippetIds.length}`,
   );
   assert(
-    snippetDemoEntries.every(([, meta]) => (meta.kind === 'tea' || meta.kind === 'console') && typeof meta.frameTick === 'boolean'),
-    'snippet demos must be TEA/console entries with boolean frameTick',
+    snippetDemoEntries.every(
+      ([, meta]) =>
+        (meta.kind === 'tea' || meta.kind === 'console' || meta.kind === 'terminal') &&
+        typeof meta.frameTick === 'boolean',
+    ),
+    'snippet demos must be TEA/console/terminal entries with boolean frameTick',
   );
   const docFenceCount = countDartFullFences();
   assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
+  const classification = JSON.parse(
+    fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
+  );
+  const staticSnippets = classification.static ?? [];
+  assert(
+    staticSnippets.length === 9,
+    `expected 9 static dart-full snippets, got ${staticSnippets.length}: ${staticSnippets.map((s) => s.id).join(', ')}`,
+  );
+  const staticById = new Map(staticSnippets.map((entry) => [entry.id, entry]));
+  assert(
+    classification.staticByReason?.['dart-io'] === 5 &&
+      classification.staticByReason?.['interactive-terminal'] === 1 &&
+      classification.staticByReason?.['stdio-sync-input'] === 1 &&
+      classification.staticByReason?.['terminal-graphics'] === 1 &&
+      classification.staticByReason?.['widget-app'] === 1,
+    `unexpected static reason breakdown: ${JSON.stringify(classification.staticByReason)}`,
+  );
+  for (const [id, reason] of [
+    ['snippet_components_terminal_2', 'stdio-sync-input'],
+    ['snippet_components_terminal_5', 'terminal-graphics'],
+    ['snippet_components_uv_2', 'interactive-terminal'],
+    ['snippet_guides_widgets_0', 'widget-app'],
+  ]) {
+    assert(staticById.get(id)?.reason === reason, `static snippet ${id} reason != ${reason}: ${JSON.stringify(staticById.get(id))}`);
+  }
+  const terminalSnippetIds = snippetDemoEntries
+    .filter(([, meta]) => meta.kind === 'terminal')
+    .map(([id]) => id);
+  assert(terminalSnippetIds.length === 10, `expected 10 terminal snippet demos, got ${terminalSnippetIds.length}: ${terminalSnippetIds.join(', ')}`);
   assert(
     nativeIds.size === registryTeaIds.size + expectedSnippetIds.length,
     `native TEA ids ${nativeIds.size} != ${registryTeaIds.size} registry + ${expectedSnippetIds.length} snippets`,
@@ -544,13 +581,16 @@ try {
   const consoleSnippetIds = snippetDemoEntries.filter(([, meta]) => meta.kind === 'console').map(([id]) => id);
   assert(consoleSnippetIds.length > 0, 'no console snippet demos were generated');
   summary.checks.push({
-    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences`,
+    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console + ${terminalSnippetIds.length} terminal], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences (${staticSnippets.length} static)`,
     ok: true,
     detail: {
       total: metaEntries.length,
       dartFullFences: docFenceCount,
       snippetDemos: snippetDemoEntries.map(([id]) => id),
       consoleSnippetDemos: consoleSnippetIds,
+      terminalSnippetDemos: terminalSnippetIds,
+      staticDartFullSnippets: staticSnippets.length,
+      staticByReason: classification.staticByReason,
       nativeDemos: metaEntries.length,
       nativeTeaDemos: nativeIds.size,
       nativeWidgetDemos: nativeWidgetIds.size,
@@ -1060,6 +1100,136 @@ try {
     name: 'ported renderer/args/terminal snippets: 5 live console embeds ready+finished with expected output',
     ok: true,
     detail: portedSnippetDetails,
+  });
+
+  // ---- Interactive terminal snippets: canvas-driven StdioTerminal/Console ----
+  const terminalDetails = {};
+  async function waitTerminalReady(id, needle) {
+    return waitFor(
+      async () => {
+        const s = await evaluate(CANVAS_STATE(id));
+        return (
+          s.canvas &&
+          s.state === 'ready' &&
+          s.ready === 'true' &&
+          s.nonBlack > 0 &&
+          !s.overlay &&
+          s.error === '' &&
+          s.liveOutput.includes(needle)
+            ? s
+            : null
+        );
+      },
+      `terminal snippet ${id} ready showing ${JSON.stringify(needle)}`,
+      20000,
+    );
+  }
+  async function focusTerminal(id) {
+    await clickSelector(`#live-demo-${id} canvas`);
+    await waitFor(async () => {
+      const s = await evaluate(CANVAS_STATE(id));
+      return s.active && s.focusedAttr === 'true' ? s : null;
+    }, `terminal snippet ${id} focuses`, 5000);
+  }
+  async function typeTerminalText(text) {
+    for (const ch of text) {
+      const upper = ch.toUpperCase();
+      await dispatchKey(ch, 'Key' + upper, upper.charCodeAt(0), { text: ch });
+      await sleep(60);
+    }
+  }
+  async function waitTerminalFinished(id, needle) {
+    return waitFor(
+      async () => {
+        const s = await evaluate(CANVAS_STATE(id));
+        return s.finished && s.output.includes(needle) && s.error === '' ? s : null;
+      },
+      `terminal snippet ${id} finished with ${JSON.stringify(needle)}`,
+      12000,
+    );
+  }
+
+  assert(metaDemos['snippet_components_bubbles_0']?.kind === 'terminal', 'bubbles_0 should be a terminal snippet');
+  await navigate('/docs/components/bubbles');
+  await evaluate(`document.querySelector('[data-live-demo="snippet_components_bubbles_0"]')?.scrollIntoView({ block: 'center' })`);
+  const bubblesBefore = await waitTerminalReady('snippet_components_bubbles_0', 'Name:');
+  assert(bubblesBefore.caption.toLowerCase().includes('click'), `terminal embed missing default focus caption: ${bubblesBefore.caption}`);
+  assert(!bubblesBefore.caption.toLowerCase().includes('scripted console playback'), 'terminal embed must not show scripted playback caption');
+  await focusTerminal('snippet_components_bubbles_0');
+  await typeTerminalText('Ada');
+  await dispatchKey('Enter', 'Enter', 13, { text: '\r' });
+  const bubblesDone = await waitTerminalFinished('snippet_components_bubbles_0', 'Hello Ada');
+  assert(bubblesDone.liveOutput.includes('Hello Ada'), `bubbles_0 missing completion line: ${bubblesDone.liveOutput}`);
+  terminalDetails.snippet_components_bubbles_0 = {
+    before: bubblesBefore.liveOutput,
+    after: bubblesDone.output,
+    finished: bubblesDone.finished,
+  };
+
+  // Select (ArrowDown/Enter) followed by a second MultiSelect prompt reusing
+  // the same StdioTerminal instance after dispose.
+  await evaluate(`document.querySelector('[data-live-demo="snippet_components_bubbles_1"]')?.scrollIntoView({ block: 'center' })`);
+  await waitTerminalReady('snippet_components_bubbles_1', 'Choose one');
+  await focusTerminal('snippet_components_bubbles_1');
+  await dispatchKey('ArrowDown', 'ArrowDown', 40);
+  await dispatchKey('Enter', 'Enter', 13, { text: '\r' });
+  await waitFor(
+    async () => {
+      const s = await evaluate(CANVAS_STATE('snippet_components_bubbles_1'));
+      return s.liveOutput.includes('Choose many') ? s : null;
+    },
+    'bubbles_1 second prompt after first terminal Program disposed',
+    12000,
+  );
+  await dispatchKey(' ', 'Space', 32, { text: ' ' });
+  await dispatchKey('Enter', 'Enter', 13, { text: '\r' });
+  const bubbles1Done = await waitTerminalFinished('snippet_components_bubbles_1', 'multi=[red]');
+  assert(bubbles1Done.output.includes('choice=beta'), `bubbles_1 did not apply ArrowDown/Enter: ${bubbles1Done.output}`);
+  terminalDetails.snippet_components_bubbles_1 = {
+    output: bubbles1Done.output,
+    finished: bubbles1Done.finished,
+  };
+
+  // Alt-screen TextArea prompt (Ultraviolet renderer + UV input decoder).
+  await evaluate(`document.querySelector('[data-live-demo="snippet_components_bubbles_3"]')?.scrollIntoView({ block: 'center' })`);
+  await waitTerminalReady('snippet_components_bubbles_3', 'Notes');
+  await focusTerminal('snippet_components_bubbles_3');
+  await typeTerminalText('Notes');
+  await dispatchKey('s', 'KeyS', 83, { modifiers: 2 });
+  const bubbles3Done = await waitTerminalFinished('snippet_components_bubbles_3', 'Notes');
+  terminalDetails.snippet_components_bubbles_3 = {
+    output: bubbles3Done.output,
+    finished: bubbles3Done.finished,
+  };
+
+  // Console().components.textArea uses the web Console backend + StdioTerminal.
+  await navigate('/docs/components/io_components');
+  await evaluate(`document.querySelector('[data-live-demo="snippet_components_io_components_1"]')?.scrollIntoView({ block: 'center' })`);
+  await waitTerminalReady('snippet_components_io_components_1', 'Notes');
+  await focusTerminal('snippet_components_io_components_1');
+  await typeTerminalText('Notes');
+  await dispatchKey('s', 'KeyS', 83, { modifiers: 2 });
+  const ioDone = await waitTerminalFinished('snippet_components_io_components_1', '// Notes');
+  terminalDetails.snippet_components_io_components_1 = {
+    output: ioDone.output,
+    finished: ioDone.finished,
+  };
+
+  // Direct StdioTerminal writes/flush snippets finish without input.
+  await navigate('/docs/components/terminal');
+  for (const [id, needle] of [
+    ['snippet_components_terminal_0', 'Hello, terminal!'],
+    ['snippet_components_terminal_1', 'Done'],
+  ]) {
+    assert(metaDemos[id]?.kind === 'terminal', `${id} should be a terminal snippet`);
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
+    const s = await waitTerminalFinished(id, needle);
+    terminalDetails[id] = { output: s.output, finished: s.finished };
+  }
+  summary.checks.push({
+    name: 'interactive terminal snippets: bubbles prompt embeds driven by CDP keys (typing, ArrowDown/Enter, dispose+reuse across two prompts), TextArea alt-screen, Console().components.textArea, direct terminal writes; zero scripted captions',
+    ok: true,
+    detail: terminalDetails,
   });
 
   // Middle-of-group doc has both previous and next links.
