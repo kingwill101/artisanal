@@ -751,7 +751,7 @@ final class AgentChatSession {
       if (_isDenyKey(key)) return denyPending();
       return const <ChatEffect>[];
     }
-    final context = _ChatInputContext();
+    final context = ModelBehaviorContext(ownerId: 'agent-chat-input');
     final result = _editing.onKey(msg, context);
     if (result is! Handled) return const <ChatEffect>[];
     return _collectInputEffects(result, context);
@@ -762,7 +762,7 @@ final class AgentChatSession {
     if (_pendingApproval != null) return const <ChatEffect>[];
     final sanitized = text.replaceAll(RegExp(r'[\r\n]+'), ' ');
     if (sanitized.isEmpty) return const <ChatEffect>[];
-    final context = _ChatInputContext();
+    final context = ModelBehaviorContext(ownerId: 'agent-chat-input');
     final result = _editing.insertText(sanitized, context);
     if (result is! Handled) return const <ChatEffect>[];
     return _collectInputEffects(result, context);
@@ -929,7 +929,7 @@ final class AgentChatSession {
 
   List<ChatEffect> _collectInputEffects(
     Handled result,
-    _ChatInputContext context,
+    ModelBehaviorContext context,
   ) {
     final submitted = <String>[];
     for (final effect in result.effects) {
@@ -937,8 +937,10 @@ final class AgentChatSession {
         submitted.add((effect.message as TextSubmittedMsg).text);
       }
     }
-    for (final message in context.emitted) {
-      if (message is TextSubmittedMsg) submitted.add(message.text);
+    for (final effect in context.effects) {
+      if (effect is Emit && effect.message is TextSubmittedMsg) {
+        submitted.add((effect.message as TextSubmittedMsg).text);
+      }
     }
     final effects = <ChatEffect>[];
     for (final text in submitted) {
@@ -1128,55 +1130,6 @@ final class _ActiveToolCall {
 
   final int entryId;
   final String toolName;
-}
-
-final class _ChatInputContext implements BehaviorContext {
-  final List<Msg> emitted = <Msg>[];
-
-  @override
-  String get ownerId => 'agent-chat-input';
-
-  @override
-  bool get isFocused => true;
-
-  @override
-  BehaviorLayout? get layout => null;
-
-  @override
-  void requestRebuild() {}
-
-  @override
-  void requestRepaint() {}
-
-  @override
-  void capturePointer() {}
-
-  @override
-  void releasePointer() {}
-
-  @override
-  LayerHost? get layerHost => null;
-
-  @override
-  void pushLayer(Object layer) {}
-
-  @override
-  void popLayer(Object layer) {}
-
-  @override
-  String? get currentFocus => null;
-
-  @override
-  bool requestFocus(String focusId) => false;
-
-  @override
-  bool restoreFocus(String? focusId) => false;
-
-  @override
-  void emit(Msg message) => emitted.add(message);
-
-  @override
-  void run(Cmd command) {}
 }
 
 String _formatEntry(ChatEntry entry) {

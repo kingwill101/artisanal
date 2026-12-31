@@ -14,6 +14,7 @@ export 'layer_host.dart';
 export 'input_history.dart';
 export 'list_navigation.dart';
 export 'list_source.dart';
+export 'model_behavior_context.dart';
 export 'pointer_capture_behavior.dart';
 export 'popup_behavior.dart';
 export 'position_behavior.dart';

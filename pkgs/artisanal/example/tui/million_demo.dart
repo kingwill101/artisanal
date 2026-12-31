@@ -309,64 +309,6 @@ int? parseGotoRow(String input) {
 
 final RegExp _gotoPattern = RegExp(r'^([+-]?)(\d+)$');
 
-/// Minimal behavior host context for the TEA model.
-///
-/// Mirrors the package-internal `ModelBehaviorContext`; this demo only needs
-/// focused dispatch and rebuild/paint no-ops for [ListNavigationBehavior].
-final class _MillionBehaviorContext implements BehaviorContext {
-  @override
-  String get ownerId => 'million-demo';
-
-  @override
-  bool get isFocused => true;
-
-  @override
-  BehaviorLayout? get layout => null;
-
-  @override
-  void requestRebuild() {}
-
-  @override
-  void requestRepaint() {}
-
-  @override
-  void capturePointer() =>
-      throw UnsupportedError('million demo has no pointer capture');
-
-  @override
-  void releasePointer() =>
-      throw UnsupportedError('million demo has no pointer capture');
-
-  @override
-  LayerHost? get layerHost => null;
-
-  @override
-  void pushLayer(Object layer) =>
-      throw UnsupportedError('million demo has no behavior layers');
-
-  @override
-  void popLayer(Object layer) =>
-      throw UnsupportedError('million demo has no behavior layers');
-
-  @override
-  String? get currentFocus =>
-      throw UnsupportedError('million demo has no focus registry');
-
-  @override
-  bool requestFocus(String focusId) =>
-      throw UnsupportedError('million demo has no focus registry');
-
-  @override
-  bool restoreFocus(String? focusId) =>
-      throw UnsupportedError('million demo has no focus registry');
-
-  @override
-  void emit(Msg message) {}
-
-  @override
-  void run(Cmd command) {}
-}
-
 /// The rows generated for one visible window plus its accounting.
 final class MillionWindow {
   const MillionWindow({
@@ -432,7 +374,9 @@ final class MillionModel {
   /// Lazy formula-backed source; [MillionListSource.generated] counts rows.
   final MillionListSource source;
 
-  final _MillionBehaviorContext _context = _MillionBehaviorContext();
+  final ModelBehaviorContext _context = ModelBehaviorContext(
+    ownerId: 'million-demo',
+  );
   late final ListNavigationBehavior<MillionRow> _navigation;
 
   bool _gotoEditing = false;

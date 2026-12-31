@@ -532,6 +532,16 @@
 - Math is part of the shared markdown document (`createMarkdownDocument` /
   `parseMarkdownNodes`). `markdownToAnsi`, `MarkdownText`, and the legacy
   ANSI/Glamour renderers all pick it up without calling `renderMath`.
+- Exported `ModelBehaviorContext` from `package:artisanal/behaviors.dart` (also
+  re-exported from `runtime.dart`/`tui.dart`) as the shared minimal
+  `BehaviorContext` for immediate-mode TEA hosts that render after every update
+  and do not provide pointer capture, behavior layers, or a focus registry. It
+  records `emit`/`run` effects in `effects`, tracks `requestRepaint` in
+  `repaintRequested`, and keeps missing capabilities explicit (`layerHost` is
+  `null`; pointer/layer/focus methods throw `UnsupportedError`). The logs,
+  million-row, finder, and agent-chat demos now use it instead of private
+  `BehaviorContext` duplicates; host-specific internal contexts (`ListModel`,
+  `PopupModel`, `TextInputModel`, widget component contexts) remain internal.
 
 ## 0.6.2
 

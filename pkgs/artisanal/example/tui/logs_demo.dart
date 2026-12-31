@@ -448,64 +448,6 @@ final class LogListSource implements ListSource<LogEntry> {
   }
 }
 
-/// Minimal behavior host context for the TEA model.
-///
-/// Mirrors the package-internal `ModelBehaviorContext`; this demo only needs
-/// focus=true and rebuild/paint no-ops for [ListNavigationBehavior].
-final class _LogBehaviorContext implements BehaviorContext {
-  @override
-  String get ownerId => 'logs-demo';
-
-  @override
-  bool get isFocused => true;
-
-  @override
-  BehaviorLayout? get layout => null;
-
-  @override
-  void requestRebuild() {}
-
-  @override
-  void requestRepaint() {}
-
-  @override
-  void capturePointer() =>
-      throw UnsupportedError('logs demo has no pointer capture');
-
-  @override
-  void releasePointer() =>
-      throw UnsupportedError('logs demo has no pointer capture');
-
-  @override
-  LayerHost? get layerHost => null;
-
-  @override
-  void pushLayer(Object layer) =>
-      throw UnsupportedError('logs demo has no behavior layers');
-
-  @override
-  void popLayer(Object layer) =>
-      throw UnsupportedError('logs demo has no behavior layers');
-
-  @override
-  String? get currentFocus =>
-      throw UnsupportedError('logs demo has no focus registry');
-
-  @override
-  bool requestFocus(String focusId) =>
-      throw UnsupportedError('logs demo has no focus registry');
-
-  @override
-  bool restoreFocus(String? focusId) =>
-      throw UnsupportedError('logs demo has no focus registry');
-
-  @override
-  void emit(Msg message) {}
-
-  @override
-  void run(Cmd command) {}
-}
-
 /// Headless streaming log state: ingestion, budgeted filtering, navigation,
 /// follow/detach scrolling, pause, and detail selection.
 ///
@@ -581,7 +523,9 @@ final class LogModel {
 
   final LogGenerator _generator;
   final LogQueryMatcher _matcher = LogQueryMatcher();
-  final _LogBehaviorContext _context = _LogBehaviorContext();
+  final ModelBehaviorContext _context = ModelBehaviorContext(
+    ownerId: 'logs-demo',
+  );
   final List<LogEntry> _entries = <LogEntry>[];
   final Map<int, int> _visibleIndexById = <int, int>{};
 

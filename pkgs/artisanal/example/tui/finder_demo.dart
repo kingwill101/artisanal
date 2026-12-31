@@ -1347,63 +1347,6 @@ final class FinderListSource implements ListSource<FinderCommand> {
   }
 }
 
-/// Minimal [BehaviorContext] for the headless finder host.
-final class _FinderBehaviorContext implements BehaviorContext {
-  const _FinderBehaviorContext();
-
-  @override
-  String get ownerId => 'finder-demo';
-
-  @override
-  bool get isFocused => true;
-
-  @override
-  BehaviorLayout? get layout => null;
-
-  @override
-  void requestRebuild() {}
-
-  @override
-  void requestRepaint() {}
-
-  @override
-  void capturePointer() =>
-      throw UnsupportedError('finder demo has no pointer capture');
-
-  @override
-  void releasePointer() =>
-      throw UnsupportedError('finder demo has no pointer capture');
-
-  @override
-  LayerHost? get layerHost => null;
-
-  @override
-  void pushLayer(Object layer) =>
-      throw UnsupportedError('finder demo has no behavior layers');
-
-  @override
-  void popLayer(Object layer) =>
-      throw UnsupportedError('finder demo has no behavior layers');
-
-  @override
-  String? get currentFocus =>
-      throw UnsupportedError('finder demo has no focus registry');
-
-  @override
-  bool requestFocus(String focusId) =>
-      throw UnsupportedError('finder demo has no focus registry');
-
-  @override
-  bool restoreFocus(String? focusId) =>
-      throw UnsupportedError('finder demo has no focus registry');
-
-  @override
-  void emit(Msg message) {}
-
-  @override
-  void run(Cmd command) {}
-}
-
 /// Headless finder state: query, filtered and ranked results, selection,
 /// preview source, confirmation state machine, and execution log.
 ///
@@ -1442,7 +1385,9 @@ final class FinderModel {
   final CommandRegistry registry;
 
   static const CommandScorer _scorer = CommandScorer();
-  static const _FinderBehaviorContext _context = _FinderBehaviorContext();
+  final ModelBehaviorContext _context = ModelBehaviorContext(
+    ownerId: 'finder-demo',
+  );
 
   late final IncrementalFilter<FinderCommand> _filter;
   late final FinderListSource _source;

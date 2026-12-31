@@ -8,7 +8,6 @@ library;
 
 import 'package:artisanal/style.dart';
 
-import '../behaviors/model_behavior_context.dart';
 import '../tui.dart';
 import 'runeutil.dart';
 import 'viewport.dart';

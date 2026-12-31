@@ -7,7 +7,6 @@ library;
 import 'package:artisanal/style.dart';
 
 import '../behaviors/behaviors.dart';
-import '../behaviors/model_behavior_context.dart';
 import '../cmd.dart';
 import '../component.dart';
 import '../key.dart' show KeyType;
