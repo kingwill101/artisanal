@@ -21,6 +21,31 @@
   `FormFieldChangedMsg` when controlled without a callback. Programmatic sync
   paths (`select`, `setCursor`, `setSelectedIndices`, `setValue`/`setText`)
   never emit proposals.
+- Prompts now have a plain line-mode fallback when `Console.interactive` is
+  true but stdin or stdout is not a terminal (piped input, redirected output,
+  CI). `ask`, `confirm`, `choice`, `secret`, `number`, `selectChoice`,
+  `multiSelectChoice`, `search`, `multiSearch`, `dataTable`, and `suggest`
+  render plain-text questions/options and read lines instead of entering raw
+  mode or waiting for single-character TUI events. Detection reuses the
+  existing `supportsInteractiveConsole` / Terminal capability probes plus
+  `Stdin.hasTerminal`. Invalid line-mode input re-prompts up to the prompt's
+  retry bound (matching `ask`'s `attempts` semantics), `choice` now re-prompts
+  on invalid indices, and EOF semantics are documented on `Console` and
+  `ConsolePrompts`: valid defaults/fallbacks are returned where available,
+  nullable selection/search/table/suggest prompts return `null`, multi prompts
+  return `[]`, and other prompts abort with the existing cancellation
+  `StateError`.
+- Non-TTY tasks, spinners, and progress operations now emit plain periodic
+  status lines without ANSI cursor control instead of relying on cursor-driven
+  animation. TTY spinner/progress rendering is unchanged; explicit
+  non-interactive console output retains its existing concise fallback.
+- Added `NumberInputModel.validateInput`, shared with line-mode `Console.number`
+  prompts so interactive and piped numeric input report the same errors.
+- `supportsInteractiveConsole` now also requires `Terminal.isTerminal`, so a
+  non-terminal output with nominal ANSI support does not select cursor-driven
+  output.
+- Added `StringTerminal`-backed tests covering line-mode prompts (invalid then
+  valid input, retry bounds, EOF) and plain spinner/progress status output.
 - Added `CollectionBehavior<T>` (plus `CollectionRow<T>`, `CollectionRowKind`,
   and `CollectionGroupOf`/`CollectionHeaderOf`/`CollectionSeparatorAfter`) to
   `package:artisanal/behaviors.dart` (also re-exported from

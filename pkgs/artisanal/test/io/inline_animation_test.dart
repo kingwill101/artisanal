@@ -345,6 +345,93 @@ void main() {
     });
   });
 
+  group('non-TTY plain fallback', () {
+    late StringTerminal plainTerminal;
+    late InlineAnimation plainAnimation;
+
+    setUp(() {
+      plainTerminal = StringTerminal(ansiSupport: false);
+      plainAnimation = InlineAnimation(terminal: plainTerminal);
+    });
+
+    void expectNoCursorControl() {
+      expect(
+        plainTerminal.operations.where(
+          (operation) =>
+              operation.startsWith('cursor') ||
+              operation.startsWith('clearLine') ||
+              operation == 'hideCursor' ||
+              operation == 'showCursor' ||
+              operation == 'clearScreen',
+        ),
+        isEmpty,
+      );
+    }
+
+    test('spin writes plain status lines without cursor operations', () async {
+      final result = await plainAnimation.spin(
+        message: 'Loading',
+        task: () async => 42,
+        doneMessage: 'Loaded',
+      );
+
+      expect(result, 42);
+      expect(plainTerminal.output, contains('Loaded'));
+      expect(plainTerminal.output, isNot(contains('\x1b')));
+      expectNoCursorControl();
+    });
+
+    test('spin emits periodic plain status lines while running', () async {
+      final result = await plainAnimation.spin(
+        message: 'Working',
+        task: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+          return 7;
+        },
+      );
+
+      expect(result, 7);
+      final lines = plainTerminal.output.trim().split('\n');
+      expect(lines.length, greaterThan(1));
+      expect(lines.first, contains('Working'));
+      expectNoCursorControl();
+    });
+
+    test(
+      'progress writes plain completion without cursor operations',
+      () async {
+        final result = await plainAnimation.progress(
+          message: 'Downloading',
+          task: (setProgress) async {
+            setProgress(0.5);
+            return 'complete';
+          },
+          doneMessage: 'Done',
+        );
+
+        expect(result, 'complete');
+        expect(plainTerminal.output, contains('Done'));
+        expect(plainTerminal.output, isNot(contains('\x1b')));
+        expectNoCursorControl();
+      },
+    );
+
+    test('progressIterate prints plain milestone lines', () {
+      final results = plainAnimation.progressIterate([
+        1,
+        2,
+        3,
+        4,
+      ], message: 'Processing').toList();
+
+      expect(results, [1, 2, 3, 4]);
+      expect(plainTerminal.output, contains('Processing'));
+      expect(plainTerminal.output, contains('50%'));
+      expect(plainTerminal.output, isNot(contains('\x1b')));
+      expectNoCursorControl();
+    });
+  });
+
   group('Spinners', () {
     test('line spinner has 4 frames', () {
       expect(Spinners.line.frames, hasLength(4));

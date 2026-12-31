@@ -90,6 +90,18 @@ class InlineAnimation {
   @Deprecated('InlineAnimation derives rendering behavior from terminal.')
   final RenderConfig? renderConfig;
 
+  /// Whether the terminal cannot redraw inline animations with cursor moves.
+  ///
+  /// Reuses the terminal capability probes instead of environment checks.
+  /// When true, spinner/progress output is emitted as plain status lines with
+  /// newlines and no cursor positioning or line-clearing sequences.
+  bool get _plainOutput => !terminal.supportsAnsi || !terminal.isTerminal;
+
+  String _plainProgress(String message, int percent, Duration elapsed) {
+    final status = '$percent% ${formatConsoleDuration(elapsed)}';
+    return message.isEmpty ? status : '$message $status';
+  }
+
   /// Runs a spinner animation while executing a task.
   ///
   /// The spinner animates until the [task] completes. By default, the final
@@ -121,6 +133,17 @@ class InlineAnimation {
     if (frames.isEmpty) {
       // No animation frames, just run the task
       return await task();
+    }
+    if (_plainOutput) {
+      return _spinPlain(
+        message: message,
+        task: task,
+        clearOnDone: clearOnDone,
+        doneMessage: doneMessage,
+        errorMessage: errorMessage,
+        successMessage: successMessage,
+        failureMessage: failureMessage,
+      );
     }
 
     var frameIndex = 0;
@@ -198,6 +221,57 @@ class InlineAnimation {
     terminal.clearLineToEnd();
   }
 
+  Future<T> _spinPlain<T>({
+    required String message,
+    required FutureOr<T> Function() task,
+    required bool clearOnDone,
+    String? doneMessage,
+    String? errorMessage,
+    String Function(T value, Duration elapsed)? successMessage,
+    String Function(Object error, Duration elapsed)? failureMessage,
+  }) async {
+    final watch = Stopwatch()..start();
+    Timer? timer;
+    if (!clearOnDone) {
+      timer = Timer.periodic(plainStatusInterval, (_) {
+        terminal.writeln('$message ${formatConsoleDuration(watch.elapsed)}');
+      });
+    }
+    try {
+      final result = await task();
+      watch.stop();
+      timer?.cancel();
+      if (clearOnDone && doneMessage == null) {
+        // Plain equivalent of clearing the spinner line: emit nothing.
+      } else if (successMessage != null || doneMessage != null) {
+        terminal.writeln(
+          successMessage?.call(result, watch.elapsed) ?? doneMessage!,
+        );
+      } else {
+        terminal.writeln('$message ${formatConsoleDuration(watch.elapsed)}');
+      }
+      return result;
+    } catch (error) {
+      watch.stop();
+      timer?.cancel();
+      if (clearOnDone &&
+          failureMessage == null &&
+          errorMessage == null &&
+          doneMessage == null) {
+        // Plain equivalent of clearing the spinner line: emit nothing.
+      } else if (failureMessage != null || errorMessage != null) {
+        terminal.writeln(
+          failureMessage?.call(error, watch.elapsed) ?? errorMessage!,
+        );
+      } else if (doneMessage != null) {
+        terminal.writeln(doneMessage);
+      } else {
+        terminal.writeln('$message ${formatConsoleDuration(watch.elapsed)}');
+      }
+      rethrow;
+    }
+  }
+
   /// Runs a progress bar animation while executing a task.
   ///
   /// The [task] receives a callback to update progress (0.0 to 1.0).
@@ -218,6 +292,15 @@ class InlineAnimation {
     String? doneMessage,
     int? width,
   }) async {
+    if (_plainOutput) {
+      return _progressPlain(
+        message: message,
+        task: task,
+        clearOnDone: clearOnDone,
+        doneMessage: doneMessage,
+      );
+    }
+
     // Calculate bar width to fit terminal
     // Format: "message [====] 100% 1.2s"
     // Reserve: message + space + brackets (2) + space + "100%" (4) + space + "999ms" (5) + buffer
@@ -297,6 +380,65 @@ class InlineAnimation {
     terminal.clearLineToEnd();
   }
 
+  Future<T> _progressPlain<T>({
+    required String message,
+    required FutureOr<T> Function(void Function(double progress) setProgress)
+    task,
+    required bool clearOnDone,
+    String? doneMessage,
+  }) async {
+    var currentProgress = 0.0;
+    var lastReportedPercent = 0;
+    final watch = Stopwatch()..start();
+
+    void reportStatus(double progress) {
+      final percent = (progress * 100).round();
+      terminal.writeln(_plainProgress(message, percent, watch.elapsed));
+      lastReportedPercent = percent;
+    }
+
+    Timer? timer;
+    if (!clearOnDone) {
+      timer = Timer.periodic(plainStatusInterval, (_) {
+        reportStatus(currentProgress);
+      });
+    }
+    try {
+      final result = await task((progress) {
+        currentProgress = progress.clamp(0.0, 1.0);
+        if (clearOnDone) return;
+        final percent = (currentProgress * 100).round();
+        if (percent >= 10 &&
+            percent < 100 &&
+            percent - lastReportedPercent >= 10) {
+          reportStatus(currentProgress);
+        }
+      });
+      watch.stop();
+      timer?.cancel();
+      if (clearOnDone && doneMessage == null) {
+        // Plain equivalent of clearing the progress line: emit nothing.
+      } else if (doneMessage != null) {
+        terminal.writeln(doneMessage);
+      } else {
+        terminal.writeln(_plainProgress(message, 100, watch.elapsed));
+      }
+      return result;
+    } catch (_) {
+      watch.stop();
+      timer?.cancel();
+      if (clearOnDone && doneMessage == null) {
+        // Plain equivalent of clearing the progress line: emit nothing.
+      } else if (doneMessage != null) {
+        terminal.writeln(doneMessage);
+      } else {
+        final percent = (currentProgress * 100).round();
+        terminal.writeln(_plainProgress(message, percent, watch.elapsed));
+      }
+      rethrow;
+    }
+  }
+
   /// Iterates over items while showing a progress bar.
   ///
   /// This is a synchronous generator that yields items from [items] while
@@ -323,7 +465,29 @@ class InlineAnimation {
     final count = total ?? itemList.length;
     if (count == 0) return;
 
+    if (_plainOutput) {
+      final milestone = ((count / 10).ceil()).clamp(1, count);
+      final msg = message ?? '';
+      final watch = Stopwatch()..start();
+      var current = 0;
+      for (final item in itemList) {
+        yield item;
+        current++;
+        if (!clearOnDone && (current % milestone == 0 || current == count)) {
+          final percent = ((current / count) * 100).round();
+          terminal.writeln(_plainProgress(msg, percent, watch.elapsed));
+        }
+      }
+      watch.stop();
+      if (doneMessage != null) {
+        terminal.writeln(doneMessage);
+      }
+      return;
+    }
+
     // Calculate bar width to fit terminal
+    // Format: "message [====] 100% 1.2s"
+    // Reserve: message + space + brackets (2) + space + "100%" (4) + space + "999ms" (5) + buffer
     final msg = message ?? '';
     final termWidth = terminal.width;
     final reserved = msg.length + 1 + 2 + 1 + 4 + 1 + 6;
@@ -380,6 +544,9 @@ class InlineAnimation {
     bool showCheckmarks = true,
   }) async {
     final results = <T>[];
+    final check = _plainOutput
+        ? StatusChars.check
+        : Style().foreground(Colors.success).render(StatusChars.check);
 
     for (final (message, task) in tasks) {
       try {
@@ -389,16 +556,21 @@ class InlineAnimation {
           spinner: spinner,
           clearOnDone: clearOnDone,
           doneMessage: showCheckmarks && !clearOnDone
-              ? '${Style().foreground(Colors.success).render(StatusChars.check)} $message'
+              ? '$check $message'
               : null,
         );
         results.add(result);
       } catch (e) {
         if (showCheckmarks && !clearOnDone) {
-          terminal.clearLine();
-          terminal.writeln(
-            '${Style().foreground(Colors.error).render(StatusChars.cross)} $message',
-          );
+          final cross = _plainOutput
+              ? StatusChars.cross
+              : Style().foreground(Colors.error).render(StatusChars.cross);
+          if (_plainOutput) {
+            terminal.writeln('$cross $message');
+          } else {
+            terminal.clearLine();
+            terminal.writeln('$cross $message');
+          }
         }
         rethrow;
       }

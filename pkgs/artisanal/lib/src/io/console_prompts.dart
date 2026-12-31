@@ -21,6 +21,39 @@ import 'console_presentation.dart';
 import 'validators.dart';
 
 /// Shared implementation of synchronous console prompts.
+///
+/// ## Non-TTY line mode
+///
+/// When [ConsolePromptHost.interactive] is true but the prompt cannot drive a
+/// cursor-based TUI (stdin is piped, stdout is redirected, or the terminal has
+/// no ANSI support), prompts switch to a plain-text line mode: the question
+/// and numbered options are written as plain lines and answers are read with
+/// [ConsolePromptHost.readConsoleLine]. Detection reuses
+/// [supportsInteractivePrompts] (built on [supportsInteractiveConsole] and
+/// [ConsoleInputTerminalHost.inputIsTerminal] when the host exposes it)
+/// rather than checking environment variables.
+///
+/// Invalid input re-prompts up to the prompt's retry bound (`attempts`, or 3)
+/// and then throws `StateError('Too many invalid attempts.')`, matching [ask].
+///
+/// ## EOF semantics
+///
+/// When stdin closes before a valid answer:
+/// - [confirm] returns `defaultValue` (its existing invalid-input behavior).
+/// - [ask] returns `defaultValue` when it validates; an invalid default throws
+///   its validation error, and no default throws `StateError`
+///   (`Prompt cancelled: input closed.`).
+/// - [secret] returns `fallback` when present; otherwise throws `StateError`
+///   (`Password prompt cancelled.`), matching the TUI cancel path.
+/// - [choice] returns the choice(s) at `defaultIndex` when valid; otherwise
+///   throws `StateError` (`Prompt cancelled: input closed.`).
+/// - [number] returns a valid `defaultValue`; an invalid default throws its
+///   validation error, and no default throws `StateError`
+///   (`Number prompt cancelled.`), matching the TUI cancel path.
+/// - [selectChoice], [search], [dataTable], and [suggest] return `null`,
+///   matching their TUI cancel results.
+/// - [multiSelectChoice] and [multiSearch] return an empty list, matching
+///   their existing TUI cancel fallbacks.
 final class ConsolePrompts {
   /// Creates prompts backed by [host].
   ConsolePrompts(this.host);
@@ -28,12 +61,36 @@ final class ConsolePrompts {
   /// Input, output, and presentation capabilities used by prompts.
   final ConsolePromptHost host;
 
+  /// Default retry bound for line-mode prompts without an `attempts` option.
+  static const int _defaultAttempts = 3;
+
+  /// Whether the cursor-driven prompt UI is available.
+  ///
+  /// Interactive line mode needs only readable stdin; the TUI prompt path also
+  /// needs a terminal input stream and an ANSI-capable terminal output.
+  bool get _interactiveUi {
+    final promptHost = host;
+    final inputIsTerminal = promptHost is ConsoleInputTerminalHost
+        ? (promptHost as ConsoleInputTerminalHost).inputIsTerminal
+        : true;
+    return supportsInteractivePrompts(
+      host.interactive,
+      () => host.promptTerminal,
+      inputIsTerminal: inputIsTerminal,
+    );
+  }
+
   /// Prompts for a yes/no response.
   bool confirm(String question, {bool defaultValue = true}) {
     if (!host.interactive) return defaultValue;
 
+    final plain = !_interactiveUi;
     final suffix = defaultValue ? '[Y/n]' : '[y/N]';
-    host.write('${_promptStyle().render(question)} $suffix ');
+    if (plain) {
+      host.writeln('$question $suffix');
+    } else {
+      host.write('${_promptStyle().render(question)} $suffix ');
+    }
     final input = (host.readConsoleLine() ?? '').trim().toLowerCase();
     return switch (input) {
       'y' || 'yes' => true,
@@ -54,17 +111,33 @@ final class ConsolePrompts {
       throw StateError('Cannot prompt in non-interactive mode.');
     }
 
-    for (var attempt = 0; attempt < attempts; attempt++) {
-      final suffix = defaultValue == null ? '' : ' [$defaultValue]';
-      host.write('${_promptStyle().render(question)}$suffix: ');
-      final raw = host.readConsoleLine();
-      final value = (raw == null || raw.isEmpty) ? (defaultValue ?? '') : raw;
-      final error = validator?.call(value);
-      if (error == null) return value;
-      host.writelnErr(_styleFor('error').render('Error: $error'));
-    }
+    final plain = !_interactiveUi;
+    final (value, ok) = _readLineValue<String>(
+      plain: plain,
+      attempts: attempts,
+      writePrompt: () {
+        final suffix = defaultValue == null ? '' : ' [$defaultValue]';
+        if (plain) {
+          host.writeln('$question$suffix:');
+        } else {
+          host.write('${_promptStyle().render(question)}$suffix: ');
+        }
+      },
+      parse: (raw) {
+        final value = raw.isEmpty ? (defaultValue ?? '') : raw;
+        final error = validator?.call(value);
+        return (value: error == null ? value : null, error: error);
+      },
+    );
+    if (ok) return value!;
 
-    throw StateError('Too many invalid attempts.');
+    // EOF: return a valid default, otherwise abort with a clear exception.
+    if (defaultValue != null) {
+      final error = validator?.call(defaultValue);
+      if (error == null) return defaultValue;
+      throw StateError(error);
+    }
+    throw StateError('Prompt cancelled: input closed.');
   }
 
   /// Prompts for secret input without echo.
@@ -76,6 +149,16 @@ final class ConsolePrompts {
 
     final configured = host.readConfiguredSecret(question, fallback: fallback);
     if (configured != null) return configured;
+
+    if (!_interactiveUi) {
+      // Non-TTY input cannot suppress echo; read one plain line instead of
+      // entering raw mode / waiting for single-character TUI events.
+      host.writeln(question);
+      final line = host.readConsoleLine();
+      if (line != null) return line;
+      if (fallback != null) return fallback;
+      throw StateError('Password prompt cancelled.');
+    }
 
     final result = await runPasswordPrompt(
       PasswordModel(
@@ -107,44 +190,53 @@ final class ConsolePrompts {
       throw StateError('Cannot prompt in non-interactive mode.');
     }
 
-    host.writeln(_promptStyle().render(question));
-    for (var index = 0; index < choices.length; index++) {
-      host.writeln('  [$index] ${choices[index]}');
-    }
+    final plain = !_interactiveUi;
+    final hasDefault =
+        defaultIndex != null &&
+        defaultIndex >= 0 &&
+        defaultIndex < choices.length;
+    _writeChoiceList(
+      question,
+      choices,
+      display: (value) => value,
+      plain: plain,
+    );
 
     if (!multiSelect) {
-      final raw = ask(
-        defaultIndex == null
-            ? 'Select an option'
-            : 'Select an option [$defaultIndex]',
-        defaultValue: defaultIndex?.toString(),
+      final prompt = hasDefault
+          ? 'Select an option [$defaultIndex]'
+          : 'Select an option';
+      final (selected, ok) = _readLineValue<String>(
+        plain: plain,
+        attempts: _defaultAttempts,
+        writePrompt: () => _writeLinePrompt(prompt, plain: plain),
+        parse: (raw) => _parseSingleChoice(
+          raw,
+          choices,
+          defaultIndex: hasDefault ? defaultIndex : null,
+        ),
       );
-      final selected = int.tryParse(raw);
-      if (selected == null || selected < 0 || selected >= choices.length) {
-        throw StateError('Invalid selection: $raw');
-      }
-      return choices[selected];
+      if (ok) return selected!;
+      if (hasDefault) return choices[defaultIndex];
+      throw StateError('Prompt cancelled: input closed.');
     }
 
-    final raw = ask(
-      defaultIndex == null
-          ? 'Select options (comma separated)'
-          : 'Select options (comma separated) [$defaultIndex]',
-      defaultValue: defaultIndex?.toString(),
+    final prompt = hasDefault
+        ? 'Select options (comma separated) [$defaultIndex]'
+        : 'Select options (comma separated)';
+    final (selected, ok) = _readLineValue<List<String>>(
+      plain: plain,
+      attempts: _defaultAttempts,
+      writePrompt: () => _writeLinePrompt(prompt, plain: plain),
+      parse: (raw) => _parseMultiChoice(
+        raw,
+        choices,
+        defaults: hasDefault ? <int>[defaultIndex] : const <int>[],
+      ),
     );
-    final parts = raw
-        .split(',')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty);
-    final selected = <String>[];
-    for (final part in parts) {
-      final index = int.tryParse(part);
-      if (index == null || index < 0 || index >= choices.length) {
-        throw StateError('Invalid selection: $part');
-      }
-      selected.add(choices[index]);
-    }
-    return selected;
+    if (ok) return selected ?? <String>[];
+    if (hasDefault) return <String>[choices[defaultIndex]];
+    throw StateError('Prompt cancelled: input closed.');
   }
 
   /// Prompts for a numeric value.
@@ -169,6 +261,38 @@ final class ConsolePrompts {
       final error = validator(raw);
       if (error != null) throw StateError(error);
       return num.parse(raw);
+    }
+
+    if (!_interactiveUi) {
+      final label = defaultValue == null
+          ? question
+          : '$question [$defaultValue]';
+      final hintSuffix = hint.isEmpty ? '' : ' ($hint)';
+      final (value, ok) = _readLineValue<num>(
+        plain: true,
+        attempts: attempts,
+        writePrompt: () => host.writeln('$label$hintSuffix:'),
+        parse: (raw) {
+          final input = raw.trim().isEmpty
+              ? (defaultValue?.toString() ?? '')
+              : raw.trim();
+          final error = NumberInputModel.validateInput(
+            input,
+            min: min,
+            max: max,
+          );
+          if (error != null) return (value: null, error: error);
+          return (value: num.tryParse(input), error: null);
+        },
+      );
+      if (ok && value != null) return value;
+      if (defaultValue != null) {
+        final raw = defaultValue.toString();
+        final error = NumberInputModel.validateInput(raw, min: min, max: max);
+        if (error != null) throw StateError(error);
+        return num.parse(raw);
+      }
+      throw StateError('Number prompt cancelled.');
     }
 
     final result = await runNumberInputPrompt(
@@ -203,6 +327,25 @@ final class ConsolePrompts {
       }
       throw StateError('Cannot prompt in non-interactive mode.');
     }
+    if (!_interactiveUi) {
+      final itemDisplay = display ?? (item) => item.toString();
+      _writeChoiceList(question, choices, display: itemDisplay, plain: true);
+      final hasDefault =
+          defaultIndex != null &&
+          defaultIndex >= 0 &&
+          defaultIndex < choices.length;
+      final initial = hasDefault ? defaultIndex : (choices.isEmpty ? null : 0);
+      final prompt = initial == null
+          ? 'Select an option'
+          : 'Select an option [$initial]';
+      final (value, ok) = _readLineValue<T>(
+        plain: true,
+        attempts: _defaultAttempts,
+        writePrompt: () => host.writeln('$prompt:'),
+        parse: (raw) => _parseSingleChoice(raw, choices, defaultIndex: initial),
+      );
+      return ok ? value : null;
+    }
     return await runSelectPrompt(
       SelectModel<T>(
         items: choices,
@@ -227,6 +370,21 @@ final class ConsolePrompts {
         .toSet();
     if (!host.interactive) {
       return defaults.map((index) => choices[index]).toList();
+    }
+    if (!_interactiveUi) {
+      final itemDisplay = display ?? (item) => item.toString();
+      _writeChoiceList(question, choices, display: itemDisplay, plain: true);
+      final defaultList = defaults.toList();
+      final suffix = defaultList.isEmpty ? '' : ' [${defaultList.join(', ')}]';
+      final (value, ok) = _readLineValue<List<T>>(
+        plain: true,
+        attempts: _defaultAttempts,
+        writePrompt: () =>
+            host.writeln('Select options (comma separated)$suffix:'),
+        parse: (raw) => _parseMultiChoice(raw, choices, defaults: defaultList),
+      );
+      if (!ok) return <T>[];
+      return value ?? <T>[];
     }
     final result = await runMultiSelectPrompt(
       MultiSelectModel<T>(
@@ -253,6 +411,18 @@ final class ConsolePrompts {
     if (!host.interactive) {
       return items.isNotEmpty ? items.first : null;
     }
+    if (!_interactiveUi) {
+      final itemDisplay = display ?? (item) => item.toString();
+      _writeChoiceList(question, items, display: itemDisplay, plain: true);
+      if (items.isEmpty) return null;
+      final (value, ok) = _readLineValue<T>(
+        plain: true,
+        attempts: _defaultAttempts,
+        writePrompt: () => host.writeln('Select an option [0]:'),
+        parse: (raw) => _parseSingleChoice(raw, items, defaultIndex: 0),
+      );
+      return ok ? value : null;
+    }
     return await runSearchPrompt(
       SearchModel<T>(
         items: items,
@@ -276,6 +446,18 @@ final class ConsolePrompts {
     String? hint,
   }) async {
     if (!host.interactive) return [];
+    if (!_interactiveUi) {
+      final itemDisplay = display ?? (item) => item.toString();
+      _writeChoiceList(question, items, display: itemDisplay, plain: true);
+      final (value, ok) = _readLineValue<List<T>>(
+        plain: true,
+        attempts: _defaultAttempts,
+        writePrompt: () => host.writeln('Select options (comma separated):'),
+        parse: (raw) => _parseMultiChoice(raw, items),
+      );
+      if (!ok) return <T>[];
+      return value ?? <T>[];
+    }
     final result = await runMultiSearchPrompt(
       MultiSearchModel<T>(
         items: items,
@@ -301,6 +483,22 @@ final class ConsolePrompts {
   }) async {
     if (!host.interactive) {
       return items.isNotEmpty ? items.first : null;
+    }
+    if (!_interactiveUi) {
+      host.writeln(question);
+      final header = columns.map((column) => column.title).join(' | ');
+      if (header.isNotEmpty) host.writeln(header);
+      for (var index = 0; index < items.length; index++) {
+        host.writeln('  [$index] ${rowBuilder(items[index]).join(' | ')}');
+      }
+      if (items.isEmpty) return null;
+      final (value, ok) = _readLineValue<T>(
+        plain: true,
+        attempts: _defaultAttempts,
+        writePrompt: () => host.writeln('Select a row [0]:'),
+        parse: (raw) => _parseSingleChoice(raw, items, defaultIndex: 0),
+      );
+      return ok ? value : null;
     }
     final themed = host.componentTheme.dataTableStyles(host.renderConfig);
     return await runDataTablePrompt<T>(
@@ -334,6 +532,24 @@ final class ConsolePrompts {
     String hint = '',
   }) async {
     if (!host.interactive) return defaultValue;
+    if (!_interactiveUi) {
+      host.writeln(question);
+      if (options.isNotEmpty) {
+        host.writeln('Options:');
+        for (final option in options) {
+          host.writeln('  - $option');
+        }
+      }
+      if (hint.isNotEmpty) host.writeln(hint);
+      final suffix = defaultValue == null || defaultValue.isEmpty
+          ? ''
+          : ' [$defaultValue]';
+      host.writeln('Value$suffix:');
+      final raw = host.readConsoleLine();
+      if (raw == null) return null;
+      if (raw.trim().isEmpty) return defaultValue ?? '';
+      return raw;
+    }
     return await runSuggestPrompt(
       SuggestModel(
         prompt: question,
@@ -346,6 +562,108 @@ final class ConsolePrompts {
       ),
       host.promptTerminal,
     );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Line-mode helpers
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /// Reads and parses one line, re-prompting up to [attempts] times.
+  ///
+  /// Returns `(value, true)` on success and `(null, false)` when the input
+  /// source reaches EOF before a valid line. Throws [StateError] after all
+  /// attempts fail validation, matching [ask]'s bounded retry semantics.
+  (T?, bool) _readLineValue<T>({
+    required bool plain,
+    required void Function() writePrompt,
+    required ({T? value, String? error}) Function(String raw) parse,
+    required int attempts,
+  }) {
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      writePrompt();
+      final raw = host.readConsoleLine();
+      if (raw == null) return (null, false);
+      final result = parse(raw);
+      if (result.error == null) return (result.value, true);
+      _writeLineError(result.error!, plain: plain);
+    }
+    throw StateError('Too many invalid attempts.');
+  }
+
+  void _writeLinePrompt(String label, {required bool plain}) {
+    if (plain) {
+      host.writeln('$label:');
+    } else {
+      host.write('${_promptStyle().render(label)}: ');
+    }
+  }
+
+  void _writeLineError(String message, {required bool plain}) {
+    if (plain) {
+      host.writelnErr('Error: $message');
+    } else {
+      host.writelnErr(_styleFor('error').render('Error: $message'));
+    }
+  }
+
+  void _writeChoiceList<T>(
+    String question,
+    List<T> choices, {
+    required String Function(T) display,
+    required bool plain,
+  }) {
+    final title = plain ? question : _promptStyle().render(question);
+    host.writeln(title);
+    for (var index = 0; index < choices.length; index++) {
+      host.writeln('  [$index] ${display(choices[index])}');
+    }
+  }
+
+  ({T? value, String? error}) _parseSingleChoice<T>(
+    String raw,
+    List<T> choices, {
+    int? defaultIndex,
+  }) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty && defaultIndex != null) {
+      if (defaultIndex >= 0 && defaultIndex < choices.length) {
+        return (value: choices[defaultIndex], error: null);
+      }
+      return (value: null, error: 'Invalid selection: $raw');
+    }
+    final index = int.tryParse(trimmed);
+    if (index == null || index < 0 || index >= choices.length) {
+      return (value: null, error: 'Invalid selection: $raw');
+    }
+    return (value: choices[index], error: null);
+  }
+
+  ({List<T>? value, String? error}) _parseMultiChoice<T>(
+    String raw,
+    List<T> choices, {
+    List<int> defaults = const <int>[],
+  }) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      final selected = <T>[];
+      for (final index in defaults) {
+        if (index >= 0 && index < choices.length) {
+          selected.add(choices[index]);
+        }
+      }
+      return (value: selected, error: null);
+    }
+    final selected = <T>[];
+    for (final part in trimmed.split(',')) {
+      final token = part.trim();
+      if (token.isEmpty) continue;
+      final index = int.tryParse(token);
+      if (index == null || index < 0 || index >= choices.length) {
+        return (value: null, error: 'Invalid selection: $token');
+      }
+      selected.add(choices[index]);
+    }
+    return (value: selected, error: null);
   }
 
   Style _promptStyle() => _styleFor(

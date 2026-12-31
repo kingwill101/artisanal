@@ -37,6 +37,9 @@ final class ConsoleOperations {
     final animate =
         run != null &&
         supportsInteractiveConsole(host.interactive, () => host.promptTerminal);
+    // Interactive consoles whose output is redirected/piped cannot redraw the
+    // task line with cursor controls; emit periodic plain status lines instead.
+    final plainStatus = host.interactive && !animate && run != null;
     final terminal = animate ? host.promptTerminal : null;
     final width = terminal?.width ?? host.renderConfig.terminalWidth;
 
@@ -50,6 +53,7 @@ final class ConsoleOperations {
     var result = TaskResult.success;
     Timer? timer;
     var spinnerTick = 0;
+    var lineOpen = !animate && !clearOnDone;
     try {
       if (animate) {
         const frames = ['|', '/', '-', '\\'];
@@ -68,6 +72,16 @@ final class ConsoleOperations {
           }
           terminal!.clearLine();
           terminal.write('$prefix${_muted(dots)}$elapsed');
+        });
+      } else if (plainStatus && !clearOnDone) {
+        timer = Timer.periodic(plainStatusInterval, (_) {
+          final elapsed = _muted(formatConsoleDuration(watch.elapsed));
+          if (lineOpen) {
+            host.writeln(elapsed);
+            lineOpen = false;
+          } else {
+            host.writeln('$prefix$elapsed');
+          }
         });
       }
 
@@ -100,8 +114,10 @@ final class ConsoleOperations {
           terminal!
             ..write('$prefix$suffix')
             ..writeln();
-        } else {
+        } else if (lineOpen) {
           host.writeln(suffix);
+        } else {
+          host.writeln('$prefix$suffix');
         }
       }
       if (animate) terminal!.showCursor();
@@ -375,7 +391,39 @@ final class ConsoleOperations {
       host.interactive,
       () => host.promptTerminal,
     )) {
-      yield* iterable;
+      // Explicit non-interactive mode keeps the existing silent pass-through.
+      // An interactive console whose output is a pipe/redirect gets plain
+      // milestone lines instead of cursor-controlled progress updates.
+      if (!host.interactive || clearOnDone) {
+        yield* iterable;
+        return;
+      }
+      final safeTotal = total > 0 ? total : 0;
+      final milestone = safeTotal > 0
+          ? ((safeTotal / 10).ceil()).clamp(1, safeTotal)
+          : 10;
+      var current = 0;
+      for (final item in iterable) {
+        yield item;
+        current++;
+        if (safeTotal > 0) {
+          if (current % milestone == 0 || current == safeTotal) {
+            final percent = ((current / safeTotal) * 100).round();
+            host.writeln('${_muted('$current/$safeTotal')} $percent%');
+          }
+        } else if (current % milestone == 0) {
+          host.writeln(_muted('$current items'));
+        }
+      }
+      if (safeTotal > 0 &&
+          current > 0 &&
+          current < safeTotal &&
+          current % milestone != 0) {
+        final percent = ((current / safeTotal) * 100).round();
+        host.writeln('${_muted('$current/$safeTotal')} $percent%');
+      } else if (safeTotal == 0 && current > 0 && current % milestone != 0) {
+        host.writeln(_muted('$current items'));
+      }
       return;
     }
 
@@ -444,33 +492,50 @@ final class ConsoleOperations {
     bool showResult = true,
     String? doneMessage,
   }) async {
-    if (!supportsInteractiveConsole(
+    final interactive = supportsInteractiveConsole(
       host.interactive,
       () => host.promptTerminal,
-    )) {
+    );
+    if (!interactive) {
+      final plainStatus = host.interactive && !clearOnDone;
       if (!clearOnDone) host.write('$message ');
       final watch = Stopwatch()..start();
+      var lineOpen = !clearOnDone;
+      Timer? statusTimer;
+      if (plainStatus) {
+        statusTimer = Timer.periodic(plainStatusInterval, (_) {
+          final elapsed = _muted(formatConsoleDuration(watch.elapsed));
+          if (lineOpen) {
+            host.writeln(elapsed);
+            lineOpen = false;
+          } else {
+            host.writeln('$message $elapsed');
+          }
+        });
+      }
       try {
         final result = await run();
         watch.stop();
+        statusTimer?.cancel();
         if (doneMessage != null && !clearOnDone) {
-          host.writeln(doneMessage);
+          host.writeln(lineOpen ? doneMessage : '$message $doneMessage');
         } else if (showResult && !clearOnDone) {
-          host.writeln(
-            '${_styleFor('success').render('✓')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}',
-          );
+          final completion =
+              '${_styleFor('success').render('✓')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
+          host.writeln(lineOpen ? completion : '$message $completion');
         } else if (!clearOnDone) {
-          host.writeln();
+          host.writeln(lineOpen ? '' : message);
         }
         return result;
       } catch (_) {
         watch.stop();
+        statusTimer?.cancel();
         if (showResult && !clearOnDone) {
-          host.writeln(
-            '${_styleFor('error').render('✗')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}',
-          );
+          final completion =
+              '${_styleFor('error').render('✗')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
+          host.writeln(lineOpen ? completion : '$message $completion');
         } else if (!clearOnDone) {
-          host.writeln();
+          host.writeln(lineOpen ? '' : message);
         }
         rethrow;
       }
@@ -500,17 +565,74 @@ final class ConsoleOperations {
     bool clearOnDone = false,
     String? doneMessage,
   }) async {
-    if (!supportsInteractiveConsole(
+    final interactive = supportsInteractiveConsole(
       host.interactive,
       () => host.promptTerminal,
-    )) {
+    );
+    if (!interactive) {
+      final plainStatus = host.interactive && !clearOnDone;
+      final watch = Stopwatch()..start();
+      var latestProgress = 0.0;
+      var lastReportedPercent = 0;
+      var lastReportElapsed = Duration.zero;
+      var lineOpen = !clearOnDone;
       if (!clearOnDone) host.write('$message ');
+      void reportStatus() {
+        final percent = (latestProgress * 100).round();
+        final elapsed = watch.elapsed;
+        final status =
+            '${_muted('$percent%')} ${_muted(formatConsoleDuration(elapsed))}';
+        if (lineOpen) {
+          host.writeln(status);
+          lineOpen = false;
+        } else {
+          host.writeln('$message $status');
+        }
+        lastReportedPercent = percent;
+        lastReportElapsed = elapsed;
+      }
+
+      Timer? statusTimer;
+      if (plainStatus) {
+        statusTimer = Timer.periodic(plainStatusInterval, (_) {
+          reportStatus();
+        });
+      }
       try {
-        final result = await run((_) {});
-        if (!clearOnDone) host.writeln(doneMessage ?? '');
+        final result = await run((value) {
+          latestProgress = value.clamp(0.0, 1.0);
+          if (!plainStatus) return;
+          final percent = (latestProgress * 100).round();
+          final elapsed = watch.elapsed;
+          final progressed =
+              percent >= 10 && percent - lastReportedPercent >= 10;
+          final due = elapsed - lastReportElapsed >= plainStatusInterval;
+          if (progressed || due) reportStatus();
+        });
+        watch.stop();
+        statusTimer?.cancel();
+        if (!clearOnDone) {
+          if (doneMessage != null) {
+            host.writeln(lineOpen ? doneMessage : '$message $doneMessage');
+          } else if (lineOpen) {
+            if (plainStatus) {
+              latestProgress = 1.0;
+              reportStatus();
+            } else {
+              host.writeln();
+            }
+          } else if (plainStatus && latestProgress < 1.0) {
+            latestProgress = 1.0;
+            reportStatus();
+          }
+        }
         return result;
       } catch (_) {
-        if (!clearOnDone) host.writeln();
+        watch.stop();
+        statusTimer?.cancel();
+        if (!clearOnDone && lineOpen) {
+          host.writeln();
+        }
         rethrow;
       }
     }

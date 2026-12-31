@@ -73,6 +73,33 @@ enum TreeStyle {
 /// - **Prompts**: [ask], [confirm], [choice], [secret].
 /// - **Tasks**: [task] for running operations with a status indicator.
 ///
+/// ## Non-TTY prompts and activity
+///
+/// When [interactive] is true but stdin or stdout is not a terminal (piped
+/// input, redirected output, CI), cursor-driven prompts fall back to plain
+/// line-mode questions/options read with [readConsoleLine]. Invalid input
+/// re-prompts up to the prompt's retry bound and then throws [StateError]
+/// (`Too many invalid attempts.`). On stdin EOF:
+///
+/// - [confirm] returns `defaultValue`.
+/// - [ask] returns a valid `defaultValue` (an invalid default throws its
+///   validation error) or throws [StateError]
+///   (`Prompt cancelled: input closed.`).
+/// - [secret] returns `fallback` or throws [StateError]
+///   (`Password prompt cancelled.`).
+/// - [choice] returns the default choice when `defaultIndex` is valid, else
+///   throws [StateError] (`Prompt cancelled: input closed.`).
+/// - [number] returns a valid `defaultValue` (an invalid default throws its
+///   validation error) or throws [StateError]
+///   (`Number prompt cancelled.`).
+/// - [selectChoice], [search], [dataTable], and [suggest] return `null`.
+/// - [multiSelectChoice] and [multiSearch] return an empty list.
+///
+/// Spinners and progress operations (`task`, [spin], [progress],
+/// [progressIterate]) avoid cursor control on non-TTY output and emit plain
+/// status lines instead: periodic elapsed/progress lines for async spinner
+/// operations and milestone lines for `progressIterate`.
+///
 /// ## Usage
 ///
 /// ```dart
@@ -86,7 +113,7 @@ enum TreeStyle {
 ///   });
 /// }
 /// ```
-class Console implements ConsolePromptHost {
+class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   /// Creates a new I/O helper.
   ///
   /// The [outputTheme] parameter allows customizing the colors used for
@@ -198,6 +225,20 @@ class Console implements ConsolePromptHost {
   /// Whether interactive prompts are enabled.
   @override
   final bool interactive;
+
+  /// Whether the configured input stream is attached to a terminal.
+  ///
+  /// Used by prompt capability detection to choose the plain line-mode
+  /// fallback when stdin is piped or redirected. Uses dart:io's existing
+  /// [io.Stdin.hasTerminal] check rather than environment variables.
+  @override
+  bool get inputIsTerminal {
+    try {
+      return _stdin?.hasTerminal ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// The current verbosity level.
   final Verbosity verbosity;

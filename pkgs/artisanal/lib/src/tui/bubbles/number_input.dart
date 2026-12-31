@@ -225,6 +225,25 @@ class NumberInputModel extends ViewComponent {
 
   // ── public accessors ──────────────────────────────────────────────────────
 
+  /// Validates raw numeric prompt input against [min], [max], and [validate].
+  ///
+  /// Shared by [NumberInputModel] and the non-TTY line-mode `Console.number`
+  /// prompt so interactive and piped input report the same validation errors.
+  /// Returns `null` when [raw] is a valid number, otherwise the error message.
+  static String? validateInput(
+    String raw, {
+    num? min,
+    num? max,
+    String? Function(num)? validate,
+  }) {
+    if (raw.isEmpty) return 'A value is required.';
+    final parsed = num.tryParse(raw);
+    if (parsed == null) return 'Must be a number.';
+    if (min != null && parsed < min) return 'Must be at least $min.';
+    if (max != null && parsed > max) return 'Must be at most $max.';
+    return validate?.call(parsed);
+  }
+
   /// The raw string currently shown in the input field.
   String get rawInput => _rawInput;
 
@@ -365,14 +384,12 @@ class NumberInputModel extends ViewComponent {
     _rawInput = _formatNum(next);
   }
 
-  String? _validateInput(String raw) {
-    if (raw.isEmpty) return 'A value is required.';
-    final parsed = num.tryParse(raw);
-    if (parsed == null) return 'Must be a number.';
-    if (min != null && parsed < min!) return 'Must be at least $min.';
-    if (max != null && parsed > max!) return 'Must be at most $max.';
-    return validate?.call(parsed);
-  }
+  String? _validateInput(String raw) => NumberInputModel.validateInput(
+    raw,
+    min: min,
+    max: max,
+    validate: validate,
+  );
 
   static bool _isValidInputChar(String ch) {
     if (ch == '-') return true;
