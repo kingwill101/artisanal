@@ -40,7 +40,7 @@ class DataVizDemo extends w.StatefulWidget {
 
 class _DataVizDemoState extends w.State<DataVizDemo> {
   static const _initialTick = 144;
-  static const _u64Mask = 0xFFFFFFFFFFFFFFFF;
+  static const _u32Mask = 0xFFFFFFFF;
 
   int _tick = _initialTick;
   bool _paused = false;
@@ -62,7 +62,7 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
   void _addPoint(int t) {
     _sine.add(math.sin(t.toDouble()));
     _cosine.add(math.cos(t.toDouble()));
-    _noise.add(_detRange((t * 53) & _u64Mask, -1.0, 1.0));
+    _noise.add(_detRange((t * 53) & _u32Mask, -1.0, 1.0));
     if (_sine.length > _maxPoints) {
       _sine.removeAt(0);
       _cosine.removeAt(0);
@@ -70,16 +70,19 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
     }
   }
 
+  // 32-bit murmur-style finalizer (SplitMix32 constants): every operation
+  // stays within exact JS/Dart integer range so this example also compiles
+  // under dart2js for the docs site's native client demos. A 64-bit
+  // SplitMix64 cannot be represented exactly in JavaScript numbers.
   int _detHash(int seed) {
-    var z = (seed + 0x9e3779b97f4a7c15) & _u64Mask;
-    z = (((z ^ (z >> 30)) & _u64Mask) * 0xbf58476d1ce4e5b9) & _u64Mask;
-    z = (((z ^ (z >> 27)) & _u64Mask) * 0x94d049bb133111eb) & _u64Mask;
-    return (z ^ (z >> 31)) & _u64Mask;
+    var z = ((seed & _u32Mask) + 0x9E3779B9) & _u32Mask;
+    z = (((z ^ (z >> 16)) & _u32Mask) * 0x85EBCA6B) & _u32Mask;
+    z = (((z ^ (z >> 13)) & _u32Mask) * 0xC2B2AE35) & _u32Mask;
+    return (z ^ (z >> 16)) & _u32Mask;
   }
 
   double _detFloat(int seed) {
-    final hash = _detHash(seed);
-    return (hash >> 11) / (1 << 53);
+    return _detHash(seed) / 4294967296.0;
   }
 
   double _detRange(int seed, double lo, double hi) {

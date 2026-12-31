@@ -1,45 +1,53 @@
-// Generates the native Jaspr client registry for TEA live demos.
+// Generates the native Jaspr client registries for TEA and widgets live demos.
 //
-// TEA live demos render in-process through `startBrowserProgram` instead of
-// the deferred-wasm dispatcher. This tool reads `website/scripts/examples.json`
-// and the same ```dart full documentation-fence classifier that
-// `website/scripts/build-live-demos.mjs` uses, then generates:
+// Every browser-supported live demo renders in-process through
+// `startBrowserProgram` instead of the retired deferred-wasm dispatcher. This
+// tool reads `website/scripts/examples.json` and the ```dart full
+// documentation-fence classifier, then generates:
 //
-//   * `.native-demos/src/demo_<id>.dart` wrappers for class-mode registry
+//   * `.native-demos/src/demo_<id>.dart` wrappers for class-mode TEA registry
 //     entries (`Model createBrowserModel() => root.<ModelClass>();`);
 //   * `.native-demos/src/snippet_<docslug>_<idx>.dart` sources extracted from
 //     docs fences (factory-mode registry entries import their source directly);
 //   * `lib/components/native_demos.g.dart` with deferred imports per demo, the
 //     `nativeDemoIds` set, the per-demo flags map, and
 //     `Future<Model?> createNativeDemoModel(String id)`;
-//   * `.native-demos/native_ids.json` (`{native: [...], excluded: {...}}`),
-//     consumed by `scripts/build-live-demos.mjs` so the wasm dispatcher skips
-//     native TEA demos while still compiling excluded ones as a fallback.
+//   * `.native-demos/widgets_src/demo_<id>.dart` wrappers for widgets registry
+//     entries (`WidgetApp createBrowserWidgetApp() => WidgetApp(root.X());`, or
+//     `root.X()` directly when the entry symbol is a `WidgetApp` subclass);
+//   * `lib/components/native_widgets.g.dart` with deferred imports per widget
+//     demo, the `nativeWidgetDemoIds` set, the per-demo flags map, and
+//     `Future<WidgetApp?> createNativeWidgetApp(String id)`;
+//   * `.native-demos/native_ids.json` and
+//     `.native-demos/native_widget_ids.json` (`{native: [...], excluded: {...}}`)
+//     recording the native ids and any committed exclusions with reasons;
+//   * `static/live-demos/manifest.json`, the metadata-only manifest server-side
+//     renderers consume (no wasm assets remain once the dispatcher is retired).
 //
-// All generated paths are gitignored build outputs; `tool/build.dart` runs
-// this generator before `jaspr build` and before `build-live-demos.mjs`.
-//
-// The snippet fence/classifier probe below intentionally mirrors the JavaScript
-// implementation in `scripts/build-live-demos.mjs` character-for-character so
-// both generators agree on snippet ids, runnable classification, model class,
-// factory, and frameTick. Keep the two in sync until the scanner is shared
-// (tracked as a phase-2 cleanup).
+// All generated paths are gitignored build outputs; `tool/build.dart` runs this
+// generator before `jaspr build`. The snippet fence/classifier probe below is a
+// faithful Dart port of the old `scripts/build-live-demos.mjs` scanner so
+// snippet ids and runnable classification stay stable.
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// Committed exclusion list: demo ids that fail to compile in the native
-/// Jaspr/dart2js client build. Each excluded id falls back to the hybrid wasm
-/// dispatcher; `native_ids.json` shares the reason with `build-live-demos.mjs`
-/// (which still compiles excluded TEA entries).
+/// Committed exclusion list: TEA demo/snippet ids that fail to compile in the
+/// native Jaspr/dart2js client build. Each excluded id falls back to the hybrid
+/// wasm dispatcher; `native_ids.json` shares the reason with the build script.
 ///
 /// Values are human-readable reasons (compiler diagnostics, missing symbols).
 const Map<String, String> excludedNativeDemos = <String, String>{
   // Keep entries sorted by id. Example:
   // 'some_demo': 'dart2js: ...',
 };
+
+/// Committed exclusion list for widgets demos that fail to compile in the
+/// native Jaspr/dart2js client build. Excluded ids stay on the wasm dispatcher
+/// fallback; `native_widget_ids.json` records the reason.
+const Map<String, String> excludedNativeWidgetDemos = <String, String>{};
 
 const String _generatorPath = 'website/tool/generate_native_demos.dart';
 
@@ -120,11 +128,13 @@ class _SnippetClassification {
   _SnippetClassification({
     required this.runnable,
     required this.staticSnippets,
+    required this.staticByReason,
     required this.errors,
   });
 
   final List<_RunnableSnippet> runnable;
   final List<_ExtractedSnippet> staticSnippets;
+  final Map<String, int> staticByReason;
   final List<String> errors;
 }
 
@@ -566,6 +576,7 @@ _SnippetClassification _classifyDocsSnippets(String docsDir) {
   }
   final runnable = <_RunnableSnippet>[];
   final staticSnippets = <_ExtractedSnippet>[];
+  final staticByReason = <String, int>{};
   for (final snippet in allSnippets) {
     final result = _classifySnippet(snippet);
     if (result.runnable) {
@@ -579,9 +590,16 @@ _SnippetClassification _classifyDocsSnippets(String docsDir) {
       );
     } else {
       staticSnippets.add(snippet);
+      final reason = result.reason ?? 'unknown';
+      staticByReason[reason] = (staticByReason[reason] ?? 0) + 1;
     }
   }
-  return _SnippetClassification(runnable: runnable, staticSnippets: staticSnippets, errors: errors);
+  return _SnippetClassification(
+    runnable: runnable,
+    staticSnippets: staticSnippets,
+    staticByReason: staticByReason,
+    errors: errors,
+  );
 }
 
 // Returns the header (from `class` up to the opening brace) of a Dart class
@@ -605,6 +623,7 @@ String? _findDartClassHeader(String sourceText, String name) {
 class _NativeDemoEntry {
   _NativeDemoEntry({
     required this.id,
+    required this.kind,
     required this.entryMode,
     required this.entrySource,
     required this.sourceAbsolute,
@@ -613,9 +632,16 @@ class _NativeDemoEntry {
     required this.frameTick,
     this.height,
     this.snippetSource,
+    this.widgetRootMode = 'widget',
+    this.docPath,
+    this.fenceLine,
+    this.fenceIndex,
   });
 
   final String id;
+
+  /// `tea` or `widgets`.
+  final String kind;
   final String entryMode;
   final String entrySource;
   final String sourceAbsolute;
@@ -624,6 +650,15 @@ class _NativeDemoEntry {
   final bool frameTick;
   final int? height;
   final String? snippetSource;
+
+  /// Widgets entries: `app` when [entrySymbol] names a `WidgetApp` subclass,
+  /// otherwise `widget` (wrapped in `WidgetApp(...)`).
+  final String widgetRootMode;
+
+  /// Snippet-only provenance from the docs fence classifier.
+  final String? docPath;
+  final int? fenceLine;
+  final int? fenceIndex;
 
   bool get isSnippet => snippetSource != null;
 }
@@ -735,6 +770,7 @@ List<_NativeDemoEntry> _collectRegistryTeaDemos(String repoRoot, String registry
     result.add(
       _NativeDemoEntry(
         id: id,
+        kind: 'tea',
         entryMode: entryMode,
         entrySource: rawSource,
         sourceAbsolute: sourceAbsolute,
@@ -742,6 +778,68 @@ List<_NativeDemoEntry> _collectRegistryTeaDemos(String repoRoot, String registry
         modelFactory: modelFactory is String ? modelFactory : null,
         frameTick: browser['frameTick'] == true,
         height: height,
+      ),
+    );
+  }
+  return result;
+}
+
+List<_NativeDemoEntry> _collectRegistryWidgetDemos(String repoRoot, String registryPath) {
+  final raw = jsonDecode(File(registryPath).readAsStringSync()) as Map<String, Object?>;
+  final entries = raw['entries'] as List<Object?>? ?? const [];
+  final result = <_NativeDemoEntry>[];
+  final seenIds = <String>{};
+  for (var index = 0; index < entries.length; index += 1) {
+    final entry = entries[index] as Map<String, Object?>;
+    final browser = entry['browser'] as Map<String, Object?>?;
+    if (browser == null || browser['supported'] != true || browser['kind'] != 'widgets') continue;
+    final label = 'entries[$index] (${entry['slug'] ?? '?'})';
+    final id = browser['entryId'];
+    if (id is! String) {
+      throw StateError('$label: browser.entryId must be a string');
+    }
+    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id)) {
+      throw StateError('$label: browser.entryId must match ^[a-z][a-z0-9_]*\$ (got ${jsonEncode(id)})');
+    }
+    if (!seenIds.add(id)) {
+      throw StateError('$label: duplicate browser.entryId "$id"');
+    }
+    final symbol = browser['entrySymbol'];
+    if (symbol is! String || !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(symbol)) {
+      throw StateError('$label: browser.entrySymbol must be a Dart identifier (got ${jsonEncode(symbol)})');
+    }
+    if (browser['modelFactory'] != null) {
+      throw StateError('$label: browser.modelFactory is only supported for kind "tea"');
+    }
+    final rawSource = browser['entrySource'];
+    if (rawSource is! String) {
+      throw StateError('$label: browser.entrySource must be a string');
+    }
+    final sourceAbsolute = _resolveRegistrySource(repoRoot, rawSource, label);
+    final sourceText = File(sourceAbsolute).readAsStringSync();
+    if (!RegExp('\\b${_escapeRegExp(symbol)}\\b').hasMatch(sourceText)) {
+      throw StateError('$label: entrySymbol "$symbol" not found in $rawSource');
+    }
+    if (symbol.startsWith('_')) {
+      throw StateError('$label: entrySymbol "$symbol" must be public');
+    }
+    final classHeader = _findDartClassHeader(sourceText, symbol);
+    final widgetRootMode = classHeader != null && RegExp(r'\bextends\s+(?:[\w.]+\.)?WidgetApp\b').hasMatch(classHeader)
+        ? 'app'
+        : 'widget';
+    final rawHeight = browser['height'];
+    final height = rawHeight is num ? rawHeight.toInt() : null;
+    result.add(
+      _NativeDemoEntry(
+        id: id,
+        kind: 'widgets',
+        entryMode: 'factory',
+        entrySource: rawSource,
+        sourceAbsolute: sourceAbsolute,
+        entrySymbol: symbol,
+        frameTick: browser['frameTick'] == true,
+        height: height,
+        widgetRootMode: widgetRootMode,
       ),
     );
   }
@@ -761,6 +859,7 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
     result.add(
       _NativeDemoEntry(
         id: id,
+        kind: 'tea',
         entryMode: 'class',
         entrySource: snippet.snippet.docPath,
         sourceAbsolute: p.join(srcDir, '$id.dart'),
@@ -768,6 +867,9 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
         modelFactory: snippet.modelFactory,
         frameTick: snippet.frameTick,
         snippetSource: source.endsWith('\n') ? source : '$source\n',
+        docPath: snippet.snippet.docPath,
+        fenceLine: snippet.snippet.fenceLine,
+        fenceIndex: snippet.snippet.fenceIndex,
       ),
     );
   }
@@ -820,9 +922,22 @@ Map<String, String> _collectRelativeSourceClosure(String entryAbsolute, String r
   return result;
 }
 
+void _createSourceLink(String linkPath, String targetAbsolutePath, String label) {
+  Directory(p.dirname(linkPath)).createSync(recursive: true);
+  final target = _posixRelative(p.dirname(linkPath), targetAbsolutePath);
+  try {
+    Link(linkPath).createSync(target);
+  } on FileSystemException catch (error) {
+    throw StateError(
+      '$label: could not create $linkPath -> $target (${error.message}). '
+      'Symlink support is required to expose generated demo sources to lib/.',
+    );
+  }
+}
+
 /// Mirrors a registry demo's relative source closure under
-/// `.native-demos/src/entry_<id>/<repo-relative path>` so relative imports
-/// resolve inside the generated tree.
+/// `.native-demos/{src,widgets_src}/entry_<id>/<repo-relative path>` so relative
+/// imports resolve inside the generated tree.
 String _mirrorSourceClosure(
   String srcDir,
   String repoRoot,
@@ -832,8 +947,7 @@ String _mirrorSourceClosure(
   final entryDir = p.join(srcDir, 'entry_${demo.id}');
   for (final MapEntry(:key, :value) in closure.entries) {
     final linkPath = p.joinAll(<String>[entryDir, ...key.split('/')]);
-    Directory(p.dirname(linkPath)).createSync(recursive: true);
-    Link(linkPath).createSync(_posixRelative(p.dirname(linkPath), value));
+    _createSourceLink(linkPath, value, 'native-demos (${demo.id})');
   }
   final entryRel = p.relative(demo.sourceAbsolute, from: repoRoot).replaceAll('\\', '/');
   return 'entry_${demo.id}/$entryRel';
@@ -944,16 +1058,121 @@ String _generateRegistry(
   return source;
 }
 
-/// Mirrors `.native-demos/src` into `lib/native_demos_src/` with one file link
-/// per generated or source file.
+String _widgetWrapperSource({
+  required String relativeImport,
+  required String expression,
+}) {
+  return '// GENERATED FILE — DO NOT EDIT.\n'
+      '// Regenerated by $_generatorPath from website/scripts/examples.json.\n'
+      '// ignore_for_file: depend_on_referenced_packages, type=lint\n'
+      "import 'package:artisanal_widgets/app.dart' show WidgetApp;\n\n"
+      'import ${_dartString(relativeImport)} as root;\n\n'
+      "// Browser-hosted widgets entry wrapper around the demo's root widget.\n"
+      'WidgetApp createBrowserWidgetApp() => $expression;\n';
+}
+
+String _generateWidgetRegistry(
+  String outRegistryPath,
+  String srcDir,
+  String repoRoot,
+  List<_NativeDemoEntry> demos,
+) {
+  Directory(srcDir).createSync(recursive: true);
+  final imports = <String>[];
+  final idEntries = <String>[];
+  final flagEntries = <String>[];
+  final cases = <String>[];
+
+  for (final demo in demos) {
+    final alias = 'demo_${demo.id}';
+    final wrapperName = 'demo_${demo.id}.dart';
+    final relSource = _mirrorSourceClosure(srcDir, repoRoot, demo);
+    final expression = demo.widgetRootMode == 'app'
+        ? 'root.${demo.entrySymbol}()'
+        : 'WidgetApp(root.${demo.entrySymbol}())';
+    final wrapperPath = p.join(srcDir, wrapperName);
+    File(wrapperPath).writeAsStringSync(
+      _widgetWrapperSource(relativeImport: relSource, expression: expression),
+    );
+    final importTarget = '../native_widgets_src/$wrapperName';
+    imports.add('import ${_dartString(importTarget)} deferred as $alias;');
+    idEntries.add('  ${_dartString(demo.id)},');
+    flagEntries.add(
+      '  ${_dartString(demo.id)}: NativeWidgetFlags(frameTick: ${demo.frameTick}),',
+    );
+    cases.add(
+      '    case ${_dartString(demo.id)}:\n'
+      '      await _ensureLoaded(id, $alias.loadLibrary);\n'
+      '      return $alias.createBrowserWidgetApp();',
+    );
+  }
+
+  final source =
+      '// GENERATED FILE — DO NOT EDIT.\n'
+      '// Generated by $_generatorPath from website/scripts/examples.json.\n'
+      '// ignore_for_file: depend_on_referenced_packages, type=lint\n\n'
+      "import 'package:artisanal_widgets/app.dart' show WidgetApp;\n\n"
+      '${imports.join('\n')}\n\n'
+      '/// Per-demo flags mirrored from the registry.\n'
+      'final class NativeWidgetFlags {\n'
+      '  const NativeWidgetFlags({required this.frameTick});\n'
+      '\n'
+      '  final bool frameTick;\n'
+      '}\n\n'
+      '/// Widget demo ids served by the native client path.\n'
+      'const Set<String> nativeWidgetDemoIds = <String>{\n${idEntries.join('\n')}\n};\n\n'
+      '/// Registry flags keyed by native widget demo id.\n'
+      'const Map<String, NativeWidgetFlags> nativeWidgetFlags = <String, NativeWidgetFlags>{\n${flagEntries.join('\n')}\n};\n\n'
+      '// Deferred-library load futures mirror `_loaded` in the wasm dispatcher:\n'
+      '// cache one load per id, keep app construction fresh per host, and drop\n'
+      '// failed loads so Retry can attempt the chunk fetch again.\n'
+      'final Map<String, Future<void>> _loaded = <String, Future<void>>{};\n\n'
+      'Future<void> _ensureLoaded(String id, Future<void> Function() loader) {\n'
+      '  final pending = _loaded[id];\n'
+      '  if (pending != null) return pending;\n'
+      '  final future = loader();\n'
+      '  _loaded[id] = future;\n'
+      '  future.then<void>(\n'
+      '    (_) {},\n'
+      '    onError: (Object _, StackTrace __) {\n'
+      '      if (identical(_loaded[id], future)) {\n'
+      '        _loaded.remove(id);\n'
+      '      }\n'
+      '    },\n'
+      '  );\n'
+      '  return future;\n'
+      '}\n\n'
+      '/// Clears cached deferred loads (used by the live-demo Retry path).\n'
+      'void clearNativeWidgetLoadCache() => _loaded.clear();\n\n'
+      '/// Loads the deferred library for [id] and constructs a fresh [WidgetApp].\n'
+      '///\n'
+      '/// Returns null for ids not present in [nativeWidgetDemoIds].\n'
+      'Future<WidgetApp?> createNativeWidgetApp(String id) async {\n'
+      '  switch (id) {\n${cases.join('\n')}\n'
+      '    default:\n'
+      '      return null;\n'
+      '  }\n'
+      '}\n';
+
+  File(outRegistryPath).writeAsStringSync(source);
+  return source;
+}
+
+/// Mirrors [srcDir] into `lib/<bridgeDirName>/` with one file link per
+/// generated or source file.
 ///
 /// Dart libraries under `lib/` cannot relative-import files outside `lib/`, so
 /// the generated registry imports through these links. Linking files (rather
 /// than a directory link) keeps the analyzer/compiler resolving each link to
 /// its canonical target while the generated wrappers and real `pkgs/` demo
 /// sources stay the single source of truth.
-void _installBridge(String websitePath, String srcDir) {
-  final bridgePath = p.join(websitePath, 'lib', 'native_demos_src');
+void _installBridge(
+  String websitePath,
+  String srcDir, {
+  required String bridgeDirName,
+  required String label,
+}) {
+  final bridgePath = p.join(websitePath, 'lib', bridgeDirName);
   final bridgeEntity = FileSystemEntity.typeSync(bridgePath, followLinks: false);
   if (bridgeEntity != FileSystemEntityType.notFound) {
     if (bridgeEntity == FileSystemEntityType.link) {
@@ -963,18 +1182,6 @@ void _installBridge(String websitePath, String srcDir) {
     }
   }
   final bridge = Directory(bridgePath)..createSync(recursive: true);
-  void link(String linkPath, String targetAbsolutePath) {
-    Directory(p.dirname(linkPath)).createSync(recursive: true);
-    final target = _posixRelative(p.dirname(linkPath), targetAbsolutePath);
-    try {
-      Link(linkPath).createSync(target);
-    } on FileSystemException catch (error) {
-      throw StateError(
-        'native-demos: could not create $linkPath -> $target (${error.message}). '
-        'Symlink support is required to expose generated demo sources to lib/.',
-      );
-    }
-  }
 
   final srcRoot = Directory(srcDir);
   for (final entity in srcRoot.listSync(recursive: true, followLinks: false)) {
@@ -987,11 +1194,87 @@ void _installBridge(String websitePath, String srcDir) {
       final resolved = p.normalize(
         p.isAbsolute(rawTarget) ? rawTarget : p.join(p.dirname(entity.path), rawTarget),
       );
-      link(destination, resolved);
+      _createSourceLink(destination, resolved, label);
     } else if (entity is File) {
-      link(destination, entity.path);
+      _createSourceLink(destination, entity.path, label);
     }
   }
+}
+
+void _writeManifest({
+  required String websitePath,
+  required List<_NativeDemoEntry> registryTeaDemos,
+  required List<_NativeDemoEntry> registryWidgetDemos,
+  required List<_NativeDemoEntry> snippetDemos,
+  required _SnippetClassification classification,
+  required Map<String, String> excluded,
+}) {
+  final allRegistryDemos = <_NativeDemoEntry>[...registryTeaDemos, ...registryWidgetDemos];
+  final nativeSnippetCount = snippetDemos.where((demo) => !excluded.containsKey(demo.id)).length;
+  final nativeCount = allRegistryDemos.where((demo) => !excluded.containsKey(demo.id)).length + nativeSnippetCount;
+  final manifest = <String, Object?>{
+    'generatedBy': _generatorPath,
+    'registry': 'website/scripts/examples.json',
+    'demos': [
+      for (final demo in [...allRegistryDemos, ...snippetDemos])
+        <String, Object?>{
+          'id': demo.id,
+          'kind': demo.kind,
+          'entryMode': demo.entryMode,
+          if (demo.kind == 'widgets') 'widgetRootMode': demo.widgetRootMode,
+          'entrySource': demo.entrySource,
+          'entrySymbol': demo.entrySymbol,
+          if (demo.modelFactory != null) 'modelFactory': demo.modelFactory,
+          'frameTick': demo.frameTick,
+          'native': !excluded.containsKey(demo.id),
+        },
+    ],
+    'native': <String, Object?>{
+      'count': nativeCount,
+      'tea': registryTeaDemos.where((demo) => !excluded.containsKey(demo.id)).length,
+      'widgets': registryWidgetDemos.where((demo) => !excluded.containsKey(demo.id)).length,
+      'snippets': nativeSnippetCount,
+    },
+    'snippets': <String, Object?>{
+      'total': classification.runnable.length + classification.staticSnippets.length,
+      'runnable': classification.runnable.length,
+      'static': classification.staticSnippets.length,
+      'compiled': nativeSnippetCount,
+      'native': nativeSnippetCount,
+      'wasm': 0,
+      'staticByReason': classification.staticByReason,
+      'runnableDemos': [
+        for (final snippet in classification.runnable)
+          <String, Object?>{
+            'id': snippet.snippet.id,
+            'doc': snippet.snippet.docPath,
+            'fenceLine': snippet.snippet.fenceLine,
+            'fenceIndex': snippet.snippet.fenceIndex,
+            'entrySymbol': snippet.className,
+            if (snippet.modelFactory != null) 'modelFactory': snippet.modelFactory,
+            'frameTick': snippet.frameTick,
+          },
+      ],
+      'excluded': [
+        for (final demo in snippetDemos)
+          if (excluded.containsKey(demo.id))
+            <String, Object?>{
+              'id': demo.id,
+              'doc': demo.docPath,
+              'fenceLine': demo.fenceLine,
+              'reason': excluded[demo.id],
+            },
+      ],
+    },
+    'chunks': const <Object?>[],
+    'files': const <Object?>[],
+  };
+  final outputDir = Directory(p.join(websitePath, 'static', 'live-demos'));
+  if (outputDir.existsSync()) outputDir.deleteSync(recursive: true);
+  outputDir.createSync(recursive: true);
+  File(
+    p.join(outputDir.path, 'manifest.json'),
+  ).writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(manifest)}\n');
 }
 
 void main(List<String> args) {
@@ -1001,11 +1284,15 @@ void main(List<String> args) {
   final docsDir = p.join(repoRoot, 'docs');
   final generatedDir = p.join(website.path, '.native-demos');
   final srcDir = p.join(generatedDir, 'src');
+  final widgetSrcDir = p.join(generatedDir, 'widgets_src');
   final outRegistry = p.join(website.path, 'lib', 'components', 'native_demos.g.dart');
+  final outWidgetRegistry = p.join(website.path, 'lib', 'components', 'native_widgets.g.dart');
   final idsJsonPath = p.join(generatedDir, 'native_ids.json');
+  final widgetIdsJsonPath = p.join(generatedDir, 'native_widget_ids.json');
 
   final errors = <String>[];
   final registryTeaDemos = _collectRegistryTeaDemos(repoRoot, registryPath);
+  final registryWidgetDemos = _collectRegistryWidgetDemos(repoRoot, registryPath);
   final classification = _classifyDocsSnippets(docsDir);
   for (final error in classification.errors) {
     errors.add(error);
@@ -1013,14 +1300,23 @@ void main(List<String> args) {
 
   final snippetSrcDir = srcDir;
   final snippetDemos = _collectSnippetDemos(snippetSrcDir, classification);
-  final allDemos = <_NativeDemoEntry>[...registryTeaDemos, ...snippetDemos];
+  final allDemos = <_NativeDemoEntry>[...registryTeaDemos, ...registryWidgetDemos, ...snippetDemos];
 
-  // Detect collisions between registry demo ids and snippet ids (the wasm
-  // generator also enforces this globally).
+  // Detect collisions across TEA, widgets, and snippet ids.
   final seen = <String>{};
   for (final demo in allDemos) {
     if (!seen.add(demo.id)) {
       errors.add('duplicate native demo id "${demo.id}"');
+    }
+  }
+  for (final id in excludedNativeDemos.keys) {
+    if (!allDemos.any((demo) => demo.id == id && demo.kind != 'widgets')) {
+      errors.add('excludedNativeDemos lists unknown TEA demo "$id"');
+    }
+  }
+  for (final id in excludedNativeWidgetDemos.keys) {
+    if (!registryWidgetDemos.any((demo) => demo.id == id)) {
+      errors.add('excludedNativeWidgetDemos lists unknown widgets demo "$id"');
     }
   }
   if (errors.isNotEmpty) {
@@ -1031,47 +1327,89 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final nativeDemos = <_NativeDemoEntry>[];
-  final excluded = <String, String>{};
+  final nativeTeaDemos = <_NativeDemoEntry>[];
+  final nativeWidgetDemos = <_NativeDemoEntry>[];
+  final excludedTea = <String, String>{};
+  final excludedWidgets = <String, String>{};
   for (final demo in allDemos) {
-    final reason = excludedNativeDemos[demo.id];
+    final table = demo.kind == 'widgets' ? excludedNativeWidgetDemos : excludedNativeDemos;
+    final reason = table[demo.id];
     if (reason != null) {
-      excluded[demo.id] = reason;
+      if (demo.kind == 'widgets') {
+        excludedWidgets[demo.id] = reason;
+      } else {
+        excludedTea[demo.id] = reason;
+      }
       continue;
     }
-    nativeDemos.add(demo);
+    if (demo.kind == 'widgets') {
+      nativeWidgetDemos.add(demo);
+    } else {
+      nativeTeaDemos.add(demo);
+    }
   }
+  final allExcluded = <String, String>{...excludedTea, ...excludedWidgets};
 
   // Clean generated sources so removed/excluded demos do not linger.
   final srcDirectory = Directory(srcDir);
   if (srcDirectory.existsSync()) srcDirectory.deleteSync(recursive: true);
   srcDirectory.createSync(recursive: true);
+  final widgetSrcDirectory = Directory(widgetSrcDir);
+  if (widgetSrcDirectory.existsSync()) widgetSrcDirectory.deleteSync(recursive: true);
+  widgetSrcDirectory.createSync(recursive: true);
   Directory(p.dirname(outRegistry)).createSync(recursive: true);
 
-  for (final demo in nativeDemos) {
+  for (final demo in nativeTeaDemos) {
     if (demo.snippetSource != null) {
       File(demo.sourceAbsolute).writeAsStringSync(demo.snippetSource!);
     }
   }
 
-  _generateRegistry(outRegistry, srcDir, repoRoot, nativeDemos);
-  _installBridge(website.path, srcDir);
+  _generateRegistry(outRegistry, srcDir, repoRoot, nativeTeaDemos);
+  _installBridge(
+    website.path,
+    srcDir,
+    bridgeDirName: 'native_demos_src',
+    label: 'native-demos',
+  );
+  _generateWidgetRegistry(outWidgetRegistry, widgetSrcDir, repoRoot, nativeWidgetDemos);
+  _installBridge(
+    website.path,
+    widgetSrcDir,
+    bridgeDirName: 'native_widgets_src',
+    label: 'native-widget-demos',
+  );
 
-  final sortedExcluded = {
-    for (final key in excluded.keys.toList()..sort()) key: excluded[key]!,
-  };
-  final idsPayload = <String, Object?>{
-    'native': [for (final demo in nativeDemos) demo.id],
-    'excluded': sortedExcluded,
-  };
-  File(idsJsonPath)
-    ..createSync(recursive: true)
-    ..writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(idsPayload)}\n');
+  void writeIdsJson(String path, List<_NativeDemoEntry> demos, Map<String, String> excludedMap) {
+    final sortedExcluded = {
+      for (final key in excludedMap.keys.toList()..sort()) key: excludedMap[key]!,
+    };
+    final idsPayload = <String, Object?>{
+      'native': [for (final demo in demos) demo.id],
+      'excluded': sortedExcluded,
+    };
+    File(path)
+      ..createSync(recursive: true)
+      ..writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(idsPayload)}\n');
+  }
 
+  writeIdsJson(idsJsonPath, nativeTeaDemos, excludedTea);
+  writeIdsJson(widgetIdsJsonPath, nativeWidgetDemos, excludedWidgets);
+  _writeManifest(
+    websitePath: website.path,
+    registryTeaDemos: registryTeaDemos,
+    registryWidgetDemos: registryWidgetDemos,
+    snippetDemos: snippetDemos,
+    classification: classification,
+    excluded: allExcluded,
+  );
+
+  final nativeSnippets = nativeTeaDemos.where((demo) => demo.isSnippet).length;
+  final teaRegistryCount = nativeTeaDemos.length - nativeSnippets;
   stdout.writeln(
-    '[native-demos] generated ${nativeDemos.length} native TEA demo(s) '
-    '(${nativeDemos.where((demo) => demo.isSnippet).length} snippets) '
-    '${excluded.isEmpty ? '' : '— ${excluded.length} excluded fallback(s) '}'
-    '-> ${p.relative(outRegistry, from: website.path)}',
+    '[native-demos] generated $teaRegistryCount native TEA registry + $nativeSnippets snippet demo(s) '
+    'and ${nativeWidgetDemos.length} native widget demo(s) '
+    '${allExcluded.isEmpty ? '(0 excluded)' : '— ${allExcluded.length} excluded fallback(s) '}'
+    '-> ${p.relative(outRegistry, from: website.path)}, ${p.relative(outWidgetRegistry, from: website.path)}',
   );
 }
