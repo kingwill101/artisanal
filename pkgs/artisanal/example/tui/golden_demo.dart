@@ -206,6 +206,11 @@ class TickMsg extends tui.Msg {
   const TickMsg();
 }
 
+/// Browser live-demo entry: the browser host always uses the UV renderer and
+/// input decoder.
+tui.Model createBrowserModel() =>
+    GoldenDemoModel(useUvRenderer: true, useUvInput: true);
+
 void main(List<String> args) async {
   var useUvRenderer = args.contains('--uv') || args.contains('--uv-renderer');
   var useUvInput = args.contains('--uv') || args.contains('--uv-input');

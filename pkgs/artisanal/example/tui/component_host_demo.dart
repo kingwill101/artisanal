@@ -1,6 +1,12 @@
 import 'package:artisanal/bubbles.dart' as bubbles;
 import 'package:artisanal/tui.dart' as tui;
 
+/// Browser live-demo entry: default text input and spinner components.
+tui.Model createBrowserModel() => MyModel(
+  searchInput: bubbles.TextInputModel(placeholder: 'Search...'),
+  spinner: bubbles.SpinnerModel(spinner: bubbles.Spinners.dot),
+);
+
 // #region component_host
 class MyModel with tui.ComponentHost implements tui.Model {
   final bubbles.TextInputModel searchInput;

@@ -8,7 +8,8 @@
 //      (Docusaurus <Tabs>) plus a "Run it" block. Entries with
 //      `browser.supported: true` render the live <LiveExample> component above
 //      the tabs so it is visible without selecting a tab; the Preview tab is
-//      kept only when a GIF exists (otherwise the tabs contain Code alone).
+//      kept only when a GIF exists (entries with neither a GIF nor a browser
+//      demo, like live entries without a GIF, render Code-only tabs).
 //   4. writes docs/examples/index.md, the gallery landing page that groups
 //      every registry entry by category (alphabetical, matching llms.txt),
 //      with a runtime badge and a source reference per entry.
@@ -188,7 +189,7 @@ ${fence}
 
 </TabItem>
 </Tabs>`;
-  } else {
+  } else if (gifFile) {
     body = `<Tabs>
 <TabItem value="preview" label="Preview" default>
 
@@ -196,6 +197,16 @@ ${fence}
 
 </TabItem>
 <TabItem value="code" label="Code">
+
+${fence}dart title="${entry.source}"
+${source}
+${fence}
+
+</TabItem>
+</Tabs>`;
+  } else {
+    body = `<Tabs>
+<TabItem value="code" label="Code" default>
 
 ${fence}dart title="${entry.source}"
 ${source}
@@ -263,10 +274,6 @@ for (const entry of registry.entries) {
     }
     gifFile = `${entry.category}_${entry.slug}.gif`;
     copyFileSync(gifPath, join(gifsDir, gifFile));
-  } else if (!live) {
-    console.error(`missing GIF for ${entry.slug}: entry has no gif and no live demo`);
-    failures += 1;
-    continue;
   }
   if (live) {
     const entryId = entry.browser.entryId;

@@ -2089,6 +2089,626 @@
         "entrySource": "pkgs/artisanal/example/web_demos/counter_browser.dart",
         "entrySymbol": "createBrowserModel"
       }
+    },
+    {
+      "slug": "agent",
+      "title": "Agent Planner",
+      "tagline": "Autonomous agent-loop demo on the Artisanal TEA runtime and agent surface.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/agent_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/agent_demo.dart",
+      "order": 64,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "agent",
+        "entrySource": "pkgs/artisanal/example/tui/agent_demo.dart",
+        "entrySymbol": "AgentDemoModel"
+      }
+    },
+    {
+      "slug": "agent-chat",
+      "title": "Agent Chat",
+      "tagline": "A scripted agent-chat demo built on the Artisanal TEA runtime and agent semantic surface.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/agent_chat_demo.dart",
+      "order": 65,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "agent_chat",
+        "entrySource": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
+        "entrySymbol": "AgentChatDemoModel"
+      }
+    },
+    {
+      "slug": "agent-counter",
+      "title": "Agent Counter",
+      "tagline": "Minimal counter app that registers itself as an agent component.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/agent_counter_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/agent_counter_demo.dart",
+      "order": 66,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "agent_counter",
+        "entrySource": "pkgs/artisanal/example/tui/agent_counter_demo.dart",
+        "entrySymbol": "AgentCounterModel"
+      }
+    },
+    {
+      "slug": "assistant",
+      "title": "Docs Assistant",
+      "tagline": "Docs assistant chat demo built on the Artisanal TEA runtime.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/assistant_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/assistant_demo.dart",
+      "order": 67,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "assistant",
+        "entrySource": "pkgs/artisanal/example/tui/assistant_demo.dart",
+        "entrySymbol": "AssistantDemoModel"
+      }
+    },
+    {
+      "slug": "bridge-host",
+      "title": "Bridge Host",
+      "tagline": "Demonstrates driving a TUI through TerminalBridge instead of stdio.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/bridge_host_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/bridge_host_demo.dart",
+      "order": 68
+    },
+    {
+      "slug": "bridge-json",
+      "title": "JSON Bridge",
+      "tagline": "Demonstrates the JSON bridge protocol used by remote or browser hosts.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/bridge_json_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/bridge_json_demo.dart",
+      "order": 69
+    },
+    {
+      "slug": "browser-websocket",
+      "title": "Browser WebSocket Host",
+      "tagline": "Serves a TUI to a browser over a WebSocket host server.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/browser_websocket_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/browser_websocket_demo.dart",
+      "order": 70
+    },
+    {
+      "slug": "capability-probe",
+      "title": "Capability Probe",
+      "tagline": "One-shot terminal capability report covering environment, terminal replies, and derived graphics support.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/capability_probe.dart",
+      "run": "dart run pkgs/artisanal/example/tui/capability_probe.dart",
+      "order": 71
+    },
+    {
+      "slug": "component-host",
+      "title": "Component Host",
+      "tagline": "Hosts Bubbles text input and spinner child components through ComponentHost.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/component_host_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/component_host_demo.dart",
+      "order": 72,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "component_host",
+        "entrySource": "pkgs/artisanal/example/tui/component_host_demo.dart",
+        "entrySymbol": "createBrowserModel"
+      }
+    },
+    {
+      "slug": "dashboard",
+      "title": "Dashboard",
+      "tagline": "A multi-panel ticking dashboard built on FrameView and UV draw painters.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/dashboard_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/dashboard_demo.dart",
+      "order": 73,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "dashboard",
+        "entrySource": "pkgs/artisanal/example/tui/dashboard_demo.dart",
+        "entrySymbol": "DashboardModel"
+      }
+    },
+    {
+      "slug": "deploy",
+      "title": "Deploy Wizard",
+      "tagline": "An inline deploy command demo built on ScreenMode.inline.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/deploy_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/deploy_demo.dart",
+      "order": 74,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "deploy",
+        "entrySource": "pkgs/artisanal/example/tui/deploy_demo.dart",
+        "entrySymbol": "DeployDemoModel"
+      }
+    },
+    {
+      "slug": "disk",
+      "title": "Disk Usage Explorer",
+      "tagline": "A disk-usage explorer over a synthetic seeded filesystem tree.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/disk_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/disk_demo.dart",
+      "order": 75,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "disk",
+        "entrySource": "pkgs/artisanal/example/tui/disk_demo.dart",
+        "entrySymbol": "DiskDemoModel"
+      }
+    },
+    {
+      "slug": "driven",
+      "title": "Driven Agent",
+      "tagline": "External-driver demo: a deterministic script drives a small hosted TEA app through AgentRuntime.snapshot and AgentRuntime.act.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/driven_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/driven_demo.dart",
+      "order": 76
+    },
+    {
+      "slug": "earth",
+      "title": "Earth Globe",
+      "tagline": "A rotating terminal globe built from a deterministic sphere point set.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/earth_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/earth_demo.dart",
+      "order": 77,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "earth",
+        "entrySource": "pkgs/artisanal/example/tui/earth_demo.dart",
+        "entrySymbol": "EarthDemoModel"
+      }
+    },
+    {
+      "slug": "ember-lite",
+      "title": "Ember-lite",
+      "tagline": "An ember-lite cave shooter proof built on the J1 game helpers.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/ember_lite_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/ember_lite_demo.dart",
+      "order": 78
+    },
+    {
+      "slug": "events",
+      "title": "Events Inspector",
+      "tagline": "An input/event inspector: every decoded TEA message appears in a scrolling log with a type badge.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/events_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/events_demo.dart",
+      "order": 79,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "events",
+        "entrySource": "pkgs/artisanal/example/tui/events_demo.dart",
+        "entrySymbol": "EventsModel"
+      }
+    },
+    {
+      "slug": "finder",
+      "title": "Command Finder",
+      "tagline": "A fuzzy command finder demo built on IncrementalFilter and ListNavigationBehavior.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/finder_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/finder_demo.dart",
+      "order": 80,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "finder",
+        "entrySource": "pkgs/artisanal/example/tui/finder_demo.dart",
+        "entrySymbol": "FinderDemoModel"
+      }
+    },
+    {
+      "slug": "fireworks",
+      "title": "Fireworks",
+      "tagline": "A deterministic fireworks show rendered through a braille PixelCanvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/fireworks_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/fireworks_demo.dart",
+      "order": 81,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "fireworks",
+        "entrySource": "pkgs/artisanal/example/tui/fireworks_demo.dart",
+        "entrySymbol": "FireworksDemoModel"
+      }
+    },
+    {
+      "slug": "fluid",
+      "title": "Fluid Flow",
+      "tagline": "A deterministic dye-in-fluid simulation rendered through a braille PixelCanvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/fluid_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/fluid_demo.dart",
+      "order": 82,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "fluid",
+        "entrySource": "pkgs/artisanal/example/tui/fluid_demo.dart",
+        "entrySymbol": "FluidDemoModel"
+      }
+    },
+    {
+      "slug": "frame-dashboard",
+      "title": "Frame Dashboard",
+      "tagline": "A responsive, core-only TEA dashboard using positioned styled strings.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
+      "order": 83,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "frame_dashboard",
+        "entrySource": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
+        "entrySymbol": "DashboardModel"
+      }
+    },
+    {
+      "slug": "frame-glide",
+      "title": "Frame Glide",
+      "tagline": "Gliding highlight and sliding panel in immediate-mode FrameView.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/frame_glide_demo.dart",
+      "order": 84,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "frame_glide",
+        "entrySource": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
+        "entrySymbol": "GlideModel"
+      }
+    },
+    {
+      "slug": "frame-view",
+      "title": "Frame View",
+      "tagline": "Immediate-mode TEA rendering without artisanal_widgets.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/frame_view_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/frame_view_demo.dart",
+      "order": 85,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "frame_view",
+        "entrySource": "pkgs/artisanal/example/tui/frame_view_demo.dart",
+        "entrySymbol": "CounterModel"
+      }
+    },
+    {
+      "slug": "game-room",
+      "title": "Game Room",
+      "tagline": "A tiny tilemap room walked with the J1 game helpers.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/game_room_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/game_room_demo.dart",
+      "order": 86
+    },
+    {
+      "slug": "globe",
+      "title": "Globe",
+      "tagline": "A rotating braille globe with 10° land bands, nine cities, and request arcs.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/globe_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/globe_demo.dart",
+      "order": 87,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "globe",
+        "entrySource": "pkgs/artisanal/example/tui/globe_demo.dart",
+        "entrySymbol": "GlobeDemoModel"
+      }
+    },
+    {
+      "slug": "golden-demo",
+      "title": "Golden Demo",
+      "tagline": "Renderer and input-decoder parity demo with progress, hyperlinks, and log output.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/golden_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/golden_demo.dart",
+      "order": 88,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "golden_demo",
+        "entrySource": "pkgs/artisanal/example/tui/golden_demo.dart",
+        "entrySymbol": "createBrowserModel"
+      }
+    },
+    {
+      "slug": "graph",
+      "title": "Dependency Graph",
+      "tagline": "A force-directed monorepo dependency graph on a braille canvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/graph_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/graph_demo.dart",
+      "order": 89,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "graph",
+        "entrySource": "pkgs/artisanal/example/tui/graph_demo.dart",
+        "entrySymbol": "GraphDemoModel"
+      }
+    },
+    {
+      "slug": "ink",
+      "title": "Ink Canvas",
+      "tagline": "An ink-on-paper drawing surface rendered through a braille PixelCanvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/ink_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/ink_demo.dart",
+      "order": 90,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "ink",
+        "entrySource": "pkgs/artisanal/example/tui/ink_demo.dart",
+        "entrySymbol": "InkDemoModel"
+      }
+    },
+    {
+      "slug": "koi",
+      "title": "Koi Pond",
+      "tagline": "A deterministic koi pond rendered through a half-block PixelCanvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/koi_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/koi_demo.dart",
+      "order": 91,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "koi",
+        "entrySource": "pkgs/artisanal/example/tui/koi_demo.dart",
+        "entrySymbol": "KoiDemoModel"
+      }
+    },
+    {
+      "slug": "layout-splits",
+      "title": "Layout Splits",
+      "tagline": "An interactive FrameLayout split, nesting, and resize demo.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/layout_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/layout_demo.dart",
+      "order": 92,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "layout_splits",
+        "entrySource": "pkgs/artisanal/example/tui/layout_demo.dart",
+        "entrySymbol": "LayoutDemoModel"
+      }
+    },
+    {
+      "slug": "logs",
+      "title": "Log Explorer",
+      "tagline": "A streaming log explorer demo built on IncrementalFilter and ListNavigationBehavior.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/logs_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/logs_demo.dart",
+      "order": 93,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "logs",
+        "entrySource": "pkgs/artisanal/example/tui/logs_demo.dart",
+        "entrySymbol": "LogDemoModel"
+      }
+    },
+    {
+      "slug": "metadata",
+      "title": "Metadata View",
+      "tagline": "Demonstrates using the View object to control terminal metadata like window title and progress bars, and compressAnsi output optimization.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/metadata_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/metadata_demo.dart",
+      "order": 94,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "metadata",
+        "entrySource": "pkgs/artisanal/example/tui/metadata_demo.dart",
+        "entrySymbol": "MetadataModel"
+      }
+    },
+    {
+      "slug": "million",
+      "title": "Million Rows",
+      "tagline": "A one-million-row explorer whose rows are generated on demand by index.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/million_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/million_demo.dart",
+      "order": 95,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "million",
+        "entrySource": "pkgs/artisanal/example/tui/million_demo.dart",
+        "entrySymbol": "MillionDemoModel"
+      }
+    },
+    {
+      "slug": "prompts",
+      "title": "Prompt Showcase",
+      "tagline": "Console prompt showcase for text, select, confirm, secret, number, and multi-select prompts.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/prompts_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/prompts_demo.dart",
+      "order": 96
+    },
+    {
+      "slug": "radar",
+      "title": "Radar",
+      "tagline": "A rotating radar sweep display with phosphor trail and fading blips.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/radar_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/radar_demo.dart",
+      "order": 97,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "radar",
+        "entrySource": "pkgs/artisanal/example/tui/radar_demo.dart",
+        "entrySymbol": "RadarDemoModel"
+      }
+    },
+    {
+      "slug": "regions",
+      "title": "Regions",
+      "tagline": "A choropleth-style region map over a coarse seeded Voronoi grid.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/regions_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/regions_demo.dart",
+      "order": 98,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "regions",
+        "entrySource": "pkgs/artisanal/example/tui/regions_demo.dart",
+        "entrySymbol": "RegionsDemoModel"
+      }
+    },
+    {
+      "slug": "ridgeline",
+      "title": "Ridgeline",
+      "tagline": "Latency histogram ridgelines scrolling back in braille with live stats.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/ridgeline_demo.dart",
+      "order": 99,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "ridgeline",
+        "entrySource": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
+        "entrySymbol": "RidgelineDemoModel"
+      }
+    },
+    {
+      "slug": "rollout",
+      "title": "Rollout Simulator",
+      "tagline": "A staged percentage-rollout and feature-flag simulator.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/rollout_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/rollout_demo.dart",
+      "order": 100,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "rollout",
+        "entrySource": "pkgs/artisanal/example/tui/rollout_demo.dart",
+        "entrySymbol": "RolloutDemoModel"
+      }
+    },
+    {
+      "slug": "runner",
+      "title": "Runner",
+      "tagline": "An endless runner built on the J1 game helpers.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/runner_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/runner_demo.dart",
+      "order": 101
+    },
+    {
+      "slug": "selection",
+      "title": "Selection",
+      "tagline": "A selection demo built on CollectionBehavior, ListNavigationBehavior, and a controlled SelectionBehavior host.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/selection_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/selection_demo.dart",
+      "order": 102,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "selection",
+        "entrySource": "pkgs/artisanal/example/tui/selection_demo.dart",
+        "entrySymbol": "SelectionDemoModel"
+      }
+    },
+    {
+      "slug": "shader",
+      "title": "Shader Showcase",
+      "tagline": "A frame-rate TUI shader showcase built on Ultraviolet's drawShader.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/shader_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/shader_demo.dart",
+      "order": 103,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "shader",
+        "entrySource": "pkgs/artisanal/example/tui/shader_demo.dart",
+        "entrySymbol": "ShaderDemoModel"
+      }
+    },
+    {
+      "slug": "shooter",
+      "title": "Shooter",
+      "tagline": "A top-down arena shooter built on the J1 game helpers.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/shooter_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/shooter_demo.dart",
+      "order": 104
+    },
+    {
+      "slug": "socket-host",
+      "title": "Socket Host",
+      "tagline": "Serves an interactive TUI over a raw TCP socket host.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/socket_host_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/socket_host_demo.dart",
+      "order": 105
+    },
+    {
+      "slug": "trace",
+      "title": "Trace Waterfall",
+      "tagline": "A request-trace waterfall viewer built on TuiTrace event shapes.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/trace_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/trace_demo.dart",
+      "order": 106
+    },
+    {
+      "slug": "unicode",
+      "title": "Unicode Inspector",
+      "tagline": "An interactive terminal text width inspector.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/unicode_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/unicode_demo.dart",
+      "order": 107,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "unicode",
+        "entrySource": "pkgs/artisanal/example/tui/unicode_demo.dart",
+        "entrySymbol": "UnicodeDemoModel"
+      }
     }
   ]
 }

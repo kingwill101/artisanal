@@ -130,6 +130,50 @@
 - [Views](https://artisanal.dev/docs/examples/tui/views): The views example demonstrates how to build a Bubble Tea application with multiple views and switch between them.
 - [Window Size](https://artisanal.dev/docs/examples/tui/window-size): The window-size example shows live terminal dimensions and resize handling.
 - [Zone](https://artisanal.dev/docs/examples/tui/zone): The zone example demonstrates clickable bubble zones.
+- [Agent Planner](https://artisanal.dev/docs/examples/tui/agent): Autonomous agent-loop demo on the Artisanal TEA runtime and agent surface.
+- [Agent Chat](https://artisanal.dev/docs/examples/tui/agent-chat): A scripted agent-chat demo built on the Artisanal TEA runtime and agent semantic surface.
+- [Agent Counter](https://artisanal.dev/docs/examples/tui/agent-counter): Minimal counter app that registers itself as an agent component.
+- [Docs Assistant](https://artisanal.dev/docs/examples/tui/assistant): Docs assistant chat demo built on the Artisanal TEA runtime.
+- [Bridge Host](https://artisanal.dev/docs/examples/tui/bridge-host): Demonstrates driving a TUI through TerminalBridge instead of stdio.
+- [JSON Bridge](https://artisanal.dev/docs/examples/tui/bridge-json): Demonstrates the JSON bridge protocol used by remote or browser hosts.
+- [Browser WebSocket Host](https://artisanal.dev/docs/examples/tui/browser-websocket): Serves a TUI to a browser over a WebSocket host server.
+- [Capability Probe](https://artisanal.dev/docs/examples/tui/capability-probe): One-shot terminal capability report covering environment, terminal replies, and derived graphics support.
+- [Component Host](https://artisanal.dev/docs/examples/tui/component-host): Hosts Bubbles text input and spinner child components through ComponentHost.
+- [Dashboard](https://artisanal.dev/docs/examples/tui/dashboard): A multi-panel ticking dashboard built on FrameView and UV draw painters.
+- [Deploy Wizard](https://artisanal.dev/docs/examples/tui/deploy): An inline deploy command demo built on ScreenMode.inline.
+- [Disk Usage Explorer](https://artisanal.dev/docs/examples/tui/disk): A disk-usage explorer over a synthetic seeded filesystem tree.
+- [Driven Agent](https://artisanal.dev/docs/examples/tui/driven): External-driver demo: a deterministic script drives a small hosted TEA app through AgentRuntime.snapshot and AgentRuntime.act.
+- [Earth Globe](https://artisanal.dev/docs/examples/tui/earth): A rotating terminal globe built from a deterministic sphere point set.
+- [Ember-lite](https://artisanal.dev/docs/examples/tui/ember-lite): An ember-lite cave shooter proof built on the J1 game helpers.
+- [Events Inspector](https://artisanal.dev/docs/examples/tui/events): An input/event inspector: every decoded TEA message appears in a scrolling log with a type badge.
+- [Command Finder](https://artisanal.dev/docs/examples/tui/finder): A fuzzy command finder demo built on IncrementalFilter and ListNavigationBehavior.
+- [Fireworks](https://artisanal.dev/docs/examples/tui/fireworks): A deterministic fireworks show rendered through a braille PixelCanvas.
+- [Fluid Flow](https://artisanal.dev/docs/examples/tui/fluid): A deterministic dye-in-fluid simulation rendered through a braille PixelCanvas.
+- [Frame Dashboard](https://artisanal.dev/docs/examples/tui/frame-dashboard): A responsive, core-only TEA dashboard using positioned styled strings.
+- [Frame Glide](https://artisanal.dev/docs/examples/tui/frame-glide): Gliding highlight and sliding panel in immediate-mode FrameView.
+- [Frame View](https://artisanal.dev/docs/examples/tui/frame-view): Immediate-mode TEA rendering without artisanal_widgets.
+- [Game Room](https://artisanal.dev/docs/examples/tui/game-room): A tiny tilemap room walked with the J1 game helpers.
+- [Globe](https://artisanal.dev/docs/examples/tui/globe): A rotating braille globe with 10° land bands, nine cities, and request arcs.
+- [Golden Demo](https://artisanal.dev/docs/examples/tui/golden-demo): Renderer and input-decoder parity demo with progress, hyperlinks, and log output.
+- [Dependency Graph](https://artisanal.dev/docs/examples/tui/graph): A force-directed monorepo dependency graph on a braille canvas.
+- [Ink Canvas](https://artisanal.dev/docs/examples/tui/ink): An ink-on-paper drawing surface rendered through a braille PixelCanvas.
+- [Koi Pond](https://artisanal.dev/docs/examples/tui/koi): A deterministic koi pond rendered through a half-block PixelCanvas.
+- [Layout Splits](https://artisanal.dev/docs/examples/tui/layout-splits): An interactive FrameLayout split, nesting, and resize demo.
+- [Log Explorer](https://artisanal.dev/docs/examples/tui/logs): A streaming log explorer demo built on IncrementalFilter and ListNavigationBehavior.
+- [Metadata View](https://artisanal.dev/docs/examples/tui/metadata): Demonstrates using the View object to control terminal metadata like window title and progress bars, and compressAnsi output optimization.
+- [Million Rows](https://artisanal.dev/docs/examples/tui/million): A one-million-row explorer whose rows are generated on demand by index.
+- [Prompt Showcase](https://artisanal.dev/docs/examples/tui/prompts): Console prompt showcase for text, select, confirm, secret, number, and multi-select prompts.
+- [Radar](https://artisanal.dev/docs/examples/tui/radar): A rotating radar sweep display with phosphor trail and fading blips.
+- [Regions](https://artisanal.dev/docs/examples/tui/regions): A choropleth-style region map over a coarse seeded Voronoi grid.
+- [Ridgeline](https://artisanal.dev/docs/examples/tui/ridgeline): Latency histogram ridgelines scrolling back in braille with live stats.
+- [Rollout Simulator](https://artisanal.dev/docs/examples/tui/rollout): A staged percentage-rollout and feature-flag simulator.
+- [Runner](https://artisanal.dev/docs/examples/tui/runner): An endless runner built on the J1 game helpers.
+- [Selection](https://artisanal.dev/docs/examples/tui/selection): A selection demo built on CollectionBehavior, ListNavigationBehavior, and a controlled SelectionBehavior host.
+- [Shader Showcase](https://artisanal.dev/docs/examples/tui/shader): A frame-rate TUI shader showcase built on Ultraviolet's drawShader.
+- [Shooter](https://artisanal.dev/docs/examples/tui/shooter): A top-down arena shooter built on the J1 game helpers.
+- [Socket Host](https://artisanal.dev/docs/examples/tui/socket-host): Serves an interactive TUI over a raw TCP socket host.
+- [Trace Waterfall](https://artisanal.dev/docs/examples/tui/trace): A request-trace waterfall viewer built on TuiTrace event shapes.
+- [Unicode Inspector](https://artisanal.dev/docs/examples/tui/unicode): An interactive terminal text width inspector.
 
 ### artisanal_widgets
 
