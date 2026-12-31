@@ -6,16 +6,17 @@
 //   2. copies the VHS-recorded GIF into website/static/gifs/;
 //   3. writes docs/examples/<category>/<slug>.md with Preview/Code tabs
 //      (Docusaurus <Tabs>) plus a "Run it" block. Entries with
-//      `browser.supported: true` render the live <LiveExample> component in
-//      the Preview tab (the GIF, when present, stays as a collapsed fallback).
+//      `browser.supported: true` render the live <LiveExample> component above
+//      the tabs so it is visible without selecting a tab; the Preview tab is
+//      kept only when a GIF exists (otherwise the tabs contain Code alone).
 //   4. writes docs/examples/index.md, the gallery landing page that groups
 //      every registry entry by category (alphabetical, matching llms.txt),
 //      with a runtime badge and a source reference per entry.
 //
 // Generated output (docs/examples/, website/static/gifs/) is gitignored and
-// rebuilt by `npm run sync:examples`, which also runs automatically before
-// `npm run build` and `npm start` via prebuild/prestart hooks. `npm run
-// build:live-demos` compiles the browser demos from the same registry.
+// rebuilt by `npm run sync:examples`, which also runs automatically via the
+// `npm run build` and `prestart` chains. `npm run build:live-demos` compiles
+// the browser demos from the same registry.
 // To add an example: record its GIF (see pkgs/*/example/.vhs/README.md),
 // then append one entry to examples.json (add `browser` for a live demo).
 import {
@@ -162,25 +163,46 @@ function pageFor(entry, gifFile, fence, source) {
   const liveImport = live
     ? `import LiveExample from '@site/src/components/LiveExample';\n`
     : '';
-  let preview;
+  let body;
   if (live) {
-    const previewParts = [
-      `<LiveExample demoId={${JSON.stringify(entry.browser.entryId)}} title={${JSON.stringify(entry.title)}} />`,
-    ];
-    if (gifFile) {
-      previewParts.push(
-        '',
-        '<details>',
-        '<summary>Recorded preview (GIF)</summary>',
-        '',
-        `![${entry.title} demo](/gifs/${gifFile})`,
-        '',
-        '</details>',
-      );
-    }
-    preview = previewParts.join('\n');
+    // The live demo sits above the tabs so it is always visible regardless of
+    // which tab Docusaurus remembers from a previous visit. It mounts once.
+    const liveBlock = `<LiveExample demoId={${JSON.stringify(entry.browser.entryId)}} title={${JSON.stringify(entry.title)}} />`;
+    const previewTab = gifFile
+      ? `<TabItem value="preview" label="Preview" default>
+
+![${entry.title} demo](/gifs/${gifFile})
+
+</TabItem>
+`
+      : '';
+    const codeDefault = gifFile ? '' : ' default';
+    body = `${liveBlock}
+
+<Tabs>
+${previewTab}<TabItem value="code" label="Code"${codeDefault}>
+
+${fence}dart title="${entry.source}"
+${source}
+${fence}
+
+</TabItem>
+</Tabs>`;
   } else {
-    preview = `![${entry.title} demo](/gifs/${gifFile})`;
+    body = `<Tabs>
+<TabItem value="preview" label="Preview" default>
+
+![${entry.title} demo](/gifs/${gifFile})
+
+</TabItem>
+<TabItem value="code" label="Code">
+
+${fence}dart title="${entry.source}"
+${source}
+${fence}
+
+</TabItem>
+</Tabs>`;
   }
   return `---
 title: ${frontmatterValue(entry.title)}
@@ -192,20 +214,7 @@ import TabItem from '@theme/TabItem';
 
 ${entry.tagline}
 
-<Tabs>
-<TabItem value="preview" label="Preview" default>
-
-${preview}
-
-</TabItem>
-<TabItem value="code" label="Code">
-
-${fence}dart title="${entry.source}"
-${source}
-${fence}
-
-</TabItem>
-</Tabs>
+${body}
 
 ## Run it
 

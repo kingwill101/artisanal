@@ -1,6 +1,8 @@
 // End-to-end check for the Docusaurus live demos (run from repo root:
 // `node website/scripts/verify-live-demos.mjs` after `npm run build` in website/). Mirrors the CDP
 // pattern from pkgs/artisanal/example/web_demos/tool/verify_headless.mjs.
+// Verifies that live demos render above the tabs, load lazily, stay alive
+// across off-screen scrolls, and preserve focus/input behavior.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -286,6 +288,22 @@ try {
 
   // ---- Counter page (TEA, deferred chunk) ----
   await navigate('/docs/examples/core/counter/');
+  const counterPlacement = await evaluate(`(() => {
+    const figure = document.querySelector('figure[data-live-demo]');
+    const tabs = document.querySelector('.tabs-container');
+    if (!figure) return null;
+    return {
+      insideTabs: !!(tabs && tabs.contains(figure)),
+      beforeTabs: !tabs || !!(figure.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING),
+      visibleHeight: figure.getBoundingClientRect().height,
+      tabLabels: [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
+    };
+  })()`);
+  assert(counterPlacement, 'counter live demo figure missing');
+  assert(!counterPlacement.insideTabs && counterPlacement.beforeTabs, 'counter live demo must render above the tabs');
+  assert(counterPlacement.visibleHeight > 0, 'counter live demo is not visible by default');
+  assert(!counterPlacement.tabLabels.includes('Preview'), `counter should omit Preview tab without a GIF: ${JSON.stringify(counterPlacement.tabLabels)}`);
+  summary.checks.push('counter: live demo renders above tabs with no Preview tab when no GIF');
   const counterInitial = await waitReady('counter');
   assert(counterInitial.canvasExists, 'counter canvas missing');
   assert(counterInitial.nonBlack > 1000, `counter canvas looks blank (${counterInitial.nonBlack})`);
@@ -357,9 +375,12 @@ try {
   await pressKey('ArrowDown');
   const counterResizedDown = await evaluate(STAGE_INFO);
   assert(counterResizedDown.hash === counterResized.hash, 'ArrowDown after resize did not return to baseline');
+  await pressKey('ArrowUp');
+  const counterKept = await evaluate(STAGE_INFO);
+  assert(counterKept.hash === counterResizedUp.hash, 'ArrowUp did not restore count=1 frame');
   summary.checks.push('counter: container resize updates canvas backing size and still accepts keys');
 
-  // Off-screen stop + restart on re-entry.
+  // Keep-alive: scrolling off-screen must not stop or restart the session.
   await evaluate(`(() => {
     const spacer = document.createElement('div');
     spacer.id = 'verify-spacer';
@@ -370,31 +391,42 @@ try {
   })()`);
   await sleep(300);
   await evaluate('window.scrollTo(0, 2600)');
-  await waitFor(async () => {
-    const state = await evaluate(STAGE_INFO);
-    return state && !state.canvasExists;
-  }, 'off-screen stop removes canvas', 8000);
+  await sleep(500);
   assert(await evaluate('window.scrollY > 0'), 'page did not scroll off-screen');
-  summary.checks.push('counter: off-screen IntersectionObserver stop removes canvas');
+  const counterOffscreen = await evaluate(STAGE_INFO);
+  assert(counterOffscreen.canvasExists && counterOffscreen.readyAttr === 'true', 'off-screen scroll removed counter canvas');
+  assert(counterOffscreen.hash === counterKept.hash, `off-screen scroll changed counter state (hash ${counterOffscreen.hash} vs ${counterKept.hash})`);
+  summary.checks.push('counter: off-screen scroll keeps session alive and state intact');
 
   await evaluate('window.scrollTo(0, 0)');
-  await waitFor(async () => {
-    const state = await evaluate(STAGE_INFO);
-    return state && state.canvasExists && state.readyAttr === 'true' && state.hash !== null;
-  }, 're-entry restart first frame', 12000);
-  await sleep(250);
-  const counterRestarted = await evaluate(STAGE_INFO);
-  // Card size is still resized from before; fresh model frame should match the
-  // resized baseline (count=0), not the pre-resize frame.
-  assert(counterRestarted.hash === counterResized.hash, `restart did not reset counter (hash ${counterRestarted.hash} vs ${counterResized.hash})`);
-  assert(counterRestarted.canvasWidth === counterResized.canvasWidth && counterRestarted.canvasHeight === counterResized.canvasHeight, 'restart canvas size differs');
-  summary.checks.push('counter: re-entry restarts fresh session at resized size with count=0');
+  await sleep(400);
+  const counterReturned = await evaluate(STAGE_INFO);
+  assert(counterReturned.canvasExists && counterReturned.readyAttr === 'true', 'return scroll removed counter canvas');
+  assert(counterReturned.hash === counterKept.hash, `return scroll restarted counter (hash ${counterReturned.hash} vs ${counterKept.hash})`);
+  assert(counterReturned.canvasWidth === counterResized.canvasWidth && counterReturned.canvasHeight === counterResized.canvasHeight, 'return scroll changed canvas size');
+  summary.checks.push('counter: return scroll preserves the same session and state');
 
   // Cleanup spacer for next page.
   await evaluate(`(() => { document.getElementById('verify-spacer')?.remove(); return true; })()`);
 
   // ---- Widgets page (linear_progress_indicator, generated wrapper) ----
   await navigate('/docs/examples/widgets/linear_progress_indicator/');
+  const widgetsPlacement = await evaluate(`(() => {
+    const figure = document.querySelector('figure[data-live-demo]');
+    const tablist = document.querySelector('[role="tablist"]');
+    if (!figure || !tablist) return null;
+    return {
+      insideTabs: !!figure.closest('.tabs-container'),
+      beforeTabs: !!(figure.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING),
+      visibleHeight: figure.getBoundingClientRect().height,
+      tabLabels: [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
+    };
+  })()`);
+  assert(widgetsPlacement, 'widgets live demo or tabs missing');
+  assert(!widgetsPlacement.insideTabs && widgetsPlacement.beforeTabs, 'widgets live demo must render above the tabs');
+  assert(widgetsPlacement.visibleHeight > 0, 'widgets live demo is not visible by default');
+  assert(widgetsPlacement.tabLabels.includes('Preview'), `widgets page should keep the Preview tab for its GIF: ${JSON.stringify(widgetsPlacement.tabLabels)}`);
+  summary.checks.push('widgets: live demo renders above tabs with Preview GIF tab intact');
   const widgetsInitial = await waitReady('linear_progress_indicator');
   assert(widgetsInitial.canvasExists, 'widgets canvas missing');
   assert(widgetsInitial.nonBlack > 500, `widgets canvas looks blank (${widgetsInitial.nonBlack})`);
@@ -425,7 +457,10 @@ try {
   assert(widgetsMinus.hash === widgetsInitial.hash, 'pressing - did not restore widgets baseline');
   summary.checks.push('widgets: click-to-focus + = / - round-trip updates progress value');
 
-  // Stop on off-screen for widgets too.
+  // Keep-alive on off-screen scroll for widgets too.
+  await pressKey('=');
+  const widgetsKept = await evaluate(STAGE_INFO);
+  assert(widgetsKept.hash !== widgetsInitial.hash, 'pressing = did not set a distinct widgets state');
   await evaluate(`(() => {
     const spacer = document.createElement('div');
     spacer.id = 'verify-spacer';
@@ -434,11 +469,16 @@ try {
     window.scrollTo(0, 2600);
     return true;
   })()`);
-  await waitFor(async () => {
-    const state = await evaluate(STAGE_INFO);
-    return state && !state.canvasExists;
-  }, 'widgets off-screen stop removes canvas', 8000);
-  summary.checks.push('widgets: off-screen stop removes canvas');
+  await sleep(500);
+  assert(await evaluate('window.scrollY > 0'), 'widgets page did not scroll off-screen');
+  const widgetsOffscreen = await evaluate(STAGE_INFO);
+  assert(widgetsOffscreen.canvasExists && widgetsOffscreen.readyAttr === 'true', 'off-screen scroll removed widgets canvas');
+  assert(widgetsOffscreen.hash === widgetsKept.hash, `off-screen scroll changed widgets state (hash ${widgetsOffscreen.hash} vs ${widgetsKept.hash})`);
+  await evaluate('window.scrollTo(0, 0)');
+  await sleep(400);
+  const widgetsReturned = await evaluate(STAGE_INFO);
+  assert(widgetsReturned.canvasExists && widgetsReturned.hash === widgetsKept.hash, 'return scroll restarted widgets demo');
+  summary.checks.push('widgets: off-screen scroll keeps session alive and state intact');
 
   assert(consoleErrors.length === 0, 'console errors: ' + consoleErrors.join(' | '));
   assert(exceptions.length === 0, 'uncaught exceptions: ' + exceptions.join(' | '));

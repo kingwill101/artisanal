@@ -1,3 +1,7 @@
+// Deploying serves ./build as static assets. Produce it with `npm run build`
+// (which chains sync:examples, generate:llms, and build:live-demos) before
+// `wrangler deploy`; a bare `docusaurus build` skips generated pages and
+// leaves /live-demos/* missing.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "artisanal",

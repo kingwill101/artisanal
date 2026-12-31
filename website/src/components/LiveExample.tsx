@@ -19,18 +19,21 @@ type LiveDemoApi = {
   start: (id: string, containerId: string) => Promise<LiveDemoHandle>;
 };
 
+type CompiledWasmApp = {
+  instantiate: (
+    imports: Record<string, unknown>,
+    options: {
+      loadDeferredModules: (
+        names: string[],
+        loadModule: (name: string, source: Response | ArrayBuffer) => Promise<void>,
+      ) => Promise<void>;
+    },
+  ) => Promise<{invokeMain: (...args: unknown[]) => void}>;
+};
+
 type DartWasmModule = {
-  compileStreaming: (source: Promise<Response>) => Promise<{
-    instantiate: (
-      imports: Record<string, unknown>,
-      options: {
-        loadDeferredModules: (
-          names: string[],
-          loadModule: (name: string, source: Response | ArrayBuffer) => Promise<void>,
-        ) => Promise<void>;
-      },
-    ) => Promise<{invokeMain: (...args: unknown[]) => void}>;
-  }>;
+  compileStreaming?: (source: Promise<Response>) => Promise<CompiledWasmApp>;
+  compile: (bytes: ArrayBuffer) => Promise<CompiledWasmApp>;
 };
 
 type LiveRuntime = {api: LiveDemoApi};
@@ -45,18 +48,44 @@ declare global {
 // owns its own container, program, and lifecycle handle.
 const runtimePromises = new Map<string, Promise<LiveRuntime>>();
 
+async function compileApplication(
+  module: DartWasmModule,
+  wasmUrl: string,
+): Promise<CompiledWasmApp> {
+  if (typeof WebAssembly === 'undefined') {
+    throw new Error('This browser does not support WebAssembly.');
+  }
+  if (
+    typeof WebAssembly.compileStreaming === 'function' &&
+    typeof module.compileStreaming === 'function'
+  ) {
+    try {
+      return await module.compileStreaming(fetch(wasmUrl));
+    } catch {
+      // Static hosts often serve .wasm as application/octet-stream (or another
+      // non-wasm MIME), which makes compileStreaming reject even though the
+      // bytes are valid. Fall through to compiling the fetched bytes instead.
+    }
+  }
+  const response = await fetch(wasmUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch live demo wasm (${response.status})`);
+  }
+  const bytes = await response.arrayBuffer();
+  // The generated loader's compile() is WebAssembly.compile(bytes, builtins);
+  // compiling from bytes avoids any HTTP MIME check.
+  return module.compile(bytes);
+}
+
 async function loadRuntime(basePath: string): Promise<LiveRuntime> {
   const existing = runtimePromises.get(basePath);
   if (existing) return existing;
   const promise = (async () => {
-    if (typeof WebAssembly === 'undefined' || !('compileStreaming' in WebAssembly)) {
-      throw new Error('This browser does not support WebAssembly streaming compilation.');
-    }
     const baseUrl = new URL(basePath, window.location.href);
     const loaderUrl = new URL('live-demos.mjs', baseUrl).href;
     const wasmUrl = new URL('live-demos.wasm', baseUrl).href;
     const module = (await import(/* webpackIgnore: true */ loaderUrl)) as DartWasmModule;
-    const app = await module.compileStreaming(fetch(wasmUrl));
+    const app = await compileApplication(module, wasmUrl);
     const instance = await app.instantiate(
       {},
       {
@@ -66,7 +95,10 @@ async function loadRuntime(basePath: string): Promise<LiveRuntime> {
             if (!response.ok) {
               throw new Error(`Failed to load live demo chunk ${name} (${response.status})`);
             }
-            await loadModule(name, response);
+            // Hand the loader bytes rather than a Response: the generated
+            // loader calls compileStreaming for Response sources, which fails
+            // under a non-wasm MIME. ArrayBuffer routes through WebAssembly.compile.
+            await loadModule(name, await response.arrayBuffer());
           }
         },
       },
@@ -79,7 +111,11 @@ async function loadRuntime(basePath: string): Promise<LiveRuntime> {
     return {api};
   })();
   runtimePromises.set(basePath, promise);
-  promise.catch(() => runtimePromises.delete(basePath));
+  promise.catch(() => {
+    if (runtimePromises.get(basePath) === promise) {
+      runtimePromises.delete(basePath);
+    }
+  });
   return promise;
 }
 
@@ -95,8 +131,9 @@ type Status = 'idle' | 'loading' | 'ready' | 'error';
 
 /**
  * Lazily loads the deferred Dart dispatcher and hosts one demo in a sized,
- * focus-gated card. Off-screen cards stop their browser host and restart fresh
- * when they scroll back into view.
+ * focus-gated card. Visibility only gates the initial load; once mounted the
+ * session stays alive so scrolling away and back preserves demo state. Hover
+ * or keyboard focus warms the card before it reaches the viewport center.
  */
 export default function LiveExample({
   demoId,
@@ -113,9 +150,14 @@ export default function LiveExample({
   const handleRef = useRef<LiveDemoHandle | null>(null);
   const sessionRef = useRef(0);
   const [inView, setInView] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+
+  // Only the initial visibility matters; once warmed, scrolling away must not
+  // stop the session. Hover/focus also arm the load before scroll-center.
+  const warm = useCallback(() => setInView(true), []);
 
   useEffect(() => {
     const target = cardRef.current;
@@ -126,8 +168,10 @@ export default function LiveExample({
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[entries.length - 1];
-        if (entry) setInView(entry.isIntersecting);
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
       },
       {rootMargin: '120px 0px', threshold: 0.01},
     );
@@ -193,11 +237,22 @@ export default function LiveExample({
       if (handle) handle.stop();
       if (handleRef.current === handle) handleRef.current = null;
     };
-  }, [inView, basePath, demoId, containerId]);
+  }, [inView, attempt, basePath, demoId, containerId]);
 
   const focusDemo = useCallback(() => {
     handleRef.current?.focus();
   }, []);
+
+  const retry = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      runtimePromises.delete(basePath);
+      setStatus('loading');
+      setError(null);
+      setAttempt((value) => value + 1);
+    },
+    [basePath],
+  );
 
   const label = title ?? `Live demo: ${demoId}`;
   return (
@@ -207,6 +262,8 @@ export default function LiveExample({
       aria-label={label}
       data-live-demo={demoId}
       data-live-demo-state={status}
+      onMouseEnter={warm}
+      onFocus={warm}
     >
       <div
         className={styles.stage}
@@ -222,9 +279,20 @@ export default function LiveExample({
             className={`${styles.overlay} ${status === 'error' ? styles.error : ''}`}
             role={status === 'error' ? 'alert' : 'status'}
           >
-            {status === 'error'
-              ? `Live demo failed to load: ${error ?? 'unknown error'}`
-              : 'Loading live demo…'}
+            {status === 'error' ? (
+              <>
+                <span>Live demo failed to load: {error ?? 'unknown error'}</span>
+                <button
+                  type="button"
+                  className={styles.retryButton}
+                  onClick={retry}
+                >
+                  Retry
+                </button>
+              </>
+            ) : (
+              'Loading live demo…'
+            )}
           </div>
         )}
         {status === 'ready' && (

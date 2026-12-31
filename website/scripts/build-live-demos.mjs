@@ -16,8 +16,8 @@
 //   4. writes a manifest.json describing the published demos and files.
 //
 // Generated source and published artifacts are gitignored build outputs (see
-// website/.gitignore). Run via `npm run build:live-demos` (wired into prestart
-// and prebuild next to sync:examples).
+// website/.gitignore). Run via `npm run build:live-demos` (wired into the
+// `npm run build` and `prestart` chains next to sync:examples).
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
