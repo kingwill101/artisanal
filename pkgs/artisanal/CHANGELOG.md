@@ -26,6 +26,17 @@
   reveal-offset calculation (scrolls just enough to show the item, clamps to
   `[0, maxOffset]`, aligns tall items to their leading edge, and leaves
   already-visible items untouched).
+- `Layout.truncate` now uses ultraviolet grapheme-cluster width semantics
+  (`stringWidth`) instead of first-code-point width plus a local VS16 special
+  case, so flags, ZWJ sequences, keycaps, skin-tone modifiers, combining
+  marks, variation selectors and `ambiguousWidth`/`emojiPresentationWidth`
+  configuration are measured consistently. It keeps its ANSI-aware contract:
+  7/8-bit CSI, OSC, DCS/SOS/PM/APC, charset and simple two-byte escape
+  sequences pass through without consuming width or being split. Negative
+  widths and widths smaller than the ellipsis return empty (matching
+  ultraviolet `truncateText`). `Layout` width caches now invalidate when
+  `ambiguousWidth` changes. `Border` edge measurement uses the same ultraviolet
+  cluster-width helper instead of its local rune table.
 - Added `IncrementalFilter<T>` to `package:artisanal/behaviors.dart` (also
   re-exported from `runtime.dart`/`tui.dart`): pull-based, deterministic
   budgeted filtering over items fed in append-only batches (`addAll`,

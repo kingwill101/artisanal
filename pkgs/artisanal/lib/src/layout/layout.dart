@@ -37,7 +37,6 @@ import '../style/color.dart';
 import '../style/style.dart';
 
 import 'package:ultraviolet/unicode.dart' as uni;
-import 'package:ultraviolet/unicode.dart' show runeWidth;
 
 import '../tui/trace.dart';
 
@@ -248,10 +247,15 @@ class Layout {
   );
 
   static int _cachedEmojiWidth = uni.emojiPresentationWidth;
+  static int _cachedAmbiguousWidth = uni.ambiguousWidth;
 
-  static void _checkEmojiWidth() {
-    if (_cachedEmojiWidth == uni.emojiPresentationWidth) return;
+  static void _checkWidthConfig() {
+    if (_cachedEmojiWidth == uni.emojiPresentationWidth &&
+        _cachedAmbiguousWidth == uni.ambiguousWidth) {
+      return;
+    }
     _cachedEmojiWidth = uni.emojiPresentationWidth;
+    _cachedAmbiguousWidth = uni.ambiguousWidth;
     _visibleLengthCache.clear();
     _getWidthCache.clear();
   }
@@ -324,7 +328,7 @@ class Layout {
   ///
   /// Accounts for double-width characters (CJK, emoji, etc.).
   static int visibleLength(String text) {
-    _checkEmojiWidth();
+    _checkWidthConfig();
     // ASCII-first for short strings only: the scan beats a
     // hash-map probe at cell/grapheme sizes, while longer
     // repeated strings are cheaper via the cache below. ASCII
@@ -928,7 +932,7 @@ class Layout {
 
   /// Gets the width of a block of text (maximum line width).
   static int getWidth(String content) {
-    _checkEmojiWidth();
+    _checkWidthConfig();
     final cached = _getWidthCache[content];
     if (cached != null) return cached;
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
@@ -970,35 +974,36 @@ class Layout {
 
   /// Truncates text to a maximum width, adding an ellipsis if needed.
   ///
-  /// Handles ANSI codes properly (though imperfectly for mid-sequence
-  /// truncation). Uses grapheme-cluster iteration and proper display-width
-  /// accounting so that CJK, emoji, and variation-selector characters are
-  /// measured correctly.
+  /// Width accounting follows ultraviolet's grapheme-cluster rules (the same
+  /// semantics as `truncateText`/`stringWidth`): flags, ZWJ sequences, keycaps,
+  /// skin-tone modifiers, combining marks and variation selectors are measured
+  /// as atomic clusters and never split. ANSI escape sequences are passed
+  /// through without consuming display width and are never split mid-sequence.
   static String truncate(
     String text,
     int maxWidth, {
     String ellipsis = EllipsisChars.horizontal,
   }) {
+    if (maxWidth <= 0) return '';
     final visible = visibleLength(text);
     if (visible <= maxWidth) return text;
 
     final ellipsisWidth = visibleLength(ellipsis);
     final targetLen = maxWidth - ellipsisWidth;
-    if (targetLen <= 0) {
-      // Even the ellipsis doesn't fit — return as much of it as we can.
-      return ellipsis.substring(0, maxWidth);
-    }
+    if (targetLen < 0) return '';
+    if (targetLen == 0) return ellipsis;
 
-    // Walk through the text by UTF-16 index, but measure grapheme clusters
-    // for display-width. ANSI escape sequences are passed through without
-    // consuming any display budget.
+    // Walk through the text by UTF-16 index, measuring each grapheme cluster
+    // with ultraviolet's cluster width rules. ANSI escape sequences are
+    // passed through without consuming any display budget.
     var currentLen = 0;
-    var result = StringBuffer();
+    final result = StringBuffer();
     var i = 0;
 
     while (i < text.length && currentLen < targetLen) {
       // Pass through ANSI escape/control sequences without consuming width.
-      if (text[i] == '\x1B') {
+      final codeUnit = text.codeUnitAt(i);
+      if (codeUnit == 0x1B || (codeUnit >= 0x80 && codeUnit <= 0x9F)) {
         final end = _ansiSequenceEnd(text, i);
         if (end >= i) {
           result.write(text.substring(i, end + 1));
@@ -1011,12 +1016,7 @@ class Layout {
       final (:grapheme, :nextIndex) = uni.readGraphemeAt(text, i);
       if (grapheme.isEmpty) break;
 
-      var w = runeWidth(uni.firstCodePoint(grapheme));
-      // FE0F (emoji presentation selector) upgrades a narrow base to width 2,
-      // matching the logic in stringWidth().
-      if (w == 1 && grapheme.length > 1 && grapheme.contains('\uFE0F')) {
-        w = 2;
-      }
+      final w = uni.stringWidth(grapheme);
 
       // Don't exceed the target width.
       if (currentLen + w > targetLen) break;
@@ -1031,38 +1031,69 @@ class Layout {
     return result.toString();
   }
 
+  /// Returns the index of the final code unit of the ANSI/control sequence
+  /// starting at [start], or -1 when [start] does not begin one.
   static int _ansiSequenceEnd(String text, int start) {
     if (start < 0 || start >= text.length) return -1;
-    if (text.codeUnitAt(start) != 0x1B) return -1;
-    if (start + 1 >= text.length) return start;
+    final codeUnit = text.codeUnitAt(start);
 
-    final next = text.codeUnitAt(start + 1);
-
-    // CSI: ESC [ ... final-byte(@-~)
-    if (next == 0x5B) {
-      for (var i = start + 2; i < text.length; i++) {
-        final c = text.codeUnitAt(i);
-        if (c >= 0x40 && c <= 0x7E) return i;
+    if (codeUnit == 0x1B) {
+      if (start + 1 >= text.length) return start;
+      final next = text.codeUnitAt(start + 1);
+      if (next == 0x5B) return _csiEnd(text, start + 2); // ESC [
+      if (next == 0x5D) {
+        return _stringControlEnd(text, start + 2, allowBel: true);
       }
-      return text.length - 1;
+      if (next == 0x50 || // DCS
+          next == 0x58 || // SOS
+          next == 0x5E || // PM
+          next == 0x5F) {
+        return _stringControlEnd(text, start + 2, allowBel: false);
+      }
+      if ((next == 0x28 || next == 0x29) && start + 2 < text.length) {
+        // Character-set selection: ESC ( / ESC ) + designator.
+        return start + 2;
+      }
+      // Simple 2-byte escape sequence fallback (ESC 7, ESC 8, etc.).
+      return start + 1;
     }
 
-    // OSC: ESC ] ... BEL or ST(ESC \)
-    if (next == 0x5D) {
-      for (var i = start + 2; i < text.length; i++) {
-        final c = text.codeUnitAt(i);
-        if (c == 0x07) return i;
-        if (c == 0x1B &&
-            i + 1 < text.length &&
-            text.codeUnitAt(i + 1) == 0x5C) {
-          return i + 1;
-        }
-      }
-      return text.length - 1;
+    if (codeUnit == 0x9B) return _csiEnd(text, start + 1); // 8-bit CSI
+    if (codeUnit == 0x9D) {
+      return _stringControlEnd(text, start + 1, allowBel: false);
     }
+    if (codeUnit == 0x90 || // 8-bit DCS
+        codeUnit == 0x98 || // 8-bit SOS
+        codeUnit == 0x9E || // 8-bit PM
+        codeUnit == 0x9F) {
+      // 8-bit APC
+      return _stringControlEnd(text, start + 1, allowBel: false);
+    }
+    return -1;
+  }
 
-    // Simple 2-byte escape sequence fallback.
-    return start + 1;
+  static int _csiEnd(String text, int start) {
+    for (var i = start; i < text.length; i++) {
+      final c = text.codeUnitAt(i);
+      if (c >= 0x40 && c <= 0x7E) return i;
+    }
+    return text.length - 1;
+  }
+
+  static int _stringControlEnd(
+    String text,
+    int start, {
+    required bool allowBel,
+  }) {
+    for (var i = start; i < text.length; i++) {
+      final c = text.codeUnitAt(i);
+      if (allowBel && c == 0x07) return i;
+      if (c == 0x9C) return i; // 8-bit ST
+      if (c == 0x1B && i + 1 < text.length && text.codeUnitAt(i + 1) == 0x5C) {
+        return i + 1;
+      }
+    }
+    return text.length - 1;
   }
 
   /// Truncates each line of text to a maximum width.

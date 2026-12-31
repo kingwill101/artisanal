@@ -433,12 +433,19 @@ class Border {
     return maxWidth;
   }
 
-  /// Returns the maximum display width of any rune in a string.
+  /// Returns the maximum display width of any grapheme in a string.
+  ///
+  /// Border glyphs are single-cell box/block/ASCII characters (enforced by
+  /// [_validateSingleCell] using [Layout.visibleLength]), so measuring with
+  /// ultraviolet's cluster width keeps border geometry consistent with the
+  /// same width rules used by layout and validation. The earlier local rune
+  /// table disagreed with cluster width for combining/emoji sequences and
+  /// was redundant for single-cell glyphs.
   static int _maxRuneWidth(String s) {
     if (s.isEmpty) return 0;
     var maxWidth = 0;
     for (final g in uni.graphemes(s)) {
-      final w = _runeWidth(uni.firstCodePoint(g));
+      final w = uni.stringWidth(g);
       if (w > maxWidth) {
         maxWidth = w;
       }
@@ -467,25 +474,6 @@ class Border {
         'Border glyphs must occupy one cell',
       );
     }
-  }
-
-  /// Returns the display width of a single rune.
-  static int _runeWidth(int rune) {
-    // Full-width characters (CJK, emoji, etc.)
-    if ((rune >= 0x1100 && rune <= 0x115F) || // Hangul Jamo
-        (rune >= 0x2E80 && rune <= 0x9FFF) || // CJK
-        (rune >= 0xAC00 && rune <= 0xD7A3) || // Hangul Syllables
-        (rune >= 0xF900 && rune <= 0xFAFF) || // CJK Compatibility
-        (rune >= 0xFE10 && rune <= 0xFE1F) || // Vertical Forms
-        (rune >= 0xFE30 && rune <= 0xFE6F) || // CJK Compatibility Forms
-        (rune >= 0xFF00 && rune <= 0xFF60) || // Fullwidth ASCII
-        (rune >= 0xFFE0 && rune <= 0xFFE6) || // Fullwidth symbols
-        (rune >= 0x20000 && rune <= 0x3FFFF) || // CJK Extensions
-        (rune >= 0x1F300 && rune <= 0x1F9FF)) {
-      // Emoji
-      return 2;
-    }
-    return 1;
   }
 
   /// Creates a copy with the specified values replaced.
