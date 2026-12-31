@@ -52,7 +52,7 @@ agent/MCP, browser runtime) over the local clone in
 
 - [x] A1. Research all tui docs/src/examples (7 scouts) — synthesis in thread
 - [ ] A2. Persist catalog as a repo doc (this file's companion) — `in-progress` (catalog worker: research/tui_catalog.md)
-- [ ] A3. Behavior contract decision record (see E1) — `in-progress` (decision-record worker: research/behavior_contract.md)
+- [x] A3. Behavior contract decision record (see E1) — done, merged (`research/behavior_contract.md`, code-cited)
 
 ## B. Browser demos (no server) — docs-site critical path
 
