@@ -1,5 +1,6 @@
 import 'package:artisanal/style.dart' show Layout;
-import 'package:artisanal/terminal.dart' show KeyType;
+import 'package:artisanal/terminal.dart' show Key, KeyType;
+import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:test/test.dart';
@@ -15,6 +16,7 @@ import '../../example/data_table/main.dart' as table;
 import '../../example/dataviz/main.dart' as dataviz;
 import '../../example/decorated_box/main.dart' as decorated;
 import '../../example/decoration/main.dart' as decoration;
+import '../../example/desktop/main.dart' as desktop;
 import '../../example/dropdown_button/main.dart' as dropdown;
 import '../../example/flex_layout/main.dart' as flex;
 import '../../example/focus/main.dart' as focus;
@@ -62,6 +64,7 @@ final _examples = <({String name, w.Widget Function() create})>[
   (name: 'dataviz', create: dataviz.DataVizDemo.new),
   (name: 'decorated_box', create: decorated.DecoratedBoxExample.new),
   (name: 'decoration', create: decoration.DecorationShowcase.new),
+  (name: 'desktop', create: desktop.DesktopDemo.new),
   (name: 'dropdown_button', create: dropdown.DropdownButtonShowcase.new),
   (name: 'flex_layout', create: flex.FlexShowcase.new),
   (name: 'focus', create: focus.FocusDemo.new),
@@ -130,6 +133,137 @@ void main() {
       expect(tester.find.text('Sidebar (right)'), isTrue);
     },
   );
+
+  group('desktop showcase', () {
+    test(
+      'renders windows, taskbar, clock, and activates on click/F6',
+      () async {
+        final tester = WidgetTester(screenWidth: 90, screenHeight: 26);
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(
+          desktop.DesktopDemo(clock: () => DateTime(2025, 1, 2, 3, 4, 5)),
+        );
+        expect(tester.find.text('○ Logs'), isTrue);
+        expect(tester.find.text('○ Notes'), isTrue);
+        expect(tester.find.text('○ Files'), isTrue);
+        expect(tester.find.text('● Settings'), isTrue);
+        expect(tester.find.text('[boot] desktop surface ready'), isTrue);
+        expect(tester.find.text('Ship desktop demo'), isTrue);
+        expect(tester.find.text('README.md'), isTrue);
+        expect(tester.find.text('03:04:05'), isTrue);
+        expect(tester.find.text('Windows'), isTrue);
+
+        // Clicking an inactive title raises and activates that window.
+        tester.tap(tester.find.textLocation('○ Notes'));
+        tester.pump();
+        expect(tester.find.text('● Notes'), isTrue);
+        expect(tester.find.text('○ Settings'), isTrue);
+
+        // F6 cycles to the next open window.
+        tester.sendSpecialKey(KeyType.f6);
+        tester.pump();
+        expect(tester.find.text('● Files'), isTrue);
+
+        // The taskbar launcher cycles to the following open window.
+        tester.tap(tester.find.byKeyLocation(const w.Key('task-launcher')));
+        tester.pump();
+        expect(tester.find.text('● Settings'), isTrue);
+      },
+    );
+
+    test('closes windows via pointer button and Alt+W', () async {
+      final tester = WidgetTester(screenWidth: 90, screenHeight: 26);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(desktop.DesktopDemo());
+      expect(tester.find.text('○ Notes'), isTrue);
+
+      tester.tap(tester.find.byKeyLocation(const w.Key('close-notes')));
+      tester.pump();
+      expect(tester.find.text('Notes'), isFalse);
+      expect(tester.find.text('Ship desktop demo'), isFalse);
+      expect(tester.find.text('● Settings'), isTrue);
+
+      tester.sendMsg(
+        tui.KeyMsg(const Key(KeyType.runes, alt: true, runes: <int>[0x77])),
+      );
+      tester.pump();
+      expect(tester.find.text('Settings'), isFalse);
+      expect(tester.find.text('Reset desktop layout?'), isFalse);
+    });
+
+    test('minimizes a window and taskbar restores and focuses it', () async {
+      final tester = WidgetTester(screenWidth: 90, screenHeight: 26);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(desktop.DesktopDemo());
+      expect(tester.find.text('○ Notes'), isTrue);
+
+      tester.tap(tester.find.byKeyLocation(const w.Key('min-notes')));
+      tester.pump();
+      expect(tester.find.text('○ Notes'), isFalse);
+      expect(tester.find.text('● Notes'), isFalse);
+      expect(tester.find.text('Ship desktop demo'), isFalse);
+      expect(tester.find.byKey(const w.Key('task-notes')), isNotEmpty);
+      expect(tester.find.text('Notes'), isTrue);
+
+      tester.tap(tester.find.byKeyLocation(const w.Key('task-notes')));
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
+      expect(tester.find.text('● Notes'), isTrue);
+      expect(tester.find.text('Ship desktop demo'), isTrue);
+
+      // Alt+M minimizes the now-active window again (keyboard chrome path).
+      tester.sendMsg(
+        tui.KeyMsg(const Key(KeyType.runes, alt: true, runes: <int>[0x6d])),
+      );
+      tester.pump();
+      expect(tester.find.text('● Notes'), isFalse);
+    });
+
+    test(
+      'settings opens Dialog.show confirmation and reports result',
+      () async {
+        final tester = WidgetTester(screenWidth: 90, screenHeight: 26);
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(desktop.DesktopDemo());
+        expect(tester.find.text('● Settings'), isTrue);
+        expect(tester.find.text('Dialog: none'), isTrue);
+
+        tester.tap(tester.find.byKeyLocation(const w.Key('settings-reset')));
+        tester.pump();
+        expect(tester.find.text('Reset desktop layout?'), isTrue);
+        expect(tester.find.text('Cancel'), isTrue);
+        expect(tester.find.text('Confirm'), isTrue);
+
+        tester.tap(tester.find.textLocation('Confirm'));
+        await Future<void>.delayed(Duration.zero);
+        tester.pump();
+        expect(tester.find.text('Reset desktop layout?'), isFalse);
+        expect(tester.find.text('Dialog: confirmed'), isTrue);
+      },
+    );
+
+    test('title-bar drag moves a window and Alt+arrows nudge active', () async {
+      final tester = WidgetTester(screenWidth: 90, screenHeight: 26);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(desktop.DesktopDemo());
+      final before = tester.locateText('○ Notes')!;
+
+      tester.drag(before.x, before.y, before.x + 4, before.y + 2, steps: 4);
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
+      final dragged = tester.locateText('● Notes');
+      expect(dragged, isNotNull);
+      expect(dragged!.x, before.x + 4);
+      expect(dragged.y, before.y + 2);
+
+      tester.sendMsg(tui.KeyMsg(const Key(KeyType.right, alt: true)));
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
+      final moved = tester.locateText('● Notes')!;
+      expect(moved.x, dragged.x + 1);
+      expect(moved.y, dragged.y);
+    });
+  });
 
   for (final example in _examples) {
     for (final size in [
