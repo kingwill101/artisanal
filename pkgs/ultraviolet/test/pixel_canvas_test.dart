@@ -182,6 +182,37 @@ void main() {
       expect(canvas.getPixel(0, 0), isNull);
     });
 
+    test('draws steep lines without hanging (browser regression)', () {
+      // Regression: dart2js compiled the Bresenham error shift into an
+      // unsigned shift, so steep lines (dy > dx) never advanced y and
+      // froze the browser tab (fluid demo trails). Every row of a steep
+      // line must be painted exactly once, in both directions.
+      final canvas = PixelCanvas(3, 7);
+      canvas.drawLine(0, 0, 1, 6, _red);
+      expect(canvas.getPixel(0, 0), _red);
+      expect(canvas.getPixel(1, 6), _red);
+      for (var y = 0; y < 7; y++) {
+        final painted = [
+          for (var x = 0; x < 3; x++)
+            if (canvas.getPixel(x, y) == _red) x,
+        ];
+        expect(painted.length, 1, reason: 'row $y painted once');
+        expect(painted.single, inInclusiveRange(0, 1));
+      }
+
+      canvas.clear();
+      canvas.drawLine(1, 6, 0, 0, _red);
+      expect(canvas.getPixel(0, 0), _red);
+      expect(canvas.getPixel(1, 6), _red);
+      for (var y = 0; y < 7; y++) {
+        final painted = [
+          for (var x = 0; x < 3; x++)
+            if (canvas.getPixel(x, y) == _red) x,
+        ];
+        expect(painted.length, 1, reason: 'reversed row $y painted once');
+      }
+    });
+
     test('clips draw to area and screen bounds', () {
       final canvas = PixelCanvas(2, 2);
       canvas.setPixel(0, 0, _red);

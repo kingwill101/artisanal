@@ -223,7 +223,11 @@ final class PixelCanvas implements Drawable {
     while (true) {
       _setPackedPixel(cx, cy, packed);
       if (cx == x1 && cy == y1) break;
-      final e2 = err << 1;
+      // Multiply instead of shifting: dart2js compiles `err << 1` into an
+      // unsigned shift (`>>> 0`), which turns a negative error term into a
+      // huge positive one and makes steep lines (dy > dx) loop forever in
+      // the browser. Multiplication keeps signed semantics everywhere.
+      final e2 = err * 2;
       if (e2 > -dy) {
         err -= dy;
         cx += sx;
