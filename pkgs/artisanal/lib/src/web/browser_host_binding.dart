@@ -6,14 +6,25 @@
 // mounting, focus-gated input listeners, mouse/paste encoding, ResizeObserver,
 // and teardown. It has no dependency on the TEA runtime or a renderer so both
 // hosts can supply their own byte sink and layout application.
-import 'dart:convert' show utf8;
 import 'dart:js_interop';
 import 'dart:math' as math;
 
+import 'package:ultraviolet/input.dart'
+    show
+        EventEncoder,
+        KeyMod,
+        Mouse,
+        MouseButton,
+        MouseClickEvent,
+        MouseMotionEvent,
+        MouseReleaseEvent,
+        MouseWheelEvent;
 import 'package:web/web.dart' as web;
 
 import 'input_encoder.dart'
     show BrowserKeyInput, encodeBrowserKey, encodeBrowserPaste;
+
+const EventEncoder _mouseEncoder = EventEncoder();
 
 /// Cell metrics used to translate pointer coordinates into SGR mouse cells.
 typedef BrowserMouseMetrics = ({
@@ -112,45 +123,34 @@ int _clampMouseCell(int value, int max) {
   return math.max(1, math.min(value, max));
 }
 
-int _mouseButtonCode(int button) {
-  return switch (button) {
-    0 => 0,
-    1 => 1,
-    2 => 2,
-    _ => 0,
+int _mouseButton(int domButton) {
+  return switch (domButton) {
+    0 => MouseButton.left,
+    1 => MouseButton.middle,
+    2 => MouseButton.right,
+    _ => MouseButton.left,
   };
 }
 
 int _mouseModifiers(web.MouseEvent event) {
-  final shift = event.shiftKey ? 4 : 0;
-  final alt = event.altKey ? 8 : 0;
-  final ctrl = event.ctrlKey ? 16 : 0;
-  return shift + alt + ctrl;
+  final shift = event.shiftKey ? KeyMod.shift : 0;
+  final alt = event.altKey ? KeyMod.alt : 0;
+  final ctrl = event.ctrlKey ? KeyMod.ctrl : 0;
+  return shift | alt | ctrl;
 }
 
-List<int> _encodeMouseEvent({
-  required int cb,
-  required int col,
-  required int row,
-  required bool release,
-}) {
-  final suffix = release ? 'm' : 'M';
-  return utf8.encode('\x1b[<$cb;$col;$row$suffix');
-}
-
-List<int> _encodeWheelEvent(
-  web.WheelEvent event,
-  ({int col, int row}) position,
-) {
-  final direction = event.deltaY < 0 ? 64 : 65;
-  final cb = direction + _mouseModifiers(event);
-  return _encodeMouseEvent(
-    cb: cb,
-    col: position.col,
-    row: position.row,
-    release: false,
-  );
-}
+/// Builds a zero-based ultraviolet mouse payload from a DOM event at a
+/// one-based cell coordinate.
+Mouse _mouseAt(
+  web.MouseEvent event,
+  ({int col, int row}) position, {
+  required int button,
+}) => Mouse(
+  x: position.col - 1,
+  y: position.row - 1,
+  button: button,
+  mod: _mouseModifiers(event),
+);
 
 /// Owns one canvas's DOM surface and focus-gated input wiring.
 ///
@@ -308,14 +308,15 @@ final class BrowserHostBinding {
       event.preventDefault();
       event.stopPropagation();
       _activeMouseButton = mouseEvent.button;
-      final cb =
-          _mouseButtonCode(mouseEvent.button) + _mouseModifiers(mouseEvent);
       _emitBytes(
-        _encodeMouseEvent(
-          cb: cb,
-          col: position.col,
-          row: position.row,
-          release: false,
+        _mouseEncoder.encodeMouse(
+          MouseClickEvent(
+            _mouseAt(
+              mouseEvent,
+              position,
+              button: _mouseButton(mouseEvent.button),
+            ),
+          ),
         ),
       );
     }).toJS;
@@ -330,11 +331,10 @@ final class BrowserHostBinding {
       event.preventDefault();
       event.stopPropagation();
       _emitBytes(
-        _encodeMouseEvent(
-          cb: 3 + _mouseModifiers(mouseEvent),
-          col: position.col,
-          row: position.row,
-          release: true,
+        _mouseEncoder.encodeMouse(
+          MouseReleaseEvent(
+            _mouseAt(mouseEvent, position, button: MouseButton.none),
+          ),
         ),
       );
     }).toJS;
@@ -347,16 +347,15 @@ final class BrowserHostBinding {
       if (position == null) return;
       event.preventDefault();
       event.stopPropagation();
-      final cb =
-          32 +
-          _mouseButtonCode(_activeMouseButton) +
-          _mouseModifiers(mouseEvent);
       _emitBytes(
-        _encodeMouseEvent(
-          cb: cb,
-          col: position.col,
-          row: position.row,
-          release: false,
+        _mouseEncoder.encodeMouse(
+          MouseMotionEvent(
+            _mouseAt(
+              mouseEvent,
+              position,
+              button: _mouseButton(_activeMouseButton),
+            ),
+          ),
         ),
       );
     }).toJS;
@@ -370,8 +369,17 @@ final class BrowserHostBinding {
       event.stopPropagation();
       if (wheel.deltaY == 0) return;
       final ticks = math.max(1, (wheel.deltaY.abs() / 40).round());
+      final wheelEvent = MouseWheelEvent(
+        _mouseAt(
+          wheel,
+          position,
+          button: wheel.deltaY < 0
+              ? MouseButton.wheelUp
+              : MouseButton.wheelDown,
+        ),
+      );
       for (var i = 0; i < ticks; i++) {
-        _emitBytes(_encodeWheelEvent(wheel, position));
+        _emitBytes(_mouseEncoder.encodeMouse(wheelEvent));
       }
     }).toJS;
 

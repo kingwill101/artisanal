@@ -257,7 +257,13 @@
   stop/exit. Added a browser input encoder covering modifiers, special keys,
   astral characters, and bracketed paste. Ctrl/Cmd+V passes through
   unencoded so the browser fires the DOM `paste` event (real keyboard
-  paste on a canvas is not blocked by keydown handling).
+  paste on a canvas is not blocked by keydown handling). Browser hosts now
+  translate DOM keyboard and mouse/wheel events into ultraviolet
+  `Key`/`MouseEvent` values and delegate byte production to `EventEncoder`,
+  replacing the separate browser CSI-u/SGR tables. Modified printable keys
+  and modified F1-F4 follow the encoder's canonical sequences (fixing modified
+  F3's `CSI R` ambiguity); Ctrl/Cmd+V pass-through and Meta+Arrow encoding are
+  unchanged.
 
 - TUI text measurement now uses ultraviolet's Unicode grapheme-cluster widths:
   `runeutil.stringWidth`/`truncate`, `text_layout`, `text_view`, `textinput`

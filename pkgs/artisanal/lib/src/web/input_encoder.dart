@@ -1,11 +1,14 @@
-// Pure browser keyboard/paste encoder for the web host.
+// Pure browser keyboard/paste translation for the web host.
 //
-// Kept free of `package:web` / `dart:js_interop` so the encoding rules can be
-// unit-tested on the Dart VM. `run_program_web.dart` adapts DOM KeyboardEvent
-// fields into [BrowserKeyInput] and feeds the resulting bytes to the runtime.
+// Kept free of `package:web` / `dart:js_interop` so the translation rules can
+// be unit-tested on the Dart VM. `run_program_web.dart` adapts DOM
+// KeyboardEvent fields into [BrowserKeyInput] and feeds the resulting bytes to
+// the runtime.
 //
-// Encoding targets the Ultraviolet event decoder (`UvTuiInputParser`), which
-// is the default `ProgramOptions.useUltravioletInputDecoder: true` path.
+// DOM key events are translated into ultraviolet [Key] values and byte
+// production is delegated to [EventEncoder], so browser input shares the same
+// canonical xterm/SS3/tilde/CSI-u encoding as the decoder's inverse. Paste
+// framing stays local because ultraviolet does not encode pastes.
 //
 // Remaining gaps (intentional for phase 1; see browser_demos_spike.md):
 // - Key-up/release events are not listened to; only keydown (including
@@ -15,9 +18,9 @@
 //   browser (which usually only commits into editable elements, not a canvas).
 // - Touch, pointer, and screen-reader interaction are not encoded here.
 // - Shift is represented by the character itself for unmodified printable
-//   keys (matching terminals); for modified printable keys the TUI key adapter
-//   collapses shift into the printable rune, so Shift+Ctrl+letter cannot carry
-//   a distinct shift flag.
+//   keys (matching terminals); modified printable keys follow EventEncoder's
+//   canonical encodings (base key plus modifier bits, or an ESC-prefixed
+//   uppercase character where xterm defines it).
 // - Clipboard paste relies on DOM `paste` events. Ctrl/Cmd+V therefore
 //   pass through unencoded (null) so the browser fires `paste`; the async
 //   Clipboard API is not read directly.
@@ -28,6 +31,10 @@ library;
 import 'dart:convert' show utf8;
 
 import 'package:characters/characters.dart';
+import 'package:ultraviolet/input.dart'
+    show EventEncoder, Key, KeyMod, keyExtended, tryParseKey;
+
+const EventEncoder _encoder = EventEncoder();
 
 /// A platform-independent snapshot of a browser `keydown` event.
 final class BrowserKeyInput {
@@ -74,24 +81,93 @@ List<int>? encodeBrowserKey(BrowserKeyInput event) {
   // preventDefault the keydown and block real keyboard paste on a canvas.
   if ((event.ctrl || event.meta) && key.toLowerCase() == 'v') return null;
 
-  final mods = _Modifiers.of(event);
-  final special = _encodeSpecialKey(key, mods);
-  if (special != null) return special;
-
-  // DOM printable keys are a single grapheme cluster. Anything else is a
-  // named key we do not map (e.g. "BrowserBack", "MediaPlayPause").
-  if (key.characters.length != 1) return null;
-
-  // Shift-only and unmodified printable keys travel as UTF-8 text, which
-  // preserves case, symbols, and astral-plane characters / grapheme clusters.
-  if (!mods.ctrl && !mods.alt && !mods.meta) {
-    return utf8.encode(key);
+  final mod = _keyMod(event);
+  if (key.characters.length == 1) {
+    // Shift-only and unmodified printable keys travel as UTF-8 text, which
+    // preserves case, symbols, and astral-plane characters / grapheme clusters.
+    if ((mod & (KeyMod.ctrl | KeyMod.alt | KeyMod.meta)) == 0) {
+      return _encodeKey(_printableKey(key));
+    }
+    // Modified printable keys use the physical base code point so layouts that
+    // rewrite `event.key` (e.g. macOS Option+a -> "å") still send the
+    // underlying key.
+    return _encodeKey(Key(code: _baseCodepoint(event, key), mod: mod));
   }
 
-  // Modified printable keys use CSI u (Kitty keyboard protocol), which the
-  // UV decoder understands for arbitrary Unicode code points and modifiers.
-  final codepoint = _baseCodepoint(event, key);
-  return _ascii('\x1b[$codepoint;${1 + mods.kittyBits}u');
+  // Named DOM keys map through the shared keystroke token table; anything
+  // outside the supported terminal key set is ignored.
+  final token = _domKeyTokens[key];
+  if (token == null) return null;
+  final parsed = tryParseKey(token);
+  if (parsed == null) return null;
+  return _encodeKey(Key(code: parsed.code, mod: mod));
+}
+
+/// Encodes a UV [Key], treating unsupported shapes like any unmapped DOM key.
+List<int>? _encodeKey(Key key) {
+  try {
+    return _encoder.encodeKey(key);
+  } on ArgumentError {
+    return null;
+  }
+}
+
+/// DOM modifier booleans as an ultraviolet [KeyMod] bitmask.
+int _keyMod(BrowserKeyInput event) =>
+    (event.shift ? KeyMod.shift : 0) |
+    (event.alt ? KeyMod.alt : 0) |
+    (event.ctrl ? KeyMod.ctrl : 0) |
+    (event.meta ? KeyMod.meta : 0);
+
+/// Supported DOM `KeyboardEvent.key` names as ultraviolet key tokens.
+const Map<String, String> _domKeyTokens = <String, String>{
+  'Enter': 'enter',
+  'Tab': 'tab',
+  'Backspace': 'backspace',
+  'Escape': 'escape',
+  'ArrowUp': 'up',
+  'ArrowDown': 'down',
+  'ArrowLeft': 'left',
+  'ArrowRight': 'right',
+  'Home': 'home',
+  'End': 'end',
+  'Insert': 'insert',
+  'Delete': 'delete',
+  'PageUp': 'pgup',
+  'PageDown': 'pgdown',
+  'F1': 'f1',
+  'F2': 'f2',
+  'F3': 'f3',
+  'F4': 'f4',
+  'F5': 'f5',
+  'F6': 'f6',
+  'F7': 'f7',
+  'F8': 'f8',
+  'F9': 'f9',
+  'F10': 'f10',
+  'F11': 'f11',
+  'F12': 'f12',
+  'F13': 'f13',
+  'F14': 'f14',
+  'F15': 'f15',
+  'F16': 'f16',
+  'F17': 'f17',
+  'F18': 'f18',
+  'F19': 'f19',
+  'F20': 'f20',
+};
+
+/// Builds the UV key for an unmodified or shift-only printable DOM key.
+Key _printableKey(String key) {
+  final runes = key.runes;
+  if (runes.length != 1) return Key(code: keyExtended, text: key);
+  final cp = runes.single;
+  if (cp >= 0x41 && cp <= 0x5a) {
+    // ASCII uppercase decodes as lowercase + Shift; keep the same canonical
+    // lowercase code so EventEncoder emits UTF-8 instead of CSI-u.
+    return Key(code: cp + 0x20, mod: KeyMod.shift, shiftedCode: cp, text: key);
+  }
+  return Key(code: cp, text: key);
 }
 
 /// Encodes pasted text for the terminal input stream.
@@ -129,107 +205,6 @@ const Set<String> _modifierKeys = {
 
 const Set<String> _ignoredKeys = {'Dead', 'Unidentified', 'Process', 'Compose'};
 
-final class _Modifiers {
-  const _Modifiers({
-    required this.shift,
-    required this.alt,
-    required this.ctrl,
-    required this.meta,
-  });
-
-  factory _Modifiers.of(BrowserKeyInput event) => _Modifiers(
-    shift: event.shift,
-    alt: event.alt,
-    ctrl: event.ctrl,
-    meta: event.meta,
-  );
-
-  final bool shift;
-  final bool alt;
-  final bool ctrl;
-  final bool meta;
-
-  bool get any => shift || alt || ctrl || meta;
-
-  /// XTerm modifier parameter bits: 1=shift, 2=alt, 4=ctrl, 8=meta.
-  int get xtermBits =>
-      (shift ? 1 : 0) | (alt ? 2 : 0) | (ctrl ? 4 : 0) | (meta ? 8 : 0);
-
-  /// Kitty modifier bits: 1=shift, 2=alt, 4=ctrl, 8=super, 32=meta.
-  int get kittyBits =>
-      (shift ? 1 : 0) | (alt ? 2 : 0) | (ctrl ? 4 : 0) | (meta ? 32 : 0);
-}
-
-List<int>? _encodeSpecialKey(String key, _Modifiers mods) {
-  switch (key) {
-    case 'Enter':
-      return mods.any ? _csiU(13, mods) : const [0x0d];
-    case 'Backspace':
-      return mods.any ? _csiU(127, mods) : const [0x7f];
-    case 'Escape':
-      return mods.any ? _csiU(27, mods) : const [0x1b];
-    case 'Tab':
-      if (!mods.any) return const [0x09];
-      // Shift+Tab is the conventional reverse-tab sequence. Other modifier
-      // combinations use CSI u so Tab stays distinguishable from Ctrl+I.
-      if (mods.shift && !mods.alt && !mods.ctrl && !mods.meta) {
-        return _ascii('\x1b[Z');
-      }
-      return _csiU(9, mods);
-  }
-
-  const csiFinalKeys = <String, String>{
-    'ArrowUp': 'A',
-    'ArrowDown': 'B',
-    'ArrowRight': 'C',
-    'ArrowLeft': 'D',
-    'Home': 'H',
-    'End': 'F',
-  };
-  if (csiFinalKeys[key] case final finalByte?) {
-    if (!mods.any) return _ascii('\x1b[$finalByte');
-    return _ascii('\x1b[1;${1 + mods.xtermBits}$finalByte');
-  }
-
-  const tildeKeys = <String, int>{
-    'Insert': 2,
-    'Delete': 3,
-    'PageUp': 5,
-    'PageDown': 6,
-    'F5': 15,
-    'F6': 17,
-    'F7': 18,
-    'F8': 19,
-    'F9': 20,
-    'F10': 21,
-    'F11': 23,
-    'F12': 24,
-    'F13': 25,
-    'F14': 26,
-    'F15': 28,
-    'F16': 29,
-    'F17': 31,
-    'F18': 32,
-    'F19': 33,
-    'F20': 34,
-  };
-  if (tildeKeys[key] case final code?) {
-    if (!mods.any) return _ascii('\x1b[$code~');
-    return _ascii('\x1b[$code;${1 + mods.xtermBits}~');
-  }
-
-  const ss3Keys = <String, String>{'F1': 'P', 'F2': 'Q', 'F3': 'R', 'F4': 'S'};
-  if (ss3Keys[key] case final finalByte?) {
-    if (!mods.any) return _ascii('\x1bO$finalByte');
-    return _ascii('\x1b[1;${1 + mods.xtermBits}$finalByte');
-  }
-
-  return null;
-}
-
-List<int> _csiU(int codepoint, _Modifiers mods) =>
-    _ascii('\x1b[$codepoint;${1 + mods.kittyBits}u');
-
 /// Resolves the base code point for a modified printable key.
 ///
 /// Physical key codes are preferred for ASCII letters/digits/punctuation so
@@ -266,5 +241,3 @@ int _baseCodepoint(BrowserKeyInput event, String key) {
   if (first >= 0x41 && first <= 0x5a) return first + 0x20;
   return first;
 }
-
-List<int> _ascii(String value) => value.codeUnits;
