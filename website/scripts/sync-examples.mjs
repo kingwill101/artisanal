@@ -3,13 +3,14 @@
 // For each registry entry this script:
 //   1. reads the real example source (like dart_tui's readExampleSource),
 //      so published code samples never drift from code that runs;
-//   2. copies the VHS-recorded GIF into website/static/gifs/;
-//   3. writes docs/examples/<category>/<slug>.md with Preview/Code tabs
-//      (Docusaurus <Tabs>) plus a "Run it" block. Entries with
-//      `browser.supported: true` render the live <LiveExample> component above
-//      the tabs so it is visible without selecting a tab; the Preview tab is
-//      kept only when a GIF exists (entries with neither a GIF nor a browser
-//      demo, like live entries without a GIF, render Code-only tabs).
+//   2. copies the VHS-recorded GIF into website/static/gifs/ (for README
+//      and other non-docs uses; generated docs pages no longer embed GIFs);
+//   3. writes docs/examples/<category>/<slug>.md with a Code tab (Docusaurus
+//      <Tabs>) plus a "Run it" block. Entries with `browser.supported: true`
+//      render the live <LiveExample> component above the tabs so it is
+//      visible without selecting a tab; live rendering replaces GIFs on
+//      docs pages entirely (browser.height overrides the 480px default
+//      stage height for demos that need more room).
 //   4. writes docs/examples/index.md, the gallery landing page that groups
 //      every registry entry by category (alphabetical, matching llms.txt),
 //      with a runtime badge and a source reference per entry.
@@ -168,35 +169,16 @@ function pageFor(entry, gifFile, fence, source) {
   if (live) {
     // The live demo sits above the tabs so it is always visible regardless of
     // which tab Docusaurus remembers from a previous visit. It mounts once.
-    const liveBlock = `<LiveExample demoId={${JSON.stringify(entry.browser.entryId)}} title={${JSON.stringify(entry.title)}} />`;
-    const previewTab = gifFile
-      ? `<TabItem value="preview" label="Preview" default>
-
-![${entry.title} demo](/gifs/${gifFile})
-
-</TabItem>
-`
+    // Live rendering replaces recorded GIFs on docs pages entirely (GIF
+    // files are still generated/copied for README and other non-docs uses).
+    const heightAttr = entry.browser.height
+      ? ` height={${entry.browser.height}}`
       : '';
-    const codeDefault = gifFile ? '' : ' default';
+    const liveBlock = `<LiveExample demoId={${JSON.stringify(entry.browser.entryId)}} title={${JSON.stringify(entry.title)}}${heightAttr} />`;
     body = `${liveBlock}
 
 <Tabs>
-${previewTab}<TabItem value="code" label="Code"${codeDefault}>
-
-${fence}dart title="${entry.source}"
-${source}
-${fence}
-
-</TabItem>
-</Tabs>`;
-  } else if (gifFile) {
-    body = `<Tabs>
-<TabItem value="preview" label="Preview" default>
-
-![${entry.title} demo](/gifs/${gifFile})
-
-</TabItem>
-<TabItem value="code" label="Code">
+<TabItem value="code" label="Code" default>
 
 ${fence}dart title="${entry.source}"
 ${source}
@@ -205,6 +187,8 @@ ${fence}
 </TabItem>
 </Tabs>`;
   } else {
+    // No live demo: Code-only (no GIF preview on generated docs pages;
+    // GIFs remain for README/external use via the static copy below).
     body = `<Tabs>
 <TabItem value="code" label="Code" default>
 

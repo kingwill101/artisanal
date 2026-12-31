@@ -162,7 +162,7 @@ export default function LiveExample({
   demoId,
   title,
   caption = 'Click the demo to focus. Keys are captured only while it has focus.',
-  height = 300,
+  height = 480,
 }: LiveExampleProps): React.JSX.Element {
   const baseUrl = useBaseUrl('/live-demos/');
   const basePath = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -177,6 +177,25 @@ export default function LiveExample({
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(document.fullscreenElement === cardRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void cardRef.current?.requestFullscreen()?.catch(() => {});
+      }
+    },
+    [],
+  );
 
   // Only the initial visibility matters; once warmed, scrolling away must not
   // stop the session. Hover/focus also arm the load before scroll-center.
@@ -319,9 +338,20 @@ export default function LiveExample({
           </div>
         )}
         {status === 'ready' && (
-          <div className={styles.focusBadge} aria-hidden="true">
-            {focused ? 'Focused · keys captured' : 'Click to focus'}
-          </div>
+          <>
+            <button
+              type="button"
+              className={styles.expandButton}
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Expand demo fullscreen'}
+              title={isFullscreen ? 'Exit fullscreen' : 'Expand demo fullscreen'}
+            >
+              {isFullscreen ? '✕' : '⛶'}
+            </button>
+            <div className={styles.focusBadge} aria-hidden="true">
+              {focused ? 'Focused · keys captured' : 'Click to focus'}
+            </div>
+          </>
         )}
       </div>
       <figcaption className={styles.caption}>{caption}</figcaption>
