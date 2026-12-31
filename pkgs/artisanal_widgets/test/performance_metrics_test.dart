@@ -621,6 +621,60 @@ void main() {
       expect(output, isNot(contains('FPS: ~')));
     });
 
+    test('after RenderMetricsMsg, shows target alongside delivered FPS', () {
+      final app = WidgetApp(
+        DebugOverlay(enabled: true, child: Text('content')),
+      );
+      app.update(WindowSizeMsg(80, 24));
+      app.view();
+
+      final metrics = RenderMetrics()..targetFps = 60;
+      metrics.beginFrame();
+      metrics.endFrame();
+      app.update(RenderMetricsMsg(metrics));
+      final output = app.view();
+
+      expect(output, contains('FPS: '));
+      expect(output, contains('/60'));
+    });
+
+    test('nested DebugOverlay repaints with new metrics snapshot', () {
+      final app = WidgetApp(
+        Stack(
+          children: [
+            Text('content'),
+            DebugOverlay(enabled: true, child: Text('base')),
+          ],
+        ),
+      );
+      app.update(WindowSizeMsg(80, 24));
+      app.view();
+
+      final metrics = RenderMetrics()..targetFps = 60;
+      metrics.beginFrame();
+      metrics.endFrame();
+      app.update(RenderMetricsMsg(metrics));
+      final output = app.view();
+
+      expect(output, contains('/60'));
+    });
+
+    test('PerformanceOverlay shows target alongside delivered FPS', () {
+      final app = WidgetApp(
+        PerformanceOverlay(enabled: true, child: Text('content')),
+      );
+      app.update(WindowSizeMsg(80, 24));
+      app.view();
+
+      final metrics = RenderMetrics()..targetFps = 60;
+      metrics.beginFrame();
+      metrics.endFrame();
+      app.update(RenderMetricsMsg(metrics));
+      final output = app.view();
+
+      expect(output, contains('/60 FPS'));
+    });
+
     test('DebugOverlay stores an injected fallback clock', () {
       final clock = ManualClock(initialTime: DateTime.utc(2026, 1, 1, 12));
       final overlay = DebugOverlay(

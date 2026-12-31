@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `DebugOverlay` and `PerformanceOverlay` now show windowed delivered FPS
+  (`RenderMetrics.deliveredFps`) with the configured target rate when set,
+  and include a p95 frame-time line instead of the deprecated `averageFps`.
+
 ## 0.5.0
 
 - `NavigationList` gains optional grouped rendering via `groupOf`, `headerOf`,

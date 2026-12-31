@@ -1173,7 +1173,7 @@ class RepaintMsg extends Msg {
 /// Message sent periodically with renderer performance metrics.
 ///
 /// When enabled via [ProgramOptions.metricsInterval], the Program sends
-/// this message at the specified interval with current FPS, frame times,
+/// this message at the specified interval with delivered FPS, frame times,
 /// and render durations.
 ///
 /// ## Example
@@ -1184,7 +1184,7 @@ class RepaintMsg extends Msg {
 ///   return switch (msg) {
 ///     RenderMetricsMsg(:final metrics) => (
 ///       copyWith(
-///         fps: metrics.averageFps,
+///         fps: metrics.deliveredFps,
 ///         frameTime: metrics.averageFrameTime,
 ///       ),
 ///       null,
@@ -1202,7 +1202,7 @@ class RenderMetricsMsg extends Msg {
 
   @override
   String toString() =>
-      'RenderMetricsMsg(fps: ${metrics.averageFps.toStringAsFixed(1)})';
+      'RenderMetricsMsg(fps: ${metrics.deliveredFps.toStringAsFixed(1)})';
 }
 
 /// Message sent when the runtime changes render-budget degradation state.

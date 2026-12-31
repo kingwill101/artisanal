@@ -924,8 +924,11 @@ metrics.lastRenderDuration    // Time spent in render()
 metrics.averageRenderDuration // Rolling average
 
 // FPS
-metrics.currentFps    // Based on last frame
-metrics.averageFps    // Rolling average
+metrics.deliveredFps  // Frames presented in the trailing one-second window
+metrics.targetFps     // Configured target rate (nullable)
+metrics.p50FrameTime  // Frame-time percentiles (suspension gaps excluded)
+metrics.p95FrameTime
+metrics.p99FrameTime
 metrics.minFps        // Slowest in window
 metrics.maxFps        // Fastest in window
 

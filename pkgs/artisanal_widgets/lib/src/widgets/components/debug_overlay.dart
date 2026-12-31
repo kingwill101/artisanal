@@ -12,6 +12,10 @@ import '../layout/spacing.dart' show Alignment, EdgeInsets;
 import '../layout/stack.dart' show Stack;
 import '../layout/text.dart' show Text;
 
+String _formatTargetFps(double target) => target == target.roundToDouble()
+    ? target.toStringAsFixed(0)
+    : target.toStringAsFixed(1);
+
 /// A debug overlay that displays rendering metrics.
 ///
 /// Reads runtime [RenderMetrics] from [RenderMetricsProvider] (populated
@@ -96,9 +100,15 @@ class _DebugOverlayState extends State<DebugOverlay> {
 
     if (m != null) {
       final avgFrameMs = m.averageFrameTime.inMicroseconds / 1000.0;
+      final p95FrameMs = m.p95FrameTime.inMicroseconds / 1000.0;
       final avgRenderMs = m.averageRenderDuration.inMicroseconds / 1000.0;
-      info.writeln('FPS: ${m.averageFps.toStringAsFixed(1)}');
+      final target = m.targetFps;
+      final fps = m.deliveredFps.toStringAsFixed(1);
+      info.writeln(
+        'FPS: $fps${target == null ? '' : '/${_formatTargetFps(target)}'}',
+      );
       info.writeln('Avg frame: ${avgFrameMs.toStringAsFixed(1)}ms');
+      info.writeln('P95 frame: ${p95FrameMs.toStringAsFixed(1)}ms');
       info.writeln('Avg render: ${avgRenderMs.toStringAsFixed(1)}ms');
       info.writeln('Frames: ${m.frameCount}');
       if (m.skippedFrames > 0) {
@@ -215,10 +225,12 @@ class _PerformanceOverlayState extends State<PerformanceOverlay> {
     final String text;
     if (m != null) {
       final lastFrameMs = m.lastFrameTime.inMicroseconds / 1000.0;
+      final delivered = m.deliveredFps.toStringAsFixed(0);
+      final target = m.targetFps;
       text =
           'Frame ${m.frameCount} | '
           '${lastFrameMs.toStringAsFixed(1)}ms | '
-          '${m.averageFps.toStringAsFixed(0)} FPS';
+          '$delivered${target == null ? '' : '/${_formatTargetFps(target)}'} FPS';
     } else {
       text =
           'Frame $_widgetFrameCount | '

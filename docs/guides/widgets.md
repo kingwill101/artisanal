@@ -314,7 +314,7 @@ print(snapshot.averageBuildDuration);   // widget build phase
 print(snapshot.averageLayoutDuration);  // layout phase
 print(snapshot.averagePaintDuration);   // paint phase
 print(snapshot.slowFrameCount);         // frames > 16.67ms
-print(snapshot.renderMetrics?.averageFps); // runtime FPS
+print(snapshot.renderMetrics?.deliveredFps); // windowed runtime FPS
 
 // Register a per-frame callback
 widgetApp.addFrameTimingCallback((timing) {

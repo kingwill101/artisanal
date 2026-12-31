@@ -1873,6 +1873,12 @@ class Program<M extends Model> with HotReloadMixin {
     } else {
       _createRenderer(options);
     }
+    // The resolved program FPS is the target rate for whatever renderer the
+    // program actually renders with, including custom/browser renderers.
+    final metrics = _renderer!.metrics;
+    if (metrics != null) {
+      metrics.targetFps = _options.fps.toDouble();
+    }
   }
 
   /// Initializes the model and renders initial view.

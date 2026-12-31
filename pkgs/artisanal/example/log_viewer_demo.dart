@@ -681,7 +681,7 @@ final class LogViewerModel implements tui.Model {
     final timeStr = style.render(_formatTime(lastRenderTime));
 
     // FPS indicator
-    final fps = debugOverlay.metrics?.averageFps ?? 0.0;
+    final fps = debugOverlay.metrics?.deliveredFps ?? 0.0;
     final fpsStr = style.render('${fps.toStringAsFixed(0)} FPS');
 
     final leftPart = ' $controlsStr';

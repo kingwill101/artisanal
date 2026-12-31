@@ -301,6 +301,8 @@ final class _RenderMetricsFingerprint {
     required this.lastRenderTimeUs,
     required this.averageFrameTimeUs,
     required this.averageRenderTimeUs,
+    required this.deliveredFps,
+    required this.targetFps,
   });
 
   final int frameCount;
@@ -309,6 +311,8 @@ final class _RenderMetricsFingerprint {
   final int lastRenderTimeUs;
   final int averageFrameTimeUs;
   final int averageRenderTimeUs;
+  final double deliveredFps;
+  final double? targetFps;
 
   factory _RenderMetricsFingerprint.capture(RenderMetrics metrics) {
     return _RenderMetricsFingerprint(
@@ -318,6 +322,8 @@ final class _RenderMetricsFingerprint {
       lastRenderTimeUs: metrics.lastRenderDuration.inMicroseconds,
       averageFrameTimeUs: metrics.averageFrameTime.inMicroseconds,
       averageRenderTimeUs: metrics.averageRenderDuration.inMicroseconds,
+      deliveredFps: metrics.deliveredFps,
+      targetFps: metrics.targetFps,
     );
   }
 
@@ -330,7 +336,9 @@ final class _RenderMetricsFingerprint {
           lastFrameTimeUs == other.lastFrameTimeUs &&
           lastRenderTimeUs == other.lastRenderTimeUs &&
           averageFrameTimeUs == other.averageFrameTimeUs &&
-          averageRenderTimeUs == other.averageRenderTimeUs);
+          averageRenderTimeUs == other.averageRenderTimeUs &&
+          deliveredFps == other.deliveredFps &&
+          targetFps == other.targetFps);
 
   @override
   int get hashCode => Object.hash(
@@ -340,6 +348,8 @@ final class _RenderMetricsFingerprint {
     lastRenderTimeUs,
     averageFrameTimeUs,
     averageRenderTimeUs,
+    deliveredFps,
+    targetFps,
   );
 }
 

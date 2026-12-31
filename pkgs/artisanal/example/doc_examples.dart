@@ -192,7 +192,7 @@ void rendererUsage(Console console) {
 // #region uv_metrics_example
 void checkMetrics(UvTerminalRenderer renderer) {
   // Access performance metrics from the UV renderer
-  print('Current FPS: ${renderer.metrics.averageFps}');
+  print('Delivered FPS: ${renderer.metrics.deliveredFps}');
   print('Render Summary: ${renderer.metrics.summary()}');
 }
 // #endregion

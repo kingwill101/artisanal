@@ -211,7 +211,9 @@ class FullScreenTuiRenderer implements TuiRenderer {
   FullScreenTuiRenderer({
     required this.terminal,
     this._options = const TuiRendererOptions(),
-  });
+  }) {
+    _metrics.targetFps = _options.fps.toDouble();
+  }
 
   /// The terminal to render to.
   final TuiTerminal terminal;
@@ -504,7 +506,9 @@ class InlineTuiRenderer implements TuiRenderer {
       altScreen: false,
       hideCursor: false,
     ),
-  });
+  }) {
+    _metrics.targetFps = _options.fps.toDouble();
+  }
 
   /// The terminal to render to.
   final TuiTerminal terminal;
@@ -1096,6 +1100,9 @@ class UltravioletTuiRenderer
       _renderer!.setExactScrollOnly(true);
       _previousFrameCanScroll = false;
     }
+
+    // Report the configured pacing budget as the metrics target rate.
+    _renderer!.metrics.targetFps = _options.fps.toDouble();
 
     // Apply terminal movement optimizations. Allow a compatibility override so
     // callers can provide capability bits without probing the terminal.

@@ -8,6 +8,16 @@ import '../msg.dart';
 import 'components/base.dart' show RenderConfig;
 import 'components/panel.dart';
 
+String _formatFpsHeadline(uv.RenderMetrics metrics) {
+  final delivered = metrics.deliveredFps.toStringAsFixed(1);
+  final target = metrics.targetFps;
+  if (target == null) return delivered;
+  final targetText = target == target.roundToDouble()
+      ? target.toStringAsFixed(0)
+      : target.toStringAsFixed(1);
+  return '$delivered/$targetText';
+}
+
 /// Which sections the debug overlay displays.
 ///
 /// Use [DebugOverlayModel.cycleMode] to cycle through modes.
@@ -373,7 +383,9 @@ final class DebugOverlayModel {
     );
     final cacheKey = Object.hash(
       currentFrame,
-      m?.isIdle,
+      m?.deliveredFps,
+      m?.targetFps,
+      m?.p95FrameTime,
       panelWidth,
       terminalWidthOverride ?? terminalWidth,
       terminalHeight,
@@ -402,27 +414,21 @@ final class DebugOverlayModel {
 
     // --- Metrics section ---
     if (mode == DebugOverlayMode.metrics) {
-      final avgFps = m?.averageFps ?? 0.0;
       final avgFrameTimeUs = m?.averageFrameTime.inMicroseconds ?? 0;
+      final p95FrameTime = m?.p95FrameTime ?? Duration.zero;
       final avgRenderTimeUs = m?.averageRenderDuration.inMicroseconds ?? 0;
       final frameCount = m?.frameCount ?? 0;
       final skippedFrames = m?.skippedFrames ?? 0;
       final renderPct = m?.renderTimePercentage ?? 0.0;
-      final fpsText = m == null
+      final fpsText = m == null || m.frameCount == 0
           ? 'pending'
-          : m.isIdle
-          ? 'idle'
-          : avgFrameTimeUs == 0
-          ? 'pending'
-          : avgFps.toStringAsFixed(1);
+          : _formatFpsHeadline(m);
 
       content
+        ..writeln('${label.render('FPS:')} $fpsText')
         ..writeln(
-          '${label.render('FPS:')} $fpsText '
-          '(${m?.minFps.toStringAsFixed(0) ?? 0}-${m?.maxFps.toStringAsFixed(0) ?? 0})',
-        )
-        ..writeln(
-          '${label.render('Frame Time:')} ${(avgFrameTimeUs / 1000).toStringAsFixed(2)}ms',
+          '${label.render('Frame Time:')} ${(avgFrameTimeUs / 1000).toStringAsFixed(2)}ms '
+          '(p95 ${(p95FrameTime.inMicroseconds / 1000).toStringAsFixed(2)}ms)',
         )
         ..writeln(
           '${label.render('Render Time:')} $avgRenderTimeUsµs '

@@ -1414,22 +1414,28 @@ class WidgetApp
     _latestRenderMetrics = _metricsHolder.metrics;
     ProgramDiagnosticsMetrics.setMetrics(_metricsHolder.customMetrics);
 
-    // Legacy/manual overlays rendered inside the widget tree still need
-    // a tree update to repaint with the new holder value.
-    final rootWidget = _currentRoot();
-    if (rootWidget is DebugOverlay || rootWidget is PerformanceOverlay) {
-      _tree.update(
-        _MediaQueryHost(
-          key: _mediaQueryKey,
-          data: _mediaQueryData,
-          metricsHolder: _metricsHolder,
-          selectionController: _globalSelectionController,
-          selectionMode: textSelectionMode,
-          child: _currentRoot(),
-        ),
-      );
+    // Manual overlays rendered inside the widget tree read the holder at
+    // build time; rebuild only those overlay elements for the new snapshot.
+    if (_markOverlayElementsDirty(_tree.root)) {
       _dirty = true;
     }
+  }
+
+  /// Marks manual debug overlays dirty so they re-read the metrics holder.
+  ///
+  /// Ordinary app widgets stay untouched: a [RenderMetricsMsg] alone should
+  /// not dirty a tree that does not display metrics.
+  bool _markOverlayElementsDirty(Element element) {
+    var found = false;
+    final widget = element.widget;
+    if (widget is DebugOverlay || widget is PerformanceOverlay) {
+      element.markNeedsBuild();
+      found = true;
+    }
+    for (final child in element.children) {
+      if (_markOverlayElementsDirty(child)) found = true;
+    }
+    return found;
   }
 
   /// Replaces the root widget in place, preserving element and

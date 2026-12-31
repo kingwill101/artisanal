@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Debug overlays and `RenderMetricsMsg` now report windowed delivered FPS
+  (`RenderMetrics.deliveredFps`) against the configured target rate
+  (`RenderMetrics.targetFps`) instead of the old gap-average `averageFps`.
+  The overlay FPS decays to zero at idle rather than switching to an idle
+  label, frame-time stats include p95, and `RenderMetricsMsg.toString()`
+  formats delivered FPS.
+
 - Added `createModel<S>({initialState, update, view, init,
   wantsFrameTicks, wantsRenderMetrics, onReassemble, motions})` to
   `package:artisanal/tui.dart`: build a `Model` from closures over a state

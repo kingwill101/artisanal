@@ -120,41 +120,45 @@ void main() {
         );
       });
 
-      test(
-        'cached panel reflects idle state without overlay interaction',
-        () async {
-          final metrics = RenderMetrics();
-          final model = overlay.copyWith(enabled: true, metrics: metrics);
-          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+      test('cached panel reflects delivered FPS and target without overlay '
+          'interaction', () async {
+        // Lane A's injectable RenderMetrics clock is not available in this
+        // tree yet; drive a brief real run (<100ms) through the delivered
+        // and target getters. Idle-window decay is covered by ultraviolet's
+        // RenderMetrics tests.
+        final metrics = RenderMetrics();
+        final model = overlay.copyWith(enabled: true, metrics: metrics);
+        expect(Style.stripAnsi(model.panel()), contains('FPS: pending'));
 
-          metrics.beginFrame();
-          metrics.endFrame();
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-          metrics.beginFrame();
-          metrics.endFrame();
-          expect(metrics.averageFps, greaterThan(0));
-          expect(Style.stripAnsi(model.panel()), isNot(contains('FPS: idle')));
-          final frames = metrics.frameCount;
+        metrics.targetFps = 60;
+        metrics.beginFrame();
+        metrics.endFrame();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        metrics.beginFrame();
+        metrics.endFrame();
+        expect(metrics.deliveredFps, greaterThan(0));
+        final deliveredText = metrics.deliveredFps.toStringAsFixed(1);
+        final panel = Style.stripAnsi(model.panel());
+        expect(panel, contains('FPS: $deliveredText/60'));
+        expect(panel, isNot(contains('FPS: pending')));
 
-          await Future<void>.delayed(const Duration(milliseconds: 2100));
-          expect(metrics.isIdle, isTrue);
-          expect(metrics.averageFps, 0);
-          expect(metrics.frameCount, frames);
-          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+        // Changing only the target must invalidate the cached panel even
+        // though no new frame was rendered.
+        metrics.targetFps = 30;
+        expect(Style.stripAnsi(model.panel()), contains('/30'));
 
-          metrics.metricsOnlyFrame = true;
-          metrics.beginFrame();
-          metrics.endFrame();
-          expect(metrics.isIdle, isTrue);
-          expect(metrics.frameCount, frames);
-          expect(Style.stripAnsi(model.panel()), contains('FPS: idle'));
+        final frames = metrics.frameCount;
+        final deliveredBefore = metrics.deliveredFps;
+        metrics.metricsOnlyFrame = true;
+        metrics.beginFrame();
+        metrics.endFrame();
+        expect(metrics.frameCount, frames);
+        expect(metrics.deliveredFps, deliveredBefore);
+        expect(Style.stripAnsi(model.panel()), contains('/30'));
 
-          metrics.beginFrame();
-          metrics.endFrame();
-          expect(metrics.isIdle, isFalse);
-          expect(Style.stripAnsi(model.panel()), isNot(contains('FPS: idle')));
-        },
-      );
+        metrics.targetFps = null;
+        expect(Style.stripAnsi(model.panel()), contains('FPS: $deliveredText'));
+      });
 
       test('renders metrics panel (default mode)', () {
         final m = overlay.copyWith(enabled: true);
