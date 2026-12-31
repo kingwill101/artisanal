@@ -37,9 +37,15 @@
   stepping/paging, pointer track mapping, and `format` display to
   `RangeBehavior` from `artisanal` via `WidgetBehaviorContext`; the widget
   stays controlled by `value`/`onChanged` and keeps gesture drag/hover/focus
-  presentation host-owned. `RangeSlider` (dual thumb) stays deferred because
-  `RangeBehavior` is single-value and does not own active-thumb selection,
-  nearest-thumb picking, or cross-thumb collision clamping.
+  presentation host-owned.
+- `RangeSlider` now delegates dual-thumb mechanics to `DualRangeBehavior` from
+  `artisanal` via `WidgetBehaviorContext`: `divisions` snapping per thumb,
+  active-thumb state, nearest-thumb pointer picking (midpoint ties select
+  start), drag-thumb locking, cross-thumb clamping, midpoint-collapse
+  normalization, `s`/`e` selection keys, and arrows/Home/End on the active
+  thumb. The widget stays controlled by `values`/`onChanged` (silent
+  `setValues` sync) with its public API, tap/drag/key semantics, and
+  hover/focus/drag presentation preserved; no-op arrow keys still bubble.
 - Add `Dialog`, a general-purpose modal dialog panel built from
   `titleBuilder`/`contentBuilder`/`actionsBuilder` or a custom `child`, with
   optional `width`/`height`/`padding` and `DialogThemeData` surface styling.

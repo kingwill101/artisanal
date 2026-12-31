@@ -21,6 +21,18 @@
   F1-style `controlled` mode where user actions propose through `onChanged` or
   `Emit(RangeChangedMsg)` when no callback exists; programmatic `setValue` is
   silent in both modes.
+- Added `DualRangeBehavior`, `DualRangeChangedMsg`, and `RangeThumb` to
+  `package:artisanal/behaviors.dart` (also re-exported through
+  `runtime.dart`/`tui.dart`): dual-thumb mechanics compose two `RangeBehavior`
+  instances and own the host rules a single-value behavior cannot express —
+  active-thumb state, nearest-thumb pointer picking (midpoint ties select
+  start), locked drag thumbs, cross-thumb clamping after snapping, midpoint-
+  collapse normalization for crossed input (preserved `RangeSlider` quirk),
+  `s`/`e` selection keys, and arrows/Home/End applied to the active thumb
+  (no-op navigation keys bubble; PageUp/PageDown are not mapped). Controlled
+  proposals emit both values through `onChanged` or `Emit(DualRangeChangedMsg)`
+  when no callback is supplied; programmatic `setValues` is silent in both
+  modes. No TEA dual-slider model is added; hosts can embed the behavior.
 - `SliderModel` now delegates bounded range mechanics, formatting, thumb/pointer
   mapping, and keyboard handling to `RangeBehavior` while preserving its public
   surface and `SliderChangedMsg` proposal contract. PageUp/PageDown paging is

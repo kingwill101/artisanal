@@ -8,6 +8,7 @@ export 'behavior.dart';
 export 'collection_behavior.dart';
 export 'dismiss_behavior.dart';
 export 'drag_behavior.dart';
+export 'dual_range_behavior.dart';
 export 'focus_trap_behavior.dart';
 export 'incremental_filter.dart';
 export 'layer_host.dart';

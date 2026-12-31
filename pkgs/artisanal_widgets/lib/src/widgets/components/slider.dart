@@ -4,7 +4,6 @@ import '_component_foundation.dart';
 
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Style;
-import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import 'widget_behavior_context.dart';
 
@@ -333,6 +332,16 @@ class _SliderState extends State<Slider> {
 /// Like [Slider], it supports mouse and keyboard interaction. Use [divisions]
 /// to snap values to discrete steps.
 ///
+/// Dual-thumb mechanics are delegated to `DualRangeBehavior` from `artisanal`
+/// via `WidgetBehaviorContext`: clamping, [divisions] snapping, active-thumb
+/// selection (`s`/`e`), nearest-thumb pointer picking (midpoint ties select
+/// start), cross-thumb clamping, drag-thumb locking, midpoint-collapse
+/// normalization of crossed values, and keyboard movement live in the
+/// behavior. The widget stays controlled by [values]/[onChanged]: it syncs
+/// committed values silently through `setValues`, maps behavior proposals to
+/// [RangeValues], and keeps hover/focus/drag presentation and gesture wiring
+/// host-owned.
+///
 /// The slider is disabled when [enabled] is `false` or when [onChanged] is `null`.
 ///
 /// Example:
@@ -395,63 +404,64 @@ class RangeSlider extends StatefulWidget {
 }
 
 class _RangeSliderState extends State<RangeSlider> {
+  late DualRangeBehavior _range;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
-  bool _activeStartThumb = true;
-  bool _draggingStartThumb = true;
 
   bool get _enabled =>
       widget.enabled && widget.onChanged != null && widget.max > widget.min;
 
-  double get _range => widget.max - widget.min;
+  @override
+  void initState() {
+    super.initState();
+    _range = _createRange();
+  }
 
-  double _clampValue(double value) => value.clamp(widget.min, widget.max);
-
-  double _snapValue(double value) {
-    var next = _clampValue(value);
-    final divisions = widget.divisions;
-    if (divisions == null || divisions <= 0 || _range <= 0) {
-      return next;
+  @override
+  Cmd? didUpdateWidget(covariant RangeSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final rangeChanged =
+        oldWidget.min != widget.min ||
+        oldWidget.max != widget.max ||
+        oldWidget.divisions != widget.divisions ||
+        oldWidget.enabled != widget.enabled ||
+        (oldWidget.onChanged == null) != (widget.onChanged == null);
+    if (rangeChanged) {
+      final previous = _range;
+      final previousActive = previous.activeThumb;
+      _range = _createRange();
+      // Preserve the host-visible active thumb across range/config rebinds.
+      _range.selectThumb(previousActive);
+      previous.dispose();
+    } else if (oldWidget.values != widget.values) {
+      // Controlled host sync: widget.values owns the committed pair and the
+      // behavior syncs silently without proposing.
+      _range.setValues(widget.values.start, widget.values.end);
     }
-    final step = _range / divisions;
-    if (step <= 0) return next;
-    final snapped = ((next - widget.min) / step).round() * step + widget.min;
-    next = snapped;
-    return _clampValue(next);
+    return null;
   }
 
-  RangeValues _normalize(RangeValues values) {
-    var start = _snapValue(values.start);
-    var end = _snapValue(values.end);
-    if (start > end) {
-      final mid = _snapValue((start + end) / 2);
-      start = mid;
-      end = mid;
-    }
-    return RangeValues(start, end);
+  @override
+  void dispose() {
+    _range.dispose();
+    super.dispose();
   }
 
-  int _thumbIndexForValue(double value) {
-    final width = math.max(2, widget.width);
-    final normalized = (_clampValue(value) - widget.min) / _range;
-    return (normalized * (width - 1)).round().clamp(0, width - 1);
-  }
-
-  double _valueForLocalX(double x) {
-    final width = math.max(2, widget.width);
-    final localX = x.clamp(0.0, (width - 1).toDouble());
-    final t = localX / (width - 1);
-    return _snapValue(widget.min + _range * t);
-  }
-
-  double get _keyboardStep {
-    final divisions = widget.divisions;
-    if (divisions != null && divisions > 0 && _range > 0) {
-      return _range / divisions;
-    }
-    if (widget.width <= 1 || _range <= 0) return 0.0;
-    return _range / (widget.width - 1);
+  DualRangeBehavior _createRange() {
+    return DualRangeBehavior(
+      start: widget.values.start,
+      end: widget.values.end,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      enabled: _enabled,
+      // Widget range sliders are Flutter-style controlled: the host owns the
+      // pair and callback delivery; the behavior computes and proposes only.
+      controlled: true,
+      // Track extent keeps the slider's `max(2, width)` cell convention.
+      trackExtent: () => math.max(2, widget.width),
+    );
   }
 
   void _setHovered(bool value) {
@@ -469,82 +479,72 @@ class _RangeSliderState extends State<RangeSlider> {
     setState(() => _dragging = value);
   }
 
-  Cmd? _emitValues(RangeValues values) {
-    if (!_enabled) return null;
-    final current = _normalize(widget.values);
-    final next = _normalize(values);
-    final unchanged =
-        (next.start - current.start).abs() < 1e-9 &&
-        (next.end - current.end).abs() < 1e-9;
-    if (unchanged) return null;
-    // Consume the key when the value changed even if the callback
-    // returned no command, so arrows don't also scroll ancestors.
-    return widget.onChanged?.call(next) ?? Cmd.none();
-  }
-
-  bool _pickStartThumb(double localX) {
-    final values = _normalize(widget.values);
-    final startIndex = _thumbIndexForValue(values.start);
-    final endIndex = _thumbIndexForValue(values.end);
-    final x = localX.round().clamp(0, widget.width - 1);
-    final distToStart = (x - startIndex).abs();
-    final distToEnd = (x - endIndex).abs();
-    return distToStart <= distToEnd;
-  }
-
-  Cmd? _setThumbValue(bool startThumb, double value) {
-    final current = _normalize(widget.values);
-    if (startThumb) {
-      final start = _snapValue(value).clamp(widget.min, current.end);
-      return _emitValues(RangeValues(start, current.end));
-    }
-    final end = _snapValue(value).clamp(current.start, widget.max);
-    return _emitValues(RangeValues(current.start, end));
+  Cmd? _applyProposal(DualRangeChangedMsg? proposal) {
+    if (proposal == null) return null;
+    // Changed proposals fall back to Cmd.none() when the callback returns no
+    // command, so gesture/key handlers still consume the event.
+    return widget.onChanged?.call(RangeValues(proposal.start, proposal.end)) ??
+        Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {
     if (!_enabled) return null;
-
-    final key = msg.key;
-    if (key.char == 's') {
-      if (!_activeStartThumb) {
-        setState(() => _activeStartThumb = true);
+    final context = WidgetBehaviorContext(
+      ownerId: widget.focusId ?? widget.id,
+      isFocused: true,
+      onRebuild: () {},
+      onRepaint: () {},
+    );
+    final before = _range.activeThumb;
+    final result = _range.onKey(msg, context);
+    if (result is! Handled) return null;
+    // `s`/`e` change active-thumb presentation even when no proposal is
+    // emitted; rebuild only when the behavior's active thumb changed.
+    if (_range.activeThumb != before && mounted) {
+      setState(() {});
+    }
+    final cmds = <Cmd>[];
+    for (final effect in <BehaviorEffect>[
+      ...context.effects,
+      ...result.effects,
+    ]) {
+      switch (effect) {
+        case Emit(:final message):
+          if (message is DualRangeChangedMsg) {
+            final cmd = _applyProposal(message);
+            if (cmd != null) cmds.add(cmd);
+          } else {
+            cmds.add(Cmd.message(message));
+          }
+        case Run(:final command):
+          cmds.add(command);
       }
-      return Cmd.none();
     }
-    if (key.char == 'e') {
-      if (_activeStartThumb) {
-        setState(() => _activeStartThumb = false);
-      }
-      return Cmd.none();
-    }
+    // Tabs/Slider precedent: consumed keys (for example `s`/`e` selection
+    // with no proposal) fall back to Cmd.none(). No-op navigation keys bubble
+    // in the behavior, so they still return null just like before delegation.
+    if (cmds.isEmpty) return Cmd.none();
+    return cmds.length == 1 ? cmds.single : Cmd.batch(cmds);
+  }
 
-    final current = _normalize(widget.values);
-    final currentValue = _activeStartThumb ? current.start : current.end;
-
-    switch (key.type) {
-      case terminal_keys.KeyType.left:
-      case terminal_keys.KeyType.down:
-        return _setThumbValue(_activeStartThumb, currentValue - _keyboardStep);
-      case terminal_keys.KeyType.right:
-      case terminal_keys.KeyType.up:
-        return _setThumbValue(_activeStartThumb, currentValue + _keyboardStep);
-      case terminal_keys.KeyType.home:
-        return _setThumbValue(_activeStartThumb, widget.min);
-      case terminal_keys.KeyType.end:
-        return _setThumbValue(_activeStartThumb, widget.max);
-      default:
-        return null;
+  Cmd? _pointerAt(DualRangeChangedMsg? Function() action) {
+    final before = _range.activeThumb;
+    final proposal = action();
+    if (_range.activeThumb != before && mounted) {
+      setState(() {});
     }
+    return _applyProposal(proposal);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final values = _normalize(widget.values);
     final width = math.max(2, widget.width);
-    final startIndex = _thumbIndexForValue(values.start);
-    final endIndex = _thumbIndexForValue(values.end);
+    final activeStart = _range.activeThumb == RangeThumb.start;
+    // Controlled sync in initState/didUpdateWidget keeps the behavior's pair
+    // normalized (snapped/clamped, crossed input midpoint-collapsed).
+    final startIndex = _range.indexForValue(_range.start, extent: width);
+    final endIndex = _range.indexForValue(_range.end, extent: width);
 
     final activeStyle = copyStyle(Style())
       ..foreground(widget.activeColor ?? theme.primary);
@@ -555,14 +555,14 @@ class _RangeSliderState extends State<RangeSlider> {
     final endThumbStyle = copyStyle(Style())
       ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
 
-    if ((_hovered || _focused || _dragging) && _activeStartThumb) {
+    if ((_hovered || _focused || _dragging) && activeStart) {
       startThumbStyle.bold();
     }
-    if ((_hovered || _focused || _dragging) && !_activeStartThumb) {
+    if ((_hovered || _focused || _dragging) && !activeStart) {
       endThumbStyle.bold();
     }
-    if (_focused && _activeStartThumb) startThumbStyle.underline();
-    if (_focused && !_activeStartThumb) endThumbStyle.underline();
+    if (_focused && activeStart) startThumbStyle.underline();
+    if (_focused && !activeStart) endThumbStyle.underline();
 
     if (!_enabled) {
       activeStyle.dim();
@@ -599,33 +599,23 @@ class _RangeSliderState extends State<RangeSlider> {
     if (_enabled) {
       result = GestureDetector(
         onTapDown: (details) {
-          final startThumb = _pickStartThumb(details.localPosition.dx);
-          if (_activeStartThumb != startThumb) {
-            setState(() => _activeStartThumb = startThumb);
-          }
-          return _setThumbValue(
-            startThumb,
-            _valueForLocalX(details.localPosition.dx),
+          return _pointerAt(
+            () => _range.clickAt(details.localPosition.dx, extent: width),
           );
         },
         onDragStart: (details) {
           _setDragging(true);
-          _draggingStartThumb = _pickStartThumb(details.localPosition.dx);
-          if (_activeStartThumb != _draggingStartThumb) {
-            setState(() => _activeStartThumb = _draggingStartThumb);
-          }
-          return _setThumbValue(
-            _draggingStartThumb,
-            _valueForLocalX(details.localPosition.dx),
+          return _pointerAt(
+            () => _range.beginDragAt(details.localPosition.dx, extent: width),
           );
         },
         onDragUpdate: (details) {
-          return _setThumbValue(
-            _draggingStartThumb,
-            _valueForLocalX(details.localPosition.dx),
+          return _applyProposal(
+            _range.dragTo(details.localPosition.dx, extent: width),
           );
         },
         onDragEnd: (_) {
+          _range.endDrag();
           _setDragging(false);
           return null;
         },
@@ -638,6 +628,7 @@ class _RangeSliderState extends State<RangeSlider> {
         },
         onExit: (_) {
           _setHovered(false);
+          _range.endDrag();
           _setDragging(false);
           return null;
         },
