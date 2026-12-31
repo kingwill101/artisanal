@@ -1,7 +1,28 @@
 import 'dart:convert' show utf8;
 
+import 'package:artisanal/src/tui/key.dart'
+    show KeyResult, MsgResult, ParseResult;
 import 'package:artisanal/tui.dart';
 import 'package:test/test.dart';
+
+List<Object?> _snapshot(List<ParseResult> results) => [
+  for (final result in results)
+    switch (result) {
+      KeyResult(:final key) => ('key', key),
+      MsgResult(:final msg) => ('msg', msg),
+    },
+];
+
+List<ParseResult> _feedChunks(KeyParser parser, List<List<int>> chunks) {
+  final results = <ParseResult>[];
+  for (final chunk in chunks) {
+    results.addAll(parser.parseAll(chunk));
+  }
+  if (parser.hasPending) {
+    results.addAll(parser.flush());
+  }
+  return results;
+}
 
 void main() {
   group('Key', () {
@@ -157,10 +178,21 @@ void main() {
       expect(keys[0].type, KeyType.backspace);
     });
 
-    test('parses Escape key', () {
+    test('parses Escape key after flush', () {
+      // A lone ESC is held because the next chunk may complete an escape
+      // sequence or Alt+key; flush() resolves it after inputTimeout/EOF.
       final keys = parser.parse([0x1b]);
-      expect(keys, hasLength(1));
-      expect(keys[0].type, KeyType.escape);
+      expect(keys, isEmpty);
+      expect(parser.hasPending, isTrue);
+
+      final flushed = parser
+          .flush()
+          .whereType<KeyResult>()
+          .map((r) => r.key)
+          .toList();
+      expect(flushed, hasLength(1));
+      expect(flushed[0].type, KeyType.escape);
+      expect(parser.hasPending, isFalse);
     });
 
     test('parses Ctrl+C', () {
@@ -359,6 +391,151 @@ void main() {
       final keys = parser.parse([0x61]);
       expect(keys, hasLength(1));
       expect(keys[0].char, 'a');
+    });
+  });
+
+  group('KeyParser flush contract', () {
+    test('lone ESC waits then flushes to Escape', () {
+      final parser = KeyParser();
+      expect(_snapshot(parser.parseAll([0x1b])), isEmpty);
+      expect(parser.hasPending, isTrue);
+      expect(
+        _snapshot(parser.flush()),
+        equals(_snapshot([KeyResult(const Key(KeyType.escape))])),
+      );
+      expect(parser.hasPending, isFalse);
+      expect(parser.flush(), isEmpty);
+    });
+
+    test('flush drops incomplete CSI, SS3, and UTF-8 prefixes', () {
+      final prefixes = <List<int>>[
+        [0x1b, 0x5b], // ESC [
+        [0x1b, 0x5b, 0x31, 0x3b], // ESC [ 1 ;
+        [0x1b, 0x4f], // ESC O
+        [0x1b, 0xc3], // ESC + UTF-8 lead byte
+        [0xe2, 0x82], // partial UTF-8 character
+      ];
+
+      for (final prefix in prefixes) {
+        final parser = KeyParser();
+        expect(parser.parseAll(prefix), isEmpty, reason: 'prefix=$prefix');
+        expect(parser.hasPending, isTrue, reason: 'prefix=$prefix');
+        expect(parser.flush(), isEmpty, reason: 'prefix=$prefix');
+        expect(parser.hasPending, isFalse, reason: 'prefix=$prefix');
+      }
+    });
+
+    test('flush emits best-effort PasteMsg for unterminated paste', () {
+      final parser = KeyParser();
+      expect(parser.parseAll('\x1b[200~hello'.codeUnits), isEmpty);
+      expect(parser.hasPending, isTrue);
+      expect(
+        _snapshot(parser.flush()),
+        equals(_snapshot([MsgResult(const PasteMsg('hello'))])),
+      );
+      expect(parser.hasPending, isFalse);
+    });
+  });
+
+  group('KeyParser chunk-split parity', () {
+    final cases = <(String, List<int>)>[
+      ('alt+char', [0x1b, 0x78]),
+      ('alt+unicode ñ', [0x1b, 0xc3, 0xb1]),
+      ('alt+unicode emoji', [0x1b, ...utf8.encode('😀')]),
+      ('arrow up', [0x1b, 0x5b, 0x41]),
+      ('arrow up shift', '\x1b[1;2A'.codeUnits),
+      ('arrow up ctrl', '\x1b[1;5A'.codeUnits),
+      ('arrow up alt', '\x1b[1;3A'.codeUnits),
+      ('shift+tab', '\x1b[Z'.codeUnits),
+      ('F1 SS3', '\x1bOP'.codeUnits),
+      ('F1 CSI letter', '\x1b[P'.codeUnits),
+      ('F1 CSI tilde', '\x1b[11~'.codeUnits),
+      ('delete tilde', '\x1b[3~'.codeUnits),
+      ('SGR mouse press', '\x1b[<0;5;3M'.codeUnits),
+      ('SGR mouse release', '\x1b[<0;5;3m'.codeUnits),
+      ('SGR mouse wheel', '\x1b[<64;7;4M'.codeUnits),
+      ('X10 mouse press', [0x1b, 0x5b, 0x4d, 0x20, 0x21, 0x21]),
+      ('bracketed paste', '\x1b[200~hello\nworld\x1b[201~'.codeUnits),
+      ('ctrl+c', [0x03]),
+      ('plain unicode é', utf8.encode('é')),
+      ('plain unicode emoji', utf8.encode('😀')),
+      ('plain ASCII', [0x61]),
+    ];
+
+    for (final (name, bytes) in cases) {
+      test('$name matches single-shot across byte-by-byte and every split', () {
+        final singleShotParser = KeyParser();
+        final singleShot = singleShotParser.parseAll(bytes);
+        expect(
+          singleShotParser.hasPending,
+          isFalse,
+          reason: '$name should not leave pending input single-shot',
+        );
+        expect(singleShot, isNotEmpty, reason: '$name parsed nothing');
+        final expected = _snapshot(singleShot);
+
+        final byteByByte = _feedChunks(KeyParser(), [
+          for (final byte in bytes) [byte],
+        ]);
+        expect(
+          _snapshot(byteByByte),
+          equals(expected),
+          reason: '$name (byte-by-byte)',
+        );
+
+        for (var split = 1; split < bytes.length; split++) {
+          final splitResults = _feedChunks(KeyParser(), [
+            bytes.sublist(0, split),
+            bytes.sublist(split),
+          ]);
+          expect(
+            _snapshot(splitResults),
+            equals(expected),
+            reason: '$name split at byte $split',
+          );
+        }
+      });
+    }
+
+    test('lone ESC matches single-shot once final flush is applied', () {
+      final singleShot = _feedChunks(KeyParser(), [
+        [0x1b],
+      ]);
+      final expected = _snapshot([KeyResult(const Key(KeyType.escape))]);
+      expect(_snapshot(singleShot), equals(expected));
+
+      final byteByByte = _feedChunks(KeyParser(), [
+        [0x1b],
+      ]);
+      expect(_snapshot(byteByByte), equals(expected));
+
+      // Split after the ESC: the ESC must stay buffered across chunks, then
+      // flush as Escape when no completing byte arrives.
+      final parser = KeyParser();
+      expect(parser.parseAll([0x1b]), isEmpty);
+      expect(parser.hasPending, isTrue);
+      expect(_snapshot(parser.flush()), equals(expected));
+    });
+
+    test('X10 mouse sequence parses as a single MouseMsg', () {
+      final parser = KeyParser();
+      final results = parser.parseAll([0x1b, 0x5b, 0x4d, 0x20, 0x21, 0x21]);
+      expect(parser.hasPending, isFalse);
+      expect(
+        _snapshot(results),
+        equals(
+          _snapshot([
+            MsgResult(
+              const MouseMsg(
+                x: 0,
+                y: 0,
+                button: MouseButton.left,
+                action: MouseAction.press,
+              ),
+            ),
+          ]),
+        ),
+      );
     });
   });
 }

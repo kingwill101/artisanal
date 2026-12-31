@@ -2,6 +2,14 @@
 
 ## 0.7.0
 
+- Fixed legacy `KeyParser` streaming of chunk-split input: a lone ESC is
+  buffered instead of emitting Escape immediately (so ESC followed by a
+  later chunk parses as Alt+key/CSI/SS3/UTF-8), X10 mouse frames wait for
+  their 3 payload bytes, and partial CSI/SS3/UTF-8 prefixes stay pending.
+  Added `KeyParser.hasPending` and `KeyParser.flush()` (pending lone ESC
+  becomes Escape; unterminated bracketed paste flushes best-effort) and
+  wired `ProgramOptions.inputTimeout` to flush the legacy parser path just
+  like the UV decoder path.
 - Added `CollectionBehavior<T>` (plus `CollectionRow<T>`, `CollectionRowKind`,
   and `CollectionGroupOf`/`CollectionHeaderOf`/`CollectionSeparatorAfter`) to
   `package:artisanal/behaviors.dart` (also re-exported from

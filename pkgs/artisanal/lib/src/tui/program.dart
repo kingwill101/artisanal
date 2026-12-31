@@ -15,7 +15,8 @@ import 'degradation.dart';
 import 'devtools.dart';
 import 'evidence.dart';
 import 'emoji_width_probe.dart';
-import 'key.dart' show Key, KeyParser, KeyResult, KeyType, MsgResult;
+import 'key.dart'
+    show Key, KeyParser, KeyResult, KeyType, MsgResult, ParseResult;
 import 'model.dart';
 import 'msg.dart';
 import 'renderer.dart';
@@ -440,6 +441,10 @@ class ProgramOptions {
   final bool bracketedPaste;
 
   /// Timeout for waiting on incomplete escape sequences.
+  ///
+  /// Applies to both the UV event decoder and the legacy [KeyParser]: after
+  /// this interval buffered partial input is flushed (a lone ESC becomes an
+  /// Escape key; split sequences wait for their remaining bytes).
   final Duration inputTimeout;
 
   /// Whether to catch panics (exceptions) and restore terminal state.
@@ -551,7 +556,7 @@ class ProgramOptions {
 
   /// Use the Ultraviolet-style event decoder for terminal input.
   ///
-  /// This is opt-in. The default input parser remains [KeyParser].
+  /// Defaults to `true`; set to `false` to use the legacy [KeyParser].
   final bool useUltravioletInputDecoder;
 
   /// Whether to run UV startup probes before and after the first render.
@@ -1353,7 +1358,10 @@ class Program<M extends Model> with HotReloadMixin {
   /// The key parser for input.
   final KeyParser _keyParser = KeyParser();
   final UvTuiInputParser _uvInputParser = UvTuiInputParser();
-  Timer? _uvInputTimeoutTimer;
+
+  /// Flushes pending input from whichever parser is active (UV or legacy)
+  /// after [ProgramOptions.inputTimeout].
+  Timer? _inputTimeoutTimer;
   Timer? _metricsTimer;
   Timer? _frameTickTimer;
   Timer? _resizeCoalesceTimer;
@@ -2487,8 +2495,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// Handles raw input bytes from the terminal.
   void _handleInput(List<int> bytes) {
     if (TuiTrace.enabled) {
+      final pendingInput = _options.useUltravioletInputDecoder
+          ? _uvInputParser.hasPending
+          : _keyParser.hasPending;
       _trace(
-        'input bytes=${bytes.length} pending=${_uvInputParser.hasPending} '
+        'input bytes=${bytes.length} pending=$pendingInput '
         'hex=${_traceBytes(bytes)} raw=${_terminal?.isRawMode ?? false}',
         tag: TraceTag.input,
       );
@@ -2505,7 +2516,7 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     if (_options.useUltravioletInputDecoder) {
-      _uvInputTimeoutTimer?.cancel();
+      _inputTimeoutTimer?.cancel();
 
       final msgs = _collapseLikelyRunePaste(
         _uvInputParser.parseAll(bytes, expired: false),
@@ -2530,7 +2541,7 @@ class Program<M extends Model> with HotReloadMixin {
       _dispatchParsedInputBatch(coalesced);
 
       if (_uvInputParser.hasPending) {
-        _uvInputTimeoutTimer = Timer(_options.inputTimeout, () {
+        _inputTimeoutTimer = Timer(_options.inputTimeout, () {
           if (!_running) return;
           final flushed = _collapseLikelyRunePaste(
             _uvInputParser.parseAll(const [], expired: true),
@@ -2560,12 +2571,26 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     // Parse bytes into keys and other messages (mouse, focus, paste)
+    _inputTimeoutTimer?.cancel();
     final results = _keyParser.parseAll(bytes);
+    _dispatchLegacyResults(results, flush: false);
+    if (_keyParser.hasPending) {
+      _inputTimeoutTimer = Timer(_options.inputTimeout, () {
+        if (!_running) return;
+        _dispatchLegacyResults(_keyParser.flush(), flush: true);
+      });
+    }
+  }
+
+  void _dispatchLegacyResults(
+    List<ParseResult> results, {
+    required bool flush,
+  }) {
     final collapsedPaste = _collapseLikelyRunePasteFromResults(results);
     if (collapsedPaste != null) {
       _traceInputBatch(
         parser: 'key',
-        flush: false,
+        flush: flush,
         messages: <Msg>[collapsedPaste],
         dropped: results.length - 1,
       );
@@ -2588,7 +2613,11 @@ class Program<M extends Model> with HotReloadMixin {
         }
       }
       if (summaries.isNotEmpty) {
-        _trace('parsed key: ${summaries.join(', ')}', tag: TraceTag.input);
+        _trace(
+          '${flush ? 'parsed key flush' : 'parsed key'}: '
+          '${summaries.join(', ')}',
+          tag: TraceTag.input,
+        );
       }
     }
 
@@ -2603,7 +2632,7 @@ class Program<M extends Model> with HotReloadMixin {
     }
     _traceInputBatch(
       parser: 'key',
-      flush: false,
+      flush: flush,
       messages: parsedMessages,
       dropped: 0,
     );
@@ -3610,11 +3639,12 @@ class Program<M extends Model> with HotReloadMixin {
     final rendererHandledCursor = _rendererHandlesCursorLifecycle();
 
     // Stop input listening temporarily.
-    _uvInputTimeoutTimer?.cancel();
-    _uvInputTimeoutTimer = null;
+    _inputTimeoutTimer?.cancel();
+    _inputTimeoutTimer = null;
     _stopMetricsTimer();
     _stopFrameTickTimer();
     _stopResizeCoalesceTimer();
+    _keyParser.clear();
     _uvInputParser.clear();
 
     try {
@@ -3977,11 +4007,12 @@ class Program<M extends Model> with HotReloadMixin {
     _renderer?.dispose();
 
     // Stop input listening and timers temporarily.
-    _uvInputTimeoutTimer?.cancel();
-    _uvInputTimeoutTimer = null;
+    _inputTimeoutTimer?.cancel();
+    _inputTimeoutTimer = null;
     _stopMetricsTimer();
     _stopFrameTickTimer();
     _stopResizeCoalesceTimer();
+    _keyParser.clear();
     _uvInputParser.clear();
     unawaited(_inputSubscription?.cancel());
     _inputSubscription = null;
@@ -4785,8 +4816,8 @@ class Program<M extends Model> with HotReloadMixin {
     trySync(() => _agentRuntime?.close());
     _agentRuntime = null;
 
-    trySync(() => _uvInputTimeoutTimer?.cancel());
-    _uvInputTimeoutTimer = null;
+    trySync(() => _inputTimeoutTimer?.cancel());
+    _inputTimeoutTimer = null;
     trySync(() => _metricsTimer?.cancel());
     _metricsTimer = null;
     trySync(() => _frameTickTimer?.cancel());

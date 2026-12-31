@@ -43,16 +43,36 @@ class MsgResult extends ParseResult {
 ///
 /// This class handles the complexity of ANSI escape sequences,
 /// control characters, multi-byte UTF-8 characters, and mouse events.
+///
+/// ## Streaming and flush contract
+///
+/// [parseAll] buffers incomplete escape/UTF-8 prefixes across chunks and
+/// returns no result for them. In particular a buffer ending on a lone ESC
+/// waits for the next chunk instead of emitting [KeyType.escape], because the
+/// next byte may complete an Alt+key or a CSI/SS3 sequence. Call [flush] from
+/// the escape-timeout path (or on EOF) to resolve a pending lone ESC into
+/// [KeyType.escape]. [clear] discards pending bytes without emitting anything.
+///
+/// Legacy-vs-UV parity notes are documented on the paste and mouse parsers
+/// below: this parser is intentionally a smaller state machine than the UV
+/// event decoder and is not unified with it in this slice. It handles only
+/// 7-bit ESC-prefixed CSI/SS3/X10/SGR input (no 8-bit C1 introducers,
+/// OSC/DCS/kitty keyboard protocols, or terminal report events), which remain
+/// UV-decoder-only.
 class KeyParser {
-  /// Buffer for incomplete escape sequences.
+  /// Buffer for incomplete escape sequences and input bytes.
   final List<int> _buffer = [];
 
   /// Timeout duration for escape sequences.
   ///
-  /// D4 input-parity note: retained for compatibility, but the legacy parser
-  /// emits a lone ESC immediately instead of deferring split escape sequences;
-  /// only the UV parser + Program `inputTimeout` flush path buffers them.
+  /// Retained for compatibility with hosts that call [flush] from their own
+  /// timer; [Program] schedules [flush] using `ProgramOptions.inputTimeout`
+  /// for both this parser and the UV decoder path.
   static const escapeTimeout = Duration(milliseconds: 50);
+
+  /// Whether buffered incomplete input (including an open bracketed paste)
+  /// awaits more bytes. Hosts schedule [flush] when this is true.
+  bool get hasPending => _buffer.isNotEmpty || _inBracketedPaste;
 
   /// Whether we're currently in a bracketed paste.
   bool _inBracketedPaste = false;
@@ -97,6 +117,37 @@ class KeyParser {
     return results;
   }
 
+  /// Resolves buffered incomplete input on escape timeout or EOF.
+  ///
+  /// A pending lone ESC is emitted as [KeyType.escape]. An unterminated
+  /// bracketed paste emits a best-effort [PasteMsg] containing the bytes
+  /// received so far (matching the UV decoder's expired-paste behavior).
+  /// Other incomplete prefixes (partial CSI/SS3, truncated UTF-8) cannot be
+  /// decoded and are discarded.
+  List<ParseResult> flush() {
+    final results = <ParseResult>[];
+    if (_inBracketedPaste) {
+      if (_buffer.isNotEmpty) {
+        for (final byte in _buffer) {
+          _pasteBuffer.writeCharCode(byte);
+        }
+        _buffer.clear();
+      }
+      _inBracketedPaste = false;
+      final content = _pasteBuffer.toString();
+      _pasteBuffer.clear();
+      results.add(MsgResult(PasteMsg(content)));
+      return results;
+    }
+    if (_buffer.length == 1 && _buffer[0] == 0x1b) {
+      _buffer.clear();
+      results.add(KeyResult(const Key(KeyType.escape)));
+      return results;
+    }
+    _buffer.clear();
+    return results;
+  }
+
   /// Clears any buffered input.
   void clear() {
     _buffer.clear();
@@ -138,9 +189,10 @@ class KeyParser {
   /// Parses an escape sequence.
   ParseResult? _parseEscapeSequence() {
     if (_buffer.length < 2) {
-      // Just a lone ESC - return it as the Escape key
-      _buffer.removeAt(0);
-      return KeyResult(const Key(KeyType.escape));
+      // Wait for the next byte: ESC may start a split CSI/SS3 sequence, a
+      // split Alt+UTF-8 character, or be a lone Escape key. Program calls
+      // flush() after inputTimeout to resolve a pending lone ESC.
+      return null;
     }
 
     final secondByte = _buffer[1];
@@ -182,6 +234,17 @@ class KeyParser {
   /// CSI sequences start with ESC [ and are used for cursor keys,
   /// function keys, mouse events, etc.
   ParseResult? _parseCsiSequence() {
+    // X10 mouse: ESC [ M followed by 3 raw payload bytes (Cb Cx Cy). 'M'
+    // (0x4d) is also a CSI final byte, so handle the fixed 6-byte frame before
+    // the generic final-byte scan; otherwise split X10 reports would stop at
+    // 'M' and leak the payload bytes as ordinary key presses.
+    if (_buffer.length >= 3 && _buffer[2] == 0x4d) {
+      if (_buffer.length < 6) return null;
+      final x10 = _buffer.sublist(0, 6);
+      _buffer.removeRange(0, 6);
+      return _parseX10Mouse(x10);
+    }
+
     // Find the end of the sequence
     // CSI sequences end with a byte in range 0x40-0x7e
     int? endIndex;
@@ -203,12 +266,6 @@ class KeyParser {
     _buffer.removeRange(0, endIndex + 1);
 
     // Check for mouse events
-    // X10 mouse: ESC [ M ...
-    if (sequence.length >= 6 && sequence[2] == 0x4d) {
-      // 'M'
-      return _parseX10Mouse(sequence);
-    }
-
     // SGR mouse: ESC [ < ... m or ESC [ < ... M
     if (sequence.length >= 4 && sequence[2] == 0x3c) {
       // '<'
@@ -239,6 +296,15 @@ class KeyParser {
   }
 
   /// Parses X10 mouse protocol: ESC [ M Cb Cx Cy
+  ///
+  /// D4 input-parity note (intentional legacy-vs-UV differences, not
+  /// unified here): legacy X10 decodes only the basic 2-bit button mask and
+  /// vertical wheel; it has no add-bit (button4/5, 0x80) or horizontal wheel
+  /// (`wheelLeft`/`wheelRight`), reports wheel scrolls as [MouseAction.press]
+  /// with a wheel button, and treats bit 0x20 motion as motion except on
+  /// wheel. UV's `_decodeX10Button` additionally decodes button4/5 and
+  /// horizontal wheel buttons and reports wheel events as `MouseWheelEvent`
+  /// (adapter maps them to [MouseAction.wheel]).
   ParseResult _parseX10Mouse(List<int> sequence) {
     if (sequence.length < 6) {
       return KeyResult(const Key(KeyType.unknown));
@@ -325,6 +391,14 @@ class KeyParser {
   }
 
   /// Decodes SGR mouse button byte.
+  ///
+  /// D4 input-parity note (intentional legacy-vs-UV differences, not
+  /// unified here): legacy SGR maps only the 2-bit button mask to
+  /// left/middle/right (3 becomes `none`), folds any non-zero wheel bit into
+  /// wheelUp/wheelDown, and reports wheel as [MouseAction.press]; it ignores
+  /// SGR `M` motion on wheel buttons. UV's shared `_decodeX10Button` also
+  /// decodes add-bit buttons 4/5, wheelLeft/wheelRight, and maps wheel events
+  /// to [MouseAction.wheel] through `MouseWheelEvent`.
   (MouseButton, MouseAction) _decodeSgrButton(int cb, bool isRelease) {
     final buttonBits = cb & 0x03;
     final motion = (cb & 0x20) != 0;
@@ -352,6 +426,15 @@ class KeyParser {
   }
 
   /// Parses bracketed paste content.
+  ///
+  /// D4 input-parity note (intentional legacy-vs-UV differences, not
+  /// unified here): legacy appends payload bytes with `writeCharCode`, so
+  /// each raw byte becomes one code unit (Latin-1 semantics) instead of
+  /// decoding the payload as UTF-8 like the UV stream parser, and it only
+  /// recognizes the 7-bit `ESC [ 201 ~` end marker (not 8-bit CSI `0x9b`).
+  /// Partial end-marker detection defers when fewer than 6 bytes remain and
+  /// the buffer starts with ESC. On timeout, [flush] emits any accumulated
+  /// paste content as a best-effort [PasteMsg], matching UV's expired paste.
   ParseResult? _parseBracketedPaste() {
     // Look for the end sequence: ESC [ 201 ~
     const endSeq = [0x1b, 0x5b, 0x32, 0x30, 0x31, 0x7e];
@@ -552,7 +635,11 @@ class KeyParser {
 
   /// Parses a single UTF-8 grapheme cluster starting at [startIndex].
   ///
-  /// Returns null if more bytes are required.
+  /// Returns null if more bytes are required. Streaming note: matches the UV
+  /// decoder in emitting a cluster as soon as one complete code point is
+  /// buffered; a multi-codepoint grapheme cluster (ZWJ sequence, combining
+  /// marks) split across chunks is emitted as separate keys unless the whole
+  /// cluster arrives in one chunk.
   Key? _parseUtf8Cluster(int startIndex) {
     if (_buffer.length <= startIndex) return null;
 

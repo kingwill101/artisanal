@@ -2255,6 +2255,71 @@ void main() {
       expect(received, [const FocusMsg(true), const FocusMsg(false)]);
     });
 
+    test('legacy parser flushes lone ESC after inputTimeout', () async {
+      final received = <KeyMsg>[];
+
+      final program = Program(
+        _CallbackModel(
+          onUpdate: (msg) {
+            if (msg is KeyMsg) {
+              received.add(msg);
+              if (msg.key.type == KeyType.escape) return Cmd.quit();
+            }
+            return null;
+          },
+          onView: () => const View(content: 'escape timeout'),
+        ),
+        options: const ProgramOptions(
+          altScreen: false,
+          useUltravioletInputDecoder: false,
+          inputTimeout: Duration(milliseconds: 25),
+        ),
+        terminal: terminal,
+      );
+
+      final runFuture = program.run();
+      await _waitUntil(() => terminal.output.join().contains('escape timeout'));
+      terminal.sendInput(const [0x1b]);
+      await runFuture.timeout(const Duration(seconds: 2));
+
+      expect(received, hasLength(1));
+      expect(received.single.key.type, KeyType.escape);
+    });
+
+    test('legacy parser waits for a split Alt+char before timeout', () async {
+      final received = <KeyMsg>[];
+
+      final program = Program(
+        _CallbackModel(
+          onUpdate: (msg) {
+            if (msg is KeyMsg) {
+              received.add(msg);
+              return Cmd.quit();
+            }
+            return null;
+          },
+          onView: () => const View(content: 'split alt'),
+        ),
+        options: const ProgramOptions(
+          altScreen: false,
+          useUltravioletInputDecoder: false,
+          inputTimeout: Duration(milliseconds: 250),
+        ),
+        terminal: terminal,
+      );
+
+      final runFuture = program.run();
+      await _waitUntil(() => terminal.output.join().contains('split alt'));
+      terminal.sendInput(const [0x1b]);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      terminal.sendInput(const [0x78]); // 'x'
+      await runFuture.timeout(const Duration(seconds: 2));
+
+      expect(received, hasLength(1));
+      expect(received.single.key.alt, isTrue);
+      expect(received.single.key.runes, [0x78]);
+    });
+
     test('delivers bracketed paste messages end to end (UV parser)', () async {
       PasteMsg? received;
 
