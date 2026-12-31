@@ -227,8 +227,8 @@ byte/event capture, output waits, replayable JSONL traces.
 - [ ] K2. IA + migrate `docs/*.md` to concepts/behaviors/components/
   guides/reference/examples — `blocked: K1`
 - [x] K3. Live demo embedding (per B4 host) — done, merged for seeded demos via B6 LiveExample (K6 gallery remains)
-- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — `in-progress` (snippet checker worker; K2 IA deferred)
-- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — `in-progress` (llms/dartdoc slice; search+MCP deferred)
+- [ ] K4. Snippet parity: shown code = executed code, typechecked in CI — done, merged (`dart full` marker on 70 programs/17 docs, check:snippets in CI-ready script, 6 docs bugs fixed; K2 IA deferred)
+- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — partial, merged first slice (deterministic `llms.txt` in prebuild + `build:api-docs` dartdoc script verified on ultraviolet; search + docs MCP endpoint deferred)
 - [ ] K6. Example gallery with source view — `blocked: K3`
 
 ## L. Example ports (proofs, 45 total — track per wave)
