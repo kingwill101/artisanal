@@ -147,8 +147,8 @@ Existing proven pieces: `CanvasTerminalRenderer`
 
 ## F. Components (Bubbles + widgets)
 
-- [ ] F1. Controlled/`defaultValue`/change-callback contract translated to
-  TEA bubbles and widget props — `in-progress` (controlled-contract audit worker)
+- [x] F1. Controlled/`defaultValue`/change-callback contract translated to
+  TEA bubbles and widget props — done, merged (additive controlled+onChanged+defaultValue/initialIndex on List/Select/MultiSelect/TextInput/TextArea/Form + NavigationList defaultValue; other widgets deferred with reasons)
 - [x] F2. List family on E2/E3: listbox, select, radio, checkbox,
   table, tree — done, merged (Select/MultiSelect/Table/Tree delegate; widgets deferred with reasons)
 - [x] F3. Text family: input, textarea, form (validate→focus-first-invalid),
@@ -234,14 +234,14 @@ byte/event capture, output waits, replayable JSONL traces.
 
 - [ ] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — `blocked: F`
-- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — `in-progress` (logs done+merged; million + finder demos in wave 6)
+- [ ] L2. Wave 2 (scale): `logs`, `million`, `finder` — done, merged (logs 50k streaming, million formula-lazy 1M rows, finder fuzzy palette — all headless-tested)
 - [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
   `markdown`, `chat`, `hello` — `blocked: D, C`
 - [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
   `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
   `maze`, `runner`, `disk`, `rollout`, `trace` — `blocked: D2, J`
-- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat demo slice; rest later)
+- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat done+merged on real AgentRuntime/allow(); agent/driven/assistant later)
 - [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
 
 ---
