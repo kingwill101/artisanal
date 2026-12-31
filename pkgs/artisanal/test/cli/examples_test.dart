@@ -136,7 +136,10 @@ void main() {
 
   group('examples commands', () {
     test('bare examples and examples list are non-TTY safe', () async {
-      final env = CliEnvironment(cwd: Directory.current.path);
+      final env = CliEnvironment(
+        cwd: Directory.current.path,
+        terminal: NonTtyTerminal.new,
+      );
       final listed = await runCli(['examples', 'list'], environment: env);
       expect(listed.exitCode, 0);
       expect(listed.stderr, isEmpty);

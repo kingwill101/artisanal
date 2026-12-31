@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../platform/platform.dart' as platform;
 import '../terminal/terminal_base.dart' show Terminal;
+import '../tui/model.dart' show Model;
 import '../terminal/terminal_io_impl.dart' show StdioTerminal;
 import 'project_layout.dart';
 
@@ -18,6 +19,12 @@ typedef FlutterProbe = FlutterInstallation? Function();
 
 /// Returns the terminal surface used for capability reporting.
 typedef TerminalProbe = Terminal Function();
+
+/// Runs an interactive TUI [Model] until it exits.
+///
+/// The default implementation launches a real `Program`; tests inject a
+/// headless runner so they can drive the model without touching a terminal.
+typedef InteractiveProgramRunner = Future<void> Function(Model model);
 
 /// Runs [executable] with an argv list and returns its exit code.
 ///
@@ -43,6 +50,7 @@ class CliEnvironment {
     TerminalProbe? terminal,
     ProjectProbe? project,
     ProcessRunner? runProcess,
+    this.runInteractive,
     this.registryPath,
     this.packageRoot,
   }) : cwd = cwd ?? io.Directory.current.path,
@@ -67,8 +75,13 @@ class CliEnvironment {
   /// Nearest pubspec/workspace probe.
   final ProjectProbe project;
 
-  /// Child process runner used by check and examples run.
+  /// Child process runner used by check, examples run, run, and build.
   final ProcessRunner runProcess;
+
+  /// Optional interactive TUI runner used by the examples picker.
+  ///
+  /// `null` means the picker launches the real `Program` loop.
+  final InteractiveProgramRunner? runInteractive;
 
   /// Optional override for `examples_registry.json` (used by tests/tooling).
   final String? registryPath;

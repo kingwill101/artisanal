@@ -99,6 +99,21 @@
   package registry of 84 runnable examples with unknown-id suggestions).
   Added `Command.writeOut`/`writeErr`/`setExitCode` and
   `CommandRunner.setExitCode` helpers on the existing runner.
+- Extended the `artisanal` CLI with CLI phase 3/4: bare `artisanal examples`
+  now opens an interactive picker on a TTY (reusing `ListModel` with its
+  default `IncrementalFilter` search path), exiting the picker `Program`
+  cleanly before running a child with inherited stdio and re-entering with
+  the same query/selection/status; child non-zero exit codes appear in the
+  picker status. q/Esc quit the picker, Ctrl+C during a child belongs to the
+  child, and non-TTY/`--no-interaction` keeps the existing plain list output.
+  Added `artisanal run <target> [-- args...]` and
+  `artisanal build <target> [--output PATH] [--target exe|wasm|js]` as thin
+  argv-array wrappers over `dart run` and `dart compile` (no shell strings,
+  `--` forwarding, child exit-code passthrough, verbose exact-command output
+  to stderr, registered example ids or `.dart` file targets). `build` defaults
+  to `exe`; without `--output` it uses `dart compile` defaults (`<entry>.exe`
+  next to the source for exe, `out.js` in the working directory for js,
+  `<entry>.wasm` plus its `.mjs` loader next to the source for wasm).
 - Added the E4 popup behavior cluster to `package:artisanal/behaviors.dart`
   (also re-exported from `runtime.dart`/`tui.dart`): `PositionBehavior` +
   `PopupRect`/`PopupPlacement` for anchor placement (alignment, offset,

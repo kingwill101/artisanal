@@ -91,6 +91,63 @@ class ExamplesRegistryException implements Exception {
 /// Resolved location of the registry file and its package root.
 typedef ExamplesRegistryLocation = ({String packageRoot, String registryPath});
 
+/// Writes the validation problems in [error] as CLI error lines.
+void reportExamplesRegistryError(
+  ExamplesRegistryException error,
+  void Function(String line) writeErr,
+) {
+  writeErr(
+    'error: examples registry is invalid '
+    '(${error.problems.length} problem${error.problems.length == 1 ? '' : 's'}):',
+  );
+  for (final problem in error.problems) {
+    writeErr('  - $problem');
+  }
+}
+
+/// Returns registered example ids closest to [query], sorted by distance.
+List<String> closestExampleIds(
+  String query,
+  Iterable<String> ids, {
+  int maxDistance = 3,
+  int limit = 5,
+}) {
+  final scored = <({String id, int distance})>[];
+  for (final id in ids) {
+    final distance = _editDistance(query, id);
+    if (distance <= maxDistance) scored.add((id: id, distance: distance));
+  }
+  scored.sort((a, b) {
+    final byDistance = a.distance.compareTo(b.distance);
+    return byDistance != 0 ? byDistance : a.id.compareTo(b.id);
+  });
+  return scored.take(limit).map((entry) => entry.id).toList();
+}
+
+int _editDistance(String a, String b) {
+  if (a == b) return 0;
+  if (a.isEmpty) return b.length;
+  if (b.isEmpty) return a.length;
+  var previous = List<int>.generate(b.length + 1, (index) => index);
+  var current = List<int>.filled(b.length + 1, 0);
+  for (var i = 0; i < a.length; i++) {
+    current[0] = i + 1;
+    for (var j = 0; j < b.length; j++) {
+      final cost = a.codeUnitAt(i) == b.codeUnitAt(j) ? 0 : 1;
+      final deletion = previous[j + 1] + 1;
+      final insertion = current[j] + 1;
+      final substitution = previous[j] + cost;
+      var best = deletion < insertion ? deletion : insertion;
+      if (substitution < best) best = substitution;
+      current[j + 1] = best;
+    }
+    final swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[b.length];
+}
+
 /// Resolves the registry file for [environment].
 Future<ExamplesRegistryLocation> resolveExamplesRegistryLocation(
   CliEnvironment environment,
