@@ -227,7 +227,7 @@ byte/event capture, output waits, replayable JSONL traces.
   guides/reference/examples — `blocked: K1`
 - [x] K3. Live demo embedding (per B4 host) — done, merged for seeded demos via B6 LiveExample (K6 gallery remains)
 - [x] K4. Snippet parity: shown code = executed code, typechecked in CI — done, merged (`dart full` marker on 70 programs/17 docs, check:snippets in CI-ready script, 6 docs bugs fixed; K2 IA deferred)
-- [ ] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — partial, merged first slice (deterministic `llms.txt` in prebuild + `build:api-docs` dartdoc script verified on ultraviolet; search + docs MCP endpoint deferred)
+- [x] K5. dartdoc integration, search, `llms.txt`, docs MCP endpoint — done, merged (llms.txt + build:api-docs first slice; local search plugin w/ hashed index excluding generated example pages; docs MCP stdio server + smoke; hosted Cloudflare HTTP endpoint + Algolia deferred)
 - [x] K6. Example gallery with source view — done, merged (generated gallery index w/ runtime badges + source refs; GitHub blob links activate when config declares editUrl)
 
 ## L. Example ports (proofs, 45 total — track per wave)
@@ -241,7 +241,7 @@ byte/event capture, output waits, replayable JSONL traces.
 - [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
   `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
   `maze`, `runner`, `disk`, `rollout`, `trace` — `blocked: D2, J`
-- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat done+merged on real AgentRuntime/allow(); agent/driven/assistant later)
+- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat + driven + agent demos done+merged on real AgentRuntime/allow(); assistant later)
 - [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
 
 ---
