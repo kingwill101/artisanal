@@ -12,10 +12,21 @@ import 'package:markdown/markdown.dart' as md;
 /// * Any other `dart` fence becomes a `<CodeBlock data-source="...">`
 ///   element: highlighted and scroll-capped in a `.code-block` container.
 ///
+/// When constructed with a document slug, each `full` fence also carries the
+/// deterministic `data-snippet-id` (`snippet_<docslug>_<fenceIndex>`) that
+/// matches `website/scripts/build-live-demos.mjs`, so runnable snippets can
+/// embed their compiled live demo.
+///
 /// Fences for other languages fall through to the standard Markdown fence
 /// syntax and remain plain `<pre><code>` blocks.
 class DartFenceSyntax extends md.BlockSyntax {
-  const DartFenceSyntax();
+  DartFenceSyntax({this.docSlug = ''});
+
+  /// Docs-relative path slug (e.g. `guides_tui`) for the current page.
+  final String docSlug;
+
+  /// Zero-based ordinal among `dart full` fences in the current document.
+  int _fenceIndex = 0;
 
   static final RegExp _opening = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*(.*)$');
   static final RegExp _closing = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*$');
@@ -58,6 +69,12 @@ class DartFenceSyntax extends md.BlockSyntax {
     final source = codeLines.join('\n');
     final element = md.Element(isFull ? 'FullSnippet' : 'CodeBlock', const []);
     element.attributes['data-source'] = base64Url.encode(utf8.encode(source));
+    if (isFull) {
+      final fenceIndex = _fenceIndex++;
+      if (docSlug.isNotEmpty) {
+        element.attributes['data-snippet-id'] = 'snippet_${docSlug}_$fenceIndex';
+      }
+    }
     return element;
   }
 }

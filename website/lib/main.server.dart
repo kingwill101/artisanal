@@ -21,6 +21,7 @@ import 'layouts/home_layout.dart';
 import 'layouts/site_docs_layout.dart';
 import 'markdown/dart_fence_syntax.dart';
 import 'server/examples_registry.dart';
+import 'server/live_demos.dart';
 import 'server/llms_txt.dart';
 import 'server/redirects.dart';
 import 'server/repo_docs.dart';
@@ -54,8 +55,8 @@ void main() {
     parsers: [
       MarkdownParser(
         documentBuilder: (page) => md.Document(
-          blockSyntaxes: const [
-            DartFenceSyntax(),
+          blockSyntaxes: [
+            DartFenceSyntax(docSlug: snippetDocSlugForPagePath(page.path)),
             ...MarkdownParser.defaultBlockSyntaxes,
           ],
           extensionSet: md.ExtensionSet.gitHubWeb,

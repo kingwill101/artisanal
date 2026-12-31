@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../server/live_demos.dart';
 import '../server/repo_files.dart';
 import 'code_highlight.dart';
 import 'live_demo.dart';
@@ -48,23 +49,46 @@ String decodeFullSnippetSource(String? encoded) {
 /// [FullDartFenceSyntax] for ```dart full fences.
 Component fullSnippetFromAttributes(Map<String, String> attributes) {
   final source = decodeFullSnippetSource(attr(attributes, 'data-source'));
-  return FullSnippet(source: source);
+  return FullSnippet(
+    source: source,
+    snippetId: attr(attributes, 'data-snippet-id'),
+  );
 }
 
+const int _fullSnippetDemoHeight = 400;
+
 /// Server component for a ```dart full fence: shows the first 15 lines and
-/// places the complete source behind a native `<details>` disclosure.
+/// places the complete source behind a native `<details>` disclosure. When the
+/// dispatcher manifest contains a compiled demo for [snippetId], the snippet
+/// also embeds its live TEA demo below the source; otherwise it stays static.
 class FullSnippet extends StatelessComponent {
-  const FullSnippet({required this.source, super.key});
+  const FullSnippet({required this.source, this.snippetId, super.key});
 
   final String source;
 
+  /// Deterministic `snippet_<docslug>_<index>` id emitted by
+  /// [FullDartFenceSyntax]; null for fences outside the published docs.
+  final String? snippetId;
+
   @override
   Component build(BuildContext context) {
-    return SnippetCodeView(
+    final code = SnippetCodeView(
       source: source,
       previewLines: 15,
       title: 'Dart',
     );
+    final demo = snippetId == null ? null : liveSnippetDemo(snippetId!);
+    if (demo == null) return code;
+    return Component.fragment([
+      code,
+      LiveDemo(
+        demoId: demo.id,
+        title: 'Live demo: ${demo.id}',
+        caption: defaultLiveDemoCaption,
+        height: _fullSnippetDemoHeight,
+        frameTick: demo.frameTick,
+      ),
+    ]);
   }
 }
 

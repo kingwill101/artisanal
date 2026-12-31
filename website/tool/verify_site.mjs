@@ -11,6 +11,8 @@
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip
 //   * example pages: first-25-lines preview + <details> full source, scroll class
+//   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
+//   * snippet classification counts (runnable vs static) from the live-demos manifest
 //   * 222 category-qualified example routes, llms.txt, _redirects, 404, sitemap
 //   * static assets 200, no GIFs in output, zero console errors/exceptions
 //
@@ -212,10 +214,11 @@ const CANVAS_STATE = (demoId) => `(() => {
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   let hash = 0, nonBlack = 0;
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i] || data[i + 1] || data[i + 2]) nonBlack++;
-  }
-  for (let i = 0; i < data.length; i += 97) {
-    hash = (hash * 31 + data[i]) | 0;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (r || g || b) nonBlack++;
+    hash = (hash * 31 + r) | 0;
+    hash = (hash * 31 + g) | 0;
+    hash = (hash * 31 + b) | 0;
   }
   return {
     container: true,
@@ -251,6 +254,45 @@ function firstDartFullSnippet() {
     }
   }
   throw new Error('no dart full snippet found in docs/components/markdown.md');
+}
+
+// Counts ```dart full fences the same way tool/check_snippets.dart does
+// (docs/**/*.md excluding generated docs/examples/).
+function countDartFullFences() {
+  const docsRoot = path.join(repoRoot, 'docs');
+  let count = 0;
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (dir === docsRoot && entry.name === 'examples') continue;
+        walk(full);
+      } else if (entry.name.endsWith('.md')) {
+        const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+        let i = 0;
+        while (i < lines.length) {
+          const opening = /^ {0,3}(`{3,})(.*)$/.exec(lines[i]);
+          if (!opening) {
+            i += 1;
+            continue;
+          }
+          const marker = opening[1];
+          let close = i + 1;
+          while (close < lines.length) {
+            const closing = /^ {0,3}(`{3,})\s*$/.exec(lines[close]);
+            if (closing && closing[1].length >= marker.length) break;
+            close += 1;
+          }
+          if (close >= lines.length) break;
+          const tokens = opening[2].trim().split(/\s+/).filter(Boolean);
+          if (tokens[0] === 'dart' && tokens.slice(1).includes('full')) count += 1;
+          i = close + 1;
+        }
+      }
+    }
+  };
+  walk(docsRoot);
+  return count;
 }
 
 const summary = { checks: [], consoleErrors, exceptions };
@@ -330,6 +372,36 @@ try {
     name: 'llms.txt (258 links), _redirects (57 rules), search-index counts, 404.html present',
     ok: true,
     detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
+  });
+
+  // ---- Snippet classification counts (runnable live demos vs static fences) ----
+  const liveManifest = JSON.parse(fs.readFileSync(path.join(webRoot, 'live-demos', 'manifest.json'), 'utf8'));
+  const snippetMeta = liveManifest.snippets;
+  assert(snippetMeta && typeof snippetMeta === 'object', 'live-demos manifest missing snippets classification');
+  const docFenceCount = countDartFullFences();
+  assert(docFenceCount === 70, `expected 70 dart full fences in docs/, got ${docFenceCount}`);
+  assert(snippetMeta.total === docFenceCount, `manifest snippet total ${snippetMeta.total} != docs fence count ${docFenceCount}`);
+  assert(snippetMeta.runnable + snippetMeta.static === snippetMeta.total, 'manifest runnable + static != total snippets');
+  assert(snippetMeta.runnable > 0, 'expected at least one runnable snippet');
+  const snippetDemoEntries = liveManifest.demos.filter((demo) => demo.id.startsWith('snippet_'));
+  assert(snippetDemoEntries.length === snippetMeta.compiled, `manifest has ${snippetDemoEntries.length} snippet demos, expected ${snippetMeta.compiled}`);
+  assert(
+    snippetDemoEntries.every((demo) => demo.kind === 'tea' && demo.entryMode === 'class' && typeof demo.frameTick === 'boolean'),
+    'snippet demos must be tea class-mode entries with boolean frameTick',
+  );
+  const excludedCount = Array.isArray(snippetMeta.excluded) ? snippetMeta.excluded.length : 0;
+  assert(snippetMeta.runnable - excludedCount === snippetMeta.compiled, 'runnable - excluded != compiled snippets');
+  summary.checks.push({
+    name: `snippet classification: ${snippetMeta.total} dart-full fences — ${snippetMeta.runnable} runnable (${snippetMeta.compiled} live), ${snippetMeta.static} static`,
+    ok: true,
+    detail: {
+      total: snippetMeta.total,
+      runnable: snippetMeta.runnable,
+      static: snippetMeta.static,
+      compiled: snippetMeta.compiled,
+      staticByReason: snippetMeta.staticByReason,
+      excluded: excludedCount,
+    },
   });
 
   // Output must not reference GIFs anywhere.
@@ -544,6 +616,78 @@ try {
     name: 'docs prev/next works both ways within sidebar category + annotations highlighted',
     ok: true,
     detail: { prev: argsNav.prevHref, next: argsNav.nextHref, pre: argsNav.prevTitle, nextTitle: argsNav.nextTitle },
+  });
+
+  // ---- Runnable guide snippet: embedded live demo + source toggle intact ----
+  const runnableSnippets = Array.isArray(snippetMeta.runnableDemos) ? snippetMeta.runnableDemos : [];
+  const targetSnippet = runnableSnippets.find((item) => item.doc === 'docs/guides/tui.md') ?? runnableSnippets[0];
+  assert(targetSnippet, 'manifest lists no runnable snippet demos to verify');
+  const docParts = targetSnippet.doc.replace(/^docs\//, '').replace(/\.mdx?$/, '').split('/');
+  if (docParts.length > 1 && ['index', 'readme'].includes(docParts[docParts.length - 1].toLowerCase())) {
+    docParts.pop();
+  }
+  const targetRoute = `/docs/${docParts.join('/')}`;
+  await navigate(targetRoute);
+  const hasSnippetFigure = await evaluate(`(() => {
+    const figure = document.querySelector('[data-live-demo="${targetSnippet.id}"]');
+    if (figure) figure.scrollIntoView({ block: 'center' });
+    return !!figure;
+  })()`);
+  assert(hasSnippetFigure, `missing live demo figure for ${targetSnippet.id} on ${targetRoute}`);
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE(targetSnippet.id));
+    return s.canvas && s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay;
+  }, `runnable snippet ${targetSnippet.id} live demo ready`, 30000);
+  const snippetEmbed = await evaluate(`(() => {
+    const demoId = ${JSON.stringify(targetSnippet.id)};
+    const figure = document.querySelector('[data-live-demo="' + demoId + '"]');
+    const runSnippet = document.querySelector('.content .run-snippet');
+    const details = runSnippet?.querySelector('details.snippet-more');
+    const pre = runSnippet?.querySelector('.snippet-window > pre');
+    return {
+      embeds: document.querySelectorAll('[data-live-demo="' + demoId + '"]').length,
+      hasSnippetWindow: !!runSnippet?.querySelector('.snippet-window'),
+      partial: pre?.textContent ?? '',
+      partialLines: (pre?.textContent ?? '').split(String.fromCharCode(10)).length,
+      hasDetails: !!details,
+      summary: details?.querySelector('summary')?.textContent ?? '',
+      fullChars: details?.querySelector('pre')?.textContent.length ?? 0,
+      stageHeight: figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0,
+    };
+  })()`);
+  assert(snippetEmbed.embeds === 1, `expected 1 live embed for ${targetSnippet.id}, got ${snippetEmbed.embeds}`);
+  assert(snippetEmbed.hasSnippetWindow, 'snippet source window missing beside live embed');
+  assert(snippetEmbed.partial.includes('class CounterModel'), 'runnable snippet partial source missing');
+  assert(snippetEmbed.partialLines === 15, `expected 15-line partial beside embed, got ${snippetEmbed.partialLines}`);
+  assert(snippetEmbed.hasDetails && snippetEmbed.summary.includes('Show full source'), 'full source details missing beside live embed');
+  assert(snippetEmbed.fullChars > snippetEmbed.partial.length, 'full source details did not contain the complete snippet');
+  assert(Math.abs(snippetEmbed.stageHeight - 400) <= 4, `expected ~400px snippet demo stage, got ${snippetEmbed.stageHeight}`);
+  const snippetBefore = await evaluate(CANVAS_STATE(targetSnippet.id));
+  await clickSelector(`#live-demo-${targetSnippet.id} canvas`);
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE(targetSnippet.id));
+    return s.active && s.focusedAttr === 'true' ? s : null;
+  }, 'runnable snippet demo focuses', 5000);
+  await pressKey('ArrowUp');
+  await waitFor(async () => {
+    const s = await evaluate(CANVAS_STATE(targetSnippet.id));
+    return s.hash !== snippetBefore.hash ? s : null;
+  }, 'runnable snippet demo repaints after ArrowUp', 5000);
+  const snippetAfter = await evaluate(CANVAS_STATE(targetSnippet.id));
+  assert(snippetAfter.hash !== snippetBefore.hash, 'ArrowUp did not change snippet live canvas');
+  summary.checks.push({
+    name: `runnable guide snippet live embed: ${targetSnippet.id} on ${targetRoute} (ready, focus, ArrowUp repaint, 400px stage, source toggle intact)`,
+    ok: true,
+    detail: {
+      demoId: targetSnippet.id,
+      route: targetRoute,
+      state: snippetAfter.state,
+      hashBefore: snippetBefore.hash,
+      hashAfter: snippetAfter.hash,
+      stageHeight: snippetEmbed.stageHeight,
+      partialLines: snippetEmbed.partialLines,
+      fullChars: snippetEmbed.fullChars,
+    },
   });
 
   // ---- Logs example: live + streaming ----
