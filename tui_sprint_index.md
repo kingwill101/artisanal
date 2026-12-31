@@ -236,14 +236,14 @@ byte/event capture, output waits, replayable JSONL traces.
 - [x] L1. Wave 1 (behaviors/components): `components`, `table`, `picker`,
   `selection`, `layout`, `prompt(s)`, `deploy` — done, merged (audit: components/picker already substantial; selection/layout/prompts/deploy created, table extended w/ OSC52 copy)
 - [x] L2. Wave 2 (scale): `logs`, `million`, `finder` — done, merged (logs 50k streaming, million formula-lazy 1M rows, finder fuzzy palette — all headless-tested)
-- [ ] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
+- [x] L3. Wave 3 (primitives/motion): `dashboard`, `graph`, `motion`,
   `glide`, `unicode`, `image`, `shader`, `events`, `keys`, `rendering`,
-  `markdown`, `chat`, `hello` — `in-progress` (dashboard+events done+merged; graph/shader/unicode in wave 8; motion/glide/chat/markdown pre-existing)
-- [ ] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
+  `markdown`, `chat`, `hello` — done, merged (dashboard/events/graph/shader/unicode built waves 7-8; motion/glide via C4, chat via agent-chat, image/rendering/markdown/hello pre-existing demos)
+- [x] L4. Wave 4 (graphics/games): `earth`, `globe`, `regions`, `radar`,
   `ridgeline`, `fluid`, `ink`, `fireworks`, `koi`, `ember`, `shooter`,
-  `maze`, `runner`, `disk`, `rollout`, `trace` — `in-progress` (earth/radar/fireworks/regions/shooter/runner in waves 7-8; ember/maze pre-existing)
-- [ ] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — `in-progress` (agent-chat + driven + agent demos done+merged on real AgentRuntime/allow(); assistant later)
-- [ ] L6. Wave 6 (desktop/selection leftovers): `desktop` — `blocked: F`
+  `maze`, `runner`, `disk`, `rollout`, `trace` — done, merged (all built waves 7-9 on PixelCanvas/J1 helpers; ember + uv maze pre-existing)
+- [x] L5. Wave 5 (agent): `agent`, `driven`, `agent-chat`, `assistant` — done, merged (agent-chat approvals, driven external snapshot/act, autonomous agent planner, assistant scripted retrieval — all on real AgentRuntime)
+- [x] L6. Wave 6 (desktop/selection leftovers): `desktop` — done, merged (widgets desktop window-manager example; selection done via SelectionBehavior/grouped NavigationList)
 
 ---
 
