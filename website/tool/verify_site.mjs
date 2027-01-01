@@ -816,7 +816,7 @@ try {
       title: document.title,
       h1s,
       description: document.querySelector('.content-header p')?.innerText.trim(),
-      sidebarGroups: [...document.querySelectorAll('.sidebar-group h3')].map((h) => h.innerText.trim()),
+      sidebarGroups: [...document.querySelectorAll('.sidebar-group summary')].map((h) => h.innerText.trim()),
       sidebarLinks: [...document.querySelectorAll('.sidebar a')].map((a) => a.getAttribute('href')),
       toc: [...document.querySelectorAll('aside.toc a')].map((a) => a.innerText.trim()),
       consoleLink: [...document.querySelectorAll('.content a')].some((a) => a.getAttribute('href') === '/docs/components/console'),

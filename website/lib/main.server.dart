@@ -3,7 +3,9 @@ library;
 
 import 'package:jaspr/server.dart';
 import 'package:jaspr_content/components/callout.dart';
-import 'package:jaspr_content/components/sidebar.dart';
+import 'package:jaspr_content/components/sidebar.dart' show SidebarGroup, SidebarLink;
+
+import 'components/docs_sidebar.dart';
 import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -40,7 +42,7 @@ void main() {
   final navigation = SiteNavigation(docs: repoDocs, registry: registry);
   final docsLayout = SiteDocsLayout(
     headerComponent: const SiteHeader(showSidebarToggle: true),
-    sidebar: Sidebar(groups: sidebarGroups),
+    sidebar: DocsSidebar(groups: sidebarGroups),
     navigation: navigation,
   );
 

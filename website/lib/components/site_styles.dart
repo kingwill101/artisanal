@@ -382,6 +382,79 @@ a { color: inherit; }
   line-height: 20px;
 }
 
+/* ---------- Docs sidebar: collapsible groups (base rules mirror
+   jaspr_content Sidebar, which DocsSidebar now renders) ---------- */
+.sidebar {
+  position: relative;
+  padding: 0.75rem 0 1.25rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+@media (min-width: 1024px) {
+  .sidebar { padding-top: 0; }
+}
+.sidebar-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  background: none;
+  border: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .sidebar-close { display: none; }
+}
+.sidebar-group { padding: 1.5rem 0.75rem 0 0; }
+.sidebar-group > ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.sidebar-group > ul > li > div {
+  display: flex;
+  margin-bottom: 1px;
+  border-radius: 0.375rem;
+  opacity: 0.75;
+  overflow: hidden;
+  transition: all 150ms ease-in-out;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-group > ul > li > div:hover { opacity: 1; background: #0000000d; }
+.sidebar-group > ul > li > div.active {
+  opacity: 1;
+  color: var(--site-accent, #0070f3);
+  font-weight: 700;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.sidebar-group > ul > li > div > a {
+  display: inline-flex;
+  padding: 0.5rem 0 0.5rem 12px;
+  flex-grow: 1;
+}
+.sidebar-group > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  padding: 0 0 1rem 0.75rem;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sidebar-group > summary::-webkit-details-marker { display: none; }
+.sidebar-group > summary::before {
+  content: '▾';
+  display: inline-block;
+  margin-right: 0.35rem;
+  font-size: 10px;
+  transition: transform 150ms ease-in-out;
+}
+.sidebar-group:not([open]) > summary::before { transform: rotate(-90deg); }
+.sidebar-group:not([open]) > ul { display: none; }
+
 /* ---------- Live demo hybrid client wrapper (ported from LiveExample.tsx) ---------- */
 .live-demo { margin: 0 0 24px; }
 .live-demo-stage {
@@ -401,7 +474,9 @@ a { color: inherit; }
 }
 .live-demo-stage :is([data-demo="charting"], [data-demo*="editor"], [data-demo="layout"], [data-demo="debug_console"]) {
   min-width: 760px;
-  min-height: 800px;
+  /* Taller than the stage so long surfaces (editor playground panes)
+     scroll vertically inside the stage instead of clipping. */
+  min-height: 1100px;
 }
 .live-demo-expand.live-demo-restart { right: 46px; font-size: 18px; }
 .live-demo-host canvas { display: block; }
