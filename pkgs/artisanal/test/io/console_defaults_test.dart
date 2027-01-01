@@ -10,6 +10,7 @@ import 'package:ultraviolet/terminal.dart' show TerminalScreenDriver;
 /// surface exactly as they do on a terminal.
 final class _DriverPlaybackBackend extends ConsoleBackend {
   final TerminalScreenDriver driver = TerminalScreenDriver(columns: 80, rows: 50);
+  final StringBuffer raw = StringBuffer();
 
   @override
   bool get supportsAnsi => true;
@@ -29,7 +30,10 @@ final class _DriverPlaybackBackend extends ConsoleBackend {
   void writeErrorLine(String line) => _ingest('$line\n');
 
   @override
-  void writeRaw(String text) => _ingest(text);
+  void writeRaw(String text) {
+    raw.write(text);
+    _ingest(text);
+  }
 
   @override
   void writeErrorRaw(String text) => _ingest(text);
@@ -245,9 +249,10 @@ void main() {
           return 1;
         },
       );
-      // Completion clears at column 1 (CSI 1G + CSI 2K), so the done message
-      // starts at the line start instead of mid-line at the frame end.
-      expect(backend.raw.toString(), contains('\x1b[1G\x1b[2K100% complete'));
+      // Completion rewinds to the frame line and returns to column 1 before
+      // writing, so the done message starts at the line start instead of
+      // mid-line at the frame end.
+      expect(backend.raw.toString(), contains('\x1b[1A\r100% complete'));
     },
   );
 
@@ -307,8 +312,8 @@ void main() {
     console.dispose();
   });
 
-  test('animated task homes the cursor before every erase/redraw', () async {
-    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+  test('animated task redraws in place without staircasing', () async {
+    final backend = _DriverPlaybackBackend();
     await ConsoleDefaults.runWithBackend(backend, () async {
       final console = Console();
       await console.task(
@@ -318,14 +323,19 @@ void main() {
           return TaskResult.success;
         },
       );
-    });
+    }, terminalWidth: 80);
     final raw = backend.raw.toString();
-    final erases = '\x1b[2K'.allMatches(raw).length;
-    final homedErases = '\x1b[1G\x1b[2K'.allMatches(raw).length;
-    expect(erases, greaterThan(1), reason: 'expected spinner redraws in: $raw');
-    // A full-width frame leaves the cursor in pending-wrap at the line
-    // end; erasing without homing first staircases every redraw.
-    expect(homedErases, erases, reason: 'every erase must be preceded by a home: $raw');
+    // The program renderer rewinds to the frame line for every update.
+    final redraws = '\x1b[1A\r'.allMatches(raw).length;
+    expect(redraws, greaterThan(1), reason: 'expected spinner redraws in: $raw');
+    // After the pending-wrap redraws the terminal still shows a single task
+    // row (final status), with no staircased spinner frames left behind.
+    final nonEmpty = [
+      for (final line in backend.driver.snapshot().lines)
+        if (line.trim().isNotEmpty) line,
+    ];
+    expect(nonEmpty, hasLength(1), reason: '$nonEmpty');
+    expect(nonEmpty.single, contains('DONE'));
   });
 
   test('prints during an animated task land on their own lines', () async {
@@ -345,10 +355,16 @@ void main() {
     }, terminalWidth: 80);
     final lines = backend.driver.snapshot().lines;
     // Each step note survives intact on its own row (not spliced into
-    // the spinner frame line), and the task completes with DONE.
-    expect(lines.any((l) => l.trim() == 'Step 1: Preparing'), isTrue, reason: '$lines');
-    expect(lines.any((l) => l.trim() == 'Step 2: Deploying'), isTrue, reason: '$lines');
+    // the spinner frame line), above the task frame, and the task completes
+    // with DONE.
+    final step1 = lines.indexWhere((l) => l.trim() == 'Step 1: Preparing');
+    final step2 = lines.indexWhere((l) => l.trim() == 'Step 2: Deploying');
+    expect(step1, isNonNegative, reason: '$lines');
+    expect(step2, greaterThan(step1), reason: '$lines');
+    expect(lines.last, contains('Deploying application'));
     expect(lines.last, contains('DONE'));
+    final done = lines.length - 1;
+    expect(done, greaterThan(step2), reason: '$lines');
   });
 
   test('ambient ConsoleDefaults width sizes new consoles', () {

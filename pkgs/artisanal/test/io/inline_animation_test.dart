@@ -48,8 +48,8 @@ void main() {
           clearOnDone: true,
         );
 
-        // Check that clearLine operation was called
-        expect(terminal.operations, contains('clearLine'));
+        // The program renderer rewinds to the spinner line and clears it.
+        expect(terminal.output, contains('\x1b[1A\r\x1b[K'));
       });
 
       test('doneMessage replaces spinner on completion', () async {
@@ -105,7 +105,7 @@ void main() {
           );
         } catch (_) {}
 
-        expect(terminal.operations, contains('clearLine'));
+        expect(terminal.output, contains('\x1b[1A\r\x1b[K'));
       });
 
       test('shows errorMessage on error', () async {
@@ -211,7 +211,7 @@ void main() {
           clearOnDone: true,
         );
 
-        expect(terminal.operations, contains('clearLine'));
+        expect(terminal.output, contains('\x1b[1A\r\x1b[K'));
       });
 
       test('doneMessage replaces progress bar on completion', () async {

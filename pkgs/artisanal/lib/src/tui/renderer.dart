@@ -518,6 +518,10 @@ class InlineTuiRenderer implements TuiRenderer {
   /// Number of lines in the last render.
   int _lastLineCount = 0;
 
+  /// Content of the last render, used to skip identical frames within the
+  /// frame-rate window without dropping actual state changes.
+  String? _lastRenderedContent;
+
   /// Stopwatch for frame timing (immune to NTP/DST clock adjustments).
   final Stopwatch _frameStopwatch = Stopwatch();
 
@@ -542,9 +546,15 @@ class InlineTuiRenderer implements TuiRenderer {
       _ => view.toString(),
     };
 
-    // Frame rate limiting using Stopwatch (immune to clock adjustments)
+    final output = _options.ansiCompress ? compressAnsi(content) : content;
+
+    // Frame rate limiting using Stopwatch (immune to clock adjustments).
+    // Only identical frames are skipped inside the frame window: a changed
+    // view (for example a task's final line arriving right after its initial
+    // frame) must still render or the terminal keeps stale content.
     if (_frameStopwatch.isRunning) {
-      if (_frameStopwatch.elapsed < _options.frameTime) {
+      if (_frameStopwatch.elapsed < _options.frameTime &&
+          output == _lastRenderedContent) {
         _metrics.endFrame(skipped: true);
         return;
       }
@@ -578,7 +588,6 @@ class InlineTuiRenderer implements TuiRenderer {
     }
 
     // Write content with clear-to-end-of-line after each line
-    final output = _options.ansiCompress ? compressAnsi(content) : content;
     _appendContentWithClearToEol(frameBuffer, output);
 
     // If new content has fewer lines, clear the extra old lines
@@ -605,6 +614,7 @@ class InlineTuiRenderer implements TuiRenderer {
     terminal.write(frameBuffer.toString());
 
     _lastLineCount = newLineCount;
+    _lastRenderedContent = output;
     // Reset and start the stopwatch for next frame timing
     _frameStopwatch.reset();
     _frameStopwatch.start();
@@ -634,7 +644,13 @@ class InlineTuiRenderer implements TuiRenderer {
       final isLast = i == lines.length - 1;
 
       buffer.write(line);
-      buffer.write('\x1b[K'); // Clear from cursor to end of line
+      // Clear from cursor to end of line, unless the line fills the terminal
+      // width: the cursor is then in pending-wrap on the last cell, and EL
+      // would erase that last glyph (truncating the final character). A
+      // full-width line already covers the row, so nothing remains to clear.
+      if (terminal.width <= 0 || Ansi.visibleLength(line) < terminal.width) {
+        buffer.write('\x1b[K');
+      }
 
       if (!isLast) {
         buffer.write('\n');
@@ -666,6 +682,7 @@ class InlineTuiRenderer implements TuiRenderer {
       _clearPreviousLines(_lastLineCount);
     }
     _lastLineCount = 0;
+    _lastRenderedContent = null;
   }
 
   @override

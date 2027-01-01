@@ -3,16 +3,20 @@ import 'dart:async';
 import '../style/chars.dart';
 import '../style/color.dart';
 import '../style/style.dart';
+import '../terminal/terminal.dart';
 import '../tui/bubbles/components/base.dart';
 import '../tui/bubbles/components/progress_bar.dart';
 import '../tui/bubbles/pause.dart';
 import '../tui/bubbles/prompt.dart' show promptProgramOptions;
 import '../tui/bubbles/spinner.dart';
+import '../tui/cmd.dart';
+import '../tui/msg.dart';
 import '../tui/program.dart';
 import 'console_context.dart';
 import 'console_format.dart';
 import 'console_presentation.dart';
 import 'inline_animation.dart';
+import 'inline_program.dart';
 import 'operation_results.dart';
 
 /// Shared implementation of interactive console operations.
@@ -44,52 +48,26 @@ final class ConsoleOperations {
     final width = terminal?.width ?? host.renderConfig.terminalWidth;
 
     if (animate) {
-      terminal!.hideCursor();
-    } else if (!clearOnDone) {
+      return _animatedTask(
+        descriptionText: descriptionText,
+        prefix: prefix,
+        width: width,
+        terminal: terminal!,
+        run: run,
+        clearOnDone: clearOnDone,
+      );
+    }
+
+    if (!clearOnDone) {
       host.write(prefix);
     }
 
     final watch = Stopwatch()..start();
     var result = TaskResult.success;
     Timer? timer;
-    var spinnerTick = 0;
-    var lineOpen = !animate && !clearOnDone;
-    void Function(void Function() action)? previousSuspend;
+    var lineOpen = !clearOnDone;
     try {
-      if (animate) {
-        const frames = ['|', '/', '-', '\\'];
-        void renderFrame() {
-          final frame = frames[spinnerTick % frames.length];
-          spinnerTick++;
-          final elapsed = _muted(' ${formatConsoleDuration(watch.elapsed)}');
-          final used =
-              Style.visibleLength(prefix) + Style.visibleLength(elapsed);
-          final dotsLength = (width - used - 2).clamp(0, width);
-          var dots = '.' * dotsLength;
-          if (dotsLength > 0) {
-            final index = spinnerTick % dotsLength;
-            dots =
-                '${dots.substring(0, index)}$frame${dots.substring(index + 1)}';
-          }
-          // Home first: after a full-width frame the cursor sits in
-          // pending-wrap at the line end, so erase+write without homing
-          // lands the next frame on the following row (staircase).
-          terminal!.cursorToColumn(1);
-          terminal.clearLine();
-          terminal.write('$prefix${_muted(dots)}$elapsed');
-        }
-
-        timer = Timer.periodic(const Duration(milliseconds: 120), (_) => renderFrame());
-        // Prints from inside the run (e.g. `console.text` progress
-        // notes) suspend the frame: clear it, print on its own line,
-        // then redraw — otherwise they write over the frame's tail.
-        previousSuspend = host.setInlineAnimationSuspend((action) {
-          terminal!.cursorToColumn(1);
-          terminal.clearLine();
-          action();
-          renderFrame();
-        });
-      } else if (plainStatus && !clearOnDone) {
+      if (plainStatus && !clearOnDone) {
         timer = Timer.periodic(plainStatusInterval, (_) {
           final elapsed = _muted(formatConsoleDuration(watch.elapsed));
           if (lineOpen) {
@@ -109,11 +87,6 @@ final class ConsoleOperations {
     } finally {
       watch.stop();
       timer?.cancel();
-      if (animate) host.setInlineAnimationSuspend(previousSuspend);
-      if (animate) {
-        terminal!.cursorToColumn(1);
-        terminal.clearLine();
-      }
 
       if (!clearOnDone) {
         final elapsed = run == null
@@ -130,18 +103,127 @@ final class ConsoleOperations {
         final dots = (width - used).clamp(0, width);
         final suffix =
             '${_muted('.' * dots)}${elapsed.isEmpty ? '' : _muted(elapsed)} $status';
-        if (animate) {
-          terminal!
-            ..write('$prefix$suffix')
-            ..writeln();
-        } else if (lineOpen) {
+        if (lineOpen) {
           host.writeln(suffix);
         } else {
           host.writeln('$prefix$suffix');
         }
       }
-      if (animate) terminal!.showCursor();
     }
+  }
+
+  Future<TaskResult> _animatedTask({
+    required String descriptionText,
+    required String prefix,
+    required int width,
+    required Terminal terminal,
+    required FutureOr<TaskResult> Function() run,
+    required bool clearOnDone,
+  }) async {
+    const frames = ['|', '/', '-', '\\'];
+    const tickInterval = Duration(milliseconds: 120);
+    final state = _TaskAnimationState(
+      prefix: prefix,
+      descriptionText: descriptionText,
+      width: width,
+      clearOnDone: clearOnDone,
+      watch: Stopwatch(),
+    );
+
+    String runningView() {
+      final elapsed = _muted(' ${formatConsoleDuration(state.watch.elapsed)}');
+      final used = Style.visibleLength(prefix) + Style.visibleLength(elapsed);
+      final dotsLength = (width - used - 2).clamp(0, width);
+      var dots = '.' * dotsLength;
+      if (dotsLength > 0) {
+        final frame = frames[state.tick % frames.length];
+        final index = (state.tick + 1) % dotsLength;
+        dots = '${dots.substring(0, index)}$frame${dots.substring(index + 1)}';
+      }
+      return '$prefix${_muted(dots)}$elapsed';
+    }
+
+    String finalView() {
+      if (clearOnDone) return '';
+      final elapsed = ' ${formatConsoleDuration(state.watch.elapsed)}';
+      final status = _taskStatus(state.result);
+      final used =
+          2 +
+          Style.visibleLength(descriptionText) +
+          1 +
+          Style.visibleLength(elapsed) +
+          1 +
+          4;
+      final dots = (width - used).clamp(0, width);
+      final suffix = '${_muted('.' * dots)}${_muted(elapsed)} $status';
+      return '$prefix$suffix';
+    }
+
+    Cmd tick() => Cmd.tick(tickInterval, (_) => const _TaskTickMsg());
+
+    final program = InlineAnimationProgram<_TaskAnimationState>(
+      terminal: terminal,
+      state: state,
+      init: (_) => Cmd.batch([
+        Cmd.perform<TaskResult>(
+          () async {
+            state.watch.start();
+            try {
+              return await run();
+            } finally {
+              state.watch.stop();
+            }
+          },
+          onSuccess: _TaskDoneMsg.new,
+          onError: (error, stack) => _TaskFailedMsg(error, stack),
+        ),
+        tick(),
+      ]),
+      update: (current, msg) {
+        switch (msg) {
+          case _TaskTickMsg():
+            if (current.done) return (current, null);
+            current.tick += 1;
+            return (current, tick());
+          case _TaskDoneMsg(:final result):
+            if (current.done) return (current, null);
+            current
+              ..done = true
+              ..result = result;
+            return (current, quitAfterFrame());
+          case _TaskFailedMsg(:final error, :final stack):
+            if (current.done) return (current, null);
+            current
+              ..done = true
+              ..result = TaskResult.failure
+              ..error = error
+              ..stack = stack;
+            return (current, quitAfterFrame());
+          default:
+            return (current, null);
+        }
+      },
+      view: (current) => current.done ? finalView() : runningView(),
+    );
+
+    terminal.hideCursor();
+    // Prints from inside the run (e.g. `console.text` progress notes)
+    // suspend the frame: the program renderer clears it, the print lands on
+    // its own line, and the frame repaints underneath.
+    final previousSuspend = host.setInlineAnimationSuspend(program.suspend);
+    try {
+      await program.run();
+    } finally {
+      host.setInlineAnimationSuspend(previousSuspend);
+      terminal.showCursor();
+    }
+    if (state.error != null) {
+      Error.throwWithStackTrace(
+        state.error!,
+        state.stack ?? StackTrace.current,
+      );
+    }
+    return state.result;
   }
 
   /// Runs a sequential group of named operations.
@@ -698,3 +780,41 @@ final class ConsoleOperations {
     return resolveConsoleComponentStyle(themed, host.getStyle(role));
   }
 }
+
+final class _TaskAnimationState {
+  _TaskAnimationState({
+    required this.prefix,
+    required this.descriptionText,
+    required this.width,
+    required this.clearOnDone,
+    required this.watch,
+  });
+
+  final String prefix;
+  final String descriptionText;
+  final int width;
+  final bool clearOnDone;
+  final Stopwatch watch;
+
+  int tick = 0;
+  bool done = false;
+  TaskResult result = TaskResult.success;
+  Object? error;
+  StackTrace? stack;
+}
+
+final class _TaskDoneMsg extends Msg {
+  const _TaskDoneMsg(this.result);
+  final TaskResult result;
+}
+
+final class _TaskFailedMsg extends Msg {
+  const _TaskFailedMsg(this.error, this.stack);
+  final Object error;
+  final StackTrace stack;
+}
+
+final class _TaskTickMsg extends Msg {
+  const _TaskTickMsg();
+}
+
