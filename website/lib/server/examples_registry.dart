@@ -96,7 +96,8 @@ class ExamplesRegistry {
 
   static ExamplesRegistry? _cache;
 
-  static ExamplesRegistry load() {
+  static ExamplesRegistry load({bool refresh=false}) {
+    if(refresh) _cache=null;
     return _cache ??= _parse();
   }
 

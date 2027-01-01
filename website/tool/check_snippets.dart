@@ -6,35 +6,10 @@ import 'package:artisanal_docs/server/repo_files.dart';
 
 import 'doc_snippets.dart';
 
-/// Checks that documentation snippets marked as complete programs or runner
-/// fragments still compile.
-///
-/// Marker convention: a fenced code block whose info string starts with `dart`
-/// and also contains the exact whitespace-separated token `full` or `runner`:
-///
-/// ```dart full
-/// void main() {}
-/// ```
-///
-/// ```dart runner
-/// console.info('fragment');
-/// ```
-///
-/// `full` snippets compile verbatim; `runner` fragments compile through the
-/// shared wrapper from `doc_snippets.dart` (the same wrapper the browser demo
-/// generator compiles).
-///
-/// 1. Walk docs/**/*.md (excluding docs/examples/), extract every marked block
-///    and remember its doc line number.
-/// 2. Write the (wrapped) blocks to pkgs/artisanal/example/_snippet_check/ as
-///    temporary Dart files so the workspace package resolution applies.
-/// 3. Run one `dart analyze --format=machine` over that temporary directory.
-/// 4. Map ERROR diagnostics back to docs file:line and delete the temporary
-///    directory in a finally block.
+/// Analyze the same programs used by the demo generator.
 Future<void> main() async {
-  final repoRoot = repoRootDir().absolute.path;
+  final repoRoot = websiteDir().absolute.path;
   final docsDir = repoDocsDir().absolute.path;
-  final tempDir = p.join(repoRoot, 'pkgs', 'artisanal', 'example', '_snippet_check');
   if (!Directory(docsDir).existsSync()) {
     stderr.writeln('[check-snippets] docs directory not found: $docsDir');
     exitCode = 1;
@@ -42,18 +17,16 @@ Future<void> main() async {
   }
 
   final (snippets: allSnippets, errors: fenceErrors) = scanDocs(docsDir);
-  final temp = Directory(tempDir);
-  if (temp.existsSync()) temp.deleteSync(recursive: true);
-  temp.createSync(recursive: true);
+  final temp = Directory(repoRoot).createTempSync('snippet_check_');
+  final tempDir = temp.path;
   try {
     final snippetByFile = <String, _CheckedSnippet>{};
     for (var i = 0; i < allSnippets.length; i++) {
       final snippet = allSnippets[i];
+      if (snippet.fence.file != null) continue;
       final safeName = snippet.docPath.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
       final fileName = 's${(i + 1).toString().padLeft(3, '0')}_${safeName}_${snippet.fenceLine}.dart';
-      final wrapped = snippet.isRunner
-          ? wrapRunnerSnippet(snippet)
-          : WrappedRunnerSnippet(source: snippet.source, lineOffset: 0);
+      final wrapped = snippet.isRunner ? wrapRunnerSnippet(snippet) : (source: snippet.source, lineOffset: 0);
       File(p.join(tempDir, fileName)).writeAsStringSync('${wrapped.source}\n');
       snippetByFile[fileName] = _CheckedSnippet(snippet: snippet, lineOffset: wrapped.lineOffset);
     }

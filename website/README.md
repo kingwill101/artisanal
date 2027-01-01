@@ -1,38 +1,63 @@
 # Jaspr documentation site
 
-Run these commands from `website/` with the workspace Dart SDK, Jaspr CLI,
-Node.js and Chrome available.
+For a standalone Markdown site, start with [the shared shell](docs_site/README.md).
+This application adds the Artisanal gallery, terminal runtime and deployment rules.
+The [migration plan](reuse-plan.md) records the original design.
 
-```sh
-dart pub get
-dart run tool/doc_snippets_smoke.dart
-dart run tool/check_snippets.dart
-dart run tool/build.dart
-node tool/verify_site.mjs
+## Develop
+
+From this directory use Dart 3.13 or newer and the Jaspr CLI matching the
+pubspec. Run `dart pub get` once, then `dart run tool/dev.dart` (or `npm start`).
+The command prepares demos, starts Jaspr and watches docs, the registry and
+example directories. If a generated import changes, refresh the browser after
+the rebuild. Production uses `dart run tool/build.dart`.
+
+## Write a runnable example
+
+Use plain `dart` for highlighted source and `dart static` for a source window
+with no preview. For console statements, write just the body.
+
+~~~~md
+```dart run
+console.success('Ready');
 ```
 
-For local development, run `dart run tool/generate_native_demos.dart` before
-`jaspr serve`. Regenerate after changing the registry, snippet fences, or
-relative imports in examples. The production build does this automatically.
+```dart run id=greeting answers=["Ada Lovelace","y"]
+final name = console.ask('Name?');
+if (console.confirm('Continue?')) console.info('Hello, $name!');
+```
+~~~~
 
-## How demos reach the browser
+A fresh local console and async main are provided. Use `dart run main` for a
+complete program with imports, classes or a custom main. Scripted line reads
+return EOF after the last answer. Use fictional answers as they ship to clients.
+For a shared import use `setup=diff` to import `lib/snippets/diff.dart` in a
+statement block. Put setup before the optional page-local id and answers last.
+Names use lowercase letters, digits and underscores, starting with a letter.
 
-The generator reads `scripts/examples.json` through the same registry as the
-server. It uses the Dart analyzer to inspect declarations and calls without
-executing example code. The checker and generator share the Markdown scanner.
-The classification report in `.native-demos/snippet_classification.json`
-explains which full snippets stay static.
+Use `dart run terminal` for a program reading browser terminal events,
+`dart run model=CounterModel` for a zero-argument TEA constructor or factory,
+and `dart run widget=buildDemo` for a factory returning a WidgetApp.
+Use a separate line to embed an existing example by gallery slug or by its
+repository-relative file and public factory.
 
-Jaspr compiles imports under the site's `lib/`. The ignored directories
-`lib/native_demos_src/` and `lib/native_widgets_src/` contain links to the
-original example files, extracted snippets and generated bundle factories.
-They are replaced on regeneration. Edit the original examples or documentation.
-The build requires permission to create file symlinks.
+~~~~md
+<Example id="dashboard" />
 
-The client loads a group on demand and constructs a fresh model or widget app
-for each embed. The shared `SnippetHost` runs terminal examples in the browser
-program's session and supplies scripted input for line-oriented console examples.
-The two Node scripts in `tool/` run locally. The deployed site uses dart2js.
+<Example src="pkgs/artisanal_widgets/example/artisanal_app/main.dart" widget="buildDemo" />
+~~~~
+
+File embeds also accept `model="CounterModel"`. Use `ExampleEmbed` with
+category and slug when the gallery slug is ambiguous. Keep package imports
+in inline programs. File embeds preserve relative imports using generated
+symlinks under lib/. Edit the original files.
+
+The generator and renderer use the same Markdown syntax. The generator emits
+deferred factories and one metadata index under .native-demos. The client
+creates a fresh instance for every mount. Use `dart run tool/check_snippets.dart`
+for Dart diagnostics mapped to Markdown lines. The production build compiles
+the browser factories. Use `node tool/verify_site.mjs` with Chrome for the
+interactive checks.
 
 ## Comparing bundle changes
 

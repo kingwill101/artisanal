@@ -39,7 +39,7 @@ String decodeFullSnippetSource(String? encoded) {
 }
 
 /// Builds the server-rendered full-source snippet component produced by
-/// [DartFenceSyntax] for ```dart full fences.
+/// [DartFenceSyntax] for explicitly marked Dart fences.
 Component fullSnippetFromAttributes(Map<String, String> attributes) {
   final source = decodeFullSnippetSource(attr(attributes, 'data-source'));
   return FullSnippet(
@@ -56,7 +56,7 @@ class FullSnippet extends StatelessComponent {
 
   final String source;
 
-  /// Deterministic `snippet_<docslug>_<index>` id emitted by
+  /// Deterministic `snippet_<docslug>_<name>` id emitted by
   /// [DartFenceSyntax]; null for fences outside the published docs.
   final String? snippetId;
 
@@ -67,8 +67,11 @@ class FullSnippet extends StatelessComponent {
       previewLines: 15,
       title: 'Dart',
     );
-    final demo = snippetId == null ? null : liveSnippetDemo(snippetId!);
-    if (demo == null) return code;
+    if (snippetId == null) return code;
+    final demo = liveDemoMetaIndex()[snippetId];
+    if (demo == null) {
+      throw StateError('Missing preview $snippetId. Run dart run tool/generate_native_demos.dart.');
+    }
     final isConsole = demo.kind == 'console';
     return DemoWindow(
       source: source,

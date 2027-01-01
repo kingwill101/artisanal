@@ -6,7 +6,7 @@ including wide CJK characters and emoji.
 
 ## Grapheme Iteration
 
-```dart full
+```dart run main
 import 'package:artisanal/terminal.dart' as terminal;
 
 void main() {
@@ -19,7 +19,7 @@ void main() {
 
 ## Width Calculation
 
-```dart full
+```dart run main
 import 'package:ultraviolet/ultraviolet.dart' as uv;
 
 void main() {

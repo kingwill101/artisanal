@@ -8,7 +8,7 @@
     "check:snippets": "dart run tool/check_snippets.dart",
     "check:mcp": "dart run tool/docs_mcp_smoke.dart",
     "serve": "node tool/serve.mjs",
-    "start": "jaspr serve",
+    "start": "dart run tool/dev.dart",
     "deploy": "npm run build && wrangler deploy",
     "deploy:preview": "npm run build && wrangler versions upload"
   },

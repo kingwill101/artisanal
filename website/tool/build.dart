@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
+import 'package:artisanal_docs/server/repo_docs.dart' show loadRepoDocs, siteOrigin;
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/redirects.dart';
@@ -11,7 +11,7 @@ import 'package:artisanal_docs/server/repo_files.dart';
 /// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA and
 ///    widgets client registries (`lib/components/native_demos.g.dart`,
 ///    `lib/components/native_widgets.g.dart` + grouped libraries under `lib/`),
-///    the excluded-id records, and `.native-demos/live_demo_meta.json`.
+///    and `.native-demos/live_demo_meta.json`.
 /// 2. Run `jaspr build` — compile client assets (including deferred native
 ///    demo JS parts) and statically render all routes (home, docs,
 ///    examples + gallery, search, 404, llms.txt, search-index.json,
@@ -53,7 +53,7 @@ Future<void> _generateNativeDemos(Directory website) async {
       'tool/generate_native_demos.dart',
     ], 'native demos generation failed (${result.exitCode})');
   }
-  for (final name in ['native_ids.json', 'native_widget_ids.json', 'live_demo_meta.json']) {
+  for (final name in ['live_demo_meta.json']) {
     final generatedFile = File(p.join(website.path, '.native-demos', name));
     if (!generatedFile.existsSync()) {
       stdout.writeln(stdoutText);
@@ -73,7 +73,7 @@ Future<void> _jasprBuild(Directory website) async {
     'build',
     '--verbose',
     '--sitemap-domain',
-    'https://artisanal.dev',
+    siteOrigin,
     '--sitemap-exclude',
     r'^/(?:llms\.txt|_redirects|search-index\.json|404)(?:/|$)',
   ];
@@ -209,8 +209,8 @@ void _verifyOutput(Directory website) {
       docsCount++;
     }
   }
-  if (docsCount != sidebarDocOrder.length) {
-    throw StateError('Expected ${sidebarDocOrder.length} published doc pages, found $docsCount');
+  if (docsCount != loadRepoDocs().length) {
+    throw StateError('Expected ${loadRepoDocs().length} published doc pages, found $docsCount');
   }
 
   for (final removed in [

@@ -6,7 +6,7 @@ would be unnecessary but string concatenation is no longer enough.
 
 ## Quick Start
 
-```dart full
+```dart run main
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -58,7 +58,7 @@ The ellipsis counts toward the width. Truncating a styled string can insert
 a reset before the ellipsis, so apply the style after clipping when the
 ellipsis should match the text.
 
-```dart full
+```dart run main
 import 'package:artisanal/artisanal.dart';
 
 void main() {

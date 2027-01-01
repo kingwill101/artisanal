@@ -7,7 +7,7 @@ conventions.
 
 ## Quick start
 
-```dart full
+```dart run main id=quick_start
 import 'package:artisanal/args.dart';
 
 class ServeCommand extends Command<void> {
@@ -491,7 +491,7 @@ final myScheme = HelpColorScheme.dark().copyWith(
 
 ### Command Listing Utilities
 
-```dart full
+```dart run main
 import 'package:artisanal/args.dart';
 
 void main() {
@@ -735,7 +735,7 @@ if (hasOption('environment')) {
 
 ## Re-exported Args Types
 
-```dart full
+```dart run main
 import 'package:artisanal/args.dart';
 
 void main() {

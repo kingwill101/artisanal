@@ -13,7 +13,7 @@ to handle messages in a single model, see the [TEA guide](tui.md).
 example below. The column places the greeting above the keyboard hint. Press
 **q** to exit.
 
-```dart full
+```dart run widget=buildDemo id=quick_start
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 
@@ -497,7 +497,7 @@ class _CounterState extends State<Counter> {
 
 ## Keys and Debugging
 
-```dart full
+```dart run main
 import 'package:artisanal_widgets/widgets.dart';
 
 class Header extends Widget {

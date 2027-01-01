@@ -7,7 +7,7 @@ Write a command that reports a successful build, then make it respond to a flag.
 In the [project you created during installation](installation.md), replace
 the contents of `bin/dispatch.dart` with this program.
 
-```dart full
+```dart run main
 import 'package:artisanal/artisanal.dart';
 
 void main() {

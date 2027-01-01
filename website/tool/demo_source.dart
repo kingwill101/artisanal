@@ -1,18 +1,9 @@
-import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/visitor.dart';
 
-/// Syntax-only inspection. Browser compilation remains the type check.
-///
-/// Fragments (statement lists rather than whole libraries) produce analyzer
-/// diagnostics when parsed at top level; [parseDemoResult] keeps those
-/// diagnostics so callers can locate valid top-level declarations alongside
-/// them.
-ParseStringResult parseDemoResult(String source, String path) =>
-    parseString(content: source, path: path, throwIfDiagnostics: false);
-
-CompilationUnit parseDemo(String source, String path) => parseDemoResult(source, path).unit;
+/// Inspect declarations without executing the example.
+CompilationUnit parseDemo(String source, String path) =>
+    parseString(content: source, path: path, throwIfDiagnostics: false).unit;
 
 extension DemoDeclarations on CompilationUnit {
   ClassDeclaration? classNamed(String name) =>
@@ -56,82 +47,6 @@ extension DemoClass on ClassDeclaration {
           method.parameters?.parameters.every((parameter) => !parameter.isRequired) == true,
     );
   }
-}
-
-/// Collect calls from actual expressions, including interpolated expressions.
-/// Unresolved Dart parses implicit constructors as method calls.
-class SnippetCalls extends RecursiveAstVisitor<void> {
-  final calls = <String>{};
-  final names = <String>{};
-  final runs = <Expression?>[];
-  bool notifies = false;
-
-  @override
-  void visitSimpleIdentifier(SimpleIdentifier node) {
-    names.add(node.name);
-    super.visitSimpleIdentifier(node);
-  }
-
-  @override
-  void visitNamedType(NamedType node) {
-    names.add(node.name.lexeme);
-    super.visitNamedType(node);
-  }
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    final name = node.methodName.name;
-    calls.add(name);
-    final target = node.realTarget?.toSource();
-    if (name == 'runProgram' || name == 'runApp') {
-      runs.add(node.argumentList.arguments.firstOrNull?.argumentExpression);
-    }
-    if (target == 'console' && name == 'notify') notifies = true;
-    super.visitMethodInvocation(node);
-  }
-
-  @override
-  void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    calls.add(node.constructorName.type.name.lexeme);
-    super.visitInstanceCreationExpression(node);
-  }
-
-  bool get usesPrompts => calls.any(
-    const {
-      'ask',
-      'confirm',
-      'choice',
-      'secret',
-      'number',
-      'selectChoice',
-      'multiSelectChoice',
-      'search',
-      'multiSearch',
-      'dataTable',
-      'suggest',
-    }.contains,
-  );
-}
-
-({String name, String? factory, bool hasArguments})? modelCall(Expression? expression) {
-  if (expression is InstanceCreationExpression) {
-    final constructor = expression.constructorName;
-    return (
-      name: constructor.type.name.lexeme,
-      factory: constructor.name?.name,
-      hasArguments: expression.argumentList.arguments.isNotEmpty,
-    );
-  }
-  if (expression is MethodInvocation) {
-    final target = expression.target;
-    if (target != null && target is! SimpleIdentifier) return null;
-    return (
-      name: target?.toSource() ?? expression.methodName.name,
-      factory: target == null ? null : expression.methodName.name,
-      hasArguments: expression.argumentList.arguments.isNotEmpty,
-    );
-  }
-  return null;
 }
 
 /// Return the argument list for a supported top-level main.

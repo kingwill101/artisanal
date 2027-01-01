@@ -19,7 +19,7 @@ UV models the terminal as layers of drawable cells. The architecture consists of
 - **UvTerminalRenderer**: Efficient diff-based ANSI output
 - **Terminal**: Lifecycle management and I/O orchestration
 
-```dart full
+```dart static
 import 'dart:io';
 
 import 'package:ultraviolet/ultraviolet.dart';
@@ -995,7 +995,7 @@ speed. Run with `dart run benchmark/` from the `ultraviolet` package.
 
 ## Buffer Filters and Render Sinks
 
-```dart full
+```dart static
 import 'dart:io';
 
 import 'package:ultraviolet/ultraviolet.dart';
@@ -1439,7 +1439,7 @@ final diff = uv.styleDiff(oldStyle, newStyle);
 
 ### Basic Terminal Application
 
-```dart full
+```dart static id=basic_terminal_application
 import 'package:ultraviolet/ultraviolet.dart';
 
 Future<void> main() async {
@@ -1480,7 +1480,7 @@ Future<void> main() async {
 
 ### Using Canvas and Layers
 
-```dart full
+```dart run main
 import 'package:ultraviolet/ultraviolet.dart';
 
 void main() {

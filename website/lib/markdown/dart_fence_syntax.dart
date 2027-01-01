@@ -2,33 +2,18 @@ import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
 
-/// Intercepts fenced Dart code blocks.
-///
-/// A fence whose info string starts with `dart` is emitted as a server
-/// component:
-/// * `dart full` and `dart runner` fences (any number of extra
-///   whitespace-separated tokens) become `<FullSnippet data-source="...">`
-///   elements: first 15 lines plus a `<details>` disclosure with the complete
-///   highlighted source, and a hosted live demo when one was generated.
-/// * Any other `dart` fence becomes a `<CodeBlock data-source="...">`
-///   element: highlighted and scroll-capped in a `.code-block` container.
-///
-/// When constructed with a document slug, each `full` or `runner` fence also
-/// carries the deterministic `data-snippet-id` (`snippet_<docslug>_<fenceIndex>`)
-/// that matches `website/tool/generate_native_demos.dart`, so runnable snippets
-/// and wrapped fragments can embed their native live demo.
-///
-/// Fences for other languages fall through to the standard Markdown fence
-/// syntax and remain plain `<pre><code>` blocks.
+/// Execution is an explicit Markdown choice. Ordinary Dart stays static.
+typedef Fence = ({String id, String mode, String source, List<String> answers, String? setup, String? file});
+
 class DartFenceSyntax extends md.BlockSyntax {
-  DartFenceSyntax({this.docSlug = ''});
-
-  /// Docs-relative path slug (e.g. `guides_tui`) for the current page.
+  DartFenceSyntax({this.docSlug = '', this.collect});
   final String docSlug;
+  final void Function(Fence, int)? collect;
+  final _occurrences = <String, int>{};
 
-  /// Zero-based ordinal among `dart full` and `dart runner` fences in the
-  /// current document.
-  int _fenceIndex = 0;
+  static final _example = RegExp(
+    r'^ {0,3}<Example\s+(?:id="([^"]+)"|src="([^"]+)"\s+(model|widget)="([A-Za-z]\w*(?:\.[A-Za-z]\w*)?)")\s*/>\s*$',
+  );
 
   static final RegExp openingFence = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*(.*)$');
   static final RegExp closingFence = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*$');
@@ -38,14 +23,13 @@ class DartFenceSyntax extends md.BlockSyntax {
     return close != null && close[0] == marker[0] && close.length >= marker.length;
   }
 
-  static String snippetId(String slug, int index) => 'snippet_${slug}_$index';
-
   @override
   RegExp get pattern => openingFence;
 
   @override
   bool canParse(md.BlockParser parser) {
     if (parser.isDone) return false;
+    if (parser.current.content.trimLeft().startsWith('<Example ')) return true;
     final match = openingFence.firstMatch(parser.current.content);
     if (match == null) return false;
     final tokens = match.group(2)!.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
@@ -54,33 +38,71 @@ class DartFenceSyntax extends md.BlockSyntax {
 
   @override
   md.Node? parse(md.BlockParser parser) {
+    final line = parser.lines.indexOf(parser.current) + 1;
+    if (parser.current.content.trimLeft().startsWith('<Example ')) {
+      final match = _example.firstMatch(parser.current.content);
+      if (match == null) {
+        throw FormatException('$docSlug:$line: expected Example id or src with a model or widget factory');
+      }
+      parser.advance();
+      if (match[1] case final String slug) {
+        return md.Element('ExampleEmbed', const [])..attributes.addAll({'slug': slug, 'embedded': 'true'});
+      }
+      final file = match[2]!;
+      final mode = '${match[3]}=${match[4]}';
+      final id = _id(file, mode, null);
+      collect?.call((id: id, mode: mode, source: '', answers: const <String>[], setup: null, file: file), line);
+      return md.Element('RunSnippet', const [])..attributes.addAll({'src': file, 'demo': id});
+    }
     final opening = openingFence.firstMatch(parser.current.content)!;
     final marker = opening.group(1)!;
-    final tokens = opening.group(2)!.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-    final isFull = tokens.length >= 2 && tokens.skip(1).contains('full');
-    final isRunner = tokens.length >= 2 && !isFull && tokens.skip(1).contains('runner');
-    final isMarked = isFull || isRunner;
-    parser.advance();
 
-    final codeLines = <String>[];
-    while (!parser.isDone) {
-      if (closes(parser.current.content, marker)) {
-        parser.advance();
-        break;
-      }
-      codeLines.add(parser.current.content);
+    final info = opening.group(2)!.trim();
+    parser.advance();
+    final lines = <String>[];
+    while (!parser.isDone && !closes(parser.current.content, marker)) {
+      lines.add(parser.current.content);
       parser.advance();
     }
-
-    final source = codeLines.join('\n');
-    final element = md.Element(isMarked ? 'FullSnippet' : 'CodeBlock', const []);
+    if (parser.isDone) throw FormatException('$docSlug:$line: unclosed Dart fence');
+    parser.advance();
+    final source = lines.join('\n');
+    final element = md.Element(info == 'dart' ? 'CodeBlock' : 'FullSnippet', const []);
     element.attributes['data-source'] = base64Url.encode(utf8.encode(source));
-    if (isMarked) {
-      final fenceIndex = _fenceIndex++;
-      if (docSlug.isNotEmpty) {
-        element.attributes['data-snippet-id'] = snippetId(docSlug, fenceIndex);
+    if (info == 'dart') return element;
+    final match = RegExp(
+      r'^dart\s+(run|static)(?:\s+(main|terminal|(?:model|widget)=[A-Za-z]\w*(?:\.[A-Za-z]\w*)?))?'
+      r'(?:\s+setup=([a-z]\w*))?(?:\s+id=([a-z]\w*))?(?:\s+answers=(.*))?$',
+    ).firstMatch(info);
+    Never invalid(String message) => throw FormatException('$docSlug:$line: $message in "$info"');
+    if (match == null) invalid('invalid Dart fence');
+    final mode = match[1] == 'static' ? 'static' : match[2] ?? 'body';
+    if (mode == 'static' && match[2] != null) invalid('unexpected static entrypoint');
+    if (mode != 'body' && match[3] != null) invalid('setup requires statements');
+    final answers = <String>[];
+    if (match[5] case final String raw) {
+      if (mode != 'body' && mode != 'main') invalid('answers require console playback');
+      Object? decoded;
+      try {
+        decoded = jsonDecode(raw);
+      } on FormatException {
+        invalid('invalid answers JSON');
       }
+      if (decoded is! List || decoded.any((item) => item is! String)) invalid('expected a list of strings');
+      answers.addAll(decoded.cast<String>());
     }
+    final id = _id(info, source, match[4]);
+    collect?.call((id: id, mode: mode, source: source, answers: answers, setup: match[3], file: null), line);
+    if (mode != 'static') element.attributes['data-snippet-id'] = id;
     return element;
+  }
+
+  String _id(String info, String source, String? explicit) {
+    // Stable across reorderings. Repeated anonymous blocks get distinct mounts.
+    final hash = utf8.encode('$info\n$source').fold<int>(0, (h, b) => (31 * h + b) & 0x7fffffff);
+    final key = hash.toRadixString(16);
+    final n = _occurrences.update(key, (v) => v + 1, ifAbsent: () => 1);
+    final name = explicit ?? 'auto_${key}_$n';
+    return 'snippet_${docSlug}_$name';
   }
 }
