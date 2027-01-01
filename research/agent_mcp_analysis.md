@@ -101,6 +101,41 @@ directly — used by the demos (`agent_demo` planner drives tools through
 `AgentRuntime.act` Cmds with a preflight policy; `agent_chat_demo` adds
 the approval-prompt UX).
 
+## Core-runtime deep dive (scout-verified, tests 47/47 in agent/policy/program)
+
+- Access needs **two imports**: `agent.dart` alone is insufficient —
+  `Model`/`Program` come from `tui.dart`. Wiring: model owns
+  `AgentSemantics`, `Program(model, options: [.agent(AgentOptions(name:,
+semantics: model.semantics, allow: …))])`, then
+  `program.agentRuntime!.snapshot()` / `.act(AgentActRequest(steps: …))`.
+- **Registration sync is fully manual**: the model must re-register its
+  `AgentComponentRegistration` on every update that changes exposed state;
+  handlers must only `semantics.dispatch(Msg)` (never mutate). No widget
+  auto-registration (upstream `createAgent(app)`/`agentTools` absent —
+  deferred G3 in tui_catalog §2.8). This is the biggest ergonomics gap.
+- Policy tests run on a fake microtask queue; the "timeout never replayed"
+  test is near-trivial with a no-op enqueue. Real-Program coverage is in
+  `agent_program_test` (9 tests, transport disabled): snapshot
+  no-mutation, handler→update→Cmd execution, mid-batch refusal,
+  key/text fallbacks, press builtin, concurrent serialization.
+- No streaming/cancellation/async handlers (`AgentActionHandler` is sync;
+  act timeout does not cancel the enqueued run — outcome unknown, never
+  replayed, by design).
+- Stale Phase-1 doc comments contradict shipped code
+  (`agent_registry.dart:122,260`, `agent_dto.dart:113` claim actions/policy
+  don't exist yet) — cleanup fodder.
+- Error surface is inconsistent: exceptions (`AgentRuntimeUnavailable`,
+  `AgentUnknownOutcome`, transport) vs bare-String `AgentResult.error`
+  with no machine code in-process (wire protocol has codes).
+- MCP `serverVersion` is hardcoded `0.7.0` (`agent_mcp.dart:78`) vs
+  package version 0.6.0. `screenText` is manual-only (never scraped from
+  the rendered buffer, never masked). Dual validation stacks (ack +
+  Acanthis) coexist.
+- Intent divergences are mostly recorded decisions in `tui_catalog.md`:
+  loopback TCP + bearer rendezvous instead of upstream Unix socket (G4),
+  no FocusTransaction — preflight-only policy (G2). Dart *extends*
+  upstream with explicit policy-checked key/text fallbacks.
+
 ## Gaps (prioritized)
 
 1. **No user documentation.** No page under `docs/` mentions
