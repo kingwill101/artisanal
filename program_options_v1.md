@@ -1,6 +1,6 @@
 # Artisanal v1 program configuration and hosting plan
 
-**Status** — Stages 1–6 committed through `0a19506e`. Stage 7 API cleanup is complete. Release validation on Ubuntu and Windows and a fresh production site build remain open.
+**Status** — Stages 1–6 committed through `0a19506e`. Stage 7 API cleanup landed in `4a81e0c9`. The production site rebuilt with 33 docs pages, 229 example pages and 237 demos after the documentation consolidation. All 21 Chrome checks passed. Release validation on Ubuntu and Windows remains open.
 
 ## Migration record
 
