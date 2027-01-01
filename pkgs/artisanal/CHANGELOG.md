@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Web `TerminalRenderer` now detects a truecolor canvas inside a browser
+  host session (`startBrowserProgram`) instead of always reporting ascii:
+  profile detection consults the active `BrowserTerminalSession` (via a
+  conditional-import support shim in `src/renderer/`), invalidates the cached
+  profile on session entry, and derives dark-background from the canvas
+  computed background. `Console` and style output in browser embeds keep
+  their ANSI colors instead of degrading to plain text. Outside a host the
+  previous ascii/no-op behavior is unchanged.
+
 - **Breaking** — Only models implementing `FrameTickModel` receive periodic
   ticks while `wantsFrameTicks` is true. Removed the launcher flag and
   browser worker wire field. Set FPS, mouse and paste via typed program

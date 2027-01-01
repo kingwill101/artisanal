@@ -2,6 +2,8 @@ import 'package:ultraviolet/colorprofile.dart' as cp;
 
 import '../io/console_defaults.dart' show ConsoleDefaults;
 import '../style/color.dart' show ColorProfile;
+import 'browser_color_support_platform.dart'
+    show browserSessionDarkBackground, hasActiveBrowserSession;
 import 'renderer.dart' show Renderer;
 import 'renderer_terminal_core.dart';
 
@@ -12,8 +14,10 @@ import 'renderer_terminal_core.dart';
 /// occurs (the default web backend discards them), so an embedder can capture
 /// output by installing a backend before writing.
 ///
-/// Auto-detection reports [ColorProfile.ascii] because a browser has no TTY;
-/// pass [forceProfile] to select a profile explicitly.
+/// Auto-detection reports [ColorProfile.ascii] because a browser has no TTY,
+/// except inside a browser canvas host session, where the canvas is a real
+/// color terminal and detection reports [ColorProfile.trueColor] with the
+/// canvas background's darkness. Pass [forceProfile] to override.
 class TerminalRenderer implements Renderer {
   /// Creates a browser terminal renderer.
   ///
@@ -26,24 +30,41 @@ class TerminalRenderer implements Renderer {
     bool? forceDarkBackground,
     bool? forceNoAnsi,
     bool? forceIsTty,
-  }) {
+  }) : _forceProfile = forceProfile {
     _core = TerminalRendererCore(
       forceProfile: forceProfile,
       forceDarkBackground: forceDarkBackground,
       forceNoAnsi: forceNoAnsi,
       forceIsTty: forceIsTty,
-      detectProfile: (forceIsTty) => cp.detect(
-        isTty: forceIsTty ?? false,
-        env: const <String, String>{},
-        isWindows: false,
-      ),
+      detectProfile: (forceIsTty) => hasActiveBrowserSession
+          ? cp.Profile.trueColor
+          : cp.detect(
+              isTty: forceIsTty ?? false,
+              env: const <String, String>{},
+              isWindows: false,
+            ),
+      detectDarkBackground: () => browserSessionDarkBackground,
     );
   }
 
+  final ColorProfile? _forceProfile;
+
   late final TerminalRendererCore _core;
 
+  /// The profile may have been cached as ascii before a browser host
+  /// session became active (the shared default renderer outlives hosts);
+  /// drop that cache on session entry so detection re-runs in-session.
+  void _refreshProfileForSession() {
+    if (_forceProfile == null && hasActiveBrowserSession) {
+      _core.invalidateProfileCache();
+    }
+  }
+
   @override
-  ColorProfile get colorProfile => _core.colorProfile;
+  ColorProfile get colorProfile {
+    _refreshProfileForSession();
+    return _core.colorProfile;
+  }
 
   @override
   set colorProfile(ColorProfile profile) {
@@ -51,7 +72,10 @@ class TerminalRenderer implements Renderer {
   }
 
   @override
-  bool get hasDarkBackground => _core.hasDarkBackground;
+  bool get hasDarkBackground {
+    _refreshProfileForSession();
+    return _core.hasDarkBackground;
+  }
 
   @override
   set hasDarkBackground(bool value) {
@@ -63,6 +87,7 @@ class TerminalRenderer implements Renderer {
 
   @override
   void write(String text) {
+    _refreshProfileForSession();
     final processed = _core.process(text);
     if (processed.isEmpty) return;
     ConsoleDefaults.backend.writeRaw(processed);
@@ -70,6 +95,7 @@ class TerminalRenderer implements Renderer {
 
   @override
   void writeln([String text = '']) {
+    _refreshProfileForSession();
     ConsoleDefaults.backend.writeRaw('${_core.process(text)}\n');
   }
 
