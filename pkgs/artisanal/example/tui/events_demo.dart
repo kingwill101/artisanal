@@ -20,12 +20,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     EventsModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouseMode: MouseMode.allMotion,
-      bracketedPaste: true,
-      frameTick: false,
-    ),
+    options: [.fullScreen(), .mouseAllMotion(), .bracketedPaste()],
   );
 }
 
@@ -82,7 +77,7 @@ final class EventEntry {
 /// The model updates mutable state in place (like the other example models) so
 /// headless tests can feed [KeyMsg], [MouseMsg], [PasteMsg], [WindowSizeMsg],
 /// and [FocusMsg] directly through [update] without a terminal.
-final class EventsModel implements Model {
+final class EventsModel implements Model, FrameTickModel {
   /// Creates an event inspector model.
   EventsModel({
     this.maxEntries = 500,
@@ -120,6 +115,10 @@ final class EventsModel implements Model {
 
   /// Number of entries currently retained for [kind].
   int countOf(EventKind kind) => _counts[kind] ?? 0;
+
+  /// Event logging is input-driven; runtime frame ticks are ignored below.
+  @override
+  bool get wantsFrameTicks => false;
 
   @override
   Cmd? init() => null;

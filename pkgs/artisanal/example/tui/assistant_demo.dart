@@ -32,10 +32,7 @@ import 'package:artisanal/tui.dart';
 /// input editing, streaming); [AssistantDemoModel] is the thin TEA host.
 Future<void> main() async {
   final model = AssistantDemoModel();
-  final program = Program<AssistantDemoModel>(
-    model,
-    legacyOptions: ProgramOptions(altScreen: true),
-  );
+  final program = Program<AssistantDemoModel>(model, options: [.fullScreen()]);
   await program.run();
 }
 
@@ -1286,7 +1283,7 @@ final class AssistantSession {
 // ---------------------------------------------------------------------------
 
 /// Thin TEA wrapper around the headless [AssistantSession].
-final class AssistantDemoModel implements Model {
+final class AssistantDemoModel implements Model, FrameTickModel {
   AssistantDemoModel({AssistantSession? session})
     : session = session ?? AssistantSession();
 
@@ -1299,6 +1296,9 @@ final class AssistantDemoModel implements Model {
     }
     return null;
   }
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

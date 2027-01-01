@@ -32,14 +32,16 @@ Future<void> main() async {
   final model = AgentDemoModel();
   final program = Program<AgentDemoModel>(
     model,
-    legacyOptions: ProgramOptions(
-      altScreen: true,
-      agent: AgentOptions(
-        name: 'artisanal-agent-demo',
-        semantics: model.semantics,
-        allow: model.policy.allow,
+    options: [
+      .fullScreen(),
+      .agent(
+        AgentOptions(
+          name: 'artisanal-agent-demo',
+          semantics: model.semantics,
+          allow: model.policy.allow,
+        ),
       ),
-    ),
+    ],
   );
   // Program creates its AgentRuntime in the constructor, so the model can bind
   // tool-execution Cmds to the real runtime and allow() policy before run.
@@ -804,7 +806,7 @@ final class PlannerAgentHost {
 /// policy is consulted before any semantic handler runs. State is synced into
 /// the registry at each `update` boundary; snapshots therefore contain the plan
 /// status/steps/results without mutating the model.
-final class AgentDemoModel implements Model {
+final class AgentDemoModel implements Model, FrameTickModel {
   AgentDemoModel({PlannerSession? session})
     : session = session ?? PlannerSession() {
     semantics = AgentSemantics()..focusedRef = 'plan';
@@ -951,6 +953,12 @@ final class AgentDemoModel implements Model {
       ),
     );
   }
+
+  /// Ticks only dispatch while the plan can run; pausing/finishing stops them.
+  @override
+  bool get wantsFrameTicks =>
+      session.status == PlanStatus.ready ||
+      session.status == PlanStatus.running;
 
   @override
   Cmd? init() => null;

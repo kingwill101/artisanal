@@ -40,14 +40,16 @@ Future<void> main() async {
   final model = AgentChatDemoModel();
   final program = Program<AgentChatDemoModel>(
     model,
-    legacyOptions: ProgramOptions(
-      altScreen: true,
-      agent: AgentOptions(
-        name: 'artisanal-agent-chat',
-        semantics: model.semantics,
-        allow: model.policy.allow,
+    options: [
+      .fullScreen(),
+      .agent(
+        AgentOptions(
+          name: 'artisanal-agent-chat',
+          semantics: model.semantics,
+          allow: model.policy.allow,
+        ),
       ),
-    ),
+    ],
   );
   // Program creates its AgentRuntime in the constructor, so the model can bind
   // its tool-execution Cmds to the real runtime and allow() policy before run.
@@ -1237,7 +1239,7 @@ final class ChatAgentHost {
 /// `allow()` policy is consulted before any semantic handler runs. State is
 /// synced into the registry at each `update` boundary; snapshots therefore
 /// contain the transcript and pending approval without mutating the model.
-final class AgentChatDemoModel implements Model {
+final class AgentChatDemoModel implements Model, FrameTickModel {
   AgentChatDemoModel({AgentChatSession? session})
     : session = session ?? AgentChatSession() {
     semantics = AgentSemantics()..focusedRef = 'chat';
@@ -1393,6 +1395,9 @@ final class AgentChatDemoModel implements Model {
       ),
     );
   }
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

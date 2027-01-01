@@ -28,13 +28,11 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     DeployDemoModel(),
-    legacyOptions: const ProgramOptions(
-      screenMode: ScreenMode.inline,
-      inlineHeight: DeployDemoModel.inlineHeight,
-      uiAnchor: UiAnchor.bottom,
-      mouseMode: MouseMode.none,
-      startupProbes: false,
-    ),
+    options: [
+      .inline(height: DeployDemoModel.inlineHeight, anchor: UiAnchor.bottom),
+      .noMouse(),
+      .startupProbes(false),
+    ],
   );
 }
 
@@ -105,7 +103,7 @@ const List<DeployStep> defaultDeploySteps = <DeployStep>[
 ];
 
 /// TEA host for the inline deploy wizard.
-final class DeployDemoModel implements Model {
+final class DeployDemoModel implements Model, FrameTickModel {
   /// Creates the demo host, optionally wrapping an existing [deploy] model.
   DeployDemoModel({DeployModel? deploy}) : deploy = deploy ?? DeployModel();
 
@@ -116,6 +114,9 @@ final class DeployDemoModel implements Model {
   static const int inlineHeight = 8;
 
   int _width = 80;
+
+  @override
+  bool get wantsFrameTicks => deploy.phase == DeployPhase.running;
 
   @override
   Cmd? init() => null;

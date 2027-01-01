@@ -40,10 +40,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// x. (A plain cell grid would need a 2:1 horizontal compensation: twice as
 /// many columns as rows for a circle.)
 Future<void> main() async {
-  await runProgram(
-    EarthDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(EarthDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [EarthModel].
@@ -51,7 +48,7 @@ Future<void> main() async {
 /// Frame ticks advance the rotation, keys drive [EarthModel.handleKey], and the
 /// view paints through [EarthModel.paint] into a reused [Canvas] before
 /// writing the rendered cells to the frame.
-final class EarthDemoModel implements Model {
+final class EarthDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [earth] model.
   EarthDemoModel({EarthModel? earth}) : earth = earth ?? EarthModel();
 
@@ -59,6 +56,9 @@ final class EarthDemoModel implements Model {
   final EarthModel earth;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !earth.paused;
 
   @override
   Cmd? init() => null;

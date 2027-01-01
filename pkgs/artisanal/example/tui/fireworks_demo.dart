@@ -47,7 +47,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 Future<void> main() async {
   await runProgram(
     FireworksDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, mouse: true),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }
 
@@ -58,7 +58,7 @@ Future<void> main() async {
 /// using the last painted frame width, and the view paints through
 /// [FireworksModel.paint] into a reused [Canvas] before writing the rendered
 /// cells to the frame.
-final class FireworksDemoModel implements Model {
+final class FireworksDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [fireworks] model.
   ///
   /// [viewWidth] seeds the click-to-x mapping before the first paint updates it
@@ -73,6 +73,9 @@ final class FireworksDemoModel implements Model {
   int viewWidth;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

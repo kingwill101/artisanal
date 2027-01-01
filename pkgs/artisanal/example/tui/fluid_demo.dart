@@ -45,7 +45,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 Future<void> main() async {
   await runProgram(
     FluidDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, mouse: true),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }
 
@@ -55,7 +55,7 @@ Future<void> main() async {
 /// mouse presses and drags stir the flow through [FluidModel.handleMouse], and
 /// the view paints through [FluidModel.paint] into a reused [Canvas] before
 /// writing the rendered cells to the frame.
-final class FluidDemoModel implements Model {
+final class FluidDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [fluid] model.
   FluidDemoModel({FluidModel? fluid}) : fluid = fluid ?? FluidModel();
 
@@ -63,6 +63,9 @@ final class FluidDemoModel implements Model {
   final FluidModel fluid;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !fluid.paused;
 
   @override
   Cmd? init() => null;

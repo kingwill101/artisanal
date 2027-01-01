@@ -3,7 +3,7 @@ import 'package:artisanal/uv.dart' as uv;
 
 /// Runs a screen painter with the program clock. Keyboard repeat renews
 /// movement for terminals that don't send key releases.
-final class GameModel implements Model {
+final class GameModel implements Model, FrameTickModel {
   GameModel({
     required this.advance,
     required this.paint,
@@ -22,6 +22,9 @@ final class GameModel implements Model {
   uv.Canvas? _canvas;
   Duration _movement = Duration.zero, _shooting = Duration.zero;
   static const _hold = Duration(milliseconds: 350);
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

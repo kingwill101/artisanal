@@ -49,10 +49,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// with 8-cell progress meters. Measured headless paint at 80×40 cells:
 /// ~1.1 ms/frame (sidebar shown).
 Future<void> main() async {
-  await runProgram(
-    GlobeDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(GlobeDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [GlobeModel].
@@ -60,7 +57,7 @@ Future<void> main() async {
 /// Frame ticks advance rotation and request progress, keys drive
 /// [GlobeModel.handleKey], and the view paints through [GlobeModel.paint] into
 /// a reused [Canvas] before writing the rendered cells to the frame.
-final class GlobeDemoModel implements Model {
+final class GlobeDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [globe] model.
   GlobeDemoModel({GlobeModel? globe}) : globe = globe ?? GlobeModel();
 
@@ -68,6 +65,9 @@ final class GlobeDemoModel implements Model {
   final GlobeModel globe;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !globe.paused;
 
   @override
   Cmd? init() => null;

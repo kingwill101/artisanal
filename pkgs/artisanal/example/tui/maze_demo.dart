@@ -14,8 +14,5 @@ Model createBrowserModel() {
 }
 
 Future<void> main() async {
-  await runProgram(
-    createBrowserModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, frameTick: true),
-  );
+  await runProgram(createBrowserModel(), options: [.fullScreen()]);
 }

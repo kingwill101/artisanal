@@ -502,7 +502,7 @@ class StatusMessageTimeoutMsg extends Msg {}
 ///   title: 'Fruits',
 /// );
 /// ```
-class ListModel extends ViewComponent {
+class ListModel extends ViewComponent implements FrameTickModel {
   /// Creates a new list model.
   ListModel({
     List<ListItem>? items,
@@ -774,6 +774,18 @@ class ListModel extends ViewComponent {
     _updatePagination();
     updateKeybindings();
   }
+
+  /// Whether runtime frame ticks are currently needed.
+  ///
+  /// The spinner animates through its own `SpinnerTickMsg`/`Cmd.tick` chain,
+  /// so it never needs frame ticks. The list consumes [FrameTickMsg] only to
+  /// advance the navigation behavior's typeahead timeout while a prefix is
+  /// active, and to budget a pending incremental-filter scan (normally drained
+  /// synchronously by `_runFilter`).
+  @override
+  bool get wantsFrameTicks =>
+      _navigation.typeaheadQuery.isNotEmpty ||
+      (_incrementalFilter?.done == false);
 
   /// Whether the spinner is currently showing.
   bool get isShowingSpinner => _showSpinner;

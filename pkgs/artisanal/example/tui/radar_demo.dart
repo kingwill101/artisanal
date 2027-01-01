@@ -33,10 +33,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// (`cellWidth / 2` by `cellHeight / 4`), so circles and bearings are
 /// aspect-correct without an extra horizontal stretch.
 Future<void> main() async {
-  await runProgram(
-    RadarDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(RadarDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [RadarModel].
@@ -44,7 +41,7 @@ Future<void> main() async {
 /// Frame ticks advance the sweep and phosphor fade, keys drive
 /// [RadarModel.handleKey], and the view paints through [RadarModel.paint] into
 /// a reused [Canvas] before writing the rendered cells to the frame.
-final class RadarDemoModel implements Model {
+final class RadarDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [radar] model.
   RadarDemoModel({RadarModel? radar}) : radar = radar ?? RadarModel();
 
@@ -52,6 +49,9 @@ final class RadarDemoModel implements Model {
   final RadarModel radar;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !radar.paused;
 
   @override
   Cmd? init() => null;

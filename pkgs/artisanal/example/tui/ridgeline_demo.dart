@@ -51,10 +51,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// HUD rows frame the view like earth/radar. Measured headless paint at 80×40
 /// cells: ~1.1 ms/frame.
 Future<void> main() async {
-  await runProgram(
-    RidgelineDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(RidgelineDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [RidgelineModel].
@@ -63,7 +60,7 @@ Future<void> main() async {
 /// [RidgelineModel.handleKey], and the view paints through
 /// [RidgelineModel.paint] into a reused [Canvas] before writing the rendered
 /// cells to the frame.
-final class RidgelineDemoModel implements Model {
+final class RidgelineDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [ridgeline] model.
   RidgelineDemoModel({RidgelineModel? ridgeline})
     : ridgeline = ridgeline ?? RidgelineModel();
@@ -72,6 +69,9 @@ final class RidgelineDemoModel implements Model {
   final RidgelineModel ridgeline;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !ridgeline.paused;
 
   @override
   Cmd? init() => null;

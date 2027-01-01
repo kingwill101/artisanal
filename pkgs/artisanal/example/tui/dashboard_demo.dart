@@ -25,7 +25,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     DashboardModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, fps: DashboardModel.tickFps),
+    options: [.fullScreen(), .fps(DashboardModel.tickFps)],
   );
 }
 
@@ -264,7 +264,7 @@ final class DashboardCore {
 /// Runtime [FrameTickMsg]s advance the core; `space` toggles pause, `q` quits.
 /// Keeping the state in [DashboardCore] lets tests tick deterministically
 /// without starting a terminal loop.
-final class DashboardModel implements Model {
+final class DashboardModel implements Model, FrameTickModel {
   /// Creates the model, optionally wrapping an existing [core].
   DashboardModel({DashboardCore? core}) : core = core ?? DashboardCore();
 
@@ -273,6 +273,9 @@ final class DashboardModel implements Model {
 
   /// Ticks per second used by the demo's frame tick loop.
   static const int tickFps = 30;
+
+  @override
+  bool get wantsFrameTicks => !core.paused;
 
   @override
   Cmd? init() => null;

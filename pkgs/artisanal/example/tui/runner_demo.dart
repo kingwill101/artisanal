@@ -21,10 +21,7 @@ import 'game_model.dart';
 ///
 /// Both hosts drive the same fixed-step simulation through TEA.
 Future<void> main() async {
-  await runProgram(
-    createBrowserModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, frameTick: true),
-  );
+  await runProgram(createBrowserModel(), options: [.fullScreen()]);
 }
 
 /// A new simulation for each mounted terminal.

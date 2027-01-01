@@ -265,7 +265,7 @@ final class ModalState {
   }
 }
 
-final class TrelloModel implements tui.Model {
+final class TrelloModel implements tui.Model, tui.FrameTickModel {
   const TrelloModel({
     required this.columns,
     required this.width,
@@ -369,6 +369,9 @@ final class TrelloModel implements tui.Model {
     _palette.success,
     _palette.warning,
   ];
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   tui.Cmd? init() => null;

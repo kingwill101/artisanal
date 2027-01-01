@@ -22,10 +22,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     LogDemoModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouseMode: MouseMode.cellMotion,
-    ),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }
 
@@ -35,12 +32,16 @@ Future<void> main() async {
 /// [KeyMsg]s / [MouseMsg]s for interaction, and [WindowSizeMsg]s for layout.
 /// Keeping the state in [LogModel] means tests can drive it with deterministic
 /// ticks and key messages without starting a terminal loop.
-final class LogDemoModel implements Model {
+final class LogDemoModel implements Model, FrameTickModel {
   /// Creates the demo model, optionally wrapping an existing [log].
   LogDemoModel({LogModel? log}) : log = log ?? LogModel();
 
   /// Headless streaming log model and state.
   final LogModel log;
+
+  // Ticks still settle pending filter scans while ingestion is paused.
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

@@ -44,7 +44,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 Future<void> main() async {
   await runProgram(
     KoiDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, mouse: true),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }
 
@@ -53,7 +53,7 @@ Future<void> main() async {
 /// Frame ticks advance the simulation, keys drive [KoiPond.handleKey], and a
 /// left mouse press feeds the pond at the clicked cell using the last painted
 /// view rect (computed with [koiPondArea]).
-final class KoiDemoModel implements Model {
+final class KoiDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [pond].
   KoiDemoModel({KoiPond? pond, this.viewWidth = 80, this.viewHeight = 24})
     : pond = pond ?? KoiPond() {
@@ -71,6 +71,9 @@ final class KoiDemoModel implements Model {
 
   Canvas? _buffer;
   late Rectangle _lastArea;
+
+  @override
+  bool get wantsFrameTicks => true;
 
   @override
   Cmd? init() => null;

@@ -405,7 +405,7 @@ class _DismissAlertMsg extends tui.Msg {
 // Command Center Model
 // ─────────────────────────────────────────────────────────────────────────────
 
-class CommandCenterModel implements tui.Model {
+class CommandCenterModel implements tui.Model, tui.FrameTickModel {
   CommandCenterModel({
     required this.width,
     required this.height,
@@ -640,9 +640,12 @@ class CommandCenterModel implements tui.Model {
   }
 
   @override
+  bool get wantsFrameTicks => true;
+
+  @override
   tui.Cmd? init() {
     // Schedule log generation and sparkline updates
-    // Frame ticks are automatic via ProgramOptions.frameTick
+    // Frame ticks are delivered because the model demands them
     return tui.Cmd.batch([_scheduleNewLog(), _scheduleSparklineUpdate()]);
   }
 

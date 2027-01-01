@@ -53,10 +53,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// swatch legend sits above the footer. Measured headless paint at 80×40
 /// cells: ~0.1 ms/frame.
 Future<void> main() async {
-  await runProgram(
-    RegionsDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(RegionsDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [RegionsModel].
@@ -64,7 +61,7 @@ Future<void> main() async {
 /// Frame ticks advance metric evolution, keys drive
 /// [RegionsModel.handleKey], and the view paints through [RegionsModel.paint]
 /// into a reused [Canvas] before writing the rendered cells to the frame.
-final class RegionsDemoModel implements Model {
+final class RegionsDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [regions] model.
   RegionsDemoModel({RegionsModel? regions})
     : regions = regions ?? RegionsModel();
@@ -73,6 +70,9 @@ final class RegionsDemoModel implements Model {
   final RegionsModel regions;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !regions.paused;
 
   @override
   Cmd? init() => null;

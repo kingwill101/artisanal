@@ -25,14 +25,11 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// wall clock); [ShaderDemoModel] is the thin TEA shell that forwards ticks
 /// and keys and paints through a [FrameView] using a reused [Canvas].
 Future<void> main() async {
-  await runProgram(
-    ShaderDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(ShaderDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [ShaderModel].
-final class ShaderDemoModel implements Model {
+final class ShaderDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [shader] model.
   ShaderDemoModel({ShaderModel? shader}) : shader = shader ?? ShaderModel();
 
@@ -40,6 +37,9 @@ final class ShaderDemoModel implements Model {
   final ShaderModel shader;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !shader.paused;
 
   @override
   Cmd? init() => null;

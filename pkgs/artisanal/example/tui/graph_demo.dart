@@ -31,15 +31,12 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode, MouseButton;
 Future<void> main() async {
   await runProgram(
     GraphDemoModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouseMode: MouseMode.cellMotion,
-    ),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }
 
 /// TEA wrapper around the headless [GraphModel].
-final class GraphDemoModel implements Model {
+final class GraphDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [graph] model.
   GraphDemoModel({GraphModel? graph}) : graph = graph ?? GraphModel();
 
@@ -47,6 +44,9 @@ final class GraphDemoModel implements Model {
   final GraphModel graph;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !graph.paused;
 
   @override
   Cmd? init() => null;

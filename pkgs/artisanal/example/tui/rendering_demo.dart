@@ -5,7 +5,7 @@ import 'package:artisanal/style.dart';
 import 'package:ultraviolet/ultraviolet.dart' as uv;
 
 /// Measure a real renderer diff without writing its escape codes to the host.
-final class RenderingModel implements Model {
+final class RenderingModel implements Model, FrameTickModel {
   final output = StringBuffer();
   late final renderer = uv.UvTerminalRenderer(
     output,
@@ -17,6 +17,9 @@ final class RenderingModel implements Model {
   var elapsed = Duration.zero;
   int tick = 0;
   bool paused = false;
+
+  @override
+  bool get wantsFrameTicks => !paused;
 
   @override
   Cmd? init() => null;

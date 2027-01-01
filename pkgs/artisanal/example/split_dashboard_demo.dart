@@ -292,7 +292,7 @@ class SysInfoMsg extends tui.Msg {
   const SysInfoMsg();
 }
 
-class DashboardModel implements tui.Model {
+class DashboardModel implements tui.Model, tui.FrameTickModel {
   DashboardModel()
     : cpuProgress = tui.ProgressModel(width: 20, fullColor: '#AF87FF'),
       memProgress = tui.ProgressModel(width: 20, fullColor: '#5F87FF'),
@@ -356,8 +356,11 @@ class DashboardModel implements tui.Model {
   static final _barColorYellow = Style().foreground(Colors.yellow);
 
   @override
+  bool get wantsFrameTicks => true;
+
+  @override
   tui.Cmd? init() {
-    // Only schedule log generation - frame ticks are automatic via ProgramOptions.frameTick
+    // Only schedule log generation - frame ticks arrive via model demand
     return tui.Cmd.batch([_generateLog(), _scheduleSysInfoUpdate()]);
   }
 

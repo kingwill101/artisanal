@@ -51,7 +51,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     TraceDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, fps: TraceDemoModel.tickFps),
+    options: [.fullScreen(), .fps(TraceDemoModel.tickFps)],
   );
 }
 
@@ -1274,7 +1274,7 @@ final class TraceCore {
 }
 
 /// TEA wrapper around the headless [TraceCore].
-final class TraceDemoModel implements Model {
+final class TraceDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [trace] core.
   TraceDemoModel({TraceCore? trace}) : trace = trace ?? TraceCore();
 
@@ -1285,6 +1285,9 @@ final class TraceDemoModel implements Model {
   static const int tickFps = TraceCore.tickFps;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => trace.playing;
 
   @override
   Cmd? init() => null;

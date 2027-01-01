@@ -55,10 +55,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     RolloutDemoModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      fps: RolloutDemoModel.tickFps,
-    ),
+    options: [.fullScreen(), .fps(RolloutDemoModel.tickFps)],
   );
 }
 
@@ -1133,7 +1130,7 @@ final class RolloutCore {
 }
 
 /// TEA wrapper around the headless [RolloutCore].
-final class RolloutDemoModel implements Model {
+final class RolloutDemoModel implements Model, FrameTickModel {
   /// Creates the demo, optionally wrapping an existing [rollout] core.
   RolloutDemoModel({RolloutCore? rollout}) : rollout = rollout ?? RolloutCore();
 
@@ -1144,6 +1141,9 @@ final class RolloutDemoModel implements Model {
   static const int tickFps = RolloutCore.tickFps;
 
   Canvas? _buffer;
+
+  @override
+  bool get wantsFrameTicks => !rollout.paused;
 
   @override
   Cmd? init() => null;
