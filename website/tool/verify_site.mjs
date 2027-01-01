@@ -26,7 +26,7 @@
 //   * static assets 200, no /live-demos/ output, no GIFs, zero console errors
 //
 // Usage: node tool/verify_site.mjs
-import http from 'node:http';
+import { createSiteServer } from './serve.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,24 +36,6 @@ import { fileURLToPath } from 'node:url';
 const websiteDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const repoRoot = path.resolve(websiteDir, '..');
 const webRoot = path.join(websiteDir, 'build', 'jaspr');
-if (!fs.existsSync(path.join(webRoot, 'index.html'))) {
-  console.error('Missing build/jaspr/index.html. Run `dart run tool/build.dart` first.');
-  process.exit(1);
-}
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.xml': 'application/xml; charset=utf-8',
-};
 
 function findChrome() {
   const candidates = [
@@ -73,35 +55,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
-  let requested = urlPath === '/' ? '/index.html' : urlPath;
-  let file = path.resolve(webRoot, '.' + requested);
-  if (file !== webRoot && !file.startsWith(webRoot + path.sep)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
-    file = path.join(file, 'index.html');
-  }
-  if (!fs.existsSync(file) && !path.extname(file)) {
-    const candidate = file + '.html';
-    if (fs.existsSync(candidate)) file = candidate;
-  }
-  fs.readFile(file, (error, data) => {
-    if (error) {
-      res.writeHead(404);
-      res.end('Not found: ' + requested);
-      return;
-    }
-    res.writeHead(200, {
-      'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream',
-      'Cache-Control': 'no-store',
-    });
-    res.end(data);
-  });
-});
+const server = createSiteServer();
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 

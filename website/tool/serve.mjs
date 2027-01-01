@@ -7,7 +7,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)), 'build', 'jaspr');
-const port = Number(process.argv[2] ?? 8080);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -19,16 +18,16 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
 };
 
-if (!fs.existsSync(path.join(root, 'index.html'))) {
-  console.error('Missing build/jaspr/index.html. Run `dart run tool/build.dart` first.');
-  process.exit(1);
-}
+export function createSiteServer() {
+  if (!fs.existsSync(path.join(root, 'index.html'))) {
+    throw new Error('Missing build/jaspr/index.html. Run `dart run tool/build.dart` first.');
+  }
 
-http
-  .createServer((req, res) => {
+  return http.createServer((req, res) => {
     const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
     let file = path.resolve(root, '.' + urlPath);
     if (file !== root && !file.startsWith(root + path.sep)) {
@@ -57,7 +56,12 @@ http
       });
       res.end(data);
     });
-  })
-  .listen(port, '127.0.0.1', () => {
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.argv[2] ?? 8080);
+  createSiteServer().listen(port, '127.0.0.1', () => {
     console.log(`Serving build/jaspr at http://127.0.0.1:${port}/`);
   });
+}
