@@ -47,8 +47,11 @@ const Map<String, List<String>> consoleSnippetAnswerScripts = <String, List<Stri
   // Confirm Dialogs fragment: Are you sure? (the second confirm falls back to
   // its true default when the queue reaches EOF)
   'components_console#10': <String>['y'],
+  // Selection Prompts: pick index 1 (Option 2), then accept the default index 1
+  // for 'Green' (line-mode choices are 0-based and match the displayed list)
+  'components_console#11': <String>['1', ''],
   // Prompt Validators: Email / Port / Name (email, integer 1-65535, string 3-20)
-  'components_console#11': <String>['ada@example.com', '8080', 'Ada Lovelace'],
+  'components_console#13': <String>['ada@example.com', '8080', 'Ada Lovelace'],
 };
 
 /// Generic scripted queue for console/print snippets without a tailored script.
@@ -269,9 +272,6 @@ _ClassifySnippetResult? _fragmentStaticBlocker(CompilationUnit unit, SnippetCall
         return _ClassifySnippetResult(runnable: false, reason: 'web-import', detail: uri);
       }
     }
-  }
-  if (facts.notifies) {
-    return _ClassifySnippetResult(runnable: false, reason: 'console-notify', detail: 'calls console.notify');
   }
   if (facts.names.contains('Process')) {
     return _ClassifySnippetResult(runnable: false, reason: 'process', detail: 'uses Process');

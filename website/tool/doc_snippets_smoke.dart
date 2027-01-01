@@ -58,6 +58,46 @@ console.info('wrapped');
 }
 
 void _checkRunnerWrapping() {
+  const sharedDoc = """
+```dart runner
+final unifiedDiff = '''
++ added
+''';
+```
+
+```dart runner
+console.diff(unifiedDiff);
+```
+
+```dart runner
+console.diff(diffText);
+```
+""";
+  final sharedDir = Directory.systemTemp.createTempSync('snippet-prelude-');
+  try {
+    File('${sharedDir.path}/shared.md').writeAsStringSync(sharedDoc);
+    final scanned = scanDocs(sharedDir.path);
+    if (scanned.errors.isNotEmpty || scanned.snippets.length != 3) {
+      throw StateError('Expected three marked snippets: ${scanned.errors}');
+    }
+    if (scanned.snippets[0].prelude.isNotEmpty ||
+        !scanned.snippets[1].prelude.contains('unifiedDiff') ||
+        !scanned.snippets[2].prelude.contains('final diffText = unifiedDiff;')) {
+      throw StateError(
+        'Shared snippet preludes not resolved: ${scanned.snippets.map((s) => s.prelude).toList()}',
+      );
+    }
+    final wrapped = wrapRunnerSnippet(scanned.snippets[2]);
+    if (!wrapped.source.contains('final unifiedDiff =') ||
+        !wrapped.source.contains('final diffText = unifiedDiff;') ||
+        wrapped.source.indexOf('final unifiedDiff =') >
+            wrapped.source.indexOf('Future<void> _snippetMain() async {')) {
+      throw StateError('Runner wrapper did not inject shared prelude:\n${wrapped.source}');
+    }
+  } finally {
+    sharedDir.deleteSync(recursive: true);
+  }
+
   final withHoist = wrapRunnerSource('''
 class Helper {
   void run() {}

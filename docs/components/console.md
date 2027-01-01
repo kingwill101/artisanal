@@ -167,23 +167,26 @@ final proceed = console.confirm('Do you want to continue?', defaultValue: true);
 
 ### Selection Prompts
 
-```dart
+```dart runner
 final choice = console.choice(
   'Choose an option:',
-  ['Option 1', 'Option 2', 'Option 3'],
+  choices: ['Option 1', 'Option 2', 'Option 3'],
 );
 
 final selected = console.choice(
   'Pick a color:',
-  ['Red', 'Green', 'Blue'],
-  defaultValue: 'Green',
+  choices: ['Red', 'Green', 'Blue'],
+  defaultIndex: 1,
 );
+
+console.info('You chose: $choice');
+console.info('Selected color: $selected');
 ```
 
 ### Password Input
 
-```dart
-final password = console.secret('Enter your password:');
+```dart runner
+final password = await console.secret('Enter your password:');
 ```
 
 ### Prompt Validators
@@ -238,21 +241,21 @@ final result = await console.task('Deploying application', run: () async {
 
 ### Task Group
 
-```dart
-final tasks = await console.taskGroup('Setup', [
-  ('Install dependencies', () async {
-    await Future.delayed(Duration(seconds: 1));
-    return TaskResult.success;
-  }),
-  ('Configure environment', () async {
-    await Future.delayed(Duration(seconds: 0.5));
-    return TaskResult.success;
-  }),
-  ('Start server', () async {
-    await Future.delayed(Duration(seconds: 1));
-    return TaskResult.success;
-  }),
-]);
+```dart runner
+final tasks = await console.taskGroup(
+  title: 'Setup',
+  tasks: [
+    ('Install dependencies', () async {
+      await Future.delayed(Duration(seconds: 1));
+    }),
+    ('Configure environment', () async {
+      await Future.delayed(Duration(milliseconds: 500));
+    }),
+    ('Start server', () async {
+      await Future.delayed(Duration(seconds: 1));
+    }),
+  ],
+);
 
 if (tasks.success) {
   console.success('All tasks completed successfully');
@@ -301,13 +304,17 @@ console.tree({
 
 ### Progress Bars
 
-```dart
-final progress = console.progressBar(total: 100);
-for (var i = 0; i < 100; i++) {
-  await Future.delayed(Duration(milliseconds: 50));
-  progress.update(i + 1);
-}
-progress.complete();
+```dart runner
+await console.progress(
+  'Downloading',
+  run: (setProgress) async {
+    for (var i = 10; i <= 100; i += 10) {
+      await Future.delayed(Duration(milliseconds: 100));
+      setProgress(i / 100);
+    }
+  },
+  doneMessage: '100% complete',
+);
 ```
 
 ### Listings
@@ -350,7 +357,7 @@ console.components.horizontalTable({'Env': 'prod', 'Region': 'us-east'});
 
 ### Verbosity Control
 
-```dart
+```dart runner
 console.verbose('This is only shown in verbose mode');
 console.debug('This is only shown in debug mode');
 
@@ -358,7 +365,7 @@ console.debug('This is only shown in debug mode');
 console.info('Detailed info', verbosity: Verbosity.veryVerbose);
 
 // Check verbosity level
-if (console.verbosity >= Verbosity.verbose) {
+if (console.verbosity.index >= Verbosity.verbose.index) {
   console.writeln('Verbose output');
 }
 
@@ -381,35 +388,43 @@ if (console.interactive) {
 
 ### Terminal Detection
 
-```dart
+```dart runner
 final console = Console();
 
 // Check terminal capabilities
-print(console.renderer.colorProfile); // ColorProfile.trueColor
-print(console.renderer.hasDarkBackground); // true/false
+print(console.renderConfig.colorProfile); // ColorProfile.trueColor
+print(console.renderConfig.hasDarkBackground); // true/false
 print(console.terminalWidth); // 80/120/etc.
 ```
 
 ### Desktop Notifications
 
-```dart
+```dart runner
 final accepted = await console.notify(
   'Build finished',
   body: 'All checks passed',
   silent: true,
 );
+
+console.info('Notification accepted: $accepted');
+if (!accepted) {
+  console.warn('Grant browser notification permission or enable a desktop notifier.');
+}
 ```
 
-Notifications are best-effort on Linux and macOS. The returned boolean reports
-native command success, not proof that the operating system displayed a banner.
-Missing tools, unsupported platforms, command failures, and commands exceeding
-the ten-second exit timeout return `false` without printing subprocess output.
-Executable discovery and process startup are outside that exit timeout.
+Notifications are best-effort on Linux and macOS and use the Web Notifications
+API in browsers. The returned boolean reports whether a notification was shown
+(native command success or a granted browser notification), not proof that the
+operating system displayed a banner. Missing tools, denied browser permission,
+unsupported platforms, command failures, and commands exceeding the ten-second
+exit timeout return `false` without printing subprocess output. Executable
+discovery and process startup are outside that exit timeout.
 
-`silent: true` overrides a supplied macOS `sound` and requests suppression of
-Linux notification sounds. Linux silent delivery requires `notify-send`; it
-does not use the `kdialog` provider, which cannot guarantee this policy.
-The operating system ultimately controls notification presentation.
+`silent: true` overrides a supplied macOS `sound`, requests suppression of
+Linux notification sounds, and maps to the Web Notifications `silent` option.
+Linux silent delivery requires `notify-send`; it does not use the `kdialog`
+provider, which cannot guarantee this policy. The operating system ultimately
+controls notification presentation.
 
 Applications still own focus policy, event deduplication, notification consent,
 and independent audio playback. This one-shot helper is not a lifecycle-managed
@@ -444,18 +459,18 @@ Future<void> main() async {
 
 ### Diff Comments
 
-The Console provides diff rendering with anchor links and selection exposure for interactive diff browsing. These features are useful for code review tools, CLI git clients, and any application that needs to display or interact with unified diffs.
+`GitDiffModel` renders unified diffs with comment anchors, and `DiffReviewModel` adds selection exposure for interactive diff browsing. These features are useful for code review tools, CLI git clients, and any application that needs to display or interact with unified diffs.
 
 #### Diff Comment Anchors
 
-Diff comment anchors are hyperlinks embedded within diff output that point to specific lines or hunks. They enable direct navigation to exact changes, making them ideal for code review systems where users need to reference or comment on specific modifications.
+Diff comment anchors are source positions attached to diff lines. They enable direct navigation to exact changes, making them ideal for code review systems where users need to reference or comment on specific modifications.
 
-The `console.diff()` method renders a unified diff with line number anchors. In terminals that support hyperlinks (e.g., iTerm2, Kitty, GNOME Terminal), the line numbers become clickable links that can be used to reference specific locations.
+`GitDiffModel` renders a unified diff with line numbers and exposes a comment anchor for each commentable line. Each anchor records its file path, side, and line number so applications can build links or review tools on top of it.
 
 **Example: Rendering a unified diff with line number anchors**
 
-```dart
-final console = Console();
+```dart runner
+import 'package:artisanal/git_diff.dart';
 
 final unifiedDiff = '''
 diff --git a/lib/example.dart b/lib/example.dart
@@ -470,17 +485,23 @@ diff --git a/lib/example.dart b/lib/example.dart
  }
 ''';
 
-console.diff(unifiedDiff);
+final model = GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff);
+print(model.view());
+for (final anchor in model.commentAnchors) {
+  print('${anchor.path}:${anchor.side.name} line ${anchor.line}');
+}
 ```
 
-The output includes anchored line numbers for changed lines. The anchors encode file path, side (left/right), and line number, enabling other tools to parse and link back to those exact locations.
+The rendered diff includes line numbers for changed lines, while `commentAnchors` exposes an anchor for each commentable line. Each anchor encodes file path, side (left/right), and line number, enabling other tools to parse and link back to those exact locations.
 
 **Programmatic anchor access**
 
 If you need to retrieve or work with the anchors programmatically (e.g., to build custom UI or generate external links), you can access them via the underlying model:
 
-```dart
-final model = console.diffModel; // Access the GitDiffModel
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+final model = GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff);
 final anchors = model.commentAnchors;
 
 for (final anchor in anchors) {
@@ -491,54 +512,99 @@ for (final anchor in anchors) {
 
 #### Diff Comment Selection
 
-The Console exposes selected diff hunks or lines for further processing. This allows building interactive diff viewers where users can select a region and perform actions like adding a review comment, copying the selected text, or applying a patch.
+`DiffReviewModel` exposes selected diff hunks or lines for further processing. This allows building interactive diff viewers where users can select a region and perform actions like adding a review comment, copying the selected text, or applying a patch.
 
-Use `console.diffSelection()` to retrieve the currently selected diff hunk or line content. This returns a `DiffSelection?` object containing the selected file path, line range, and text.
+Use `review.selectedAnchor` or `review.commentTarget` to retrieve the currently selected line or range. A `DiffCommentAnchor` contains the selected file path, line number, side, and text.
 
-**Example: Selecting a diff hunk and getting its content**
+**Example: Selecting a diff line and getting its content**
 
-```dart
-final console = Console(interactive: true);
+```dart runner
+import 'package:artisanal/git_diff.dart';
 
-// Render an interactive diff (user can navigate with arrow keys)
-console.diff(unifiedDiff, interactive: true);
+var review = DiffReviewModel(
+  documentId: 'example',
+  revision: 'working-tree',
+  diff: GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff),
+);
 
-// Later, retrieve the user's selection
-final selected = console.diffSelection();
+// Select a commentable line (an interactive host drives this with messages)
+(review, _) = review.update(
+  const DiffReviewSelectMsg(
+    DiffCommentLineKey(
+      path: 'lib/example.dart',
+      line: 13,
+      side: DiffCommentSide.right,
+    ),
+  ),
+);
+
+final selected = review.selectedAnchor;
 if (selected != null) {
-  console.info('Selected hunk in ${selected.path}:');
+  console.info('Selected line in ${selected.path}:');
   console.text(selected.content);
-  
-  // Use selection to add a comment, copy to clipboard, etc.
-  await addReviewComment(selected.path, selected.line, selected.side);
 }
 ```
 
-The selection updates as the user moves the cursor in interactive mode. You can also set the selection programmatically for custom navigation controls:
+The selection updates as the review model handles navigation messages. You can also set the selection programmatically for custom navigation controls:
 
-```dart
-// Jump to a specific line
-console.setDiffSelection(
-  file: 'lib/example.dart',
-  line: 12,
-  side: DiffCommentSide.right,
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+var review = DiffReviewModel(
+  documentId: 'example',
+  revision: 'working-tree',
+  diff: GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff),
 );
+
+// Jump to a specific line
+(review, _) = review.update(
+  const DiffReviewSelectMsg(
+    DiffCommentLineKey(
+      path: 'lib/example.dart',
+      line: 12,
+      side: DiffCommentSide.right,
+    ),
+  ),
+);
+
+console.info('Selected line ${review.selected?.line}');
 ```
 
 **Selection state access**
 
-For more control, the Console exposes the selection state through properties:
+For more control, the review model exposes the selection state through properties:
 
-```dart
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+var review = DiffReviewModel(
+  documentId: 'example',
+  revision: 'working-tree',
+  diff: GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff),
+);
+
+(review, _) = review.update(
+  const DiffReviewSelectMsg(
+    DiffCommentLineKey(
+      path: 'lib/example.dart',
+      line: 12,
+      side: DiffCommentSide.right,
+    ),
+  ),
+);
+
 // Check if a selection exists
-if (console.hasDiffSelection) {
-  final anchor = console.selectedDiffAnchor;
-  final range = console.selectedDiffRange;
-  // Process selection...
+if (review.selected != null) {
+  final anchor = review.selectedAnchor;
+  final range = review.selection;
+  console.info(
+    'Anchor: ${anchor?.label}, range: ${range?.start.line}-${range?.end.line}',
+  );
 }
 
 // Clear current selection
-console.clearDiffSelection();
+(review, _) = review.update(const DiffReviewClearSelectionMsg());
+console.info('Selected after clear: ${review.selected}');
 ```
 
 #### Interactive Diff Navigation
@@ -559,52 +625,87 @@ Navigation state is maintained in the `GitDiffModel`'s viewport and can be queri
 
 #### Diff Display Modes
 
-The diff viewer supports multiple display modes, configurable via `console.diffViewMode` or per-call:
+The diff viewer supports multiple display modes, configurable on `GitDiffModel` via `viewMode`:
 
 - **Unified** — Traditional `git diff` format with `+`/`-` markers in a single column.
 - **Side-by-side** — Old version on left, new version on right, separated by `│`.
 - **Pretty** — Clean layout with single line-number column and minimal noise.
 
-```dart
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
 // Set globally
-console.diffViewMode = DiffViewMode.sideBySide;
+final sideBySide = GitDiffModel(
+  width: 80,
+  height: 10,
+  viewMode: DiffViewMode.sideBySide,
+).setDiff(unifiedDiff);
 
 // Or per call
-console.diff(diffText, viewMode: DiffViewMode.pretty);
+final pretty = GitDiffModel(
+  width: 80,
+  height: 10,
+  viewMode: DiffViewMode.pretty,
+).setDiff(diffText);
+
+print(sideBySide.view());
+print(pretty.view());
 ```
 
 #### Customizing Diff Appearance
 
-Diff styling can be customized via `DiffStyles`. The Console provides theme-aware defaults, but you can override specific elements:
+Diff styling can be customized via `DiffStyles`. `GitDiffModel` uses theme-aware defaults, but you can override specific elements:
 
-```dart
-console.diffStyles = DiffStyles(
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+final styles = DiffStyles(
   addedLine: Style().foreground(Colors.green).bold(),
   removedLine: Style().foreground(Colors.red),
   selectedCommentLine: Style().background(Colors.blue).foreground(Colors.white),
 );
+
+final model = GitDiffModel(
+  width: 80,
+  height: 10,
+  styles: styles,
+).setDiff(unifiedDiff);
+
+print(model.view());
 ```
 
 The `DiffStyles.fromColors()` factory maps semantic colors from your theme:
 
-```dart
-console.diffStyles = DiffStyles.fromColors(
-  success: Colors.green,      // added (+) lines
-  error: Colors.red,          // removed (-) lines
-  muted: Colors.gray,         // line numbers, gutters
-  surface: Colors.gray850,    // panel background
-  onSurface: Colors.white,    // file headers
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+final styles = DiffStyles.fromColors(
+  success: Colors.green,        // added (+) lines
+  error: Colors.red,            // removed (-) lines
+  muted: Colors.gray,           // line numbers, gutters
+  surface: Colors.gray800,      // panel background
+  onSurface: Colors.white,      // file headers
   onBackground: Colors.gray200, // context lines
-  border: Colors.gray600,     // separators
+  border: Colors.gray600,       // separators
 );
+
+final model = GitDiffModel(
+  width: 80,
+  height: 10,
+  styles: styles,
+).setDiff(unifiedDiff);
+
+console.info('Theme-aware diff styles applied: ${model.viewMode.name}');
 ```
 
 #### Diff Model API
 
 When working with diffs programmatically, you can access the underlying `GitDiffModel` directly:
 
-```dart
-final model = console.diffModel;
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+final model = GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff);
 
 // Parse diff without rendering
 final files = model.files;
@@ -617,20 +718,26 @@ for (final file in files) {
 final output = model.view();
 
 // Programmatic navigation
-model.viewport.scrollTo(10);
-final anchor = model.nearestCommentAnchor(renderLine: 5);
+final scrolled = model.viewport.setYOffset(10);
+final anchor = model.nearestCommentAnchor(5);
+final lineCount = output.split('\n').length;
+console.info(
+  'Rendered $lineCount lines, scrolled to ${scrolled.yOffset}, nearest anchor ${anchor?.label}',
+);
 ```
 
 #### Non-Interactive Mode
 
-In non-interactive environments (CI/CD, logging), diffs are rendered without anchors or interactive prompts:
+In non-interactive environments (CI/CD, logging), render the parsed diff directly without interactive prompts:
 
-```dart
-final console = Console(interactive: false);
-console.diff(diffText); // Plain text diff, no hyperlinks or key handling
+```dart runner
+import 'package:artisanal/git_diff.dart';
+
+final model = GitDiffModel(width: 80, height: 10).setDiff(diffText);
+print(model.view());
 ```
 
-The rendering remains fully styled with ANSI colors but omits terminal-specific features like hyperlink OSC sequences.
+The rendering remains fully styled with ANSI colors and contains no terminal-specific hyperlink OSC sequences.
 
 ---
 
@@ -638,13 +745,13 @@ The rendering remains fully styled with ANSI colors but omits terminal-specific 
 
 ### Renderer Options
 
-```dart
+```dart runner
 final console = Console(
   renderer: StringRenderer(colorProfile: ColorProfile.ansi256),
 );
+```
 
-// or
-
+```dart runner
 final console = Console(
   renderer: TerminalRenderer(forceProfile: ColorProfile.ascii),
 );
@@ -696,7 +803,7 @@ void main() {
 
 Commands automatically get a Console instance:
 
-```dart
+```dart runner
 import 'package:artisanal/args.dart';
 
 class MyCommand extends Command<void> {
@@ -715,6 +822,9 @@ class MyCommand extends Command<void> {
     io.success('Hello, $name!');
   }
 }
+
+final command = MyCommand();
+command.run();
 ```
 
 ---

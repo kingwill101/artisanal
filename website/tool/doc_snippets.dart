@@ -42,6 +42,7 @@ class DocSnippet {
     required this.fenceLine,
     required this.source,
     required this.kind,
+    this.prelude = '',
   });
 
   final String id;
@@ -51,6 +52,11 @@ class DocSnippet {
   final int fenceLine;
   final String source;
   final DartFenceKind kind;
+
+  /// Declarations extracted from earlier snippets in the same document that
+  /// this fragment references (for example `unifiedDiff` defined by the
+  /// preceding diff example).
+  final String prelude;
 
   bool get isRunner => kind == DartFenceKind.runner;
 }
@@ -97,7 +103,81 @@ List<DocSnippet> _extractDartFences(String filePath, String docRelativePath) {
     }
     i = close + 1;
   }
-  return snippets;
+  return _withSnippetPreludes(snippets);
+}
+
+Map<String, String> _snippetVariableDeclarations(
+  CompilationUnit unit,
+  String source,
+) {
+  final declarations = <String, String>{};
+  for (final declaration in unit.declarations.whereType<TopLevelVariableDeclaration>()) {
+    final text = source.substring(declaration.offset, declaration.end).trim();
+    for (final variable in declaration.variables.variables) {
+      final name = variable.name.lexeme;
+      declarations[name] = text;
+    }
+  }
+  return declarations;
+}
+
+String _snippetPrelude(
+  CompilationUnit unit,
+  String source,
+  String? unifiedDiffDeclaration,
+) {
+  if (unifiedDiffDeclaration == null) return '';
+  final own = _snippetVariableDeclarations(unit, source);
+  // Fragments are statement lists parsed at top level, where analyzer
+  // recovery drops ordinary expression statements; tokenize identifiers to
+  // decide whether the fragment uses the shared diff text.
+  final referenced = RegExp(
+    r'[A-Za-z_$][A-Za-z0-9_$]*',
+  ).allMatches(source).map((match) => match[0]!).toSet();
+  final lines = <String>[];
+  if (!own.containsKey('unifiedDiff') &&
+      (referenced.contains('unifiedDiff') || referenced.contains('diffText'))) {
+    lines.add(unifiedDiffDeclaration);
+  }
+  if (!own.containsKey('diffText') && referenced.contains('diffText')) {
+    lines.add('final diffText = unifiedDiff;');
+  }
+  return lines.join('\n');
+}
+
+List<DocSnippet> _withSnippetPreludes(List<DocSnippet> snippets) {
+  final resolved = <DocSnippet>[];
+  String? unifiedDiffDeclaration;
+  for (final snippet in snippets) {
+    final unit = parseDemo(
+      snippet.source,
+      '${snippet.docPath}:${snippet.fenceLine}',
+    );
+    final own = _snippetVariableDeclarations(unit, snippet.source);
+    final prelude = snippet.isRunner
+        ? _snippetPrelude(unit, snippet.source, unifiedDiffDeclaration)
+        : '';
+    if (prelude.isEmpty) {
+      resolved.add(snippet);
+    } else {
+      resolved.add(
+        DocSnippet(
+          id: snippet.id,
+          docPath: snippet.docPath,
+          docRelativePath: snippet.docRelativePath,
+          fenceIndex: snippet.fenceIndex,
+          fenceLine: snippet.fenceLine,
+          source: snippet.source,
+          kind: snippet.kind,
+          prelude: prelude,
+        ),
+      );
+    }
+    if (own.containsKey('unifiedDiff')) {
+      unifiedDiffDeclaration = own['unifiedDiff'];
+    }
+  }
+  return resolved;
 }
 
 /// Shared by snippet validation and browser demo generation.
@@ -130,7 +210,11 @@ class WrappedRunnerSnippet {
 }
 
 WrappedRunnerSnippet wrapRunnerSnippet(DocSnippet snippet) =>
-    wrapRunnerSource(snippet.source, '${snippet.docPath}:${snippet.fenceLine}');
+    wrapRunnerSource(
+      snippet.source,
+      '${snippet.docPath}:${snippet.fenceLine}',
+      prelude: snippet.prelude,
+    );
 
 /// Wraps a `dart runner` fragment as a self-contained library.
 ///
@@ -138,7 +222,11 @@ WrappedRunnerSnippet wrapRunnerSnippet(DocSnippet snippet) =>
 /// out of the statement list; the remaining statements run inside
 /// `Future<void> _snippetMain() async { ... }`. An artisanal import and a
 /// `console` binding are added only when the fragment does not supply them.
-WrappedRunnerSnippet wrapRunnerSource(String source, String path) {
+WrappedRunnerSnippet wrapRunnerSource(
+  String source,
+  String path, {
+  String prelude = '',
+}) {
   final parsed = parseDemoResult(source, path);
   final unit = parsed.unit;
   final removedSpans = <({int start, int end})>[];
@@ -149,12 +237,16 @@ WrappedRunnerSnippet wrapRunnerSource(String source, String path) {
     removedSpans.add((start: directive.offset, end: directive.end));
     if (directive is UriBasedDirective) {
       final uri = directive.uri.stringValue;
-      if (uri != null && uri.startsWith('package:artisanal/')) hasArtisanalImport = true;
+      if (uri != null && uri == 'package:artisanal/artisanal.dart') {
+        hasArtisanalImport = true;
+      }
     }
     if (directive is NamespaceDirective) {
       for (final configuration in directive.configurations) {
         final uri = configuration.uri.stringValue;
-        if (uri != null && uri.startsWith('package:artisanal/')) hasArtisanalImport = true;
+        if (uri != null && uri == 'package:artisanal/artisanal.dart') {
+          hasArtisanalImport = true;
+        }
       }
     }
   }
@@ -193,6 +285,10 @@ WrappedRunnerSnippet wrapRunnerSource(String source, String path) {
     header.writeln(declaration);
     header.writeln();
   }
+  if (prelude.trim().isNotEmpty) {
+    header.writeln(prelude.trim());
+    header.writeln();
+  }
   header.writeln('Future<void> _snippetMain() async {');
   final headerText = header.toString();
   final lineOffset = '\n'.allMatches(headerText).length;
@@ -222,9 +318,10 @@ String _blankSpans(String source, List<({int start, int end})> spans) {
   final buffer = StringBuffer();
   var cursor = 0;
   for (final span in spans) {
-    if (span.start <= cursor || span.end > source.length) continue;
-    buffer.write(source.substring(cursor, span.start));
-    buffer.write(source.substring(span.start, span.end).replaceAll(RegExp(r'[^\r\n]'), ' '));
+    if (span.end <= cursor || span.end > source.length) continue;
+    final start = span.start < cursor ? cursor : span.start;
+    buffer.write(source.substring(cursor, start));
+    buffer.write(source.substring(start, span.end).replaceAll(RegExp(r'[^\r\n]'), ' '));
     cursor = span.end;
   }
   buffer.write(source.substring(cursor));

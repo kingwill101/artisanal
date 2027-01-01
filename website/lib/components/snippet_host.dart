@@ -1,8 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:artisanal/artisanal.dart' as art;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/tui.dart' as tui;
+import 'package:ultraviolet/terminal.dart'
+    show
+        TerminalBasicColor,
+        TerminalIndexedColor,
+        TerminalRgbColor,
+        TerminalScreenColor,
+        TerminalScreenDriver,
+        TerminalScreenSnapshot,
+        TerminalScreenStyle,
+        TerminalUnderlineStyle;
 import 'package:web/web.dart' as web;
 
 /// Runs a documented main in the browser program's terminal zone.
@@ -17,8 +28,13 @@ final class SnippetHost implements tui.Model {
   final _canvas = Completer<web.HTMLCanvasElement>();
   final _updates = StreamController<tui.Msg>();
 
+  web.HTMLCanvasElement? _attachedCanvas;
+
   /// Bind only this run's canvas, after the initial blank frame.
-  void attach(web.HTMLCanvasElement canvas) => _canvas.complete(canvas);
+  void attach(web.HTMLCanvasElement canvas) {
+    _attachedCanvas = canvas;
+    if (!_canvas.isCompleted) _canvas.complete(canvas);
+  }
 
   @override
   tui.Cmd? init() {
@@ -26,7 +42,18 @@ final class SnippetHost implements tui.Model {
     return _console == null ? null : tui.Cmd.listen<tui.Msg>(_updates.stream, onData: (msg) => msg);
   }
 
+  int _lastPublishMicros = 0;
+
   void _changed() {
+    // Publish the live snapshot text as it changes (not only at finish) so
+    // transient output — e.g. a task spinner line that is cleared on done —
+    // remains observable while the snippet runs. Throttled: a snapshot is a
+    // full grid copy, and progress frames arrive far faster than readers poll.
+    final now = DateTime.now().microsecondsSinceEpoch;
+    if (now - _lastPublishMicros >= 100000) {
+      _lastPublishMicros = now;
+      _attachedCanvas?.setAttribute('data-live-demo-output', _console?.plainText ?? '');
+    }
     if (!_updates.isClosed) _updates.add(const _Changed());
   }
 
@@ -56,7 +83,6 @@ final class SnippetHost implements tui.Model {
       console?.writeErrorLine(art.Style().foreground(art.Colors.error).render('Error: $error'));
     } finally {
       if (console != null) {
-        console._flushPending();
         console._finished = true;
         canvas.setAttribute('data-live-demo-output', console.plainText);
         _changed();
@@ -76,8 +102,8 @@ final class SnippetHost implements tui.Model {
     return tui.FrameView(
       content: console.plainText,
       paint: (frame) {
-        final lines = console.visibleLines(frame.area.height);
-        if (lines.isNotEmpty) frame.write(lines.join('\n'), target: frame.area, wrap: false);
+        final styled = console.styledTail(frame.area.width, frame.area.height);
+        if (styled.isNotEmpty) frame.write(styled, target: frame.area, wrap: false);
       },
     );
   }
@@ -91,52 +117,121 @@ final class _Playback extends art.ConsoleBackend {
   _Playback(this.answers, this.changed);
   final List<String> answers;
   final void Function() changed;
-  final List<String> _lines = <String>[];
-  final StringBuffer _pending = StringBuffer();
+
+  /// Screen interpreter for everything the snippet writes. Interpreting the
+  /// raw byte stream (instead of collecting lines) is what makes in-place
+  /// redraws work: cursor-to-column, erase-to-end, and CR in spinner and
+  /// progress frames land on one screen line instead of appending a new
+  /// text line per frame.
+  final TerminalScreenDriver _driver = TerminalScreenDriver(columns: 100, rows: 200);
   int _nextAnswer = 0;
   bool _finished = false;
 
-  String get plainText => _lines.join('\n');
+  // Playback renders ANSI through the driver above (inline animations
+  // redraw in place), but inputIsTerminal stays false so Console prompts
+  // keep their scripted line-mode path instead of taking the TUI prompt
+  // path that would wait on a live input stream.
+  @override
+  bool get supportsAnsi => true;
 
-  List<String> visibleLines(int height) {
-    final maxLines = height > 0 ? height : 1;
-    final lines = _lines.isNotEmpty
-        ? _lines
-        : (_finished ? const <String>['(program finished with no output)'] : const <String>[]);
-    if (lines.length <= maxLines) return lines;
-    return lines.sublist(lines.length - maxLines);
+  String get plainText => _driver.snapshot().text;
+
+  /// Styled snapshot rows (last [height] visible rows) as ANSI text for
+  /// `Frame.write`, which re-parses SGR into cells.
+  String styledTail(int width, int height) {
+    if (width > 0 && width != _driver.columns) {
+      _driver.resize(columns: width, rows: _driver.rows);
+    }
+    final snapshot = _driver.snapshot();
+    final visible = snapshot.lines.length;
+    if (visible == 0) {
+      return _finished ? '(program finished with no output)' : '';
+    }
+    final maxRows = height > 0 ? height : 1;
+    final start = visible > maxRows ? visible - maxRows : 0;
+    final out = StringBuffer();
+    for (var y = start; y < visible; y++) {
+      if (y > start) out.write('\n');
+      out.write(_styledRow(snapshot, y));
+    }
+    return out.toString();
+  }
+
+  String _styledRow(TerminalScreenSnapshot snapshot, int y) {
+    var end = snapshot.columns;
+    while (end > 0) {
+      final cell = snapshot.cellAt(end - 1, y);
+      if (cell.width != 0 && cell.char != ' ') break;
+      end--;
+    }
+    final out = StringBuffer();
+    TerminalScreenStyle? active;
+    for (var x = 0; x < end; x++) {
+      final cell = snapshot.cellAt(x, y);
+      if (cell.width == 0) continue;
+      if (cell.style != active) {
+        out.write('\x1b[0m');
+        final codes = _sgrCodes(cell.style);
+        if (codes.isNotEmpty) out.write('\x1b[${codes}m');
+        active = cell.style;
+      }
+      out.write(cell.char);
+    }
+    out.write('\x1b[0m');
+    return out.toString();
+  }
+
+  String _sgrCodes(TerminalScreenStyle style) {
+    final codes = <String>[];
+    if (style.bold) codes.add('1');
+    if (style.dim) codes.add('2');
+    if (style.italic) codes.add('3');
+    if (style.underline != TerminalUnderlineStyle.none) codes.add('4');
+    if (style.blink || style.rapidBlink) codes.add('5');
+    if (style.reverse) codes.add('7');
+    if (style.hidden) codes.add('8');
+    if (style.strikethrough) codes.add('9');
+    final fg = _colorCode(style.foreground, base: 30, brightBase: 90, extended: '38');
+    if (fg != null) codes.add(fg);
+    final bg = _colorCode(style.background, base: 40, brightBase: 100, extended: '48');
+    if (bg != null) codes.add(bg);
+    return codes.join(';');
+  }
+
+  String? _colorCode(
+    TerminalScreenColor? color, {
+    required int base,
+    required int brightBase,
+    required String extended,
+  }) {
+    return switch (color) {
+      TerminalBasicColor(:final index, :final bright) => '${bright ? brightBase + index : base + index}',
+      TerminalIndexedColor(:final index) => '$extended;5;$index',
+      TerminalRgbColor(:final r, :final g, :final b) => '$extended;2;$r;$g;$b',
+      null => null,
+    };
   }
 
   void _appendLine(String line) {
-    _lines.add(line);
+    _driver.feed(utf8.encode('$line\n'));
     changed();
-  }
-
-  void _flushPending() {
-    if (_pending.isEmpty) return;
-    _lines.add(_pending.toString());
-    _pending.clear();
   }
 
   void _ingest(String text) {
     if (text.isEmpty) return;
-    _pending.write(text);
-    final combined = _pending.toString();
-    final parts = combined.split('\n');
-    _pending.clear();
-    _pending.write(parts.removeLast());
-    if (parts.isEmpty) return;
-    _lines.addAll(parts);
+    // ONLCR normalization (same as BrowserTerminalSession.writeAnsi): the
+    // driver treats a bare LF as "down, same column" like a raw terminal,
+    // so without this every line staircases rightward.
+    final normalized = text.contains('\n') ? text.replaceAll('\n', '\r\n') : text;
+    _driver.feed(utf8.encode(normalized));
     changed();
   }
 
-  String? _readScriptedLine() {
-    _flushPending();
-    changed();
+  String? _readScriptedLine({bool masked = false}) {
     if (_nextAnswer < answers.length) {
       final answer = answers[_nextAnswer];
       _nextAnswer += 1;
-      _appendLine('> $answer');
+      _appendLine(masked ? '> ••••••••' : '> $answer');
       return answer;
     }
     _appendLine('> <EOF>');
@@ -157,4 +252,7 @@ final class _Playback extends art.ConsoleBackend {
 
   @override
   String? readLine() => _readScriptedLine();
+
+  @override
+  String? readSecretLine() => _readScriptedLine(masked: true);
 }
