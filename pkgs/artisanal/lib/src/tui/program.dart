@@ -663,7 +663,9 @@ class Program<M extends Model> with HotReloadMixin {
   late final RenderBudgetController _renderBudgetController =
       RenderBudgetController(
         options: _config.renderBudget,
-        frameBudget: Duration(milliseconds: 1000 ~/ _config.fps),
+        frameBudget: Duration(
+          milliseconds: Duration.millisecondsPerSecond ~/ _config.fps,
+        ),
       );
 
   /// Frame tick state for FrameTickMsg.
@@ -1041,12 +1043,12 @@ class Program<M extends Model> with HotReloadMixin {
   /// Prints a formatted panic message to stderr.
   void _printPanic(Object error, StackTrace? stackTrace) {
     // ANSI color codes
-    const reset = '\x1b[0m';
-    const red = '\x1b[31m';
-    const yellow = '\x1b[33m';
-    const cyan = '\x1b[36m';
-    const dim = '\x1b[2m';
-    const bold = '\x1b[1m';
+    const reset = Ansi.reset;
+    final red = Ansi.fg16(1);
+    final yellow = Ansi.fg16(3);
+    final cyan = Ansi.fg16(6);
+    const dim = Ansi.dim;
+    const bold = Ansi.bold;
 
     // Check if stderr supports ANSI
     final useColor = _supportsAnsiColors();
@@ -1157,7 +1159,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     // Set startup title if provided
     if (_config.startupTitle != null) {
-      _terminal!.write('\x1b]0;${_config.startupTitle}\x07');
+      _terminal!.write(Ansi.setTitle(_config.startupTitle!));
       _appliedWindowTitle = _config.startupTitle;
     }
 
@@ -1485,7 +1487,7 @@ class Program<M extends Model> with HotReloadMixin {
     if (!_effectiveFrameTickDemand) return;
 
     // Calculate interval from fps
-    final intervalMs = (1000 / _config.fps).round();
+    final intervalMs = (Duration.millisecondsPerSecond / _config.fps).round();
     final interval = Duration(milliseconds: intervalMs);
 
     // Initialize frame tick state
@@ -3292,7 +3294,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   void _resetCursorStyleOverride() {
     if (_cursorStyleOverridden) {
-      _terminal?.write('\x1b[1 q');
+      _terminal?.write('\x1b[${CursorShape.block.encode(blink: true)} q');
       _cursorStyleOverridden = false;
     }
   }
@@ -4410,11 +4412,11 @@ bool _isTerminalReportRequest(String data) {
       continue;
     }
     if (remaining.startsWith('\x1b]4;')) {
-      final belLen = _consumePaletteColorRequest(remaining, terminator: '\x07');
-      final stLen = _consumePaletteColorRequest(
+      final belLen = _consumePaletteColorRequest(
         remaining,
-        terminator: '\x1b\\',
+        terminator: Ansi.bel,
       );
+      final stLen = _consumePaletteColorRequest(remaining, terminator: Ansi.st);
       final consumed = belLen > 0 ? belLen : stLen;
       if (consumed > 0) {
         remaining = remaining.substring(consumed);
@@ -4490,11 +4492,11 @@ bool _isTerminalReportRequest(String data) {
     if (remaining.startsWith('\x1b]52;')) {
       final belLen = _consumeClipboardReadRequest(
         remaining,
-        terminator: '\x07',
+        terminator: Ansi.bel,
       );
       final stLen = _consumeClipboardReadRequest(
         remaining,
-        terminator: '\x1b\\',
+        terminator: Ansi.st,
       );
       final consumed = belLen > 0 ? belLen : stLen;
       if (consumed > 0) {
@@ -4524,7 +4526,7 @@ int _consumePaletteColorRequest(String text, {required String terminator}) {
 int _consumeXtGetTcapRequest(String text) {
   const prefix = '\x1bP+q';
   if (!text.startsWith(prefix)) return 0;
-  final end = text.indexOf('\x1b\\', prefix.length);
+  final end = text.indexOf(Ansi.st, prefix.length);
   if (end < 0) return 0;
   final payload = text.substring(prefix.length, end);
   if (payload.isEmpty) return 0;
@@ -4535,7 +4537,7 @@ int _consumeXtGetTcapRequest(String text) {
   )) {
     return 0;
   }
-  return end + '\x1b\\'.length;
+  return end + Ansi.st.length;
 }
 
 int _consumeClipboardReadRequest(String text, {required String terminator}) {

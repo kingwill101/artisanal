@@ -623,7 +623,7 @@ final class ConsoleOperations {
           host.writeln(lineOpen ? doneMessage : '$message $doneMessage');
         } else if (showResult && !clearOnDone) {
           final completion =
-              '${_styleFor('success').render('✓')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
+              '${_styleFor('success').render(StatusChars.check)}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
           host.writeln(lineOpen ? completion : '$message $completion');
         } else if (!clearOnDone) {
           host.writeln(lineOpen ? '' : message);
@@ -634,7 +634,7 @@ final class ConsoleOperations {
         statusTimer?.cancel();
         if (showResult && !clearOnDone) {
           final completion =
-              '${_styleFor('error').render('✗')}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
+              '${_styleFor('error').render(StatusChars.cross)}${_muted(' ${formatConsoleDuration(watch.elapsed)}')}';
           host.writeln(lineOpen ? completion : '$message $completion');
         } else if (!clearOnDone) {
           host.writeln(lineOpen ? '' : message);
@@ -651,11 +651,11 @@ final class ConsoleOperations {
       doneMessage: doneMessage,
       successMessage: doneMessage == null && showResult && !clearOnDone
           ? (_, elapsed) =>
-                '${_styleFor('success').render('✓')} $message ${_muted(formatConsoleDuration(elapsed))}'
+                '${_styleFor('success').render(StatusChars.check)} $message ${_muted(formatConsoleDuration(elapsed))}'
           : null,
       failureMessage: showResult && !clearOnDone
           ? (_, elapsed) =>
-                '${_styleFor('error').render('✗')} $message ${_muted(formatConsoleDuration(elapsed))}'
+                '${_styleFor('error').render(StatusChars.cross)} $message ${_muted(formatConsoleDuration(elapsed))}'
           : null,
     );
   }

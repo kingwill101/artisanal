@@ -169,7 +169,7 @@ class StdioTerminal implements Terminal {
         buffer.write(String.fromCharCodes(data));
         final s = buffer.toString();
 
-        if (s.contains('\x07') || s.contains('\x1b\\') || s.endsWith('c')) {
+        if (s.contains(Ansi.bel) || s.contains(Ansi.st) || s.endsWith('c')) {
           if (!completer.isCompleted) completer.complete(s);
         }
       });
@@ -698,7 +698,7 @@ final class TtyTerminal implements Terminal {
         buffer.write(String.fromCharCodes(data));
         final s = buffer.toString();
 
-        if (s.contains('\x07') || s.contains('\x1b\\') || s.endsWith('c')) {
+        if (s.contains(Ansi.bel) || s.contains(Ansi.st) || s.endsWith('c')) {
           if (!completer.isCompleted) completer.complete(s);
         }
       });

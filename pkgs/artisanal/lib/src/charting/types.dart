@@ -1,6 +1,8 @@
 /// Core type definitions and drawing constants for OpenTUI-style charts.
 library;
 
+import '../style/chars.dart';
+
 // ─── Data types ──────────────────────────────────────────────────────────────
 
 /// A labeled numeric data point.
@@ -485,19 +487,19 @@ const ChartMargins defaultMargins = ChartMargins();
 
 /// Block-drawing characters.
 abstract final class Block {
-  static const full = '█';
+  static const full = BlockShades.full;
   static const sevenEighths = '▉';
   static const threeQuarters = '▊';
   static const fiveEighths = '▋';
-  static const half = '▌';
+  static const half = BlockShades.left;
   static const threeEighths = '▍';
   static const quarter = '▎';
   static const eighth = '▏';
-  static const upperHalf = '▀';
-  static const lowerHalf = '▄';
-  static const shadeLight = '░';
-  static const shadeMedium = '▒';
-  static const shadeDark = '▓';
+  static const upperHalf = BlockShades.upper;
+  static const lowerHalf = BlockShades.lower;
+  static const shadeLight = BlockShades.light;
+  static const shadeMedium = BlockShades.medium;
+  static const shadeDark = BlockShades.dark;
 }
 
 /// Braille base and bit layout.
@@ -524,25 +526,25 @@ abstract final class LineChars {
   static const teeTop = '┬';
   static const teeBottom = '┴';
   static const cross = '┼';
-  static const dot = '●';
-  static const smallDot = '·';
+  static const dot = Circles.filled;
+  static const smallDot = DotChars.middle;
   static const diamond = '◆';
-  static const triangleUp = '▲';
-  static const triangleDown = '▼';
-  static const arrowRight = '→';
-  static const arrowUp = '↑';
+  static const triangleUp = Triangles.up;
+  static const triangleDown = Triangles.down;
+  static const arrowRight = Arrows.right;
+  static const arrowUp = Arrows.up;
 }
 
 /// Alternate pie fill characters.
 const List<String> pieChars = [
-  '█',
-  '▓',
-  '▒',
-  '░',
-  '▚',
-  '▞',
+  BlockShades.full,
+  BlockShades.dark,
+  BlockShades.medium,
+  BlockShades.light,
+  BlockQuadrants.leftHalves,
+  BlockQuadrants.rightHalves,
   '◆',
-  '●',
-  '○',
+  Circles.filled,
+  Circles.empty,
   '◇',
 ];

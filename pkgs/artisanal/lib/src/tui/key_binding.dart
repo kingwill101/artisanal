@@ -1,5 +1,6 @@
 import 'package:artisanal/style.dart';
 
+import '../terminal/ansi.dart';
 import 'cmd.dart';
 import 'key.dart';
 import 'msg.dart';
@@ -234,7 +235,7 @@ bool _keyMatchesAlias(Key key, String alias) {
     case KeyType.enter:
       if (alias == '\n' || alias == '\r') return true;
     case KeyType.escape:
-      if (alias == '\x1b') return true;
+      if (alias == Ansi.escape) return true;
     default:
       break;
   }

@@ -1,7 +1,10 @@
 import 'dart:io' as io;
 
+import 'package:ultraviolet/rendering.dart' show UvAnsi;
+
 import '../../../style/color.dart';
 import '../../../style/style.dart';
+import '../../../terminal/ansi.dart';
 import 'base.dart';
 import 'link_support.dart';
 
@@ -29,10 +32,11 @@ class LinkComponent extends DisplayComponent {
     }
 
     final params = id != null ? 'id=$id' : '';
-    final linkText = '\x1B]8;$params;$url\x07$displayText\x1B]8;;\x07';
+    final linkText =
+        '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText\x1B[0m';
+      return '\x1B[4;34m$linkText${Ansi.reset}';
     }
 
     return linkText;
@@ -84,10 +88,11 @@ class LinkGroupComponent extends DisplayComponent {
     }
 
     final params = 'id=$id';
-    final linkText = '\x1B]8;$params;$url\x07$displayText\x1B]8;;\x07';
+    final linkText =
+        '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText\x1B[0m';
+      return '\x1B[4;34m$linkText${Ansi.reset}';
     }
 
     return linkText;
@@ -102,10 +107,11 @@ class LinkGroupComponent extends DisplayComponent {
     }
 
     final params = 'id=$id';
-    final linkText = '\x1B]8;$params;$url\x07$displayText\x1B]8;;\x07';
+    final linkText =
+        '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText\x1B[0m';
+      return '\x1B[4;34m$linkText${Ansi.reset}';
     }
 
     return linkText;
@@ -126,7 +132,7 @@ class LinkGroupComponent extends DisplayComponent {
       if (renderConfig.colorProfile != ColorProfile.ascii) {
         final params = 'id=${link.id}';
         final linkText =
-            '\x1B]8;$params;${link.url}\x07${link.url}\x1B]8;;\x07';
+            '${UvAnsi.setHyperlink(link.url, params)}${link.url}${UvAnsi.resetHyperlink()}';
         buffer.write('${dim.render('[$refNumber]')} $linkText');
       } else {
         buffer.write('[$refNumber] ${link.url}');

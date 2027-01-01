@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Internal cleanup: hardcoded ANSI sequences, status glyphs, box-drawing characters, progress/block glyph tables, FPS timing literals, and tab-width defaults now reference the existing canonical constants (`Ansi`, `UvAnsi`, `StatusChars`, `BlockShades`, `LineChars`, `DotChars`, `Arrows`, `EllipsisChars`, `PanelBoxChars`); rendered output is unchanged.
 - Embedded consoles can set the width and height of `ConsoleBackendTerminal` to match their display.
 - Animated task redraws now home the cursor before erasing (full-width frames previously staircased), and prints made from inside a running `console.task` (e.g. `console.text` progress notes) suspend the frame, print on their own line, and redraw — see `Console.suspendInlineAnimation`. `ConsoleDefaults.runWithBackend` also accepts an ambient `terminalWidth` that new consoles inherit for formatting output to an embedder's pane.
 - `Console.task`/`taskGroup` and `InlineAnimation.spin`/`progress` now run as nested inline `createModel` programs (renderer-diffed frames) instead of hand-rolled timer/cursor rendering; visible output is unchanged, plain fallbacks and both synchronous `progressIterate` generators remain hand-rolled. `InlineTuiRenderer` no longer drops changed frames inside its frame-rate window and no longer erases the final glyph of full-width lines (pending-wrap `EL` bug).

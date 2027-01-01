@@ -4,6 +4,7 @@ library;
 import 'package:ultraviolet/core.dart';
 
 import 'core.dart';
+import 'types.dart';
 
 import 'package:artisanal/style.dart';
 
@@ -67,7 +68,7 @@ void drawSparkline(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
     );
   }
 

@@ -177,7 +177,8 @@ class TuiRendererOptions {
   bool get isBounded => isInline || screenMode == ScreenMode.fixed;
 
   /// The minimum time between renders.
-  Duration get frameTime => Duration(milliseconds: 1000 ~/ fps);
+  Duration get frameTime =>
+      Duration(milliseconds: Duration.millisecondsPerSecond ~/ fps);
 }
 
 /// Converts bare LF to CR+LF for terminals that require explicit carriage returns.
@@ -1571,7 +1572,7 @@ class UltravioletTuiRenderer
     // band via _appendInlineLogReplay and the UI rows via clearInlineRegion.
     // ESC[2J erases the entire screen and destroys the log history we just
     // replayed, so strip every ED sequence from the captured output.
-    if (raw.contains('\x1b[')) {
+    if (raw.contains(Ansi.csi)) {
       raw = raw.replaceAll(RegExp(r'\x1b\[\d*J'), '');
     }
 
@@ -1704,7 +1705,7 @@ class UltravioletTuiRenderer
     });
     result = result.replaceAllMapped(vpaRe, (m) {
       final row = int.parse(m.group(1)!) + rowOffset;
-      return '\x1b[${row}d';
+      return UvAnsi.verticalPositionAbsolute(row);
     });
     if (columnOffset > 0) {
       final horizontalAbsoluteRe = RegExp(r'\x1b\[(\d+)([G`])');
@@ -1931,7 +1932,7 @@ String compressAnsi(String input) {
     final seq = m.group(0)!;
 
     // Normalize the empty-param reset to a stable form.
-    final normalized = seq == '\x1B[m' ? '\x1B[0m' : seq;
+    final normalized = seq == UvAnsi.resetStyle ? Ansi.reset : seq;
 
     if (normalized != lastSgr) {
       out.write(seq);

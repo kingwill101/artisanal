@@ -171,7 +171,7 @@ void _applyAnsiState(
 
   if (introducer != 0x5D) return;
 
-  final terminatorLength = sequence.endsWith('\x1B\\') ? 2 : 1;
+  final terminatorLength = sequence.endsWith(Ansi.st) ? 2 : 1;
   if (sequence.length <= 2 + terminatorLength) return;
 
   final body = sequence.substring(2, sequence.length - terminatorLength);

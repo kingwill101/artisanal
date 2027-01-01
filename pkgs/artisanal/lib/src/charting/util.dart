@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:ultraviolet/ultraviolet.dart';
 
+import '../style/chars.dart';
 import 'core.dart';
 import 'types.dart';
 
@@ -251,19 +252,19 @@ void drawLine(
       if (willMoveX && willMoveY) {
         cellChar = sy < 0 ? '╱' : '╲';
       } else if (willMoveX) {
-        cellChar = '─';
+        cellChar = LineChars.horizontal;
       } else if (willMoveY) {
-        cellChar = '│';
+        cellChar = LineChars.vertical;
       } else {
-        cellChar = '─';
+        cellChar = LineChars.horizontal;
       }
       if (cx == x1 && cy == y1) {
         if (prevDx != 0 && prevDy != 0) {
           cellChar = prevDy < 0 ? '╱' : '╲';
         } else if (prevDx != 0) {
-          cellChar = '─';
+          cellChar = LineChars.horizontal;
         } else if (prevDy != 0) {
-          cellChar = '│';
+          cellChar = LineChars.vertical;
         }
       }
     }
@@ -615,21 +616,21 @@ final class QuadrantCanvas {
 
   static const _chars = [
     ' ',
-    '▘',
-    '▝',
-    '▀',
-    '▖',
-    '▌',
-    '▞',
-    '▛',
-    '▗',
-    '▚',
-    '▐',
-    '▜',
-    '▄',
-    '▙',
-    '▟',
-    '█',
+    BlockQuadrants.upperLeft,
+    BlockQuadrants.upperRight,
+    BlockShades.upper,
+    BlockQuadrants.lowerLeft,
+    BlockShades.left,
+    BlockQuadrants.rightHalves,
+    BlockQuadrants.allButLowerRight,
+    BlockQuadrants.lowerRight,
+    BlockQuadrants.leftHalves,
+    BlockShades.right,
+    BlockQuadrants.allButLowerLeft,
+    BlockShades.lower,
+    BlockQuadrants.allButUpperRight,
+    BlockQuadrants.allButUpperLeft,
+    BlockShades.full,
   ];
 
   void clear() {

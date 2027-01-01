@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:ultraviolet/core.dart';
 
 import 'core.dart';
+import 'types.dart';
 
 import 'package:artisanal/style.dart';
 
@@ -133,7 +134,7 @@ void drawGroupedHistogram(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
     );
   }
 
@@ -197,7 +198,7 @@ void drawGroupedHistogram(
   if (showAxis && drawAxisLine) {
     final axisY = labelY;
     for (var x = 0; x < width; x++) {
-      putCell(screen, area.minX + x, axisY, '─', axisStyle);
+      putCell(screen, area.minX + x, axisY, LineChars.horizontal, axisStyle);
     }
   }
 
@@ -287,7 +288,7 @@ void drawStackedHistogram(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
     );
   }
 
@@ -332,7 +333,7 @@ void drawStackedHistogram(
   if (showAxis && drawAxisLine) {
     final axisY = labelY;
     for (var x = 0; x < width; x++) {
-      putCell(screen, area.minX + x, axisY, '─', axisStyle);
+      putCell(screen, area.minX + x, axisY, LineChars.horizontal, axisStyle);
     }
   }
 
@@ -417,7 +418,7 @@ void drawHorizontalGroupedHistogram(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
     );
   }
 
@@ -531,7 +532,7 @@ void drawHorizontalStackedHistogram(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
     );
   }
 

@@ -1445,7 +1445,7 @@ int _visibleStringWidth(String line, WidthMethod method) {
   final cacheable =
       method == WidthMethod.grapheme &&
       line.length <= _styledWidths.maxKeyLength &&
-      line.contains('\x1b');
+      line.contains(term_ansi.Ansi.escape);
   if (cacheable) {
     if (_styledEmojiWidth != emojiPresentationWidth) {
       _styledWidths.clear();

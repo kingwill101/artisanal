@@ -166,7 +166,7 @@ class Style {
   int _props2 = 0;
 
   /// Non-breaking space character.
-  static const nbsp = '\u00A0';
+  static const nbsp = Ansi.nbsp;
 
   bool _hasFlag(int flag) => _props & flag != 0;
   void _setFlag(int flag) {
@@ -291,7 +291,7 @@ class Style {
   // ─────────────────────────────────────────────────────────────────────────────
 
   /// Tab width for tab character handling.
-  int _tabWidth = 4;
+  int _tabWidth = Ansi.defaultTabWidth;
 
   /// Whether to underline spaces.
   bool _underlineSpaces = false;
@@ -1214,7 +1214,7 @@ class Style {
 
   /// Unsets tab width.
   Style unsetTabWidth() {
-    _tabWidth = 4;
+    _tabWidth = Ansi.defaultTabWidth;
     _clearFlag2(_PropBits.tabWidth);
     return this;
   }
@@ -1402,7 +1402,8 @@ class Style {
   bool get isInline => _hasFlag(_PropBits.inline) && _inline;
 
   /// Gets the tab width.
-  int get getTabWidth => _hasFlag2(_PropBits.tabWidth) ? _tabWidth : 4;
+  int get getTabWidth =>
+      _hasFlag2(_PropBits.tabWidth) ? _tabWidth : Ansi.defaultTabWidth;
 
   /// Whether underline spaces is set.
   bool get isUnderlineSpaces =>
@@ -2255,7 +2256,7 @@ class Style {
     var i = 0;
     while (i < text.length) {
       final (:grapheme, :nextIndex) = uni.readGraphemeAt(text, i);
-      if (grapheme == ' ' || grapheme == '\t' || grapheme == '\u00A0') {
+      if (grapheme == ' ' || grapheme == '\t' || grapheme == Ansi.nbsp) {
         buf.write(_applyStylesToString(grapheme, isSpace: true));
       } else {
         buf.write(_applyStylesToString(grapheme, isSpace: false));
@@ -2294,7 +2295,7 @@ class Style {
     if (colorProfile == ColorProfile.ascii) return text;
     final cached = _resolveTextStyleAffixes(isSpace);
     if (cached == null) return text;
-    return '${cached.prefix}$text${cached.suffix}\x1b[m';
+    return '${cached.prefix}$text${cached.suffix}${uv_wrap.UvAnsi.resetStyle}';
   }
 
   ({String prefix, String suffix})? _resolveTextStyleAffixes(bool isSpace) {
@@ -2342,11 +2343,11 @@ class Style {
 
     // Apply text attributes
     if (_hasFlag(_PropBits.bold) && _bold) {
-      prefix.write('\x1b[1m');
+      prefix.write(Ansi.bold);
       hasAnsi = true;
     }
     if (_hasFlag(_PropBits.italic) && _italic) {
-      prefix.write('\x1b[3m');
+      prefix.write(Ansi.italic);
       hasAnsi = true;
     }
     if (_hasFlag(_PropBits.underline) && _underline) {
@@ -2356,7 +2357,7 @@ class Style {
         final style = getUnderlineStyle;
         final start = switch (style) {
           UnderlineStyle.none => '',
-          UnderlineStyle.single => '\x1b[4m',
+          UnderlineStyle.single => Ansi.underline,
           UnderlineStyle.double => '\x1b[21m',
           UnderlineStyle.curly => '\x1b[4:3m',
           UnderlineStyle.dotted => '\x1b[4:4m',
@@ -2377,7 +2378,7 @@ class Style {
               suffix.write('\x1b[59m');
             }
           }
-          suffix.write('\x1b[24m');
+          suffix.write(Ansi.underlineOff);
           hasAnsi = true;
         }
       }
@@ -2386,20 +2387,20 @@ class Style {
       final strikethroughSpaces =
           _hasFlag2(_PropBits.strikethroughSpaces) && _strikethroughSpaces;
       if (!isSpace || strikethroughSpaces) {
-        prefix.write('\x1b[9m');
+        prefix.write(Ansi.strikethrough);
         hasAnsi = true;
       }
     }
     if (_hasFlag(_PropBits.dim) && _dim) {
-      prefix.write('\x1b[2m');
+      prefix.write(Ansi.dim);
       hasAnsi = true;
     }
     if (_hasFlag(_PropBits.inverse) && _inverse) {
-      prefix.write('\x1b[7m');
+      prefix.write(Ansi.reverse);
       hasAnsi = true;
     }
     if (_hasFlag(_PropBits.blink) && _blink) {
-      prefix.write('\x1b[5m');
+      prefix.write(Ansi.blink);
       hasAnsi = true;
     }
 
@@ -2498,11 +2499,11 @@ class Style {
     }
 
     if (reverse) {
-      styled = '\x1b[7m$styled';
+      styled = '${Ansi.reverse}$styled';
       hasAnsi = true;
     }
 
-    return hasAnsi ? '$styled\x1b[m' : styled;
+    return hasAnsi ? '$styled${uv_wrap.UvAnsi.resetStyle}' : styled;
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2582,7 +2583,7 @@ class Style {
     final targetLen = maxWidth - 1; // Leave room for ellipsis
     if (targetLen <= 0) return EllipsisChars.horizontal;
     final sliced = ranges.cutAnsiByCells(line, 0, targetLen);
-    return '$sliced\x1B[0m${EllipsisChars.horizontal}';
+    return '$sliced${Ansi.reset}${EllipsisChars.horizontal}';
   }
 
   /// Wraps text to fit within a specified width.
@@ -2644,7 +2645,7 @@ class Style {
   // ─────────────────────────────────────────────────────────────────────────
 
   String _maybeConvertTabs(String text) {
-    final tw = _hasFlag2(_PropBits.tabWidth) ? _tabWidth : 4;
+    final tw = _hasFlag2(_PropBits.tabWidth) ? _tabWidth : Ansi.defaultTabWidth;
     return Ansi.expandTabs(text, tabWidth: tw);
   }
 
@@ -2727,7 +2728,7 @@ class Style {
         if (fgAnsi.isNotEmpty) buf.write(fgAnsi);
       }
       buf.write(text);
-      buf.write('\x1b[m');
+      buf.write(uv_wrap.UvAnsi.resetStyle);
       return buf.toString();
     }
 
@@ -2765,7 +2766,7 @@ class Style {
         buf.write(g);
         i++;
       }
-      buf.write('\x1b[m');
+      buf.write(uv_wrap.UvAnsi.resetStyle);
       return buf.toString();
     }
 
@@ -2889,7 +2890,7 @@ class Style {
       background: true,
       hasDarkBackground: hasDarkBackground,
     );
-    return ansi.isNotEmpty ? '$ansi$text\x1b[m' : text;
+    return ansi.isNotEmpty ? '$ansi$text${uv_wrap.UvAnsi.resetStyle}' : text;
   }
 
   List<String> _applyHeight(List<String> lines, int targetHeight) {

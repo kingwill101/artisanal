@@ -7,6 +7,8 @@ import 'package:ultraviolet/core.dart';
 import 'package:ultraviolet/unicode.dart' as uni;
 import 'package:artisanal/style.dart';
 
+import 'types.dart';
+
 /// Signature for chart painters.
 typedef ChartPainter = void Function(Screen screen, Rectangle area);
 
@@ -111,7 +113,7 @@ void drawGrid(
   UvStyle style = const UvStyle(),
   String hChar = '┄',
   String vChar = '┆',
-  String intersectionChar = '┼',
+  String intersectionChar = LineChars.cross,
   bool preserveBackground = false,
 }) {
   final width = area.width;
@@ -374,9 +376,9 @@ void drawCrosshair(
   int x,
   int y, {
   UvStyle style = const UvStyle(),
-  String hChar = '─',
-  String vChar = '│',
-  String intersectionChar = '┼',
+  String hChar = LineChars.horizontal,
+  String vChar = LineChars.vertical,
+  String intersectionChar = LineChars.cross,
   bool drawOnEmpty = true,
 }) {
   // Vertical line at column x.

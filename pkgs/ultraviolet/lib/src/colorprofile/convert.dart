@@ -1,5 +1,6 @@
 library;
 
+import '../ansi.dart';
 import 'profile.dart';
 
 class Rgb {
@@ -157,8 +158,9 @@ String sgrColor({
       // Example: ESC[58:2::R:G:Bm
       return '\x1B[58:2::${rgb.r}:${rgb.g}:${rgb.b}m';
     }
-    final p = background ? 48 : 38;
-    return '\x1B[$p;2;${rgb.r};${rgb.g};${rgb.b}m';
+    return background
+        ? Ansi.bgRgb(rgb.r, rgb.g, rgb.b)
+        : Ansi.fgRgb(rgb.r, rgb.g, rgb.b);
   }
 
   if (profile == Profile.ansi256) {
@@ -171,8 +173,7 @@ String sgrColor({
       // SGR 58 uses colon parameters for underline color.
       return '\x1B[58:5:${idx}m';
     }
-    final p = background ? 48 : 38;
-    return '\x1B[$p;5;${idx}m';
+    return background ? Ansi.bg256(idx) : Ansi.fg256(idx);
   }
 
   // Profile.ansi
@@ -197,10 +198,7 @@ String sgrColor({
 
 String _sgrAnsi16(int idx16, {required bool background}) {
   final i = idx16.clamp(0, 15);
-  if (i < 8) {
-    return '\x1B[${(background ? 40 : 30) + i}m';
-  }
-  return '\x1B[${(background ? 100 : 90) + (i - 8)}m';
+  return background ? Ansi.bg16(i) : Ansi.fg16(i);
 }
 
 int _ansi16ToAnsi256(int idx16) {

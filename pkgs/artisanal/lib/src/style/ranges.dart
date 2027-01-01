@@ -180,7 +180,7 @@ String _overlaySelectionBackground(String segment, Style style) {
   }
 
   if (usedSelectionBackground) {
-    out.write('\x1b[m');
+    out.write(uv_ansi.UvAnsi.resetStyle);
   }
   return out.toString();
 }

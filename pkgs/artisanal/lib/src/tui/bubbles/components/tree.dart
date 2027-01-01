@@ -118,8 +118,8 @@ class TreeEnumerator {
   /// Arrow-style list (→ for all items).
   static const arrow = TreeEnumerator(
     pipe: ' ',
-    tee: '→',
-    elbow: '→',
+    tee: Arrows.right,
+    elbow: Arrows.right,
     dash: ' ',
     indent: '  ',
   );

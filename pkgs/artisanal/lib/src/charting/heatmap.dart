@@ -7,6 +7,7 @@ import 'package:artisanal/style.dart' show Layout;
 
 import 'core.dart';
 import 'palette.dart';
+import 'types.dart';
 
 /// Draws a heatmap of the 2-D [grid] values into [area] on [screen].
 void drawHeatmap(
@@ -68,7 +69,7 @@ void drawHeatmap(
       style: gridStyle,
       hChar: '┄',
       vChar: '┆',
-      intersectionChar: '┼',
+      intersectionChar: LineChars.cross,
       preserveBackground: useBackground,
     );
   }

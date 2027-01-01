@@ -20,6 +20,7 @@
 /// {@category Components}
 library;
 
+import '../../../style/chars.dart';
 import '../../../style/style.dart' show Style;
 
 import 'package:ultraviolet/rendering.dart'
@@ -112,7 +113,7 @@ String renderModal(
   return base.join('\n');
 }
 
-String _rule(int width) => '─' * width;
+String _rule(int width) => PanelBoxChars.single.horizontal * width;
 
 String _overlayLine(String base, String overlay, int x, int screenW) {
   if (x >= screenW) return base;

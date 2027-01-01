@@ -154,8 +154,28 @@ void renderLineChart(Screen screen, Rectangle area, LineChartProps props) {
         final py0 = ePY + ty0.round();
         final px1 = plotX + 1 + tx1.round();
         final py1 = ePY + ty1.round();
-        drawLine(screen, area, px0, py0, px1, py0, seriesColor, bg, '─');
-        drawLine(screen, area, px1, py0, px1, py1, seriesColor, bg, '│');
+        drawLine(
+          screen,
+          area,
+          px0,
+          py0,
+          px1,
+          py0,
+          seriesColor,
+          bg,
+          LineChars.horizontal,
+        );
+        drawLine(
+          screen,
+          area,
+          px1,
+          py0,
+          px1,
+          py1,
+          seriesColor,
+          bg,
+          LineChars.vertical,
+        );
       }
       if (showDots) {
         for (final (tx, ty) in termPoints) {

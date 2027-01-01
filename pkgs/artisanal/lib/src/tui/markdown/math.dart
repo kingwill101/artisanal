@@ -2,6 +2,8 @@ import 'package:characters/characters.dart';
 import 'package:katex_dart/katex_dart.dart';
 import 'package:ultraviolet/core.dart';
 
+import '../../style/chars.dart';
+
 /// A laid-out math fragment: UV cells plus a baseline row.
 final class MathFragment {
   MathFragment({
@@ -107,7 +109,8 @@ MathRenderResult renderMath(String tex, {bool displayMode = false}) {
   }
 }
 
-String mathFallback(String tex, {bool pending = false}) => pending ? '…' : tex;
+String mathFallback(String tex, {bool pending = false}) =>
+    pending ? EllipsisChars.horizontal : tex;
 
 /// Renders a markdown math element's TeX for ANSI output.
 ///

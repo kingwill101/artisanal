@@ -29,6 +29,7 @@ import 'package:image/image.dart' as img;
 import '../../style/border.dart' as style_border;
 import '../../style/style.dart';
 import '../../style/color.dart';
+import '../../terminal/ansi.dart';
 import '../../tui/bubbles/components/table.dart' as table_component;
 
 import 'package:ultraviolet/rendering.dart' as uv_wrap;
@@ -1954,7 +1955,7 @@ class AnsiRenderer implements NodeVisitor {
   }
 
   /// ANSI reset sequence.
-  static const _ansiReset = '\x1b[0m';
+  static const _ansiReset = Ansi.reset;
 
   /// Converts a Style to ANSI escape sequence for opening.
   String _styleToAnsiOpen(Style style) {

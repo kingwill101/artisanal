@@ -1,3 +1,4 @@
+import '../../../style/chars.dart';
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
@@ -494,7 +495,7 @@ extension DefinitionListFactory on DefinitionList {
   static DefinitionList arrows(Map<String, String> items) {
     return DefinitionList()
       ..items(items)
-      ..separator('→')
+      ..separator(Arrows.right)
       ..gap(1);
   }
 

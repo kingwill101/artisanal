@@ -21,7 +21,7 @@ import '../tui/renderer.dart';
 final ProgramOption _inlineAnimationOptions = ProgramOption.group([
   ProgramOption.inline(height: 1),
   ProgramOption.hideCursor(),
-  ProgramOption.fps(120),
+  ProgramOption.fps(_inlineAnimationFps),
   ProgramOption.noMouse(),
   ProgramOption.bracketedPaste(false),
   ProgramOption.noInput(),

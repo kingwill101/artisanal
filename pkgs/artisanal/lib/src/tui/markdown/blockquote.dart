@@ -4,6 +4,7 @@ import 'package:markdown/markdown.dart';
 
 import '../../style/color.dart';
 import '../../style/style.dart';
+import '../../terminal/ansi.dart';
 import 'options.dart';
 
 /// Deducts container prefixes only when a positive wrapping width was supplied.
@@ -35,10 +36,10 @@ String renderBlockquote(
   if (content.isEmpty) return '';
 
   final color = options.blockquoteBorderColor ?? Colors.gray;
-  final prefix = '${color.toAnsi(ColorProfile.trueColor)}│ \x1b[0m';
+  final prefix = '${color.toAnsi(ColorProfile.trueColor)}│ ${Ansi.reset}';
   // The final newline terminates the last row; it is not another empty row.
   final body = content.endsWith('\n')
       ? content.substring(0, content.length - 1)
       : content;
-  return '${body.split('\n').map((line) => '$prefix$line\x1b[0m').join('\n')}\n';
+  return '${body.split('\n').map((line) => '$prefix$line${Ansi.reset}').join('\n')}\n';
 }

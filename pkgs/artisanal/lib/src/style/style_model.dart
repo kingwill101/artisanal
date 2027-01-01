@@ -3,6 +3,7 @@ library;
 import 'border.dart';
 import 'color.dart';
 import 'properties.dart';
+import '../terminal/ansi.dart';
 
 enum BoxSizing { contentBox, borderBox }
 
@@ -83,7 +84,7 @@ final class StyleData {
     this.whitespaceChar = ' ',
     this.whitespaceForeground,
     this.stringValue,
-    this.tabWidth = 4,
+    this.tabWidth = Ansi.defaultTabWidth,
     this.underlineSpaces = false,
     this.strikethroughSpaces = false,
     this.colorWhitespace = true,

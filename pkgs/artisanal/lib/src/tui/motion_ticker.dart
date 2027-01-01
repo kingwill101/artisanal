@@ -91,7 +91,7 @@ class MotionTicker {
   int get generation => _generation;
 
   Duration get _frameDuration =>
-      Duration(microseconds: (1000000 / fps).round());
+      Duration(microseconds: (Duration.microsecondsPerSecond / fps).round());
 
   /// Starts (or restarts) ticking an already-moving [motion].
   ///

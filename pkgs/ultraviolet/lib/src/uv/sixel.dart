@@ -1,5 +1,7 @@
 import 'package:image/image.dart' as img;
 
+import '../ansi.dart';
+
 /// Utilities for Sixel Graphics.
 ///
 /// Sixel is a bitmap graphics format for terminals that encodes images
@@ -108,7 +110,7 @@ class SixelImage {
     _encodeImageData(buffer, pixelRegisters, width, height, nextRegister);
 
     // String Terminator.
-    buffer.write('\x1b\\');
+    buffer.write(Ansi.st);
 
     return buffer.toString();
   }

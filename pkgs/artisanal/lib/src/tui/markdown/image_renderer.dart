@@ -1,5 +1,6 @@
 import 'package:image/image.dart' as img;
 
+import '../../style/chars.dart';
 import '../../style/color.dart';
 import '../../style/style.dart';
 
@@ -191,7 +192,7 @@ String _renderHalfBlock(img.Image image, {int columns = 40, int rows = 20}) {
               trueColor: rgb(bot.r.toInt(), bot.g.toInt(), bot.b.toInt()),
             ),
           )
-          .render('▀');
+          .render(BlockShades.upper);
       buffer.write(cell);
     }
     buffer.write('\n');

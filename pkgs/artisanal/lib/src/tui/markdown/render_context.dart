@@ -4,6 +4,7 @@ import 'package:html_unescape/html_unescape.dart';
 import 'package:markdown/markdown.dart' show Element;
 
 import '../../style/style.dart';
+import '../../terminal/ansi.dart';
 import '../../tui/bubbles/components/table.dart' as table_component;
 import 'options.dart';
 import 'html_context.dart';
@@ -140,7 +141,7 @@ class MarkdownRenderContext {
     }
   }
 
-  static const ansiReset = '\x1b[0m';
+  static const ansiReset = Ansi.reset;
 }
 
 /// Context for tracking list item rendering state.

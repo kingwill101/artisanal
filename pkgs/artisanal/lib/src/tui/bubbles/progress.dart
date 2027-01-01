@@ -353,7 +353,7 @@ class ProgressModel extends ViewComponent {
     final id = _id;
     final tag = _tag;
     return Cmd.tick(
-      Duration(milliseconds: 1000 ~/ _fps),
+      Duration(milliseconds: Duration.millisecondsPerSecond ~/ _fps),
       (_) => ProgressFrameMsg(id: id, tag: tag),
     );
   }

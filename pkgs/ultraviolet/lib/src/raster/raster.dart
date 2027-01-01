@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:pure_ui/pure_ui.dart' as ui;
 
+import '../ansi.dart';
 import '../uv/buffer.dart';
 import '../uv/cell.dart';
 import '../uv/cell_paint.dart';
@@ -319,7 +320,7 @@ final class RasterTerminalRenderer extends TerminalRenderer {
         if (cell.drawable != null ||
             cell.diffOption.isSkip ||
             cell.diffOption.isForcedWidth ||
-            cell.content.contains('\x1b')) {
+            cell.content.contains(Ansi.escape)) {
           _diagnose(
             'External graphics are not part of a raster cell capture',
             x,

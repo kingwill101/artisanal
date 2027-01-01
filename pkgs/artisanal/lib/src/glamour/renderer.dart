@@ -3,6 +3,7 @@ import 'package:markdown/markdown.dart' as md;
 
 import 'theme.dart';
 import '../style/style.dart';
+import '../terminal/ansi.dart';
 import '../tui/markdown/math.dart' show formatMarkdownMath;
 import '../tui/markdown/math_syntax.dart' show unterminatedMath;
 
@@ -419,7 +420,7 @@ class GlamourRenderer implements md.NodeVisitor {
       case 'hr':
         _ensureNewline();
         final format = theme.horizontalRule.format ?? '--------';
-        _writeRaw('\x1b[0m'); // Reset before HR
+        _writeRaw(Ansi.reset); // Reset before HR
         _writeRaw(theme.horizontalRule.toStyle.render(format));
         _ensureNewline();
         return true;
@@ -687,7 +688,7 @@ class GlamourRenderer implements md.NodeVisitor {
     _ensureNewline();
     final table = StringBuffer();
 
-    table.write('\x1b[0m'); // Reset styles before table
+    table.write(Ansi.reset); // Reset styles before table
 
     final sepLine = '+${widths.map((w) => '-' * (w + 2)).join('+')}+';
     table.writeln(sepLine);

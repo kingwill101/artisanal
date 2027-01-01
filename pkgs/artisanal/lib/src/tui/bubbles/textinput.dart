@@ -12,6 +12,8 @@ import 'package:artisanal/style.dart';
 
 import 'package:ultraviolet/terminal.dart';
 
+import '../../terminal/ansi.dart';
+
 import '../automation.dart' show TraceTag, TuiTrace;
 import '../editor_core/editor_core.dart';
 import '../runtime.dart';
@@ -3292,7 +3294,7 @@ class TextInputModel extends ViewComponent {
     if (count <= 0) return '';
     final primaryInline = primary.inline(true);
     final sample = primaryInline.render(' ');
-    if (sample.contains('\x1b')) {
+    if (sample.contains(Ansi.escape)) {
       return primaryInline.render(' ' * count);
     }
     final fallbackInline = fallback.inline(true);

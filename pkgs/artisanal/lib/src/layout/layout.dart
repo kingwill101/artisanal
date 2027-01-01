@@ -1027,7 +1027,7 @@ class Layout {
     }
 
     // Add reset and ellipsis.
-    result.write('\x1B[0m$ellipsis');
+    result.write('${Ansi.reset}$ellipsis');
     return result.toString();
   }
 
@@ -1100,7 +1100,7 @@ class Layout {
   static String truncateLines(
     String content,
     int maxWidth, {
-    String ellipsis = '…',
+    String ellipsis = EllipsisChars.horizontal,
   }) {
     return content
         .split('\n')

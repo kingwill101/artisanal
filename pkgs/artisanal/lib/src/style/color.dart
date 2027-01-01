@@ -25,6 +25,8 @@ library;
 import 'package:ultraviolet/colorprofile.dart' as cp;
 import 'package:ultraviolet/colorprofile.dart' as cp_profile;
 
+import '../terminal/ansi.dart';
+
 /// Color profile indicating terminal color capabilities.
 enum ColorProfile {
   /// No ANSI support (plain text, no decoration).
@@ -200,12 +202,7 @@ class BasicColor extends Color {
       // lipgloss v2 parity: prefer 16-color SGR codes when possible.
       // Note: Underline color (SGR 58) does not have 16-color variants.
       if (code <= 15 && !underline) {
-        final base = background ? 40 : 30;
-        final brightBase = background ? 100 : 90;
-        if (code < 8) {
-          return '\x1b[${base + code}m';
-        }
-        return '\x1b[${brightBase + (code - 8)}m';
+        return background ? Ansi.bg16(code) : Ansi.fg16(code);
       }
 
       return cp.sgrColor(
@@ -264,7 +261,7 @@ class DefaultColor extends Color {
     }
 
     if (underline) return '\x1b[59m';
-    return background ? '\x1b[49m' : '\x1b[39m';
+    return background ? Ansi.bgDefault : Ansi.fgDefault;
   }
 
   @override
@@ -320,8 +317,7 @@ class AnsiColor extends Color {
       // SGR 58 uses xterm-style colon parameters for underline color.
       return '\x1B[58:5:${code}m';
     }
-    final p = background ? 48 : 38;
-    return '\x1B[$p;5;${code}m';
+    return background ? Ansi.bg256(code) : Ansi.fg256(code);
   }
 
   @override

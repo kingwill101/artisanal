@@ -264,14 +264,14 @@ final class ProgramStatusSupport {
   static ProgramStatusSupport? parseReply(String input) {
     String? body;
     for (var i = 0; i < input.length;) {
-      final esc = input.indexOf('\x1b', i);
+      final esc = input.indexOf(Ansi.escape, i);
       if (esc < 0) break;
       final end = uv.Ansi.consumeEscapeSequence(input, esc);
       if (end <= esc) break;
       final sequence = input.substring(esc, end);
-      final isSt = sequence.endsWith('\x1b\\');
-      final isBel = sequence.endsWith('\x07');
-      if (sequence.startsWith('\x1b]7501;') && (isSt || isBel)) {
+      final isSt = sequence.endsWith(Ansi.st);
+      final isBel = sequence.endsWith(Ansi.bel);
+      if (sequence.startsWith('${Ansi.osc}7501;') && (isSt || isBel)) {
         body = sequence.substring(
           7,
           isSt ? sequence.length - 2 : sequence.length - 1,
@@ -506,10 +506,10 @@ final class ProgramStatusStore {
     if (sequence.isEmpty) return null;
     final end = uv.Ansi.consumeEscapeSequence(sequence, 0);
     if (end != sequence.length) return null;
-    final isSt = sequence.endsWith('\x1b\\');
-    final isBel = sequence.endsWith('\x07');
+    final isSt = sequence.endsWith(Ansi.st);
+    final isBel = sequence.endsWith(Ansi.bel);
     if (!isSt && !isBel) return null;
-    if (!sequence.startsWith('\x1b]')) return null;
+    if (!sequence.startsWith(Ansi.osc)) return null;
     final bodyEnd = sequence.length - (isSt ? 2 : 1);
     final body = sequence.substring(2, bodyEnd);
     if (body == '133;A' || body.startsWith('133;A;')) {
@@ -539,10 +539,10 @@ final class ProgramStatusStore {
     if (_progressMappingSuppressed || sequence.isEmpty) return false;
     final end = uv.Ansi.consumeEscapeSequence(sequence, 0);
     if (end != sequence.length) return false;
-    final isSt = sequence.endsWith('\x1b\\');
-    final isBel = sequence.endsWith('\x07');
+    final isSt = sequence.endsWith(Ansi.st);
+    final isBel = sequence.endsWith(Ansi.bel);
     if (!isSt && !isBel) return false;
-    if (!sequence.startsWith('\x1b]9;4;')) return false;
+    if (!sequence.startsWith('${Ansi.osc}9;4;')) return false;
     if (utf8.encode(sequence).length > ProgramStatusLimits.sequenceBytes) {
       return false;
     }

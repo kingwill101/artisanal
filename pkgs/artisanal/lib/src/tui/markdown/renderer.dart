@@ -4,6 +4,7 @@ import 'package:markdown/markdown.dart';
 
 import '../../style/style.dart';
 import '../../style/color.dart';
+import '../../terminal/ansi.dart';
 import 'backend.dart' as markdown_backend;
 import 'html_context.dart';
 import 'options.dart';
@@ -793,7 +794,7 @@ class MarkdownRenderer implements NodeVisitor {
     };
   }
 
-  static const _ansiReset = '\x1b[0m';
+  static const _ansiReset = Ansi.reset;
 
   static String _styleToAnsiOpen(Style style) {
     final codes = <int>[];

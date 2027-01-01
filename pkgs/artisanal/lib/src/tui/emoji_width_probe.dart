@@ -57,7 +57,7 @@ final class EmojiWidthProbe implements StartupProbe {
     // Move to the bottom-left of the screen and clear that line so the probe
     // emoji doesn't visually collide with rendered content.
     final (width: _, height: h) = term.size;
-    term.write('\x1b[$h;1H'); // Move to last row, col 1
+    term.write(Ansi.cursorTo(h, 1)); // Move to last row, col 1
     term.write(Ansi.clearLine);
 
     // Request cursor position to establish the baseline column.
@@ -71,7 +71,7 @@ final class EmojiWidthProbe implements StartupProbe {
     } finally {
       _active = false;
       // Erase probe artifacts on the last row and restore cursor.
-      term.write('\x1b[$h;1H');
+      term.write(Ansi.cursorTo(h, 1));
       term.write(Ansi.clearLine);
       term.restoreCursor();
       await term.flush();

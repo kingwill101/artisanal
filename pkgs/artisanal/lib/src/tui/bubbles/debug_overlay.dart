@@ -1,6 +1,8 @@
 import 'package:artisanal/style.dart' show Colors, Style;
 import 'package:artisanal/uv.dart' as uv;
 
+import '../../terminal/ansi.dart';
+
 import '../cmd.dart' show Cmd;
 import '../devtools.dart' show DevToolsMessageEntry;
 import '../model.dart' show OutputLogEntry;
@@ -626,12 +628,12 @@ final class DebugOverlayModel {
     // The base pen must not leak into the opaque panel (notably an OSC 8
     // hyperlink). Restore the base pen at the suffix boundary below.
     buf
-      ..write('\x1b[0m')
+      ..write(Ansi.reset)
       ..write('\x1b]8;;\x1b\\')
       ..write(uv.clipAnsiByCells(overlay, 0, overlayVisLen))
       // Cutting at the final visible cell may omit trailing pen resets.
       // A default-styled suffix has no opening state of its own.
-      ..write('\x1b[0m')
+      ..write(Ansi.reset)
       ..write('\x1b]8;;\x1b\\');
 
     final endX = x + overlayVisLen;

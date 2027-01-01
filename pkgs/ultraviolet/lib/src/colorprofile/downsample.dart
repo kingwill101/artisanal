@@ -1,5 +1,6 @@
 library;
 
+import '../uv/ansi.dart';
 import 'convert.dart';
 import 'profile.dart';
 
@@ -22,7 +23,7 @@ String downsampleSgr(String input, Profile profile) {
 
     final paramsRaw = m.group(1) ?? '';
     if (paramsRaw.isEmpty) {
-      return '\x1B[m';
+      return UvAnsi.resetStyle;
     }
 
     // Preserve empty parameters (e.g. ESC[;1m) and normalize separators to ';'.
@@ -137,7 +138,7 @@ String downsampleSgr(String input, Profile profile) {
 
     // If all params were stripped (e.g., colors-only on ascii), use reset.
     if (out.isEmpty) {
-      return '\x1B[m';
+      return UvAnsi.resetStyle;
     }
 
     return '\x1B[${out.join(';')}m';

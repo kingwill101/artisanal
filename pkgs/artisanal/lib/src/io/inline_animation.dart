@@ -155,7 +155,9 @@ class InlineAnimation {
       frames: frames,
       message: message,
       ticker: createPhaseTicker(
-        (Duration.microsecondsPerSecond / spinner.fps.inMicroseconds).round().clamp(1, 1000000),
+        (Duration.microsecondsPerSecond / spinner.fps.inMicroseconds)
+            .round()
+            .clamp(1, Duration.microsecondsPerSecond),
       ),
     );
     String runningView() => _spinnerText(

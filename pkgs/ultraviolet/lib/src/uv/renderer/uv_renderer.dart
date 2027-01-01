@@ -1,6 +1,7 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:typed_data' show Int32List;
 
+import '../../ansi.dart';
 import '../ansi.dart';
 import '../buffer.dart';
 import '../cell.dart';
@@ -192,7 +193,7 @@ final class RenderMetrics {
     if (isIdle) return 0.0;
     final avg = averageFrameTime;
     if (avg.inMicroseconds == 0) return 0.0;
-    return 1000000.0 / avg.inMicroseconds;
+    return _oneSecondMicros / avg.inMicroseconds;
   }
 
   /// Minimum FPS in the sample window (slowest frame).
@@ -205,7 +206,7 @@ final class RenderMetrics {
       if (us > maxUs) maxUs = us;
     }
     if (maxUs == 0) return 0.0;
-    return 1000000.0 / maxUs;
+    return _oneSecondMicros / maxUs;
   }
 
   /// Maximum FPS in the sample window (fastest frame).
@@ -218,7 +219,7 @@ final class RenderMetrics {
       if (us < minUs) minUs = us;
     }
     if (minUs == 0) return double.infinity;
-    return 1000000.0 / minUs;
+    return _oneSecondMicros / minUs;
   }
 
   /// Median frame time over retained non-suspension gap samples.
@@ -708,7 +709,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
   /// Queries keyboard enhancements (Kitty Keyboard Protocol).
   @override
   void queryKeyboardEnhancements() {
-    _buf.write('\x1b[?u');
+    _buf.write(Ansi.requestKittyKeyboard);
   }
 
   /// Queries primary device attributes.
@@ -1425,7 +1426,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
       return true;
     }
 
-    _buf.write('\x1b[');
+    _buf.write(Ansi.csi);
     var wrote = false;
     if (fgChanged) {
       _writeSimpleRgbDiffCode(newFg, true);
@@ -1583,8 +1584,11 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
   String _wrapDisplayPayloadForTransport(String content) {
     if (!_isTmuxSession) return content;
-    final escaped = content.replaceAll('\x1b', '\x1b\x1b');
-    return '\x1bPtmux;$escaped\x1b\\';
+    final escaped = content.replaceAll(
+      Ansi.escape,
+      '${Ansi.escape}${Ansi.escape}',
+    );
+    return '\x1bPtmux;$escaped${Ansi.st}';
   }
 
   void _putCellLR(Buffer? newbuf, Cell? cell) {
@@ -2924,7 +2928,7 @@ String? _overwriteMoveSeq(
     if (cell.content.isEmpty) return null;
     if (cell.content.trim().isEmpty) return null;
     if (stringWidth(cell.content) != 1) return null;
-    if (cell.content.contains('\x1b') ||
+    if (cell.content.contains(Ansi.escape) ||
         cell.content.contains('\n') ||
         cell.content.contains('\r')) {
       return null;
@@ -2957,7 +2961,7 @@ String? _overwritableCellText(
   if (stringWidth(cell.content) != 1) return null;
   if (cell.content.contains('\n') ||
       cell.content.contains('\r') ||
-      cell.content.contains('\x1b')) {
+      cell.content.contains(Ansi.escape)) {
     return null;
   }
 

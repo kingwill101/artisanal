@@ -49,6 +49,7 @@ import 'package:ultraviolet/ultraviolet.dart'
         wrapAnsiPreserving;
 
 import 'package:artisanal/src/charting/core.dart' show putCell, putText;
+import 'package:artisanal/src/charting/types.dart' show LineChars;
 import 'package:artisanal/style.dart';
 
 // ─── CSS color name lookup ────────────────────────────────────────────────
@@ -1522,7 +1523,7 @@ void drawSequenceDiagram(
     final labelStyle = p.style != null ? p.style! : theme.participantLabel;
     final labelLines = _messageLabelLines(p.label);
     if (p.isActor) {
-      putCell(canvas, area.minX + cx, area.minY, '○', boxStyle);
+      putCell(canvas, area.minX + cx, area.minY, Circles.empty, boxStyle);
       putText(
         canvas,
         area,
@@ -1550,31 +1551,73 @@ void drawSequenceDiagram(
         );
       }
       for (var y = 3 + labelLines.length; y < height; y++) {
-        putCell(canvas, area.minX + cx, area.minY + y, '│', theme.lifeline);
+        putCell(
+          canvas,
+          area.minX + cx,
+          area.minY + y,
+          LineChars.vertical,
+          theme.lifeline,
+        );
       }
       continue;
     }
     final boxBottom = math.max(2, labelLines.length + 1);
 
     for (var x = sx; x < sx + hw; x++) {
-      putCell(canvas, area.minX + x, area.minY, '─', boxStyle);
-      putCell(canvas, area.minX + x, area.minY + boxBottom, '─', boxStyle);
+      putCell(canvas, area.minX + x, area.minY, LineChars.horizontal, boxStyle);
+      putCell(
+        canvas,
+        area.minX + x,
+        area.minY + boxBottom,
+        LineChars.horizontal,
+        boxStyle,
+      );
     }
-    putCell(canvas, area.minX + sx, area.minY, '┌', boxStyle);
-    putCell(canvas, area.minX + sx + hw - 1, area.minY, '┐', boxStyle);
+    putCell(canvas, area.minX + sx, area.minY, LineChars.cornerTl, boxStyle);
+    putCell(
+      canvas,
+      area.minX + sx + hw - 1,
+      area.minY,
+      LineChars.cornerTr,
+      boxStyle,
+    );
     for (var y = 1; y < boxBottom; y++) {
-      putCell(canvas, area.minX + sx, area.minY + y, '│', boxStyle);
-      putCell(canvas, area.minX + sx + hw - 1, area.minY + y, '│', boxStyle);
+      putCell(
+        canvas,
+        area.minX + sx,
+        area.minY + y,
+        LineChars.vertical,
+        boxStyle,
+      );
+      putCell(
+        canvas,
+        area.minX + sx + hw - 1,
+        area.minY + y,
+        LineChars.vertical,
+        boxStyle,
+      );
     }
-    putCell(canvas, area.minX + sx, area.minY + boxBottom, '└', boxStyle);
+    putCell(
+      canvas,
+      area.minX + sx,
+      area.minY + boxBottom,
+      LineChars.cornerBl,
+      boxStyle,
+    );
     putCell(
       canvas,
       area.minX + sx + hw - 1,
       area.minY + boxBottom,
-      '┘',
+      LineChars.cornerBr,
       boxStyle,
     );
-    putCell(canvas, area.minX + cx, area.minY + boxBottom, '┬', boxStyle);
+    putCell(
+      canvas,
+      area.minX + cx,
+      area.minY + boxBottom,
+      LineChars.teeTop,
+      boxStyle,
+    );
     for (var line = 0; line < labelLines.length; line++) {
       final labelX = cx - _stringWidth(labelLines[line]) ~/ 2;
       putText(
@@ -1588,7 +1631,13 @@ void drawSequenceDiagram(
     }
 
     for (var y = boxBottom + 1; y < height; y++) {
-      putCell(canvas, area.minX + cx, area.minY + y, '│', theme.lifeline);
+      putCell(
+        canvas,
+        area.minX + cx,
+        area.minY + y,
+        LineChars.vertical,
+        theme.lifeline,
+      );
     }
   }
 
@@ -1611,7 +1660,7 @@ void drawSequenceDiagram(
         canvas,
         area.minX + x,
         area.minY + headerHeight - 1,
-        '─',
+        LineChars.horizontal,
         groupStyle,
       );
     }
@@ -1619,25 +1668,55 @@ void drawSequenceDiagram(
       canvas,
       area.minX + left,
       area.minY + headerHeight - 1,
-      '┌',
+      LineChars.cornerTl,
       groupStyle,
     );
     putCell(
       canvas,
       area.minX + right,
       area.minY + headerHeight - 1,
-      '┐',
+      LineChars.cornerTr,
       groupStyle,
     );
     for (var y = headerHeight; y < height - 1; y++) {
-      putCell(canvas, area.minX + left, area.minY + y, '│', groupStyle);
-      putCell(canvas, area.minX + right, area.minY + y, '│', groupStyle);
+      putCell(
+        canvas,
+        area.minX + left,
+        area.minY + y,
+        LineChars.vertical,
+        groupStyle,
+      );
+      putCell(
+        canvas,
+        area.minX + right,
+        area.minY + y,
+        LineChars.vertical,
+        groupStyle,
+      );
     }
     for (var x = left + 1; x < right; x++) {
-      putCell(canvas, area.minX + x, area.minY + height - 1, '─', groupStyle);
+      putCell(
+        canvas,
+        area.minX + x,
+        area.minY + height - 1,
+        LineChars.horizontal,
+        groupStyle,
+      );
     }
-    putCell(canvas, area.minX + left, area.minY + height - 1, '└', groupStyle);
-    putCell(canvas, area.minX + right, area.minY + height - 1, '┘', groupStyle);
+    putCell(
+      canvas,
+      area.minX + left,
+      area.minY + height - 1,
+      LineChars.cornerBl,
+      groupStyle,
+    );
+    putCell(
+      canvas,
+      area.minX + right,
+      area.minY + height - 1,
+      LineChars.cornerBr,
+      groupStyle,
+    );
     if (group.label.isNotEmpty) {
       putText(
         canvas,
@@ -1865,14 +1944,38 @@ void _drawFragmentRegion(
   final right = width - 1 - inset;
   if (right <= left) return;
   for (var y = top + 1; y < bottom; y++) {
-    putCell(canvas, area.minX + left, area.minY + y, '│', style);
-    putCell(canvas, area.minX + right, area.minY + y, '│', style);
+    putCell(canvas, area.minX + left, area.minY + y, LineChars.vertical, style);
+    putCell(
+      canvas,
+      area.minX + right,
+      area.minY + y,
+      LineChars.vertical,
+      style,
+    );
   }
   for (var x = left + 1; x < right; x++) {
-    putCell(canvas, area.minX + x, area.minY + bottom, '─', style);
+    putCell(
+      canvas,
+      area.minX + x,
+      area.minY + bottom,
+      LineChars.horizontal,
+      style,
+    );
   }
-  putCell(canvas, area.minX + left, area.minY + bottom, '└', style);
-  putCell(canvas, area.minX + right, area.minY + bottom, '┘', style);
+  putCell(
+    canvas,
+    area.minX + left,
+    area.minY + bottom,
+    LineChars.cornerBl,
+    style,
+  );
+  putCell(
+    canvas,
+    area.minX + right,
+    area.minY + bottom,
+    LineChars.cornerBr,
+    style,
+  );
 }
 
 void _drawMessage(
@@ -1924,7 +2027,7 @@ void _drawMessage(
       canvas,
       area.minX + x,
       area.minY + arrowY,
-      msg.style == SequenceMessageStyle.dashed ? '┄' : '─',
+      msg.style == SequenceMessageStyle.dashed ? '┄' : LineChars.horizontal,
       style,
     );
   }
@@ -1968,20 +2071,28 @@ void _drawSelfMessage(
   final lines = _messageLabelLines(_messageLabelText(msg));
   final w = _selfMessageWidth(msg);
   final arrowY = y + lines.length + 1;
-  final stroke = msg.style == SequenceMessageStyle.dashed ? '┄' : '─';
+  final stroke = msg.style == SequenceMessageStyle.dashed
+      ? '┄'
+      : LineChars.horizontal;
 
-  putCell(canvas, area.minX + centerX, area.minY + y, '├', style);
+  putCell(canvas, area.minX + centerX, area.minY + y, LineChars.teeLeft, style);
   for (var x = centerX + 1; x < centerX + w - 1; x++) {
     putCell(canvas, area.minX + x, area.minY + y, stroke, style);
   }
-  putCell(canvas, area.minX + centerX + w - 1, area.minY + y, '┐', style);
+  putCell(
+    canvas,
+    area.minX + centerX + w - 1,
+    area.minY + y,
+    LineChars.cornerTr,
+    style,
+  );
 
   for (var i = 0; i < lines.length; i++) {
     putCell(
       canvas,
       area.minX + centerX,
       area.minY + y + 1 + i,
-      '│',
+      LineChars.vertical,
       theme.lifeline,
     );
     putText(
@@ -1996,7 +2107,7 @@ void _drawSelfMessage(
       canvas,
       area.minX + centerX + w - 1,
       area.minY + y + 1 + i,
-      '│',
+      LineChars.vertical,
       style,
     );
   }
@@ -2005,10 +2116,22 @@ void _drawSelfMessage(
     putCell(canvas, area.minX + x, area.minY + arrowY, stroke, style);
   }
   final headChar = msg.head == null
-      ? '│'
+      ? LineChars.vertical
       : _arrowHeadGlyph(msg.head!, pointsRight: false);
-  putCell(canvas, area.minX + centerX, area.minY + arrowY, '└', style);
-  putCell(canvas, area.minX + centerX + w - 1, area.minY + arrowY, '┘', style);
+  putCell(
+    canvas,
+    area.minX + centerX,
+    area.minY + arrowY,
+    LineChars.cornerBl,
+    style,
+  );
+  putCell(
+    canvas,
+    area.minX + centerX + w - 1,
+    area.minY + arrowY,
+    LineChars.cornerBr,
+    style,
+  );
   putCell(canvas, area.minX + centerX, area.minY + arrowY, headChar, style);
 }
 
@@ -2055,17 +2178,29 @@ void _drawFragment(
   final right = width - 1 - inset;
   if (right <= left) return;
 
-  putCell(canvas, area.minX + left, area.minY + y, '├', borderStyle);
+  putCell(
+    canvas,
+    area.minX + left,
+    area.minY + y,
+    LineChars.teeLeft,
+    borderStyle,
+  );
   for (var x = left + 1; x < right; x++) {
     putCell(
       canvas,
       area.minX + x,
       area.minY + y,
-      _isBranchKind(frag.kind) ? '┄' : '─',
+      _isBranchKind(frag.kind) ? '┄' : LineChars.horizontal,
       borderStyle,
     );
   }
-  putCell(canvas, area.minX + right, area.minY + y, '┤', borderStyle);
+  putCell(
+    canvas,
+    area.minX + right,
+    area.minY + y,
+    LineChars.teeRight,
+    borderStyle,
+  );
   for (var i = 0; i < labels.length; i++) {
     putText(
       canvas,
