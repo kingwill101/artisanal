@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser hosting supports a selectable terminal backend: `BrowserRunOptions.backend` with `BrowserTerminalBackend.canvas` (default) or `BrowserTerminalBackend.dom`, exported from `package:artisanal/web.dart`. DOM mode renders a selectable `DomTerminalRenderer` grid underneath a transparent canvas overlay (preserving the existing focus/keyboard/mouse binding) and disposes the grid with the host; `BrowserProgramHandle.canvas` still returns the canvas. Worker hosting remains canvas-only. `BrowserTerminalSession` now takes a `TerminalRenderer renderer` and a `web.Element outputElement`, and `WebUltravioletRenderer` takes `renderer` instead of `canvasRenderer`.
 - Fluid now simulates four ink jets on a pressure grid. The previous braille animation remains available as Particle flow.
 - `ConsoleBackend` gains `supportsAnsi` (default false) and
   `readSecretLine()` (default delegates to `readLine()`); `Console.secret`'s
