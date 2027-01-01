@@ -10,7 +10,6 @@ class ExampleEntry {
     required this.tagline,
     required this.category,
     required this.source,
-    this.gif,
     this.run,
     this.order = 0,
     this.browserSupported = false,
@@ -32,7 +31,6 @@ class ExampleEntry {
       tagline: json['tagline'] as String? ?? '',
       category: json['category'] as String? ?? '',
       source: json['source'] as String? ?? '',
-      gif: json['gif'] as String?,
       run: json['run'] as String?,
       order: (json['order'] as num?)?.toInt() ?? 0,
       browserSupported: browser['supported'] == true,
@@ -52,7 +50,6 @@ class ExampleEntry {
   final String tagline;
   final String category;
   final String source;
-  final String? gif;
   final String? run;
   final int order;
   final bool browserSupported;
@@ -124,8 +121,6 @@ class ExamplesRegistry {
   final List<ExampleEntry> entries;
 
   int get browserSupportedCount => entries.where((e) => e.browserSupported).length;
-
-  int get gifCount => entries.where((e) => e.gif != null).length;
 
   ExampleEntry? bySlug(String slug) {
     for (final entry in entries) {
