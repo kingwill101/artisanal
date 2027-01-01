@@ -42,6 +42,29 @@ final class _DriverPlaybackBackend extends ConsoleBackend {
   String? readLine() => null;
 }
 
+List<String> _nonEmptyLines(_DriverPlaybackBackend backend) => [
+  for (final line in backend.driver.snapshot().lines)
+    if (line.trim().isNotEmpty) line,
+];
+
+/// Asserts every non-empty screen row is one complete task final line.
+void _expectIntactTaskLines(
+  _DriverPlaybackBackend backend,
+  List<String> descriptions,
+) {
+  final lines = _nonEmptyLines(backend);
+  expect(lines, hasLength(descriptions.length), reason: '$lines');
+  for (final line in lines) {
+    final matched = descriptions.where(line.contains).toList();
+    expect(matched, hasLength(1), reason: 'garbled row: $line in $lines');
+    expect(line, contains('DONE'), reason: 'incomplete row: $line');
+  }
+  for (final description in descriptions) {
+    final matches = lines.where((line) => line.contains(description));
+    expect(matches, hasLength(1), reason: '$description in $lines');
+  }
+}
+
 final class _SecretConsoleBackend extends ConsoleBackend {
   _SecretConsoleBackend();
 
@@ -365,6 +388,132 @@ void main() {
     expect(lines.last, contains('DONE'));
     final done = lines.length - 1;
     expect(done, greaterThan(step2), reason: '$lines');
+  });
+
+  test('nested animated tasks keep both final lines intact', () async {
+    final backend = _DriverPlaybackBackend();
+    await ConsoleDefaults.runWithBackend(backend, () async {
+      final console = Console();
+      await console.task(
+        'Outer job',
+        run: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          await console.task(
+            'Inner job',
+            run: () async {
+              await Future<void>.delayed(const Duration(milliseconds: 160));
+              return TaskResult.success;
+            },
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          return TaskResult.success;
+        },
+      );
+    }, terminalWidth: 80);
+    _expectIntactTaskLines(backend, ['Outer job', 'Inner job']);
+    final lines = _nonEmptyLines(backend);
+    final inner = lines.indexWhere((l) => l.contains('Inner job'));
+    final outer = lines.indexWhere((l) => l.contains('Outer job'));
+    expect(inner, lessThan(outer), reason: '$lines');
+  });
+
+  test(
+    'concurrent animated tasks keep both final lines intact in either order',
+    () async {
+      for (final (firstMs, secondMs) in [(200, 80), (80, 200)]) {
+        final backend = _DriverPlaybackBackend();
+        await ConsoleDefaults.runWithBackend(backend, () async {
+          final console = Console();
+          await Future.wait([
+            console.task(
+              'First job',
+              run: () async {
+                await Future<void>.delayed(Duration(milliseconds: firstMs));
+                return TaskResult.success;
+              },
+            ),
+            console.task(
+              'Second job',
+              run: () async {
+                await Future<void>.delayed(Duration(milliseconds: secondMs));
+                return TaskResult.success;
+              },
+            ),
+          ]);
+        }, terminalWidth: 80);
+        _expectIntactTaskLines(backend, ['First job', 'Second job']);
+      }
+    },
+  );
+
+  test('triple-nested animated tasks keep all final lines intact', () async {
+    final backend = _DriverPlaybackBackend();
+    await ConsoleDefaults.runWithBackend(backend, () async {
+      final console = Console();
+      await console.task(
+        'Outer job',
+        run: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+          await console.task(
+            'Middle job',
+            run: () async {
+              await Future<void>.delayed(const Duration(milliseconds: 40));
+              await console.task(
+                'Inner job',
+                run: () async {
+                  await Future<void>.delayed(
+                    const Duration(milliseconds: 120),
+                  );
+                  return TaskResult.success;
+                },
+              );
+              await Future<void>.delayed(const Duration(milliseconds: 40));
+              return TaskResult.success;
+            },
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+          return TaskResult.success;
+        },
+      );
+    }, terminalWidth: 80);
+    _expectIntactTaskLines(backend, [
+      'Outer job',
+      'Middle job',
+      'Inner job',
+    ]);
+    final lines = _nonEmptyLines(backend);
+    final outer = lines.indexWhere((l) => l.contains('Outer job'));
+    final middle = lines.indexWhere((l) => l.contains('Middle job'));
+    final inner = lines.indexWhere((l) => l.contains('Inner job'));
+    expect(inner, lessThan(middle), reason: '$lines');
+    expect(middle, lessThan(outer), reason: '$lines');
+  });
+
+  test('progressIterate homes the done message at line start', () {
+    final backend = _DriverPlaybackBackend();
+    InlineAnimation(
+      terminal: backend.createPromptTerminal(),
+    )
+        .progressIterate(
+          [1, 2, 3],
+          message: 'Downloading',
+          doneMessage: '✓ All done',
+        )
+        .toList();
+    final lines = _nonEmptyLines(backend);
+    expect(lines, hasLength(1), reason: '$lines');
+    expect(lines.single, '✓ All done');
+  });
+
+  test('Console.progressIterate leaves the final bar on one row', () async {
+    final backend = _DriverPlaybackBackend();
+    await ConsoleDefaults.runWithBackend(backend, () async {
+      Console().progressIterate([1, 2, 3]).toList();
+    }, terminalWidth: 80);
+    final lines = _nonEmptyLines(backend);
+    expect(lines, hasLength(1), reason: '$lines');
+    expect(lines.single, contains('3/3'));
+    expect(lines.single, contains('100%'));
   });
 
   test('ambient ConsoleDefaults width sizes new consoles', () {

@@ -270,8 +270,8 @@ void main() {
             .progressIterate(items, message: 'Processing', clearOnDone: true)
             .toList();
 
-        // Should have clear line at the end
-        expect(terminal.operations, contains('clearLine'));
+        // The renderer rewinds over the progress row and erases it.
+        expect(terminal.output, contains('\x1b[A\x1b[2K\r'));
       });
 
       test('doneMessage shows after iteration', () {
@@ -284,7 +284,9 @@ void main() {
             )
             .toList();
 
-        expect(terminal.output, contains('✓ All done'));
+        // Clearing homes the cursor to column 1 of the progress row, so the
+        // done message starts at the line start instead of mid-line.
+        expect(terminal.output, contains('\x1b[A\x1b[2K\r✓ All done'));
       });
 
       test('handles empty iterable', () {

@@ -305,7 +305,8 @@ void main() {
 
       expect(values, [1, 2]);
       expect(host.promptTerminal.operations, contains('hideCursor'));
-      expect(host.promptTerminal.operations, contains('clearLine'));
+      // The inline renderer clears by rewinding over the progress row.
+      expect(host.promptTerminal.output, contains('\x1b[A\x1b[2K\r'));
       expect(host.promptTerminal.operations.last, 'showCursor');
     });
 

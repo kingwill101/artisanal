@@ -6,6 +6,7 @@ import '../style/chars.dart';
 import '../terminal/terminal.dart';
 import '../tui/bubbles/components/base.dart';
 import '../tui/bubbles/spinner.dart';
+import '../tui/motion_ticker.dart';
 import '../tui/cmd.dart';
 import '../tui/msg.dart';
 import 'console_format.dart';
@@ -153,18 +154,21 @@ class InlineAnimation {
     final state = _SpinAnimationState(
       frames: frames,
       message: message,
+      ticker: createPhaseTicker(
+        (Duration.microsecondsPerSecond / spinner.fps.inMicroseconds).round().clamp(1, 1000000),
+      ),
     );
-    Cmd tick() => Cmd.tick(spinner.fps, (_) => const _SpinTickMsg());
     String runningView() => _spinnerText(
       frames[state.frameIndex],
       message,
-      state.elapsed,
+      state.watch.elapsed,
     );
 
     final program = InlineAnimationProgram<_SpinAnimationState>(
       terminal: terminal,
       state: state,
-      init: (_) => Cmd.batch([
+      motions: (current) => [current.ticker],
+      init: (current) => Cmd.batch([
         Cmd.perform<T>(
           () async {
             // Let the program paint its initial frame before a fast task
@@ -181,16 +185,10 @@ class InlineAnimation {
           onSuccess: _InlineDoneMsg<T>.new,
           onError: (error, stack) => _InlineErrorMsg(error, stack),
         ),
-        tick(),
+        ?current.ticker.start(),
       ]),
       update: (current, msg) {
         switch (msg) {
-          case _SpinTickMsg():
-            if (current.done) return (current, null);
-            current
-              ..frameIndex = (current.frameIndex + 1) % frames.length
-              ..elapsed = current.watch.elapsed;
-            return (current, tick());
           case _InlineDoneMsg<T>(:final value):
             if (current.done) return (current, null);
             final elapsed = current.watch.elapsed;
@@ -236,7 +234,7 @@ class InlineAnimation {
           : _spinnerText(
               frames[current.frameIndex],
               message,
-              current.elapsed,
+              current.watch.elapsed,
             ),
     );
 
@@ -473,19 +471,6 @@ class InlineAnimation {
     return '$message $bar $percent% ${Style().dim().render(elapsedStr)}';
   }
 
-  void _renderProgressFrame(
-    String message,
-    double progress,
-    Duration elapsed,
-    int width,
-  ) {
-    // Move to start of line, write content, then clear any leftover chars.
-    // This avoids the flash caused by clearLine() which clears before writing.
-    terminal.cursorToColumn(1);
-    terminal.write(_progressText(message, progress, elapsed, width));
-    terminal.clearLineToEnd();
-  }
-
   Future<T> _progressPlain<T>({
     required String message,
     required FutureOr<T> Function(void Function(double progress) setProgress)
@@ -598,6 +583,7 @@ class InlineAnimation {
     final termWidth = terminal.width;
     final reserved = msg.length + 1 + 2 + 1 + 4 + 1 + 6;
     final barWidth = width ?? (termWidth - reserved).clamp(10, 40);
+    final renderer = createInlineAnimationRenderer(terminal)..initialize();
 
     final watch = Stopwatch()..start();
     var current = 0;
@@ -607,7 +593,9 @@ class InlineAnimation {
     try {
       for (final item in itemList) {
         final progress = count > 0 ? current / count : 0.0;
-        _renderProgressFrame(msg, progress, watch.elapsed, barWidth);
+        renderer.render(
+          _progressText(msg, progress, watch.elapsed, barWidth),
+        );
 
         yield item;
         current++;
@@ -617,16 +605,17 @@ class InlineAnimation {
 
       // Handle completion
       if (clearOnDone && doneMessage == null) {
-        _clearLineHome();
+        renderer.clear();
       } else if (doneMessage != null) {
-        _clearLineHome();
+        renderer.clear();
         terminal.writeln(doneMessage);
       } else {
-        // Render final 100% state
-        _renderProgressFrame(msg, 1.0, watch.elapsed, barWidth);
-        terminal.writeln();
+        // Render final 100% state. The renderer terminates the row itself,
+        // replacing the explicit `terminal.writeln()` of the manual loop.
+        renderer.render(_progressText(msg, 1.0, watch.elapsed, barWidth));
       }
     } finally {
+      renderer.dispose();
       terminal.showCursor();
     }
   }
@@ -687,13 +676,17 @@ class InlineAnimation {
 }
 
 final class _SpinAnimationState {
-  _SpinAnimationState({required this.frames, required this.message});
+  _SpinAnimationState({required this.frames, required this.message, required this.ticker});
 
   final List<String> frames;
   final String message;
   final Stopwatch watch = Stopwatch();
-  int frameIndex = 0;
-  Duration elapsed = Duration.zero;
+
+  /// Phase ticker driving spinner advance at the spinner's fps.
+  final MotionTicker ticker;
+
+  int get frameIndex =>
+      (ticker.motion.value * ticker.fps).floor() % frames.length;
   bool done = false;
   String? finalView;
   Object? resultValue;
@@ -714,10 +707,6 @@ final class _ProgressAnimationState {
   Object? resultValue;
   Object? error;
   StackTrace? stack;
-}
-
-final class _SpinTickMsg extends Msg {
-  const _SpinTickMsg();
 }
 
 final class _ProgressUpdateMsg extends Msg {

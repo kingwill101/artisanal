@@ -10,6 +10,7 @@ import '../tui/bubbles/pause.dart';
 import '../tui/bubbles/prompt.dart' show promptProgramOptions;
 import '../tui/bubbles/spinner.dart';
 import '../tui/cmd.dart';
+import '../tui/motion_ticker.dart';
 import '../tui/msg.dart';
 import '../tui/program.dart';
 import 'console_context.dart';
@@ -121,13 +122,13 @@ final class ConsoleOperations {
     required bool clearOnDone,
   }) async {
     const frames = ['|', '/', '-', '\\'];
-    const tickInterval = Duration(milliseconds: 120);
     final state = _TaskAnimationState(
       prefix: prefix,
       descriptionText: descriptionText,
       width: width,
       clearOnDone: clearOnDone,
       watch: Stopwatch(),
+      ticker: createPhaseTicker(_taskAnimationFps),
     );
 
     String runningView() {
@@ -159,12 +160,11 @@ final class ConsoleOperations {
       return '$prefix$suffix';
     }
 
-    Cmd tick() => Cmd.tick(tickInterval, (_) => const _TaskTickMsg());
-
     final program = InlineAnimationProgram<_TaskAnimationState>(
       terminal: terminal,
       state: state,
-      init: (_) => Cmd.batch([
+      motions: (current) => [current.ticker],
+      init: (current) => Cmd.batch([
         Cmd.perform<TaskResult>(
           () async {
             state.watch.start();
@@ -177,14 +177,10 @@ final class ConsoleOperations {
           onSuccess: _TaskDoneMsg.new,
           onError: (error, stack) => _TaskFailedMsg(error, stack),
         ),
-        tick(),
+        ?current.ticker.start(),
       ]),
       update: (current, msg) {
         switch (msg) {
-          case _TaskTickMsg():
-            if (current.done) return (current, null);
-            current.tick += 1;
-            return (current, tick());
           case _TaskDoneMsg(:final result):
             if (current.done) return (current, null);
             current
@@ -538,18 +534,16 @@ final class ConsoleOperations {
       colorProfile: host.renderConfig.colorProfile,
       hasDarkBackground: host.renderConfig.hasDarkBackground,
     );
+    final renderer = createInlineAnimationRenderer(terminal)..initialize();
 
     void renderProgress(int current) {
-      terminal
-        ..cursorToColumn(1)
-        ..clearLine()
-        ..write(
-          ProgressBarComponent(
-            current: current,
-            total: total,
-            renderConfig: config,
-          ).render(),
-        );
+      renderer.render(
+        ProgressBarComponent(
+          current: current,
+          total: total,
+          renderConfig: config,
+        ).render(),
+      );
     }
 
     terminal.hideCursor();
@@ -562,14 +556,14 @@ final class ConsoleOperations {
       }
 
       if (clearOnDone) {
-        terminal
-          ..cursorToColumn(1)
-          ..clearLine();
+        renderer.clear();
       } else {
-        terminal.writeln();
+        // The renderer already terminated the progress row; keep the trailing
+        // blank line the hand-rolled writer used to add via `terminal.writeln`.
         host.newLine();
       }
     } finally {
+      renderer.dispose();
       terminal.showCursor();
     }
   }
@@ -781,6 +775,9 @@ final class ConsoleOperations {
   }
 }
 
+/// Frame cadence for the animated task line (~120ms per spinner step).
+const int _taskAnimationFps = 8;
+
 final class _TaskAnimationState {
   _TaskAnimationState({
     required this.prefix,
@@ -788,6 +785,7 @@ final class _TaskAnimationState {
     required this.width,
     required this.clearOnDone,
     required this.watch,
+    required this.ticker,
   });
 
   final String prefix;
@@ -796,7 +794,10 @@ final class _TaskAnimationState {
   final bool clearOnDone;
   final Stopwatch watch;
 
-  int tick = 0;
+  /// Phase ticker driving spinner advance; [tick] derives from its motion.
+  final MotionTicker ticker;
+
+  int get tick => (ticker.motion.value * _taskAnimationFps).floor();
   bool done = false;
   TaskResult result = TaskResult.success;
   Object? error;
@@ -814,7 +815,4 @@ final class _TaskFailedMsg extends Msg {
   final StackTrace stack;
 }
 
-final class _TaskTickMsg extends Msg {
-  const _TaskTickMsg();
-}
 
