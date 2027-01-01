@@ -28,6 +28,17 @@ abstract interface class ConsoleOperationHost {
 
   /// Writes one or more blank lines.
   void newLine([int count = 1]);
+
+  /// Runs [action] with any active inline animation suspended (prints
+  /// on its own line, then the frame redraws); see `Console`.
+  void suspendInlineAnimation(void Function() action);
+
+  /// Installs (or clears, with null) the inline-animation suspension
+  /// and returns the previous one. Animated operations call this for
+  /// the duration of their run.
+  void Function(void Function() action)? setInlineAnimationSuspend(
+    void Function(void Function() action)? suspend,
+  );
 }
 
 /// Optional input capability for prompt hosts.

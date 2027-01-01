@@ -54,10 +54,11 @@ final class ConsoleOperations {
     Timer? timer;
     var spinnerTick = 0;
     var lineOpen = !animate && !clearOnDone;
+    void Function(void Function() action)? previousSuspend;
     try {
       if (animate) {
         const frames = ['|', '/', '-', '\\'];
-        timer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+        void renderFrame() {
           final frame = frames[spinnerTick % frames.length];
           spinnerTick++;
           final elapsed = _muted(' ${formatConsoleDuration(watch.elapsed)}');
@@ -76,6 +77,17 @@ final class ConsoleOperations {
           terminal!.cursorToColumn(1);
           terminal.clearLine();
           terminal.write('$prefix${_muted(dots)}$elapsed');
+        }
+
+        timer = Timer.periodic(const Duration(milliseconds: 120), (_) => renderFrame());
+        // Prints from inside the run (e.g. `console.text` progress
+        // notes) suspend the frame: clear it, print on its own line,
+        // then redraw — otherwise they write over the frame's tail.
+        previousSuspend = host.setInlineAnimationSuspend((action) {
+          terminal!.cursorToColumn(1);
+          terminal.clearLine();
+          action();
+          renderFrame();
         });
       } else if (plainStatus && !clearOnDone) {
         timer = Timer.periodic(plainStatusInterval, (_) {
@@ -97,6 +109,7 @@ final class ConsoleOperations {
     } finally {
       watch.stop();
       timer?.cancel();
+      if (animate) host.setInlineAnimationSuspend(previousSuspend);
       if (animate) {
         terminal!.cursorToColumn(1);
         terminal.clearLine();

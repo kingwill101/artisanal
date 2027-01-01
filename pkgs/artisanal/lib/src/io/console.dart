@@ -254,6 +254,37 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
 
   Terminal? _cachedPromptTerminal;
 
+  void Function(void Function() action)? _animationSuspend;
+
+  /// Runs [action] with any active inline animation (animated task)
+  /// suspended: the animation line is cleared, [action] prints on its
+  /// own line, and the current frame is redrawn underneath.
+  ///
+  /// Animated operations install the suspension while running so
+  /// application prints made from inside the task (for example
+  /// `console.text(...)` progress notes) land intact instead of being
+  /// written over — or over the end of — the frame line. With no
+  /// animation active this runs [action] directly.
+  @override
+  void suspendInlineAnimation(void Function() action) {
+    final suspend = _animationSuspend;
+    if (suspend == null) {
+      action();
+    } else {
+      suspend(action);
+    }
+  }
+
+  /// Internal: installs (or clears, with null) the suspension used by
+  /// [suspendInlineAnimation] and returns the previous one. Called by
+  /// animated operations for the duration of their run.
+  @override
+  void Function(void Function() action)? setInlineAnimationSuspend(void Function(void Function() action)? suspend) {
+    final previous = _animationSuspend;
+    _animationSuspend = suspend;
+    return previous;
+  }
+
   late final ConsoleBackend _backend;
   late final WriteLine _out;
   late final WriteLine _err;
@@ -315,7 +346,7 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   @override
   void writeln([String line = '']) {
     if (quiet) return;
-    _out(_tagParser.render(line));
+    suspendInlineAnimation(() => _out(_tagParser.render(line)));
   }
 
   /// Writes raw text to stdout (no newline).
@@ -333,7 +364,7 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
   /// Writes a line to stderr.
   @override
   void writelnErr([String line = '']) {
-    _err(_tagParser.render(line));
+    suspendInlineAnimation(() => _err(_tagParser.render(line)));
   }
 
   /// Outputs one or more blank lines.

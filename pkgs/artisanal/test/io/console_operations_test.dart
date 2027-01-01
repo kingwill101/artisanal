@@ -65,8 +65,29 @@ final class _OperationHost
   @override
   void write(String text) => output.write(text);
 
+  void Function(void Function() action)? _suspend;
+
   @override
-  void writeln([String line = '']) => output.writeln(line);
+  void suspendInlineAnimation(void Function() action) {
+    final suspend = _suspend;
+    if (suspend == null) {
+      action();
+    } else {
+      suspend(action);
+    }
+  }
+
+  @override
+  void Function(void Function() action)? setInlineAnimationSuspend(
+    void Function(void Function() action)? suspend,
+  ) {
+    final previous = _suspend;
+    _suspend = suspend;
+    return previous;
+  }
+
+  @override
+  void writeln([String line = '']) => suspendInlineAnimation(() => output.writeln(line));
 
   @override
   void writelnErr([String line = '']) => errors.writeln(line);
@@ -140,8 +161,29 @@ final class _PromptHost implements ConsolePromptHost, ConsoleInputTerminalHost {
   @override
   void write(String text) => output.write(text);
 
+  void Function(void Function() action)? _suspend;
+
   @override
-  void writeln([String line = '']) => output.writeln(line);
+  void suspendInlineAnimation(void Function() action) {
+    final suspend = _suspend;
+    if (suspend == null) {
+      action();
+    } else {
+      suspend(action);
+    }
+  }
+
+  @override
+  void Function(void Function() action)? setInlineAnimationSuspend(
+    void Function(void Function() action)? suspend,
+  ) {
+    final previous = _suspend;
+    _suspend = suspend;
+    return previous;
+  }
+
+  @override
+  void writeln([String line = '']) => suspendInlineAnimation(() => output.writeln(line));
 
   @override
   void writelnErr([String line = '']) => errors.writeln(line);

@@ -1,6 +1,42 @@
+import 'dart:convert';
+
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
+import 'package:ultraviolet/terminal.dart' show TerminalScreenDriver;
+
+/// Playback-style backend that interprets output through a real screen
+/// driver, so animated-task interleavings (prints during a spinner)
+/// surface exactly as they do on a terminal.
+final class _DriverPlaybackBackend extends ConsoleBackend {
+  final TerminalScreenDriver driver = TerminalScreenDriver(columns: 80, rows: 50);
+
+  @override
+  bool get supportsAnsi => true;
+
+  @override
+  bool get inputIsTerminal => true;
+
+  void _ingest(String text) {
+    final normalized = text.contains('\n') ? text.replaceAll('\n', '\r\n') : text;
+    driver.feed(utf8.encode(normalized));
+  }
+
+  @override
+  void writeLine(String line) => _ingest('$line\n');
+
+  @override
+  void writeErrorLine(String line) => _ingest('$line\n');
+
+  @override
+  void writeRaw(String text) => _ingest(text);
+
+  @override
+  void writeErrorRaw(String text) => _ingest(text);
+
+  @override
+  String? readLine() => null;
+}
 
 final class _SecretConsoleBackend extends ConsoleBackend {
   _SecretConsoleBackend();
@@ -290,6 +326,29 @@ void main() {
     // A full-width frame leaves the cursor in pending-wrap at the line
     // end; erasing without homing first staircases every redraw.
     expect(homedErases, erases, reason: 'every erase must be preceded by a home: $raw');
+  });
+
+  test('prints during an animated task land on their own lines', () async {
+    final backend = _DriverPlaybackBackend();
+    await ConsoleDefaults.runWithBackend(backend, () async {
+      final console = Console();
+      await console.task(
+        'Deploying application',
+        run: () async {
+          console.text('Step 1: Preparing');
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          console.text('Step 2: Deploying');
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return TaskResult.success;
+        },
+      );
+    }, terminalWidth: 80);
+    final lines = backend.driver.snapshot().lines;
+    // Each step note survives intact on its own row (not spliced into
+    // the spinner frame line), and the task completes with DONE.
+    expect(lines.any((l) => l.trim() == 'Step 1: Preparing'), isTrue, reason: '$lines');
+    expect(lines.any((l) => l.trim() == 'Step 2: Deploying'), isTrue, reason: '$lines');
+    expect(lines.last, contains('DONE'));
   });
 
   test('ambient ConsoleDefaults width sizes new consoles', () {
