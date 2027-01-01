@@ -31,6 +31,7 @@ class _NativeDemoEntry {
     required this.kind,
     required this.sourceAbsolute,
     required this.entrySymbol,
+    this.bundle,
     this.modelFactory,
     this.hasOptions = false,
     this.height,
@@ -46,6 +47,7 @@ class _NativeDemoEntry {
   final String kind;
   final String sourceAbsolute;
   final String entrySymbol;
+  final String? bundle;
   final String? modelFactory;
   final bool hasOptions;
   final int? height;
@@ -117,6 +119,9 @@ List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
     if (factory != null && (kind != 'tea' || !identifier.hasMatch(factory))) {
       throw StateError('$label: invalid modelFactory: $factory');
     }
+    if (entry.bundle != null && !RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(entry.bundle!)) {
+      throw StateError('$label: invalid browser.bundle: ${entry.bundle}');
+    }
     final path = _resolveRegistrySource(repoRoot, source, label);
     final unit = parseDemo(File(path).readAsStringSync(), path);
     final declaration = unit.classNamed(symbol);
@@ -134,6 +139,7 @@ List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
         sourceAbsolute: path,
         entrySymbol: symbol,
         modelFactory: factory,
+        bundle: entry.bundle,
         hasOptions: unit.functionNamed('programOptions') != null,
         height: entry.browserHeight,
         answers: entry.answers,
@@ -260,43 +266,8 @@ String _bundle(_NativeDemoEntry demo) {
   if (demo.docPath == 'docs/components/markdown.md') return 'markdown';
   // Liquid includes timezone data used by the date filter.
   if (demo.docPath == 'docs/guides/experimental/liquid.md') return 'liquid';
-  if (demo.entrySymbol == 'main') return 'programs';
   if (demo.isSnippet) return 'snippets_${demo.kind}';
-  if (demo.kind == 'widgets') {
-    return switch (demo.id) {
-      'buttons' ||
-      'action_chip' ||
-      'chip' ||
-      'choice_chip' ||
-      'filter_chip' ||
-      'input_chip' ||
-      'slider' ||
-      'range_slider' ||
-      'implicitly_animated' ||
-      'animated_tint' ||
-      'progress_spinner' ||
-      'linear_progress_indicator' ||
-      'circular_progress_indicator' => 'controls',
-      'dataviz' || 'charting' || 'uv_effects' => 'visuals',
-      'selection_widgets' ||
-      'image' ||
-      'markdown_editor' ||
-      'markdown_text' ||
-      'editor_core_playground' ||
-      'text_editor' ||
-      'code_editor' ||
-      'git_diff' => 'editors',
-      _ => 'widgets',
-    };
-  }
-  return switch (demo.id) {
-    'maze' || 'shooter' || 'ember_lite' || 'runner' => 'games',
-    'dashboard' || 'uv_tui_demo' => 'dashboard',
-    'earth' || 'fluid' || 'globe' || 'koi' || 'fireworks' || 'shader' => 'animation',
-    'logs' || 'finder' || 'agent_chat' => 'interactive',
-    'glamour' || 'markdown' => 'markdown',
-    _ => 'tea',
-  };
+  return demo.bundle ?? (demo.entrySymbol == 'main' ? 'programs' : demo.kind);
 }
 
 // Jaspr's build graph can only import package libraries under lib/. Expose

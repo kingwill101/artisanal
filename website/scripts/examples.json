@@ -25,6 +25,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "buttons",
+        "bundle": "controls",
         "entrySymbol": "ButtonShowcase"
       }
     },
@@ -109,6 +110,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "selection_widgets",
+        "bundle": "editors",
         "entrySymbol": "SelectionShowcase"
       }
     },
@@ -123,6 +125,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "progress_spinner",
+        "bundle": "controls",
         "entrySymbol": "ProgressSpinnerShowcase"
       }
     },
@@ -137,6 +140,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "slider",
+        "bundle": "controls",
         "entrySymbol": "SliderShowcase"
       }
     },
@@ -235,6 +239,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "action_chip",
+        "bundle": "controls",
         "entrySymbol": "ActionChipShowcase"
       }
     },
@@ -249,6 +254,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "animated_tint",
+        "bundle": "controls",
         "entrySymbol": "AnimatedTintDemo"
       }
     },
@@ -348,6 +354,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "charting",
+        "bundle": "visuals",
         "height": 800,
         "entrySymbol": "ChartShowcase"
       }
@@ -363,6 +370,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "chip",
+        "bundle": "controls",
         "entrySymbol": "ChipShowcase"
       }
     },
@@ -377,6 +385,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "choice_chip",
+        "bundle": "controls",
         "entrySymbol": "ChoiceChipShowcase"
       }
     },
@@ -391,6 +400,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "circular_progress_indicator",
+        "bundle": "controls",
         "entrySymbol": "CircularProgressIndicatorShowcase"
       }
     },
@@ -419,6 +429,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "code_editor",
+        "bundle": "editors",
         "height": 800,
         "entrySymbol": "CodeEditorDemoScreen"
       }
@@ -490,6 +501,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "dataviz",
+        "bundle": "visuals",
         "height": 800,
         "entrySymbol": "DataVizDemo"
       }
@@ -604,6 +616,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "editor_core_playground",
+        "bundle": "editors",
         "height": 800,
         "entrySymbol": "EditorCorePlaygroundScreen"
       }
@@ -661,6 +674,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "filter_chip",
+        "bundle": "controls",
         "entrySymbol": "FilterChipShowcase"
       }
     },
@@ -717,6 +731,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "git_diff",
+        "bundle": "editors",
         "entrySymbol": "DiffShowcase"
       }
     },
@@ -767,6 +782,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "image",
+        "bundle": "editors",
         "entrySymbol": "ImageDemo",
         "port": "image"
       }
@@ -790,6 +806,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "implicitly_animated",
+        "bundle": "controls",
         "entrySymbol": "ImplicitlyAnimatedDemo"
       }
     },
@@ -847,6 +864,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "input_chip",
+        "bundle": "controls",
         "entrySymbol": "InputChipShowcase"
       }
     },
@@ -903,6 +921,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "linear_progress_indicator",
+        "bundle": "controls",
         "entrySymbol": "LinearProgressIndicatorShowcase"
       }
     },
@@ -931,6 +950,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "markdown_editor",
+        "bundle": "editors",
         "height": 800,
         "entrySymbol": "MarkdownEditorDemo"
       }
@@ -946,6 +966,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "markdown_text",
+        "bundle": "editors",
         "entrySymbol": "MarkdownTextDemo"
       }
     },
@@ -1060,6 +1081,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "range_slider",
+        "bundle": "controls",
         "entrySymbol": "RangeSliderShowcase"
       }
     },
@@ -1208,6 +1230,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "text_editor",
+        "bundle": "editors",
         "height": 800,
         "entrySymbol": "TextEditorDemoScreen"
       }
@@ -1287,6 +1310,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "uv_effects",
+        "bundle": "visuals",
         "entrySymbol": "UvEffectsDemo"
       }
     },
@@ -1466,6 +1490,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "uv_tui_demo",
+        "bundle": "dashboard",
         "entrySource": "pkgs/artisanal/example/uv_tui_demo/model.dart",
         "entrySymbol": "NexusModel",
         "modelFactory": "initial",
@@ -1689,6 +1714,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "glamour",
+        "bundle": "markdown",
         "entrySymbol": "GlamourExample",
         "modelFactory": "initial"
       }
@@ -1849,6 +1875,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "markdown",
+        "bundle": "markdown",
         "entrySymbol": "MarkdownExample",
         "modelFactory": "initial",
         "port": "markdown"
@@ -2354,6 +2381,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "agent_chat",
+        "bundle": "interactive",
         "entrySymbol": "AgentChatDemoModel",
         "port": "agent-chat"
       }
@@ -2444,6 +2472,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "dashboard",
+        "bundle": "dashboard",
         "height": 800,
         "entrySymbol": "DashboardModel",
         "port": "dashboard"
@@ -2506,6 +2535,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "earth",
+        "bundle": "animation",
         "entrySymbol": "EarthDemoModel",
         "port": "earth"
       }
@@ -2521,6 +2551,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "ember_lite",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "ember"
       }
@@ -2551,6 +2582,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "finder",
+        "bundle": "interactive",
         "entrySymbol": "FinderDemoModel",
         "port": "finder"
       }
@@ -2566,6 +2598,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "fireworks",
+        "bundle": "animation",
         "entrySymbol": "FireworksDemoModel",
         "port": "fireworks"
       }
@@ -2610,6 +2643,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "fluid",
+        "bundle": "animation",
         "entrySymbol": "FluidDemoModel",
         "port": "fluid"
       }
@@ -2677,6 +2711,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "globe",
+        "bundle": "animation",
         "entrySymbol": "GlobeDemoModel",
         "port": "globe"
       }
@@ -2736,6 +2771,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "koi",
+        "bundle": "animation",
         "entrySymbol": "KoiDemoModel",
         "port": "koi"
       }
@@ -2766,6 +2802,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "logs",
+        "bundle": "interactive",
         "entrySymbol": "LogDemoModel",
         "port": "logs"
       }
@@ -2893,6 +2930,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "runner",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "runner"
       }
@@ -2923,6 +2961,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "shader",
+        "bundle": "animation",
         "entrySymbol": "ShaderDemoModel",
         "port": "shader"
       }
@@ -2938,6 +2977,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "shooter",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "shooter"
       }
@@ -3021,6 +3061,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "maze",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "maze"
       }

@@ -77,6 +77,9 @@ Set `source` once. The gallery uses it for the preview and defaults to
 `dart run <source>`. Override `browser.entrySource` for a separate browser
 entrypoint or `run` for a custom launch command.
 
+Use `browser.bundle` only when related examples should load together.
+The default groups are tea, widgets and programs.
+
 Set `browser.port` to the upstream example basename in `scripts/examples.json`
 for a Dart adaptation of a TUI SDK example. Keep one entry per port.
 `featuredPorts` in `lib/components/examples_index.dart` controls the order

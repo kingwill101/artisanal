@@ -15,6 +15,7 @@ class ExampleEntry {
     this.browserSupported = false,
     this.browserKind,
     this.entryId,
+    this.bundle,
     this.entrySource,
     this.entrySymbol,
     this.modelFactory,
@@ -37,6 +38,7 @@ class ExampleEntry {
       browserSupported: browser['supported'] == true,
       browserKind: browser['kind'] as String?,
       entryId: browser['entryId'] as String?,
+      bundle: browser['bundle'] as String?,
       entrySource: browser['entrySource'] as String?,
       entrySymbol: browser['entrySymbol'] as String?,
       modelFactory: browser['modelFactory'] as String?,
@@ -56,6 +58,9 @@ class ExampleEntry {
   final bool browserSupported;
   final String? browserKind;
   final String? entryId;
+
+  /// Optional deferred library group shared by related examples.
+  final String? bundle;
   final String? entrySource;
   final String? entrySymbol;
 
