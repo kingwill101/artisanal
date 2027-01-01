@@ -174,6 +174,6 @@ bool _matches(tui.Key key, List<tui.KeyBinding> bindings) =>
 Future<void> main() async {
   await tui.runProgram(
     StopwatchExampleModel.initial(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

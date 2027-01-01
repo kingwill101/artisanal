@@ -26,7 +26,7 @@ void main() {
 
       program = tui.Program(
         model,
-        options: tui.ProgramOptions(
+        legacyOptions: tui.ProgramOptions(
           altScreen: false,
           interceptor: interceptor,
           input: input.stream,
@@ -68,7 +68,7 @@ void main() {
 
         program = tui.Program(
           model,
-          options: tui.ProgramOptions(
+          legacyOptions: tui.ProgramOptions(
             altScreen: false,
             interceptor: interceptor,
             input: input.stream,
@@ -111,7 +111,7 @@ void main() {
 
       program = tui.Program(
         model,
-        options: tui.ProgramOptions(
+        legacyOptions: tui.ProgramOptions(
           altScreen: false,
           interceptor: interceptor,
           input: input.stream,

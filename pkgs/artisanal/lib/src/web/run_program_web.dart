@@ -317,7 +317,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
       await _terminalSession!.runWith(
         () => runProgram<Model>(
           _model,
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             frameTick: _options.frameTick,
             fps: _options.fps,
             mouse: _options.mouse,

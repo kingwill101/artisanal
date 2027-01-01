@@ -270,7 +270,8 @@ void main() {
     final grid = _TermGrid(width, height);
     final program = Program<WidgetApp>(
       createHelpViewApp(),
-      options: const ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const ProgramOptions(
         useUltravioletRenderer: true,
         altScreen: true,
         mouse: true,

@@ -240,7 +240,7 @@ void main() {
 
       final runFuture = runProgram(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         host: ProgramHost.backend(backend),
       );
 

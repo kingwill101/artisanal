@@ -870,20 +870,20 @@ void main() {
       ]);
     });
 
-    test('cancelOn registers a legacy cancelSignal once', () async {
-      final completer = Completer<void>();
+    test('cancelOn is runtime-owned; the legacy bridge does not invoke it', () {
       var calls = 0;
       Future<void> factory() {
         calls++;
-        return completer.future;
+        return Completer<void>().future;
       }
 
       final translated = ProgramConfig.resolve(options: [.cancelOn(factory)])
           .toProgramOptions();
-      expect(calls, 1);
-      expect(translated.cancelSignal, isNotNull);
-      completer.complete();
-      await translated.cancelSignal;
+      // Stage 3A: cancellation factories are invoked once per run by the
+      // runtime at its registration point, never during translation, so the
+      // program error policy applies to factory errors.
+      expect(calls, 0);
+      expect(translated.cancelSignal, isNull);
     });
 
     test('noInput is approximated with an empty stream', () async {

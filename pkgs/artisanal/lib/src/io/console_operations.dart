@@ -371,7 +371,7 @@ final class ConsoleOperations {
           duration: Duration(seconds: seconds),
           message: message,
         ),
-        options: promptProgramOptions,
+        legacyOptions: promptProgramOptions,
         terminal: terminal!,
       ).run();
     }

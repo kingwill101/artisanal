@@ -24,7 +24,7 @@ void main() {
     final program = Program(
       const _StaticModel(),
       terminal: terminal,
-      options: const ProgramOptions(
+      legacyOptions: const ProgramOptions(
         altScreen: true,
         hideCursor: false,
         signalHandlers: false,

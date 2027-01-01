@@ -25,7 +25,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     DashboardModel(),
-    options: const ProgramOptions(altScreen: true, fps: DashboardModel.tickFps),
+    legacyOptions: const ProgramOptions(altScreen: true, fps: DashboardModel.tickFps),
   );
 }
 

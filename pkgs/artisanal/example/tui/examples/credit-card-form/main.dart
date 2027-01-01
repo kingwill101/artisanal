@@ -287,6 +287,6 @@ tui.Cmd? _batch(List<tui.Cmd?> cmds) {
 Future<void> main() async {
   await tui.runProgram(
     CreditCardModel.initial(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

@@ -32,7 +32,7 @@ Future<void> main() async {
   final started = _DrivenStartSignal();
   final program = Program<DrivenAppModel>(
     model,
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: false,
       disableRenderer: true,
       frameTick: false,

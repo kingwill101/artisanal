@@ -9,7 +9,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroEchoModel>(
         const _MacroEchoModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -55,7 +55,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: (_) {}),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -92,7 +92,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: (_) {}),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -126,7 +126,7 @@ void main() {
             if (!played.isCompleted) played.complete();
           },
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -150,7 +150,7 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -192,7 +192,7 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -233,7 +233,7 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -275,7 +275,7 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -324,7 +324,7 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -382,7 +382,7 @@ void main() {
             recordedFinalOutput = value;
           },
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -420,7 +420,7 @@ void main() {
             replayedFinalOutput = value;
           },
         ),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -459,7 +459,7 @@ void main() {
             recordedFinal = value;
           },
         ),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -496,7 +496,7 @@ void main() {
             replayedFinal = value;
           },
         ),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,

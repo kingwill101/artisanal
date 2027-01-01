@@ -182,6 +182,6 @@ class DownloadModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     DownloadModel(totalBytes: 500_000),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

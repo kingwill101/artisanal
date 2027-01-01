@@ -647,7 +647,8 @@ class WidgetTester {
 
       _program = Program<WidgetApp>(
         _app!,
-        options: ProgramOptions(
+        // ignore: deprecated_member_use
+        legacyOptions: ProgramOptions(
           altScreen: altScreen,
           hideCursor: false,
           mouse: true,

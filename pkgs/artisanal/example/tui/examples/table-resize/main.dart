@@ -233,6 +233,6 @@ TableResizeModel _buildModel() {
 Future<void> main() async {
   await tui.runProgram(
     _buildModel(),
-    options: const tui.ProgramOptions(altScreen: true, hideCursor: true),
+    legacyOptions: const tui.ProgramOptions(altScreen: true, hideCursor: true),
   );
 }

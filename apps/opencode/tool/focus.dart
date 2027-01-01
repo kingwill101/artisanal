@@ -15,7 +15,8 @@ void main() async {
   final app = WidgetApp(_DiffScrollReproApp());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    // ignore: deprecated_member_use
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: tui.MouseMode.allMotion,

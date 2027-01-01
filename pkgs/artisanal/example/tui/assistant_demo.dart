@@ -34,7 +34,7 @@ Future<void> main() async {
   final model = AssistantDemoModel();
   final program = Program<AssistantDemoModel>(
     model,
-    options: ProgramOptions(altScreen: true),
+    legacyOptions: ProgramOptions(altScreen: true),
   );
   await program.run();
 }

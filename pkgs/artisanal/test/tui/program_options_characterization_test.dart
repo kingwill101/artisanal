@@ -74,7 +74,7 @@ Future<String> _runWithBackend(Model model, ProgramOptions options) async {
   final backend = EmbeddedTerminalBackend(output: (data) => buffer.write(data));
   await runProgram<Model>(
     model,
-    options: options,
+    legacyOptions: options,
     host: ProgramHost.backend(backend),
   );
   return buffer.toString();
@@ -485,7 +485,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          options: _noProbes(fps: 120, frameTick: true),
+          legacyOptions: _noProbes(fps: 120, frameTick: true),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, greaterThanOrEqualTo(1));
@@ -494,18 +494,25 @@ void main() {
       },
     );
 
-    test('frameTick: false never starts the tick timer', () async {
-      final model = _TickProbeModel(
-        wantsFrameTicks: true,
-        waitForTimeout: true,
-      );
-      await runProgram<Model>(
-        model,
-        options: _noProbes(fps: 120, frameTick: false),
-        host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
-      ).timeout(const Duration(seconds: 5));
-      expect(model.ticks, 0);
-    });
+    test(
+      'FrameTickModel demand overrides legacy frameTick: false '
+      '(stage 3A demand gate)',
+      () async {
+        // Intentional stage 3A behaviour change: a model that implements
+        // FrameTickModel has authoritative demand, so wantsFrameTicks: true
+        // starts ticks even when the legacy frameTick boolean is false.
+        final model = _TickProbeModel(
+          wantsFrameTicks: true,
+          waitForTimeout: true,
+        );
+        await runProgram<Model>(
+          model,
+          legacyOptions: _noProbes(fps: 120, frameTick: false),
+          host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
+        ).timeout(const Duration(seconds: 5));
+        expect(model.ticks, greaterThanOrEqualTo(1));
+      },
+    );
 
     test(
       'FrameTickModel.wantsFrameTicks false gates the default timer',
@@ -516,7 +523,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          options: _noProbes(fps: 120, frameTick: true),
+          legacyOptions: _noProbes(fps: 120, frameTick: true),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, 0);
@@ -587,7 +594,7 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final run = runProgram<Model>(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           frameTick: false,
           startupProbes: false,
@@ -622,7 +629,7 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final run = runProgram<Model>(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           frameTick: false,
           startupProbes: false,
@@ -651,7 +658,7 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       await runProgram<Model>(
         _DelayedQuitModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           frameTick: false,
           startupProbes: false,
@@ -683,7 +690,7 @@ void main() {
       );
       final run = runProgram<Model>(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           frameTick: false,
           startupProbes: false,
@@ -994,7 +1001,7 @@ void main() {
         });
         await runProgram<Model>(
           _QuitModel(),
-          options: _inlineBase,
+          legacyOptions: _inlineBase,
           host: host,
         ).timeout(const Duration(seconds: 5));
         expect(seen, isNotNull);
@@ -1026,7 +1033,7 @@ void main() {
         final backend = EmbeddedTerminalBackend(output: (_) {});
         await runProgram<Model>(
           _InitPanicModel(),
-          options: _inlineBase,
+          legacyOptions: _inlineBase,
           host: ProgramHost.backend(backend),
         ).timeout(const Duration(seconds: 5));
       },
@@ -1043,7 +1050,7 @@ void main() {
       await expectLater(
         runProgram<Model>(
           _InitPanicModel(),
-          options: _inlineBase,
+          legacyOptions: _inlineBase,
           host: throwingHost,
         ),
         throwsA(isA<StateError>()),
@@ -1058,7 +1065,7 @@ void main() {
       );
       await runProgram<Model>(
         _InitPanicModel(),
-        options: _inlineBase.copyWith(catchPanics: false),
+        legacyOptions: _inlineBase.copyWith(catchPanics: false),
         host: swallowingHost,
       ).timeout(const Duration(seconds: 5));
     });
@@ -1078,7 +1085,7 @@ void main() {
         await expectLater(
           runProgramDebug<Model>(
             _InitPanicModel(),
-            options: _inlineBase,
+            legacyOptions: _inlineBase,
             host: host,
           ),
           throwsA(isA<StateError>()),
@@ -1094,7 +1101,7 @@ void main() {
       await expectLater(
         runProgramDebug<Model>(
           _InitPanicModel(),
-          options: _inlineBase,
+          legacyOptions: _inlineBase,
           host: ProgramHost.backend(backend),
         ),
         throwsA(isA<StateError>()),
@@ -1107,7 +1114,7 @@ void main() {
       final model = _InitPanicModel();
       final result = await runProgramWithResult<Model>(
         model,
-        options: _inlineBase,
+        legacyOptions: _inlineBase,
         host: ProgramHost.backend(backend),
       ).timeout(const Duration(seconds: 5));
       expect(identical(result, model), isTrue);
@@ -1117,7 +1124,7 @@ void main() {
       await expectLater(
         runProgramWithResult<Model>(
           throwingModel,
-          options: _inlineBase.copyWith(catchPanics: false),
+          legacyOptions: _inlineBase.copyWith(catchPanics: false),
           host: ProgramHost.backend(throwingBackend),
         ),
         throwsA(isA<StateError>()),

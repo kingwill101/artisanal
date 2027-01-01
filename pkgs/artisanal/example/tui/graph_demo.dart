@@ -31,7 +31,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode, MouseButton;
 Future<void> main() async {
   await runProgram(
     GraphDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouseMode: MouseMode.cellMotion,
     ),

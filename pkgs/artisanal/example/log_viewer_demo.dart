@@ -720,7 +720,7 @@ final class LogViewerModel implements tui.Model {
 void main() async {
   final p = tui.Program(
     LogViewerModel.initial(),
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       useUltravioletRenderer: true,
       altScreen: true,
       metricsInterval: const Duration(milliseconds: 250),

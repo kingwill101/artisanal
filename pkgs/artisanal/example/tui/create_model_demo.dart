@@ -88,6 +88,6 @@ String _bar(double value) {
 Future<void> main() async {
   await runProgram(
     createMotionDemoModel(),
-    options: const ProgramOptions(altScreen: true, frameTick: false),
+    legacyOptions: const ProgramOptions(altScreen: true, frameTick: false),
   );
 }

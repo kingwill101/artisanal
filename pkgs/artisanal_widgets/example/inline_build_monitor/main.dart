@@ -15,7 +15,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 Future<void> main() async {
   await tui.runProgram(
     InlineBuildMonitorApp(),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       screenMode: tui.ScreenMode.inline,
       inlineHeight: 11,
       uiAnchor: tui.UiAnchor.bottom,

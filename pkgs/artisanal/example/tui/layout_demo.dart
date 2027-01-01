@@ -23,7 +23,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     LayoutDemoModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

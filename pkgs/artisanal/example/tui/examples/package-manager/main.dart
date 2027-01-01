@@ -301,7 +301,7 @@ Future<void> main(List<String> args) async {
 
   await tui.runProgram(
     PackageManagerModel.initial(),
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       altScreen: false,
       hideCursor: false,
       useUltravioletRenderer: useUvRenderer,

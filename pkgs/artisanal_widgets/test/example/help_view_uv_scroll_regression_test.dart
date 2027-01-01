@@ -365,7 +365,8 @@ void main() {
       );
       final program = Program<WidgetApp>(
         WidgetApp(_HelpScrollFixture()),
-        options: const ProgramOptions(
+        // ignore: deprecated_member_use
+        legacyOptions: const ProgramOptions(
           useUltravioletRenderer: true,
           altScreen: true,
           mouse: true,

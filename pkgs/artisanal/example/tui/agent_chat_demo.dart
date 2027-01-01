@@ -40,7 +40,7 @@ Future<void> main() async {
   final model = AgentChatDemoModel();
   final program = Program<AgentChatDemoModel>(
     model,
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: true,
       agent: AgentOptions(
         name: 'artisanal-agent-chat',

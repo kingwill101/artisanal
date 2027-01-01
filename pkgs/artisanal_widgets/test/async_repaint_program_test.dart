@@ -14,7 +14,8 @@ void main() {
     final program = Program(
       app,
       terminal: terminal,
-      options: const ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const ProgramOptions(
         altScreen: false,
         frameTick: false,
         startupProbes: false,

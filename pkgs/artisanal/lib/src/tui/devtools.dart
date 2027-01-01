@@ -11,9 +11,9 @@
 /// void main() async {
 ///   await runProgram(
 ///     MyModel(),
-///     options: ProgramOptions(
-///       interceptor: ArtisanalDevTools(),
-///     ),
+///     options: [
+///       .intercept(ArtisanalDevTools()),
+///     ],
 ///   );
 /// }
 /// ```
@@ -150,7 +150,7 @@ final class DevToolsRenderStats {
 /// ```dart
 /// final recorder = ProgramRenderRecorder();
 /// final devtools = ArtisanalDevTools(inner: recorder);
-/// final program = Program(model, options: ProgramOptions(interceptor: devtools));
+/// final program = Program(model, options: [.intercept(devtools)]);
 /// ```
 class ArtisanalDevTools extends ProgramInterceptor {
   /// Creates a DevTools bridge.

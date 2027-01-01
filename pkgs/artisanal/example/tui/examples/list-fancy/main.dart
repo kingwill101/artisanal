@@ -320,6 +320,6 @@ Future<void> main() async {
 
   await tui.runProgram(
     FancyModel(list: list, generator: generator, keys: keys),
-    options: const tui.ProgramOptions(),
+    legacyOptions: const tui.ProgramOptions(),
   );
 }

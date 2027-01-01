@@ -223,7 +223,7 @@ void main(List<String> args) async {
 
     final result = await tui.runProgramWithResult(
       model,
-      options: tui.ProgramOptions(
+      legacyOptions: tui.ProgramOptions(
         altScreen: true,
         useUltravioletRenderer: useUvRenderer,
         useUltravioletInputDecoder: useUvInput,

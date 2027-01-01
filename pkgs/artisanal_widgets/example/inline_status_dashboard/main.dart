@@ -14,7 +14,7 @@ void main() async {
   final app = InlineWidgetDashboardApp();
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       screenMode: tui.ScreenMode.inline,
       inlineHeight: 8,
       uiAnchor: tui.UiAnchor.bottom,

@@ -1716,7 +1716,7 @@ class CommandCenterModel implements tui.Model {
 void main() async {
   final p = tui.Program(
     CommandCenterModel.initial(),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       useUltravioletRenderer: true,
       altScreen: true,
       metricsInterval: Duration(

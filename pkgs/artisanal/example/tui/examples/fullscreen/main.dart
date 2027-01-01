@@ -45,6 +45,6 @@ class FullscreenModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     const FullscreenModel(5),
-    options: const tui.ProgramOptions(altScreen: true, hideCursor: true),
+    legacyOptions: const tui.ProgramOptions(altScreen: true, hideCursor: true),
   );
 }

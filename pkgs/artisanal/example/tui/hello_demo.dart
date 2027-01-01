@@ -45,4 +45,6 @@ final class HelloModel implements Model {
   String view() => '${log.view()}\n\n${input.view()}';
 }
 
-Future<void> main() async => runProgram(HelloModel());
+Future<void> main() async {
+  await runProgram(HelloModel());
+}

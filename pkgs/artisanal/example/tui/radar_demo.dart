@@ -35,7 +35,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 Future<void> main() async {
   await runProgram(
     RadarDemoModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

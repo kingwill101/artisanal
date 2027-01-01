@@ -15,7 +15,7 @@ void main() async {
   final app = tui.WidgetApp(SequenceDiagramDemo());
   await runtime.runProgram(
     app,
-    options: const runtime.ProgramOptions(
+    legacyOptions: const runtime.ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: runtime.MouseMode.allMotion,

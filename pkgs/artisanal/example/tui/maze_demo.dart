@@ -16,6 +16,6 @@ Model createBrowserModel() {
 Future<void> main() async {
   await runProgram(
     createBrowserModel(),
-    options: const ProgramOptions(altScreen: true, frameTick: true),
+    legacyOptions: const ProgramOptions(altScreen: true, frameTick: true),
   );
 }

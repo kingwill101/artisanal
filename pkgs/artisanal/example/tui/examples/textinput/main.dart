@@ -128,7 +128,7 @@ class TextInputExampleModel implements Model {
 Future<void> main() async {
   await runProgram(
     TextInputExampleModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: false,
       hideCursor: false,
       useUltravioletInputDecoder: true,

@@ -151,6 +151,6 @@ class TextareaModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     TextareaModel.initial(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

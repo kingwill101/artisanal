@@ -90,4 +90,6 @@ final class PickerModel implements Model {
   }
 }
 
-Future<void> main() async => runProgram(PickerModel());
+Future<void> main() async {
+  await runProgram(PickerModel());
+}

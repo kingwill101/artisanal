@@ -35,7 +35,8 @@ void main() {
               initialEntries: [w.OverlayEntry(builder: (_) => AppWidget())],
             ),
           ),
-          options: runtime.ProgramOptions(
+          // ignore: deprecated_member_use
+          legacyOptions: runtime.ProgramOptions(
             altScreen: altScreen,
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,

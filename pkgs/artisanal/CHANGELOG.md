@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- **Program launch APIs now route through the v1 option resolver (stage 3A,
+  transitional).** `Program`, `runProgram`, `runProgramWithResult` and
+  `runProgramDebug` accept `List<ProgramOption> options = const []` and
+  resolve it through `ProgramConfig.resolve` into a single immutable config
+  the runtime reads. The legacy `ProgramOptions` parameter is renamed to
+  `legacyOptions`, marked deprecated, and translated once into the same
+  config; passing both a non-empty option list and `legacyOptions` throws
+  `ArgumentError`. `runProgram` now returns `Future<M>` with the final model
+  (including replacements, falling back to the initial model when no final
+  snapshot exists); `runProgramWithResult` is a thin alias of the same path.
+  Runtime behaviour changes:
+  - `.filter(...)` and `.intercept(...)` chains run in declaration order;
+    filters pass each transformed message forward and stop on `null`;
+    interceptor `onSend` chains stop on `null` and lifecycle observers fire
+    in order. Legacy singular `filter`/`interceptor` behave as one-element
+    chains.
+  - `.cancelOn(...)` factories are invoked once per run at the historical
+    `cancelSignal` registration point (after terminal setup, before model
+    initialization); the first factory, timeout, or legacy `cancelSignal`
+    completes to cancel the run with `ProgramCancelledError`, and factory
+    errors follow the program's `catchPanics` policy. The legacy
+    `toProgramOptions()` bridge no longer invokes cancellation factories.
+  - `.noInput()` never subscribes to input and skips startup probes that
+    need replies; `.terminalInput()` clears a custom input stream and uses
+    terminal input; `.input(stream)` subscribes to that stream. Legacy
+    `withoutInput()` keeps its current fallback behaviour.
+  - Frame ticking is demand-gated: the timer starts iff the model is a
+    `FrameTickModel` with `wantsFrameTicks` or (for plain `Model`s)
+    `ProgramConfig.frameTick` is true. A `FrameTickModel` demanding ticks now
+    ticks even with the legacy `frameTick: false` flag; the boolean itself
+    remains until the v1 cleanup.
+  - `runProgramDebug` forces `catchPanics: false` as the final override after
+    resolution and now accepts `renderer:` like the other launchers.
+
 - Added the v1 program-options resolver preview (additive; no existing call
   sites or `Program` construction changed): `ProgramOption` typed factories
   (`.fullScreen()`, `.inline()`, `.fixed()`, `.fps()`, `.frameTicks()`,

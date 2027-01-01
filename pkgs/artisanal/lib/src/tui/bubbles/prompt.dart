@@ -83,7 +83,7 @@ Future<String?> runPasswordPrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _PasswordPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -100,7 +100,7 @@ Future<String?> runPasswordConfirmPrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _PasswordConfirmPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -117,7 +117,7 @@ Future<T?> runSelectPrompt<T>(
   final controller = _PromptController<T?>();
   final program = Program(
     _SelectPromptModel<T>(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -134,7 +134,7 @@ Future<List<T>?> runMultiSelectPrompt<T>(
   final controller = _PromptController<List<T>?>();
   final program = Program(
     _MultiSelectPromptModel<T>(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -151,7 +151,7 @@ Future<bool?> runConfirmPrompt(
   final controller = _PromptController<bool?>();
   final program = Program(
     _ConfirmPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -168,7 +168,7 @@ Future<T?> runSearchPrompt<T>(
   final controller = _PromptController<T?>();
   final program = Program(
     _SearchPromptModel<T>(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -185,7 +185,7 @@ Future<List<T>?> runMultiSearchPrompt<T>(
   final controller = _PromptController<List<T>?>();
   final program = Program(
     _MultiSearchPromptModel<T>(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -202,7 +202,7 @@ Future<T?> runDataTablePrompt<T>(
   final controller = _PromptController<T?>();
   final program = Program(
     _DataTablePromptModel<T>(model, controller),
-    options: options ?? dataTablePromptOptions,
+    legacyOptions: options ?? dataTablePromptOptions,
     terminal: terminal,
   );
   await program.run();
@@ -219,7 +219,7 @@ Future<String?> runAnticipatePrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _AnticipatePromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -236,7 +236,7 @@ Future<String?> runTextInputPrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _TextInputPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -255,7 +255,7 @@ Future<String?> runTextAreaPrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _TextAreaPromptModel(model, controller),
-    options: options ?? textareaPromptOptions,
+    legacyOptions: options ?? textareaPromptOptions,
     terminal: terminal,
   );
   await program.run();
@@ -272,7 +272,7 @@ Future<Map<String, dynamic>?> runWizardPrompt(
   final controller = _PromptController<Map<String, dynamic>?>();
   final program = Program(
     _WizardPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -303,7 +303,7 @@ Future<T> runSpinnerTask<T>({
       spinner: spinner,
       controller: controller,
     ),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -939,7 +939,7 @@ Future<num?> runNumberInputPrompt(
   final controller = _PromptController<num?>();
   final program = Program(
     _NumberInputPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();
@@ -997,7 +997,7 @@ Future<String?> runSuggestPrompt(
   final controller = _PromptController<String?>();
   final program = Program(
     _SuggestPromptModel(model, controller),
-    options: options ?? promptProgramOptions,
+    legacyOptions: options ?? promptProgramOptions,
     terminal: terminal,
   );
   await program.run();

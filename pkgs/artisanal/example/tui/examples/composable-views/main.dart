@@ -270,6 +270,6 @@ tui.Cmd? _batch(List<tui.Cmd?> cmds) {
 Future<void> main() async {
   await tui.runProgram(
     ComposableViewsModel.initial(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: true),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: true),
   );
 }

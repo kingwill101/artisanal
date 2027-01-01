@@ -20,7 +20,7 @@ void main() async {
 
   await runProgram(
     ZoneExampleModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       mouseMode: MouseMode.allMotion, // Enable passive hover + mouse support
       altScreen: true, // Use alternate screen
     ),

@@ -42,7 +42,7 @@ class MouseModel implements Model {
 Future<void> main() async {
   await runProgram(
     const MouseModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       mouseMode: MouseMode.allMotion,
       altScreen: false, // keep prints visible
       hideCursor: false,

@@ -66,7 +66,7 @@ void main() {
           _Model(ready),
           terminal: terminal,
           renderer: renderer,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             fps: 30,
             altScreen: false,
             startupProbes: false,

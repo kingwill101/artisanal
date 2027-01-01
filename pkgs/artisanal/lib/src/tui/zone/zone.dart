@@ -24,7 +24,7 @@
 ///   // Run your program with passive hover + mouse enabled.
 ///   runProgram(
 ///     MyModel(),
-///     options: ProgramOptions(mouseMode: MouseMode.allMotion),
+///     options: [.mouseAllMotion()],
 ///   );
 /// }
 ///

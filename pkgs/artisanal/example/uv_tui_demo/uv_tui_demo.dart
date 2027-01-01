@@ -14,7 +14,7 @@ import 'model.dart';
 Future<void> main() async {
   await tui.runProgram(
     NexusModel.initial(),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       useUltravioletRenderer: true,
       useUltravioletInputDecoder: true,
       mouse: true,

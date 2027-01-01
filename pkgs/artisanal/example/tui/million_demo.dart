@@ -24,7 +24,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     MillionDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouseMode: MouseMode.cellMotion,
     ),

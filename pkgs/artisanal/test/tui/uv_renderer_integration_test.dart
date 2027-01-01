@@ -83,7 +83,7 @@ void main() {
     final terminal = MockTerminal(width: 80, height: 24);
     final program = Program(
       SimpleModel(),
-      options: const ProgramOptions(
+      legacyOptions: const ProgramOptions(
         useUltravioletRenderer: true,
         altScreen: false,
       ),
@@ -110,7 +110,7 @@ void main() {
       final terminal = MockTerminal(width: 80, height: 24);
       final program = Program(
         SimpleModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           useUltravioletRenderer: true,
           altScreen: true,
         ),
@@ -135,7 +135,7 @@ void main() {
     final terminal = MockTerminal(width: 20, height: 4);
     final program = Program(
       FrameModel(),
-      options: const ProgramOptions(
+      legacyOptions: const ProgramOptions(
         useUltravioletRenderer: true,
         altScreen: false,
       ),
@@ -160,7 +160,7 @@ void main() {
     final terminal = MockTerminal(width: 80, height: 24);
     final program = Program(
       SimpleModel(),
-      options: const ProgramOptions(
+      legacyOptions: const ProgramOptions(
         useUltravioletRenderer: true,
         altScreen: true,
       ),

@@ -228,7 +228,7 @@ ChatModel createBrowserModel() {
 Future<void> main() async {
   await tui.runProgram(
     createBrowserModel(),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: false,
       hideCursor: false,
       mouse: false,

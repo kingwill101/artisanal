@@ -8,7 +8,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_InteractiveCounterModel>(
         const _InteractiveCounterModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           signalHandlers: false,
           altScreen: false,
           interceptor: monitor,

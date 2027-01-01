@@ -13,7 +13,7 @@ void main() async {
   final app = WidgetApp(HistoryPanelShowcase());
   await runProgram(
     app,
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: MouseMode.allMotion,

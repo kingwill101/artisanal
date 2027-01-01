@@ -26,7 +26,7 @@ void main() async {
   try {
     await runProgram(
       const _BridgeCounterModel(),
-      options: const ProgramOptions(
+      legacyOptions: const ProgramOptions(
         altScreen: false,
         frameTick: false,
         signalHandlers: false,

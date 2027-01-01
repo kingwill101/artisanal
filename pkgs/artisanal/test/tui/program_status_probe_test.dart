@@ -80,7 +80,7 @@ void main() {
 
       final program = Program(
         model,
-        options: _probeOptions(),
+        legacyOptions: _probeOptions(),
         terminal: terminal,
       );
       await program.run();
@@ -122,7 +122,7 @@ void main() {
 
       final program = Program(
         model,
-        options: _probeOptions(),
+        legacyOptions: _probeOptions(),
         terminal: terminal,
       );
       await program.run();
@@ -146,7 +146,7 @@ void main() {
 
       final program = Program(
         _TestModel(null, quitAfter: const Duration(milliseconds: 20)),
-        options: _probeOptions(startupProbes: false),
+        legacyOptions: _probeOptions(startupProbes: false),
         terminal: terminal,
       );
       await program.run();
@@ -168,7 +168,7 @@ void main() {
 
       final program = Program(
         _TestModel(null, quitAfter: const Duration(milliseconds: 20)),
-        options: _probeOptions(),
+        legacyOptions: _probeOptions(),
         terminal: BackendTerminal(backend),
       );
       await program.run();

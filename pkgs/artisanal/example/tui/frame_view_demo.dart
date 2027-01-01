@@ -15,7 +15,7 @@ import 'package:artisanal/style.dart';
 Future<void> main() async {
   await runProgram(
     CounterModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

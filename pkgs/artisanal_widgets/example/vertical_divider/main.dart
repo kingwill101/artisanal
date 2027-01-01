@@ -14,7 +14,7 @@ void main() async {
   final app = WidgetApp(VerticalDividerExample());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
     ),

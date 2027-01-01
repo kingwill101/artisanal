@@ -157,7 +157,7 @@ Future<void> main() async {
   final model = AgentCounterModel();
   await runProgram(
     model,
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       agent: AgentOptions(
         name: 'artisanal-agent-counter',
         semantics: model.semantics,

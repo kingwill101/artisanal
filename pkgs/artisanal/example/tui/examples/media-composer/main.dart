@@ -625,6 +625,6 @@ Future<void> main() async {
     MediaComposerModel.initial(),
     // Full alt-screen mode with bracketed paste: terminal file drops
     // arrive as paste messages on the same pipeline as path pastes.
-    options: const tui.ProgramOptions(bracketedPaste: true),
+    legacyOptions: const tui.ProgramOptions(bracketedPaste: true),
   );
 }

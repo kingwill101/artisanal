@@ -209,6 +209,6 @@ List<String> _items() => List.generate(100, (i) => 'Item ${i + 1}');
 Future<void> main() async {
   await tui.runProgram(
     PaginatorExampleModel(items: _items()),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

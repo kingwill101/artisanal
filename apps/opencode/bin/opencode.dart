@@ -81,7 +81,8 @@ void main(List<String> args) async {
   try {
     await tui.runProgram(
       app,
-      options: tui.ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: tui.ProgramOptions(
         altScreen: true,
         mouse: true,
         mouseMode: tui.MouseMode.allMotion,

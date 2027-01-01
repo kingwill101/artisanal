@@ -97,7 +97,7 @@ final _cardBaseStyle = Style().foreground(Colors.gray).padding(1, 2);
 Future<void> main() async {
   await tui.runProgram(
     const BorderShowcaseModel(width: 0, height: 0),
-    options: const tui.ProgramOptions(altScreen: true, hideCursor: true),
+    legacyOptions: const tui.ProgramOptions(altScreen: true, hideCursor: true),
   );
 }
 

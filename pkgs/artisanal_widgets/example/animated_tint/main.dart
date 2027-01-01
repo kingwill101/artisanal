@@ -14,7 +14,7 @@ void main() async {
   final app = WidgetApp(AnimatedTintDemo());
   await runProgram(
     app,
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouseMode: MouseMode.allMotion,
     ),

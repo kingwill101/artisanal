@@ -17,7 +17,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     GlideModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

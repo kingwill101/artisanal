@@ -143,7 +143,7 @@ Cmd batchExample() {
 void runWithOpts() async {
   await runProgram(
     const CounterModel(),
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: true, // Use the alternate screen buffer
     ),
   );
@@ -201,7 +201,7 @@ void checkMetrics(UvTerminalRenderer renderer) {
 void customRenderer() async {
   final program = Program(
     const CounterModel(),
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       // Ultraviolet is the default renderer and input decoder
       // useUltravioletRenderer: true,
       // useUltravioletInputDecoder: true,

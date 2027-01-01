@@ -109,7 +109,7 @@ void main() async {
 
   await runProgram(
     const InlineStatusModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       screenMode: ScreenMode.inline,
       inlineHeight: 4,
       uiAnchor: UiAnchor.bottom,

@@ -134,7 +134,8 @@ Future<void> main() async {
     final provider = await LanguagePackSyntaxProvider.create('python');
     await tui.runProgram(
       TreeSitterEditorModel(provider),
-      options: const tui.ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const tui.ProgramOptions(
         altScreen: true,
         hideCursor: true,
         bracketedPaste: true,

@@ -23,7 +23,7 @@ void main() async {
 
   await runProgram(
     MetadataModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       // You can also use SimpleTuiRenderer for non-diffing, scrolling output:
       // disableRenderer: true,

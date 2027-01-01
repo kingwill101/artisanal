@@ -32,7 +32,7 @@ import 'package:ultraviolet/unicode.dart' as uni;
 Future<void> main() async {
   await runProgram(
     UnicodeDemoModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

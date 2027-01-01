@@ -19,7 +19,7 @@ void main() async {
   );
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
     ),

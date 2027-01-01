@@ -39,7 +39,7 @@ Future<void> main(List<String> args) async {
 
   await runProgram(
     const _CounterModel(0),
-    options: const ProgramOptions(altScreen: false),
+    legacyOptions: const ProgramOptions(altScreen: false),
   );
 }
 

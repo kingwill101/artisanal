@@ -227,7 +227,7 @@ void main() {
       final term = _MockTerminal();
       final program = Program(
         _QuitModel(),
-        options: const ProgramOptions(mouseMode: MouseMode.cellMotion),
+        legacyOptions: const ProgramOptions(mouseMode: MouseMode.cellMotion),
         terminal: term,
       );
       await program.run();
@@ -239,7 +239,7 @@ void main() {
       final term = _MockTerminal();
       final program = Program(
         _QuitModel(),
-        options: const ProgramOptions(mouseMode: MouseMode.allMotion),
+        legacyOptions: const ProgramOptions(mouseMode: MouseMode.allMotion),
         terminal: term,
       );
       await program.run();
@@ -252,7 +252,7 @@ void main() {
       final term = _MockTerminal();
       final program = Program(
         _QuitModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           disableRenderer: true,
           altScreen: true,
           hideCursor: true,
@@ -291,7 +291,7 @@ void main() {
       final cancel = Completer<void>();
       final program = Program(
         _QuitModel(),
-        options: ProgramOptions(cancelSignal: cancel.future),
+        legacyOptions: ProgramOptions(cancelSignal: cancel.future),
         terminal: term,
       );
       final runFuture = program.run();

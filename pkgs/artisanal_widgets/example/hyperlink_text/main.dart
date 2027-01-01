@@ -8,7 +8,7 @@ void main() async {
   final app = WidgetApp(HyperlinkTextShowcase());
   await runProgram(
     app,
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: MouseMode.allMotion,

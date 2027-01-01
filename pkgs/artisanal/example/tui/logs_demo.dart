@@ -22,7 +22,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     LogDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouseMode: MouseMode.cellMotion,
     ),

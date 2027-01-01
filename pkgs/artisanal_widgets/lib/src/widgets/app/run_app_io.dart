@@ -58,7 +58,8 @@ Future<void> runWidgetApp(
       try {
         await runProgram(
           _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
-          options: resolvedOptions,
+          // ignore: deprecated_member_use
+          legacyOptions: resolvedOptions,
           host: host,
         );
       } finally {
@@ -70,7 +71,8 @@ Future<void> runWidgetApp(
     try {
       await runProgram(
         _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
-        options: options ?? defaultWidgetProgramOptions,
+        // ignore: deprecated_member_use
+        legacyOptions: options ?? defaultWidgetProgramOptions,
         host: host,
       );
     } finally {

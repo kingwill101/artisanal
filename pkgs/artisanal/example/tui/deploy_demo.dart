@@ -28,7 +28,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     DeployDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       screenMode: ScreenMode.inline,
       inlineHeight: DeployDemoModel.inlineHeight,
       uiAnchor: UiAnchor.bottom,

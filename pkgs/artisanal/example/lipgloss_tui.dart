@@ -99,7 +99,7 @@ class CounterModel implements Model {
 Future<void> _runCounter() async {
   await runProgram(
     const CounterModel(),
-    options: ProgramOptions(altScreen: true),
+    legacyOptions: ProgramOptions(altScreen: true),
   );
 }
 
@@ -151,7 +151,7 @@ class CountdownModel implements Model {
 Future<void> _runCountdown() async {
   await runProgram(
     const CountdownModel(10),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 
@@ -359,7 +359,7 @@ Future<void> _runInput() async {
       label: 'Enter your name',
       placeholder: 'Type your name here...',
     ),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 
@@ -453,7 +453,7 @@ Future<void> _runList() async {
   );
   final result = await runProgramWithResult(
     model,
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       useUltravioletRenderer: true,
       useUltravioletInputDecoder: true,
@@ -494,7 +494,7 @@ class UvDemoModel implements Model {
 Future<void> _runUv() async {
   await runProgram(
     UvDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       useUltravioletRenderer: true,
       altScreen: true,
     ),
@@ -581,6 +581,6 @@ Future<void> _runChord() async {
 
   await runProgram(
     const KeyChordModel(),
-    options: ProgramOptions(altScreen: true, interceptor: interceptor),
+    legacyOptions: ProgramOptions(altScreen: true, interceptor: interceptor),
   );
 }

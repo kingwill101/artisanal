@@ -17,7 +17,7 @@ void main() {
         _Model(ready: ready),
         terminal: terminal,
         renderer: renderer,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: true,
           startupProbes: false,
           metricsInterval: Duration.zero,
@@ -63,7 +63,7 @@ void main() {
           _Model(ready: ready, freshView: true),
           terminal: terminal,
           renderer: renderer,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             startupProbes: false,
             metricsInterval: Duration.zero,
@@ -102,7 +102,7 @@ void main() {
         _Model(ready: ready, freshView: freshView),
         terminal: terminal,
         renderer: renderer,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           startupProbes: false,
           metricsInterval: Duration.zero,
@@ -151,7 +151,7 @@ void main() {
         ),
         terminal: terminal,
         renderer: renderer,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           startupProbes: false,
           metricsInterval: Duration.zero,

@@ -443,7 +443,7 @@ class TickMsg extends Msg {
 /// ```dart
 /// final program = Program(
 ///   MyModel(),
-///   options: ProgramOptions(frameTick: false),
+///   options: [.frameTicks(false)],
 /// );
 /// ```
 class FrameTickMsg extends Msg {

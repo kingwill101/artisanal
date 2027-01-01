@@ -47,7 +47,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 Future<void> main() async {
   await runProgram(
     FireworksDemoModel(),
-    options: const ProgramOptions(altScreen: true, mouse: true),
+    legacyOptions: const ProgramOptions(altScreen: true, mouse: true),
   );
 }
 

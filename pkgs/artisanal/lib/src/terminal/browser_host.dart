@@ -101,7 +101,7 @@ final class BrowserTerminalHostServer implements TerminalHostServer {
       onSession: (socket) async {
         await runProgram(
           modelBuilder(),
-          options: options,
+          legacyOptions: options,
           host: webSocketHost(socket),
         );
       },

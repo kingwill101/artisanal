@@ -340,7 +340,7 @@ void main(List<String> args) async {
   try {
     await runProgram(
       PinnedBuildDashboard.initial(tickInterval: config.tickInterval),
-      options: ProgramOptions(
+      legacyOptions: ProgramOptions(
         screenMode: ScreenMode.inline,
         inlineHeight: 6,
         uiAnchor: UiAnchor.bottom,

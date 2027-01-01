@@ -135,7 +135,7 @@ Future<void> main() async {
   try {
     await tui.runProgram(
       _RenderBudgetEvidenceModel(tick: 1, maxTicks: _maxTicks),
-      options: const tui.ProgramOptions(
+      legacyOptions: const tui.ProgramOptions(
         altScreen: false,
         hideCursor: false,
         fps: 60,

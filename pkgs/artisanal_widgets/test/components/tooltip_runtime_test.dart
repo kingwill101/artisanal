@@ -47,7 +47,8 @@ void main() {
             ],
           ),
         ),
-        options: const runtime.ProgramOptions(
+        // ignore: deprecated_member_use
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouse: true,
           mouseMode: runtime.MouseMode.allMotion,
@@ -76,7 +77,8 @@ void main() {
         final terminal = runtime.StringTerminal();
         final program = runtime.Program(
           w.WidgetApp(_overlayRoot(child: w.Text('Hover me'))),
-          options: const runtime.ProgramOptions(
+          // ignore: deprecated_member_use
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,
@@ -125,7 +127,8 @@ void main() {
               ),
             ),
           ),
-          options: const runtime.ProgramOptions(
+          // ignore: deprecated_member_use
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,
@@ -170,7 +173,8 @@ void main() {
       final terminal = runtime.StringTerminal();
       final program = runtime.Program(
         w.WidgetApp(_overlayRoot()),
-        options: const runtime.ProgramOptions(
+        // ignore: deprecated_member_use
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouse: true,
           mouseMode: runtime.MouseMode.allMotion,
@@ -222,7 +226,8 @@ void main() {
       final terminal = runtime.StringTerminal();
       final program = runtime.Program(
         w.WidgetApp(_overlayRoot()),
-        options: const runtime.ProgramOptions(
+        // ignore: deprecated_member_use
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouse: true,
           mouseMode: runtime.MouseMode.allMotion,
@@ -283,7 +288,8 @@ void main() {
         final terminal = runtime.StringTerminal();
         final program = runtime.Program(
           w.WidgetApp(_overlayRoot()),
-          options: const runtime.ProgramOptions(
+          // ignore: deprecated_member_use
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,

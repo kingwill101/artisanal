@@ -739,7 +739,7 @@ void main() {
 
       await runProgram(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         host: ProgramHost.terminal(terminal),
       );
 
@@ -752,7 +752,7 @@ void main() {
 
       final result = await runProgramWithResult<ImmediateQuitModel>(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -774,7 +774,7 @@ void main() {
         await expectLater(
           runProgramDebug(
             InitPanicModel(),
-            options: const ProgramOptions(altScreen: false),
+            legacyOptions: const ProgramOptions(altScreen: false),
             host: host,
           ),
           throwsStateError,
@@ -798,7 +798,7 @@ void main() {
 
       final runFuture = runProgram(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         host: ProgramHost.backend(backend),
       );
 
@@ -834,7 +834,7 @@ void main() {
 
         final runFuture = runProgram(
           model,
-          options: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -887,7 +887,7 @@ void main() {
 
         final runFuture = runProgram(
           model,
-          options: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -931,7 +931,7 @@ void main() {
               return null;
             },
           ),
-          options: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -948,7 +948,7 @@ void main() {
 
       final runFuture = runProgram(
         const CounterModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           frameTick: false,
           signalHandlers: false,
@@ -981,7 +981,7 @@ void main() {
       );
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: true, hideCursor: true),
+        legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
         terminal: terminal,
       );
 
@@ -995,7 +995,7 @@ void main() {
     test('restores terminal on normal exit', () async {
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: true, hideCursor: true),
+        legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
         terminal: terminal,
       );
 
@@ -1013,7 +1013,7 @@ void main() {
             Cmd.tick(const Duration(milliseconds: 1), (_) => const QuitMsg()),
           ]),
         ),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1041,7 +1041,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1062,7 +1062,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1092,7 +1092,7 @@ void main() {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, interceptor: interceptor),
+        legacyOptions: ProgramOptions(altScreen: false, interceptor: interceptor),
         terminal: terminal,
       );
 
@@ -1124,7 +1124,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletRenderer: false,
           ),
@@ -1154,7 +1154,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletRenderer: false,
         ),
@@ -1179,7 +1179,7 @@ void main() {
     test('renders initial view', () async {
       final program = Program(
         const CounterModel(42),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletRenderer: false,
         ),
@@ -1206,7 +1206,7 @@ void main() {
       () async {
         final program = Program(
           ImmediateQuitModel(),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletRenderer: false,
           ),
@@ -1225,7 +1225,7 @@ void main() {
       () async {
         final program = Program(
           ImmediateQuitModel(),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             useUltravioletRenderer: false,
           ),
@@ -1243,7 +1243,7 @@ void main() {
     test('init-triggered quit initializes and restores ultraviolet fullscreen state', () async {
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           useUltravioletRenderer: true,
           startupProbes: false,
@@ -1273,7 +1273,7 @@ void main() {
           },
           onView: () => 'init suspend',
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: true,
           sendSuspendSignal: false,
@@ -1312,7 +1312,7 @@ void main() {
           },
           onView: () => 'init suspend uv',
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: true,
           sendSuspendSignal: false,
@@ -1347,7 +1347,7 @@ void main() {
             ], onComplete: (_) => const QuitMsg()),
             onView: () => 'init exec first frame',
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: true,
             useUltravioletRenderer: false,
@@ -1385,7 +1385,7 @@ void main() {
             ], onComplete: (_) => const QuitMsg()),
             onView: () => 'init exec uv first frame',
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: true,
             useUltravioletRenderer: true,
@@ -1417,7 +1417,7 @@ void main() {
     test('send() injects messages', () async {
       final program = Program(
         const CounterModel(0),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1445,7 +1445,7 @@ void main() {
     test('quit() triggers shutdown', () async {
       final program = Program(
         const CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1465,7 +1465,7 @@ void main() {
     test('throws if run() called while already running', () async {
       final program = Program(
         const CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1497,7 +1497,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             disableRenderer: true,
             signalHandlers: false,
@@ -1525,7 +1525,7 @@ void main() {
     test('restores terminal on init panic', () async {
       final program = Program(
         InitPanicModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: true,
           catchPanics: true,
@@ -1543,7 +1543,7 @@ void main() {
     test('restores terminal on command panic', () async {
       final program = Program(
         CommandPanicModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: true,
           mouse: true,
@@ -1562,7 +1562,7 @@ void main() {
     test('rethrows when catchPanics is false', () async {
       final program = Program(
         InitPanicModel(),
-        options: const ProgramOptions(altScreen: false, catchPanics: false),
+        legacyOptions: const ProgramOptions(altScreen: false, catchPanics: false),
         terminal: terminal,
       );
 
@@ -1575,7 +1575,7 @@ void main() {
 
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           mouse: true,
           bracketedPaste: true,
@@ -1594,7 +1594,7 @@ void main() {
     test('Model returning wrong type gives clear error', () async {
       final program = Program<WrongTypeModel>(
         const WrongTypeModel(),
-        options: const ProgramOptions(altScreen: false, catchPanics: false),
+        legacyOptions: const ProgramOptions(altScreen: false, catchPanics: false),
         terminal: terminal,
       );
 
@@ -1636,7 +1636,7 @@ void main() {
 
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: trackingTerminal,
       );
 
@@ -1652,7 +1652,7 @@ void main() {
 
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: true, catchPanics: true),
+        legacyOptions: const ProgramOptions(altScreen: true, catchPanics: true),
         terminal: fragileTerminal,
       );
 
@@ -1699,7 +1699,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1720,7 +1720,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1740,7 +1740,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1770,7 +1770,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -1799,7 +1799,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -1830,7 +1830,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1853,7 +1853,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -1878,7 +1878,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -1914,7 +1914,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -1954,7 +1954,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -1988,7 +1988,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -2017,7 +2017,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -2046,7 +2046,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -2077,7 +2077,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -2107,7 +2107,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, hideCursor: false),
+        legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
         terminal: terminal,
       );
 
@@ -2136,7 +2136,7 @@ void main() {
     test('enables mouse when option is set', () async {
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: false, mouse: true),
+        legacyOptions: const ProgramOptions(altScreen: false, mouse: true),
         terminal: terminal,
       );
 
@@ -2149,7 +2149,7 @@ void main() {
     test('enables bracketed paste when option is set', () async {
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(altScreen: false, bracketedPaste: true),
+        legacyOptions: const ProgramOptions(altScreen: false, bracketedPaste: true),
         terminal: terminal,
       );
 
@@ -2173,7 +2173,7 @@ void main() {
           },
           onView: () => const View(content: 'focus', reportFocus: true),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2205,7 +2205,7 @@ void main() {
           },
           onView: () => const View(content: 'color scheme'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2237,7 +2237,7 @@ void main() {
           },
           onView: () => const View(content: 'focus', reportFocus: true),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
         ),
@@ -2269,7 +2269,7 @@ void main() {
           },
           onView: () => const View(content: 'escape timeout'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
           inputTimeout: Duration(milliseconds: 25),
@@ -2300,7 +2300,7 @@ void main() {
           },
           onView: () => const View(content: 'split alt'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
           inputTimeout: Duration(milliseconds: 250),
@@ -2334,7 +2334,7 @@ void main() {
           },
           onView: () => const View(content: 'paste', bracketedPaste: true),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2365,7 +2365,7 @@ void main() {
           },
           onView: () => const View(content: 'paste', bracketedPaste: true),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
         ),
@@ -2396,7 +2396,7 @@ void main() {
           },
           onView: () => const View(content: 'mouse'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2433,7 +2433,7 @@ void main() {
           },
           onView: () => const View(content: 'mouse'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
         ),
@@ -2477,7 +2477,7 @@ void main() {
             },
           ),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2514,7 +2514,7 @@ void main() {
           },
           onView: () => const View(content: 'resize'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2550,7 +2550,7 @@ void main() {
             },
             onView: () => const View(content: 'duplicate resize'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2586,7 +2586,7 @@ void main() {
             },
             onView: () => const View(content: 'resize burst'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2629,7 +2629,7 @@ void main() {
             },
             onView: () => const View(content: 'in-band resize'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2661,7 +2661,7 @@ void main() {
           },
           onView: () => const View(content: 'cursor position'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2694,7 +2694,7 @@ void main() {
           },
           onView: () => const View(content: 'pixel resize'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2723,7 +2723,7 @@ void main() {
           },
           onView: () => const View(content: 'cell size'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2754,7 +2754,7 @@ void main() {
           },
           onView: () => const View(content: 'mode report'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2792,7 +2792,7 @@ void main() {
             },
             onView: () => const View(content: 'primary attrs'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2830,7 +2830,7 @@ void main() {
             },
             onView: () => const View(content: 'secondary attrs'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2864,7 +2864,7 @@ void main() {
             },
             onView: () => const View(content: 'tertiary attrs'),
           ),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -2896,7 +2896,7 @@ void main() {
           },
           onView: () => const View(content: 'terminal version'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2928,7 +2928,7 @@ void main() {
           },
           onView: () => const View(content: 'termcap capability'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2961,7 +2961,7 @@ void main() {
           },
           onView: () => const View(content: 'modify other keys'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -2992,7 +2992,7 @@ void main() {
           },
           onView: () => const View(content: 'keyboard enhancements'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -3023,7 +3023,7 @@ void main() {
           },
           onView: () => const View(content: 'mouse motion'),
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -3062,7 +3062,7 @@ void main() {
               mouseMode: MouseMode.allMotion,
             ),
           ),
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -3090,7 +3090,7 @@ void main() {
           },
           onView: () => View(content: 'mouse mode', mouseMode: currentMode),
         ),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3137,7 +3137,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: true,
           ),
@@ -3178,7 +3178,7 @@ void main() {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: false,
           ),
@@ -3215,7 +3215,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: true,
         ),
@@ -3249,7 +3249,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletInputDecoder: false,
         ),
@@ -3312,7 +3312,7 @@ void main() {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         terminal: terminal,
       );
 
@@ -3358,7 +3358,7 @@ void main() {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         terminal: terminal,
       );
 
@@ -3395,7 +3395,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           frameTick: false,
           useUltravioletInputDecoder: true,
@@ -3444,7 +3444,7 @@ void main() {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
           terminal: terminal,
         );
 
@@ -3493,7 +3493,7 @@ void main() {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
           terminal: terminal,
         );
 
@@ -3520,7 +3520,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         terminal: terminal,
       );
 
@@ -3548,7 +3548,7 @@ void main() {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         terminal: terminal,
       );
 
@@ -3602,7 +3602,7 @@ void main() {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
         terminal: terminal,
       );
 
@@ -3715,7 +3715,7 @@ void main() {
         );
         await Program(
           model,
-          options: const ProgramOptions(altScreen: true, mouse: false),
+          legacyOptions: const ProgramOptions(altScreen: true, mouse: false),
           terminal: terminal,
         ).run();
       },
@@ -3767,7 +3767,7 @@ Future<void> main() async {
         );
         await Program(
           model,
-          options: const ProgramOptions(altScreen: true, mouse: false),
+          legacyOptions: const ProgramOptions(altScreen: true, mouse: false),
           terminal: terminal,
         ).run();
       },
@@ -3792,7 +3792,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, mouse: false),
+        legacyOptions: const ProgramOptions(altScreen: false, mouse: false),
         terminal: terminal,
       );
 
@@ -3839,7 +3839,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false, mouse: false),
+          legacyOptions: const ProgramOptions(altScreen: false, mouse: false),
           terminal: terminal,
         );
 
@@ -3885,7 +3885,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, mouse: false),
+        legacyOptions: const ProgramOptions(altScreen: false, mouse: false),
         terminal: terminal,
       );
 
@@ -3959,7 +3959,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           frameTick: true,
           fps: 60,
@@ -4034,7 +4034,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4103,7 +4103,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4181,7 +4181,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4246,7 +4246,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4308,7 +4308,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4369,7 +4369,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -4435,7 +4435,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4488,7 +4488,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4579,7 +4579,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -4617,7 +4617,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: true, hideCursor: true),
+          legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
           terminal: terminal,
         );
 
@@ -4662,7 +4662,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false, hideCursor: false),
+          legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
           terminal: terminal,
         );
 
@@ -4701,7 +4701,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: true, hideCursor: true),
+          legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
           terminal: terminal,
         );
 
@@ -4732,7 +4732,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           startupTitle: 'Base Title',
         ),
@@ -4770,7 +4770,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           startupTitle: 'Base Title',
         ),
@@ -4837,7 +4837,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -4886,7 +4886,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             sendSuspendSignal: false,
           ),
@@ -4965,7 +4965,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             sendSuspendSignal: false,
           ),
@@ -5046,7 +5046,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: true,
             sendSuspendSignal: false,
@@ -5090,7 +5090,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             sendSuspendSignal: false,
@@ -5128,7 +5128,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: true,
             sendSuspendSignal: false,
@@ -5166,7 +5166,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             startupTitle: 'Base Title',
             sendSuspendSignal: false,
@@ -5209,7 +5209,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           startupTitle: 'Base Title',
           sendSuspendSignal: false,
@@ -5259,7 +5259,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             sendSuspendSignal: false,
           ),
@@ -5311,7 +5311,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           sendSuspendSignal: false,
         ),
@@ -5353,7 +5353,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           sendSuspendSignal: false,
         ),
@@ -5387,7 +5387,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           sendSuspendSignal: false,
         ),
@@ -5427,7 +5427,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             sendSuspendSignal: false,
           ),
@@ -5475,7 +5475,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             sendSuspendSignal: false,
           ),
@@ -5545,7 +5545,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -5637,7 +5637,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -5690,7 +5690,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             startupTitle: 'Base Title',
           ),
@@ -5740,7 +5740,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -5778,7 +5778,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(altScreen: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -5819,7 +5819,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           // Block all IncrementMsg
           filter: (m, msg) => msg is IncrementMsg ? null : msg,
@@ -5858,7 +5858,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           // Transform IncrementMsg to CustomMsg
           filter: (m, msg) =>
@@ -5889,7 +5889,7 @@ Future<void> main() async {
 
       final program = Program(
         const CounterModel(42),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           filter: (model, msg) {
             modelInFilter = model;
@@ -5927,7 +5927,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           filter: (m, msg) {
             if (msg is WindowSizeMsg) {
@@ -5962,7 +5962,7 @@ Future<void> main() async {
 
       final program = Program(
         const CounterModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           filter: (model, msg) {
             if (msg is QuitMsg) {
@@ -6049,7 +6049,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, replay: replay),
+        legacyOptions: ProgramOptions(altScreen: false, replay: replay),
         terminal: terminal,
       );
 
@@ -6081,7 +6081,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, interceptor: interceptor),
+        legacyOptions: ProgramOptions(altScreen: false, interceptor: interceptor),
         terminal: terminal,
       );
 
@@ -6130,7 +6130,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             altScreen: false,
             useUltravioletInputDecoder: false,
             replay: replay,
@@ -6284,7 +6284,7 @@ Future<void> main() async {
 
         final program = Program(
           _FrameTickCaptureModel(onTick: receivedTicks.add),
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             altScreen: false,
             fps: 120,
             nowProvider: nowProvider,
@@ -6321,7 +6321,7 @@ Future<void> main() async {
 
       final program = Program(
         _InterruptHandlerModel(onInterrupt: () => interruptReceived = true),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6376,7 +6376,7 @@ Future<void> main() async {
                 return null; // Model ignores interrupts; shutdown must force quit.
               },
             ),
-            options: const ProgramOptions(
+            legacyOptions: const ProgramOptions(
               altScreen: true,
               mouseMode: MouseMode.allMotion,
               frameTick: false,
@@ -6421,7 +6421,7 @@ Future<void> main() async {
               return null; // Model ignores interrupts.
             },
           ),
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             altScreen: true,
             mouseMode: MouseMode.allMotion,
             frameTick: false,
@@ -6459,7 +6459,7 @@ Future<void> main() async {
     test('kill immediately stops the program', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6478,7 +6478,7 @@ Future<void> main() async {
     test('wasKilled is true after kill()', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6497,7 +6497,7 @@ Future<void> main() async {
     test('wasKilled is false after quit()', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6522,7 +6522,7 @@ Future<void> main() async {
     test('wait returns immediately when not running', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6533,7 +6533,7 @@ Future<void> main() async {
     test('wait completes when program exits', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6563,7 +6563,7 @@ Future<void> main() async {
     test('println does nothing in alt screen mode', () async {
       final program = Program(
         CounterModel(),
-        options: ProgramOptions(altScreen: true),
+        legacyOptions: ProgramOptions(altScreen: true),
         terminal: terminal,
       );
 
@@ -6585,7 +6585,7 @@ Future<void> main() async {
     test('println works in inline mode', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6607,7 +6607,7 @@ Future<void> main() async {
     test('printf formats arguments', () async {
       final program = Program(
         const CounterModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           useUltravioletRenderer: false,
         ),
@@ -6631,7 +6631,7 @@ Future<void> main() async {
     test('println does nothing when dynamic alt screen is active', () async {
       final program = Program(
         _CallbackModel(onInit: () => Cmd.enterAltScreen()),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6682,7 +6682,7 @@ Future<void> main() async {
     test('forceRepaint triggers re-render', () async {
       final program = Program(
         CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -6711,7 +6711,7 @@ Future<void> main() async {
     test('startup title is set when provided', () async {
       final program = Program(
         ImmediateQuitModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           startupTitle: 'My Test App',
         ),
@@ -6743,7 +6743,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, hideCursor: false),
+        legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
         terminal: terminal,
       );
 
@@ -6766,7 +6766,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -6802,7 +6802,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           output: (_) {},
@@ -6837,7 +6837,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -6901,7 +6901,7 @@ Future<void> main() async {
 
           final program = Program(
             model,
-            options: const ProgramOptions(
+            legacyOptions: const ProgramOptions(
               altScreen: false,
               hideCursor: false,
               useUltravioletRenderer: true,
@@ -6985,7 +6985,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7037,7 +7037,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7088,7 +7088,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7129,7 +7129,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7179,7 +7179,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7216,7 +7216,7 @@ Future<void> main() async {
             return 'should not render';
           },
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7270,7 +7270,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7333,7 +7333,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7378,7 +7378,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7420,7 +7420,7 @@ Future<void> main() async {
             return 'should not render';
           },
         ),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7465,7 +7465,7 @@ Future<void> main() async {
             return 'render #$renderCount';
           },
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7515,7 +7515,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7593,7 +7593,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7653,7 +7653,7 @@ Future<void> main() async {
 
         program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: true,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7694,7 +7694,7 @@ Future<void> main() async {
               return 'render #$renderCount';
             },
           ),
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             altScreen: true,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7763,7 +7763,7 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             useUltravioletRenderer: true,
@@ -7819,7 +7819,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7872,7 +7872,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -7918,7 +7918,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -7975,7 +7975,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -8002,7 +8002,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -8018,7 +8018,7 @@ Future<void> main() async {
 
       program = Program(
         const CounterModel(),
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -8052,7 +8052,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -8114,7 +8114,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
         terminal: terminal,
       );
 
@@ -8148,7 +8148,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: false),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: false),
         terminal: terminal,
       );
 
@@ -8183,7 +8183,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
         terminal: terminal,
       );
 
@@ -8233,7 +8233,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
         terminal: terminal,
       );
 
@@ -8258,7 +8258,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
         terminal: terminal,
       );
 
@@ -8290,7 +8290,7 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        options: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
         terminal: terminal,
       );
 

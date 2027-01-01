@@ -55,7 +55,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     RolloutDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       fps: RolloutDemoModel.tickFps,
     ),

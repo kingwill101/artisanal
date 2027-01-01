@@ -30,7 +30,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 80, terminalHeight: 24);
       final program = Program(
         const _QuitOnKeyModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           useUltravioletRenderer: true,
@@ -64,7 +64,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 80, terminalHeight: 24);
       final program = Program(
         const _QuitOnKeyModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: true,
           hideCursor: false,
           useUltravioletRenderer: true,

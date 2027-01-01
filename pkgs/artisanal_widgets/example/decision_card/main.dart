@@ -15,7 +15,7 @@ void main() async {
   final app = WidgetApp(DecisionCardShowcase());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: tui.MouseMode.allMotion,

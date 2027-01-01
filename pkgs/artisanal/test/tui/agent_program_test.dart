@@ -63,7 +63,7 @@ Future<_RunningCounter> _startCounter({
   final interceptor = _StartInterceptor();
   final program = Program<example.AgentCounterModel>(
     counter,
-    options: _programOptions(
+    legacyOptions: _programOptions(
       AgentOptions(
         name: 'counter-test',
         semantics: counter.semantics,
@@ -102,7 +102,7 @@ void main() {
       final interceptor = _StartInterceptor();
       final program = Program<example.AgentCounterModel>(
         example.AgentCounterModel(),
-        options: _programOptions(null, interceptor: interceptor),
+        legacyOptions: _programOptions(null, interceptor: interceptor),
         terminal: StringTerminal(),
       );
       final runFuture = program.run();

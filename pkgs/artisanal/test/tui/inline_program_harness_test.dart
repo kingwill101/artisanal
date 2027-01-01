@@ -15,7 +15,7 @@ void main() {
       final program = Program(
         const _InlineLoggingProgram(),
         terminal: terminal,
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           screenMode: ScreenMode.inline,
           inlineHeight: 3,
           uiAnchor: UiAnchor.bottom,

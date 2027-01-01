@@ -91,7 +91,7 @@ void main() async {
   final captured = <int>[];
   final recorder = tui.Program<_MacroCaptureModel>(
     _MacroCaptureModel(onInput: captured.add),
-    options: runtimeOptions,
+    legacyOptions: runtimeOptions,
   );
   final recordFuture = recorder.run();
 
@@ -123,7 +123,7 @@ void main() async {
   final replayed = <int>[];
   final replay = tui.Program<_MacroReplayModel>(
     _MacroReplayModel(target: macro.steps.length, onInput: replayed.add),
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       altScreen: false,
       hideCursor: false,
       frameTick: false,
@@ -138,7 +138,7 @@ void main() async {
   final looping = <int>[];
   final loopProgram = tui.Program<_MacroCaptureModel>(
     _MacroCaptureModel(onInput: looping.add),
-    options: runtimeOptions,
+    legacyOptions: runtimeOptions,
   );
   final loopFuture = loopProgram.run();
 

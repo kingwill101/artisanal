@@ -1124,7 +1124,7 @@ Future<void> main(List<String> args) async {
 
   await tui.runProgram(
     TrelloModel.initial(),
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       altScreen: true,
       mouse: true,
       bracketedPaste: true,

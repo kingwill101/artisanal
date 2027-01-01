@@ -11,7 +11,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 Future<void> main() async {
   await tui.runProgram(
     w.WidgetApp(UvEffectsDemo()),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       screenMode: tui.ScreenMode.fullScreen,
       fps: 30,
       frameTick: true,

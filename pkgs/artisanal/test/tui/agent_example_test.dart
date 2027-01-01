@@ -55,7 +55,7 @@ void main() {
       final interceptor = _StartInterceptor();
       final program = Program<example.AgentCounterModel>(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           disableRenderer: true,
           frameTick: false,

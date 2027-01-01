@@ -755,7 +755,7 @@ void main() {
         final interceptor = _StartInterceptor();
         final program = Program<example.AgentChatDemoModel>(
           model,
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             altScreen: false,
             disableRenderer: true,
             frameTick: false,

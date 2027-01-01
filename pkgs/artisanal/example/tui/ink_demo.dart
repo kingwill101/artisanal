@@ -40,7 +40,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 Future<void> main() async {
   await runProgram(
     InkDemoModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouse: true,
       frameTick: false,

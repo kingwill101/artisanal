@@ -475,7 +475,7 @@ void main() {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, interceptor: devtools),
+        legacyOptions: ProgramOptions(altScreen: false, interceptor: devtools),
         terminal: terminal,
       );
 
@@ -512,7 +512,7 @@ void main() {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, interceptor: devtools),
+        legacyOptions: ProgramOptions(altScreen: false, interceptor: devtools),
         terminal: terminal,
       );
 
@@ -537,7 +537,7 @@ void main() {
 
       final program = Program(
         model,
-        options: ProgramOptions(altScreen: false, interceptor: devtools),
+        legacyOptions: ProgramOptions(altScreen: false, interceptor: devtools),
         terminal: terminal,
       );
 

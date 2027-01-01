@@ -51,7 +51,7 @@ import 'package:artisanal/uv.dart'
 Future<void> main() async {
   await runProgram(
     TraceDemoModel(),
-    options: const ProgramOptions(altScreen: true, fps: TraceDemoModel.tickFps),
+    legacyOptions: const ProgramOptions(altScreen: true, fps: TraceDemoModel.tickFps),
   );
 }
 

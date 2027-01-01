@@ -70,6 +70,6 @@ class FocusBlurModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     FocusBlurModel.initial(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

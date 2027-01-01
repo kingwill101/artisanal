@@ -39,7 +39,7 @@ Future<void> main() async {
   await stdout.flush();
   await Program(
     const _IdleModel(),
-    options: const ProgramOptions(mouseMode: MouseMode.allMotion),
+    legacyOptions: const ProgramOptions(mouseMode: MouseMode.allMotion),
     terminal: terminal,
   ).run();
   stdout.writeln('MOUSE_DISABLE_CALLED=${terminal.disableMouseCalled}');

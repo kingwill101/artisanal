@@ -20,7 +20,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 void main() async {
   await tui.runProgram(
     w.WidgetApp(MotionGlideDemo()),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.none,
     ),

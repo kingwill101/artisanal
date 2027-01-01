@@ -152,5 +152,5 @@ Future<void> main(List<String> args) async {
     useUltravioletInputDecoder: true,
   );
 
-  await tui.runProgram(DaemonComboModel.initial(), options: options);
+  await tui.runProgram(DaemonComboModel.initial(), legacyOptions: options);
 }

@@ -28,7 +28,8 @@ void main() {
         final terminal = runtime.StringTerminal();
         final program = runtime.Program(
           w.WidgetApp(_HoverCmdRuntimeWidget()),
-          options: const runtime.ProgramOptions(
+          // ignore: deprecated_member_use
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,

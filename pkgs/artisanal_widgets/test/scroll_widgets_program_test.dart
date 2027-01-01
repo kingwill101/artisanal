@@ -12,7 +12,8 @@ void main() {
     final app = WidgetApp(_QuitOnQ());
     final program = Program(
       app,
-      options: const ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const ProgramOptions(
         altScreen: false,
         mouse: true,
         useUltravioletRenderer: false,
@@ -44,7 +45,8 @@ void main() {
     final app = WidgetApp(_QuitOnQ());
     final program = Program(
       app,
-      options: const ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const ProgramOptions(
         altScreen: false,
         mouse: true,
         useUltravioletRenderer: false,

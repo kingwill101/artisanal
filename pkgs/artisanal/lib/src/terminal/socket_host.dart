@@ -77,7 +77,7 @@ final class SocketTerminalHostServer implements TerminalHostServer {
       onSession: (socket) async {
         await runProgram(
           modelBuilder(),
-          options: options,
+          legacyOptions: options,
           host: socketHost(
             socket,
             initialSize: initialSize,

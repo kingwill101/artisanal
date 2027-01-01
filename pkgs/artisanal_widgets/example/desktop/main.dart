@@ -38,7 +38,7 @@ Future<void> main() async {
   final app = w.WidgetApp(DesktopDemo());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: tui.MouseMode.allMotion,

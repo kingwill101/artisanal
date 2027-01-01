@@ -83,6 +83,6 @@ tui.Cmd _checkServer() {
 Future<void> main() async {
   await tui.runProgram(
     const HttpModel(),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

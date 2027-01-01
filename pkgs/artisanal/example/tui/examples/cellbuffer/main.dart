@@ -234,7 +234,7 @@ class CellbufferModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     CellbufferModel(),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       hideCursor: true,
       mouseMode: tui.MouseMode.allMotion,

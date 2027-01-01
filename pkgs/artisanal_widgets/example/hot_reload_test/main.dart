@@ -18,7 +18,7 @@ void main() async {
   final app = tui.WidgetApp(_HotReloadRoot(), debugRebuilds: true);
   await runtime.runProgram(
     app,
-    options: const runtime.ProgramOptions(altScreen: true, hotReload: true),
+    legacyOptions: const runtime.ProgramOptions(altScreen: true, hotReload: true),
   );
 }
 

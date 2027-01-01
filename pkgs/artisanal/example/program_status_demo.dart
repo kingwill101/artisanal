@@ -193,7 +193,7 @@ Future<int> _runInteractive({
   }
   await runProgram(
     _DemoModel(autoPlay: autoPlayInitially),
-    options: const ProgramOptions(),
+    legacyOptions: const ProgramOptions(),
   );
   console.writeln('');
   console.writeln(

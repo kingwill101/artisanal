@@ -68,7 +68,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        options: _lifecycleOptions(app: 'demo'),
+        legacyOptions: _lifecycleOptions(app: 'demo'),
         terminal: terminal,
       );
 
@@ -94,7 +94,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _ThrowingModel(),
-        options: _lifecycleOptions(app: 'demo'),
+        legacyOptions: _lifecycleOptions(app: 'demo'),
         terminal: terminal,
       );
 
@@ -112,7 +112,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _ThrowingModel(),
-        options: _lifecycleOptions(app: 'demo', catchPanics: false),
+        legacyOptions: _lifecycleOptions(app: 'demo', catchPanics: false),
         terminal: terminal,
       );
 
@@ -130,7 +130,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        options: _lifecycleOptions(autoProgramStatus: false),
+        legacyOptions: _lifecycleOptions(autoProgramStatus: false),
         terminal: terminal,
       );
 
@@ -143,7 +143,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        options: _lifecycleOptions(app: 'bad app'),
+        legacyOptions: _lifecycleOptions(app: 'bad app'),
         terminal: terminal,
       );
 

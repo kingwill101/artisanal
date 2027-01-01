@@ -62,6 +62,6 @@ class SimpleModel implements Model {
 Future<void> main() async {
   await runProgram(
     const SimpleModel(5),
-    options: const ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

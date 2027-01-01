@@ -33,7 +33,7 @@ void main() async {
   final shell = createHelpViewApp();
   await runtime.runProgram(
     shell,
-    options: const runtime.ProgramOptions(
+    legacyOptions: const runtime.ProgramOptions(
       altScreen: true,
       mouse: true,
       mouseMode: runtime.MouseMode.allMotion,

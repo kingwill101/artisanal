@@ -290,7 +290,7 @@ Options:
 
   await tui.runProgram(
     _LogModel(useUvInput: !legacy, useUvRenderer: uvRenderer),
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
       bracketedPaste: true,

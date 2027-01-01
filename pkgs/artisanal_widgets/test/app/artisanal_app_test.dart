@@ -209,7 +209,8 @@ void main() {
     final program = runtime.Program(
       w.WidgetApp(_PaintFailureWidget()),
       terminal: terminal,
-      options: const runtime.ProgramOptions(
+      // ignore: deprecated_member_use
+      legacyOptions: const runtime.ProgramOptions(
         signalHandlers: false,
         startupProbes: false,
         frameTick: false,

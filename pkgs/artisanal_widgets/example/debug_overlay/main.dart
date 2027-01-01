@@ -23,7 +23,7 @@ void main() async {
   final app = WidgetApp(DebugOverlayDemo());
   await tui.runProgram(
     app,
-    options: tui.ProgramOptions(
+    legacyOptions: tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
       diagnostics: tui.ProgramDiagnosticsOptions(initiallyVisible: true),

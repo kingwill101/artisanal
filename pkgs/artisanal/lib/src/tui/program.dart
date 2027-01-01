@@ -38,6 +38,7 @@ import 'package:ultraviolet/terminal.dart';
 import '../uv/tui_adapter.dart' show UvTuiInputParser;
 import 'hot_reload_mixin.dart';
 import 'program_devtools.dart';
+import 'program_option.dart';
 
 import 'package:ultraviolet/input.dart' as uvev;
 
@@ -426,7 +427,7 @@ class ProgramOptions {
   /// // Static UI that only updates on input
   /// final program = Program(
   ///   MyStaticModel(),
-  ///   options: ProgramOptions(frameTick: false),
+  ///   legacyOptions: ProgramOptions(frameTick: false),
   /// );
   /// ```
   final bool frameTick;
@@ -884,7 +885,7 @@ class ProgramOptions {
   /// ```dart
   /// final program = Program(
   ///   MyStaticModel(),
-  ///   options: ProgramOptions().withoutFrameTick(),
+  ///   legacyOptions: ProgramOptions().withoutFrameTick(),
   /// );
   /// ```
   ProgramOptions withoutFrameTick() => copyWith(frameTick: false);
@@ -1147,6 +1148,89 @@ ProgramHostBinding _resolveProgramHost({
   );
 }
 
+final class _ResolvedProgramSetup {
+  const _ResolvedProgramSetup({
+    required this.config,
+    required this.legacyOptions,
+    this.terminal,
+  });
+
+  final ProgramConfig config;
+  final ProgramOptions legacyOptions;
+  final TuiTerminal? terminal;
+}
+
+/// Resolves caller options (or legacy options) and binds the host once.
+///
+/// The resolver path starts from core defaults, applies [ProgramConfig.resolve]
+/// with no host/package defaults (the built-in hosts provide no default
+/// values; their `inputTTY` adjustments are applied through the binding layer
+/// below) and then lets the host binding rewrite the derived snapshot exactly
+/// as it does for legacy options. Fields the legacy options shape cannot
+/// represent (filter/interceptor chains, cancellation factories and timeout,
+/// and `.noInput()`) are preserved from the resolved config when the host
+/// leaves the corresponding legacy fields untouched.
+_ResolvedProgramSetup _resolveProgramSetup({
+  required List<ProgramOption> options,
+  required ProgramOptions? legacyOptions,
+  ProgramHost? host,
+  TuiTerminal? terminal,
+  bool disableCatchPanics = false,
+}) {
+  if (options.isNotEmpty && legacyOptions != null) {
+    throw ArgumentError(
+      'Provide either ProgramOption options or legacyOptions, not both.',
+    );
+  }
+
+  if (legacyOptions != null) {
+    final binding = _resolveProgramHost(
+      options: legacyOptions,
+      host: host,
+      terminal: terminal,
+    );
+    var config = programConfigFromLegacyOptions(binding.options);
+    var snapshot = binding.options;
+    if (disableCatchPanics) {
+      config = programConfigWithCatchPanics(config, false);
+      snapshot = snapshot.copyWith(catchPanics: false);
+    }
+    return _ResolvedProgramSetup(
+      config: config,
+      legacyOptions: snapshot,
+      terminal: binding.terminal,
+    );
+  }
+
+  final baseConfig = ProgramConfig.resolve(
+    hostDefaults: const [],
+    packageDefaults: const [],
+    options: options,
+  );
+  final hostInput = baseConfig.toProgramOptions();
+  final binding = _resolveProgramHost(
+    options: hostInput,
+    host: host,
+    terminal: terminal,
+  );
+  var config = identical(binding.options, hostInput)
+      ? baseConfig
+      : programConfigFromLegacyOptions(
+          binding.options,
+          base: baseConfig,
+          hostInput: hostInput,
+        );
+  if (disableCatchPanics) {
+    config = programConfigWithCatchPanics(config, false);
+  }
+  return _ResolvedProgramSetup(
+    config: config,
+    // Derived once from the resolved snapshot for untouched legacy reads.
+    legacyOptions: config.toProgramOptions(),
+    terminal: binding.terminal,
+  );
+}
+
 /// Error thrown when a program is cancelled via an external signal.
 class ProgramCancelledError implements Exception {
   @override
@@ -1180,15 +1264,19 @@ class ProgramCancelledError implements Exception {
 /// void main() async {
 ///   final program = Program(
 ///     MyModel(),
-///     options: ProgramOptions(
-///       altScreen: true,
-///       mouse: true,
-///       fps: 30,
-///     ),
+///     options: [
+///       .fullScreen(),
+///       .mouseCellMotion(),
+///       .fps(30),
+///     ],
 ///   );
 ///   await program.run();
 /// }
-/// ```
+///
+/// The legacy `ProgramOptions` value is accepted through the deprecated
+/// `legacyOptions` parameter during the v1 migration. Passing both it and a
+/// non-empty `options` list throws [ArgumentError]; passing `options` alone
+/// always resolves through [ProgramConfig.resolve].
 ///
 /// ## Panic Recovery
 ///
@@ -1200,7 +1288,7 @@ class ProgramCancelledError implements Exception {
 /// // Disable panic catching for debugging
 /// final program = Program(
 ///   MyModel(),
-///   options: ProgramOptions().withoutCatchPanics(),
+///   options: [.catchPanics(false)],
 /// );
 /// ```
 ///
@@ -1211,13 +1299,15 @@ class ProgramCancelledError implements Exception {
 /// ```dart
 /// final program = Program(
 ///   MyModel(),
-///   options: ProgramOptions().withFilter((model, msg) {
-///     // Prevent quit if there are unsaved changes
-///     if (msg is QuitMsg && model is MyModel && model.hasUnsavedChanges) {
-///       return const ShowSavePromptMsg();
-///     }
-///     return msg; // Allow message through
-///   }),
+///   options: [
+///     .filter((model, msg) {
+///       // Prevent quit if there are unsaved changes
+///       if (msg is QuitMsg && model is MyModel && model.hasUnsavedChanges) {
+///         return const ShowSavePromptMsg();
+///       }
+///       return msg; // Allow message through
+///     }),
+///   ],
 /// );
 /// ```
 /// The runtime that manages the TUI event loop and rendering.
@@ -1232,28 +1322,43 @@ class ProgramCancelledError implements Exception {
 /// {@category TUI}
 class Program<M extends Model> with HotReloadMixin {
   /// Creates a new TUI program with the given initial model.
+  ///
+  /// Supply [options] with typed [ProgramOption] values. The deprecated
+  /// [legacyOptions] parameter remains during the v1 migration and must not be
+  /// combined with a non-empty [options] list.
   Program(
     M initialModel, {
-    ProgramOptions options = const ProgramOptions(),
+    List<ProgramOption> options = const [],
+    @Deprecated('Use the ProgramOption list instead')
+    ProgramOptions? legacyOptions,
     ProgramHost? host,
     TuiTerminal? terminal,
     TuiRenderer? renderer,
   }) : this._resolved(
          initialModel,
-         _resolveProgramHost(options: options, host: host, terminal: terminal),
+         _resolveProgramSetup(
+           options: options,
+           legacyOptions: legacyOptions,
+           host: host,
+           terminal: terminal,
+         ),
          renderer: renderer,
        );
 
   Program._resolved(
     this._initialModel,
-    ProgramHostBinding binding, {
+    _ResolvedProgramSetup setup, {
     TuiRenderer? renderer,
-  }) : _options = binding.options,
-       _terminal = binding.terminal,
+  }) : _config = setup.config,
+       _options = setup.legacyOptions,
+       _terminal = setup.terminal,
        _customRenderer = renderer {
-    final options = _options.diagnostics;
+    final options = _config.diagnostics;
+    final devToolsInterceptors = _config.interceptors
+        .whereType<ArtisanalDevTools>()
+        .toList(growable: false);
     if (!const bool.fromEnvironment('dart.vm.product') &&
-        (options != null || _options.interceptor is ArtisanalDevTools)) {
+        (options != null || devToolsInterceptors.isNotEmpty)) {
       _diagnostics = ProgramDiagnostics(
         messageCapacity: options?.maxMessages ?? 500,
       );
@@ -1263,11 +1368,11 @@ class Program<M extends Model> with HotReloadMixin {
           diagnostics: _diagnostics,
         );
       }
-      if (_options.interceptor case final ArtisanalDevTools devTools) {
+      for (final devTools in devToolsInterceptors) {
         devTools.attachDiagnostics(_diagnostics!);
       }
     }
-    final agentOptions = _options.agent;
+    final agentOptions = _config.agent;
     if (agentOptions != null && agentOptions.enabled) {
       final adapter = agentOptions.semantics ?? AgentSemantics();
       // Semantic handlers enqueue ordinary TEA messages through Program.send;
@@ -1287,6 +1392,14 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   final M _initialModel;
+
+  /// Resolved, immutable settings for this session (single source of truth).
+  final ProgramConfig _config;
+
+  /// Legacy [ProgramOptions] view used by untouched read sites.
+  ///
+  /// For legacy launches this is the host-bound caller value; for resolver
+  /// launches it is derived once from [_config]. It is never mutated.
   final ProgramOptions _options;
   TuiTerminal? _terminal;
   AgentRuntime? _agentRuntime;
@@ -1373,8 +1486,8 @@ class Program<M extends Model> with HotReloadMixin {
   DegradationLevel? _lastRenderedDegradationLevel;
   late final RenderBudgetController _renderBudgetController =
       RenderBudgetController(
-        options: _options.renderBudget,
-        frameBudget: Duration(milliseconds: 1000 ~/ _options.fps),
+        options: _config.renderBudget,
+        frameBudget: Duration(milliseconds: 1000 ~/ _config.fps),
       );
 
   /// Frame tick state for FrameTickMsg.
@@ -1390,7 +1503,10 @@ class Program<M extends Model> with HotReloadMixin {
   StreamSubscription<List<int>>? _inputSubscription;
   StreamSubscription<Msg>? _replaySubscription;
   int _replayDepth = 0;
-  StreamSubscription<void>? _cancelSubscription;
+  Timer? _cancelTimeoutTimer;
+  bool _cancelSourcesListening = false;
+  Object? _cancellationError;
+  StackTrace? _cancellationStackTrace;
   bool _macroRecording = false;
   final List<ProgramReplayStep> _macroSteps = <ProgramReplayStep>[];
   DateTime? _lastMacroEventAt;
@@ -1464,7 +1580,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// Sticky cursor visibility override requested by control messages.
   bool? _desiredCursorVisibilityOverride;
 
-  DateTime _now() => _options.nowProvider();
+  DateTime _now() => _config.nowProvider();
   bool? _appliedCursorVisibilityOverride;
 
   /// Monotonic token for released-terminal exec lifecycles.
@@ -1585,6 +1701,11 @@ class Program<M extends Model> with HotReloadMixin {
     _cancelled = false;
     _runFailed = false;
     _cleanedUp = false;
+    _cancelSourcesListening = false;
+    _cancellationError = null;
+    _cancellationStackTrace = null;
+    _cancelTimeoutTimer?.cancel();
+    _cancelTimeoutTimer = null;
     _diagnostics?.reset();
     final programDevTools = _programDevTools;
     if (programDevTools != null) {
@@ -1601,8 +1722,8 @@ class Program<M extends Model> with HotReloadMixin {
     _panic = null;
     _panicStackTrace = null;
 
-    if (_options.captureOutput ||
-        (_options.diagnostics?.captureOutput ?? false)) {
+    if (_config.captureOutput ||
+        (_config.diagnostics?.captureOutput ?? false)) {
       await runZoned(
         _runInner,
         zoneSpecification: ZoneSpecification(
@@ -1623,7 +1744,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// Common run body shared by the zone-wrapped and unwrapped paths.
   Future<void> _runInner() async {
     _programZone = Zone.current;
-    if (_options.catchPanics) {
+    if (_config.catchPanics) {
       await _runWithPanicRecovery();
     } else {
       await _runWithoutPanicRecovery();
@@ -1663,6 +1784,13 @@ class Program<M extends Model> with HotReloadMixin {
       _setupCancelListener();
       await _initialize();
       await _runCompleter!.future;
+      final cancellationError = _cancellationError;
+      if (cancellationError != null) {
+        Error.throwWithStackTrace(
+          cancellationError,
+          _cancellationStackTrace ?? StackTrace.current,
+        );
+      }
     } catch (_) {
       _runFailed = true;
       rethrow;
@@ -1675,14 +1803,63 @@ class Program<M extends Model> with HotReloadMixin {
     }
   }
 
+  /// Starts the configured cancellation sources.
+  ///
+  /// Registration point matches the historical `cancelSignal` listener: after
+  /// terminal setup ([_setup]) and before model initialization ([_initialize]).
+  /// Each factory in [ProgramConfig.cancellations] is invoked once per run.
+  /// The first completion wins — any factory future, the configured timeout, or
+  /// a legacy `cancelSignal` translated into a factory — and cancels the run
+  /// with [ProgramCancelledError]. Listeners are detached in [_cleanup]; an
+  /// arbitrary Dart future cannot itself be cancelled, so late completions are
+  /// ignored. Errors thrown by factories or their futures follow the program's
+  /// [ProgramConfig.catchPanics] policy.
   void _setupCancelListener() {
-    _cancelSubscription?.cancel();
-    final cancelFuture = _options.cancelSignal;
-    if (cancelFuture == null) return;
-    _cancelSubscription = cancelFuture.asStream().listen((_) {
-      _cancelled = true;
+    final cancellations = _config.cancellations;
+    final timeout = _config.timeout;
+    if (cancellations.isEmpty && timeout == null) return;
+
+    _cancelSourcesListening = true;
+    _cancellationError = null;
+    _cancellationStackTrace = null;
+
+    for (final factory in cancellations) {
+      // A synchronous throw propagates out of setup and follows the run
+      // variant's panic policy (print and recover, or rethrow).
+      final future = factory();
+      unawaited(
+        future.then<void>(
+          (_) => _onCancellationTriggered(),
+          onError: (Object error, StackTrace stackTrace) {
+            _handleCancellationError(error, stackTrace);
+          },
+        ),
+      );
+    }
+
+    if (timeout != null) {
+      _cancelTimeoutTimer = Timer(timeout, _onCancellationTriggered);
+    }
+  }
+
+  void _onCancellationTriggered() {
+    if (!_cancelSourcesListening || !_running) return;
+    _cancelled = true;
+    _quit();
+  }
+
+  void _handleCancellationError(Object error, StackTrace stackTrace) {
+    if (!_cancelSourcesListening || !_running) return;
+    if (_config.catchPanics) {
+      _panic ??= error;
+      _panicStackTrace ??= stackTrace;
       _quit();
-    });
+    } else {
+      _cancellationError ??= error;
+      _cancellationStackTrace ??= stackTrace;
+      _runFailed = true;
+      _quit();
+    }
   }
 
   /// Prints a formatted panic message to stderr.
@@ -1730,7 +1907,7 @@ class Program<M extends Model> with HotReloadMixin {
 
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
-        if (frameCount >= _options.maxStackFrames) {
+        if (frameCount >= _config.maxStackFrames) {
           platform.stderrWriteln(colored('  ... and more frames', dim));
           break;
         }
@@ -1771,8 +1948,8 @@ class Program<M extends Model> with HotReloadMixin {
   /// Sets up the terminal and renderer.
   Future<void> _setup() async {
     _terminal ??= platform.createDefaultTerminal(
-      inputTTY: _options.inputTTY,
-      output: _options.output,
+      inputTTY: _config.inputTTY,
+      output: _config.output,
     );
 
     // Enable raw mode for character-by-character input
@@ -1783,34 +1960,34 @@ class Program<M extends Model> with HotReloadMixin {
       );
       _trace(
         'setup options altScreen=${_options.altScreen} '
-        'mouse=${_effectiveMouseMode()} '
-        'fps=${_options.fps} '
-        'uvRenderer=${_options.useUltravioletRenderer} '
-        'uvInput=${_options.useUltravioletInputDecoder} '
-        'disableRenderer=${_options.disableRenderer} '
-        'replay=${_options.replay != null} '
-        'blockInputWhileReplay=${_options.blockInputWhileReplay}',
+        'mouse=${_config.mouseMode} '
+        'fps=${_config.fps} '
+        'uvRenderer=${_config.useUltravioletRenderer} '
+        'uvInput=${_config.useUltravioletInputDecoder} '
+        'disableRenderer=${_config.disableRenderer} '
+        'replay=${_config.replay != null} '
+        'blockInputWhileReplay=${_config.blockInputWhileReplay}',
       );
     }
 
     // Set startup title if provided
-    if (_options.startupTitle != null) {
-      _terminal!.write('\x1b]0;${_options.startupTitle}\x07');
-      _appliedWindowTitle = _options.startupTitle;
+    if (_config.startupTitle != null) {
+      _terminal!.write('\x1b]0;${_config.startupTitle}\x07');
+      _appliedWindowTitle = _config.startupTitle;
     }
 
     // Set up renderer based on options
-    final effectiveMode = _options.effectiveScreenMode;
+    final effectiveMode = _config.screenMode;
     final rendererOptions = TuiRendererOptions(
-      fps: _options.fps,
+      fps: _config.fps,
       altScreen:
-          effectiveMode == ScreenMode.fullScreen && !_options.disableRenderer,
-      hideCursor: _options.hideCursor && !_options.disableRenderer,
-      ansiCompress: _options.ansiCompress,
+          effectiveMode == ScreenMode.fullScreen && !_config.disableRenderer,
+      hideCursor: _config.hideCursor && !_config.disableRenderer,
+      ansiCompress: _config.ansiCompress,
       screenMode: effectiveMode,
-      inlineHeight: _options.inlineHeight,
-      uiAnchor: _options.uiAnchor,
-      fixedViewport: _options.fixedViewport,
+      inlineHeight: _config.inlineHeight,
+      uiAnchor: _config.uiAnchor,
+      fixedViewport: _config.fixedViewport,
     );
 
     // Install backend/signal listeners before enabling any terminal
@@ -1819,7 +1996,7 @@ class Program<M extends Model> with HotReloadMixin {
     // terminal garbled. Early shutdown requests are latched in
     // _handleBackendShutdown and honored by _initialize.
     _setupBackendLifecycleListeners();
-    if (_options.signalHandlers) {
+    if (_config.signalHandlers) {
       _setupSignalHandlers(
         handleInterrupt: _backendShutdownSubscription == null,
         handleResize: _backendResizeSubscription == null,
@@ -1831,27 +2008,29 @@ class Program<M extends Model> with HotReloadMixin {
     // Enable mouse tracking if requested
     _applyMouseMode();
     if (TuiTrace.enabled) {
-      _trace('setup mouse mode=${_effectiveMouseMode()}');
+      _trace('setup mouse mode=${_config.mouseMode}');
     }
 
     // Enable bracketed paste if requested
-    if (_options.bracketedPaste) {
+    if (_config.bracketedPaste) {
       _setDesiredBracketedPaste(true);
     }
 
     // Start listening for input
     _startInputListener();
 
-    // Bind DevTools bridge if the interceptor supports it.
-    if (_options.interceptor case final ArtisanalDevTools dt) {
-      dt.bindOptions(_options);
+    // Bind DevTools bridge if an interceptor supports it.
+    for (final interceptor in _config.interceptors) {
+      if (interceptor case final ArtisanalDevTools dt) {
+        dt.bindOptions(_options);
+      }
     }
   }
 
   void _createRenderer(TuiRendererOptions options) {
-    if (_options.disableRenderer) {
+    if (_config.disableRenderer) {
       _renderer = SimpleTuiRenderer(terminal: _terminal!, options: options);
-    } else if (_options.useUltravioletRenderer ||
+    } else if (_config.useUltravioletRenderer ||
         options.screenMode == ScreenMode.fixed) {
       _renderer = UltravioletTuiRenderer(
         terminal: _terminal!,
@@ -1877,7 +2056,7 @@ class Program<M extends Model> with HotReloadMixin {
     // program actually renders with, including custom/browser renderers.
     final metrics = _renderer!.metrics;
     if (metrics != null) {
-      metrics.targetFps = _options.fps.toDouble();
+      metrics.targetFps = _config.fps.toDouble();
     }
   }
 
@@ -1962,7 +2141,7 @@ class Program<M extends Model> with HotReloadMixin {
     if (skipPostRenderStartupProbes) {
       _syncModelOptionalTimers();
       await _startAgentTransportIfEnabled();
-      _options.interceptor?.onStart(send);
+      _notifyInterceptorsOnStart();
       _startReplay();
       if (await _shouldInitializeHotReload()) {
         await initializeHotReload();
@@ -2008,7 +2187,7 @@ class Program<M extends Model> with HotReloadMixin {
     await _startAgentTransportIfEnabled();
 
     // Start automation hooks after the first stable frame is rendered.
-    _options.interceptor?.onStart(send);
+    _notifyInterceptorsOnStart();
     _startReplay();
 
     // Initialize hot reload after the model and first render are ready.
@@ -2019,8 +2198,14 @@ class Program<M extends Model> with HotReloadMixin {
     }
   }
 
+  void _notifyInterceptorsOnStart() {
+    for (final interceptor in _config.interceptors) {
+      interceptor.onStart(send);
+    }
+  }
+
   void _startReplay() {
-    final replay = _options.replay;
+    final replay = _config.replay;
     if (replay == null || _replaySubscription != null) return;
     _startReplayStream(replay.toStream(), parser: 'replay');
   }
@@ -2031,7 +2216,7 @@ class Program<M extends Model> with HotReloadMixin {
     if (TuiTrace.enabled) {
       _trace(
         'replay stream start parser=$parser '
-        'blockInputWhileReplay=${_options.blockInputWhileReplay}',
+        'blockInputWhileReplay=${_config.blockInputWhileReplay}',
         tag: TraceTag.input,
       );
     }
@@ -2083,13 +2268,13 @@ class Program<M extends Model> with HotReloadMixin {
   /// Starts a periodic timer to send render metrics to the model.
   void _startMetricsTimer() {
     if (_metricsTimer != null) return;
-    if (_options.metricsInterval <= Duration.zero) return;
+    if (_config.metricsInterval <= Duration.zero) return;
     if (_model case RenderMetricsModel(:final wantsRenderMetrics)
         when !wantsRenderMetrics) {
       return;
     }
 
-    _metricsTimer = Timer.periodic(_options.metricsInterval, (_) {
+    _metricsTimer = Timer.periodic(_config.metricsInterval, (_) {
       if (_terminalReleased) return;
       final metrics = _renderer?.metrics;
       if (metrics != null) {
@@ -2098,20 +2283,26 @@ class Program<M extends Model> with HotReloadMixin {
     });
   }
 
+  /// Effective frame-tick demand for the current model/config.
+  ///
+  /// Transitional rule: a [FrameTickModel]'s [FrameTickModel.wantsFrameTicks]
+  /// is authoritative; other models fall back to [ProgramConfig.frameTick].
+  /// The legacy boolean is removed in v1 once all consumers declare demand.
+  bool get _effectiveFrameTickDemand => switch (_model) {
+    FrameTickModel(:final wantsFrameTicks) => wantsFrameTicks,
+    _ => _config.frameTick,
+  };
+
   /// Starts the automatic frame tick timer.
   ///
-  /// When [ProgramOptions.frameTick] is enabled, this sends [FrameTickMsg]
-  /// at regular intervals based on the configured [ProgramOptions.fps].
+  /// Sends [FrameTickMsg] at regular intervals based on
+  /// [ProgramConfig.fps] when [_effectiveFrameTickDemand] is true.
   void _startFrameTickTimer() {
     if (_frameTickTimer != null) return;
-    if (!_options.frameTick) return;
-    if (_model case FrameTickModel(:final wantsFrameTicks)
-        when !wantsFrameTicks) {
-      return;
-    }
+    if (!_effectiveFrameTickDemand) return;
 
     // Calculate interval from fps
-    final intervalMs = (1000 / _options.fps).round();
+    final intervalMs = (1000 / _config.fps).round();
     final interval = Duration(milliseconds: intervalMs);
 
     // Initialize frame tick state
@@ -2158,7 +2349,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   void _syncModelOptionalTimers() {
     // Render metrics timer.
-    if (_options.metricsInterval <= Duration.zero) {
+    if (_config.metricsInterval <= Duration.zero) {
       _stopMetricsTimer();
     } else {
       final wantsMetrics = switch (_model) {
@@ -2173,18 +2364,10 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     // Frame tick timer.
-    if (!_options.frameTick) {
-      _stopFrameTickTimer();
+    if (_effectiveFrameTickDemand) {
+      _startFrameTickTimer();
     } else {
-      final wantsTicks = switch (_model) {
-        FrameTickModel(:final wantsFrameTicks) => wantsFrameTicks,
-        _ => true,
-      };
-      if (wantsTicks) {
-        _startFrameTickTimer();
-      } else {
-        _stopFrameTickTimer();
-      }
+      _stopFrameTickTimer();
     }
   }
 
@@ -2217,7 +2400,7 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
 
-    if (_options.sendInterrupt) {
+    if (_config.sendInterrupt) {
       send(const InterruptMsg());
     } else {
       send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
@@ -2248,7 +2431,7 @@ class Program<M extends Model> with HotReloadMixin {
   }) {
     if (handleInterrupt) {
       _sigintSubscription = platform.watchSigint(() {
-        if (_options.sendInterrupt) {
+        if (_config.sendInterrupt) {
           send(const InterruptMsg());
         } else {
           send(const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)));
@@ -2333,10 +2516,12 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Starts listening for terminal input.
   void _startInputListener() {
+    // `.noInput()` never subscribes to any input source.
+    if (_config.inputDisabled) return;
     // Use custom input stream if provided, otherwise use terminal input
     final inputStream =
-        _options.input ??
-        ((_options.inputTTY && _terminal is! SplitTerminal)
+        _config.input ??
+        ((_config.inputTTY && _terminal is! SplitTerminal)
             ? _openTtyInput()
             : null) ??
         _terminal!.input;
@@ -2501,7 +2686,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// Handles raw input bytes from the terminal.
   void _handleInput(List<int> bytes) {
     if (TuiTrace.enabled) {
-      final pendingInput = _options.useUltravioletInputDecoder
+      final pendingInput = _config.useUltravioletInputDecoder
           ? _uvInputParser.hasPending
           : _keyParser.hasPending;
       _trace(
@@ -2511,7 +2696,7 @@ class Program<M extends Model> with HotReloadMixin {
       );
     }
 
-    if (_options.blockInputWhileReplay && _isReplayActive) {
+    if (_config.blockInputWhileReplay && _isReplayActive) {
       if (TuiTrace.enabled) {
         _trace(
           'input dropped while replay active bytes=${bytes.length}',
@@ -2521,7 +2706,7 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
 
-    if (_options.useUltravioletInputDecoder) {
+    if (_config.useUltravioletInputDecoder) {
       _inputTimeoutTimer?.cancel();
 
       final msgs = _collapseLikelyRunePaste(
@@ -2547,7 +2732,7 @@ class Program<M extends Model> with HotReloadMixin {
       _dispatchParsedInputBatch(coalesced);
 
       if (_uvInputParser.hasPending) {
-        _inputTimeoutTimer = Timer(_options.inputTimeout, () {
+        _inputTimeoutTimer = Timer(_config.inputTimeout, () {
           if (!_running) return;
           final flushed = _collapseLikelyRunePaste(
             _uvInputParser.parseAll(const [], expired: true),
@@ -2581,7 +2766,7 @@ class Program<M extends Model> with HotReloadMixin {
     final results = _keyParser.parseAll(bytes);
     _dispatchLegacyResults(results, flush: false);
     if (_keyParser.hasPending) {
-      _inputTimeoutTimer = Timer(_options.inputTimeout, () {
+      _inputTimeoutTimer = Timer(_config.inputTimeout, () {
         if (!_running) return;
         _dispatchLegacyResults(_keyParser.flush(), flush: true);
       });
@@ -2802,9 +2987,9 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   Future<void> _runPreRenderStartupProbesIfNeeded() async {
-    if (_options.disableRenderer) return;
-    if (!_options.useUltravioletRenderer) return;
-    if (!_options.useUltravioletInputDecoder) return;
+    if (_config.disableRenderer) return;
+    if (!_config.useUltravioletRenderer) return;
+    if (!_config.useUltravioletInputDecoder) return;
     final term = _terminal;
     if (term == null) return;
     if (!_shouldRunStartupProbes(term)) return;
@@ -2818,11 +3003,11 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   Future<void> _runPostRenderStartupProbesIfNeeded() async {
-    if (_options.disableRenderer) return;
-    if (!_options.useUltravioletRenderer) return;
-    if (!_options.useUltravioletInputDecoder) return;
-    if (_options.effectiveScreenMode != ScreenMode.fullScreen &&
-        _options.startupProbes != true) {
+    if (_config.disableRenderer) return;
+    if (!_config.useUltravioletRenderer) return;
+    if (!_config.useUltravioletInputDecoder) return;
+    if (_config.screenMode != ScreenMode.fullScreen &&
+        _config.startupProbes != true) {
       return;
     }
     final term = _terminal;
@@ -2834,7 +3019,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     // Avoid messing with normal terminal output in inline mode. Users can
     // always override via UV_EMOJI_WIDTH/EMOJI_WIDTH if needed.
-    if (_options.effectiveScreenMode == ScreenMode.fullScreen) {
+    if (_config.screenMode == ScreenMode.fullScreen) {
       final override =
           platform.environment['UV_EMOJI_WIDTH'] ??
           platform.environment['EMOJI_WIDTH'];
@@ -2862,17 +3047,23 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   bool _shouldRunStartupProbes(TuiTerminal term) {
+    // `.noInput()` suppresses every query that needs a reply, since no input
+    // subscription exists to receive it.
+    if (_config.inputDisabled) return false;
     if (!term.supportsAnsi || !term.isTerminal) return false;
-    final explicit = _options.startupProbes;
+    final explicit = _config.startupProbes;
     // A callback-backed display sink cannot answer terminal queries. Avoid
     // sending startup probes into the capture stream unless the caller has
     // explicitly opted into that behavior.
-    if (_options.output != null && explicit != true) return false;
+    if (_config.output != null && explicit != true) return false;
     if (explicit != null) return explicit;
     return platform.canProbeTerminal(term);
   }
 
   /// Sends a message to the program.
+  ///
+  /// Interceptors observe and may transform or drop the message before it is
+  /// queued; filters run later in declaration order before [Model.update].
   ///
   /// The message will be processed through [Model.update] and
   /// the view will be re-rendered.
@@ -2889,8 +3080,7 @@ class Program<M extends Model> with HotReloadMixin {
       _startupProbes?.abort();
     }
 
-    final interceptor = _options.interceptor;
-    if (interceptor != null) {
+    for (final interceptor in _config.interceptors) {
       final intercepted = interceptor.onSend(msg);
       if (intercepted == null) {
         if (TuiTrace.enabled) {
@@ -3009,7 +3199,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// Starts the optional loopback agent transport after the first frame is
   /// ready. Never prevents TUI startup on failure.
   Future<void> _startAgentTransportIfEnabled() async {
-    final agentOptions = _options.agent;
+    final agentOptions = _config.agent;
     final runtime = _agentRuntime;
     if (agentOptions == null || !agentOptions.enabled || runtime == null) {
       return;
@@ -3210,8 +3400,8 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
 
-    final interceptor = _options.interceptor;
-    final processSw = interceptor == null && _diagnostics == null
+    final interceptors = _config.interceptors;
+    final processSw = interceptors.isEmpty && _diagnostics == null
         ? null
         : (Stopwatch()..start());
 
@@ -3259,9 +3449,10 @@ class Program<M extends Model> with HotReloadMixin {
         }
       }
 
-      // Apply message filter if configured
-      if (_options.filter != null) {
-        final filteredMsg = _options.filter!(_model!, msg);
+      // Apply message filters in declaration order; each transformed message
+      // passes to the next filter and any null result drops the message.
+      for (final filter in _config.filters) {
+        final filteredMsg = filter(_model!, msg);
         if (filteredMsg == null) {
           // Message was filtered out
           return;
@@ -3329,13 +3520,17 @@ class Program<M extends Model> with HotReloadMixin {
           }
           _model = updated;
           // Update DevTools snapshot.
-          if (_options.interceptor case final ArtisanalDevTools dt) {
-            dt.updateModelSnapshot(updated);
+          for (final interceptor in _config.interceptors) {
+            if (interceptor case final ArtisanalDevTools dt) {
+              dt.updateModelSnapshot(updated);
+            }
           }
           scheduleRender();
           if (processSw != null) {
             processSw.stop();
-            interceptor!.onProcessed(msg, processSw.elapsed);
+            for (final interceptor in interceptors) {
+              interceptor.onProcessed(msg, processSw.elapsed);
+            }
           }
           span.end();
           return;
@@ -3353,8 +3548,10 @@ class Program<M extends Model> with HotReloadMixin {
       _model = newModel;
 
       // Update DevTools model snapshot for state inspection.
-      if (_options.interceptor case final ArtisanalDevTools dt) {
-        dt.updateModelSnapshot(newModel);
+      for (final interceptor in _config.interceptors) {
+        if (interceptor case final ArtisanalDevTools dt) {
+          dt.updateModelSnapshot(newModel);
+        }
       }
 
       // The model may have toggled optional runtime feeds (frame ticks /
@@ -3398,7 +3595,9 @@ class Program<M extends Model> with HotReloadMixin {
         processSw.stop();
         _diagnostics?.recordMessage(msg, processSw.elapsed);
         _programDevTools?.diagnosticsChanged();
-        interceptor?.onProcessed(msg, processSw.elapsed);
+        for (final interceptor in interceptors) {
+          interceptor.onProcessed(msg, processSw.elapsed);
+        }
       }
     }
   }
@@ -3685,17 +3884,17 @@ class Program<M extends Model> with HotReloadMixin {
     // Re-enable raw mode
     _terminal?.enableRawMode();
 
-    final effectiveMode = _options.effectiveScreenMode;
+    final effectiveMode = _config.screenMode;
     final rendererOptions = TuiRendererOptions(
-      fps: _options.fps,
+      fps: _config.fps,
       altScreen:
-          effectiveMode == ScreenMode.fullScreen && !_options.disableRenderer,
-      hideCursor: _options.hideCursor && !_options.disableRenderer,
-      ansiCompress: _options.ansiCompress,
+          effectiveMode == ScreenMode.fullScreen && !_config.disableRenderer,
+      hideCursor: _config.hideCursor && !_config.disableRenderer,
+      ansiCompress: _config.ansiCompress,
       screenMode: effectiveMode,
-      inlineHeight: _options.inlineHeight,
-      uiAnchor: _options.uiAnchor,
-      fixedViewport: _options.fixedViewport,
+      inlineHeight: _config.inlineHeight,
+      uiAnchor: _config.uiAnchor,
+      fixedViewport: _config.fixedViewport,
     );
     _setupRenderer(rendererOptions);
     _appliedCursorVisibilityOverride = null;
@@ -3769,13 +3968,8 @@ class Program<M extends Model> with HotReloadMixin {
     _render();
   }
 
-  MouseMode _effectiveMouseMode() {
-    if (_options.mouseMode != MouseMode.none) return _options.mouseMode;
-    return _options.mouse ? MouseMode.cellMotion : MouseMode.none;
-  }
-
   void _applyMouseMode() {
-    _setDesiredMouseMode(_effectiveMouseMode());
+    _setDesiredMouseMode(_config.mouseMode);
   }
 
   void _setDesiredMouseMode(MouseMode mode) {
@@ -3874,7 +4068,7 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   String? _restoreWindowTitle() =>
-      _releasedWindowTitle ?? _lastView?.windowTitle ?? _options.startupTitle;
+      _releasedWindowTitle ?? _lastView?.windowTitle ?? _config.startupTitle;
 
   void _applyWindowTitle(String? title) {
     if (title == null) return;
@@ -3921,7 +4115,7 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   bool _rendererHandlesCursorLifecycle() {
-    if (_options.disableRenderer || !_options.hideCursor) return false;
+    if (_config.disableRenderer || !_config.hideCursor) return false;
     final renderer = _renderer;
     return renderer is FullScreenTuiRenderer ||
         renderer is UltravioletTuiRenderer;
@@ -3964,11 +4158,11 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _resetViewScopedTerminalMetadata() {
-    _applyWindowTitle(_options.startupTitle);
+    _applyWindowTitle(_config.startupTitle);
     _viewAltScreenOverride = null;
     _applyDynamicAltScreen();
     _setDesiredFocusReporting(false);
-    _setDesiredBracketedPaste(_options.bracketedPaste);
+    _setDesiredBracketedPaste(_config.bracketedPaste);
     _applyMouseMode();
     _setDesiredKeyboardEnhancementFlags(0);
     _resetProgressBarIfOverridden();
@@ -4038,7 +4232,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     // Send SIGTSTP to suspend (Unix only) unless the caller explicitly wants
     // the release/restore lifecycle without suspending the parent process.
-    if (_options.sendSuspendSignal) {
+    if (_config.sendSuspendSignal) {
       platform.killProcess(platform.processId);
     }
 
@@ -4050,17 +4244,17 @@ class Program<M extends Model> with HotReloadMixin {
       _appliedDynamicAltScreen = true;
     }
 
-    final effectiveMode = _options.effectiveScreenMode;
+    final effectiveMode = _config.screenMode;
     final rendererOptions = TuiRendererOptions(
-      fps: _options.fps,
+      fps: _config.fps,
       altScreen:
-          effectiveMode == ScreenMode.fullScreen && !_options.disableRenderer,
-      hideCursor: _options.hideCursor && !_options.disableRenderer,
-      ansiCompress: _options.ansiCompress,
+          effectiveMode == ScreenMode.fullScreen && !_config.disableRenderer,
+      hideCursor: _config.hideCursor && !_config.disableRenderer,
+      ansiCompress: _config.ansiCompress,
       screenMode: effectiveMode,
-      inlineHeight: _options.inlineHeight,
-      uiAnchor: _options.uiAnchor,
-      fixedViewport: _options.fixedViewport,
+      inlineHeight: _config.inlineHeight,
+      uiAnchor: _config.uiAnchor,
+      fixedViewport: _config.fixedViewport,
     );
     _setupRenderer(rendererOptions);
     _appliedCursorVisibilityOverride = null;
@@ -4178,7 +4372,9 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     final shouldCaptureNativeFrames =
-        (_options.interceptor?.wantsNativeFrames ?? false) ||
+        _config.interceptors.any(
+          (interceptor) => interceptor.wantsNativeFrames,
+        ) ||
         TuiEvidence.captureFramesEnabled;
     switch (_renderer) {
       case NativeFrameInspectableRenderer inspector:
@@ -4225,13 +4421,11 @@ class Program<M extends Model> with HotReloadMixin {
         height: _lastRenderHeight,
         nativeSpanDelta: nativeSpanDelta,
       );
-      _options.interceptor?.onRendered(
+      _notifyInterceptorsRendered(
         renderGeneration: _renderGeneration,
         view: effectiveView,
         degradationLevel: degradationLevel,
         renderDuration: renderSw.elapsed,
-        width: _lastRenderWidth,
-        height: _lastRenderHeight,
         nativeFrame: nativeFrame,
         nativeDelta: nativeDelta,
         nativeCellDelta: nativeCellDelta,
@@ -4302,7 +4496,7 @@ class Program<M extends Model> with HotReloadMixin {
     if (view.windowTitle != null) {
       _applyWindowTitle(view.windowTitle!);
     } else {
-      _applyWindowTitle(_options.startupTitle);
+      _applyWindowTitle(_config.startupTitle);
     }
 
     if (view.backgroundColor != null) {
@@ -4339,7 +4533,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     _setDesiredFocusReporting(view.reportFocus ?? false);
 
-    _setDesiredBracketedPaste(view.bracketedPaste ?? _options.bracketedPaste);
+    _setDesiredBracketedPaste(view.bracketedPaste ?? _config.bracketedPaste);
 
     if (view.mouseMode != null) {
       if (TuiTrace.enabled) {
@@ -4384,6 +4578,32 @@ class Program<M extends Model> with HotReloadMixin {
     }
   }
 
+  void _notifyInterceptorsRendered({
+    required int renderGeneration,
+    required Object view,
+    required DegradationLevel degradationLevel,
+    required Duration renderDuration,
+    TerminalNativeFrame? nativeFrame,
+    TerminalNativeDeltaFrame? nativeDelta,
+    TerminalNativeCellDeltaFrame? nativeCellDelta,
+    List<TerminalNativeSpanDelta>? nativeSpanDelta,
+  }) {
+    for (final interceptor in _config.interceptors) {
+      interceptor.onRendered(
+        renderGeneration: renderGeneration,
+        view: view,
+        degradationLevel: degradationLevel,
+        renderDuration: renderDuration,
+        width: _lastRenderWidth,
+        height: _lastRenderHeight,
+        nativeFrame: nativeFrame,
+        nativeDelta: nativeDelta,
+        nativeCellDelta: nativeCellDelta,
+        nativeSpanDelta: nativeSpanDelta,
+      );
+    }
+  }
+
   /// Forces a re-render, bypassing the skip-if-unchanged optimization.
   void _forceRender() {
     if (_model == null || _renderer == null) return;
@@ -4414,7 +4634,9 @@ class Program<M extends Model> with HotReloadMixin {
     }
 
     final shouldCaptureNativeFrames =
-        (_options.interceptor?.wantsNativeFrames ?? false) ||
+        _config.interceptors.any(
+          (interceptor) => interceptor.wantsNativeFrames,
+        ) ||
         TuiEvidence.captureFramesEnabled;
     switch (_renderer) {
       case NativeFrameInspectableRenderer inspector:
@@ -4447,13 +4669,11 @@ class Program<M extends Model> with HotReloadMixin {
           }
         : null;
     final nativeSpanDelta = nativeCellDelta?.spanDeltas;
-    _options.interceptor?.onRendered(
+    _notifyInterceptorsRendered(
       renderGeneration: _renderGeneration,
       view: effectiveView,
       degradationLevel: degradationLevel,
       renderDuration: Duration.zero,
-      width: _lastRenderWidth,
-      height: _lastRenderHeight,
       nativeFrame: nativeFrame,
       nativeDelta: nativeDelta,
       nativeCellDelta: nativeCellDelta,
@@ -4518,7 +4738,7 @@ class Program<M extends Model> with HotReloadMixin {
     } catch (e, st) {
       // If panic catching is enabled, store and quit
       // Otherwise, rethrow
-      if (_options.catchPanics) {
+      if (_config.catchPanics) {
         _panic = e;
         _panicStackTrace = st;
         _quit();
@@ -4571,7 +4791,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// spurious `HotReloadStatusMsg` messages in environments without a VM
   /// service (tests, AOT builds, etc.).
   Future<bool> _shouldInitializeHotReload() async {
-    final opt = _options.hotReload;
+    final opt = _config.hotReload;
     if (opt == false) return false;
     if (opt == true) return true;
 
@@ -4760,7 +4980,7 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _emitAutoProgramStatus() {
-    if (!_options.autoProgramStatus) return;
+    if (!_config.autoProgramStatus) return;
     final terminal = _terminal;
     if (terminal == null || !terminal.supportsAnsi || !terminal.isTerminal) {
       return;
@@ -4770,7 +4990,7 @@ class Program<M extends Model> with HotReloadMixin {
         : _cancelled
         ? ProgramStatusState.idle
         : ProgramStatusState.done;
-    final app = _options.programStatusApp;
+    final app = _config.programStatusApp;
     ProgramStatus build(String? app) => ProgramStatus(state: state, app: app);
     ProgramStatus status;
     try {
@@ -4839,8 +5059,9 @@ class Program<M extends Model> with HotReloadMixin {
     await tryAsync(() async => _inputSubscription?.cancel());
     _inputSubscription = null;
     await tryAsync(() async => _cancelReplayStream());
-    await tryAsync(() async => _cancelSubscription?.cancel());
-    _cancelSubscription = null;
+    _cancelSourcesListening = false;
+    trySync(() => _cancelTimeoutTimer?.cancel());
+    _cancelTimeoutTimer = null;
 
     // Cancel signal subscriptions
     await tryAsync(() async => _sigintSubscription?.cancel());
@@ -4902,7 +5123,9 @@ class Program<M extends Model> with HotReloadMixin {
     await tryAsync(() async => _terminal?.flush());
 
     trySync(() => TuiTrace.close());
-    trySync(() => _options.interceptor?.onStop());
+    for (final interceptor in _config.interceptors) {
+      trySync(interceptor.onStop);
+    }
 
     // Stop hot reload and wait for its watcher/VM connection to close.
     await tryAsync(stopHotReload);
@@ -4915,7 +5138,7 @@ class Program<M extends Model> with HotReloadMixin {
     _model = null;
     _programZone = null;
 
-    if (_options.shutdownSharedStdinOnExit && isSharedStdinStreamStarted) {
+    if (_config.shutdownSharedStdinOnExit && isSharedStdinStreamStarted) {
       await tryAsync(() async => shutdownSharedStdinStream());
     }
   }
@@ -4927,12 +5150,23 @@ class Program<M extends Model> with HotReloadMixin {
 ///
 /// ```dart
 /// void main() async {
-///   await runProgram(MyModel());
+///   final finalModel = await runProgram(MyModel());
 /// }
 /// ```
-Future<void> runProgram<M extends Model>(
+///
+/// Returns the final model after exit, including models replaced by
+/// [Model.update]. When exit happens before a final snapshot exists (for
+/// example a caught startup panic), the initial [model] is returned.
+///
+/// Supply typed [options] (resolved through [ProgramConfig.resolve]). The
+/// deprecated [legacyOptions] parameter remains during the v1 migration;
+/// passing it together with a non-empty [options] list throws
+/// [ArgumentError].
+Future<M> runProgram<M extends Model>(
   M model, {
-  ProgramOptions options = const ProgramOptions(),
+  List<ProgramOption> options = const [],
+  @Deprecated('Use the ProgramOption list instead')
+  ProgramOptions? legacyOptions,
   ProgramHost? host,
   TuiTerminal? terminal,
   TuiRenderer? renderer,
@@ -4940,24 +5174,7 @@ Future<void> runProgram<M extends Model>(
   final program = Program<M>(
     model,
     options: options,
-    host: host,
-    terminal: terminal,
-    renderer: renderer,
-  );
-  await program.run();
-}
-
-/// Runs a TUI program and returns the final model after exit.
-Future<M> runProgramWithResult<M extends Model>(
-  M model, {
-  ProgramOptions options = const ProgramOptions(),
-  ProgramHost? host,
-  TuiTerminal? terminal,
-  TuiRenderer? renderer,
-}) async {
-  final program = Program<M>(
-    model,
-    options: options,
+    legacyOptions: legacyOptions,
     host: host,
     terminal: terminal,
     renderer: renderer,
@@ -4966,10 +5183,32 @@ Future<M> runProgramWithResult<M extends Model>(
   return program.finalModel ?? model;
 }
 
+/// Runs a TUI program and returns the final model after exit.
+///
+/// Thin alias of [runProgram], which now also returns the final model.
+/// Retained until the v1 cleanup removes the legacy launcher set.
+Future<M> runProgramWithResult<M extends Model>(
+  M model, {
+  List<ProgramOption> options = const [],
+  @Deprecated('Use the ProgramOption list instead')
+  ProgramOptions? legacyOptions,
+  ProgramHost? host,
+  TuiTerminal? terminal,
+  TuiRenderer? renderer,
+}) => runProgram<M>(
+  model,
+  options: options,
+  legacyOptions: legacyOptions,
+  host: host,
+  terminal: terminal,
+  renderer: renderer,
+);
+
 /// Runs a TUI program without panic catching (for debugging).
 ///
 /// This is useful when you want exceptions to propagate normally
-/// so a debugger can catch them.
+/// so a debugger can catch them. The forced `catchPanics: false` preset is
+/// applied after host resolution, so it wins over caller and host values.
 ///
 /// ```dart
 /// void main() async {
@@ -4978,22 +5217,21 @@ Future<M> runProgramWithResult<M extends Model>(
 /// ```
 Future<void> runProgramDebug<M extends Model>(
   M model, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
+  @Deprecated('Use the ProgramOption list instead')
+  ProgramOptions? legacyOptions,
   ProgramHost? host,
   TuiTerminal? terminal,
+  TuiRenderer? renderer,
 }) async {
-  final resolved = _resolveProgramHost(
-    options: options ?? const ProgramOptions(),
+  final setup = _resolveProgramSetup(
+    options: options,
+    legacyOptions: legacyOptions,
     host: host,
     terminal: terminal,
+    disableCatchPanics: true,
   );
-  final program = Program<M>._resolved(
-    model,
-    ProgramHostBinding(
-      options: resolved.options.withoutCatchPanics(),
-      terminal: resolved.terminal,
-    ),
-  );
+  final program = Program<M>._resolved(model, setup, renderer: renderer);
   await program.run();
 }
 

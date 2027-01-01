@@ -33,7 +33,7 @@ Future<_RunningDriven> _startDriven({example.DrivenAppModel? model}) async {
   final interceptor = _StartInterceptor();
   final program = Program<example.DrivenAppModel>(
     app,
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: false,
       disableRenderer: true,
       frameTick: false,

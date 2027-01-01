@@ -105,7 +105,7 @@ final devtools = ArtisanalDevTools();
 void main() async {
   await runProgram(
     DemoModel.initial(),
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: true,
       captureOutput: true,
       interceptor: devtools,

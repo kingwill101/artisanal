@@ -14,7 +14,7 @@ import 'package:artisanal_widgets/charting.dart' as w;
 Future<void> main() async {
   await tui.runProgram(
     w.WidgetApp(FeatureShowcase()),
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       screenMode: tui.ScreenMode.fixed,
       fixedViewport: tui.FixedViewport(x: 2, y: 1, width: 58, height: 24),
       mouse: true,

@@ -101,7 +101,8 @@ class TuiController<M extends Model> {
 
     _programFuture = runProgram(
       _model,
-      options: options.withInterceptor(_sendBridge),
+      // ignore: deprecated_member_use
+      legacyOptions: options.withInterceptor(_sendBridge),
       host: _host,
       renderer: _renderer,
     );

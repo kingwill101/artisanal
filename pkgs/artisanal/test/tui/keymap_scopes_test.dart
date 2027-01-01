@@ -477,7 +477,7 @@ void main() {
       );
       final program = tui.Program(
         _ActionLogModel(actions),
-        options: tui.ProgramOptions(
+        legacyOptions: tui.ProgramOptions(
           altScreen: false,
           interceptor: hub,
         ),

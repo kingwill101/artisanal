@@ -14,7 +14,7 @@ import 'package:artisanal_widgets/artisanal_widgets.dart';
 void main() async {
   await tui.runProgram(
     WidgetApp(_DemoAllApp()),
-    options: const tui.ProgramOptions(altScreen: true),
+    legacyOptions: const tui.ProgramOptions(altScreen: true),
   );
 }
 

@@ -32,7 +32,7 @@ void main() {
       ]);
       final program = Program(
         model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,
@@ -73,7 +73,7 @@ void main() {
     ]);
     await Program(
       model,
-      options: ProgramOptions(
+      legacyOptions: ProgramOptions(
         altScreen: false,
         hideCursor: false,
         startupProbes: false,

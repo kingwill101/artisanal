@@ -64,7 +64,7 @@ Future<void> runTooltipTraceDemo(List<String> args) async {
     );
   }
 
-  await runtime.runProgram(shell, options: options);
+  await runtime.runProgram(shell, legacyOptions: options);
 }
 
 app.ArtisanalApp createTooltipTraceDemoApp({

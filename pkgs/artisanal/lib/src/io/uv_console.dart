@@ -100,7 +100,7 @@ class UVConsole {
     );
 
     try {
-      await runProgram(model, options: _optionsWithAnchor(anchor));
+      await runProgram(model, legacyOptions: _optionsWithAnchor(anchor));
     } catch (e) {
       // Handled via model callbacks
     }

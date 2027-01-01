@@ -20,7 +20,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     EventsModel(),
-    options: const ProgramOptions(
+    legacyOptions: const ProgramOptions(
       altScreen: true,
       mouseMode: MouseMode.allMotion,
       bracketedPaste: true,

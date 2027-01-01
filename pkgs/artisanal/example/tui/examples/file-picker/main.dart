@@ -203,6 +203,6 @@ Future<void> main() async {
 
   await tui.runProgram(
     FilePickerExampleModel(filepicker: picker),
-    options: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
   );
 }

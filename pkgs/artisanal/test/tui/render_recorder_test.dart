@@ -10,7 +10,7 @@ void main() {
         final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
         final program = Program<_InteractiveCounterModel>(
           const _InteractiveCounterModel(),
-          options: ProgramOptions(
+          legacyOptions: ProgramOptions(
             signalHandlers: false,
             altScreen: false,
             interceptor: recorder,
@@ -63,7 +63,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 10, terminalHeight: 3);
       final program = Program<_QuitOnlyModel>(
         const _QuitOnlyModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           signalHandlers: false,
           altScreen: false,
           interceptor: recorder,
@@ -79,7 +79,7 @@ void main() {
 
       final secondProgram = Program<_QuitOnlyModel>(
         const _QuitOnlyModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           signalHandlers: false,
           altScreen: false,
           interceptor: recorder,
@@ -99,7 +99,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_InteractiveCounterModel>(
         const _InteractiveCounterModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           signalHandlers: false,
           altScreen: false,
           interceptor: capture,
@@ -230,7 +230,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_InteractiveCounterModel>(
         const _InteractiveCounterModel(),
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           signalHandlers: false,
           altScreen: false,
           interceptor: capture,

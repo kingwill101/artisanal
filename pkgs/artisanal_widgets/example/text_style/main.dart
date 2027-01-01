@@ -14,7 +14,7 @@ Future<void> main() async {
   final app = w.WidgetApp(TextStyleShowcase());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
     ),

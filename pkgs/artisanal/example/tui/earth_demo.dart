@@ -42,7 +42,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 Future<void> main() async {
   await runProgram(
     EarthDemoModel(),
-    options: const ProgramOptions(altScreen: true),
+    legacyOptions: const ProgramOptions(altScreen: true),
   );
 }
 

@@ -23,7 +23,7 @@ import 'game_model.dart';
 Future<void> main() async {
   await runProgram(
     createBrowserModel(),
-    options: const ProgramOptions(altScreen: true, frameTick: true),
+    legacyOptions: const ProgramOptions(altScreen: true, frameTick: true),
   );
 }
 

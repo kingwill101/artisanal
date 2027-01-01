@@ -176,7 +176,7 @@ final class _WorkerChannel {
     try {
       await runProgram(
         _model,
-        options: ProgramOptions(
+        legacyOptions: ProgramOptions(
           fps: fps,
           frameTick: frameTick,
           mouse: mouse,

@@ -10,7 +10,7 @@ void main() async {
   final app = WidgetApp(ScrollbarDemo());
   await tui.runProgram(
     app,
-    options: const tui.ProgramOptions(
+    legacyOptions: const tui.ProgramOptions(
       altScreen: true,
       mouseMode: tui.MouseMode.allMotion,
       useUltravioletRenderer: true,

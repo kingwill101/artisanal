@@ -32,7 +32,7 @@ Future<void> main() async {
   final model = AgentDemoModel();
   final program = Program<AgentDemoModel>(
     model,
-    options: ProgramOptions(
+    legacyOptions: ProgramOptions(
       altScreen: true,
       agent: AgentOptions(
         name: 'artisanal-agent-demo',

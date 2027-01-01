@@ -70,4 +70,6 @@ final class RenderingModel implements Model {
   ].join('\n');
 }
 
-Future<void> main() async => runProgram(RenderingModel());
+Future<void> main() async {
+  await runProgram(RenderingModel());
+}

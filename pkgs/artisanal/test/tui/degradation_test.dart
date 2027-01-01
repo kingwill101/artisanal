@@ -137,7 +137,7 @@ void main() {
         );
         final program = Program<_StaticViewModel>(
           const _StaticViewModel(),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
             frameTick: false,
@@ -178,7 +178,7 @@ void main() {
             if (!budgetChange.isCompleted) budgetChange.complete(state);
           },
         ),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
           frameTick: false,

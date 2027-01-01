@@ -24,7 +24,7 @@ void main() async {
 
   await runProgram(
     _KeymapDemoModel(hub: hub),
-    options: ProgramOptions(altScreen: true, interceptor: hub),
+    legacyOptions: ProgramOptions(altScreen: true, interceptor: hub),
   );
 }
 
