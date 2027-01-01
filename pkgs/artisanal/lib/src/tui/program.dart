@@ -6,7 +6,6 @@ import '../platform/platform.dart' as platform;
 
 import 'package:ultraviolet/unicode.dart' as uni_width;
 
-import 'agent/agent_options.dart';
 import 'agent/agent_runtime.dart';
 import 'agent/agent_semantics.dart';
 import 'agent/agent_transport.dart';
@@ -180,7 +179,7 @@ final class ProgramReplayStep {
   final Msg msg;
 }
 
-/// Message replay source for [ProgramOptions.replay].
+/// Message replay source for [ProgramConfig.replay].
 ///
 /// Use [ProgramReplay.stream] to reuse an existing stream or
 /// [ProgramReplay.script] to define timed steps.
@@ -242,7 +241,7 @@ enum ScreenMode {
   /// Inline mode reserved for content-aware height selection.
   ///
   /// This currently behaves the same as [ScreenMode.inline] and uses
-  /// [ProgramOptions.inlineHeight] until automatic sizing lands.
+  /// [ProgramConfig.inlineHeight] until automatic sizing lands.
   inlineAuto,
 
   /// Renders inside an arbitrary fixed rectangle on the primary screen.
@@ -285,668 +284,6 @@ enum UiAnchor {
   top,
 }
 
-/// Options for configuring the TUI program.
-class ProgramOptions {
-  static const Object _retainValue = Object();
-
-  /// Creates program configuration options.
-  ///
-  /// When [screenMode] is provided it takes precedence over [altScreen].
-  /// The [altScreen] field is retained for backward compatibility and
-  /// resolves to `true` when [screenMode] is [ScreenMode.fullScreen].
-  const ProgramOptions({
-    this.altScreen = true,
-    this.screenMode,
-    this.inlineHeight = 4,
-    this.uiAnchor = UiAnchor.bottom,
-    this.fixedViewport,
-    this.mouse = false,
-    this.mouseMode = MouseMode.none,
-    this.fps = 60,
-    this.hideCursor = true,
-    this.bracketedPaste = false,
-    this.inputTimeout = const Duration(milliseconds: 50),
-    this.catchPanics = true,
-    this.maxStackFrames = 10,
-    this.filter,
-    this.interceptor,
-    this.replay,
-    this.blockInputWhileReplay = false,
-    this.signalHandlers = true,
-    this.sendInterrupt = true,
-    this.sendSuspendSignal = true,
-    this.startupTitle,
-    this.input,
-    this.output,
-    this.disableRenderer = false,
-    this.ansiCompress = false,
-    this.useUltravioletRenderer = true,
-    this.useUltravioletInputDecoder = true,
-    this.startupProbes,
-    this.autoProgramStatus = false,
-    this.programStatusApp,
-    this.hotReload,
-    this.diagnostics,
-    this.captureOutput = false,
-    this.cancelSignal,
-    this.environment,
-    this.inputTTY = false,
-    this.movementCapsOverride,
-    this.shutdownSharedStdinOnExit = true,
-    this.metricsInterval = const Duration(seconds: 1),
-    this.renderBudget = const RenderBudgetOptions(),
-    this.nowProvider = _defaultNowProvider,
-    this.agent,
-  }) : assert(fps >= 1 && fps <= 120, 'fps must be between 1 and 120'),
-       assert(
-         screenMode != ScreenMode.fixed || fixedViewport != null,
-         'fixedViewport is required when screenMode is ScreenMode.fixed',
-       );
-
-  static DateTime _defaultNowProvider() => DateTime.now();
-
-  /// Whether to use the alternate screen buffer (fullscreen mode).
-  ///
-  /// When [screenMode] is set, this field is ignored in favour of the
-  /// resolved mode. Prefer [effectiveScreenMode] when deciding which
-  /// renderer to create.
-  final bool altScreen;
-
-  /// Explicit screen mode. When non-null this takes precedence over
-  /// [altScreen].
-  final ScreenMode? screenMode;
-
-  /// Height of the inline UI region in rows when using [ScreenMode.inline].
-  ///
-  /// Ignored when the effective mode is [ScreenMode.fullScreen].
-  /// [ScreenMode.inlineAuto] currently uses this same fixed height.
-  final int inlineHeight;
-
-  /// Which edge of the viewport the inline UI region is anchored to.
-  ///
-  /// Only meaningful when the effective mode is [ScreenMode.inline] or
-  /// [ScreenMode.inlineAuto].
-  final UiAnchor uiAnchor;
-
-  /// Rectangle owned by the program when using [ScreenMode.fixed].
-  final FixedViewport? fixedViewport;
-
-  /// Resolves the effective [ScreenMode] from [screenMode] and [altScreen].
-  ScreenMode get effectiveScreenMode {
-    if (screenMode != null) return screenMode!;
-    return altScreen ? ScreenMode.fullScreen : ScreenMode.inline;
-  }
-
-  /// Whether to enable mouse tracking.
-  ///
-  /// When true, mouse events (clicks, motion, wheel) are reported
-  /// as [MouseMsg] messages.
-  ///
-  /// This enables [MouseMode.cellMotion] unless [mouseMode] is set explicitly.
-  /// Use [MouseMode.allMotion] for passive hover behavior such as tooltips,
-  /// hover styling, and `MouseRegion` enter/exit callbacks that should fire
-  /// without a mouse button being held.
-  final bool mouse;
-
-  /// Mouse tracking mode (none, cell motion, all motion).
-  ///
-  /// Takes precedence over [mouse]. When not [MouseMode.none],
-  /// mouse tracking is enabled according to the chosen mode.
-  ///
-  /// Use [MouseMode.cellMotion] for click/drag interactions where pointer
-  /// motion only matters while a button is pressed. Use [MouseMode.allMotion]
-  /// for passive hover interactions.
-  final MouseMode mouseMode;
-
-  /// Maximum frames per second for rendering.
-  ///
-  /// Limits how often the screen can be redrawn.
-  /// Value is clamped to the range 1-120.
-  final int fps;
-
-  /// Budget-aware render degradation configuration.
-  final RenderBudgetOptions renderBudget;
-
-  /// Whether to hide the cursor during program execution.
-  final bool hideCursor;
-
-  /// Whether to enable bracketed paste mode.
-  ///
-  /// When true, pasted content is wrapped in escape sequences
-  /// and delivered as a single [PasteMsg].
-  final bool bracketedPaste;
-
-  /// Timeout for waiting on incomplete escape sequences.
-  ///
-  /// Applies to both the UV event decoder and the legacy [KeyParser]: after
-  /// this interval buffered partial input is flushed (a lone ESC becomes an
-  /// Escape key; split sequences wait for their remaining bytes).
-  final Duration inputTimeout;
-
-  /// Whether to catch panics (exceptions) and restore terminal state.
-  ///
-  /// When true (default), exceptions are caught, terminal state is restored,
-  /// and a formatted error message with stack trace is printed.
-  ///
-  /// When false, exceptions propagate normally. This is useful for debugging
-  /// with a debugger that needs to catch exceptions.
-  final bool catchPanics;
-
-  /// Maximum number of stack frames to display on panic.
-  ///
-  /// Only used when [catchPanics] is true.
-  final int maxStackFrames;
-
-  /// Optional message filter function.
-  ///
-  /// When provided, all messages pass through this filter before
-  /// reaching the model's update method. The filter can:
-  /// - Return the message unchanged to allow it through
-  /// - Return a modified message
-  /// - Return `null` to filter out the message completely
-  ///
-  /// Example:
-  /// ```dart
-  /// final options = ProgramOptions(
-  ///   filter: (model, msg) {
-  ///     // Log all messages
-  ///     print('Message: $msg');
-  ///     return msg;
-  ///   },
-  /// );
-  /// ```
-  final MessageFilter? filter;
-
-  /// Optional interceptor hook for message automation and observability.
-  final ProgramInterceptor? interceptor;
-
-  /// Optional replay source used to inject messages automatically.
-  final ProgramReplay? replay;
-
-  /// Whether terminal input should be ignored while replay is active.
-  ///
-  /// When true, stdin key/mouse/paste events are dropped while the replay
-  /// stream is emitting messages. Useful for deterministic profiling.
-  final bool blockInputWhileReplay;
-
-  /// Whether to install signal handlers (SIGINT, SIGWINCH).
-  ///
-  /// When true (default), signal handlers are installed for graceful
-  /// shutdown and window resize detection.
-  ///
-  /// When false, no signal handlers are installed. This is useful when:
-  /// - Running in an environment that doesn't support signals
-  /// - The parent application handles signals itself
-  /// - You want complete control over signal handling
-  final bool signalHandlers;
-
-  /// Whether to send [InterruptMsg] on SIGINT instead of a Ctrl+C [KeyMsg].
-  ///
-  /// When true (default), pressing Ctrl+C is delivered as an [InterruptMsg].
-  /// This lets the model or widget tree handle terminal interrupts separately
-  /// from ordinary keyboard shortcuts.
-  ///
-  /// When false, SIGINT is converted to a Ctrl+C [KeyMsg] for backward
-  /// compatibility. Call [withoutInterruptMsg] to opt into that behavior.
-  final bool sendInterrupt;
-
-  /// Whether [SuspendMsg] should send `SIGTSTP` to the current process.
-  ///
-  /// When true (default), suspend behaves like a normal terminal app on Unix:
-  /// the runtime releases the terminal and then sends `SIGTSTP`.
-  ///
-  /// When false, the runtime still executes the full release/restore suspend
-  /// lifecycle but skips the OS-level suspend signal. This is useful for
-  /// embedded hosts, tests, and environments that do not want to suspend the
-  /// parent process.
-  final bool sendSuspendSignal;
-
-  /// Optional title to set on program startup.
-  ///
-  /// When provided, sets the terminal window title when the program starts.
-  final String? startupTitle;
-
-  /// Optional custom input stream.
-  ///
-  /// When provided, input is read from this stream instead of stdin.
-  /// This is useful for testing or when running in special environments.
-  final Stream<List<int>>? input;
-
-  /// Optional custom output function.
-  ///
-  /// When provided, output is written using this function instead of stdout.
-  /// This is useful for testing or capturing output.
-  final void Function(String)? output;
-
-  /// Disable all rendering (nil renderer). Output is written once without diffing.
-  final bool disableRenderer;
-
-  /// Enable simple ANSI compression to remove redundant sequences.
-  final bool ansiCompress;
-
-  /// Use the Ultraviolet-inspired buffer + diff renderer.
-  ///
-  /// This keeps `Model.view(): String` but renders via a cell buffer to reduce
-  /// flicker and minimize output.
-  final bool useUltravioletRenderer;
-
-  /// Use the Ultraviolet-style event decoder for terminal input.
-  ///
-  /// Defaults to `true`; set to `false` to use the legacy [KeyParser].
-  final bool useUltravioletInputDecoder;
-
-  /// Whether to run UV startup probes before and after the first render.
-  ///
-  /// When `true`, probes always run when the active terminal supports them.
-  /// When `false`, probes are skipped entirely.
-  ///
-  /// When `null` (default), the runtime only auto-runs startup probes for the
-  /// built-in terminal implementations that it knows how to interrogate
-  /// safely. Arbitrary injected terminals are skipped unless they opt in.
-  ///
-  /// Inline modes skip auto-probing unless this is explicitly set to `true`
-  /// because cursor-report and emoji-width probes can visibly disturb the
-  /// primary screen.
-  final bool? startupProbes;
-
-  /// Whether [Program] emits an OSC 7501 lifecycle report on exit.
-  ///
-  /// Defaults to `false`; explicit `Cmd.programStatusChange`/`clearProgramStatus`
-  /// commands remain the primary path. When enabled, normal exit reports
-  /// `done`, cancellation reports `idle`, and caught failures report `error`.
-  final bool autoProgramStatus;
-
-  /// Optional stable `app` value included in automatic lifecycle reports.
-  final String? programStatusApp;
-
-  /// Whether to enable hot reload when running with `--enable-vm-service`.
-  ///
-  /// When `null` (the default), hot reload is auto-detected: the runtime
-  /// attempts to initialize hot reload if the VM service is available and
-  /// gracefully disables it otherwise.
-  /// When `true`, hot reload is explicitly enabled (same auto-detection).
-  /// When `false`, hot reload is explicitly disabled.
-  ///
-  /// Hot reload uses `package:hotreloader` to watch for file changes and
-  /// trigger [Program.performReassemble] after successful compilation.
-  ///
-  /// This is automatically disabled in production (`dart.vm.product` is `true`).
-  final bool? hotReload;
-
-  /// Enables the unified runtime diagnostics subsystem and in-app overlay.
-  final ProgramDiagnosticsOptions? diagnostics;
-
-  /// Whether to capture `print()` output inside the program zone.
-  ///
-  /// When `true`, calls to `print()` from application code (and any
-  /// third-party packages running in the same zone) are intercepted and
-  /// dispatched as [CapturedOutputMsg] instead of being written directly
-  /// to stdout, which would corrupt the TUI display.
-  ///
-  /// Defaults to `false` for backwards compatibility. Recommended when
-  /// running in [ScreenMode.fullScreen] (alt-screen) mode.
-  final bool captureOutput;
-
-  /// Optional cancellation signal. When this completes, the program exits with cancellation.
-  final Future<void>? cancelSignal;
-
-  /// Optional environment variables to use for terminal setup.
-  final List<String>? environment;
-
-  /// Whether to prefer the controlling TTY (`/dev/tty`) for interactive input.
-  ///
-  /// This is useful when stdin is redirected (e.g. piping a file into the
-  /// process) but you still want the TUI to read keystrokes from the terminal.
-  ///
-  /// On Unix platforms, the runtime attempts to open `/dev/tty` and will use
-  /// `stty` to toggle raw mode for that device.
-  final bool inputTTY;
-
-  /// Optional override for terminal movement optimization capabilities.
-  ///
-  /// This provides a compatibility hook for environments where probing the
-  /// terminal (e.g. via `stty`) is undesirable or unreliable.
-  ///
-  /// When set, the UV renderer uses these values instead of calling
-  /// `terminal.optimizeMovements()`.
-  final ({bool useTabs, bool useBackspace})? movementCapsOverride;
-
-  /// Whether to shut down the shared stdin broadcast stream on exit.
-  ///
-  /// The TUI uses a shared broadcast wrapper around `stdin` so it can pause and
-  /// resume input listening during a single run (e.g. suspend/exec) without
-  /// hitting Dart's single-subscription stdin limitation.
-  ///
-  /// When enabled, program shutdown cancels the underlying stdin subscription
-  /// so the process can exit cleanly on real TTYs.
-  final bool shutdownSharedStdinOnExit;
-
-  /// The interval at which render metrics are reported to the model.
-  final Duration metricsInterval;
-
-  /// Logical wall-clock provider used for frame ticks and input timing.
-  ///
-  /// Override this in tests to make runtime timestamps deterministic without
-  /// affecting stopwatch-based performance metrics.
-  final DateTime Function() nowProvider;
-
-  /// Opt-in agent surface configuration.
-  ///
-  /// When `null` (the default) the Program has no agent runtime, no loopback
-  /// transport, and no behavior change. Supply [AgentOptions] to expose a
-  /// redacted snapshot read API and policy-gated `act` dispatch; all `act`
-  /// steps are denied unless [AgentOptions.allow] opts in.
-  final AgentOptions? agent;
-
-  /// Creates a copy with the given fields replaced.
-  ProgramOptions copyWith({
-    bool? altScreen,
-    ScreenMode? screenMode,
-    int? inlineHeight,
-    UiAnchor? uiAnchor,
-    FixedViewport? fixedViewport,
-    bool? mouse,
-    MouseMode? mouseMode,
-    int? fps,
-    bool? hideCursor,
-    bool? bracketedPaste,
-    Duration? inputTimeout,
-    bool? catchPanics,
-    int? maxStackFrames,
-    MessageFilter? filter,
-    ProgramInterceptor? interceptor,
-    ProgramReplay? replay,
-    bool? blockInputWhileReplay,
-    bool? signalHandlers,
-    bool? sendInterrupt,
-    bool? sendSuspendSignal,
-    String? startupTitle,
-    Stream<List<int>>? input,
-    void Function(String)? output,
-    bool? disableRenderer,
-    bool? ansiCompress,
-    bool? useUltravioletRenderer,
-    bool? useUltravioletInputDecoder,
-    bool? startupProbes,
-    bool? autoProgramStatus,
-    String? programStatusApp,
-    bool? hotReload,
-    ProgramDiagnosticsOptions? diagnostics,
-    bool? captureOutput,
-    Future<void>? cancelSignal,
-    List<String>? environment,
-    bool? inputTTY,
-    ({bool useTabs, bool useBackspace})? movementCapsOverride,
-    bool? shutdownSharedStdinOnExit,
-    Duration? metricsInterval,
-    RenderBudgetOptions? renderBudget,
-    DateTime Function()? nowProvider,
-    AgentOptions? agent,
-  }) {
-    return ProgramOptions(
-      altScreen: altScreen ?? this.altScreen,
-      screenMode: screenMode ?? this.screenMode,
-      inlineHeight: inlineHeight ?? this.inlineHeight,
-      uiAnchor: uiAnchor ?? this.uiAnchor,
-      fixedViewport: fixedViewport ?? this.fixedViewport,
-      mouse: mouse ?? this.mouse,
-      mouseMode: mouseMode ?? this.mouseMode,
-      fps: fps ?? this.fps,
-      hideCursor: hideCursor ?? this.hideCursor,
-      bracketedPaste: bracketedPaste ?? this.bracketedPaste,
-      inputTimeout: inputTimeout ?? this.inputTimeout,
-      catchPanics: catchPanics ?? this.catchPanics,
-      maxStackFrames: maxStackFrames ?? this.maxStackFrames,
-      filter: filter ?? this.filter,
-      interceptor: interceptor ?? this.interceptor,
-      replay: replay ?? this.replay,
-      blockInputWhileReplay:
-          blockInputWhileReplay ?? this.blockInputWhileReplay,
-      signalHandlers: signalHandlers ?? this.signalHandlers,
-      sendInterrupt: sendInterrupt ?? this.sendInterrupt,
-      sendSuspendSignal: sendSuspendSignal ?? this.sendSuspendSignal,
-      startupTitle: startupTitle ?? this.startupTitle,
-      input: input ?? this.input,
-      output: output ?? this.output,
-      disableRenderer: disableRenderer ?? this.disableRenderer,
-      ansiCompress: ansiCompress ?? this.ansiCompress,
-      useUltravioletRenderer:
-          useUltravioletRenderer ?? this.useUltravioletRenderer,
-      useUltravioletInputDecoder:
-          useUltravioletInputDecoder ?? this.useUltravioletInputDecoder,
-      startupProbes: startupProbes ?? this.startupProbes,
-      autoProgramStatus: autoProgramStatus ?? this.autoProgramStatus,
-      programStatusApp: programStatusApp ?? this.programStatusApp,
-      hotReload: hotReload ?? this.hotReload,
-      diagnostics: diagnostics ?? this.diagnostics,
-      captureOutput: captureOutput ?? this.captureOutput,
-      cancelSignal: cancelSignal ?? this.cancelSignal,
-      environment: environment ?? this.environment,
-      inputTTY: inputTTY ?? this.inputTTY,
-      movementCapsOverride: movementCapsOverride ?? this.movementCapsOverride,
-      shutdownSharedStdinOnExit:
-          shutdownSharedStdinOnExit ?? this.shutdownSharedStdinOnExit,
-      metricsInterval: metricsInterval ?? this.metricsInterval,
-      renderBudget: renderBudget ?? this.renderBudget,
-      nowProvider: nowProvider ?? this.nowProvider,
-      agent: agent ?? this.agent,
-    );
-  }
-
-  /// Creates options with panic catching disabled.
-  ///
-  /// Useful for debugging with a debugger.
-  ProgramOptions withoutCatchPanics() => copyWith(catchPanics: false);
-
-  /// Creates options with the given message filter.
-  ///
-  /// Example:
-  /// ```dart
-  /// final options = ProgramOptions().withFilter((model, msg) {
-  ///   if (msg is KeyMsg && msg.key.type == KeyType.ctrlC) {
-  ///     if (model is MyModel && model.hasUnsavedChanges) {
-  ///       return const ConfirmQuitMsg();
-  ///     }
-  ///   }
-  ///   return msg;
-  /// });
-  /// ```
-  ProgramOptions withFilter(MessageFilter filter) => copyWith(filter: filter);
-
-  /// Creates options with no message filter.
-  ProgramOptions withoutFilter() => _copyClearingNullable(filter: null);
-
-  /// Creates options with signal handlers disabled.
-  ///
-  /// The program will not install SIGINT or SIGWINCH handlers.
-  ProgramOptions withoutSignalHandlers() => copyWith(signalHandlers: false);
-
-  /// Creates options that send a Ctrl+C [KeyMsg] instead of [InterruptMsg].
-  ///
-  /// Use this when a model expects legacy key-based Ctrl+C handling.
-  ProgramOptions withoutInterruptMsg() => copyWith(sendInterrupt: false);
-
-  /// Creates options that skip the OS-level suspend signal during [SuspendMsg].
-  ProgramOptions withoutSuspendSignal() => copyWith(sendSuspendSignal: false);
-
-  /// Creates options with the given startup title.
-  ProgramOptions withStartupTitle(String title) =>
-      copyWith(startupTitle: title);
-
-  /// Creates options with no startup title override.
-  ProgramOptions withoutStartupTitle() =>
-      _copyClearingNullable(startupTitle: null);
-
-  /// Creates options with startup probes forced on or off.
-  ProgramOptions withStartupProbes(bool enabled) =>
-      copyWith(startupProbes: enabled);
-
-  /// Creates options with output capture enabled.
-  ///
-  /// When enabled, `print()` calls inside the program zone are intercepted
-  /// and dispatched as [CapturedOutputMsg] instead of corrupting the TUI.
-  ProgramOptions withCaptureOutput() => copyWith(captureOutput: true);
-
-  /// Creates options that clear any explicit startup-probe override.
-  ///
-  /// After calling this helper, startup probing returns to the default
-  /// terminal-driven auto behavior.
-  ProgramOptions withoutStartupProbeOverride() =>
-      _copyClearingNullable(startupProbes: null);
-
-  /// Creates options that automatically report OSC 7501 lifecycle states.
-  ///
-  /// [app] is optional and validated when the report is emitted. Calling with
-  /// no [app] clears any previously configured app id.
-  ProgramOptions withAutoProgramStatus({String? app}) =>
-      _copyClearingNullable(autoProgramStatus: true, programStatusApp: app);
-
-  /// Creates options with automatic OSC 7501 lifecycle reporting disabled.
-  ProgramOptions withoutAutoProgramStatus() =>
-      _copyClearingNullable(autoProgramStatus: false, programStatusApp: null);
-
-  /// Creates options with custom input stream.
-  ProgramOptions withInput(Stream<List<int>> input) => copyWith(input: input);
-
-  /// Creates options with custom input cleared.
-  ProgramOptions withoutInput() => _copyClearingNullable(input: null);
-
-  /// Creates options with custom output function.
-  ProgramOptions withOutput(void Function(String) output) =>
-      copyWith(output: output);
-
-  /// Creates options with custom output cleared.
-  ProgramOptions withoutOutput() => _copyClearingNullable(output: null);
-
-  /// Creates options with the given interceptor.
-  ProgramOptions withInterceptor(ProgramInterceptor interceptor) =>
-      copyWith(interceptor: interceptor);
-
-  /// Creates options with a replay source.
-  ProgramOptions withReplay(ProgramReplay replay) => copyWith(replay: replay);
-
-  /// Creates options with replay input blocking enabled/disabled.
-  ProgramOptions withReplayInputBlocking(bool enabled) =>
-      copyWith(blockInputWhileReplay: enabled);
-
-  /// Creates options with a custom logical time source.
-  ProgramOptions withNowProvider(DateTime Function() nowProvider) =>
-      copyWith(nowProvider: nowProvider);
-
-  /// Creates options with an opt-in agent surface configuration.
-  ProgramOptions withAgent(AgentOptions agent) => copyWith(agent: agent);
-
-  /// Creates options with the agent surface disabled and cleared.
-  ProgramOptions withoutAgent() => _copyClearingNullable(agent: null);
-
-  /// Creates options that disable rendering (nil renderer).
-  ProgramOptions withoutRenderer() => copyWith(disableRenderer: true);
-
-  /// Creates options that enable mouse cell motion tracking.
-  ProgramOptions withMouseCellMotion() =>
-      copyWith(mouseMode: MouseMode.cellMotion);
-
-  /// Creates options that enable mouse all motion tracking.
-  ProgramOptions withMouseAllMotion() =>
-      copyWith(mouseMode: MouseMode.allMotion);
-
-  /// Creates options with replay disabled.
-  ProgramOptions withoutReplay() => _copyClearingNullable(replay: null);
-
-  /// Creates options with interceptor disabled.
-  ProgramOptions withoutInterceptor() =>
-      _copyClearingNullable(interceptor: null);
-
-  /// Creates options with no external cancellation signal.
-  ProgramOptions withoutCancelSignal() =>
-      _copyClearingNullable(cancelSignal: null);
-
-  /// Creates options with no movement capability override.
-  ProgramOptions withoutMovementCapsOverride() =>
-      _copyClearingNullable(movementCapsOverride: null);
-
-  ProgramOptions _copyClearingNullable({
-    Object? filter = _retainValue,
-    Object? interceptor = _retainValue,
-    Object? replay = _retainValue,
-    Object? startupTitle = _retainValue,
-    Object? input = _retainValue,
-    Object? output = _retainValue,
-    Object? startupProbes = _retainValue,
-    Object? autoProgramStatus = _retainValue,
-    Object? programStatusApp = _retainValue,
-    Object? cancelSignal = _retainValue,
-    Object? movementCapsOverride = _retainValue,
-    Object? agent = _retainValue,
-  }) {
-    return ProgramOptions(
-      altScreen: altScreen,
-      screenMode: screenMode,
-      inlineHeight: inlineHeight,
-      uiAnchor: uiAnchor,
-      fixedViewport: fixedViewport,
-      mouse: mouse,
-      mouseMode: mouseMode,
-      fps: fps,
-      hideCursor: hideCursor,
-      bracketedPaste: bracketedPaste,
-      inputTimeout: inputTimeout,
-      catchPanics: catchPanics,
-      maxStackFrames: maxStackFrames,
-      filter: identical(filter, _retainValue)
-          ? this.filter
-          : filter as MessageFilter?,
-      interceptor: identical(interceptor, _retainValue)
-          ? this.interceptor
-          : interceptor as ProgramInterceptor?,
-      replay: identical(replay, _retainValue)
-          ? this.replay
-          : replay as ProgramReplay?,
-      blockInputWhileReplay: blockInputWhileReplay,
-      signalHandlers: signalHandlers,
-      sendInterrupt: sendInterrupt,
-      sendSuspendSignal: sendSuspendSignal,
-      startupTitle: identical(startupTitle, _retainValue)
-          ? this.startupTitle
-          : startupTitle as String?,
-      input: identical(input, _retainValue)
-          ? this.input
-          : input as Stream<List<int>>?,
-      output: identical(output, _retainValue)
-          ? this.output
-          : output as void Function(String)?,
-      disableRenderer: disableRenderer,
-      ansiCompress: ansiCompress,
-      useUltravioletRenderer: useUltravioletRenderer,
-      useUltravioletInputDecoder: useUltravioletInputDecoder,
-      startupProbes: identical(startupProbes, _retainValue)
-          ? this.startupProbes
-          : startupProbes as bool?,
-      autoProgramStatus: identical(autoProgramStatus, _retainValue)
-          ? this.autoProgramStatus
-          : autoProgramStatus as bool,
-      programStatusApp: identical(programStatusApp, _retainValue)
-          ? this.programStatusApp
-          : programStatusApp as String?,
-      cancelSignal: identical(cancelSignal, _retainValue)
-          ? this.cancelSignal
-          : cancelSignal as Future<void>?,
-      environment: environment,
-      inputTTY: inputTTY,
-      movementCapsOverride: identical(movementCapsOverride, _retainValue)
-          ? this.movementCapsOverride
-          : movementCapsOverride as ({bool useTabs, bool useBackspace})?,
-      shutdownSharedStdinOnExit: shutdownSharedStdinOnExit,
-      metricsInterval: metricsInterval,
-      renderBudget: renderBudget,
-      nowProvider: nowProvider,
-      agent: identical(agent, _retainValue)
-          ? this.agent
-          : agent as AgentOptions?,
-    );
-  }
-}
-
 /// Binds resources for one run after the configuration has been finalized.
 typedef ProgramHostResolver = ProgramHostBinding Function(ProgramConfig config);
 
@@ -987,9 +324,8 @@ final class ProgramHostBinding {
 /// Bindings receive the finalized configuration once per run.
 abstract interface class ProgramHost {
   /// Use stdio, optionally reading input from the controlling TTY.
-  factory ProgramHost.stdio({bool inputTTY = false}) => ProgramHost.custom(
-    (config) => ProgramHostBinding(inputTTY: inputTTY || config.inputTTY),
-  );
+  factory ProgramHost.stdio({bool inputTTY = false}) =>
+      ProgramHost.custom((config) => ProgramHostBinding(inputTTY: inputTTY));
 
   /// Create a terminal around a backend for each binding.
   factory ProgramHost.backend(TerminalBackend backend) => ProgramHost.custom(
@@ -1054,46 +390,27 @@ final class _ResolvedProgramSetup {
   final ProgramHost host;
 }
 
-/// A supplied config or legacy snapshot is already complete. Only typed
-/// options need defaults. Resource acquisition waits until the program runs.
+/// A pre-resolved config includes its defaults. Binding waits until run().
 _ResolvedProgramSetup _resolveProgramSetup({
   required List<ProgramOption> options,
-  required ProgramOptions? legacyOptions,
   ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
-  bool disableCatchPanics = false,
 }) {
   if (host != null && terminal != null) {
     throw ArgumentError(
       'Provide either a ProgramHost or a terminal, not both.',
     );
   }
-  if (config != null && (options.isNotEmpty || legacyOptions != null)) {
-    throw ArgumentError(
-      'Provide either a resolved ProgramConfig or options/legacyOptions, not both.',
-    );
-  }
-  if (options.isNotEmpty && legacyOptions != null) {
-    throw ArgumentError(
-      'Provide either ProgramOption options or legacyOptions, not both.',
-    );
+  if (config != null && options.isNotEmpty) {
+    throw ArgumentError('Provide either config or options, not both.');
   }
   final target =
       host ??
       (terminal == null ? ProgramHost.stdio() : ProgramHost.terminal(terminal));
-  final resolved =
-      config ??
-      (legacyOptions == null
-          ? ProgramConfig.resolve(
-              hostDefaults: target.defaults,
-              options: options,
-            )
-          : programConfigFromLegacyOptions(legacyOptions));
   return _ResolvedProgramSetup(
-    disableCatchPanics
-        ? programConfigWithCatchPanics(resolved, false)
-        : resolved,
+    config ??
+        ProgramConfig.resolve(hostDefaults: target.defaults, options: options),
     target,
   );
 }
@@ -1139,11 +456,7 @@ class ProgramCancelledError implements Exception {
 ///   );
 ///   await program.run();
 /// }
-///
-/// The legacy `ProgramOptions` value is accepted through the deprecated
-/// `legacyOptions` parameter during the v1 migration. Passing both it and a
-/// non-empty `options` list throws [ArgumentError]; passing `options` alone
-/// always resolves through [ProgramConfig.resolve].
+/// ```
 ///
 /// ## Panic Recovery
 ///
@@ -1177,8 +490,7 @@ class ProgramCancelledError implements Exception {
 ///   ],
 /// );
 /// ```
-/// The runtime that manages the TUI event loop and rendering.
-/// The TUI program runtime.
+///
 ///
 /// {@macro artisanal_tui_tea_overview}
 ///
@@ -1190,16 +502,11 @@ class ProgramCancelledError implements Exception {
 class Program<M extends Model> with HotReloadMixin {
   /// Creates a new TUI program with the given initial model.
   ///
-  /// Supply [options] with typed [ProgramOption] values. The deprecated
-  /// [legacyOptions] parameter remains during the v1 migration and must not be
-  /// combined with a non-empty [options] list. Package launchers may instead
-  /// pass a pre-resolved [ProgramConfig] through [config], which is mutually
-  /// exclusive with both option forms.
+  /// Use [options] for ordered settings or [config] for an already resolved
+  /// snapshot. Supplying both is an error.
   Program(
     M initialModel, {
     List<ProgramOption> options = const [],
-    @Deprecated('Use the ProgramOption list instead')
-    ProgramOptions? legacyOptions,
     ProgramConfig? config,
     ProgramHost? host,
     TuiTerminal? terminal,
@@ -1208,7 +515,6 @@ class Program<M extends Model> with HotReloadMixin {
          initialModel,
          _resolveProgramSetup(
            options: options,
-           legacyOptions: legacyOptions,
            config: config,
            host: host,
            terminal: terminal,
@@ -1316,7 +622,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// The zone in which the program is running.
   ///
-  /// When [ProgramOptions.captureOutput] is enabled, this is the zone
+  /// When [ProgramConfig.captureOutput] is enabled, this is the zone
   /// created by [runZoned] that intercepts `print()`. Message processing
   /// via [_drainMessageQueue] runs inside this zone so that `print()`
   /// calls from model code are always captured, regardless of whether
@@ -1343,7 +649,7 @@ class Program<M extends Model> with HotReloadMixin {
   final UvTuiInputParser _uvInputParser = UvTuiInputParser();
 
   /// Flushes pending input from whichever parser is active (UV or legacy)
-  /// after [ProgramOptions.inputTimeout].
+  /// after [ProgramConfig.inputTimeout].
   Timer? _inputTimeoutTimer;
   Timer? _metricsTimer;
   Timer? _frameTickTimer;
@@ -1533,7 +839,7 @@ class Program<M extends Model> with HotReloadMixin {
   M? get currentModel => _model;
 
   /// Program-attached agent runtime, or `null` when the agent surface is
-  /// disabled (`ProgramOptions.agent` absent or `enabled: false`).
+  /// disabled (`ProgramConfig.agent` absent or `enabled: false`).
   AgentRuntime? get agentRuntime => _agentRuntime;
 
   /// Error captured if the optional agent transport failed to start.
@@ -1557,11 +863,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// 4. Waits for quit signal
   /// 5. Cleans up and exits
   ///
-  /// Returns when the program exits (via [Cmd.quit] or interrupt).
+  /// Returns the final model on exit, or the initial model if no snapshot exists.
   ///
-  /// If [ProgramOptions.catchPanics] is true (default), exceptions are caught,
+  /// If [ProgramConfig.catchPanics] is true (default), exceptions are caught,
   /// the terminal is restored, and a formatted error is printed.
-  Future<void> run() async {
+  Future<M> run() async {
     if (_running) {
       throw StateError('Program is already running');
     }
@@ -1609,6 +915,7 @@ class Program<M extends Model> with HotReloadMixin {
     } else {
       await _runInner();
     }
+    return _finalModel ?? _initialModel;
   }
 
   /// Common run body shared by the zone-wrapped and unwrapped paths.
@@ -1675,11 +982,10 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Starts the configured cancellation sources.
   ///
-  /// Registration point matches the historical `cancelSignal` listener: after
+  /// Registration occurs after
   /// terminal setup ([_setup]) and before model initialization ([_initialize]).
   /// Each factory in [ProgramConfig.cancellations] is invoked once per run.
-  /// The first completion wins — any factory future, the configured timeout, or
-  /// a legacy `cancelSignal` translated into a factory — and cancels the run
+  /// The first factory future or timeout to complete cancels the run
   /// with [ProgramCancelledError]. Listeners are detached in [_cleanup]; an
   /// arbitrary Dart future cannot itself be cancelled, so late completions are
   /// ignored. Errors thrown by factories or their futures follow the program's
@@ -4660,7 +3966,7 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Returns `true` if the hot reload system should be initialized.
   ///
-  /// When [ProgramOptions.hotReload] is explicitly `true`, always returns
+  /// When [ProgramConfig.hotReload] is explicitly `true`, always returns
   /// `true` (the mixin will handle the "unavailable" case internally).
   /// When explicitly `false`, always returns `false`.
   /// When `null` (auto-detect), probes the VM service and only returns
@@ -5046,16 +4352,10 @@ class Program<M extends Model> with HotReloadMixin {
 /// [Model.update]. When exit happens before a final snapshot exists (for
 /// example a caught startup panic), the initial [model] is returned.
 ///
-/// Supply typed [options] (resolved through [ProgramConfig.resolve]). The
-/// deprecated [legacyOptions] parameter remains during the v1 migration;
-/// passing it together with a non-empty [options] list throws
-/// [ArgumentError]. Package launchers may pass an already-resolved
-/// [ProgramConfig] via [config] instead.
+/// Package launchers may supply a pre-resolved [config] instead of [options].
 Future<M> runProgram<M extends Model>(
   M model, {
   List<ProgramOption> options = const [],
-  @Deprecated('Use the ProgramOption list instead')
-  ProgramOptions? legacyOptions,
   ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
@@ -5064,70 +4364,12 @@ Future<M> runProgram<M extends Model>(
   final program = Program<M>(
     model,
     options: options,
-    legacyOptions: legacyOptions,
     config: config,
     host: host,
     terminal: terminal,
     renderer: renderer,
   );
-  await program.run();
-  return program.finalModel ?? model;
-}
-
-/// Runs a TUI program and returns the final model after exit.
-///
-/// Thin alias of [runProgram], which now also returns the final model.
-/// Retained until the v1 cleanup removes the legacy launcher set.
-Future<M> runProgramWithResult<M extends Model>(
-  M model, {
-  List<ProgramOption> options = const [],
-  @Deprecated('Use the ProgramOption list instead')
-  ProgramOptions? legacyOptions,
-  ProgramConfig? config,
-  ProgramHost? host,
-  TuiTerminal? terminal,
-  TuiRenderer? renderer,
-}) => runProgram<M>(
-  model,
-  options: options,
-  legacyOptions: legacyOptions,
-  config: config,
-  host: host,
-  terminal: terminal,
-  renderer: renderer,
-);
-
-/// Runs a TUI program without panic catching (for debugging).
-///
-/// This is useful when you want exceptions to propagate normally
-/// so a debugger can catch them. The forced `catchPanics: false` preset is
-/// applied after host resolution, so it wins over caller and host values.
-///
-/// ```dart
-/// void main() async {
-///   await runProgramDebug(MyModel());
-/// }
-/// ```
-Future<void> runProgramDebug<M extends Model>(
-  M model, {
-  List<ProgramOption> options = const [],
-  @Deprecated('Use the ProgramOption list instead')
-  ProgramOptions? legacyOptions,
-  ProgramConfig? config,
-  ProgramHost? host,
-  TuiTerminal? terminal,
-  TuiRenderer? renderer,
-}) async {
-  final setup = _resolveProgramSetup(
-    options: options,
-    legacyOptions: legacyOptions,
-    config: config,
-    host: host,
-    terminal: terminal,
-    disableCatchPanics: true,
-  );
-  final program = Program<M>._resolved(model, setup, renderer: renderer);
-  await program.run();
+  return program.run();
 }
 
 bool _isTerminalReportRequest(String data) {

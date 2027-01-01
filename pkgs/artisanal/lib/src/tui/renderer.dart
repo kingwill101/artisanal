@@ -116,7 +116,7 @@ final class _UvFrame implements Frame {
 
 /// Options for configuring a [TuiRenderer].
 ///
-/// These values are derived from [ProgramOptions] so the runtime can switch
+/// These values are derived from [ProgramConfig] so the runtime can switch
 /// between full-screen and inline presentation without changing renderer
 /// implementations.
 class TuiRendererOptions {
@@ -1452,7 +1452,8 @@ class UltravioletTuiRenderer
     }
     final synchronize =
         !isBounded && !uv_graphics.mayContainTerminalGraphics(textContent);
-    final canScroll = synchronize &&
+    final canScroll =
+        synchronize &&
         pendingView is! FrameView &&
         _options.altScreen &&
         !isWindows &&

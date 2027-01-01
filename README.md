@@ -257,7 +257,7 @@ class CounterModel extends Model {
 }
 
 void main() async {
-  await runProgram(CounterModel(), options: ProgramOptions(altScreen: true));
+  await runProgram(CounterModel(), options: [.fullScreen()]);
 }
 ```
 

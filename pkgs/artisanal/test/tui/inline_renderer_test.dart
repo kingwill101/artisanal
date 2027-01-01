@@ -1,8 +1,9 @@
+import 'package:artisanal/src/tui/program_option.dart' show ProgramConfig;
 import 'package:artisanal/src/terminal/ansi.dart';
 import 'package:artisanal/src/terminal/terminal_base.dart';
 import 'package:artisanal/src/tui/renderer.dart';
 import 'package:artisanal/src/tui/program.dart'
-    show FixedViewport, ProgramOptions, ScreenMode, UiAnchor;
+    show FixedViewport, ScreenMode, UiAnchor;
 import 'package:test/test.dart';
 
 import 'inline_terminal_harness.dart';
@@ -787,28 +788,24 @@ void main() {
       expect(terminal.output, contains(Ansi.cursorTo(4, 7)));
     });
 
-    test('requires viewport geometry and preserves it through copyWith', () {
+    test('preserves viewport geometry across unrelated options', () {
       expect(
         () => TuiRendererOptions(screenMode: ScreenMode.fixed),
         throwsA(isA<AssertionError>()),
       );
 
       const viewport = FixedViewport(x: 2, y: 3, width: 10, height: 4);
-      final options = const ProgramOptions(
-        screenMode: ScreenMode.fixed,
-        fixedViewport: viewport,
-      ).copyWith(fps: 30);
-
-      expect(options.effectiveScreenMode, ScreenMode.fixed);
+      final options = ProgramConfig.resolve(
+        options: [.fixed(viewport), .fps(30)],
+      );
+      expect(options.screenMode, ScreenMode.fixed);
       expect(options.fixedViewport, same(viewport));
 
-      final clearedNullable = const ProgramOptions(
-        screenMode: ScreenMode.fixed,
-        fixedViewport: viewport,
-        startupTitle: 'temporary',
-      ).withoutStartupTitle();
+      final clearedNullable = ProgramConfig.resolve(
+        options: [.fixed(viewport), .title('temporary'), .clearTitle()],
+      );
       expect(clearedNullable.startupTitle, isNull);
-      expect(clearedNullable.effectiveScreenMode, ScreenMode.fixed);
+      expect(clearedNullable.screenMode, ScreenMode.fixed);
       expect(clearedNullable.fixedViewport, same(viewport));
     });
   });

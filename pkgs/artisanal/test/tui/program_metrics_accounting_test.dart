@@ -17,12 +17,12 @@ void main() {
         _Model(ready: ready),
         terminal: terminal,
         renderer: renderer,
-        legacyOptions: ProgramOptions(
-          altScreen: true,
-          startupProbes: false,
-          metricsInterval: Duration.zero,
-          diagnostics: ProgramDiagnosticsOptions(initiallyVisible: true),
-        ),
+        options: [
+          .fullScreen(),
+          .startupProbes(false),
+          .metricsInterval(Duration.zero),
+          .diagnostics(ProgramDiagnosticsOptions(initiallyVisible: true)),
+        ],
       );
       addTearDown(ProgramDiagnosticsMetrics.clear);
       final run = program.run();
@@ -63,11 +63,11 @@ void main() {
           _Model(ready: ready, freshView: true),
           terminal: terminal,
           renderer: renderer,
-          legacyOptions: const ProgramOptions(
-            altScreen: true,
-            startupProbes: false,
-            metricsInterval: Duration.zero,
-          ),
+          options: [
+            .fullScreen(),
+            .startupProbes(false),
+            .metricsInterval(Duration.zero),
+          ],
         );
         final run = program.run();
         try {
@@ -102,11 +102,11 @@ void main() {
         _Model(ready: ready, freshView: freshView),
         terminal: terminal,
         renderer: renderer,
-        legacyOptions: const ProgramOptions(
-          altScreen: true,
-          startupProbes: false,
-          metricsInterval: Duration.zero,
-        ),
+        options: [
+          .fullScreen(),
+          .startupProbes(false),
+          .metricsInterval(Duration.zero),
+        ],
       );
       final run = program.run();
       try {
@@ -151,11 +151,11 @@ void main() {
         ),
         terminal: terminal,
         renderer: renderer,
-        legacyOptions: const ProgramOptions(
-          altScreen: true,
-          startupProbes: false,
-          metricsInterval: Duration.zero,
-        ),
+        options: [
+          .fullScreen(),
+          .startupProbes(false),
+          .metricsInterval(Duration.zero),
+        ],
       );
       final run = program.run();
       try {

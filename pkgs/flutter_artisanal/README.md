@@ -67,7 +67,7 @@ class _TuiExampleState extends State<TuiExample> {
     super.initState();
     _controller = uv.TuiController<CounterModel>(
       model: const CounterModel(),
-      options: const uv.ProgramOptions(altScreen: true, hotReload: false),
+      options: [.fullScreen(), .hotReload(false)],
     );
     _controller.start();
   }

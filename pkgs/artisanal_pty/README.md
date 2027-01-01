@@ -27,7 +27,7 @@ try {
       title: 'Artisanal PTY',
       home: PseudoTerminalView(pty: pty),
     ),
-    options: runtime.ProgramOptions().withoutInterruptMsg(),
+    options: [.sendInterrupt(false)],
   );
 } finally {
   pty.kill();

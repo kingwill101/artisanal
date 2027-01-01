@@ -51,11 +51,7 @@ void main() {
       final server = await SocketTerminalHostServer.serveProgram(
         port: 0,
         modelBuilder: () => const _SocketHostModel(),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-
-          signalHandlers: false,
-        ),
+        options: [.inline(), .signalHandlers(false)],
       );
       addTearDown(server.close);
 
@@ -113,11 +109,7 @@ void main() {
         final server = await SocketTerminalHostServer.serveProgram(
           port: 0,
           modelBuilder: () => _DisconnectAwareModel(interrupted),
-          legacyOptions: const ProgramOptions(
-            altScreen: false,
-
-            signalHandlers: false,
-          ),
+          options: [.inline(), .signalHandlers(false)],
         );
         addTearDown(server.close);
 

@@ -1,6 +1,7 @@
 /// Stub for `socket_host.dart` when `dart:io` is not available.
 library;
 
+import '../tui/program_option.dart' show ProgramOption;
 import 'host_server.dart' show TerminalHostServer;
 
 /// Stub for [SocketTerminalSessionHandler] on web/WASM.
@@ -37,9 +38,8 @@ abstract final class SocketTerminalHostServer implements TerminalHostServer {
     bool supportsAnsi = true,
     Object? colorProfile,
     required M Function() modelBuilder,
-    Object? options,
-    Object? legacyOptions,
-    Object? packageDefaults,
+    List<ProgramOption> options = const [],
+    List<ProgramOption> packageDefaults = const [],
   }) => throw UnsupportedError('SocketTerminalHostServer not available on web');
 
   /// Stub: not available on web.

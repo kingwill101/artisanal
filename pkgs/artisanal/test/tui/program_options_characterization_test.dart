@@ -14,7 +14,6 @@ import 'dart:async';
 import 'package:artisanal/src/terminal/ansi.dart' show Ansi;
 import 'package:artisanal/src/terminal/backend.dart'
     show BackendTerminal, EmbeddedTerminalBackend;
-import 'package:artisanal/src/tui/agent/agent_options.dart' show AgentOptions;
 import 'package:artisanal/src/tui/cmd.dart';
 import 'package:artisanal/src/tui/degradation.dart'
     show DegradationLevel, RenderBudgetOptions;
@@ -23,25 +22,21 @@ import 'package:artisanal/src/tui/msg.dart'
     show FrameTickMsg, InterruptMsg, KeyMsg, MouseMode, Msg;
 import 'package:artisanal/src/tui/key.dart' show KeyType;
 import 'package:artisanal/src/tui/program.dart';
-import 'package:artisanal/src/tui/program_devtools.dart'
-    show ProgramDiagnosticsOptions;
 import 'package:artisanal/src/tui/program_option.dart'
-    show ProgramConfig, programConfigFromLegacyOptions;
+    show ProgramConfig, ProgramOption;
 import 'package:artisanal/src/web/browser_program_options.dart';
 import 'package:test/test.dart';
 
 import 'program_options_browser_probe.dart';
 
-const _inlineBase = ProgramOptions(
-  altScreen: false,
-
-  startupProbes: false,
-  useUltravioletRenderer: false,
-  hotReload: false,
-  signalHandlers: false,
-);
-
-ProgramOptions _noProbes({
+final _inlineBase = <ProgramOption>[
+  .inline(),
+  .startupProbes(false),
+  .ultravioletRenderer(false),
+  .hotReload(false),
+  .signalHandlers(false),
+];
+List<ProgramOption> _noProbes({
   bool altScreen = false,
 
   ScreenMode? screenMode,
@@ -53,29 +48,26 @@ ProgramOptions _noProbes({
   int fps = 60,
   String? startupTitle,
   bool? startupProbes = false,
-}) => ProgramOptions(
-  altScreen: altScreen,
-  screenMode: screenMode,
-  mouse: mouse,
-  mouseMode: mouseMode,
-  fps: fps,
-
-  hideCursor: hideCursor,
-  bracketedPaste: bracketedPaste,
-  disableRenderer: disableRenderer,
-  startupTitle: startupTitle,
-  startupProbes: startupProbes,
-  useUltravioletRenderer: false,
-  hotReload: false,
-  signalHandlers: false,
-);
-
-Future<String> _runWithBackend(Model model, ProgramOptions options) async {
+}) => [
+  ..._inlineBase,
+  if (altScreen) .fullScreen(),
+  if (screenMode == ScreenMode.inline) .inline(),
+  if (screenMode == ScreenMode.fullScreen) .fullScreen(),
+  if (mouse || mouseMode == MouseMode.cellMotion) .mouseCellMotion(),
+  if (mouseMode == MouseMode.allMotion) .mouseAllMotion(),
+  .fps(fps),
+  if (!hideCursor) .showCursor(),
+  .bracketedPaste(bracketedPaste),
+  .noRenderer(disableRenderer),
+  if (startupTitle != null) .title(startupTitle),
+  .startupProbes(startupProbes),
+];
+Future<String> _runWithBackend(Model model, List<ProgramOption> options) async {
   final buffer = StringBuffer();
   final backend = EmbeddedTerminalBackend(output: (data) => buffer.write(data));
   await runProgram<Model>(
     model,
-    legacyOptions: options,
+    options: options,
     host: ProgramHost.backend(backend),
   );
   return buffer.toString();
@@ -258,12 +250,12 @@ void main() {
             'test/tui/program_options_characterization_test.dart'
       : null;
 
-  group('ProgramOptions bare defaults', () {
-    test('all 43 constructor fields match their documented defaults', () {
-      const options = ProgramOptions();
+  group('ProgramConfig bare defaults', () {
+    test('resolved fields match their documented defaults', () {
+      final options = ProgramConfig.resolve();
       expect(options.altScreen, isTrue);
-      expect(options.screenMode, isNull);
-      expect(options.effectiveScreenMode, ScreenMode.fullScreen);
+
+      expect(options.screenMode, ScreenMode.fullScreen);
       expect(options.inlineHeight, 4);
       expect(options.uiAnchor, UiAnchor.bottom);
       expect(options.fixedViewport, isNull);
@@ -276,8 +268,8 @@ void main() {
       expect(options.inputTimeout, const Duration(milliseconds: 50));
       expect(options.catchPanics, isTrue);
       expect(options.maxStackFrames, 10);
-      expect(options.filter, isNull);
-      expect(options.interceptor, isNull);
+      expect(options.filters, isEmpty);
+      expect(options.interceptors, isEmpty);
       expect(options.replay, isNull);
       expect(options.blockInputWhileReplay, isFalse);
       expect(options.signalHandlers, isTrue);
@@ -296,9 +288,9 @@ void main() {
       expect(options.hotReload, isNull);
       expect(options.diagnostics, isNull);
       expect(options.captureOutput, isFalse);
-      expect(options.cancelSignal, isNull);
+      expect(options.cancellations, isEmpty);
       expect(options.environment, isNull);
-      expect(options.inputTTY, isFalse);
+
       expect(options.movementCapsOverride, isNull);
       expect(options.shutdownSharedStdinOnExit, isTrue);
       expect(options.metricsInterval, const Duration(seconds: 1));
@@ -319,58 +311,8 @@ void main() {
       expect(now.isAfter(after), isFalse);
       expect(options.agent, isNull);
     });
-
-    test('constructor asserts fps bounds and fixed viewport', () {
-      expect(() => ProgramOptions(fps: 0), throwsA(isA<AssertionError>()));
-      expect(() => ProgramOptions(fps: 121), throwsA(isA<AssertionError>()));
-      expect(const ProgramOptions(fps: 1).fps, 1);
-      expect(const ProgramOptions(fps: 120).fps, 120);
-      expect(
-        () => ProgramOptions(screenMode: ScreenMode.fixed),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        const ProgramOptions(
-          screenMode: ScreenMode.fixed,
-          fixedViewport: FixedViewport(x: 0, y: 0, width: 10, height: 4),
-        ).fixedViewport,
-        isNotNull,
-      );
-    });
   });
-
-  group('screenMode / altScreen precedence', () {
-    test('effectiveScreenMode: screenMode wins over altScreen', () {
-      expect(const ProgramOptions().effectiveScreenMode, ScreenMode.fullScreen);
-      expect(
-        const ProgramOptions(altScreen: false).effectiveScreenMode,
-        ScreenMode.inline,
-      );
-      expect(
-        const ProgramOptions(
-          altScreen: false,
-          screenMode: ScreenMode.fullScreen,
-        ).effectiveScreenMode,
-        ScreenMode.fullScreen,
-      );
-      expect(
-        const ProgramOptions(screenMode: ScreenMode.inline).effectiveScreenMode,
-        ScreenMode.inline,
-      );
-      expect(
-        const ProgramOptions(screenMode: ScreenMode.inlineAuto)
-            .effectiveScreenMode,
-        ScreenMode.inlineAuto,
-      );
-      expect(
-        const ProgramOptions(
-          screenMode: ScreenMode.fixed,
-          fixedViewport: FixedViewport(x: 0, y: 0, width: 10, height: 4),
-        ).effectiveScreenMode,
-        ScreenMode.fixed,
-      );
-    });
-
+  group('screen precedence', () {
     test(
       'renderer setup uses effectiveScreenMode (no alt-screen leak)',
       () async {
@@ -482,7 +424,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          legacyOptions: _noProbes(fps: 120),
+          options: _noProbes(fps: 120),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, greaterThanOrEqualTo(1));
@@ -498,7 +440,7 @@ void main() {
       );
       await runProgram<Model>(
         model,
-        legacyOptions: _noProbes(fps: 120),
+        options: _noProbes(fps: 120),
         host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
       ).timeout(const Duration(seconds: 5));
       expect(model.ticks, greaterThanOrEqualTo(1));
@@ -513,7 +455,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          legacyOptions: _noProbes(fps: 120),
+          options: _noProbes(fps: 120),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, 0);
@@ -584,15 +526,14 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final run = runProgram<Model>(
         model,
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          hotReload: false,
-          signalHandlers: false,
-          input: controller.stream,
-        ),
+        options: [
+          .inline(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .hotReload(false),
+          .signalHandlers(false),
+          .input(controller.stream),
+        ],
         host: ProgramHost.custom(
           (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
@@ -616,16 +557,15 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final run = runProgram<Model>(
         model,
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          hotReload: false,
-          signalHandlers: false,
-          input: controller.stream,
-          filter: (_, msg) => msg is KeyMsg ? const InterruptMsg() : msg,
-        ),
+        options: [
+          .inline(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .hotReload(false),
+          .signalHandlers(false),
+          .input(controller.stream),
+          .filter((_, msg) => msg is KeyMsg ? const InterruptMsg() : msg),
+        ],
         host: ProgramHost.custom(
           (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
@@ -642,15 +582,14 @@ void main() {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       await runProgram<Model>(
         _DelayedQuitModel(),
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          hotReload: false,
-          signalHandlers: false,
-          interceptor: interceptor,
-        ),
+        options: [
+          .inline(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .hotReload(false),
+          .signalHandlers(false),
+          .intercept(interceptor),
+        ],
         host: ProgramHost.custom(
           (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
@@ -671,15 +610,14 @@ void main() {
       );
       final run = runProgram<Model>(
         model,
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          hotReload: false,
-          signalHandlers: false,
-          cancelSignal: cancel.future,
-        ),
+        options: [
+          .inline(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .hotReload(false),
+          .signalHandlers(false),
+          .cancelOn(() => cancel.future),
+        ],
         host: ProgramHost.custom(
           (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
@@ -687,238 +625,6 @@ void main() {
       await started.future.timeout(const Duration(seconds: 5));
       cancel.complete();
       await expectLater(run, throwsA(isA<ProgramCancelledError>()));
-    });
-  });
-
-  group('copyWith and clearing sentinels', () {
-    test('copyWith retains nullable fields when passed null', () {
-      Msg passthrough(Model model, Msg msg) => msg;
-      final interceptor = _RecordingInterceptor();
-      final replay = ProgramReplay.stream(const Stream<Msg>.empty());
-      final input = const Stream<List<int>>.empty();
-      void output(String data) {}
-      final cancel = Completer<void>().future;
-      final diagnostics = ProgramDiagnosticsOptions();
-      final rich = ProgramOptions(
-        altScreen: false,
-        screenMode: ScreenMode.inline,
-        inlineHeight: 7,
-        uiAnchor: UiAnchor.top,
-        fixedViewport: const FixedViewport(x: 1, y: 2, width: 30, height: 6),
-        mouse: true,
-        mouseMode: MouseMode.allMotion,
-        fps: 30,
-
-        hideCursor: false,
-        bracketedPaste: true,
-        inputTimeout: const Duration(milliseconds: 25),
-        catchPanics: false,
-        maxStackFrames: 3,
-        filter: passthrough,
-        interceptor: interceptor,
-        replay: replay,
-        blockInputWhileReplay: true,
-        signalHandlers: false,
-        sendInterrupt: false,
-        sendSuspendSignal: false,
-        startupTitle: 'title',
-        input: input,
-        output: output,
-        disableRenderer: true,
-        ansiCompress: true,
-        useUltravioletRenderer: false,
-        useUltravioletInputDecoder: false,
-        startupProbes: true,
-        autoProgramStatus: true,
-        programStatusApp: 'app-id',
-        hotReload: true,
-        diagnostics: diagnostics,
-        captureOutput: true,
-        cancelSignal: cancel,
-        environment: const <String>['A=B'],
-        inputTTY: true,
-        movementCapsOverride: const (useTabs: true, useBackspace: false),
-        shutdownSharedStdinOnExit: false,
-        metricsInterval: const Duration(milliseconds: 250),
-        renderBudget: const RenderBudgetOptions(enabled: true),
-        nowProvider: () => DateTime.utc(2024),
-        agent: const AgentOptions(name: 'agent'),
-      );
-
-      final copy = rich.copyWith();
-      expect(copy.altScreen, isFalse);
-      expect(copy.screenMode, ScreenMode.inline);
-      expect(copy.inlineHeight, 7);
-      expect(copy.uiAnchor, UiAnchor.top);
-      expect(copy.fixedViewport, same(rich.fixedViewport));
-      expect(copy.mouse, isTrue);
-      expect(copy.mouseMode, MouseMode.allMotion);
-      expect(copy.fps, 30);
-
-      expect(copy.hideCursor, isFalse);
-      expect(copy.bracketedPaste, isTrue);
-      expect(copy.inputTimeout, const Duration(milliseconds: 25));
-      expect(copy.catchPanics, isFalse);
-      expect(copy.maxStackFrames, 3);
-      expect(copy.filter, isNotNull);
-      final probeMsg = const _TimeoutMsg();
-      expect(copy.filter!(_QuitModel(), probeMsg), same(probeMsg));
-      expect(copy.interceptor, same(interceptor));
-      expect(copy.replay, same(replay));
-      expect(copy.blockInputWhileReplay, isTrue);
-      expect(copy.signalHandlers, isFalse);
-      expect(copy.sendInterrupt, isFalse);
-      expect(copy.sendSuspendSignal, isFalse);
-      expect(copy.startupTitle, 'title');
-      expect(copy.input, same(input));
-      expect(copy.output, isNotNull);
-      expect(copy.disableRenderer, isTrue);
-      expect(copy.ansiCompress, isTrue);
-      expect(copy.useUltravioletRenderer, isFalse);
-      expect(copy.useUltravioletInputDecoder, isFalse);
-      expect(copy.startupProbes, isTrue);
-      expect(copy.autoProgramStatus, isTrue);
-      expect(copy.programStatusApp, 'app-id');
-      expect(copy.hotReload, isTrue);
-      expect(copy.diagnostics, same(diagnostics));
-      expect(copy.captureOutput, isTrue);
-      expect(copy.cancelSignal, same(cancel));
-      expect(copy.environment, same(rich.environment));
-      expect(copy.inputTTY, isTrue);
-      expect(copy.movementCapsOverride, rich.movementCapsOverride);
-      expect(copy.shutdownSharedStdinOnExit, isFalse);
-      expect(copy.metricsInterval, const Duration(milliseconds: 250));
-      expect(copy.renderBudget.enabled, isTrue);
-      expect(copy.nowProvider(), DateTime.utc(2024));
-      expect(copy.agent, same(rich.agent));
-
-      // Null arguments are treated as "retain", never "clear".
-      final nulled = rich.copyWith(
-        startupTitle: null,
-        screenMode: null,
-        filter: null,
-        input: null,
-        output: null,
-        startupProbes: null,
-        diagnostics: null,
-        cancelSignal: null,
-        environment: null,
-        movementCapsOverride: null,
-        agent: null,
-        hotReload: null,
-        programStatusApp: null,
-        fixedViewport: null,
-      );
-      expect(nulled.startupTitle, 'title');
-      expect(nulled.screenMode, ScreenMode.inline);
-      expect(nulled.filter, isNotNull);
-      expect(nulled.input, same(input));
-      expect(nulled.output, isNotNull);
-      expect(nulled.startupProbes, isTrue);
-      expect(nulled.diagnostics, same(diagnostics));
-      expect(nulled.cancelSignal, same(cancel));
-      expect(nulled.environment, same(rich.environment));
-      expect(nulled.movementCapsOverride, rich.movementCapsOverride);
-      expect(nulled.agent, same(rich.agent));
-      expect(nulled.hotReload, isTrue);
-      expect(nulled.programStatusApp, 'app-id');
-      expect(nulled.fixedViewport, same(rich.fixedViewport));
-    });
-
-    test('without* helpers clear nullable overrides', () {
-      Msg passthrough(Model model, Msg msg) => msg;
-      final interceptor = _RecordingInterceptor();
-      final replay = ProgramReplay.stream(const Stream<Msg>.empty());
-      final input = const Stream<List<int>>.empty();
-      void output(String data) {}
-      final cancel = Completer<void>().future;
-      final rich = ProgramOptions(
-        filter: passthrough,
-        interceptor: interceptor,
-        replay: replay,
-        startupTitle: 'title',
-        input: input,
-        output: output,
-        startupProbes: true,
-        autoProgramStatus: true,
-        programStatusApp: 'app-id',
-        cancelSignal: cancel,
-        movementCapsOverride: const (useTabs: true, useBackspace: false),
-        agent: const AgentOptions(),
-        captureOutput: true,
-        hotReload: true,
-        diagnostics: ProgramDiagnosticsOptions(),
-        environment: const <String>['A=B'],
-        screenMode: ScreenMode.inline,
-        fixedViewport: const FixedViewport(x: 0, y: 0, width: 5, height: 2),
-      );
-
-      final cleared = rich
-          .withoutFilter()
-          .withoutInterceptor()
-          .withoutReplay()
-          .withoutStartupTitle()
-          .withoutInput()
-          .withoutOutput()
-          .withoutStartupProbeOverride()
-          .withoutAutoProgramStatus()
-          .withoutCancelSignal()
-          .withoutMovementCapsOverride()
-          .withoutAgent();
-      expect(cleared.filter, isNull);
-      expect(cleared.interceptor, isNull);
-      expect(cleared.replay, isNull);
-      expect(cleared.startupTitle, isNull);
-      expect(cleared.input, isNull);
-      expect(cleared.output, isNull);
-      expect(cleared.startupProbes, isNull);
-      expect(cleared.autoProgramStatus, isFalse);
-      expect(cleared.programStatusApp, isNull);
-      expect(cleared.cancelSignal, isNull);
-      expect(cleared.movementCapsOverride, isNull);
-      expect(cleared.agent, isNull);
-      // Current `_copyClearingNullable` (program.dart:921-986) omits
-      // captureOutput, hotReload and diagnostics, so every without* helper
-      // resets them to their defaults even though they were set on `rich`.
-      expect(cleared.captureOutput, isFalse);
-      expect(cleared.hotReload, isNull);
-      expect(cleared.diagnostics, isNull);
-      expect(cleared.environment, same(rich.environment));
-      expect(cleared.screenMode, ScreenMode.inline);
-      expect(cleared.fixedViewport, same(rich.fixedViewport));
-      // copyWith-based helpers keep captureOutput, hotReload and diagnostics.
-      expect(rich.withoutCatchPanics().captureOutput, isTrue);
-      expect(rich.withoutCatchPanics().hotReload, isTrue);
-      expect(rich.withoutCatchPanics().diagnostics, same(rich.diagnostics));
-
-      final status = const ProgramOptions().withAutoProgramStatus(app: 'x');
-      expect(status.autoProgramStatus, isTrue);
-      expect(status.programStatusApp, 'x');
-      final statusWithoutApp = status.withAutoProgramStatus();
-      expect(statusWithoutApp.autoProgramStatus, isTrue);
-      expect(statusWithoutApp.programStatusApp, isNull);
-    });
-
-    test('fluent flag helpers and mouse helpers', () {
-      const base = ProgramOptions();
-      expect(base.withoutCatchPanics().catchPanics, isFalse);
-      expect(base.withoutSignalHandlers().signalHandlers, isFalse);
-      expect(base.withoutInterruptMsg().sendInterrupt, isFalse);
-      expect(base.withoutSuspendSignal().sendSuspendSignal, isFalse);
-
-      expect(base.withCaptureOutput().captureOutput, isTrue);
-      expect(base.withoutRenderer().disableRenderer, isTrue);
-      expect(base.withReplayInputBlocking(true).blockInputWhileReplay, isTrue);
-      expect(base.withStartupProbes(false).startupProbes, isFalse);
-      expect(base.withStartupTitle('t').startupTitle, 't');
-      expect(base.withMouseCellMotion().mouseMode, MouseMode.cellMotion);
-      expect(base.withMouseCellMotion().mouse, isFalse);
-      expect(base.withMouseAllMotion().mouseMode, MouseMode.allMotion);
-      expect(
-        base.withNowProvider(() => DateTime.utc(2020)).nowProvider(),
-        DateTime.utc(2020),
-      );
-      expect(base.withAgent(const AgentOptions()).agent, isNotNull);
     });
   });
 
@@ -936,38 +642,24 @@ void main() {
           .bind(ProgramConfig.resolve());
       expect(stdioOn.inputTTY, isTrue);
 
-      final stdioCallerOn = ProgramHost.stdio(inputTTY: false).bind(
-        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
-      );
-      expect(stdioCallerOn.inputTTY, isTrue);
-
-      final terminalBinding = ProgramHost.terminal(terminal).bind(
-        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
-      );
+      final terminalBinding = ProgramHost.terminal(terminal)
+          .bind(ProgramConfig.resolve());
       expect(terminalBinding.inputTTY, isFalse);
       expect(terminalBinding.terminal, same(terminal));
 
-      final backendBinding =
-          ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})).bind(
-            programConfigFromLegacyOptions(
-              const ProgramOptions(inputTTY: true),
-            ),
-          );
+      final backendBinding = ProgramHost.backend(
+        EmbeddedTerminalBackend(output: (_) {}),
+      ).bind(ProgramConfig.resolve());
       expect(backendBinding.inputTTY, isFalse);
       expect(backendBinding.terminal, isA<BackendTerminal>());
       backendBinding.terminal?.dispose();
 
       final control = EmbeddedTerminalBackend(output: (_) {});
       final output = EmbeddedTerminalBackend(output: (_) {});
-      final splitBinding =
-          ProgramHost.split(
-            control: BackendTerminal(control),
-            output: BackendTerminal(output),
-          ).bind(
-            programConfigFromLegacyOptions(
-              const ProgramOptions(inputTTY: true),
-            ),
-          );
+      final splitBinding = ProgramHost.split(
+        control: BackendTerminal(control),
+        output: BackendTerminal(output),
+      ).bind(ProgramConfig.resolve());
       expect(splitBinding.inputTTY, isFalse);
       splitBinding.terminal?.dispose();
     });
@@ -1015,7 +707,7 @@ void main() {
         final backend = EmbeddedTerminalBackend(output: (_) {});
         await runProgram<Model>(
           _InitPanicModel(),
-          legacyOptions: _inlineBase,
+          options: _inlineBase,
           host: ProgramHost.backend(backend),
         ).timeout(const Duration(seconds: 5));
       },
@@ -1050,48 +742,45 @@ void main() {
       ).timeout(const Duration(seconds: 5));
     });
 
-    test(
-      'runProgramDebug forces catchPanics: false before host binding',
-      () async {
-        final backend = EmbeddedTerminalBackend(output: (_) {});
-        ProgramConfig? seen;
-        final host = ProgramHost.custom((options) {
-          seen = options;
-          return ProgramHostBinding(terminal: BackendTerminal(backend));
-        });
-        await expectLater(
-          runProgramDebug<Model>(
-            _InitPanicModel(),
-            legacyOptions: _inlineBase,
-            host: host,
-          ),
-          throwsA(isA<StateError>()),
-        );
-        // Binding sees the final debug configuration.
-        expect(seen, isNotNull);
-        expect(seen!.catchPanics, isFalse);
-      },
-    );
+    test('host binding sees explicit catchPanics(false)', () async {
+      final backend = EmbeddedTerminalBackend(output: (_) {});
+      ProgramConfig? seen;
+      final host = ProgramHost.custom((options) {
+        seen = options;
+        return ProgramHostBinding(terminal: BackendTerminal(backend));
+      });
+      await expectLater(
+        runProgram<Model>(
+          _InitPanicModel(),
+          options: [..._inlineBase, .catchPanics(false)],
+          host: host,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      // Binding sees the final debug configuration.
+      expect(seen, isNotNull);
+      expect(seen!.catchPanics, isFalse);
+    });
 
-    test('runProgramDebug defaults to throwing on init panic', () async {
+    test('catchPanics(false) propagates init panic', () async {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       await expectLater(
-        runProgramDebug<Model>(
+        runProgram<Model>(
           _InitPanicModel(),
-          legacyOptions: _inlineBase,
+          options: [..._inlineBase, .catchPanics(false)],
           host: ProgramHost.backend(backend),
         ),
         throwsA(isA<StateError>()),
       );
     });
 
-    test('runProgramWithResult returns the model after a caught panic and '
+    test('runProgram returns the model after a caught panic and '
         'throws when catchPanics is false', () async {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final model = _InitPanicModel();
-      final result = await runProgramWithResult<Model>(
+      final result = await runProgram<Model>(
         model,
-        legacyOptions: _inlineBase,
+        options: _inlineBase,
         host: ProgramHost.backend(backend),
       ).timeout(const Duration(seconds: 5));
       expect(identical(result, model), isTrue);
@@ -1099,9 +788,9 @@ void main() {
       final throwingBackend = EmbeddedTerminalBackend(output: (_) {});
       final throwingModel = _InitPanicModel();
       await expectLater(
-        runProgramWithResult<Model>(
+        runProgram<Model>(
           throwingModel,
-          legacyOptions: _inlineBase.copyWith(catchPanics: false),
+          options: [..._inlineBase, .catchPanics(false)],
           host: ProgramHost.backend(throwingBackend),
         ),
         throwsA(isA<StateError>()),
@@ -1110,37 +799,33 @@ void main() {
   });
 
   group('browser translator (BrowserRunOptions)', () {
-    test(
-      'BrowserRunOptions defaults and translated ProgramOptions mapping',
-      () {
-        final d = browserRunOptionsDefaults()!;
-        expect(d['fontSize'], 14.0);
-        expect(d['fontFamily'], 'monospace');
-        expect(d['canvasId'], isNull);
-        expect(d['containerId'], isNull);
-        expect(d['container'], isNull);
-        expect(d['appendToBody'], isTrue);
+    test('BrowserRunOptions defaults and translated ProgramConfig mapping', () {
+      final d = browserRunOptionsDefaults()!;
+      expect(d['fontSize'], 14.0);
+      expect(d['fontFamily'], 'monospace');
+      expect(d['canvasId'], isNull);
+      expect(d['containerId'], isNull);
+      expect(d['container'], isNull);
+      expect(d['appendToBody'], isTrue);
 
-        expect(d['autofocus'], isFalse);
-        expect(d['captureTab'], isFalse);
+      expect(d['autofocus'], isFalse);
+      expect(d['captureTab'], isFalse);
 
-        final config = resolveBrowserProgramConfig();
-        expect(config.fps, 60);
-        expect(config.mouse, isFalse);
-        expect(config.mouseMode, MouseMode.none);
-        expect(config.bracketedPaste, isTrue);
-        expect(config.useUltravioletInputDecoder, isTrue);
-        // Core defaults fill the rest (including fullScreen/altScreen: true
-        // even though the browser renderer is constructed with altScreen:
-        // false).
-        expect(config.altScreen, isTrue);
-        expect(config.screenMode, ScreenMode.fullScreen);
-        expect(config.hideCursor, isTrue);
-        expect(config.startupProbes, isNull);
-        expect(config.diagnostics, isNull);
-      },
-      skip: browserSkip,
-    );
+      final config = resolveBrowserProgramConfig();
+      expect(config.fps, 60);
+      expect(config.mouse, isFalse);
+      expect(config.mouseMode, MouseMode.none);
+      expect(config.bracketedPaste, isTrue);
+      expect(config.useUltravioletInputDecoder, isTrue);
+      // Core defaults fill the rest (including fullScreen/altScreen: true
+      // even though the browser renderer is constructed with altScreen:
+      // false).
+      expect(config.altScreen, isTrue);
+      expect(config.screenMode, ScreenMode.fullScreen);
+      expect(config.hideCursor, isTrue);
+      expect(config.startupProbes, isNull);
+      expect(config.diagnostics, isNull);
+    }, skip: browserSkip);
   });
 
   group('browser host-defaults layer (VM-testable seam)', () {

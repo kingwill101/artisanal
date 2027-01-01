@@ -1,5 +1,5 @@
 import 'package:artisanal/runtime.dart'
-    show MouseMode, ProgramDiagnosticsOptions, ProgramOption, ProgramOptions;
+    show ProgramDiagnosticsOptions, ProgramOption;
 
 /// Transport selection for [serveWidgetApp].
 enum Transport {
@@ -35,14 +35,3 @@ List<ProgramOption> defaultWidgetProgramLayer({String? title}) =>
       ...defaultWidgetProgramOptionList,
       if (title != null) ProgramOption.title(title),
     ];
-
-/// Legacy [ProgramOptions] shape for widget apps.
-///
-/// Kept as the compatibility mirror of [defaultWidgetProgramOptionList] for
-/// existing `legacyOptions:` callers until [ProgramOptions] is removed.
-final ProgramOptions defaultWidgetProgramOptions = ProgramOptions(
-  altScreen: true,
-  mouseMode: MouseMode.allMotion,
-  startupProbes: false,
-  diagnostics: ProgramDiagnosticsOptions(captureOutput: false),
-);

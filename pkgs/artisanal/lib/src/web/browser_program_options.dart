@@ -45,7 +45,6 @@ Map<String, Object?> encodeBrowserWorkerProgramConfig(ProgramConfig config) {
   }
   if (!config.useUltravioletRenderer ||
       !config.useUltravioletInputDecoder ||
-      config.inputTTY ||
       config.movementCapsOverride != null ||
       !config.shutdownSharedStdinOnExit) {
     throw UnsupportedError(

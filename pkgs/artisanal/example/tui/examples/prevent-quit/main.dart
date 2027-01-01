@@ -1,4 +1,4 @@
-/// Prevent-quit example using ProgramOptions.filter.
+/// Prevent-quit example using ProgramConfig.filter.
 library;
 
 import 'package:artisanal/bubbles.dart'

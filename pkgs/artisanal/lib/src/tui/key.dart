@@ -66,7 +66,7 @@ class KeyParser {
   /// Timeout duration for escape sequences.
   ///
   /// Retained for compatibility with hosts that call [flush] from their own
-  /// timer; [Program] schedules [flush] using `ProgramOptions.inputTimeout`
+  /// timer; [Program] schedules [flush] using `ProgramConfig.inputTimeout`
   /// for both this parser and the UV decoder path.
   static const escapeTimeout = Duration(milliseconds: 50);
 

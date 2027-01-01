@@ -10,7 +10,6 @@ Never _throw() => throw UnsupportedError(
 Future<void> runWidgetApp(
   Object app, {
   List<ProgramOption> options = const [],
-  Object? legacyOptions,
   Object? host,
   Object? imageAutoMode,
   Object? browserOptions,
@@ -22,7 +21,6 @@ Future<void> serveWidgetApp({
   int port = 2323,
   Object? imageAutoMode,
   List<ProgramOption> options = const [],
-  Object? legacyOptions,
   List<ProgramOption> packageDefaults = const [],
   Object? address,
   String pagePath = '/',

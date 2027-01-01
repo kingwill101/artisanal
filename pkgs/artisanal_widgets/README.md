@@ -173,7 +173,7 @@ final replay = runtime.ProgramReplay.script([
 
 await runtime.runProgram(
   WidgetApp(MyApp()),
-  options: runtime.ProgramOptions(replay: replay),
+  options: [.replay(replay)],
 );
 ```
 

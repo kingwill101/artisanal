@@ -24,13 +24,13 @@ void main() {
     final program = Program(
       const _StaticModel(),
       terminal: terminal,
-      legacyOptions: const ProgramOptions(
-        altScreen: true,
-        hideCursor: false,
-        signalHandlers: false,
-        fps: 120,
-        useUltravioletInputDecoder: false,
-      ),
+      options: [
+        .fullScreen(),
+        .showCursor(),
+        .signalHandlers(false),
+        .fps(120),
+        .ultravioletInputDecoder(false),
+      ],
     );
 
     final runFuture = program.run();

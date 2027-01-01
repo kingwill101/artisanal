@@ -120,7 +120,7 @@
 /// - **Ultraviolet**: High-performance diff-based rendering with cell buffers.
 /// - **ANSI Compression**: Minimizes output by removing redundant SGR sequences.
 ///
-/// Configure these via [ProgramOptions].
+/// Configure these via [ProgramConfig].
 /// {@endtemplate}
 library;
 

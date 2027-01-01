@@ -10,7 +10,7 @@ import 'command.dart';
 ///
 /// The command only forwards MCP JSON-RPC on stdout and keeps diagnostics on
 /// stderr; the app itself runs in another process (or another command) with
-/// `ProgramOptions.agent` enabled.
+/// `ProgramConfig.agent` enabled.
 ///
 /// {@category Core}
 class AgentMcpCommand extends Command<void> {

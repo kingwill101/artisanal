@@ -31,7 +31,7 @@ import 'package:artisanal/tui.dart';
 ///
 /// Composition: [AgentChatDemoModel] owns an [AgentSemantics] adapter and
 /// registers a `chat` snapshot component plus one `tool.<name>` component per
-/// demo tool. `main` creates [Program] with `ProgramOptions.agent` and binds
+/// demo tool. `main` creates [Program] with `ProgramConfig.agent` and binds
 /// `program.agentRuntime` to the model before `run()`. Tool calls dispatch as
 /// `AgentActRequest` steps through `AgentRuntime.act`, so `allow()` runs before
 /// any semantic handler and snapshots expose the transcript and pending
@@ -1250,7 +1250,7 @@ final class AgentChatDemoModel implements Model, FrameTickModel {
   /// Headless chat state machine.
   final AgentChatSession session;
 
-  /// Agent semantic adapter shared with `ProgramOptions.agent`.
+  /// Agent semantic adapter shared with `ProgramConfig.agent`.
   late final AgentSemantics semantics;
 
   /// Binding to the Program-attached [AgentRuntime].

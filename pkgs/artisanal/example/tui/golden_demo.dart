@@ -221,7 +221,7 @@ void main(List<String> args) async {
       useUvInput: useUvInput,
     );
 
-    final result = await tui.runProgramWithResult(
+    final result = await tui.runProgram(
       model,
       options: [
         .fullScreen(),

@@ -9,13 +9,12 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroEchoModel>(
         const _MacroEchoModel(),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
 
@@ -55,13 +54,12 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: (_) {}),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
       final macro = ProgramMacro([
@@ -92,13 +90,12 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 40, terminalHeight: 8);
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: (_) {}),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
 
@@ -126,13 +123,12 @@ void main() {
             if (!played.isCompleted) played.complete();
           },
         ),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
 
@@ -150,13 +146,12 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
       final replay = ProgramMacro([
@@ -192,13 +187,12 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
 
@@ -233,13 +227,12 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
       final macro = ProgramMacro([
@@ -275,13 +268,12 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
       final macro = ProgramMacro([
@@ -324,13 +316,12 @@ void main() {
       final keyEvents = <int>[];
       final program = Program<_MacroCaptureModel>(
         _MacroCaptureModel(onKey: keyEvents.add),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: terminal,
       );
       final macro = ProgramMacro([
@@ -382,13 +373,12 @@ void main() {
             recordedFinalOutput = value;
           },
         ),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: recordTerminal,
       );
 
@@ -420,14 +410,13 @@ void main() {
             replayedFinalOutput = value;
           },
         ),
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          replay: macro.toReplay(),
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .replay(macro.toReplay()),
+        ],
         terminal: replayTerminal,
       );
 
@@ -459,13 +448,12 @@ void main() {
             recordedFinal = value;
           },
         ),
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+        ],
         terminal: recordingTerminal,
       );
 
@@ -496,14 +484,13 @@ void main() {
             replayedFinal = value;
           },
         ),
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          replay: macro.toReplay(),
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .replay(macro.toReplay()),
+        ],
         terminal: StringTerminal(terminalWidth: 40, terminalHeight: 8),
       );
 

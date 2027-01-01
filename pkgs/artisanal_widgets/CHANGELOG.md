@@ -6,22 +6,11 @@
   The fallback entry point now supplies the same static type for Dart dot
   shorthand. The widget tester uses the typed options and terminal host.
 
-- **Widget launchers now supply widget defaults through the v1 resolver
-  (stage 3B, transitional).** `defaultWidgetProgramOptionList` expresses the
-  widget package defaults (`fullScreen`, `mouseAllMotion`, startup probes
-  disabled, diagnostics with `captureOutput: false`), and
-  `defaultWidgetProgramLayer({title})` adds an inferred `.title(...)` before
-  caller options. `runWidgetApp` and `serveWidgetApp` accept typed
-  `List<ProgramOption> options` layered after those package defaults; the
-  inferred `ArtisanalApp` title is a package-default option, so a caller
-  `.title()` wins. The legacy `ProgramOptions` parameter is renamed to
-  deprecated `legacyOptions` and keeps its previous replacement behaviour.
-  `runWidgetApp` on web now also applies the widget package defaults (and the
-  inferred title) on top of the browser host defaults, so web widgets match
-  native widget defaults: mouse all-motion, startup probes disabled and
-  diagnostics `captureOutput: false`; browser ticking remains disabled and
-  bracketed paste remains enabled when the caller is silent. The legacy
-  `defaultWidgetProgramOptions` value remains as a compatibility mirror.
+- **Breaking** — Replace `defaultWidgetProgramOptions` with
+  `defaultWidgetProgramOptionList`. Launchers apply the same package defaults
+  on native and web, including all-motion mouse tracking, disabled startup
+  probes and diagnostics. Caller options override individual defaults,
+  including the inferred title. Removed `legacyOptions`.
 
 - `DebugOverlay` and `PerformanceOverlay` now show windowed delivered FPS
   (`RenderMetrics.deliveredFps`) with the configured target rate when set,

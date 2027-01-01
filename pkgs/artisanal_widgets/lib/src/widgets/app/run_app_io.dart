@@ -8,15 +8,11 @@ import 'package:artisanal/terminal.dart'
         TerminalDimensions,
         TerminalHostServer;
 import 'package:artisanal/runtime.dart'
-    show ProgramConfig, ProgramHost, ProgramOption, ProgramOptions, runProgram;
+    show ProgramConfig, ProgramHost, ProgramOption, runProgram;
 
 import 'artisanal_app.dart' show ArtisanalApp;
 import 'transport.dart'
-    show
-        Transport,
-        defaultWidgetProgramLayer,
-        defaultWidgetProgramOptionList,
-        defaultWidgetProgramOptions;
+    show Transport, defaultWidgetProgramLayer, defaultWidgetProgramOptionList;
 import 'widget_app.dart' show WidgetApp;
 import '../layout/image.dart' show ImageAutoMode;
 
@@ -46,9 +42,7 @@ Future<T> _runWithDebugCapture<T>(ArtisanalApp app, Future<T> Function() body) {
 ///
 /// Pass [options] to layer caller [ProgramOption]s over the widget package
 /// defaults, or [host] to target a custom terminal/backend such as a bridge,
-/// websocket, or embedded terminal. The deprecated [legacyOptions] parameter
-/// keeps the previous [ProgramOptions] replacement behaviour during the v1
-/// migration and must not be combined with a non-empty [options] list.
+/// websocket, or embedded terminal.
 ///
 /// If [app] is an [ArtisanalApp], its debug console capture and startup title
 /// are applied automatically. The inferred title is delivered as a
@@ -56,31 +50,11 @@ Future<T> _runWithDebugCapture<T>(ArtisanalApp app, Future<T> Function() body) {
 Future<void> runWidgetApp(
   WidgetApp app, {
   List<ProgramOption> options = const [],
-  @Deprecated('Use the ProgramOption list instead')
-  ProgramOptions? legacyOptions,
   ProgramHost? host,
   ImageAutoMode? imageAutoMode,
 }) {
-  if (options.isNotEmpty && legacyOptions != null) {
-    throw ArgumentError(
-      'Provide either ProgramOption options or legacyOptions, not both.',
-    );
-  }
   final configured = _configureImageAutoMode(app, imageAutoMode: imageAutoMode);
   final inferredTitle = app is ArtisanalApp ? app.title : null;
-  if (legacyOptions != null) {
-    final resolvedOptions = legacyOptions.copyWith(
-      startupTitle: legacyOptions.startupTitle ?? inferredTitle,
-    );
-    return _runWithWidgetLifecycle(app, () async {
-      await runProgram(
-        configured,
-        // ignore: deprecated_member_use
-        legacyOptions: resolvedOptions,
-        host: host,
-      );
-    });
-  }
   final config = ProgramConfig.resolve(
     hostDefaults: host?.defaults ?? const [],
     packageDefaults: defaultWidgetProgramLayer(title: inferredTitle),
@@ -127,8 +101,6 @@ Future<TerminalHostServer> serveWidgetApp({
   int port = 2323,
   ImageAutoMode imageAutoMode = ImageAutoMode.sessionCapabilities,
   List<ProgramOption> options = const [],
-  @Deprecated('Use the ProgramOption list instead')
-  ProgramOptions? legacyOptions,
   // Browser-specific
   io.InternetAddress? address,
   String pagePath = '/',
@@ -142,13 +114,6 @@ Future<TerminalHostServer> serveWidgetApp({
   bool supportsAnsi = true,
   ColorProfile colorProfile = ColorProfile.trueColor,
 }) async {
-  if (options.isNotEmpty && legacyOptions != null) {
-    throw ArgumentError(
-      'Provide either ProgramOption options or legacyOptions, not both.',
-    );
-  }
-  final useLegacy = legacyOptions != null;
-  final resolvedLegacy = legacyOptions ?? defaultWidgetProgramOptions;
   switch (transport) {
     case Transport.browser:
       return await BrowserTerminalHostServer.serveProgram<WidgetApp>(
@@ -160,12 +125,8 @@ Future<TerminalHostServer> serveWidgetApp({
         pageHtml: pageHtml,
         modelBuilder: () =>
             _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
-        // ignore: deprecated_member_use
-        legacyOptions: useLegacy ? resolvedLegacy : null,
-        packageDefaults: useLegacy
-            ? const <ProgramOption>[]
-            : defaultWidgetProgramOptionList,
-        options: useLegacy ? const <ProgramOption>[] : options,
+        packageDefaults: defaultWidgetProgramOptionList,
+        options: options,
       );
     case Transport.socket:
       return await SocketTerminalHostServer.serveProgram<WidgetApp>(
@@ -178,12 +139,8 @@ Future<TerminalHostServer> serveWidgetApp({
         colorProfile: colorProfile,
         modelBuilder: () =>
             _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
-        // ignore: deprecated_member_use
-        legacyOptions: useLegacy ? resolvedLegacy : null,
-        packageDefaults: useLegacy
-            ? const <ProgramOption>[]
-            : defaultWidgetProgramOptionList,
-        options: useLegacy ? const <ProgramOption>[] : options,
+        packageDefaults: defaultWidgetProgramOptionList,
+        options: options,
       );
   }
 }

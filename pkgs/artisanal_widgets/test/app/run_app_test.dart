@@ -146,33 +146,24 @@ void main() {
       expect(seen!.fps, 24);
     });
 
-    test('default widget program options disable startup probes', () {
-      expect(w.defaultWidgetProgramOptions.startupProbes, isFalse);
-      expect(w.defaultWidgetProgramOptions.diagnostics, isNotNull);
-    });
+    test(
+      'typed widget package defaults enable fullscreen and mouse tracking',
+      () {
+        final config = runtime.ProgramConfig.resolve(
+          packageDefaults: w.defaultWidgetProgramOptionList,
+        );
+        expect(config.altScreen, isTrue);
+        expect(config.screenMode, runtime.ScreenMode.fullScreen);
+        expect(config.mouseMode, runtime.MouseMode.allMotion);
+        expect(config.startupProbes, isFalse);
+        expect(config.diagnostics, isNotNull);
+        expect(config.diagnostics!.captureOutput, isFalse);
+        expect(config.fps, 60);
 
-    test('typed widget package defaults match the legacy defaults', () {
-      final config = runtime.ProgramConfig.resolve(
-        packageDefaults: w.defaultWidgetProgramOptionList,
-      );
-      expect(config.altScreen, isTrue);
-      expect(config.screenMode, runtime.ScreenMode.fullScreen);
-      expect(config.mouseMode, runtime.MouseMode.allMotion);
-      expect(config.startupProbes, isFalse);
-      expect(config.diagnostics, isNotNull);
-      expect(config.diagnostics!.captureOutput, isFalse);
-      expect(config.fps, 60);
-
-      expect(config.hideCursor, isTrue);
-      expect(config.bracketedPaste, isFalse);
-      expect(w.defaultWidgetProgramOptions.altScreen, config.altScreen);
-      expect(w.defaultWidgetProgramOptions.mouseMode, config.mouseMode);
-      expect(w.defaultWidgetProgramOptions.startupProbes, config.startupProbes);
-      expect(
-        w.defaultWidgetProgramOptions.diagnostics!.captureOutput,
-        config.diagnostics!.captureOutput,
-      );
-    });
+        expect(config.hideCursor, isTrue);
+        expect(config.bracketedPaste, isFalse);
+      },
+    );
 
     test('typed options layer over the widget package defaults', () async {
       final terminal = runtime.StringTerminal();
@@ -194,29 +185,13 @@ void main() {
       expect(terminal.operations, isNot(contains('enableMouseAllMotion')));
     });
 
-    test('options and legacyOptions together throw ArgumentError', () {
-      expect(
-        () => w.runWidgetApp(
-          w.WidgetApp(_QuitOnInitWidget()),
-          host: runtime.ProgramHost.terminal(runtime.StringTerminal()),
-          options: <runtime.ProgramOption>[.inline()],
-          legacyOptions: const runtime.ProgramOptions(),
-        ),
-        throwsA(isA<ArgumentError>()),
-      );
-    });
-
     test('explicit options can disable the widget defaults', () async {
       final terminal = runtime.StringTerminal();
 
       await w.runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
       );
 
       expect(terminal.operations, isNot(contains('enterAltScreen')));
@@ -478,11 +453,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => app = w.ArtisanalApp(
           home: w.Image(
             image: w.MemoryImage(_encodeTestImage()),
@@ -507,11 +478,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.ArtisanalApp(
           home: w.Image(
             image: w.MemoryImage(_encodeTestImage()),
@@ -590,11 +557,7 @@ void main() {
         final server = await w.serveWidgetApp(
           transport: w.Transport.socket,
           port: 0,
-          legacyOptions: const runtime.ProgramOptions(
-            altScreen: false,
-            mouseMode: runtime.MouseMode.none,
-            signalHandlers: false,
-          ),
+          options: [.inline(), .noMouse(), .signalHandlers(false)],
           appBuilder: () =>
               w.ArtisanalApp(title: 'Socket App', home: _ReadyWidget()),
         ) as hosts.SocketTerminalHostServer;
@@ -621,11 +584,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.socket,
         port: 0,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => app = w.WidgetApp(
           w.Image(
             image: w.MemoryImage(_encodeTestImage()),
@@ -661,11 +620,7 @@ void main() {
         transport: w.Transport.socket,
         port: 0,
         imageAutoMode: w.ImageAutoMode.portableFallback,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.WidgetApp(
           w.Image(
             image: w.MemoryImage(_encodeTestImage()),
@@ -699,11 +654,7 @@ void main() {
         transport: w.Transport.socket,
         port: 0,
         supportsAnsi: false,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.ArtisanalApp(home: w.Text('plain socket client')),
       ) as hosts.SocketTerminalHostServer;
 
@@ -744,11 +695,7 @@ void main() {
         final server = await w.serveWidgetApp(
           transport: w.Transport.socket,
           port: 0,
-          legacyOptions: const runtime.ProgramOptions(
-            altScreen: false,
-            mouseMode: runtime.MouseMode.none,
-            signalHandlers: false,
-          ),
+          options: [.inline(), .noMouse(), .signalHandlers(false)],
           appBuilder: () => w.WidgetApp(
             w.ReloadHost(
               controller: controller,
@@ -794,11 +741,7 @@ void main() {
       final host = await w.serveWidgetApp(
         transport: w.Transport.socket,
         port: 0,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.WidgetApp(
           w.ReloadHost(
             controller: controller,
@@ -857,11 +800,7 @@ void main() {
       final host = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouseMode: runtime.MouseMode.none,
-          signalHandlers: false,
-        ),
+        options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.WidgetApp(
           w.ReloadHost(
             controller: controller,

@@ -10,11 +10,7 @@ void main() {
         final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
         final program = Program<_InteractiveCounterModel>(
           const _InteractiveCounterModel(),
-          legacyOptions: ProgramOptions(
-            signalHandlers: false,
-            altScreen: false,
-            interceptor: recorder,
-          ),
+          options: [.inline(), .signalHandlers(false), .intercept(recorder)],
           terminal: terminal,
         );
 
@@ -63,11 +59,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 10, terminalHeight: 3);
       final program = Program<_QuitOnlyModel>(
         const _QuitOnlyModel(),
-        legacyOptions: ProgramOptions(
-          signalHandlers: false,
-          altScreen: false,
-          interceptor: recorder,
-        ),
+        options: [.inline(), .signalHandlers(false), .intercept(recorder)],
         terminal: terminal,
       );
 
@@ -79,11 +71,7 @@ void main() {
 
       final secondProgram = Program<_QuitOnlyModel>(
         const _QuitOnlyModel(),
-        legacyOptions: ProgramOptions(
-          signalHandlers: false,
-          altScreen: false,
-          interceptor: recorder,
-        ),
+        options: [.inline(), .signalHandlers(false), .intercept(recorder)],
         terminal: terminal,
       );
 
@@ -99,11 +87,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_InteractiveCounterModel>(
         const _InteractiveCounterModel(),
-        legacyOptions: ProgramOptions(
-          signalHandlers: false,
-          altScreen: false,
-          interceptor: capture,
-        ),
+        options: [.inline(), .signalHandlers(false), .intercept(capture)],
         terminal: terminal,
       );
 
@@ -230,11 +214,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_InteractiveCounterModel>(
         const _InteractiveCounterModel(),
-        legacyOptions: ProgramOptions(
-          signalHandlers: false,
-          altScreen: false,
-          interceptor: capture,
-        ),
+        options: [.inline(), .signalHandlers(false), .intercept(capture)],
         terminal: terminal,
       );
 

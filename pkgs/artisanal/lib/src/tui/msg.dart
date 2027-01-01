@@ -1114,8 +1114,7 @@ class PasteMsg extends Msg {
 /// interrupt request rather than a programmatic quit command.
 ///
 /// By default, pressing Ctrl+C produces this message instead of a Ctrl+C
-/// [KeyMsg]. Disable that behavior with `ProgramOptions(sendInterrupt: false)`
-/// or `ProgramOptions.withoutInterruptMsg()` if a model needs legacy
+/// [KeyMsg]. Disable that behavior with `.sendInterrupt(false)` if a model needs legacy
 /// key-based handling.
 ///
 /// The model can handle this to:
@@ -1164,7 +1163,7 @@ class RepaintMsg extends Msg {
 
 /// Message sent periodically with renderer performance metrics.
 ///
-/// When enabled via [ProgramOptions.metricsInterval], the Program sends
+/// When enabled via [ProgramConfig.metricsInterval], the Program sends
 /// this message at the specified interval with delivered FPS, frame times,
 /// and render durations.
 ///
@@ -1290,7 +1289,7 @@ enum OutputSource {
 /// Message sent when a `print()` or stderr write is intercepted by the
 /// output-capture system.
 ///
-/// When [ProgramOptions.captureOutput] is enabled, calls to `print()` inside
+/// When [ProgramConfig.captureOutput] is enabled, calls to `print()` inside
 /// the program zone are intercepted and dispatched as [CapturedOutputMsg]
 /// instead of being written to the terminal (which would corrupt the TUI).
 ///

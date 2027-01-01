@@ -47,15 +47,12 @@ void main() {
             ],
           ),
         ),
-        // ignore: deprecated_member_use
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouse: true,
-          mouseMode: runtime.MouseMode.allMotion,
-          signalHandlers: false,
-
-          startupProbes: false,
-        ),
+        options: [
+          .inline(),
+          .mouseAllMotion(),
+          .signalHandlers(false),
+          .startupProbes(false),
+        ],
         terminal: terminal,
       );
 
@@ -77,15 +74,12 @@ void main() {
         final terminal = runtime.StringTerminal();
         final program = runtime.Program(
           w.WidgetApp(_overlayRoot(child: w.Text('Hover me'))),
-          // ignore: deprecated_member_use
-          legacyOptions: const runtime.ProgramOptions(
-            altScreen: false,
-            mouse: true,
-            mouseMode: runtime.MouseMode.allMotion,
-            signalHandlers: false,
-
-            startupProbes: false,
-          ),
+          options: [
+            .inline(),
+            .mouseAllMotion(),
+            .signalHandlers(false),
+            .startupProbes(false),
+          ],
           terminal: terminal,
         );
 
@@ -127,15 +121,12 @@ void main() {
               ),
             ),
           ),
-          // ignore: deprecated_member_use
-          legacyOptions: const runtime.ProgramOptions(
-            altScreen: false,
-            mouse: true,
-            mouseMode: runtime.MouseMode.allMotion,
-            signalHandlers: false,
-
-            startupProbes: false,
-          ),
+          options: [
+            .inline(),
+            .mouseAllMotion(),
+            .signalHandlers(false),
+            .startupProbes(false),
+          ],
           terminal: terminal,
         );
 
@@ -173,15 +164,12 @@ void main() {
       final terminal = runtime.StringTerminal();
       final program = runtime.Program(
         w.WidgetApp(_overlayRoot()),
-        // ignore: deprecated_member_use
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouse: true,
-          mouseMode: runtime.MouseMode.allMotion,
-          signalHandlers: false,
-
-          startupProbes: false,
-        ),
+        options: [
+          .inline(),
+          .mouseAllMotion(),
+          .signalHandlers(false),
+          .startupProbes(false),
+        ],
         terminal: terminal,
       );
 
@@ -226,15 +214,12 @@ void main() {
       final terminal = runtime.StringTerminal();
       final program = runtime.Program(
         w.WidgetApp(_overlayRoot()),
-        // ignore: deprecated_member_use
-        legacyOptions: const runtime.ProgramOptions(
-          altScreen: false,
-          mouse: true,
-          mouseMode: runtime.MouseMode.allMotion,
-          signalHandlers: false,
-
-          startupProbes: false,
-        ),
+        options: [
+          .inline(),
+          .mouseAllMotion(),
+          .signalHandlers(false),
+          .startupProbes(false),
+        ],
         terminal: terminal,
       );
 
@@ -288,15 +273,12 @@ void main() {
         final terminal = runtime.StringTerminal();
         final program = runtime.Program(
           w.WidgetApp(_overlayRoot()),
-          // ignore: deprecated_member_use
-          legacyOptions: const runtime.ProgramOptions(
-            altScreen: false,
-            mouse: true,
-            mouseMode: runtime.MouseMode.allMotion,
-            signalHandlers: false,
-
-            startupProbes: false,
-          ),
+          options: [
+            .inline(),
+            .mouseAllMotion(),
+            .signalHandlers(false),
+            .startupProbes(false),
+          ],
           terminal: terminal,
         );
 

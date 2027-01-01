@@ -445,7 +445,7 @@ Future<void> _runList() async {
       '🍝 Pasta',
     ],
   );
-  final result = await runProgramWithResult(model, options: [.fullScreen()]);
+  final result = await runProgram(model, options: [.fullScreen()]);
   // ignore: avoid_print
   print(
     result.selected == null

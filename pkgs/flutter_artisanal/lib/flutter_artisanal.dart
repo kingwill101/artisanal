@@ -16,15 +16,14 @@ export 'package:artisanal/uv.dart'
         runeWidth,
         stringWidth;
 export 'package:artisanal/terminal.dart' show TerminalHostServer;
-export 'package:artisanal/runtime.dart' show ProgramOption, ProgramOptions;
+export 'package:artisanal/runtime.dart' show ProgramOption;
 export 'package:artisanal_widgets/app.dart'
     show
         runWidgetApp,
         serveWidgetApp,
         Transport,
         defaultWidgetProgramLayer,
-        defaultWidgetProgramOptionList,
-        defaultWidgetProgramOptions;
+        defaultWidgetProgramOptionList;
 export 'package:artisanal/runtime.dart'
     show
         TuiRendererOptions,

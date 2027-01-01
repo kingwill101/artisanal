@@ -58,7 +58,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _InitStatusModel(() => Cmd.programStatusChange(status)),
-        legacyOptions: const ProgramOptions(altScreen: false),
+        options: [.inline()],
         terminal: terminal,
       );
 

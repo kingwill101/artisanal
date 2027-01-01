@@ -79,10 +79,7 @@ final class BrowserTerminalHostServer implements TerminalHostServer {
 
   /// Binds a browser host server that runs a fresh program per websocket.
   ///
-  /// Supply typed [options] layered over [packageDefaults], or the deprecated
-  /// [legacyOptions] value. Passing both is an error. When neither is supplied
-  /// the historical browser-session defaults apply (inline screen, no frame
-  /// ticks, no signal handlers).
+  /// Server defaults precede package defaults and caller options.
   static Future<BrowserTerminalHostServer> serveProgram<M extends Model>({
     io.InternetAddress? address,
     int port = 8080,
@@ -91,17 +88,9 @@ final class BrowserTerminalHostServer implements TerminalHostServer {
     String title = 'Artisanal Browser Host',
     String? pageHtml,
     required M Function() modelBuilder,
-    @Deprecated('Use the ProgramOption list instead')
-    ProgramOptions? legacyOptions,
     List<ProgramOption> packageDefaults = const [],
     List<ProgramOption> options = const [],
   }) {
-    if (legacyOptions != null &&
-        (options.isNotEmpty || packageDefaults.isNotEmpty)) {
-      throw ArgumentError(
-        'Provide either ProgramOption options or legacyOptions, not both.',
-      );
-    }
     return bind(
       address: address,
       port: port,
@@ -111,16 +100,6 @@ final class BrowserTerminalHostServer implements TerminalHostServer {
       pageHtml: pageHtml,
       onSession: (socket) async {
         final host = webSocketHost(socket);
-        final legacy = legacyOptions;
-        if (legacy != null) {
-          await runProgram(
-            modelBuilder(),
-            // ignore: deprecated_member_use
-            legacyOptions: legacy,
-            host: host,
-          );
-          return;
-        }
         final config = ProgramConfig.resolve(
           hostDefaults: [.inline(), .signalHandlers(false)],
           packageDefaults: packageDefaults,

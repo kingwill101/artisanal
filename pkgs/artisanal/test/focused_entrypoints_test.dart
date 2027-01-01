@@ -13,7 +13,7 @@ void main() {
     expect(git_diff.GitDiffModel, isA<Type>());
     expect(layout.Layout, isA<Type>());
     expect(markdown.MarkdownRenderer, isA<Type>());
-    expect(runtime.ProgramOptions, isA<Type>());
+    expect(runtime.ProgramConfig, isA<Type>());
     final frameView = runtime.FrameView(
       paint: (frame) {
         final panes = runtime.FrameLayout.horizontal(frame.area, const [

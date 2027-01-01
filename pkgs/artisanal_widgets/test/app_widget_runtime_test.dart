@@ -35,15 +35,12 @@ void main() {
               initialEntries: [w.OverlayEntry(builder: (_) => AppWidget())],
             ),
           ),
-          // ignore: deprecated_member_use
-          legacyOptions: runtime.ProgramOptions(
-            altScreen: altScreen,
-            mouse: true,
-            mouseMode: runtime.MouseMode.allMotion,
-            signalHandlers: false,
-
-            startupProbes: false,
-          ),
+          options: [
+            .fullScreen(),
+            .mouseAllMotion(),
+            .signalHandlers(false),
+            .startupProbes(false),
+          ],
           terminal: terminal,
         );
 

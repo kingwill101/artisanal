@@ -14,13 +14,7 @@ void main() {
     final program = Program(
       app,
       terminal: terminal,
-      // ignore: deprecated_member_use
-      legacyOptions: const ProgramOptions(
-        altScreen: false,
-
-        startupProbes: false,
-        useUltravioletRenderer: true,
-      ),
+      options: [.inline(), .startupProbes(false)],
     );
     final running = program.run();
     try {

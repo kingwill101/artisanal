@@ -29,8 +29,16 @@ void main() {
     expect(runWidgetApp, isA<Function>());
     expect(serveWidgetApp, isA<Function>());
     expect(Transport.values, hasLength(2));
-    expect(defaultWidgetProgramOptions.startupProbes, isFalse);
-    expect(defaultWidgetProgramOptions.diagnostics, isNotNull);
+    expect(
+      ProgramConfig.resolve(packageDefaults: defaultWidgetProgramOptionList)
+          .startupProbes,
+      isFalse,
+    );
+    expect(
+      ProgramConfig.resolve(packageDefaults: defaultWidgetProgramOptionList)
+          .diagnostics,
+      isNotNull,
+    );
   });
 
   test('stable widgets entrypoint exposes the high-level app and component surface', () {

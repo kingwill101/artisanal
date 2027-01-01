@@ -66,7 +66,7 @@ class ChordController extends ChangeNotifier {
 
   /// Program interceptor derived from the same [bindings].
   ///
-  /// Use this in [tui.ProgramOptions.interceptor] so interception and UI
+  /// Use this in [tui.ProgramOption.intercept] so interception and UI
   /// never diverge.
   tui.ProgramInterceptor get interceptor => _interceptor;
 

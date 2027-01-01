@@ -3,25 +3,6 @@ import 'dart:async';
 import 'package:artisanal/tui.dart';
 import 'package:test/test.dart';
 
-final class _TagMsg extends Msg {
-  const _TagMsg(this.tag);
-
-  final String tag;
-}
-
-final class _TestModel implements Model {
-  const _TestModel();
-
-  @override
-  Cmd? init() => null;
-
-  @override
-  (Model, Cmd?) update(Msg msg) => (this, null);
-
-  @override
-  String view() => '';
-}
-
 final class _RecordingInterceptor extends ProgramInterceptor {
   _RecordingInterceptor(this.name, this.log);
 
@@ -69,71 +50,6 @@ Matcher _argumentError(String name, Object? value) => isA<ArgumentError>()
       'toString',
       allOf(contains(name), contains('$value')),
     );
-
-void _expectDefaultsMatchProgramOptions(
-  ProgramConfig config,
-  ProgramOptions b,
-) {
-  expect(config.screenMode, b.effectiveScreenMode);
-  expect(config.altScreen, b.altScreen);
-  expect(config.inlineHeight, b.inlineHeight);
-  expect(config.uiAnchor, b.uiAnchor);
-  expect(config.fixedViewport, b.fixedViewport);
-  expect(config.mouseMode, b.mouseMode);
-  expect(config.mouse, b.mouse);
-  expect(config.fps, b.fps);
-
-  expect(config.hideCursor, b.hideCursor);
-  expect(config.bracketedPaste, b.bracketedPaste);
-  expect(config.inputTimeout, b.inputTimeout);
-  expect(config.catchPanics, b.catchPanics);
-  expect(config.maxStackFrames, b.maxStackFrames);
-  expect(config.filters, isEmpty);
-  expect(b.filter, isNull);
-  expect(config.interceptors, isEmpty);
-  expect(b.interceptor, isNull);
-  expect(config.replay, b.replay);
-  expect(config.blockInputWhileReplay, b.blockInputWhileReplay);
-  expect(config.signalHandlers, b.signalHandlers);
-  expect(config.sendInterrupt, b.sendInterrupt);
-  expect(config.sendSuspendSignal, b.sendSuspendSignal);
-  expect(config.startupTitle, b.startupTitle);
-  expect(config.input, b.input);
-  expect(config.inputDisabled, isFalse);
-  expect(config.output, b.output);
-  expect(config.disableRenderer, b.disableRenderer);
-  expect(config.ansiCompress, b.ansiCompress);
-  expect(config.useUltravioletRenderer, b.useUltravioletRenderer);
-  expect(config.useUltravioletInputDecoder, b.useUltravioletInputDecoder);
-  expect(config.startupProbes, b.startupProbes);
-  expect(config.autoProgramStatus, b.autoProgramStatus);
-  expect(config.programStatusApp, b.programStatusApp);
-  expect(config.hotReload, b.hotReload);
-  expect(config.diagnostics, b.diagnostics);
-  expect(config.captureOutput, b.captureOutput);
-  expect(config.cancellations, isEmpty);
-  expect(config.timeout, isNull);
-  expect(b.cancelSignal, isNull);
-  expect(config.environment, b.environment);
-  expect(config.inputTTY, b.inputTTY);
-  expect(config.movementCapsOverride, b.movementCapsOverride);
-  expect(config.shutdownSharedStdinOnExit, b.shutdownSharedStdinOnExit);
-  expect(config.metricsInterval, b.metricsInterval);
-  expect(config.renderBudget.enabled, b.renderBudget.enabled);
-  expect(config.renderBudget.frameBudget, b.renderBudget.frameBudget);
-  expect(config.renderBudget.overBudgetFrames, b.renderBudget.overBudgetFrames);
-  expect(config.renderBudget.recoveryFrames, b.renderBudget.recoveryFrames);
-  expect(config.renderBudget.maxLevel, b.renderBudget.maxLevel);
-  expect(config.agent, b.agent);
-  final before = DateTime.now();
-  final now = config.nowProvider();
-  expect(now.difference(before).abs(), lessThan(const Duration(seconds: 5)));
-  final baselineNow = b.nowProvider();
-  expect(
-    baselineNow.difference(before).abs(),
-    lessThan(const Duration(seconds: 5)),
-  );
-}
 
 void main() {
   group('ProgramOption API', () {
@@ -190,71 +106,6 @@ void main() {
       expect(viaFactory.fps, 50);
       expect(viaFactory.mouseMode, MouseMode.allMotion);
       expect(viaFactory.screenMode, ScreenMode.fullScreen);
-    });
-  });
-
-  group('ProgramConfig defaults', () {
-    test('equal ProgramOptions() defaults field-for-field', () {
-      const baseline = ProgramOptions();
-      final config = ProgramConfig.resolve();
-      _expectDefaultsMatchProgramOptions(config, baseline);
-    });
-
-    test('legacy translation of defaults matches ProgramOptions()', () {
-      const baseline = ProgramOptions();
-      final translated = ProgramConfig.resolve().toProgramOptions();
-      expect(translated.effectiveScreenMode, baseline.effectiveScreenMode);
-      expect(translated.altScreen, baseline.altScreen);
-      expect(translated.inlineHeight, baseline.inlineHeight);
-      expect(translated.uiAnchor, baseline.uiAnchor);
-      expect(translated.fixedViewport, baseline.fixedViewport);
-      expect(translated.mouse, baseline.mouse);
-      expect(translated.mouseMode, baseline.mouseMode);
-      expect(translated.fps, baseline.fps);
-
-      expect(translated.hideCursor, baseline.hideCursor);
-      expect(translated.bracketedPaste, baseline.bracketedPaste);
-      expect(translated.inputTimeout, baseline.inputTimeout);
-      expect(translated.catchPanics, baseline.catchPanics);
-      expect(translated.maxStackFrames, baseline.maxStackFrames);
-      expect(translated.filter, baseline.filter);
-      expect(translated.interceptor, baseline.interceptor);
-      expect(translated.replay, baseline.replay);
-      expect(translated.blockInputWhileReplay, baseline.blockInputWhileReplay);
-      expect(translated.signalHandlers, baseline.signalHandlers);
-      expect(translated.sendInterrupt, baseline.sendInterrupt);
-      expect(translated.sendSuspendSignal, baseline.sendSuspendSignal);
-      expect(translated.startupTitle, baseline.startupTitle);
-      expect(translated.input, baseline.input);
-      expect(translated.output, baseline.output);
-      expect(translated.disableRenderer, baseline.disableRenderer);
-      expect(translated.ansiCompress, baseline.ansiCompress);
-      expect(
-        translated.useUltravioletRenderer,
-        baseline.useUltravioletRenderer,
-      );
-      expect(
-        translated.useUltravioletInputDecoder,
-        baseline.useUltravioletInputDecoder,
-      );
-      expect(translated.startupProbes, baseline.startupProbes);
-      expect(translated.autoProgramStatus, baseline.autoProgramStatus);
-      expect(translated.programStatusApp, baseline.programStatusApp);
-      expect(translated.hotReload, baseline.hotReload);
-      expect(translated.diagnostics, baseline.diagnostics);
-      expect(translated.captureOutput, baseline.captureOutput);
-      expect(translated.cancelSignal, baseline.cancelSignal);
-      expect(translated.environment, baseline.environment);
-      expect(translated.inputTTY, baseline.inputTTY);
-      expect(translated.movementCapsOverride, baseline.movementCapsOverride);
-      expect(
-        translated.shutdownSharedStdinOnExit,
-        baseline.shutdownSharedStdinOnExit,
-      );
-      expect(translated.metricsInterval, baseline.metricsInterval);
-      expect(translated.renderBudget.enabled, baseline.renderBudget.enabled);
-      expect(translated.renderBudget.maxLevel, baseline.renderBudget.maxLevel);
-      expect(translated.agent, baseline.agent);
     });
   });
 
@@ -700,7 +551,7 @@ void main() {
     });
   });
 
-  group('legacy ProgramOptions translation', () {
+  group('resolved configuration', () {
     test('translates all configured fields', () {
       final now = DateTime.utc(2026, 1, 2, 3, 4, 5);
       final stream = Stream<List<int>>.empty();
@@ -786,111 +637,6 @@ void main() {
       expect(config.hotReload, isFalse);
       expect(config.agent, same(agent));
       expect(config.environment, ['TERM=xterm']);
-
-      final translated = config.toProgramOptions();
-      expect(translated.screenMode, ScreenMode.fixed);
-      expect(translated.effectiveScreenMode, ScreenMode.fixed);
-      expect(translated.altScreen, isFalse);
-      expect(translated.fixedViewport, same(viewport));
-      expect(translated.hideCursor, isFalse);
-      expect(translated.startupTitle, 'Hello');
-      expect(translated.startupProbes, isFalse);
-      expect(translated.autoProgramStatus, isTrue);
-      expect(translated.programStatusApp, 'app-id');
-      expect(translated.mouseMode, MouseMode.allMotion);
-      expect(translated.mouse, isTrue);
-      expect(translated.bracketedPaste, isTrue);
-      expect(translated.inputTimeout, const Duration(milliseconds: 20));
-      expect(translated.input, same(stream));
-      expect(translated.output, same(_writer));
-      expect(translated.captureOutput, isTrue);
-      expect(translated.fps, 45);
-
-      expect(translated.renderBudget, same(budget));
-      expect(translated.ansiCompress, isTrue);
-      expect(translated.disableRenderer, isTrue);
-      expect(translated.catchPanics, isFalse);
-      expect(translated.maxStackFrames, 4);
-      expect(translated.signalHandlers, isFalse);
-      expect(translated.sendInterrupt, isFalse);
-      expect(translated.sendSuspendSignal, isFalse);
-      expect(translated.filter, same(_filterA));
-      expect(translated.interceptor, same(interceptor));
-      expect(translated.replay, same(replay));
-      expect(translated.blockInputWhileReplay, isTrue);
-      expect(translated.nowProvider(), now);
-      expect(translated.metricsInterval, const Duration(milliseconds: 250));
-      expect(translated.diagnostics, same(diagnostics));
-      expect(translated.hotReload, isFalse);
-      expect(translated.agent, same(agent));
-      expect(translated.environment, ['TERM=xterm']);
-    });
-
-    test('composes filter chains in declaration order and stops on null', () {
-      Msg? filterAppendA(Model model, Msg msg) =>
-          _TagMsg('${(msg as _TagMsg).tag}-a');
-      Msg? filterAppendB(Model model, Msg msg) =>
-          _TagMsg('${(msg as _TagMsg).tag}-b');
-      Msg? filterDrop(Model model, Msg msg) => null;
-
-      final chain = ProgramConfig.resolve(
-        options: [.filter(filterAppendA), .filter(filterAppendB)],
-      ).toProgramOptions().filter!;
-      final result = chain(const _TestModel(), const _TagMsg('x'));
-      expect((result as _TagMsg).tag, 'x-a-b');
-
-      final stopping = ProgramConfig.resolve(
-        options: [
-          .filter(filterAppendA),
-          .filter(filterDrop),
-          .filter(filterAppendB),
-        ],
-      ).toProgramOptions().filter!;
-      expect(stopping(const _TestModel(), const _TagMsg('x')), isNull);
-    });
-
-    test('composes interceptor lifecycle in declaration order', () {
-      final log = <String>[];
-      final a = _RecordingInterceptor('a', log);
-      final b = _RecordingInterceptor('b', log);
-      final composite = ProgramConfig.resolve(
-        options: [.intercept(a), .intercept(b)],
-      ).toProgramOptions().interceptor!;
-
-      composite.onStart((_) {});
-      expect(composite.onSend(const _TagMsg('x')), isA<_TagMsg>());
-      composite.onStop();
-      expect(log, [
-        'start:a',
-        'start:b',
-        'send:a',
-        'send:b',
-        'stop:a',
-        'stop:b',
-      ]);
-    });
-
-    test('cancelOn is runtime-owned; the legacy bridge does not invoke it', () {
-      var calls = 0;
-      Future<void> factory() {
-        calls++;
-        return Completer<void>().future;
-      }
-
-      final translated = ProgramConfig.resolve(options: [.cancelOn(factory)])
-          .toProgramOptions();
-      // Stage 3A: cancellation factories are invoked once per run by the
-      // runtime at its registration point, never during translation, so the
-      // program error policy applies to factory errors.
-      expect(calls, 0);
-      expect(translated.cancelSignal, isNull);
-    });
-
-    test('noInput is approximated with an empty stream', () async {
-      final translated = ProgramConfig.resolve(options: [.noInput()])
-          .toProgramOptions();
-      expect(translated.input, isNotNull);
-      await expectLater(translated.input, emitsDone);
     });
   });
 }

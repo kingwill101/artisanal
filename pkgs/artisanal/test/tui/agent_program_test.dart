@@ -14,18 +14,17 @@ final class _StartInterceptor extends ProgramInterceptor {
   }
 }
 
-ProgramOptions _programOptions(
+List<ProgramOption> _programOptions(
   AgentOptions? agent, {
   ProgramInterceptor? interceptor,
-}) => ProgramOptions(
-  altScreen: false,
-  disableRenderer: true,
-
-  signalHandlers: false,
-  shutdownSharedStdinOnExit: false,
-  interceptor: interceptor,
-  agent: agent,
-);
+}) => [
+  .inline(),
+  .signalHandlers(false),
+  .keepStdinOpen(),
+  .noRenderer(),
+  if (agent != null) .agent(agent),
+  if (interceptor != null) .intercept(interceptor),
+];
 
 Future<void> _waitUntil(bool Function() condition) async {
   final deadline = DateTime.now().add(const Duration(seconds: 2));
@@ -63,7 +62,7 @@ Future<_RunningCounter> _startCounter({
   final interceptor = _StartInterceptor();
   final program = Program<example.AgentCounterModel>(
     counter,
-    legacyOptions: _programOptions(
+    options: _programOptions(
       AgentOptions(
         name: 'counter-test',
         semantics: counter.semantics,
@@ -82,18 +81,24 @@ Future<_RunningCounter> _startCounter({
 }
 
 void main() {
-  group('ProgramOptions agent configuration', () {
+  group('ProgramConfig agent configuration', () {
     test('agent is inert by default and has builder helpers', () {
-      const defaults = ProgramOptions();
+      final defaults = ProgramConfig.resolve();
       expect(defaults.agent, isNull);
       const agent = AgentOptions(name: 'demo');
       expect(agent.enabled, isTrue);
       expect(agent.allow, isNull);
       expect(agent.transport.enabled, isTrue);
-      final options = defaults.withAgent(agent);
+      final options = ProgramConfig.resolve(options: [.agent(agent)]);
       expect(options.agent, same(agent));
-      expect(options.copyWith(fps: 30).agent, same(agent));
-      expect(options.withoutAgent().agent, isNull);
+      expect(
+        ProgramConfig.resolve(options: [.agent(agent), .fps(30)]).agent,
+        same(agent),
+      );
+      expect(
+        ProgramConfig.resolve(options: [.agent(agent), .clearAgent()]).agent,
+        isNull,
+      );
     });
 
     test(
@@ -102,7 +107,7 @@ void main() {
         final interceptor = _StartInterceptor();
         final program = Program<example.AgentCounterModel>(
           example.AgentCounterModel(),
-          legacyOptions: _programOptions(null, interceptor: interceptor),
+          options: _programOptions(null, interceptor: interceptor),
           terminal: StringTerminal(),
         );
         final runFuture = program.run();

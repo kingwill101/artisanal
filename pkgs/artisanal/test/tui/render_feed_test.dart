@@ -8,11 +8,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 12, terminalHeight: 4);
       final program = Program<_RenderFeedModel>(
         const _RenderFeedModel(),
-        legacyOptions: ProgramOptions(
-          signalHandlers: false,
-          altScreen: false,
-          interceptor: feed,
-        ),
+        options: [.inline(), .signalHandlers(false), .intercept(feed)],
         terminal: terminal,
       );
 

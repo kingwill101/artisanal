@@ -39,16 +39,13 @@ final class _TestModel extends Model {
   String view() => 'program status probe';
 }
 
-ProgramOptions _probeOptions({bool? startupProbes = true}) => ProgramOptions(
-  altScreen: false,
-  hideCursor: false,
-  useUltravioletRenderer: true,
-  useUltravioletInputDecoder: true,
-  startupProbes: startupProbes,
-
-  signalHandlers: false,
-  shutdownSharedStdinOnExit: false,
-);
+List<ProgramOption> _probeOptions({bool? startupProbes = true}) => [
+  .inline(),
+  .signalHandlers(false),
+  .keepStdinOpen(),
+  .showCursor(),
+  .startupProbes(startupProbes),
+];
 
 void main() {
   group('ProgramStatusProbe startup handshake', () {
@@ -80,7 +77,7 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: _probeOptions(),
+        options: _probeOptions(),
         terminal: terminal,
       );
       await program.run();
@@ -122,7 +119,7 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: _probeOptions(),
+        options: _probeOptions(),
         terminal: terminal,
       );
       await program.run();
@@ -146,7 +143,7 @@ void main() {
 
       final program = Program(
         _TestModel(null, quitAfter: const Duration(milliseconds: 20)),
-        legacyOptions: _probeOptions(startupProbes: false),
+        options: _probeOptions(startupProbes: false),
         terminal: terminal,
       );
       await program.run();
@@ -168,7 +165,7 @@ void main() {
 
       final program = Program(
         _TestModel(null, quitAfter: const Duration(milliseconds: 20)),
-        legacyOptions: _probeOptions(),
+        options: _probeOptions(),
         terminal: BackendTerminal(backend),
       );
       await program.run();

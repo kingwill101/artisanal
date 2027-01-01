@@ -38,7 +38,6 @@ Future<Never> serveWidgetApp({
   int port = 2323,
   Object? imageAutoMode,
   Object? options,
-  Object? legacyOptions,
   Object? packageDefaults,
   Object? address,
   String pagePath = '/',

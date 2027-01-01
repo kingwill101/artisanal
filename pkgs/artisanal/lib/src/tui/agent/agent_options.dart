@@ -4,7 +4,7 @@ import 'agent_semantics.dart';
 
 /// Options for one Program's opt-in agent surface.
 ///
-/// A Program is inert unless [ProgramOptions.agent] is supplied (or supplied
+/// A Program is inert unless [ProgramConfig.agent] is supplied (or supplied
 /// with `enabled: false`). Snapshot reads are allowed by default; all `act`
 /// steps are denied unless [allow] returns `true`, keeping destructive or
 /// unexpected actions opt-in.

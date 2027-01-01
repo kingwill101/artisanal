@@ -3302,8 +3302,7 @@ class TextInputModel extends ViewComponent {
   /// Handles the paste key binding (Ctrl+V).
   ///
   /// Returns `null` because clipboard paste is handled via bracketed paste mode
-  /// at the terminal level. When bracketed paste is enabled (the default in
-  /// TUI programs with `ProgramOptions.bracketedPaste = true`), the terminal
+  /// at the terminal level. With `.bracketedPaste()`, the terminal
   /// intercepts Ctrl+V and sends the clipboard content as a [PasteMsg], which
   /// is handled in `update()`.
   ///
@@ -3356,16 +3355,19 @@ class _TextInputBehaviorContext implements BehaviorContext {
   LayerHost? get layerHost => null;
 
   @override
-  String? get currentFocus =>
-      throw UnsupportedError('TextInputModel does not provide a focus registry');
+  String? get currentFocus => throw UnsupportedError(
+    'TextInputModel does not provide a focus registry',
+  );
 
   @override
-  bool requestFocus(String focusId) =>
-      throw UnsupportedError('TextInputModel does not provide a focus registry');
+  bool requestFocus(String focusId) => throw UnsupportedError(
+    'TextInputModel does not provide a focus registry',
+  );
 
   @override
-  bool restoreFocus(String? focusId) =>
-      throw UnsupportedError('TextInputModel does not provide a focus registry');
+  bool restoreFocus(String? focusId) => throw UnsupportedError(
+    'TextInputModel does not provide a focus registry',
+  );
 
   @override
   void emit(Msg message) {}

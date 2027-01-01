@@ -33,20 +33,21 @@ Future<_RunningDriven> _startDriven({example.DrivenAppModel? model}) async {
   final interceptor = _StartInterceptor();
   final program = Program<example.DrivenAppModel>(
     app,
-    legacyOptions: ProgramOptions(
-      altScreen: false,
-      disableRenderer: true,
-
-      signalHandlers: false,
-      shutdownSharedStdinOnExit: false,
-      interceptor: interceptor,
-      agent: AgentOptions(
-        name: 'driven-demo-test',
-        semantics: app.semantics,
-        allow: example.drivenAllow,
-        transport: const AgentTransportOptions(enabled: false),
+    options: [
+      .inline(),
+      .noRenderer(),
+      .signalHandlers(false),
+      .keepStdinOpen(),
+      .intercept(interceptor),
+      .agent(
+        AgentOptions(
+          name: 'driven-demo-test',
+          semantics: app.semantics,
+          allow: example.drivenAllow,
+          transport: const AgentTransportOptions(enabled: false),
+        ),
       ),
-    ),
+    ],
     terminal: StringTerminal(),
   );
   final runFuture = program.run();

@@ -66,7 +66,9 @@ void main() {
           // Wait until the child is up and signal handlers are installed
           // (READY prints just before run() starts; handlers install
           // during setup, so add a grace delay after it).
-          final deadline = DateTime.now().add(const Duration(seconds: 30));
+          // Cold compilation of the fixture can exceed the default test
+          // timeout. Keep the post-signal teardown deadline independent.
+          final deadline = DateTime.now().add(const Duration(minutes: 2));
           while (!output.toString().contains('READY')) {
             if (DateTime.now().isAfter(deadline)) {
               fail('child never became ready: $output stderr: $stderr');
@@ -95,6 +97,7 @@ void main() {
           } catch (_) {}
         }
       },
+      timeout: const Timeout(Duration(minutes: 3)),
       skip: io.Platform.isWindows
           ? 'Signal watching is unsupported on Windows'
           : false,

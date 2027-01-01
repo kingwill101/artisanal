@@ -187,5 +187,4 @@ export 'src/tui/tui.dart'
         ProgramOption,
         ProgramHostResolver,
         ProgramHostBinding,
-        ProgramHost,
-        ProgramOptions;
+        ProgramHost;

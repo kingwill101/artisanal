@@ -238,7 +238,7 @@ void main() {
 
       final runFuture = runProgram(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false),
+        options: [.inline()],
         host: ProgramHost.backend(backend),
       );
 

@@ -382,11 +382,7 @@ void main() {
         port: 0,
         title: 'Browser Host Test',
         modelBuilder: () => const _BrowserHostModel(),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-
-          signalHandlers: false,
-        ),
+        options: [.inline(), .signalHandlers(false)],
       );
       addTearDown(() => server.close(force: true));
 
@@ -421,11 +417,7 @@ void main() {
           port: 0,
           title: 'Disconnect Test',
           modelBuilder: () => _BrowserDisconnectAwareModel(interrupted),
-          legacyOptions: const ProgramOptions(
-            altScreen: false,
-
-            signalHandlers: false,
-          ),
+          options: [.inline(), .signalHandlers(false)],
         );
         addTearDown(() => server.close(force: true));
 

@@ -251,12 +251,7 @@ applications:
 ```dart
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(
-    useUltravioletRenderer: true,
-    useUltravioletInputDecoder: true,
-    altScreen: true,
-    mouse: true,
-  ),
+  options: [.fullScreen(), .mouseCellMotion()],
 );
 ```
 

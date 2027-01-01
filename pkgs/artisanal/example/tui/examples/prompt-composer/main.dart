@@ -139,7 +139,7 @@ final class PromptComposerModel implements tui.Model {
           return (this, tui.Cmd.quit());
         }
       case tui.InterruptMsg():
-        // Ctrl+C arrives here under the default ProgramOptions
+        // Ctrl+C arrives here under the default ProgramConfig
         // (SIGINT is converted to InterruptMsg instead of a KeyMsg).
         return (this, tui.Cmd.quit());
       case _EditorFinishedMsg(:final result, :final filePath):

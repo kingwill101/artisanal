@@ -63,7 +63,7 @@ void main() {
       () async {
         final program = Program(
           const _HotReloadModel(),
-          legacyOptions: const ProgramOptions(altScreen: false),
+          options: [.inline()],
           terminal: terminal,
         );
 
@@ -86,7 +86,7 @@ void main() {
     test('hotReload false disables hot reload entirely', () async {
       final program = Program(
         const _HotReloadModel(quitAfterStatus: HotReloadStatus.ready),
-        legacyOptions: const ProgramOptions(altScreen: false, hotReload: false),
+        options: [.inline(), .hotReload(false)],
         terminal: terminal,
       );
 
@@ -106,7 +106,7 @@ void main() {
     test('initializeHotReload is called when hotReload is true', () async {
       final program = Program(
         const _HotReloadModel(quitAfterStatus: HotReloadStatus.unavailable),
-        legacyOptions: const ProgramOptions(altScreen: false, hotReload: true),
+        options: [.inline(), .hotReload(true)],
         terminal: terminal,
       );
 
@@ -133,11 +133,7 @@ void main() {
         },
       );
 
-      final program = Program(
-        model,
-        legacyOptions: const ProgramOptions(altScreen: false),
-        terminal: terminal,
-      );
+      final program = Program(model, options: [.inline()], terminal: terminal);
 
       final runFuture = program.run();
 

@@ -12,12 +12,7 @@ void main() {
     final app = WidgetApp(_QuitOnQ());
     final program = Program(
       app,
-      // ignore: deprecated_member_use
-      legacyOptions: const ProgramOptions(
-        altScreen: false,
-        mouse: true,
-        useUltravioletRenderer: false,
-      ),
+      options: [.inline(), .mouseCellMotion(), .ultravioletRenderer(false)],
       terminal: terminal,
     );
 
@@ -45,12 +40,7 @@ void main() {
     final app = WidgetApp(_QuitOnQ());
     final program = Program(
       app,
-      // ignore: deprecated_member_use
-      legacyOptions: const ProgramOptions(
-        altScreen: false,
-        mouse: true,
-        useUltravioletRenderer: false,
-      ),
+      options: [.inline(), .mouseCellMotion(), .ultravioletRenderer(false)],
       terminal: terminal,
     );
 

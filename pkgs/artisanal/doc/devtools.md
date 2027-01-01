@@ -15,9 +15,7 @@ import 'package:artisanal/tui.dart';
 void main() async {
   await runProgram(
     MyModel(),
-    options: ProgramOptions(
-      interceptor: ArtisanalDevTools(),
-    ),
+    options: [.intercept(ArtisanalDevTools())],
   );
 }
 ```
@@ -139,7 +137,7 @@ Returns accumulated render timing statistics.
 
 #### `ext.artisanal.getOptions`
 
-Returns the active `ProgramOptions` summary.
+Returns the active `ProgramConfig` summary.
 
 ```json
 {
@@ -256,7 +254,7 @@ final devtools = ArtisanalDevTools(inner: recorder);
 
 await runProgram(
   MyModel(),
-  options: ProgramOptions(interceptor: devtools),
+  options: [.intercept(devtools)],
 );
 ```
 
@@ -361,7 +359,7 @@ class MyModel implements Model, CapturedOutputModel {
 Enable capture in options:
 
 ```dart
-ProgramOptions(captureOutput: true)
+options: [.captureOutput()]
 ```
 
 The runtime handles `CapturedOutputMsg` automatically — your

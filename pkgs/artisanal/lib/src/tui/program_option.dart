@@ -1,4 +1,4 @@
-/// Typed, ordered program configuration for the TUI runtime (v1 preview).
+/// Typed, ordered program configuration for the TUI runtime.
 ///
 /// A [ProgramOption] is one synchronous operation on a fresh
 /// [ProgramBuilder]. [ProgramConfig.resolve] applies core defaults, host
@@ -16,22 +16,18 @@
 /// ```
 ///
 /// Program creation routes through [ProgramConfig]: the runtime stores the
-/// resolved snapshot and consumes it directly. The legacy [ProgramOptions]
-/// shape is translated once at launch into the same snapshot.
+/// resolved snapshot and consumes it directly.
 ///
 /// {@category TUI}
 library;
 
 import 'dart:async';
 
-import 'package:meta/meta.dart';
-
 import 'agent/agent_options.dart';
 import 'degradation.dart';
-import 'msg.dart' show InterruptMsg, MouseMode, Msg;
+import 'msg.dart' show InterruptMsg, MouseMode;
 import 'program.dart';
 import 'program_devtools.dart';
-import 'terminal_native_frame.dart';
 
 DateTime _defaultNowProvider() => DateTime.now();
 
@@ -438,7 +434,6 @@ final class ProgramBuilder {
   Duration? _timeout;
 
   List<String>? _environment;
-  bool _inputTTY = false;
   ({bool useTabs, bool useBackspace})? _movementCapsOverride;
   bool _shutdownSharedStdinOnExit = true;
   Duration _metricsInterval = const Duration(seconds: 1);
@@ -453,7 +448,7 @@ final class ProgramBuilder {
   /// nested application exceeds the recursion guard.
   void apply(Iterable<ProgramOption> options) {
     if (_sealed) {
-      throw StateError('Cannot apply ProgramOptions to a sealed builder.');
+      throw StateError('Cannot apply options to a sealed builder.');
     }
     if (_applyDepth >= _maxApplyDepth) {
       throw StateError(
@@ -542,7 +537,6 @@ final class ProgramConfig {
     required this.cancellations,
     required this.timeout,
     required this.environment,
-    required this.inputTTY,
     required this.movementCapsOverride,
     required this.shutdownSharedStdinOnExit,
     required this.metricsInterval,
@@ -614,7 +608,6 @@ final class ProgramConfig {
     environment: builder._environment == null
         ? null
         : List<String>.unmodifiable(builder._environment!),
-    inputTTY: builder._inputTTY,
     movementCapsOverride: builder._movementCapsOverride,
     shutdownSharedStdinOnExit: builder._shutdownSharedStdinOnExit,
     metricsInterval: builder._metricsInterval,
@@ -623,7 +616,7 @@ final class ProgramConfig {
     agent: builder._agent,
   );
 
-  /// Effective screen mode (resolves the legacy `altScreen` flag).
+  /// Resolved screen mode.
   final ScreenMode screenMode;
 
   /// Compatibility view of [screenMode] for the legacy `altScreen` field.
@@ -638,7 +631,7 @@ final class ProgramConfig {
   /// Fixed screen rectangle when [screenMode] is [ScreenMode.fixed].
   final FixedViewport? fixedViewport;
 
-  /// Effective mouse tracking mode (resolves the legacy `mouse` flag).
+  /// Resolved mouse tracking mode.
   final MouseMode mouseMode;
 
   /// Compatibility view of [mouseMode] for the legacy `mouse` field.
@@ -741,8 +734,6 @@ final class ProgramConfig {
 
   /// Whether the host should prefer the controlling TTY.
   ///
-  /// Mirrored for host bindings; TTY selection belongs to the host.
-  final bool inputTTY;
 
   /// Optional terminal movement capability override.
   ///
@@ -846,286 +837,6 @@ final class ProgramConfig {
   static void _validateNonNegativeDuration(Duration value, String name) {
     if (value.isNegative) {
       throw ArgumentError.value(value, name, 'Must not be negative: $value');
-    }
-  }
-
-  /// TEMPORARY migration bridge for Stage 3.
-  ///
-  /// Translates this resolved snapshot back into the legacy
-  /// [ProgramOptions] shape so the runtime can be routed through the resolver
-  /// before it consumes [ProgramConfig] directly. Do not use in new code;
-  /// this method disappears with [ProgramOptions] in the v1 cleanup.
-  ///
-  /// Multiple filters and interceptors are composed into single legacy
-  /// values. `.noInput()` is approximated with an empty input stream because
-  /// legacy [ProgramOptions] has no explicit no-input flag. Cancellation is
-  /// owned by the runtime ([ProgramConfig.cancellations] and
-  /// [ProgramConfig.timeout]); this bridge never invokes factories and leaves
-  /// `cancelSignal` unset.
-  @internal
-  ProgramOptions toProgramOptions() {
-    return ProgramOptions(
-      altScreen: altScreen,
-      screenMode: screenMode,
-      inlineHeight: inlineHeight,
-      uiAnchor: uiAnchor,
-      fixedViewport: fixedViewport,
-      mouse: mouse,
-      mouseMode: mouseMode,
-      fps: fps,
-      hideCursor: hideCursor,
-      bracketedPaste: bracketedPaste,
-      inputTimeout: inputTimeout,
-      catchPanics: catchPanics,
-      maxStackFrames: maxStackFrames,
-      filter: _legacyFilter(),
-      interceptor: _legacyInterceptor(),
-      replay: replay,
-      blockInputWhileReplay: blockInputWhileReplay,
-      signalHandlers: signalHandlers,
-      sendInterrupt: sendInterrupt,
-      sendSuspendSignal: sendSuspendSignal,
-      startupTitle: startupTitle,
-      input: inputDisabled ? const Stream<List<int>>.empty() : input,
-      output: output,
-      disableRenderer: disableRenderer,
-      ansiCompress: ansiCompress,
-      useUltravioletRenderer: useUltravioletRenderer,
-      useUltravioletInputDecoder: useUltravioletInputDecoder,
-      startupProbes: startupProbes,
-      autoProgramStatus: autoProgramStatus,
-      programStatusApp: programStatusApp,
-      hotReload: hotReload,
-      diagnostics: diagnostics,
-      captureOutput: captureOutput,
-      cancelSignal: null,
-      environment: environment,
-      inputTTY: inputTTY,
-      movementCapsOverride: movementCapsOverride,
-      shutdownSharedStdinOnExit: shutdownSharedStdinOnExit,
-      metricsInterval: metricsInterval,
-      renderBudget: renderBudget,
-      nowProvider: nowProvider,
-      agent: agent,
-    );
-  }
-
-  MessageFilter? _legacyFilter() {
-    final chain = filters;
-    if (chain.isEmpty) return null;
-    if (chain.length == 1) return chain.first;
-    return (model, msg) {
-      Msg? current = msg;
-      for (final filter in chain) {
-        current = filter(model, current!);
-        if (current == null) return null;
-      }
-      return current;
-    };
-  }
-
-  ProgramInterceptor? _legacyInterceptor() {
-    final chain = interceptors;
-    if (chain.isEmpty) return null;
-    if (chain.length == 1) return chain.first;
-    return _LegacyCompositeInterceptor(chain);
-  }
-}
-
-/// TEMPORARY migration bridge for Stage 3.
-///
-/// Translates the legacy [ProgramOptions] shape into the same [ProgramConfig]
-/// the runtime reads, so both launch paths converge on one resolved snapshot.
-/// Filters and interceptors become one-element chains; `cancelSignal` becomes
-/// a cancellation factory invoked once by the runtime at its registration
-/// point (errors follow the program panic policy).
-///
-@internal
-ProgramConfig programConfigFromLegacyOptions(ProgramOptions options) {
-  final builder = ProgramBuilder._();
-  builder
-    .._screenMode = options.effectiveScreenMode
-    .._inlineHeight = options.inlineHeight
-    .._uiAnchor = options.uiAnchor
-    .._fixedViewport = options.fixedViewport
-    .._mouseMode = _effectiveLegacyMouseMode(options)
-    .._fps = options.fps
-    .._hideCursor = options.hideCursor
-    .._bracketedPaste = options.bracketedPaste
-    .._inputTimeout = options.inputTimeout
-    .._catchPanics = options.catchPanics
-    .._maxStackFrames = options.maxStackFrames
-    .._replay = options.replay
-    .._blockInputWhileReplay = options.blockInputWhileReplay
-    .._signalHandlers = options.signalHandlers
-    .._sendInterrupt = options.sendInterrupt
-    .._sendSuspendSignal = options.sendSuspendSignal
-    .._startupTitle = options.startupTitle
-    .._output = options.output
-    .._disableRenderer = options.disableRenderer
-    .._ansiCompress = options.ansiCompress
-    .._useUltravioletRenderer = options.useUltravioletRenderer
-    .._useUltravioletInputDecoder = options.useUltravioletInputDecoder
-    .._startupProbes = options.startupProbes
-    .._autoProgramStatus = options.autoProgramStatus
-    .._programStatusApp = options.programStatusApp
-    .._hotReload = options.hotReload
-    .._diagnostics = options.diagnostics
-    .._captureOutput = options.captureOutput
-    .._environment = options.environment == null
-        ? null
-        : List<String>.unmodifiable(options.environment!)
-    .._inputTTY = options.inputTTY
-    .._movementCapsOverride = options.movementCapsOverride
-    .._shutdownSharedStdinOnExit = options.shutdownSharedStdinOnExit
-    .._metricsInterval = options.metricsInterval
-    .._renderBudget = options.renderBudget
-    .._nowProvider = options.nowProvider
-    .._agent = options.agent;
-
-  if (options.filter case final filter?) builder._filters.add(filter);
-  if (options.interceptor case final interceptor?) {
-    builder._interceptors.add(interceptor);
-  }
-  if (options.cancelSignal case final signal?) {
-    builder._cancellations.add(() => signal);
-  }
-  builder._input = options.input;
-
-  final config = ProgramConfig._fromBuilder(builder);
-  config._validate();
-  return config;
-}
-
-MouseMode _effectiveLegacyMouseMode(ProgramOptions options) {
-  if (options.mouseMode != MouseMode.none) return options.mouseMode;
-  return options.mouse ? MouseMode.cellMotion : MouseMode.none;
-}
-
-/// TEMPORARY migration helper for Stage 3.
-///
-/// Returns a copy of [config] with [catchPanics] replaced. Used by the debug
-/// launcher to apply its forced `catchPanics: false` preset after host
-/// resolution without losing the rest of the resolved snapshot.
-@internal
-ProgramConfig programConfigWithCatchPanics(
-  ProgramConfig config,
-  bool catchPanics,
-) {
-  return ProgramConfig._(
-    screenMode: config.screenMode,
-    inlineHeight: config.inlineHeight,
-    uiAnchor: config.uiAnchor,
-    fixedViewport: config.fixedViewport,
-    mouseMode: config.mouseMode,
-    fps: config.fps,
-    hideCursor: config.hideCursor,
-    bracketedPaste: config.bracketedPaste,
-    inputTimeout: config.inputTimeout,
-    catchPanics: catchPanics,
-    maxStackFrames: config.maxStackFrames,
-    filters: config.filters,
-    interceptors: config.interceptors,
-    replay: config.replay,
-    blockInputWhileReplay: config.blockInputWhileReplay,
-    signalHandlers: config.signalHandlers,
-    sendInterrupt: config.sendInterrupt,
-    sendSuspendSignal: config.sendSuspendSignal,
-    startupTitle: config.startupTitle,
-    input: config.input,
-    inputDisabled: config.inputDisabled,
-    output: config.output,
-    disableRenderer: config.disableRenderer,
-    ansiCompress: config.ansiCompress,
-    useUltravioletRenderer: config.useUltravioletRenderer,
-    useUltravioletInputDecoder: config.useUltravioletInputDecoder,
-    startupProbes: config.startupProbes,
-    autoProgramStatus: config.autoProgramStatus,
-    programStatusApp: config.programStatusApp,
-    hotReload: config.hotReload,
-    diagnostics: config.diagnostics,
-    captureOutput: config.captureOutput,
-    cancellations: config.cancellations,
-    timeout: config.timeout,
-    environment: config.environment,
-    inputTTY: config.inputTTY,
-    movementCapsOverride: config.movementCapsOverride,
-    shutdownSharedStdinOnExit: config.shutdownSharedStdinOnExit,
-    metricsInterval: config.metricsInterval,
-    renderBudget: config.renderBudget,
-    nowProvider: config.nowProvider,
-    agent: config.agent,
-  );
-}
-
-/// Temporary adapter composing multiple interceptors for [toProgramOptions].
-final class _LegacyCompositeInterceptor extends ProgramInterceptor {
-  _LegacyCompositeInterceptor(this._interceptors);
-
-  final List<ProgramInterceptor> _interceptors;
-
-  @override
-  bool get wantsNativeFrames =>
-      _interceptors.any((interceptor) => interceptor.wantsNativeFrames);
-
-  @override
-  void onStart(void Function(Msg msg) send) {
-    for (final interceptor in _interceptors) {
-      interceptor.onStart(send);
-    }
-  }
-
-  @override
-  Msg? onSend(Msg msg) {
-    Msg? current = msg;
-    for (final interceptor in _interceptors) {
-      current = interceptor.onSend(current!);
-      if (current == null) return null;
-    }
-    return current;
-  }
-
-  @override
-  void onProcessed(Msg msg, Duration elapsed) {
-    for (final interceptor in _interceptors) {
-      interceptor.onProcessed(msg, elapsed);
-    }
-  }
-
-  @override
-  void onRendered({
-    required int renderGeneration,
-    required Object view,
-    required DegradationLevel degradationLevel,
-    required Duration renderDuration,
-    int? width,
-    int? height,
-    TerminalNativeFrame? nativeFrame,
-    TerminalNativeDeltaFrame? nativeDelta,
-    TerminalNativeCellDeltaFrame? nativeCellDelta,
-    List<TerminalNativeSpanDelta>? nativeSpanDelta,
-  }) {
-    for (final interceptor in _interceptors) {
-      final wantsFrames = interceptor.wantsNativeFrames;
-      interceptor.onRendered(
-        renderGeneration: renderGeneration,
-        view: view,
-        degradationLevel: degradationLevel,
-        renderDuration: renderDuration,
-        width: width,
-        height: height,
-        nativeFrame: wantsFrames ? nativeFrame : null,
-        nativeDelta: wantsFrames ? nativeDelta : null,
-        nativeCellDelta: wantsFrames ? nativeCellDelta : null,
-        nativeSpanDelta: wantsFrames ? nativeSpanDelta : null,
-      );
-    }
-  }
-
-  @override
-  void onStop() {
-    for (final interceptor in _interceptors) {
-      interceptor.onStop();
     }
   }
 }

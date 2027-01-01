@@ -1,6 +1,7 @@
 /// Stub for `browser_host.dart` when `dart:io` is not available.
 library;
 
+import '../tui/program_option.dart' show ProgramOption;
 import 'host_server.dart' show TerminalHostServer;
 
 /// Stub for [BrowserTerminalSessionHandler] on web/WASM.
@@ -19,9 +20,8 @@ abstract final class BrowserTerminalHostServer implements TerminalHostServer {
     String title = 'Artisanal Browser Host',
     String? pageHtml,
     required M Function() modelBuilder,
-    Object? options,
-    Object? legacyOptions,
-    Object? packageDefaults,
+    List<ProgramOption> options = const [],
+    List<ProgramOption> packageDefaults = const [],
   }) =>
       throw UnsupportedError('BrowserTerminalHostServer not available on web');
 

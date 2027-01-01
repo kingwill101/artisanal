@@ -198,7 +198,7 @@ class View {
 
   /// Optional terminal window title.
   ///
-  /// When omitted, the runtime falls back to [ProgramOptions.startupTitle] if
+  /// When omitted, the runtime falls back to [ProgramConfig.startupTitle] if
   /// one was configured for the program.
   final String? windowTitle;
 

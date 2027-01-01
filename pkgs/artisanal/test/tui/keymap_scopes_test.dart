@@ -79,7 +79,11 @@ void main() {
           id: 'modal',
           exclusive: true,
           bindings: [
-            tui.ShortcutBinding.single(id: 'modal_ok', key: 'x', description: 'ok'),
+            tui.ShortcutBinding.single(
+              id: 'modal_ok',
+              key: 'x',
+              description: 'ok',
+            ),
           ],
         ),
       );
@@ -177,13 +181,7 @@ void main() {
         ),
       );
       expect(
-        hub.handle(
-          const tui.Key(
-            tui.KeyType.runes,
-            runes: [0x50],
-            ctrl: true,
-          ),
-        ),
+        hub.handle(const tui.Key(tui.KeyType.runes, runes: [0x50], ctrl: true)),
         'command_palette',
       );
     });
@@ -228,11 +226,7 @@ void main() {
 
       final release = hub.onSend(
         tui.KeyMsg(
-          const tui.Key(
-            tui.KeyType.runes,
-            runes: [0x71],
-            isRelease: true,
-          ),
+          const tui.Key(tui.KeyType.runes, runes: [0x71], isRelease: true),
         ),
       );
       expect(release, isA<tui.KeyMsg>());
@@ -251,10 +245,7 @@ void main() {
               key: 'ctrl+s',
               description: 'save',
             ),
-            tui.ShortcutBinding.single(
-              id: 'global_undescribed',
-              key: 'ctrl+u',
-            ),
+            tui.ShortcutBinding.single(id: 'global_undescribed', key: 'ctrl+u'),
             tui.ShortcutBinding.single(
               id: 'global_quit',
               key: 'q',
@@ -299,24 +290,27 @@ void main() {
         ),
       );
 
-      expect(
-        hub.help().map((b) => b.id).toList(),
-        ['confirm', 'editor_save', 'editor_close', 'global_quit'],
-      );
+      expect(hub.help().map((b) => b.id).toList(), [
+        'confirm',
+        'editor_save',
+        'editor_close',
+        'global_quit',
+      ]);
       // Shadowed global save is omitted, not duplicated.
       expect(hub.help().any((b) => b.id == 'global_save'), isFalse);
 
       hub.disableScope('dialog');
-      expect(
-        hub.help().map((b) => b.id).toList(),
-        ['editor_save', 'editor_close', 'global_quit'],
-      );
+      expect(hub.help().map((b) => b.id).toList(), [
+        'editor_save',
+        'editor_close',
+        'global_quit',
+      ]);
 
       hub.disableScope('editor');
-      expect(
-        hub.help().map((b) => b.id).toList(),
-        ['global_save', 'global_quit'],
-      );
+      expect(hub.help().map((b) => b.id).toList(), [
+        'global_save',
+        'global_quit',
+      ]);
     });
 
     test('exclusive scope hides outer bindings from help', () {
@@ -427,10 +421,7 @@ void main() {
 
     test('honors custom HelpStyles ellipsis', () {
       final out = plain(
-        hub.drawHelp(
-          width: 14,
-          styles: tui.HelpStyles(ellipsis: '...'),
-        ),
+        hub.drawHelp(width: 14, styles: tui.HelpStyles(ellipsis: '...')),
       );
       expect(out, contains('...'));
       expect(out, isNot(contains('x close')));
@@ -438,73 +429,73 @@ void main() {
   });
 
   group('KeymapHub Program integration proof', () {
-    test('dialog scope shadows global bindings and pop restores them', () async {
-      final hub = tui.KeymapHub();
-      hub.push(
-        tui.ShortcutSurface(
-          id: 'global',
-          bindings: [
-            tui.ShortcutBinding.single(
-              id: 'submit',
-              key: 'enter',
-              description: 'submit',
-            ),
-            tui.ShortcutBinding.single(
-              id: 'palette',
-              key: 'ctrl+k',
-              description: 'commands',
-            ),
-          ],
-        ),
-      );
-      hub.push(
-        tui.ShortcutSurface(
-          id: 'dialog',
-          bindings: [
-            tui.ShortcutBinding.single(
-              id: 'confirm',
-              key: 'enter',
-              description: 'confirm',
-            ),
-          ],
-        ),
-      );
+    test(
+      'dialog scope shadows global bindings and pop restores them',
+      () async {
+        final hub = tui.KeymapHub();
+        hub.push(
+          tui.ShortcutSurface(
+            id: 'global',
+            bindings: [
+              tui.ShortcutBinding.single(
+                id: 'submit',
+                key: 'enter',
+                description: 'submit',
+              ),
+              tui.ShortcutBinding.single(
+                id: 'palette',
+                key: 'ctrl+k',
+                description: 'commands',
+              ),
+            ],
+          ),
+        );
+        hub.push(
+          tui.ShortcutSurface(
+            id: 'dialog',
+            bindings: [
+              tui.ShortcutBinding.single(
+                id: 'confirm',
+                key: 'enter',
+                description: 'confirm',
+              ),
+            ],
+          ),
+        );
 
-      final actions = <String>[];
-      final terminal = tui.StringTerminal(
-        terminalWidth: 40,
-        terminalHeight: 8,
-      );
-      final program = tui.Program(
-        _ActionLogModel(actions),
-        legacyOptions: tui.ProgramOptions(
-          altScreen: false,
-          interceptor: hub,
-        ),
-        terminal: terminal,
-      );
+        final actions = <String>[];
+        final terminal = tui.StringTerminal(
+          terminalWidth: 40,
+          terminalHeight: 8,
+        );
+        final program = tui.Program(
+          _ActionLogModel(actions),
+          options: [.inline(), .intercept(hub)],
+          terminal: terminal,
+        );
 
-      final runFuture = program.run();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+        final runFuture = program.run();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      program.send(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
-      await _waitUntil(() => actions.length == 1);
-      expect(actions.single, 'dialog:confirm');
+        program.send(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+        await _waitUntil(() => actions.length == 1);
+        expect(actions.single, 'dialog:confirm');
 
-      // Global-only key still falls through the non-exclusive dialog scope.
-      program.send(tui.KeyMsg(tui.Keys.ctrl('k')));
-      await _waitUntil(() => actions.length == 2);
-      expect(actions.last, 'global:palette');
+        // Global-only key still falls through the non-exclusive dialog scope.
+        program.send(tui.KeyMsg(tui.Keys.ctrl('k')));
+        await _waitUntil(() => actions.length == 2);
+        expect(actions.last, 'global:palette');
 
-      // Popping the dialog restores global enter resolution.
-      expect(hub.pop('dialog')?.id, 'dialog');
-      program.send(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
-      await _waitUntil(() => actions.length == 3);
-      expect(actions.last, 'global:submit');
+        // Popping the dialog restores global enter resolution.
+        expect(hub.pop('dialog')?.id, 'dialog');
+        program.send(const tui.KeyMsg(tui.Key(tui.KeyType.enter)));
+        await _waitUntil(() => actions.length == 3);
+        expect(actions.last, 'global:submit');
 
-      program.quit();
-      await runFuture;
-    });
+        program.quit();
+        await runFuture;
+      },
+    );
   });
 }
 

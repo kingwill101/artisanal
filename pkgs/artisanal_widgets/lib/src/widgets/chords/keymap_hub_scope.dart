@@ -64,7 +64,7 @@ class KeymapHubInherited extends InheritedWidget {
 ///
 /// ```dart
 /// final hub = tui.KeymapHub();
-/// // ProgramOptions(interceptor: hub)
+/// // options: [.intercept(hub)]
 ///
 /// KeymapHubScope(
 ///   hub: hub,

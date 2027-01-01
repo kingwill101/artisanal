@@ -16,7 +16,7 @@
 ///   components and named action handlers.
 /// - [AgentRuntime] Program-attached dispatcher: serialized through the TEA
 ///   message queue, with batch refusal semantics and unknown-outcome timeouts.
-/// - [AgentOptions] / [AgentTransportOptions] opt-in `ProgramOptions.agent`
+/// - [AgentOptions] / [AgentTransportOptions] opt-in `ProgramConfig.agent`
 ///   configuration.
 /// - Loopback TCP transport ([AgentTransportServer], [AgentRendezvous]) and the
 ///   MCP stdio bridge ([AgentMcpBridge], [runAgentMcpBridge]) on native
@@ -55,4 +55,3 @@ export 'agent_runtime.dart' hide AgentActionMsg, AgentRuntimeMessage;
 export 'agent_schema_error.dart';
 export 'agent_semantics.dart';
 export 'agent_transport.dart';
-

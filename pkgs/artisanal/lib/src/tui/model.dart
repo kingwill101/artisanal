@@ -580,7 +580,7 @@ class OutputLog {
 /// automatically.
 ///
 /// When a model implements [CapturedOutputModel] and
-/// [ProgramOptions.captureOutput] is enabled, the runtime
+/// [ProgramConfig.captureOutput] is enabled, the runtime
 /// automatically appends intercepted `print()` output to the
 /// model's [outputLog] by calling [withOutputLog]. The model's
 /// [update] method is **not** called for [CapturedOutputMsg] —

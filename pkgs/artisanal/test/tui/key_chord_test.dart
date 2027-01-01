@@ -26,11 +26,7 @@ void main() {
 
       program = tui.Program(
         model,
-        legacyOptions: tui.ProgramOptions(
-          altScreen: false,
-          interceptor: interceptor,
-          input: input.stream,
-        ),
+        options: [.inline(), .intercept(interceptor), .input(input.stream)],
       );
 
       final runFuture = program.run();
@@ -67,11 +63,7 @@ void main() {
 
         program = tui.Program(
           model,
-          legacyOptions: tui.ProgramOptions(
-            altScreen: false,
-            interceptor: interceptor,
-            input: input.stream,
-          ),
+          options: [.inline(), .intercept(interceptor), .input(input.stream)],
         );
 
         final runFuture = program.run();
@@ -109,11 +101,7 @@ void main() {
 
       program = tui.Program(
         model,
-        legacyOptions: tui.ProgramOptions(
-          altScreen: false,
-          interceptor: interceptor,
-          input: input.stream,
-        ),
+        options: [.inline(), .intercept(interceptor), .input(input.stream)],
       );
 
       final runFuture = program.run();

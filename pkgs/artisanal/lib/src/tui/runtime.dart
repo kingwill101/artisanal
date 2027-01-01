@@ -216,12 +216,9 @@ export 'program.dart'
         ProgramReplay,
         ProgramReplayStep,
         Program,
-        ProgramOptions,
         MessageFilter,
         ProgramCancelledError,
-        runProgram,
-        runProgramWithResult,
-        runProgramDebug;
+        runProgram;
 
 export 'program_devtools.dart'
     show

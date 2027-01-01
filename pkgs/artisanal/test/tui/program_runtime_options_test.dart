@@ -22,11 +22,8 @@ import 'package:artisanal/runtime.dart'
         ProgramHostBinding,
         ProgramInterceptor,
         ProgramOption,
-        ProgramOptions,
         createModel,
-        runProgram,
-        runProgramDebug,
-        runProgramWithResult;
+        runProgram;
 import 'package:artisanal/src/terminal/ansi.dart' show Ansi;
 import 'package:artisanal/src/tui/renderer.dart' show TuiRenderer;
 import 'package:artisanal/src/tui/terminal_native_frame.dart'
@@ -49,14 +46,6 @@ List<ProgramOption> _baseOptions({bool catchPanics = false}) => [
   .hotReload(false),
   .catchPanics(catchPanics),
 ];
-
-ProgramOptions _inlineLegacy() => const ProgramOptions(
-  altScreen: false,
-
-  startupProbes: false,
-  signalHandlers: false,
-  hotReload: false,
-);
 
 EmbeddedTerminalBackend _backend([StringBuffer? output]) =>
     EmbeddedTerminalBackend(
@@ -403,46 +392,6 @@ final class _RecordingRenderer implements TuiRenderer {
 
 void main() {
   group('launch options routing', () {
-    test(
-      'passing non-empty options and legacyOptions throws ArgumentError',
-      () async {
-        final model = _QuitModel();
-        final legacy = _inlineLegacy();
-        expect(
-          () => Program<_QuitModel>(
-            model,
-            options: [.inline()],
-            legacyOptions: legacy,
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-        await expectLater(
-          runProgram<_QuitModel>(
-            model,
-            options: [.inline()],
-            legacyOptions: legacy,
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-        await expectLater(
-          runProgramWithResult<_QuitModel>(
-            model,
-            options: [.inline()],
-            legacyOptions: legacy,
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-        await expectLater(
-          runProgramDebug<_QuitModel>(
-            model,
-            options: [.inline()],
-            legacyOptions: legacy,
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
-
     test('pre-resolved config launches and rejects options together', () async {
       final config = ProgramConfig.resolve(options: _baseOptions());
       final model = _QuitModel();
@@ -463,21 +412,6 @@ void main() {
       );
     });
 
-    test(
-      'empty options list with legacyOptions launches legacy path',
-      () async {
-        final backend = _backend();
-        final model = _QuitModel();
-        final result = await runProgram<_QuitModel>(
-          model,
-          options: const [],
-          legacyOptions: _inlineLegacy(),
-          host: ProgramHost.backend(backend),
-        ).timeout(const Duration(seconds: 5));
-        expect(identical(result, model), isTrue);
-      },
-    );
-
     test('host defaults apply to resolver list launches', () async {
       final output = StringBuffer();
       final backend = _backend(output);
@@ -496,19 +430,16 @@ void main() {
       expect(output.toString(), contains(Ansi.setTitle('from-host')));
     });
 
-    test(
-      'runProgramDebug forces catchPanics: false after list resolution',
-      () async {
-        await expectLater(
-          runProgramDebug<_InitPanicModel>(
-            _InitPanicModel(),
-            options: [..._baseOptions(), .catchPanics(true)],
-            host: ProgramHost.backend(_backend()),
-          ),
-          throwsA(isA<StateError>()),
-        );
-      },
-    );
+    test('last catchPanics setting wins', () async {
+      await expectLater(
+        runProgram<_InitPanicModel>(
+          _InitPanicModel(),
+          options: [..._baseOptions(), .catchPanics(true), .catchPanics(false)],
+          host: ProgramHost.backend(_backend()),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
 
     test('binding is lazy, sees the same snapshot and closes once after failed startup', () async {
       final renderer = _RecordingRenderer();
@@ -558,9 +489,9 @@ void main() {
       expect(renderer.renders, greaterThanOrEqualTo(2));
     });
 
-    test('runProgramDebug accepts a custom renderer', () async {
+    test('runProgram accepts a custom renderer', () async {
       final renderer = _RecordingRenderer();
-      await runProgramDebug<_QuitModel>(
+      await runProgram<_QuitModel>(
         _QuitModel(),
         options: _baseOptions(),
         host: ProgramHost.backend(_backend()),
@@ -1043,18 +974,15 @@ void main() {
       expect(result.stage, 1);
     });
 
-    test(
-      'runProgramWithResult aliases runProgram final-model return',
-      () async {
-        final result = await runProgramWithResult<_ReplaceModel>(
-          const _ReplaceModel(0),
-          options: _baseOptions(),
-          host: ProgramHost.backend(_backend()),
-        ).timeout(const Duration(seconds: 5));
-        expect(result, isA<_ReplaceModel>());
-        expect(result.stage, 1);
-      },
-    );
+    test('Program.run returns the final model', () async {
+      final result = await Program<_ReplaceModel>(
+        const _ReplaceModel(0),
+        options: _baseOptions(),
+        host: ProgramHost.backend(_backend()),
+      ).run().timeout(const Duration(seconds: 5));
+      expect(result, isA<_ReplaceModel>());
+      expect(result.stage, 1);
+    });
 
     test(
       'runProgram falls back to the initial model when none was captured',

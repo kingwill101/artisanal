@@ -15,14 +15,11 @@ void main() {
       final program = Program(
         const _InlineLoggingProgram(),
         terminal: terminal,
-        legacyOptions: const ProgramOptions(
-          screenMode: ScreenMode.inline,
-          inlineHeight: 3,
-          uiAnchor: UiAnchor.bottom,
-          useUltravioletRenderer: true,
-          startupProbes: false,
-          fps: 120,
-        ),
+        options: [
+          .inline(height: 3, anchor: UiAnchor.bottom),
+          .startupProbes(false),
+          .fps(120),
+        ],
       );
 
       final runFuture = program.run();

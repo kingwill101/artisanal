@@ -21,15 +21,17 @@ class _DemoModel implements runtime.Model {
 void main() {
   test('stable runtime entrypoint exposes the core TUI surface', () {
     const model = _DemoModel();
-    const options = runtime.ProgramOptions();
-    final noSuspendSignal = options.withoutSuspendSignal();
+    final options = runtime.ProgramConfig.resolve();
+    final noSuspendSignal = runtime.ProgramConfig.resolve(
+      options: [.sendSuspendSignal(false)],
+    );
     final replay = runtime.ProgramReplay.script(
       const <runtime.ProgramReplayStep>[],
     );
     final terminal = runtime.StringTerminal();
 
     expect(model, isA<runtime.Model>());
-    expect(options, isA<runtime.ProgramOptions>());
+    expect(options, isA<runtime.ProgramConfig>());
     expect(noSuspendSignal.sendSuspendSignal, isFalse);
     expect(terminal, isA<runtime.StringTerminal>());
     expect(replay.toStream(), isA<Stream<runtime.Msg>>());

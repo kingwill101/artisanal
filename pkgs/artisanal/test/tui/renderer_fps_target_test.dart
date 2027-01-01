@@ -66,12 +66,12 @@ void main() {
           _Model(ready),
           terminal: terminal,
           renderer: renderer,
-          legacyOptions: const ProgramOptions(
-            fps: 30,
-            altScreen: false,
-            startupProbes: false,
-            metricsInterval: Duration.zero,
-          ),
+          options: [
+            .inline(),
+            .fps(30),
+            .startupProbes(false),
+            .metricsInterval(Duration.zero),
+          ],
         );
         final run = program.run();
         try {

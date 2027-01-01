@@ -32,16 +32,14 @@ void main() {
       ]);
       final program = Program(
         model,
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          diagnostics: available
-              ? ProgramDiagnosticsOptions(captureOutput: false)
-              : null,
-        ),
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          if (available)
+            .diagnostics(ProgramDiagnosticsOptions(captureOutput: false)),
+        ],
         terminal: StringTerminal(terminalWidth: 80, terminalHeight: 24),
       );
       await program.run().timeout(const Duration(seconds: 5));
@@ -73,17 +71,18 @@ void main() {
     ]);
     await Program(
       model,
-      legacyOptions: ProgramOptions(
-        altScreen: false,
-        hideCursor: false,
-        startupProbes: false,
-
-        useUltravioletRenderer: false,
-        diagnostics: ProgramDiagnosticsOptions(
-          initiallyVisible: true,
-          captureOutput: false,
+      options: [
+        .inline(),
+        .showCursor(),
+        .startupProbes(false),
+        .ultravioletRenderer(false),
+        .diagnostics(
+          ProgramDiagnosticsOptions(
+            initiallyVisible: true,
+            captureOutput: false,
+          ),
         ),
-      ),
+      ],
       terminal: StringTerminal(terminalWidth: 80, terminalHeight: 24),
     ).run().timeout(const Duration(seconds: 5));
     expect(model.states.map((state) => state.visible), [true, false]);

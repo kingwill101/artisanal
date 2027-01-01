@@ -137,20 +137,21 @@ void main() {
         );
         final program = Program<_StaticViewModel>(
           const _StaticViewModel(),
-          legacyOptions: const ProgramOptions(
-            altScreen: false,
-            hideCursor: false,
-
-            startupProbes: false,
-            useUltravioletRenderer: false,
-            renderBudget: RenderBudgetOptions(
-              enabled: true,
-              frameBudget: Duration(microseconds: 1),
-              overBudgetFrames: 1,
-              recoveryFrames: 2,
-              maxLevel: DegradationLevel.simpleBorders,
+          options: [
+            .inline(),
+            .showCursor(),
+            .startupProbes(false),
+            .ultravioletRenderer(false),
+            .renderBudget(
+              RenderBudgetOptions(
+                enabled: true,
+                frameBudget: Duration(microseconds: 1),
+                overBudgetFrames: 1,
+                recoveryFrames: 2,
+                maxLevel: DegradationLevel.simpleBorders,
+              ),
             ),
-          ),
+          ],
           terminal: terminal,
         );
 
@@ -178,20 +179,21 @@ void main() {
             if (!budgetChange.isCompleted) budgetChange.complete(state);
           },
         ),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-
-          startupProbes: false,
-          useUltravioletRenderer: false,
-          renderBudget: RenderBudgetOptions(
-            enabled: true,
-            frameBudget: Duration(microseconds: 1),
-            overBudgetFrames: 1,
-            recoveryFrames: 2,
-            maxLevel: DegradationLevel.simpleBorders,
+        options: [
+          .inline(),
+          .showCursor(),
+          .startupProbes(false),
+          .ultravioletRenderer(false),
+          .renderBudget(
+            RenderBudgetOptions(
+              enabled: true,
+              frameBudget: Duration(microseconds: 1),
+              overBudgetFrames: 1,
+              recoveryFrames: 2,
+              maxLevel: DegradationLevel.simpleBorders,
+            ),
           ),
-        ),
+        ],
         terminal: terminal,
       );
 

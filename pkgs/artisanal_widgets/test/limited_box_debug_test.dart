@@ -200,7 +200,7 @@ void main() {
     test('scrollbar click works inside padded Container', () async {
       // Bug #6: Scrollbar is not clickable/draggable when inside a padded
       // Container.  Two root causes:
-      // 1. Examples missing mouseMode: MouseMode.allMotion in ProgramOptions
+      // 1. Examples missing mouseMode: MouseMode.allMotion in ProgramConfig
       //    (mouse events never reach the app at runtime).
       // 2. _dragOriginY was set to 0 instead of the scrollbar's global Y,
       //    causing subsequent drag motions to use wrong coordinates.

@@ -25,41 +25,59 @@ final class _ThrowingModel extends Model {
   String view() => 'failing program';
 }
 
-ProgramOptions _lifecycleOptions({
+List<ProgramOption> _lifecycleOptions({
   bool autoProgramStatus = true,
   String? app,
   bool catchPanics = true,
   Future<void>? cancelSignal,
-}) => ProgramOptions(
-  altScreen: false,
-  hideCursor: false,
-  disableRenderer: true,
-
-  signalHandlers: false,
-  shutdownSharedStdinOnExit: false,
-  autoProgramStatus: autoProgramStatus,
-  programStatusApp: app,
-  catchPanics: catchPanics,
-  cancelSignal: cancelSignal,
-);
+}) => [
+  .inline(),
+  .signalHandlers(false),
+  .keepStdinOpen(),
+  .showCursor(),
+  .noRenderer(),
+  .autoProgramStatus(enabled: autoProgramStatus, app: app),
+  .catchPanics(catchPanics),
+  if (cancelSignal != null) .cancelOn(() => cancelSignal),
+];
 
 void main() {
   group('Program auto program status', () {
     test('options builders configure and clear automatic reporting', () {
-      const defaults = ProgramOptions();
+      final defaults = ProgramConfig.resolve();
       expect(defaults.autoProgramStatus, isFalse);
       expect(defaults.programStatusApp, isNull);
 
-      final enabled = defaults.withAutoProgramStatus(app: 'demo');
+      final enabled = ProgramConfig.resolve(
+        options: [.autoProgramStatus(app: 'demo')],
+      );
       expect(enabled.autoProgramStatus, isTrue);
       expect(enabled.programStatusApp, 'demo');
-      expect(enabled.copyWith(fps: 30).programStatusApp, 'demo');
+      expect(
+        ProgramConfig.resolve(
+          options: [
+            .autoProgramStatus(app: 'demo'),
+            .fps(30),
+          ],
+        ).programStatusApp,
+        'demo',
+      );
 
-      final disabled = enabled.withoutAutoProgramStatus();
+      final disabled = ProgramConfig.resolve(
+        options: [
+          .autoProgramStatus(app: 'demo'),
+          .clearAutoProgramStatus(),
+        ],
+      );
       expect(disabled.autoProgramStatus, isFalse);
       expect(disabled.programStatusApp, isNull);
 
-      final clearedApp = enabled.withAutoProgramStatus();
+      final clearedApp = ProgramConfig.resolve(
+        options: [
+          .autoProgramStatus(app: 'demo'),
+          .autoProgramStatus(),
+        ],
+      );
       expect(clearedApp.autoProgramStatus, isTrue);
       expect(clearedApp.programStatusApp, isNull);
     });
@@ -68,7 +86,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        legacyOptions: _lifecycleOptions(app: 'demo'),
+        options: _lifecycleOptions(app: 'demo'),
         terminal: terminal,
       );
 
@@ -94,7 +112,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _ThrowingModel(),
-        legacyOptions: _lifecycleOptions(app: 'demo'),
+        options: _lifecycleOptions(app: 'demo'),
         terminal: terminal,
       );
 
@@ -112,7 +130,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _ThrowingModel(),
-        legacyOptions: _lifecycleOptions(app: 'demo', catchPanics: false),
+        options: _lifecycleOptions(app: 'demo', catchPanics: false),
         terminal: terminal,
       );
 
@@ -130,7 +148,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        legacyOptions: _lifecycleOptions(autoProgramStatus: false),
+        options: _lifecycleOptions(autoProgramStatus: false),
         terminal: terminal,
       );
 
@@ -143,7 +161,7 @@ void main() {
       final terminal = StringTerminal();
       final program = Program(
         _QuitModel(),
-        legacyOptions: _lifecycleOptions(app: 'bad app'),
+        options: _lifecycleOptions(app: 'bad app'),
         terminal: terminal,
       );
 

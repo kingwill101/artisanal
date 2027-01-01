@@ -817,7 +817,7 @@ final class AgentDemoModel implements Model, FrameTickModel {
   /// Headless planner state machine.
   final PlannerSession session;
 
-  /// Agent semantic adapter shared with `ProgramOptions.agent`.
+  /// Agent semantic adapter shared with `ProgramConfig.agent`.
   late final AgentSemantics semantics;
 
   /// Binding to the Program-attached [AgentRuntime].

@@ -180,23 +180,22 @@ void main() {
       final firstTick = Completer<FrameTickMsg>();
       final run = runProgram<example.EarthDemoModel>(
         demo,
-        legacyOptions: ProgramOptions(
-          altScreen: false,
-
-          fps: 120,
-          startupProbes: false,
-          signalHandlers: false,
-          hotReload: false,
-          input: input.stream,
-          filter: (model, msg) {
+        options: [
+          .inline(),
+          .fps(120),
+          .startupProbes(false),
+          .signalHandlers(false),
+          .hotReload(false),
+          .input(input.stream),
+          .filter((model, msg) {
             if (msg is FrameTickMsg &&
                 msg.frameNumber >= 2 &&
                 !firstTick.isCompleted) {
               firstTick.complete(msg);
             }
             return msg;
-          },
-        ),
+          }),
+        ],
         host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
       );
 

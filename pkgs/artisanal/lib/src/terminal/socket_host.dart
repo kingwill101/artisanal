@@ -56,10 +56,7 @@ final class SocketTerminalHostServer implements TerminalHostServer {
 
   /// Binds a socket host server that runs a fresh program per connection.
   ///
-  /// Supply typed [options] layered over [packageDefaults], or the deprecated
-  /// [legacyOptions] value. Passing both is an error. When neither is supplied
-  /// the historical socket-session defaults apply (inline screen, no frame
-  /// ticks, no signal handlers).
+  /// Server defaults precede package defaults and caller options.
   static Future<SocketTerminalHostServer> serveProgram<M extends Model>({
     io.InternetAddress? address,
     int port = 2323,
@@ -69,17 +66,9 @@ final class SocketTerminalHostServer implements TerminalHostServer {
     bool supportsAnsi = true,
     ColorProfile colorProfile = ColorProfile.trueColor,
     required M Function() modelBuilder,
-    @Deprecated('Use the ProgramOption list instead')
-    ProgramOptions? legacyOptions,
     List<ProgramOption> packageDefaults = const [],
     List<ProgramOption> options = const [],
   }) {
-    if (legacyOptions != null &&
-        (options.isNotEmpty || packageDefaults.isNotEmpty)) {
-      throw ArgumentError(
-        'Provide either ProgramOption options or legacyOptions, not both.',
-      );
-    }
     return bind(
       address: address,
       port: port,
@@ -93,16 +82,6 @@ final class SocketTerminalHostServer implements TerminalHostServer {
           colorProfile: colorProfile,
           closeSocketOnDispose: false,
         );
-        final legacy = legacyOptions;
-        if (legacy != null) {
-          await runProgram(
-            modelBuilder(),
-            // ignore: deprecated_member_use
-            legacyOptions: legacy,
-            host: host,
-          );
-          return;
-        }
         final config = ProgramConfig.resolve(
           hostDefaults: [.inline(), .signalHandlers(false)],
           packageDefaults: packageDefaults,

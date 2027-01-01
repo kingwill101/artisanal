@@ -209,11 +209,7 @@ void main() {
     final program = runtime.Program(
       w.WidgetApp(_PaintFailureWidget()),
       terminal: terminal,
-      // ignore: deprecated_member_use
-      legacyOptions: const runtime.ProgramOptions(
-        signalHandlers: false,
-        startupProbes: false,
-      ),
+      options: [.signalHandlers(false), .startupProbes(false)],
     );
     final run = program.run();
     addTearDown(() async {

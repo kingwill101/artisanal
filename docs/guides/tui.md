@@ -275,6 +275,19 @@ await program.run();
 
 ### Program options
 
+For v1, replace `ProgramOptions(...)` and `legacyOptions:` with a list of
+typed options. Both `runProgram(model)` and `Program(model).run()` return
+the final model, including replacements made during updates. If no final
+snapshot exists, they return the initial model.
+
+| Previous API | v1 equivalent |
+| --- | --- |
+| `runProgramWithResult(model)` | `runProgram(model)` |
+| `runProgramDebug(model)` | `runProgram(model, options: [.catchPanics(false)])` |
+| `ProgramOptions(inputTTY: true)` | `host: ProgramHost.stdio(inputTTY: true)` |
+| `ProgramOptions(frameTick: true)` | Implement `FrameTickModel` and return true from `wantsFrameTicks` while animating. |
+| `ProgramOptions(cancelSignal: future)` | `options: [.cancelOn(() => future)]` or create a fresh future per run. |
+
 Options are ordered. Later assignments replace earlier values. Filters and
 interceptors accumulate in declaration order. Put reusable settings in a
 group and override individual fields at the call site.
@@ -312,6 +325,33 @@ Implement `FrameTickModel` if a model needs periodic `FrameTickMsg` updates.
 For example, return `!paused` from `wantsFrameTicks` to stop the timer
 while paused. The runtime checks demand again after each update. For
 one-shot delays or animation chains that stop on their own, use `Cmd.tick`.
+
+### Package-defined options
+
+A package can add a preset by extending `ProgramBuilder`. Call `apply`
+synchronously inside the extension. The builder is sealed after resolution.
+
+```dart
+extension DashboardSetup on ProgramBuilder {
+  void dashboard({int fps = 30}) {
+    apply([.fullScreen(), .mouseAllMotion(), .fps(fps)]);
+  }
+}
+
+Future<void> startDashboard(Model model) async {
+  await runProgram(
+    model,
+    options: [
+      .configure((opt) => opt.dashboard()),
+      .title('System Monitor'),
+    ],
+  );
+}
+```
+
+Host defaults apply first, followed by package defaults and caller options.
+For instance, appending `.fps(60)` overrides the dashboard rate without
+changing its screen or mouse settings.
 
 ### Renderers and Output Modes
 

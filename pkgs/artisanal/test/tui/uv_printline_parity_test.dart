@@ -30,12 +30,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 80, terminalHeight: 24);
       final program = Program(
         const _QuitOnKeyModel(),
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          hideCursor: false,
-          useUltravioletRenderer: true,
-          useUltravioletInputDecoder: false,
-        ),
+        options: [.inline(), .showCursor(), .ultravioletInputDecoder(false)],
         terminal: terminal,
       );
 
@@ -64,12 +59,11 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 80, terminalHeight: 24);
       final program = Program(
         const _QuitOnKeyModel(),
-        legacyOptions: const ProgramOptions(
-          altScreen: true,
-          hideCursor: false,
-          useUltravioletRenderer: true,
-          useUltravioletInputDecoder: false,
-        ),
+        options: [
+          .fullScreen(),
+          .showCursor(),
+          .ultravioletInputDecoder(false),
+        ],
         terminal: terminal,
       );
 

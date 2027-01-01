@@ -749,26 +749,27 @@ void main() {
     );
 
     test(
-      'ProgramOptions.agent host composes the demo model and runtime',
+      'ProgramConfig.agent host composes the demo model and runtime',
       () async {
         final model = example.AgentChatDemoModel();
         final interceptor = _StartInterceptor();
         final program = Program<example.AgentChatDemoModel>(
           model,
-          legacyOptions: ProgramOptions(
-            altScreen: false,
-            disableRenderer: true,
-
-            signalHandlers: false,
-            shutdownSharedStdinOnExit: false,
-            interceptor: interceptor,
-            agent: AgentOptions(
-              name: 'agent-chat-program-test',
-              semantics: model.semantics,
-              allow: model.policy.allow,
-              transport: const AgentTransportOptions(enabled: false),
+          options: [
+            .inline(),
+            .noRenderer(),
+            .signalHandlers(false),
+            .keepStdinOpen(),
+            .intercept(interceptor),
+            .agent(
+              AgentOptions(
+                name: 'agent-chat-program-test',
+                semantics: model.semantics,
+                allow: model.policy.allow,
+                transport: const AgentTransportOptions(enabled: false),
+              ),
             ),
-          ),
+          ],
           terminal: StringTerminal(),
         );
         model.attachRuntime(program.agentRuntime!);
