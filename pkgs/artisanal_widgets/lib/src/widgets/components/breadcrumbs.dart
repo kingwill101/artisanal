@@ -103,7 +103,7 @@ class Breadcrumbs extends StatelessWidget {
     }
     final collapsed = <BreadcrumbItem>[
       items.first,
-      const BreadcrumbItem('…'),
+      const BreadcrumbItem(EllipsisChars.horizontal),
       items.last,
     ];
     if (_totalWidth(collapsed) <= available) return collapsed;

@@ -4,7 +4,8 @@
 /// On narrow widths the file list stacks above the patch.
 library;
 
-import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show Border, Color, DotChars, Layout, Style;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg, KeyType;
 import 'package:artisanal/git_diff.dart' show DiffViewMode;
 
@@ -163,7 +164,10 @@ class _DiffReviewPaneState extends State<DiffReviewPane> {
               widget.title,
               style: theme.labelSmall.copy()..foreground(accent),
             ),
-            Text('·', style: theme.bodySmall.copy()..foreground(muted)),
+            Text(
+              DotChars.middle,
+              style: theme.bodySmall.copy()..foreground(muted),
+            ),
             Text(
               '${widget.files.length} files',
               style: theme.bodySmall.copy()..foreground(muted),

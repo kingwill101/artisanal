@@ -35,7 +35,6 @@ import 'package:artisanal/markdown.dart'
         ChromaTheme,
         SyntaxHighlighter,
         highlightCodeString;
-import 'package:artisanal/style.dart' show Border, Style;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, KeyBinding;
@@ -631,7 +630,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final theme = ThemeScope.of(context);
     final previewTitle = widget.language == null || widget.language!.isEmpty
         ? widget.previewTitle
-        : '${widget.previewTitle} · ${widget.language}';
+        : '${widget.previewTitle} ${DotChars.middle} ${widget.language}';
 
     return Column(
       gap: 1,

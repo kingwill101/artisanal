@@ -130,7 +130,7 @@ class _AccentPanelState extends State<AccentPanel> {
 
     final color = widget.accentColor ?? apTheme?.accentColor ?? theme.primary;
     final width = widget.accentWidth ?? apTheme?.accentWidth ?? 1;
-    final char = widget.accentChar ?? '│';
+    final char = widget.accentChar ?? PanelBoxChars.single.vertical;
     final bg = widget.background ?? apTheme?.background;
     final fg = widget.foreground ?? apTheme?.foreground ?? theme.onSurface;
     final pad =

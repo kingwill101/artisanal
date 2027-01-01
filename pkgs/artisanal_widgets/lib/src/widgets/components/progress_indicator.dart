@@ -5,7 +5,8 @@ import '_component_foundation.dart';
 import 'package:artisanal/runtime.dart' show Cmd;
 
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show BlockShades, BrailleChars, Circles, Color, Layout, Style;
 
 /// Predefined fill/track character sets for [ProgressIndicator].
 enum ProgressStyle {
@@ -113,10 +114,10 @@ class ProgressIndicator extends StatelessWidget {
     }
     return switch (progressStyle) {
       ProgressStyle.classic => ('#', '-'),
-      ProgressStyle.block => ('█', '░'),
+      ProgressStyle.block => (BlockShades.full, BlockShades.light),
       ProgressStyle.arrow => ('>', '-'),
-      ProgressStyle.dot => ('●', '○'),
-      ProgressStyle.braille => ('⣿', '⣀'),
+      ProgressStyle.dot => (Circles.filled, Circles.empty),
+      ProgressStyle.braille => (BrailleChars.full, BrailleChars.topRow),
     };
   }
 
@@ -319,7 +320,11 @@ class _LinearProgressIndicatorState extends State<LinearProgressIndicator>
 
     final buffer = StringBuffer();
     for (var i = 0; i < width; i++) {
-      buffer.write(activeCells[i] ? fill.render('█') : track.render('░'));
+      buffer.write(
+        activeCells[i]
+            ? fill.render(BlockShades.full)
+            : track.render(BlockShades.light),
+      );
     }
 
     return Text(buffer.toString());

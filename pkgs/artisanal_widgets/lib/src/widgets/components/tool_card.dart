@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/style.dart' show Border, Color, Layout;
+import 'package:artisanal/style.dart' show Border, Color, Layout, StatusChars;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -28,7 +28,7 @@ class ToolCardInline extends StatelessWidget {
     this.filePath,
     this.error,
     this.pendingGlyph = '⋯',
-    this.errorGlyph = '✗',
+    this.errorGlyph = StatusChars.cross,
     this.accentColor,
     this.mutedColor,
     this.errorColor,

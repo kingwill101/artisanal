@@ -12,7 +12,7 @@ import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart' show Arrows, Circles, Color, DotChars;
 
 /// A single item in a [DialogSelect] list.
 ///
@@ -640,7 +640,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
 
       // Keep the current value distinct from a pending keyboard choice.
       final marker = item.isCurrent
-          ? '●'
+          ? Circles.filled
           : isSelected
           ? '›'
           : ' ';
@@ -717,7 +717,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     final hintStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
 
     final defaultHints = [
-      (key: '↑↓', description: 'navigate'),
+      (key: '${Arrows.up}${Arrows.down}', description: 'navigate'),
       (key: 'enter', description: 'select'),
       ...widget.keybinds,
     ];
@@ -727,7 +727,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     // narrow dialog widths instead of painting over it.
     final hintsText = defaultHints
         .map((h) => '${h.key} ${h.description}')
-        .join(' · ');
+        .join(' ${DotChars.middle} ');
     final budget = dialogWidth - 4 - Layout.visibleLength(countText) - 2;
     final Widget hints;
     if (budget > 0 && Layout.visibleLength(hintsText) > budget) {

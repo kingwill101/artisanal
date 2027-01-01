@@ -1,6 +1,8 @@
 /// Labeled prompt draft stash (OpenCode-style save/restore).
 library;
 
+import 'package:artisanal/style.dart' show EllipsisChars;
+
 /// One stashed prompt draft.
 final class PromptStashEntry {
   const PromptStashEntry({
@@ -20,7 +22,7 @@ final class PromptStashEntry {
     if (l != null && l.isNotEmpty) return l;
     final oneLine = input.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (oneLine.length <= 40) return oneLine;
-    return '${oneLine.substring(0, 39)}…';
+    return '${oneLine.substring(0, 39)}${EllipsisChars.horizontal}';
   }
 
   PromptStashEntry copyWith({

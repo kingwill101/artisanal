@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, DotChars, Style;
 
 import '_component_foundation.dart';
 
@@ -57,7 +57,9 @@ class MonthlyCalendar extends StatelessWidget {
     final selected = selectedDate == null ? null : _dateOnly(selectedDate!);
     final normalizedMarkers = <DateTime, String>{
       for (final entry in markers.entries)
-        _dateOnly(entry.key): entry.value.isEmpty ? '•' : entry.value[0],
+        _dateOnly(entry.key): entry.value.isEmpty
+            ? DotChars.bullet
+            : entry.value[0],
     };
 
     final normal = dayStyle ?? theme.bodyMedium;

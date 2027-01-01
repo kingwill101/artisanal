@@ -1,7 +1,8 @@
 /// UI list for [PromptStash] entries.
 library;
 
-import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show Border, Color, DotChars, Layout, Style;
 
 import '../composer/prompt_stash.dart';
 import '../core/framework.dart' show BuildContext, StatelessWidget;
@@ -83,7 +84,10 @@ class PromptStashPanel extends StatelessWidget {
             gap: 1,
             children: [
               Text(title, style: theme.labelSmall.copy()..foreground(accent)),
-              Text('·', style: theme.bodySmall.copy()..foreground(muted)),
+              Text(
+                DotChars.middle,
+                style: theme.bodySmall.copy()..foreground(muted),
+              ),
               Text(
                 '${entries.length}',
                 style: theme.bodySmall.copy()..foreground(muted),

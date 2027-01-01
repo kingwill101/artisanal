@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Widget components now reference the canonical glyph, box-drawing, ANSI, and
+  scrollbar-character constants from `artisanal` instead of inline copies,
+  with identical rendered output.
+
 - Widget launchers apply host defaults before widget and caller options.
   The fallback entry point now supplies the same static type for Dart dot
   shorthand. The widget tester uses the typed options and terminal host.

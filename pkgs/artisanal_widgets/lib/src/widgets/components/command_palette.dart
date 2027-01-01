@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/style.dart' show Layout;
+import 'package:artisanal/style.dart' show Layout, PanelBoxChars;
 
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
@@ -519,7 +519,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                             child: listBody,
                           ),
                         ),
-                        Text('│'),
+                        Text(PanelBoxChars.single.vertical),
                         SizedBox(
                           width: widget.previewWidth,
                           child: previewWidget,

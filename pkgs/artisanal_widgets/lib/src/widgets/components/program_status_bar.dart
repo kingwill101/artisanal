@@ -1,5 +1,5 @@
 import 'package:artisanal/layout.dart' show Layout;
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart' show Color, DotChars;
 import 'package:artisanal/terminal.dart'
     show ProgramStatusPresentation, ProgramStatusStore;
 
@@ -60,7 +60,7 @@ class ProgramStatusBar extends StatelessWidget {
 
   static String _summary(ProgramStatusPresentation presentation, double width) {
     if (width < 1) return '';
-    const separator = ' · ';
+    const separator = ' ${DotChars.middle} ';
     final primary = presentation.primary!;
     final state = primary.state.name;
     final progress = primary.progress == null ? null : '${primary.progress}%';

@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:artisanal/git_diff.dart';
 import 'package:artisanal/runtime.dart' hide ScrollBehavior;
 import 'package:artisanal/style.dart'
-    show Style, StyleRange, overlayBackgroundRangesPreservingAnsi;
+    show DotChars, Style, StyleRange, overlayBackgroundRangesPreservingAnsi;
 import 'package:artisanal/uv.dart'
     show cutAnsiByCells, suppressOverflowingTerminalGraphics;
 
@@ -491,8 +491,9 @@ class _ReviewLazyViewport extends LazyRenderObjectWidget {
               ) ??
               Cmd.none(),
           child: Text(
-            '${expanded ? '▾' : '▸'} ${thread.id} · ${thread.range.start.path}:${thread.range.start.line}'
-            '${placement.status == DiffReviewThreadStatus.attached ? '' : ' · ${placement.status.name}'}',
+            '${expanded ? '▾' : '▸'} ${thread.id} ${DotChars.middle} '
+            '${thread.range.start.path}:${thread.range.start.line}'
+            '${placement.status == DiffReviewThreadStatus.attached ? '' : ' ${DotChars.middle} ${placement.status.name}'}',
             style: theme.labelSmall,
             softWrap: false,
           ),

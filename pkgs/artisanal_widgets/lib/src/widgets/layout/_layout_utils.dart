@@ -14,6 +14,7 @@ import 'package:artisanal/uv.dart'
         UvStyle,
         UvColor,
         UnderlineStyle,
+        UvAnsi,
         WidthMethod,
         runeWidth,
         mayContainTerminalGraphics;
@@ -255,7 +256,7 @@ bool _mayLeaveTerminalStateOpen(String line) {
   return line.contains('\x1b[') || line.contains('\x9b');
 }
 
-const _ansiResetStyleForPlainComposition = '\x1b[m';
+const _ansiResetStyleForPlainComposition = UvAnsi.resetStyle;
 
 int offsetForHorizontal(
   HorizontalAlign align,
@@ -778,10 +779,18 @@ String renderContainerContent({
       var cornerBL = border.bottomLeft;
       var cornerBR = border.bottomRight;
       if (borderRadius != null) {
-        if (borderRadius.topLeft > 0) cornerTL = '╭';
-        if (borderRadius.topRight > 0) cornerTR = '╮';
-        if (borderRadius.bottomLeft > 0) cornerBL = '╰';
-        if (borderRadius.bottomRight > 0) cornerBR = '╯';
+        if (borderRadius.topLeft > 0) {
+          cornerTL = PanelBoxChars.rounded.topLeft;
+        }
+        if (borderRadius.topRight > 0) {
+          cornerTR = PanelBoxChars.rounded.topRight;
+        }
+        if (borderRadius.bottomLeft > 0) {
+          cornerBL = PanelBoxChars.rounded.bottomLeft;
+        }
+        if (borderRadius.bottomRight > 0) {
+          cornerBR = PanelBoxChars.rounded.bottomRight;
+        }
       }
 
       final borderStyle = UvStyle(bg: bgColor, fg: fgColor);

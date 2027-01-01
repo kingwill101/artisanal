@@ -2,7 +2,8 @@
 library;
 
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
-import 'package:artisanal/style.dart' show Border, Color, Layout;
+import 'package:artisanal/style.dart'
+    show Border, Circles, Color, Layout, StatusChars;
 
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../focus/focus.dart';
@@ -87,10 +88,10 @@ class _SubagentRowState extends State<SubagentRow> {
   }
 
   String get _statusGlyph => switch (widget.status) {
-    SubagentStatus.pending => '○',
+    SubagentStatus.pending => Circles.empty,
     SubagentStatus.running => '◉',
-    SubagentStatus.completed => '✓',
-    SubagentStatus.error => '✗',
+    SubagentStatus.completed => StatusChars.check,
+    SubagentStatus.error => StatusChars.cross,
   };
 
   @override

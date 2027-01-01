@@ -10,6 +10,7 @@ import 'step_indicator.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import 'package:artisanal/runtime.dart';
+import 'package:artisanal/style.dart' show Arrows;
 
 typedef WizardValidateFunc = String? Function(String value);
 
@@ -851,8 +852,12 @@ final class _WizardHelpKeyMap extends KeyMap {
     final bindings = <KeyBinding>[];
 
     if (step is _WizardSelectStep || step is _WizardMultiSelectStep) {
-      bindings.add(KeyBinding.withHelp(['up', 'k'], '↑/k', 'move up'));
-      bindings.add(KeyBinding.withHelp(['down', 'j'], '↓/j', 'move down'));
+      bindings.add(
+        KeyBinding.withHelp(['up', 'k'], '${Arrows.up}/k', 'move up'),
+      );
+      bindings.add(
+        KeyBinding.withHelp(['down', 'j'], '${Arrows.down}/j', 'move down'),
+      );
     }
 
     if (step is _WizardMultiSelectStep) {
@@ -860,8 +865,12 @@ final class _WizardHelpKeyMap extends KeyMap {
     }
 
     if (step is _WizardConfirmStep) {
-      bindings.add(KeyBinding.withHelp(['left', 'n'], '←/n', 'no'));
-      bindings.add(KeyBinding.withHelp(['right', 'y'], '→/y', 'yes'));
+      bindings.add(
+        KeyBinding.withHelp(['left', 'n'], '${Arrows.left}/n', 'no'),
+      );
+      bindings.add(
+        KeyBinding.withHelp(['right', 'y'], '${Arrows.right}/y', 'yes'),
+      );
     }
 
     bindings.add(

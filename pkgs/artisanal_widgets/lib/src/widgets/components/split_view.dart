@@ -1,5 +1,5 @@
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
-import 'package:artisanal/style.dart' show blendColor;
+import 'package:artisanal/style.dart' show PanelBoxChars, blendColor;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import '_component_foundation.dart';
@@ -240,7 +240,11 @@ class _ResizableSplitViewState extends State<ResizableSplitView> {
           height: widget.axis == Axis.vertical ? widget.separatorExtent : null,
           child:
               widget.separator ??
-              Text(widget.axis == Axis.horizontal ? '│' : '─'),
+              Text(
+                widget.axis == Axis.horizontal
+                    ? PanelBoxChars.single.vertical
+                    : PanelBoxChars.single.horizontal,
+              ),
         );
         if (_separatorFocused) {
           final theme = ThemeScope.of(context);

@@ -1,5 +1,6 @@
 import 'package:artisanal/layout.dart' show Layout;
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart'
+    show Color, PanelBoxChars, Style, Triangles;
 
 import '_component_foundation.dart';
 
@@ -74,9 +75,9 @@ class MetricDisplay extends StatelessWidget {
     Widget? trendWidget;
     if (trend != null) {
       final (trendChar, defaultColor) = switch (trend!) {
-        MetricTrend.up => ('▲', theme.success),
-        MetricTrend.down => ('▼', theme.error),
-        MetricTrend.flat => ('─', theme.muted),
+        MetricTrend.up => (Triangles.up, theme.success),
+        MetricTrend.down => (Triangles.down, theme.error),
+        MetricTrend.flat => (PanelBoxChars.single.horizontal, theme.muted),
       };
       final tStyle = copyStyle(Style())..foreground(trendColor ?? defaultColor);
       trendWidget = Text(trendChar, style: tStyle);

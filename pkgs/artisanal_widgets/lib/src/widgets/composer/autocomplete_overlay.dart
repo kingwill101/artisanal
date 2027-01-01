@@ -3,7 +3,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show Border, Color, DotChars, EllipsisChars, Layout, Style;
 
 import '../core/framework.dart' show BuildContext, StatelessWidget;
 import '../core/widget.dart';
@@ -235,7 +236,7 @@ class AutocompleteOverlay extends StatelessWidget {
             children: [
               Text(title ?? 'autocomplete', style: headerStyle),
               if (query != null && query!.isNotEmpty) ...[
-                Text('·', style: mutedStyle),
+                Text(DotChars.middle, style: mutedStyle),
                 Expanded(
                   child: Text(
                     query!,
@@ -270,10 +271,11 @@ class AutocompleteOverlay extends StatelessWidget {
           if (items.length > maxVisible)
             Text(
               [
-                if (windowStart > 0) '… $windowStart above',
+                if (windowStart > 0)
+                  '${EllipsisChars.horizontal} $windowStart above',
                 if (windowStart + visibleCount < items.length)
-                  '… ${items.length - windowStart - visibleCount} more',
-              ].join(' · '),
+                  '${EllipsisChars.horizontal} ${items.length - windowStart - visibleCount} more',
+              ].join(' ${DotChars.middle} '),
               style: mutedStyle,
             ),
         ],

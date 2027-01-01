@@ -2,7 +2,7 @@ import 'package:artisanal/runtime.dart';
 
 import '_component_foundation.dart';
 
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Circles, Color, Style;
 
 /// An animated spinner indicator for loading states.
 ///
@@ -190,8 +190,14 @@ class CircularProgressIndicator extends StatelessWidget {
   final Duration interval;
   final bool active;
 
-  static const List<String> _spinnerFrames = ['◜', '◠', '◝', '◞', '◡', '◟'];
-  static const List<String> _determinateGlyphs = ['○', '◔', '◑', '◕', '●'];
+  static final _spinnerFrames = Spinners.arc.frames;
+  static const List<String> _determinateGlyphs = [
+    Circles.empty,
+    Circles.fill25,
+    Circles.fill50,
+    Circles.fill75,
+    Circles.filled,
+  ];
 
   @override
   Widget build(BuildContext context) {

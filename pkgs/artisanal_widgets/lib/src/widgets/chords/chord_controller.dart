@@ -6,6 +6,7 @@
 library;
 
 import 'package:artisanal/runtime.dart' as tui;
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:listen/listen.dart';
 
 import '../components/which_key.dart';
@@ -94,8 +95,9 @@ class ChordController extends ChangeNotifier {
   }
 
   /// Compact status-row hint while pending (e.g. `ctrl+x …`).
-  String get statusHint =>
-      _active && _prefixLabel.isNotEmpty ? '$_prefixLabel …' : '';
+  String get statusHint => _active && _prefixLabel.isNotEmpty
+      ? '$_prefixLabel ${EllipsisChars.horizontal}'
+      : '';
 
   /// Space-separated continuation key labels (`b l m t …`).
   String get continuationKeysLabel => entries.map((e) => e.keyLabel).join(' ');

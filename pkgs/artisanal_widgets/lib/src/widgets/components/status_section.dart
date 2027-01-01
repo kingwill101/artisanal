@@ -2,7 +2,7 @@
 library;
 
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
-import 'package:artisanal/style.dart' show Color, Layout;
+import 'package:artisanal/style.dart' show Color, DotChars, Layout, Triangles;
 
 import '../core/framework.dart';
 import '../focus/focus.dart' show Focusable, FocusController, FocusScope;
@@ -117,7 +117,7 @@ class _StatusSectionState extends State<StatusSection> {
       children: [
         if (showChevron)
           Text(
-            widget.expanded ? '▼' : '▶',
+            widget.expanded ? Triangles.down : Triangles.right,
             style: theme.labelSmall.copy()..foreground(titleFg),
           ),
         Expanded(
@@ -241,7 +241,10 @@ class ConnectionBadge extends StatelessWidget {
         return Row(
           gap: 1,
           children: [
-            Text('•', style: theme.labelSmall.copy()..foreground(color)),
+            Text(
+              DotChars.bullet,
+              style: theme.labelSmall.copy()..foreground(color),
+            ),
             Text(
               label,
               style: theme.bodySmall.copy()..foreground(theme.onSurface),

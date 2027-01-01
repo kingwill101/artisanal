@@ -9,7 +9,7 @@ import 'text_editor.dart';
 
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal/markdown.dart' show AnsiRendererOptions;
-import 'package:artisanal/style.dart' show Style;
+import 'package:artisanal/style.dart' show DotChars, Style;
 
 /// A higher-level Markdown editor with a live rendered preview.
 ///
@@ -154,7 +154,7 @@ class _MarkdownEditorState extends State<MarkdownEditor> {
     final theme = widget.theme;
     final previewTitle = widget.previewTitle.isEmpty
         ? 'markdown'
-        : '${widget.previewTitle} · markdown';
+        : '${widget.previewTitle} ${DotChars.middle} markdown';
 
     return Column(
       gap: 1,

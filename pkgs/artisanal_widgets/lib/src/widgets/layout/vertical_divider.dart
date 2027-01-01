@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Style;
+import 'package:artisanal/style.dart' show PanelBoxChars, Style;
 
 import '../core/widget.dart';
 import '../framework.dart';
@@ -21,7 +21,8 @@ import 'text.dart';
 /// )
 /// ```
 class VerticalDivider extends StatelessWidget {
-  VerticalDivider({this.height = 3, this.char = '│', this.style, super.key});
+  VerticalDivider({this.height = 3, String? char, this.style, super.key})
+    : char = char ?? PanelBoxChars.single.vertical;
 
   /// Height in rows.
   final int height;

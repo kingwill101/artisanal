@@ -5,7 +5,8 @@ import '../style.dart';
 import 'text.dart';
 
 class Divider extends StatelessWidget {
-  Divider({this.width = 40, this.char = '─', this.style, super.key});
+  Divider({this.width = 40, String? char, this.style, super.key})
+    : char = char ?? PanelBoxChars.single.horizontal;
 
   final int width;
   final String char;

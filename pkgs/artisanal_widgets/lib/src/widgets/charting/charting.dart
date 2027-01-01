@@ -35,6 +35,8 @@ import 'package:artisanal/charting.dart'
         renderSequenceDiagram,
         SequenceDiagram,
         SequenceDiagramTheme;
+import 'package:artisanal/style.dart'
+    show BlockShades, Circles, DotChars, PanelBoxChars;
 import 'package:artisanal/uv.dart' show Canvas, Cell, Rectangle, UvStyle, rect;
 
 import 'package:listen/listen.dart';
@@ -145,17 +147,37 @@ void _drawLegendOverlay(
 
   // Draw frame.
   if (panelWidth >= 2 && panelHeight >= 2) {
-    canvas.setCell(minX, minY, Cell(content: '┌'));
-    canvas.setCell(panelMaxX - 1, minY, Cell(content: '┐'));
-    canvas.setCell(minX, panelMaxY - 1, Cell(content: '└'));
-    canvas.setCell(panelMaxX - 1, panelMaxY - 1, Cell(content: '┘'));
+    canvas.setCell(minX, minY, Cell(content: PanelBoxChars.single.topLeft));
+    canvas.setCell(
+      panelMaxX - 1,
+      minY,
+      Cell(content: PanelBoxChars.single.topRight),
+    );
+    canvas.setCell(
+      minX,
+      panelMaxY - 1,
+      Cell(content: PanelBoxChars.single.bottomLeft),
+    );
+    canvas.setCell(
+      panelMaxX - 1,
+      panelMaxY - 1,
+      Cell(content: PanelBoxChars.single.bottomRight),
+    );
     for (var x = minX + 1; x < panelMaxX - 1; x++) {
-      canvas.setCell(x, minY, Cell(content: '─'));
-      canvas.setCell(x, panelMaxY - 1, Cell(content: '─'));
+      canvas.setCell(x, minY, Cell(content: PanelBoxChars.single.horizontal));
+      canvas.setCell(
+        x,
+        panelMaxY - 1,
+        Cell(content: PanelBoxChars.single.horizontal),
+      );
     }
     for (var y = minY + 1; y < panelMaxY - 1; y++) {
-      canvas.setCell(minX, y, Cell(content: '│'));
-      canvas.setCell(panelMaxX - 1, y, Cell(content: '│'));
+      canvas.setCell(minX, y, Cell(content: PanelBoxChars.single.vertical));
+      canvas.setCell(
+        panelMaxX - 1,
+        y,
+        Cell(content: PanelBoxChars.single.vertical),
+      );
     }
   }
 

@@ -66,7 +66,7 @@ class BarChart extends LeafRenderObjectWidget {
     this.legendRowGap = 0,
     this.legendPosition = ChartLegendPosition.topRight,
     this.legendPadding = 1,
-    this.barChar = '█',
+    this.barChar = BlockShades.full,
     this.barWidth,
     this.barGap = 1,
     this.groupGap = 1,

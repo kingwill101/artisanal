@@ -46,7 +46,7 @@ import '../selection/selection_text_utils.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/uv.dart'
-    show Canvas, StyledString, suppressOverflowingTerminalGraphics;
+    show Canvas, StyledString, UvAnsi, suppressOverflowingTerminalGraphics;
 
 void _traceScroll(String message) {
   if (!TuiTrace.enabled) return;
@@ -1831,6 +1831,8 @@ class _ScrollViewState extends State<ScrollView> {
 ///
 /// Hover styling requires mouse all-motion mode.
 class Scrollbar extends StatefulWidget {
+  static const _defaultScrollbarChars = ScrollbarChars();
+
   Scrollbar({
     required this.child,
     required this.controller,
@@ -1840,8 +1842,8 @@ class Scrollbar extends StatefulWidget {
     this.thumbGradient,
     this.trackUsesBackground = false,
     this.thumbUsesBackground = false,
-    this.trackChar = '│',
-    this.thumbChar = '█',
+    String? trackChar,
+    String? thumbChar,
     this.thickness = 1,
     this.gutterWidth,
     this.roundedCaps = false,
@@ -1861,7 +1863,8 @@ class Scrollbar extends StatefulWidget {
     this.enableDrag = true,
     this.zoneId,
     super.key,
-  });
+  }) : trackChar = trackChar ?? _defaultScrollbarChars.track,
+       thumbChar = thumbChar ?? _defaultScrollbarChars.thumb;
 
   /// The scrollable child to decorate.
   final Widget child;
@@ -2724,8 +2727,9 @@ class RenderScrollbar extends RenderBox {
 
     final allowCaps =
         roundedCaps && !thumbUsesBackground && effectiveThumbChar != ' ';
-    final capTop = thumbCapTopChar ?? (allowCaps ? '▀' : null);
-    final capBottom = thumbCapBottomChar ?? (allowCaps ? '▄' : null);
+    final capTop = thumbCapTopChar ?? (allowCaps ? BlockShades.upper : null);
+    final capBottom =
+        thumbCapBottomChar ?? (allowCaps ? BlockShades.lower : null);
     final bar = _renderScrollbar(
       controller: controller,
       height: stableH,
@@ -2960,7 +2964,7 @@ int _stringTerminatorEnd(String text, int start) {
   return -1;
 }
 
-const _ansiResetStyle = '\x1b[m';
+const _ansiResetStyle = UvAnsi.resetStyle;
 const _osc8Reset = '\x1b]8;;\x1b\\';
 
 String _renderScrollbar({

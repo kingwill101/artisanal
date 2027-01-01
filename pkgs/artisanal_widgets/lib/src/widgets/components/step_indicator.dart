@@ -141,7 +141,9 @@ class StepIndicator extends StatelessWidget {
             ? theme.success
             : theme.border;
         final connectorStyle = copyStyle(Style())..foreground(connectorColor);
-        children.add(Text('│', style: connectorStyle));
+        children.add(
+          Text(PanelBoxChars.single.vertical, style: connectorStyle),
+        );
       }
     }
 
@@ -157,11 +159,11 @@ class StepIndicator extends StatelessWidget {
 
   (String, Color) _iconForStatus(StepStatus status, Theme theme) {
     return switch (status) {
-      StepStatus.pending => ('○', theme.muted),
-      StepStatus.active => ('●', theme.primary),
-      StepStatus.completed => ('✓', theme.success),
-      StepStatus.error => ('✗', theme.error),
-      StepStatus.skipped => ('⊘', theme.muted),
+      StepStatus.pending => (Circles.empty, theme.muted),
+      StepStatus.active => (Circles.filled, theme.primary),
+      StepStatus.completed => (StatusChars.check, theme.success),
+      StepStatus.error => (StatusChars.cross, theme.error),
+      StepStatus.skipped => (StatusChars.skipped, theme.muted),
     };
   }
 }

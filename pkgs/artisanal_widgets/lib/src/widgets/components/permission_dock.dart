@@ -1,4 +1,5 @@
-import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show Border, Color, DotChars, Layout, Style;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -131,7 +132,7 @@ class PermissionDock extends StatelessWidget {
                 'permission',
                 style: theme.labelSmall.copy()..foreground(accent),
               ),
-              Text('·', style: detailStyle),
+              Text(DotChars.middle, style: detailStyle),
               Expanded(
                 child: Text(
                   title,

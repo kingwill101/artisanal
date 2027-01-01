@@ -38,7 +38,7 @@ class TUIErrorWidget extends StatelessWidget {
       ..bold(true);
     final detailStyle = Style()..foreground(Colors.red);
 
-    final prefix = showIcon ? '✗ ' : '';
+    final prefix = showIcon ? '${StatusChars.cross} ' : '';
     final children = <Widget>[Text('$prefix$message', style: errorStyle)];
 
     if (details != null && details!.isNotEmpty) {

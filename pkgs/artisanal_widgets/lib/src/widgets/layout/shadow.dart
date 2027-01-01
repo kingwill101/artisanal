@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart' show BlockShades, Color;
 import 'package:artisanal/uv.dart'
     show
         BufferFilter,
@@ -24,13 +24,13 @@ enum TerminalShadowStyle {
   block(' '),
 
   /// Light shade cells.
-  light('░'),
+  light(BlockShades.light),
 
   /// Medium shade cells.
-  medium('▒'),
+  medium(BlockShades.medium),
 
   /// Dark shade cells.
-  dark('▓');
+  dark(BlockShades.dark);
 
   const TerminalShadowStyle(this.glyph);
 

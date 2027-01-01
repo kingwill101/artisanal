@@ -42,7 +42,7 @@ import 'package:artisanal/text_editing.dart'
         textWrapSelection,
         textUnwrapSelection,
         textDiagnosticSummaryLabel;
-import 'package:artisanal/style.dart' show Color, Border;
+import 'package:artisanal/style.dart' show Arrows, Color, Border;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/runtime.dart' show Cmd, KeyBinding, KeyMap, KeyMsg;
 
@@ -303,22 +303,22 @@ class _TextEditorState extends State<TextEditor> {
   );
   static final KeyBinding _duplicateLineAboveBinding = KeyBinding.withHelp(
     ['alt+shift+up'],
-    'alt+shift+↑',
+    'alt+shift+${Arrows.up}',
     'duplicate above',
   );
   static final KeyBinding _duplicateLineBelowBinding = KeyBinding.withHelp(
     ['alt+shift+down'],
-    'alt+shift+↓',
+    'alt+shift+${Arrows.down}',
     'duplicate below',
   );
   static final KeyBinding _moveLineUpBinding = KeyBinding.withHelp(
     ['alt+up'],
-    'alt+↑',
+    'alt+${Arrows.up}',
     'move line up',
   );
   static final KeyBinding _moveLineDownBinding = KeyBinding.withHelp(
     ['alt+down'],
-    'alt+↓',
+    'alt+${Arrows.down}',
     'move line down',
   );
   static final KeyBinding _splitLineBinding = KeyBinding.withHelp(

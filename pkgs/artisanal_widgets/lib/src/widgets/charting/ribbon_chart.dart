@@ -34,7 +34,7 @@ class RibbonChart extends LeafRenderObjectWidget {
     this.height,
     this.seriesStyles,
     this.normalizeTotals = true,
-    this.fillChar = '█',
+    this.fillChar = BlockShades.full,
     this.showGrid = false,
     this.gridRows = 3,
     this.gridCols = 0,

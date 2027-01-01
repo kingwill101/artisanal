@@ -1,10 +1,12 @@
 /// ANSI output flicker and tearing analysis for widget harnesses.
 library;
 
+import 'package:artisanal/terminal.dart' show Ansi;
+
 import 'widget_tester.dart';
 
-const _syncStart = '\x1b[?2026h';
-const _syncEnd = '\x1b[?2026l';
+const _syncStart = Ansi.beginSynchronizedUpdate;
+const _syncEnd = Ansi.endSynchronizedUpdate;
 
 /// Severity for a flicker-analysis event.
 enum FlickerSeverity { info, warning, error }

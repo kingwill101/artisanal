@@ -8,7 +8,8 @@ import 'fuzzy_search.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Color;
+import 'package:artisanal/style.dart'
+    show Arrows, Color, DotChars, EllipsisChars;
 
 /// The action performed when a settings row is activated with Enter or a tap.
 enum SettingsListActivation {
@@ -666,7 +667,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 ),
                 if ((_busy && item.id == _pendingId) || item.isBusy)
                   Text(
-                    'Saving…',
+                    'Saving${EllipsisChars.horizontal}',
                     style: copyStyle(theme.bodySmall)..foreground(theme.muted),
                   )
                 else if (item.value != null)
@@ -733,7 +734,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     if (item == null || !item.isInteractive) return 'Esc close';
     if (item.activation == SettingsListActivation.action &&
         widget.onActivate != null) {
-      return 'Enter open · Esc close';
+      return 'Enter open ${DotChars.middle} Esc close';
     }
     if (item.activation != SettingsListActivation.adjust ||
         widget.onAdjust == null ||
@@ -741,18 +742,20 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
       return 'Esc close';
     }
     final arrows = item.canDecrease && item.canIncrease
-        ? '←/→'
+        ? '${Arrows.left}/${Arrows.right}'
         : item.canIncrease
-        ? '→'
-        : '←';
+        ? Arrows.right
+        : Arrows.left;
     final edit = _arrowsAdjust ? '$arrows change' : 'Tab to edit';
-    return item.canIncrease ? '$edit · Enter change' : '$edit · Esc close';
+    return item.canIncrease
+        ? '$edit ${DotChars.middle} Enter change'
+        : '$edit ${DotChars.middle} Esc close';
   }
 
   Widget _buildFooter(Theme theme, Color hintForeground) {
     final item = _selectedItem;
     final message = _busy
-        ? 'Saving…'
+        ? 'Saving${EllipsisChars.horizontal}'
         : _error ?? item?.disabledReason ?? widget.status ?? _keyHint(item);
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),

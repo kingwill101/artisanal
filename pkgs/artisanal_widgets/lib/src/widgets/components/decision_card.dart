@@ -1,4 +1,4 @@
-import 'package:artisanal/style.dart' show Color, Border;
+import 'package:artisanal/style.dart' show Border, Color, PanelBoxChars;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -249,7 +249,7 @@ class DecisionCard extends StatelessWidget {
     if (data.level.index >= DisclosureLevel.fullDetails.index &&
         data.details != null) {
       final d = data.details!;
-      children.add(Text('─' * 20, style: dimStyle));
+      children.add(Text(PanelBoxChars.single.horizontal * 20, style: dimStyle));
       final lossStr = d.lossAvoided != null
           ? ' loss=${d.expectedLoss.toStringAsFixed(4)} avoided=${d.lossAvoided!.toStringAsFixed(4)}'
           : ' loss=${d.expectedLoss.toStringAsFixed(4)}';

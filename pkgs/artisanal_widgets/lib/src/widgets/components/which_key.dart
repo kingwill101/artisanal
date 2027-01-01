@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import '_component_foundation.dart';
 import 'frame.dart';
 
-import 'package:artisanal/style.dart' show Border, Color, Layout, Style;
+import 'package:artisanal/style.dart'
+    show Border, Color, DotChars, EllipsisChars, Layout, Style;
 import 'package:artisanal/runtime.dart'
     show KeyChordBinding, ShortcutContinuation;
 
@@ -181,7 +182,7 @@ class WhichKeyPanel extends StatelessWidget {
     final headerBits = <Widget>[
       Text(title ?? 'which-key', style: titleStyle),
       if (prefixLabel != null && prefixLabel!.isNotEmpty) ...[
-        Text('·', style: headerStyle),
+        Text(DotChars.middle, style: headerStyle),
         Frame(
           padding: const EdgeInsets.symmetric(horizontal: 1),
           background: kBg,
@@ -190,7 +191,7 @@ class WhichKeyPanel extends StatelessWidget {
             style: theme.labelSmall.copy()..foreground(kFg),
           ),
         ),
-        Text('then…', style: headerStyle),
+        Text('then${EllipsisChars.horizontal}', style: headerStyle),
       ],
       if (groups.length > 1) ...[
         Spacer(),

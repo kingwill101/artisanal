@@ -1,5 +1,6 @@
 import 'package:artisanal/runtime.dart';
-import 'package:artisanal/style.dart' show Style, Border, Color, blendColor;
+import 'package:artisanal/style.dart'
+    show BlockShades, Style, Border, Color, blendColor;
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
@@ -78,7 +79,10 @@ class Button extends StatefulWidget {
 }
 
 class _ButtonState extends State<Button> {
-  static final _focusBorder = Border.none.copyWith(left: '▌', right: '▐');
+  static final _focusBorder = Border.none.copyWith(
+    left: BlockShades.left,
+    right: BlockShades.right,
+  );
 
   bool _hovered = false;
   bool _pressed = false;

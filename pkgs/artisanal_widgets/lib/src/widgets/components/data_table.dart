@@ -1,5 +1,5 @@
 import 'package:artisanal/layout.dart' show Layout;
-import 'package:artisanal/style.dart' show Color, Style;
+import 'package:artisanal/style.dart' show Color, PanelBoxChars, Style;
 
 import '_component_foundation.dart';
 
@@ -248,37 +248,37 @@ class DataTable extends StatelessWidget {
   _TableBorderChars _borderChars() {
     return switch (borderStyle) {
       DataTableBorderStyle.normal => _TableBorderChars(
-        h: '─',
-        v: '│',
-        cross: '┼',
+        h: PanelBoxChars.single.horizontal,
+        v: PanelBoxChars.single.vertical,
+        cross: PanelBoxChars.single.cross,
       ),
       DataTableBorderStyle.rounded => _TableBorderChars(
-        h: '─',
-        v: '│',
-        cross: '┼',
-        topLeft: '╭',
-        topRight: '╮',
-        bottomLeft: '╰',
-        bottomRight: '╯',
-        topCross: '┬',
-        bottomCross: '┴',
-        leftCross: '├',
-        rightCross: '┤',
+        h: PanelBoxChars.rounded.horizontal,
+        v: PanelBoxChars.rounded.vertical,
+        cross: PanelBoxChars.rounded.cross,
+        topLeft: PanelBoxChars.rounded.topLeft,
+        topRight: PanelBoxChars.rounded.topRight,
+        bottomLeft: PanelBoxChars.rounded.bottomLeft,
+        bottomRight: PanelBoxChars.rounded.bottomRight,
+        topCross: PanelBoxChars.rounded.topT,
+        bottomCross: PanelBoxChars.rounded.bottomT,
+        leftCross: PanelBoxChars.rounded.leftT,
+        rightCross: PanelBoxChars.rounded.rightT,
       ),
       DataTableBorderStyle.heavy => _TableBorderChars(
-        h: '━',
-        v: '┃',
-        cross: '╋',
+        h: PanelBoxChars.heavy.horizontal,
+        v: PanelBoxChars.heavy.vertical,
+        cross: PanelBoxChars.heavy.cross,
       ),
       DataTableBorderStyle.dashed => _TableBorderChars(
         h: '╌',
         v: '╎',
-        cross: '┼',
+        cross: PanelBoxChars.single.cross,
       ),
       DataTableBorderStyle.ascii => _TableBorderChars(
-        h: '-',
-        v: '|',
-        cross: '+',
+        h: PanelBoxChars.ascii.horizontal,
+        v: PanelBoxChars.ascii.vertical,
+        cross: PanelBoxChars.ascii.cross,
       ),
     };
   }
