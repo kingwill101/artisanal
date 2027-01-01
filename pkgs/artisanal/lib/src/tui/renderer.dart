@@ -349,7 +349,7 @@ class FullScreenTuiRenderer implements TuiRenderer {
 
     // Clear remaining lines
     if (viewLines < termHeight) {
-      final clearLine = '\x1b[2K'; // Clear entire line
+      final clearLine = Ansi.clearLine; // Clear entire line
       final buffer = StringBuffer();
       for (var i = viewLines; i < termHeight; i++) {
         buffer.write('$clearLine\n');
@@ -576,13 +576,13 @@ class InlineTuiRenderer implements TuiRenderer {
 
     // Hide cursor during render to prevent cursor flicker
     if (terminal.supportsAnsi) {
-      frameBuffer.write('\x1b[?25l'); // Hide cursor
+      frameBuffer.write(Ansi.cursorHide); // Hide cursor
     }
 
     // Move cursor back to start position if we've rendered before
     if (_hasRendered && _lastLineCount > 0 && terminal.supportsAnsi) {
       if (_lastLineCount > 0) {
-        frameBuffer.write('\x1b[${_lastLineCount}A'); // Move up N lines
+        frameBuffer.write(Ansi.cursorUpBy(_lastLineCount)); // Move up N lines
       }
       frameBuffer.write('\r'); // Return to column 1
     }
@@ -596,18 +596,18 @@ class InlineTuiRenderer implements TuiRenderer {
         terminal.supportsAnsi) {
       final extraLines = _lastLineCount - newLineCount;
       for (var i = 0; i < extraLines; i++) {
-        frameBuffer.write('\x1b[K'); // Clear line from cursor
+        frameBuffer.write(Ansi.clearLineToEnd); // Clear line from cursor
         frameBuffer.write('\n'); // Move to next line
       }
       // Move back up to where content ended
       if (extraLines > 0) {
-        frameBuffer.write('\x1b[${extraLines}A');
+        frameBuffer.write(Ansi.cursorUpBy(extraLines));
       }
     }
 
     // Show cursor after render (unless hideCursor option is set)
     if (terminal.supportsAnsi && !_options.hideCursor) {
-      frameBuffer.write('\x1b[?25h'); // Show cursor
+      frameBuffer.write(Ansi.cursorShow); // Show cursor
     }
 
     // Single atomic write to terminal - prevents flashing
@@ -649,7 +649,7 @@ class InlineTuiRenderer implements TuiRenderer {
       // would erase that last glyph (truncating the final character). A
       // full-width line already covers the row, so nothing remains to clear.
       if (terminal.width <= 0 || Ansi.visibleLength(line) < terminal.width) {
-        buffer.write('\x1b[K');
+        buffer.write(Ansi.clearLineToEnd);
       }
 
       if (!isLast) {
@@ -669,8 +669,8 @@ class InlineTuiRenderer implements TuiRenderer {
 
     final buffer = StringBuffer();
     for (var i = 0; i < lines; i++) {
-      buffer.write('\x1b[A'); // Move up
-      buffer.write('\x1b[2K'); // Clear line
+      buffer.write(Ansi.cursorUp); // Move up
+      buffer.write(Ansi.clearLine); // Clear line
     }
     buffer.write('\r'); // Return to start of line
     terminal.write(buffer.toString());
@@ -1509,11 +1509,11 @@ class UltravioletTuiRenderer
             'width': terminal.width,
             'height': terminal.height,
             'bytes': output.length,
-            'containsEraseScreen': output.contains('\x1b[2J'),
-            'containsEraseLine': output.contains('\x1b[2K'),
-            'containsCursorHome': output.contains('\x1b[H'),
-            'containsSyncBegin': output.contains('\x1b[?2026h'),
-            'containsSyncEnd': output.contains('\x1b[?2026l'),
+            'containsEraseScreen': output.contains(Ansi.clearScreen),
+            'containsEraseLine': output.contains(Ansi.clearLine),
+            'containsCursorHome': output.contains(Ansi.cursorHome),
+            'containsSyncBegin': output.contains(Ansi.beginSynchronizedUpdate),
+            'containsSyncEnd': output.contains(Ansi.endSynchronizedUpdate),
           },
         );
       }

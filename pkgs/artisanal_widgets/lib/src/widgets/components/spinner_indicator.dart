@@ -19,16 +19,22 @@ import 'package:artisanal/style.dart' show Color, Style;
 /// ```
 class SpinnerIndicator extends StatefulWidget {
   SpinnerIndicator({
-    this.frames = const ['|', '/', '-', '\\'],
+    List<String>? frames,
     this.interval = const Duration(milliseconds: 120),
     this.active = true,
     this.color,
     this.textStyle,
     this.startIndex = 0,
     super.key,
-  });
+    // Not an initializing formal: the default is Spinners.line.frames,
+    // which const-eval cannot reach through a property access.
+    // ignore: prefer_initializing_formals
+  }) : _frames = frames;
 
-  final List<String> frames;
+  final List<String>? _frames;
+
+  /// Frames to cycle through (defaults to [Spinners.line] frames).
+  List<String> get frames => _frames ?? Spinners.line.frames;
   final Duration interval;
   final bool active;
   final Color? color;

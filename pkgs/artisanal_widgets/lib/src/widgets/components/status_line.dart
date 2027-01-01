@@ -64,18 +64,7 @@ sealed class StatusItem {
     return '$pct%';
   }
 
-  static const _spinnerFrames = [
-    '⠋',
-    '⠙',
-    '⠹',
-    '⠸',
-    '⠼',
-    '⠴',
-    '⠦',
-    '⠧',
-    '⠇',
-    '⠏',
-  ];
+  static final _spinnerFrames = Spinners.miniDot.frames;
 }
 
 class _TextStatusItem extends StatusItem {
