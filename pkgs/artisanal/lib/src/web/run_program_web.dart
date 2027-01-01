@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:ultraviolet/web.dart' show CanvasTerminalRenderer;
+import 'package:ultraviolet/rendering.dart' show TerminalRenderer;
+import 'package:ultraviolet/web.dart'
+    show CanvasTerminalRenderer, DomTerminalRenderer;
 import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show BackendTerminal;
@@ -24,6 +26,15 @@ import 'renderer_web.dart' show WebUltravioletRenderer;
 // - IME composition commits, touch/pointer input, and screen-reader semantics
 //   beyond a focusable canvas (tabindex=0 + focus attribute) are not implemented.
 
+/// Rendering backend used by the main-thread browser host.
+///
+/// [canvas] paints cell frames to the host canvas (the default). [dom] paints
+/// the same cell frames as selectable DOM cells under a transparent canvas
+/// overlay, so focus, keyboard, and mouse listeners keep working unchanged.
+/// Worker hosting (`startBrowserWorkerProgram` in `browser_worker_client.dart`)
+/// is out of scope for this choice and remains canvas-only.
+enum BrowserTerminalBackend { canvas, dom }
+
 /// Options for configuring [startBrowserProgram] / [runBrowserProgram].
 final class BrowserRunOptions {
   const BrowserRunOptions({
@@ -35,6 +46,7 @@ final class BrowserRunOptions {
     this.appendToBody = true,
     this.autofocus = false,
     this.captureTab = false,
+    this.backend = BrowserTerminalBackend.canvas,
   });
 
   /// Font size in pixels for the canvas renderer.
@@ -74,6 +86,11 @@ final class BrowserRunOptions {
   /// Defaults to `false`: Tab is delivered to the model but not
   /// `preventDefault`-ed, so keyboard users can move focus out of the demo.
   final bool captureTab;
+
+  /// Terminal rendering backend for this host.
+  ///
+  /// Defaults to [BrowserTerminalBackend.canvas].
+  final BrowserTerminalBackend backend;
 }
 
 /// Handle for a scoped browser-hosted [Model] started by
@@ -136,12 +153,34 @@ BrowserProgramHandle startBrowserProgram(
     packageDefaults: packageDefaults,
     options: options,
   );
+  final resolvedElements = resolveBrowserHostElements(
+    canvasId: browserOptions.canvasId,
+    containerId: browserOptions.containerId,
+    container: browserOptions.container,
+  );
+  var elements = resolvedElements;
+  web.Element outputElement = resolvedElements.canvas;
+  web.HTMLDivElement? ownedDomWrapper;
+  if (browserOptions.backend == BrowserTerminalBackend.dom) {
+    final domTarget = _resolveDomTarget(
+      resolvedElements,
+      appendToBody: browserOptions.appendToBody,
+    );
+    outputElement = domTarget.element;
+    ownedDomWrapper = domTarget.wrapper;
+    if (domTarget.wrapper != null) {
+      // Mount the transparent canvas overlay into the same wrapper as the DOM
+      // grid so absolute positioning lines up with the grid. The sizing target
+      // stays the resolved element so measurement is unchanged.
+      elements = BrowserHostElements(
+        canvas: resolvedElements.canvas,
+        container: domTarget.wrapper,
+        sizingTarget: resolvedElements.sizingTarget,
+      );
+    }
+  }
   final binding = BrowserHostBinding(
-    elements: resolveBrowserHostElements(
-      canvasId: browserOptions.canvasId,
-      containerId: browserOptions.containerId,
-      container: browserOptions.container,
-    ),
+    elements: elements,
     appendToBody: browserOptions.appendToBody,
     mouse: config.mouse,
     bracketedPaste: config.bracketedPaste,
@@ -160,7 +199,15 @@ BrowserProgramHandle startBrowserProgram(
     fontSize: browserOptions.fontSize,
     fontFamily: browserOptions.fontFamily,
   )..measureFont();
-  final host = _BrowserProgramHost._(model, config, binding, canvasRenderer);
+  final host = _BrowserProgramHost._(
+    model,
+    config,
+    binding,
+    canvasRenderer,
+    browserOptions.backend,
+    outputElement,
+    ownedDomWrapper,
+  );
   host._start();
   return host;
 }
@@ -191,15 +238,31 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
     this._config,
     this._binding,
     this._canvasRenderer,
+    this._backendKind,
+    this._outputElement,
+    this._ownedDomWrapper,
   ) {
     // Measure the host before inserting the canvas so an auto-sized container
     // is not inflated by the canvas' default 300x150 intrinsic box.
     final initialMeasured = _binding.measureSizingTarget();
     _applyLayout(_layoutFor(initialMeasured), notify: false);
+    if (_backendKind == BrowserTerminalBackend.dom) {
+      _ensurePositioned(_outputElement);
+      _domRenderer = DomTerminalRenderer(_outputElement);
+      // The canvas stays on top as an invisible focus/input surface over the
+      // selectable DOM grid underneath.
+      _canvas.style
+        ..position = 'absolute'
+        ..left = '0'
+        ..top = '0'
+        ..opacity = '0'
+        ..zIndex = '1';
+    }
     _binding.mount();
 
     _backend = WebTerminalBackend(initialSize: (width: _cols, height: _rows));
     _terminal = BackendTerminal(_backend);
+    final TerminalRenderer painter = _domRenderer ?? _canvasRenderer;
     _renderer = WebUltravioletRenderer(
       terminal: _terminal,
       options: TuiRendererOptions(
@@ -208,14 +271,16 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
         hideCursor: _config.hideCursor,
         ansiCompress: _config.ansiCompress,
       ),
-      canvasRenderer: _canvasRenderer,
+      renderer: painter,
       onPainted: _markPainted,
     );
 
     _terminalSession = BrowserTerminalSession(
+      renderer: painter,
+      outputElement: _outputElement,
+      initialSize: (width: _cols, height: _rows),
       canvas: _canvas,
       canvasRenderer: _canvasRenderer,
-      initialSize: (width: _cols, height: _rows),
     );
 
     _binding.attach(
@@ -236,9 +301,13 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
   final ProgramConfig _config;
   final BrowserHostBinding _binding;
   final CanvasTerminalRenderer _canvasRenderer;
+  final BrowserTerminalBackend _backendKind;
+  final web.Element _outputElement;
+  final web.HTMLDivElement? _ownedDomWrapper;
 
   web.HTMLCanvasElement get _canvas => _binding.canvas;
 
+  DomTerminalRenderer? _domRenderer;
   late final WebTerminalBackend _backend;
   late final BackendTerminal _terminal;
   late final WebUltravioletRenderer _renderer;
@@ -348,6 +417,9 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
     if (_tornDown) return;
     _tornDown = true;
     _binding.teardown();
+    _domRenderer?.dispose();
+    _domRenderer = null;
+    _ownedDomWrapper?.remove();
   }
 
   void _handleResize() {
@@ -429,6 +501,34 @@ typedef _HostLayout = ({
   int rows,
   double scale,
 });
+
+({web.Element element, web.HTMLDivElement? wrapper}) _resolveDomTarget(
+  BrowserHostElements elements, {
+  required bool appendToBody,
+}) {
+  final container = elements.container;
+  if (container != null) return (element: container, wrapper: null);
+  final target = elements.sizingTarget;
+  if (!_isRootLike(target)) return (element: target, wrapper: null);
+  final wrapper = web.HTMLDivElement()..style.position = 'relative';
+  if (appendToBody) {
+    (web.document.body ?? target).appendChild(wrapper);
+  }
+  return (element: wrapper, wrapper: wrapper);
+}
+
+bool _isRootLike(web.Element element) =>
+    identical(element, web.document.body) ||
+    identical(element, web.document.documentElement);
+
+void _ensurePositioned(web.Element element) {
+  final position = web.window
+      .getComputedStyle(element)
+      .getPropertyValue('position');
+  if (position.isEmpty || position == 'static') {
+    (element as web.HTMLElement).style.position = 'relative';
+  }
+}
 
 const _defaultCols = 80;
 const _defaultRows = 24;

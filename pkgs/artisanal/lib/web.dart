@@ -13,5 +13,6 @@ export 'src/web/run_program_web.dart'
     show
         BrowserProgramHandle,
         BrowserRunOptions,
+        BrowserTerminalBackend,
         runBrowserProgram,
         startBrowserProgram;

@@ -1,36 +1,55 @@
 /// Browser terminal session shared by the canvas host and child terminals.
 ///
-/// A [BrowserProgramHandle] created by `startBrowserProgram` owns one canvas,
-/// its [CanvasTerminalRenderer], and this session. Model code running under
-/// the host can construct a web `StdioTerminal` (or use the default web
-/// `Console`) and have it write ANSI output into the same canvas and read the
-/// host's focus-gated keyboard bytes, using the existing browser host pipeline.
+/// A [BrowserProgramHandle] created by `startBrowserProgram` owns one output
+/// surface, its renderer, and this session. Model code running under the host
+/// can construct a web `StdioTerminal` (or use the default web `Console`) and
+/// have it write ANSI output into the same output surface and read the host's
+/// focus-gated keyboard bytes, using the existing browser host pipeline.
 ///
 /// The session keeps the screen interpretation in ultraviolet's
 /// `TerminalScreenDriver` (the interpreter promoted from `artisanal_test`) and
-/// paints the resulting cells with `CanvasTerminalRenderer`. It is an internal
-/// implementation detail of `package:artisanal/web.dart`; embedders do not
-/// install or configure it.
+/// paints the resulting cells through a pluggable ultraviolet
+/// `TerminalRenderer` (canvas or DOM). It is an internal implementation detail
+/// of `package:artisanal/web.dart`; embedders do not install or configure it.
 library;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
 
 import 'package:ultraviolet/core.dart' show Buffer;
+import 'package:ultraviolet/rendering.dart' show TerminalRenderer;
 import 'package:ultraviolet/terminal.dart' show TerminalScreenDriver;
 import 'package:ultraviolet/web.dart' show CanvasTerminalRenderer;
 import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show TerminalDimensions;
 
-/// Shared screen, input, and size surface for one browser canvas host.
+web.HTMLCanvasElement? _canvasElement(web.Element element) =>
+    element.tagName.toLowerCase() == 'canvas'
+    ? element as web.HTMLCanvasElement
+    : null;
+
+/// Shared screen, input, and size surface for one browser host.
 final class BrowserTerminalSession {
-  /// Creates a session drawing to [canvas] through [canvasRenderer].
+  /// Creates a session painting through [renderer] to [outputElement].
+  ///
+  /// [outputElement] receives the `data-artisanal-output` attribute with the
+  /// current screen text. [canvas] and [canvasRenderer] are optional
+  /// convenience references to the underlying canvas surface when the host has
+  /// one; they default to the corresponding inputs when those are canvas
+  /// types.
   BrowserTerminalSession({
-    required this.canvas,
-    required this.canvasRenderer,
+    required TerminalRenderer renderer,
+    required this.outputElement,
     required ({int width, int height}) initialSize,
-  }) : _cols = initialSize.width < 1 ? 1 : initialSize.width,
+    web.HTMLCanvasElement? canvas,
+    CanvasTerminalRenderer? canvasRenderer,
+  }) : renderer = renderer,
+       canvas = canvas ?? _canvasElement(outputElement),
+       canvasRenderer =
+           canvasRenderer ??
+           (renderer is CanvasTerminalRenderer ? renderer : null),
+       _cols = initialSize.width < 1 ? 1 : initialSize.width,
        _rows = initialSize.height < 1 ? 1 : initialSize.height {
     _driver = TerminalScreenDriver(columns: _cols, rows: _rows);
   }
@@ -47,11 +66,17 @@ final class BrowserTerminalSession {
   R runWith<R>(R Function() body) =>
       runZoned(body, zoneValues: <Object, Object?>{_zoneKey: this});
 
-  /// The canvas owned by the surrounding browser host.
-  final web.HTMLCanvasElement canvas;
+  /// The renderer painting cell frames for this session.
+  final TerminalRenderer renderer;
 
-  /// The renderer painting cells to [canvas].
-  final CanvasTerminalRenderer canvasRenderer;
+  /// The DOM element receiving the `data-artisanal-output` attribute.
+  final web.Element outputElement;
+
+  /// The canvas owned by the surrounding browser host, when present.
+  final web.HTMLCanvasElement? canvas;
+
+  /// The canvas renderer owned by the host, when present.
+  final CanvasTerminalRenderer? canvasRenderer;
 
   final StreamController<List<int>> _inputController =
       StreamController<List<int>>.broadcast();
@@ -157,7 +182,7 @@ final class BrowserTerminalSession {
     }
   }
 
-  /// Repaints the current screen into the host canvas.
+  /// Repaints the current screen through the host renderer.
   void repaint() {
     if (_disposed) return;
     _repaint();
@@ -176,9 +201,9 @@ final class BrowserTerminalSession {
     final snapshot = _driver.snapshot();
     final buffer = _buffer ??= Buffer.create(snapshot.columns, snapshot.rows);
     snapshot.copyToBuffer(buffer);
-    canvasRenderer.render(buffer);
+    renderer.render(buffer);
     _hasPainted = true;
-    canvas.setAttribute('data-artisanal-output', snapshot.text);
+    outputElement.setAttribute('data-artisanal-output', snapshot.text);
   }
 
   /// Tears down the session's streams and screen buffer.

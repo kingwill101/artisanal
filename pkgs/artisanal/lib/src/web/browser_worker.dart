@@ -163,7 +163,7 @@ final class _WorkerChannel {
           hideCursor: programConfig.hideCursor,
           ansiCompress: programConfig.ansiCompress,
         ),
-        canvasRenderer: canvasRenderer,
+        renderer: canvasRenderer,
         onPainted: _onFirstFrame,
       );
       _backend = backend;

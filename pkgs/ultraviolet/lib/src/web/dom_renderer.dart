@@ -3,12 +3,15 @@ import 'package:web/web.dart' as web;
 import '../uv/buffer.dart';
 import '../uv/cell_paint.dart';
 import '../uv/renderer/html.dart';
+import '../uv/renderer/renderer.dart';
 
 /// Mounts a selectable terminal grid inside a browser element.
 ///
 /// Call [render] for each new frame. Unchanged rows keep their DOM nodes.
-/// The caller owns input handling and buffer sizing.
-final class DomTerminalRenderer {
+/// The caller owns input handling and buffer sizing. The renderer can be used
+/// standalone or as a [TerminalRenderer] for a browser host that supports
+/// pluggable canvas/DOM backends.
+final class DomTerminalRenderer extends TerminalRenderer {
   DomTerminalRenderer(web.Element container, {UvPaintPolicy? paintPolicy})
     : _policy = paintPolicy ?? UvPaintPolicy() {
     _grid.className = 'uv-grid';
@@ -19,9 +22,35 @@ final class DomTerminalRenderer {
   final UvPaintPolicy _policy;
   final _grid = web.HTMLDivElement();
   final _rows = <({web.HTMLDivElement element, List<HtmlRun> runs})>[];
+  int _cols = 0;
+  int _rowsCount = 0;
+
+  /// Current grid width in columns.
+  @override
+  int width() => _cols;
+
+  /// Current grid height in rows.
+  @override
+  int height() => _rowsCount;
+
+  /// Sets the advisory grid size reported by [width] and [height].
+  ///
+  /// [render] updates the reported size to the rendered buffer's dimensions.
+  @override
+  void resize(int width, int height) {
+    _cols = width < 1 ? 1 : width;
+    _rowsCount = height < 1 ? 1 : height;
+  }
+
+  /// No-op: DOM updates are applied synchronously by [render].
+  @override
+  void flush() {}
 
   /// Displays [buffer] without retaining its cells or interpreting markup.
+  @override
   void render(Buffer buffer) {
+    _cols = buffer.width();
+    _rowsCount = buffer.height();
     while (_rows.length > buffer.height()) {
       _rows.removeLast().element.remove();
     }
@@ -53,6 +82,7 @@ final class DomTerminalRenderer {
   }
 
   /// Removes only this renderer's grid.
+  @override
   void dispose() {
     _grid.remove();
     _rows.clear();

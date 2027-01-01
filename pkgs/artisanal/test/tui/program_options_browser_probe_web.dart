@@ -16,5 +16,6 @@ Map<String, Object?>? browserRunOptionsDefaults() {
 
     'autofocus': options.autofocus,
     'captureTab': options.captureTab,
+    'backend': options.backend,
   };
 }
