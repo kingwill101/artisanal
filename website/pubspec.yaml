@@ -11,9 +11,9 @@ dependencies:
     path: ../pkgs/artisanal
   artisanal_widgets:
     path: ../pkgs/artisanal_widgets
-  jaspr: 0.23.5
-  jaspr_content: 0.5.4
-  jaspr_router: 0.9.0
+  jaspr: ^0.24.0-beta.3
+  jaspr_content: ^0.6.0-beta.2
+  jaspr_router: ^0.10.0-beta.3
   markdown: ^7.3.1
   path: ^1.9.1
   ultraviolet:
@@ -21,10 +21,13 @@ dependencies:
   web: ^1.1.0
 
 dev_dependencies:
-  analyzer: ^12.1.0
-  build_runner: 2.15.1
-  build_web_compilers: 4.8.5
-  jaspr_builder: 0.23.5
+  analyzer: ^14.3.0
+  build_runner: ^2.16.2
+  # The jaspr 0.24 beta stack targets SDK ^3.13.0 (<4.0.0) with
+  # analyzer >=13.3; exact pins here previously forced an SDK
+  # downgrade just to build the site on newer Dart releases.
+  build_web_compilers: ^4.8.12
+  jaspr_builder: ^0.24.0-beta.3
   lints: ^5.0.0
 
 jaspr:

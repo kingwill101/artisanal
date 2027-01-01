@@ -84,7 +84,7 @@ class SnippetCalls extends RecursiveAstVisitor<void> {
     calls.add(name);
     final target = node.realTarget?.toSource();
     if (name == 'runProgram' || name == 'runApp') {
-      runs.add(node.argumentList.arguments.firstOrNull);
+      runs.add(node.argumentList.arguments.firstOrNull?.argumentExpression);
     }
     if (target == 'console' && name == 'notify') notifies = true;
     super.visitMethodInvocation(node);
@@ -140,7 +140,7 @@ String? mainArguments(FunctionDeclaration declaration) {
   if (parameters.isEmpty) return '()';
   if (parameters.length != 1 || !parameters.single.isPositional) return null;
   final parameter = parameters.single;
-  if (parameter is SimpleFormalParameter && parameter.type?.toSource() == 'List<String>') {
+  if (parameter.type?.toSource() == 'List<String>') {
     return '(<String>[])';
   }
   return null;

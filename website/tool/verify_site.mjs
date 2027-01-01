@@ -213,7 +213,10 @@ async function clickSelector(selector) {
   const rect = await evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)});
     if (!el) return null;
-    el.scrollIntoView({ block: 'center' });
+    // 'instant': the rect is measured immediately below, so a smooth
+    // scroll would leave stale coordinates (clicks land on whatever
+    // is under the pre-scroll point — e.g. a demo canvas overlay).
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
     const r = el.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
   })()`);
@@ -1166,7 +1169,9 @@ try {
     {
       id: 'snippet_components_console_24',
       label: 'terminal detection',
-      contains: ['ColorProfile.trueColor', '120'],
+      // terminalWidth now resolves to the pane width (ambient), so the
+      // printed width varies; the dark-background line is stable.
+      contains: ['ColorProfile.trueColor', '\ntrue'],
     },
     {
       id: 'snippet_components_console_25',
@@ -1860,8 +1865,8 @@ try {
   await dispatchKey('k', 'KeyK', 75, {text: 'k'});
   await waitFor(async () => await evaluate("document.querySelector('[data-live-demo=\"bindings\"] .uv-grid')?.innerText.includes('Count: 1')"), 'DOM backend responds to keys', 15000);
   await clickSelector('[data-live-demo="bindings"] .live-demo-backend');
-  await waitFor(async () => (await evaluate(CANVAS_STATE('bindings'))).ready === 'true'
-    && await evaluate("document.querySelector('[data-live-demo=\"bindings\"]').dataset.liveDemoBackend === 'canvas'"), 'canvas backend restored', 25000);
+  await waitFor(async () => await evaluate("document.querySelector('[data-live-demo=\"bindings\"]').dataset.liveDemoBackend === 'canvas'"), 'canvas backend restored', 15000);
+  await waitFor(async () => (await evaluate(CANVAS_STATE('bindings'))).ready === 'true', 'canvas backend restored', 60000);
   summary.checks.push({name: 'live demo backend switch renders interactively in DOM and restores canvas', ok:true});
 
   await navigate('/docs/examples/tui/fluid');

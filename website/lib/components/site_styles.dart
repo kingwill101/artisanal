@@ -495,6 +495,9 @@ a { color: inherit; }
 }
 .live-demo-expand {
   position: absolute;
+  /* Above the DOM-backend transparent canvas overlay (z-index: 1),
+     which would otherwise swallow clicks aimed at the toolbar. */
+  z-index: 2;
   top: 10px;
   right: 10px;
   appearance: none;
