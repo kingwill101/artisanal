@@ -18,7 +18,7 @@ class ToolCardInline extends w.StatelessWidget {
     this.filePath,
     this.error,
     this.pendingGlyph = '⋯',
-    this.errorGlyph = '✗',
+    this.errorGlyph = style.StatusChars.cross,
     this.accentColor,
     this.mutedColor,
     this.errorColor,

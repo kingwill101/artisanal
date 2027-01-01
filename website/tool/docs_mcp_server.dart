@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/examples_registry.dart';
@@ -37,7 +38,7 @@ const String _serverName = 'artisanal-docs-mcp';
 const String _serverVersion = '0.1.0';
 const List<String> _supportedProtocolVersions = [
   '2025-11-25',
-  '2025-06-18',
+  _defaultProtocolVersion,
   '2025-03-26',
   '2024-11-05',
 ];
@@ -711,7 +712,7 @@ String _makeSnippet(_IndexEntry entry, List<String> tokens) {
   const maxLength = 200;
   if (firstPos == -1) {
     return text.length > maxLength
-        ? '${text.substring(0, maxLength).trimRight()}…'
+        ? '${text.substring(0, maxLength).trimRight()}${EllipsisChars.horizontal}'
         : text;
   }
   final start = firstPos - 70 < 0 ? 0 : firstPos - 70;
@@ -719,7 +720,7 @@ String _makeSnippet(_IndexEntry entry, List<String> tokens) {
       ? text.length
       : start + maxLength;
   var snippet = text.substring(start, end).trim();
-  if (start > 0) snippet = '…$snippet';
-  if (end < text.length) snippet = '$snippet…';
+  if (start > 0) snippet = '${EllipsisChars.horizontal}$snippet';
+  if (end < text.length) snippet = '$snippet${EllipsisChars.horizontal}';
   return snippet;
 }

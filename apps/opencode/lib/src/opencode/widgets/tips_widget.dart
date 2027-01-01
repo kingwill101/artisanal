@@ -7,18 +7,19 @@ library;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
+import '../chords.dart';
 import '../theme.dart';
 
 /// A curated selection of tips (subset of the ~100 in the real app).
 const _tips = [
-  'Press ctrl+p for the command panel',
-  'Press ctrl+x then b to toggle the sidebar',
-  'Press ctrl+x then l for the session list',
-  'Press ctrl+x then m to switch models',
-  'Press ctrl+x then t for themes',
-  'Press ctrl+x then a for agent overview',
-  'Press ctrl+x then d for diff review',
-  'Press ctrl+x then n to go home / new session',
+  'Press $openCodeCommandPanelShortcut for the command panel',
+  'Press $openCodeChordPrefixLabel then b to toggle the sidebar',
+  'Press $openCodeChordPrefixLabel then l for the session list',
+  'Press $openCodeChordPrefixLabel then m to switch models',
+  'Press $openCodeChordPrefixLabel then t for themes',
+  'Press $openCodeChordPrefixLabel then a for agent overview',
+  'Press $openCodeChordPrefixLabel then d for diff review',
+  'Press $openCodeChordPrefixLabel then n to go home / new session',
   'Type / for slash commands or @ to mention files',
   'Use tab to switch between build and plan',
   'Use up/down arrows for prompt history',
@@ -44,7 +45,10 @@ class TipsWidget extends w.StatelessWidget {
     return w.Row(
       mainAxisAlignment: w.MainAxisAlignment.center,
       children: [
-        w.Text('\u25cf', style: style.Style()..foreground(OC.textMuted)),
+        w.Text(
+          style.Circles.filled,
+          style: style.Style()..foreground(OC.textMuted),
+        ),
         w.SizedBox(width: 1),
         w.Text(
           'Tip',

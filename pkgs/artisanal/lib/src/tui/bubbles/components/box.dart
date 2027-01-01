@@ -38,6 +38,7 @@ import '../../../style/border.dart' as style_border;
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'panel_chars.dart' show PanelBoxChars;
 
 /// A key-value pair component with dot fill.
 class KeyValue extends DisplayComponent {
@@ -161,49 +162,51 @@ class ComponentBoxChars {
   final String horizontal;
   final String vertical;
 
-  static const rounded = ComponentBoxChars(
-    topLeft: '╭',
-    topRight: '╮',
-    bottomLeft: '╰',
-    bottomRight: '╯',
-    horizontal: '─',
-    vertical: '│',
+  // `PanelBoxChars` fields cannot be referenced in const initializers, so these
+  // presets are `static final` rather than `static const`.
+  static final rounded = ComponentBoxChars(
+    topLeft: PanelBoxChars.rounded.topLeft,
+    topRight: PanelBoxChars.rounded.topRight,
+    bottomLeft: PanelBoxChars.rounded.bottomLeft,
+    bottomRight: PanelBoxChars.rounded.bottomRight,
+    horizontal: PanelBoxChars.rounded.horizontal,
+    vertical: PanelBoxChars.rounded.vertical,
   );
 
-  static const single = ComponentBoxChars(
-    topLeft: '┌',
-    topRight: '┐',
-    bottomLeft: '└',
-    bottomRight: '┘',
-    horizontal: '─',
-    vertical: '│',
+  static final single = ComponentBoxChars(
+    topLeft: PanelBoxChars.single.topLeft,
+    topRight: PanelBoxChars.single.topRight,
+    bottomLeft: PanelBoxChars.single.bottomLeft,
+    bottomRight: PanelBoxChars.single.bottomRight,
+    horizontal: PanelBoxChars.single.horizontal,
+    vertical: PanelBoxChars.single.vertical,
   );
 
-  static const double = ComponentBoxChars(
-    topLeft: '╔',
-    topRight: '╗',
-    bottomLeft: '╚',
-    bottomRight: '╝',
-    horizontal: '═',
-    vertical: '║',
+  static final double = ComponentBoxChars(
+    topLeft: PanelBoxChars.double.topLeft,
+    topRight: PanelBoxChars.double.topRight,
+    bottomLeft: PanelBoxChars.double.bottomLeft,
+    bottomRight: PanelBoxChars.double.bottomRight,
+    horizontal: PanelBoxChars.double.horizontal,
+    vertical: PanelBoxChars.double.vertical,
   );
 
-  static const heavy = ComponentBoxChars(
-    topLeft: '┏',
-    topRight: '┓',
-    bottomLeft: '┗',
-    bottomRight: '┛',
-    horizontal: '━',
-    vertical: '┃',
+  static final heavy = ComponentBoxChars(
+    topLeft: PanelBoxChars.heavy.topLeft,
+    topRight: PanelBoxChars.heavy.topRight,
+    bottomLeft: PanelBoxChars.heavy.bottomLeft,
+    bottomRight: PanelBoxChars.heavy.bottomRight,
+    horizontal: PanelBoxChars.heavy.horizontal,
+    vertical: PanelBoxChars.heavy.vertical,
   );
 
-  static const ascii = ComponentBoxChars(
-    topLeft: '+',
-    topRight: '+',
-    bottomLeft: '+',
-    bottomRight: '+',
-    horizontal: '-',
-    vertical: '|',
+  static final ascii = ComponentBoxChars(
+    topLeft: PanelBoxChars.ascii.topLeft,
+    topRight: PanelBoxChars.ascii.topRight,
+    bottomLeft: PanelBoxChars.ascii.bottomLeft,
+    bottomRight: PanelBoxChars.ascii.bottomRight,
+    horizontal: PanelBoxChars.ascii.horizontal,
+    vertical: PanelBoxChars.ascii.vertical,
   );
 }
 

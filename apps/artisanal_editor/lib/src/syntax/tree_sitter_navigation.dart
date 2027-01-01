@@ -1,5 +1,6 @@
 import 'package:artisanal/editor_core.dart'
     show FoldKind, FoldRange, TextDocument, TextUtf8CoordinateIndex;
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:tree_sitter_language_pack/tree_sitter_language_pack.dart'
     as language_pack;
 
@@ -801,7 +802,9 @@ final class TreeSitterNavigator {
       final text = document.text
           .substring(startOf(info), endOf(info))
           .replaceAll('\n', '\\n');
-      final shown = text.length > 24 ? '${text.substring(0, 24)}…' : text;
+      final shown = text.length > 24
+          ? '${text.substring(0, 24)}${EllipsisChars.horizontal}'
+          : text;
       lines.add(
         depth == 0
             ? '${info.kind} "$shown"'
@@ -813,7 +816,7 @@ final class TreeSitterNavigator {
     }
 
     describe(anchor, 0);
-    if (lines.length >= 14) lines.add('…');
+    if (lines.length >= 14) lines.add(EllipsisChars.horizontal);
     return lines.join('\n');
   }
 

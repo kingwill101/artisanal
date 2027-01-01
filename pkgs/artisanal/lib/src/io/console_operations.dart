@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import '../style/chars.dart';
-import '../style/color.dart';
 import '../style/style.dart';
 import '../terminal/terminal.dart';
 import '../tui/bubbles/components/base.dart';
+import '../tui/bubbles/components/label_tables.dart';
 import '../tui/bubbles/components/progress_bar.dart';
 import '../tui/bubbles/pause.dart';
 import '../tui/bubbles/prompt.dart' show promptProgramOptions;
@@ -752,16 +752,12 @@ final class ConsoleOperations {
   Style _baseStyle() => host.renderConfig.configureStyle(Style());
 
   String _taskStatus(TaskResult result) {
-    final (role, fallback, label) = switch (result) {
-      TaskResult.success => ('success', Colors.success, 'DONE'),
-      TaskResult.skipped => ('warning', Colors.warning, 'SKIPPED'),
-      TaskResult.failure => ('error', Colors.error, 'FAIL'),
-    };
+    final (:role, :color, :label) = taskStatusPresentation(result.name);
     final style =
         host.getStyle(role) ??
         (host.renderConfig.configureStyle(Style())
           ..bold()
-          ..foreground(fallback));
+          ..foreground(color));
     return style.render(label);
   }
 

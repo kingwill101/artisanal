@@ -82,26 +82,26 @@ class HelpColorScheme {
   /// Default color scheme optimized for dark terminals.
   static HelpColorScheme dark() => const HelpColorScheme(
     heading: AdaptiveColor(
-      light: BasicColor('#f59e0b'),
+      light: Colors.warning,
       dark: BasicColor('#fbbf24'),
     ),
     command: AdaptiveColor(
-      light: BasicColor('#22c55e'),
-      dark: BasicColor('#4ade80'),
+      light: Colors.green,
+      dark: Colors.brightGreen,
     ),
     option: AdaptiveColor(
-      light: BasicColor('#06b6d4'),
-      dark: BasicColor('#22d3ee'),
+      light: Colors.cyan,
+      dark: Colors.brightCyan,
     ),
     description: null,
     error: AdaptiveColor(
-      light: BasicColor('#ef4444'),
-      dark: BasicColor('#f87171'),
+      light: Colors.error,
+      dark: Colors.brightRed,
     ),
     emphasis: null,
     namespace: AdaptiveColor(
-      light: BasicColor('#a855f7'),
-      dark: BasicColor('#c084fc'),
+      light: Colors.purple,
+      dark: Colors.brightMagenta,
     ),
   );
 
@@ -109,25 +109,25 @@ class HelpColorScheme {
   static HelpColorScheme light() => const HelpColorScheme(
     heading: AdaptiveColor(
       light: BasicColor('#d97706'),
-      dark: BasicColor('#f59e0b'),
+      dark: Colors.warning,
     ),
     command: AdaptiveColor(
       light: BasicColor('#16a34a'),
-      dark: BasicColor('#22c55e'),
+      dark: Colors.green,
     ),
     option: AdaptiveColor(
       light: BasicColor('#0891b2'),
-      dark: BasicColor('#06b6d4'),
+      dark: Colors.cyan,
     ),
     description: null,
     error: AdaptiveColor(
       light: BasicColor('#dc2626'),
-      dark: BasicColor('#ef4444'),
+      dark: Colors.error,
     ),
     emphasis: null,
     namespace: AdaptiveColor(
       light: BasicColor('#7c3aed'),
-      dark: BasicColor('#a855f7'),
+      dark: Colors.purple,
     ),
   );
 
@@ -148,25 +148,25 @@ class HelpColorScheme {
   /// Default color scheme (matches current behavior).
   static HelpColorScheme get default_ => const HelpColorScheme(
     heading: AdaptiveColor(
-      light: BasicColor('#f59e0b'),
+      light: Colors.warning,
       dark: BasicColor('#fbbf24'),
     ),
     command: AdaptiveColor(
-      light: BasicColor('#22c55e'),
-      dark: BasicColor('#4ade80'),
+      light: Colors.green,
+      dark: Colors.brightGreen,
     ),
     option: AdaptiveColor(
-      light: BasicColor('#22c55e'),
-      dark: BasicColor('#4ade80'),
+      light: Colors.green,
+      dark: Colors.brightGreen,
     ),
     description: null,
     error: AdaptiveColor(
-      light: BasicColor('#ef4444'),
-      dark: BasicColor('#f87171'),
+      light: Colors.error,
+      dark: Colors.brightRed,
     ),
     emphasis: null,
     namespace: AdaptiveColor(
-      light: BasicColor('#f59e0b'),
+      light: Colors.warning,
       dark: BasicColor('#fbbf24'),
     ),
   );

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
 import 'package:path/path.dart' as p;
 
@@ -36,7 +37,10 @@ Future<void> main(List<String> args) async {
 }
 
 Future<void> _generateNativeDemos(Directory website) async {
-  stdout.writeln('[build] 1/4 generating native TEA and widgets demos (dart run tool/generate_native_demos.dart)…');
+  stdout.writeln(
+    '[build] 1/4 generating native TEA and widgets demos '
+    '(dart run tool/generate_native_demos.dart)${EllipsisChars.horizontal}',
+  );
   final started = DateTime.now();
   final result = await Process.run(
     'dart',
@@ -67,7 +71,9 @@ Future<void> _generateNativeDemos(Directory website) async {
 }
 
 Future<void> _jasprBuild(Directory website) async {
-  stdout.writeln('[build] 2/4 building Jaspr static site…');
+  stdout.writeln(
+    '[build] 2/4 building Jaspr static site${EllipsisChars.horizontal}',
+  );
   final started = DateTime.now();
   final args = [
     'build',

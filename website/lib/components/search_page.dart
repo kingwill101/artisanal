@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -73,7 +74,8 @@ class _SearchPageState extends State<SearchPage> {
             value: _query,
             classes: 'search-page-input',
             attributes: {
-              'placeholder': 'Search docs, guides, and examples…',
+              'placeholder':
+                  'Search docs, guides, and examples${EllipsisChars.horizontal}',
               'aria-label': 'Search documentation',
               'autocomplete': 'off',
             },
@@ -87,7 +89,9 @@ class _SearchPageState extends State<SearchPage> {
         ],
       ),
       if (_loading && entries == null)
-        p(classes: 'search-page-count', [Component.text('Searching…')])
+        p(classes: 'search-page-count', [
+          Component.text('Searching${EllipsisChars.horizontal}'),
+        ])
       else if (_failed && entries == null)
         p(classes: 'search-page-count', [Component.text('Search index failed to load.')])
       else if (query.isEmpty)

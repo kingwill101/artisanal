@@ -33,7 +33,7 @@ final class AgentQuestion {
     required this.options,
     this.multiple = false,
     this.allowCustom = true,
-    this.customLabel = 'Other…',
+    this.customLabel = 'Other${style.EllipsisChars.horizontal}',
   });
 
   final String id;
@@ -292,7 +292,7 @@ class _QuestionDockState extends w.State<QuestionDock> {
       runSpacing: 0,
       children: [
         w.Text(widget.title, style: titleStyle),
-        w.Text('·', style: mutedStyle),
+        w.Text(style.DotChars.middle, style: mutedStyle),
         w.Text(progress, style: mutedStyle),
       ],
     );
@@ -342,7 +342,7 @@ class _QuestionDockState extends w.State<QuestionDock> {
             return null;
           },
           child: w.Text(
-            _onConfirm ? '[✓]' : '✓',
+            _onConfirm ? '[${style.StatusChars.check}]' : style.StatusChars.check,
             style: theme.labelSmall.copy()
               ..foreground(_onConfirm ? accent : muted),
           ),
@@ -495,7 +495,9 @@ class _QuestionDockState extends w.State<QuestionDock> {
     required bool narrow,
     required void Function() onTap,
   }) {
-    final mark = multi ? (picked ? '[x]' : '[ ]') : (picked ? '(•)' : '( )');
+    final mark = multi
+        ? (picked ? '[x]' : '[ ]')
+        : (picked ? '(${style.DotChars.bullet})' : '( )');
     final fg = focused || picked ? theme.onSurface : muted;
     final labelStyle = theme.bodySmall.copy()
       ..foreground(fg)

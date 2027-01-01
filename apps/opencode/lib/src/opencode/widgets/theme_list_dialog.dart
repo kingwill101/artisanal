@@ -130,7 +130,7 @@ class _ThemeListDialogState extends w.State<ThemeListDialog> {
             child: w.Row(
               children: [
                 w.Text(
-                  active ? '\u00b7' : ' ',
+                  active ? style.DotChars.middle : ' ',
                   style: style.Style()
                     ..foreground(active ? markerFg : rowHintFg),
                 ),

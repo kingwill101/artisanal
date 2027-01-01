@@ -11,6 +11,7 @@ library;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
+import '../chords.dart';
 import '../models/chat_model.dart';
 import '../theme.dart';
 import '../widgets/footer_bar.dart';
@@ -111,7 +112,7 @@ class _HomeViewState extends w.State<HomeView> {
       mainAxisAlignment: w.MainAxisAlignment.end,
       children: [
         w.Text(
-          'ctrl+x t',
+          '$openCodeChordPrefixLabel t',
           style: style.Style()
             ..foreground(OC.text)
             ..dim(),
@@ -139,7 +140,7 @@ class _HomeViewState extends w.State<HomeView> {
         ),
         w.SizedBox(width: 2),
         w.Text(
-          'ctrl+p',
+          openCodeCommandPanelShortcut,
           style: style.Style()
             ..foreground(OC.text)
             ..dim(),

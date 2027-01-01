@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:ultraviolet/ultraviolet.dart' show Ansi;
 
 class InputEncoder {
   static List<int> encodeSpecialKey(LogicalKeyboardKey key) {
-    return _specialKeyMap[key] ?? <int>[];
+    return _specialKeySequences[key]?.codeUnits ?? <int>[];
   }
 
   static bool isPrintable(String? character) {
@@ -33,42 +34,35 @@ class InputEncoder {
     if (ctrl) b |= 16;
     if (motion) b |= 32;
 
-    final terminator = press ? 0x4d : 0x6d;
-    final encoded = <int>[
-      0x1b,
-      0x5b,
-      ...'<$b;${x + 1};${y + 1}'.codeUnits,
-      terminator,
-    ];
-    return encoded;
+    return Ansi.mouseSgr(b, x + 1, y + 1, release: !press).codeUnits;
   }
 
-  static final _specialKeyMap = <LogicalKeyboardKey, List<int>>{
-    LogicalKeyboardKey.escape: [0x1b],
-    LogicalKeyboardKey.enter: [0x0d],
-    LogicalKeyboardKey.backspace: [0x7f],
-    LogicalKeyboardKey.tab: [0x09],
-    LogicalKeyboardKey.arrowUp: [0x1b, 0x5b, 0x41],
-    LogicalKeyboardKey.arrowDown: [0x1b, 0x5b, 0x42],
-    LogicalKeyboardKey.arrowRight: [0x1b, 0x5b, 0x43],
-    LogicalKeyboardKey.arrowLeft: [0x1b, 0x5b, 0x44],
-    LogicalKeyboardKey.home: [0x1b, 0x5b, 0x48],
-    LogicalKeyboardKey.end: [0x1b, 0x5b, 0x46],
-    LogicalKeyboardKey.delete: [0x1b, 0x5b, 0x33, 0x7e],
-    LogicalKeyboardKey.insert: [0x1b, 0x5b, 0x32, 0x7e],
-    LogicalKeyboardKey.pageUp: [0x1b, 0x5b, 0x35, 0x7e],
-    LogicalKeyboardKey.pageDown: [0x1b, 0x5b, 0x36, 0x7e],
-    LogicalKeyboardKey.f1: [0x1b, 0x4f, 0x50],
-    LogicalKeyboardKey.f2: [0x1b, 0x4f, 0x51],
-    LogicalKeyboardKey.f3: [0x1b, 0x4f, 0x52],
-    LogicalKeyboardKey.f4: [0x1b, 0x4f, 0x53],
-    LogicalKeyboardKey.f5: [0x1b, 0x5b, 0x31, 0x35, 0x7e],
-    LogicalKeyboardKey.f6: [0x1b, 0x5b, 0x31, 0x37, 0x7e],
-    LogicalKeyboardKey.f7: [0x1b, 0x5b, 0x31, 0x38, 0x7e],
-    LogicalKeyboardKey.f8: [0x1b, 0x5b, 0x31, 0x39, 0x7e],
-    LogicalKeyboardKey.f9: [0x1b, 0x5b, 0x32, 0x30, 0x7e],
-    LogicalKeyboardKey.f10: [0x1b, 0x5b, 0x32, 0x31, 0x7e],
-    LogicalKeyboardKey.f11: [0x1b, 0x5b, 0x32, 0x33, 0x7e],
-    LogicalKeyboardKey.f12: [0x1b, 0x5b, 0x32, 0x34, 0x7e],
+  static final _specialKeySequences = <LogicalKeyboardKey, String>{
+    LogicalKeyboardKey.escape: Ansi.escape,
+    LogicalKeyboardKey.enter: '\r',
+    LogicalKeyboardKey.backspace: '\x7f',
+    LogicalKeyboardKey.tab: '\t',
+    LogicalKeyboardKey.arrowUp: Ansi.cursorUp,
+    LogicalKeyboardKey.arrowDown: Ansi.cursorDown,
+    LogicalKeyboardKey.arrowRight: Ansi.cursorRight,
+    LogicalKeyboardKey.arrowLeft: Ansi.cursorLeft,
+    LogicalKeyboardKey.home: Ansi.cursorHome,
+    LogicalKeyboardKey.end: Ansi.csiSequence('', 'F'),
+    LogicalKeyboardKey.delete: Ansi.csiSequence('3', '~'),
+    LogicalKeyboardKey.insert: Ansi.csiSequence('2', '~'),
+    LogicalKeyboardKey.pageUp: Ansi.csiSequence('5', '~'),
+    LogicalKeyboardKey.pageDown: Ansi.csiSequence('6', '~'),
+    LogicalKeyboardKey.f1: Ansi.ss3Sequence('P'),
+    LogicalKeyboardKey.f2: Ansi.ss3Sequence('Q'),
+    LogicalKeyboardKey.f3: Ansi.ss3Sequence('R'),
+    LogicalKeyboardKey.f4: Ansi.ss3Sequence('S'),
+    LogicalKeyboardKey.f5: Ansi.csiSequence('15', '~'),
+    LogicalKeyboardKey.f6: Ansi.csiSequence('17', '~'),
+    LogicalKeyboardKey.f7: Ansi.csiSequence('18', '~'),
+    LogicalKeyboardKey.f8: Ansi.csiSequence('19', '~'),
+    LogicalKeyboardKey.f9: Ansi.csiSequence('20', '~'),
+    LogicalKeyboardKey.f10: Ansi.csiSequence('21', '~'),
+    LogicalKeyboardKey.f11: Ansi.csiSequence('23', '~'),
+    LogicalKeyboardKey.f12: Ansi.csiSequence('24', '~'),
   };
 }

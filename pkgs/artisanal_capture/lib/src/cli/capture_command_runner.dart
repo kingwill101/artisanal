@@ -57,11 +57,12 @@ final class _RenderCommand extends Command<void> {
       ..addOption(
         'columns',
         defaultsTo: '80',
-        help: 'Terminal columns (1–1000).',
+        help: 'Terminal columns (1–$terminalCaptureMaxColumns).',
       )
       ..addOption(
         'rows',
-        help: 'Terminal rows (1–10000); defaults to all source lines.',
+        help:
+            'Terminal rows (1–$terminalCaptureMaxRows); defaults to all source lines.',
       )
       ..addFlag(
         'force',
@@ -155,7 +156,7 @@ final class _RenderCommand extends Command<void> {
       }
       return TerminalCapture.fromJson(json);
     }
-    final columns = _integer('columns', max: 1000)!;
+    final columns = _integer('columns', max: terminalCaptureMaxColumns)!;
     final ansi = args['input-format'] == 'markdown'
         ? MarkdownRenderer(options: AnsiRendererOptions(width: columns))
               .renderToAnsi(source)
@@ -164,7 +165,8 @@ final class _RenderCommand extends Command<void> {
         ? ansi.substring(0, ansi.length - 1)
         : ansi;
     final rows =
-        _integer('rows', max: 10000) ?? withoutTerminator.split('\n').length;
+        _integer('rows', max: terminalCaptureMaxRows) ??
+        withoutTerminator.split('\n').length;
     return TerminalCapture.fromAnsi(ansi, columns: columns, rows: rows);
   }
 

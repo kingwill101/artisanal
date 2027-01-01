@@ -25,7 +25,17 @@ import 'package:artisanal/bubbles.dart'
         TreeModel,
         TreeRow;
 import 'package:artisanal/runtime.dart' as runtime;
-import 'package:artisanal/style.dart' show Border;
+import 'package:artisanal/style.dart'
+    show
+        Arrows,
+        BlockShades,
+        Border,
+        Circles,
+        DotChars,
+        EllipsisChars,
+        PanelBoxChars,
+        StatusChars,
+        Triangles;
 import 'package:artisanal/terminal.dart' show Key, KeyType;
 import 'package:artisanal_widgets/app.dart' as app;
 import 'package:artisanal_widgets/editors.dart' as editors;
@@ -924,7 +934,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         w.Text(p.basename(path), style: theme.titleSmall),
         for (final (index, sliceLine) in slice.indexed)
           w.Text(
-            start + index + 1 == line ? '▶ $sliceLine' : '  $sliceLine',
+            start + index + 1 == line ? '${Triangles.right} $sliceLine' : '  $sliceLine',
             style: theme.bodySmall,
             softWrap: false,
             overflow: w.TextOverflow.ellipsis,
@@ -1184,7 +1194,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           RegExp(r'[a-z]').hasMatch(ch)) {
         _macroRecording = ch;
         _macros[ch] = [];
-        setState(() => _activity = 'Recording macro @$ch…');
+        setState(() => _activity = 'Recording macro @$ch${EllipsisChars.horizontal}');
         return runtime.Cmd.none();
       }
     }
@@ -1265,7 +1275,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (_isControlCharacter(key, 'w') && !key.shift) {
       _windowCommandPending = true;
       setState(
-        () => _activity = 'Ctrl+W  •  s/v split, c close, o only, hjkl panes',
+        () => _activity = 'Ctrl+W  ${DotChars.bullet}  s/v split, c close, o only, hjkl panes',
       );
       return runtime.Cmd.none();
     }
@@ -1427,7 +1437,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       }
       setState(() {
         _hover = null;
-        _activity = 'COMPLETION  •  ↑/↓ select, enter accept, esc dismiss';
+        _activity = 'COMPLETION  ${DotChars.bullet}  ${Arrows.up}/${Arrows.down} select, enter accept, esc dismiss';
       });
       // Manual completion resolves $CLIPBOARD via the terminal
       // (OSC 52); auto-triggers below stay on the fast path.
@@ -1461,7 +1471,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         );
         setState(() {
           _hover = null;
-          _activity = 'COMPLETION  •  ↑/↓ select, enter accept, esc dismiss';
+          _activity = 'COMPLETION  ${DotChars.bullet}  ${Arrows.up}/${Arrows.down} select, enter accept, esc dismiss';
         });
         return buffer.controller.requestCompletions(provider);
       }
@@ -1509,17 +1519,17 @@ class _EditorScreenState extends w.State<EditorScreen> {
         'D' => _requestGotoLocation(
           buffer,
           () => _workspace.requestDeclaration(buffer),
-          'Requesting declaration…',
+          'Requesting declaration${EllipsisChars.horizontal}',
         ),
         't' => _requestGotoLocation(
           buffer,
           () => _workspace.requestTypeDefinition(buffer),
-          'Requesting type definition…',
+          'Requesting type definition${EllipsisChars.horizontal}',
         ),
         _ => _requestGotoLocation(
           buffer,
           () => _workspace.requestImplementation(buffer),
-          'Requesting implementation…',
+          'Requesting implementation${EllipsisChars.horizontal}',
         ),
       };
     }
@@ -1707,7 +1717,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         setState(() => _quitConfirmationOpen = false);
         switch (action) {
           case _QuitAction.saveAll:
-            setState(() => _activity = 'Saving modified buffers…');
+            setState(() => _activity = 'Saving modified buffers${EllipsisChars.horizontal}');
             return runtime.Cmd.perform(
               _saveDirtyBuffersForQuit,
               onSuccess: (_) => const _QuitAfterSave(),
@@ -1742,7 +1752,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           setState(() {
             _debugStarting = false;
             _debugError = null;
-            _activity = 'Debugging…';
+            _activity = 'Debugging${EllipsisChars.horizontal}';
           });
           return runtime.Cmd.none();
         }
@@ -1750,7 +1760,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         setState(() {
           _debugStarting = false;
           _debugError = null;
-          _activity = 'Debugging…';
+          _activity = 'Debugging${EllipsisChars.horizontal}';
         });
         return runtime.Cmd.listen<DebugSessionEvent>(
           service.events,
@@ -1931,7 +1941,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             .substring(range.startOffset, range.endOffset)
             .replaceAll('\n', '\\n');
         final shown = snippet.length > 24
-            ? '${snippet.substring(0, 24)}…'
+            ? '${snippet.substring(0, 24)}${EllipsisChars.horizontal}'
             : snippet;
         setState(() {
           _hover = null;
@@ -2214,7 +2224,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _documentSymbols = symbols;
           _documentSymbolIndex = 0;
           _activity =
-              'DOCUMENT SYMBOLS (${symbols.length})  •  ↑/↓ select, enter jump, esc dismiss';
+              'DOCUMENT SYMBOLS (${symbols.length})  ${DotChars.bullet}  ${Arrows.up}/${Arrows.down} select, enter jump, esc dismiss';
         });
       case _ReferencesLoaded(:final references):
         if (references.isEmpty) {
@@ -2225,7 +2235,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _references = references;
           _referenceIndex = 0;
           _activity =
-              'REFERENCES (${references.length})  •  ↑/↓ select, enter jump, esc dismiss';
+              'REFERENCES (${references.length})  ${DotChars.bullet}  ${Arrows.up}/${Arrows.down} select, enter jump, esc dismiss';
         });
       case _DocumentFormatted(:final appliedEdits):
         setState(
@@ -2242,7 +2252,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _codeActions = actions;
           _codeActionIndex = actions.indexWhere((a) => a.isPreferred);
           if (_codeActionIndex < 0) _codeActionIndex = 0;
-          _activity = 'CODE ACTIONS  •  ↑/↓ select, enter apply, esc dismiss';
+          _activity = 'CODE ACTIONS  ${DotChars.bullet}  ${Arrows.up}/${Arrows.down} select, enter apply, esc dismiss';
         });
       case _CodeActionApplied(:final appliedEdits, :final skippedFileOps):
         setState(
@@ -2282,7 +2292,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         _updateConfig(_config.showPanel(EditorPanel.search));
         setState(() {
           _searchResults = matches;
-          _activity = '$label  •  ${matches.length} found';
+          _activity = '$label  ${DotChars.bullet}  ${matches.length} found';
         });
         return runtime.Cmd.delayed(
           Duration.zero,
@@ -2301,7 +2311,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _hover = hover;
           _activity = hover == null
               ? 'No hover information'
-              : 'HOVER  •  Esc dismisses';
+              : 'HOVER  ${DotChars.bullet}  Esc dismisses';
         });
       default:
         return null;
@@ -2319,7 +2329,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   runtime.Cmd _save() {
     final path = _buffer?.file.relativePath ?? 'buffer';
-    setState(() => _activity = 'Saving $path…');
+    setState(() => _activity = 'Saving $path${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       _workspace.saveActive,
       onSuccess: (_) => _Saved(path),
@@ -2328,7 +2338,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   runtime.Cmd _saveAll() {
-    setState(() => _activity = 'Saving all buffers…');
+    setState(() => _activity = 'Saving all buffers${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       _workspace.saveAll,
       onSuccess: (_) => _Saved('all buffers'),
@@ -2560,7 +2570,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       }
       setState(() {
         _hover = null;
-        _activity = 'Evaluating $word…';
+        _activity = 'Evaluating $word${EllipsisChars.horizontal}';
       });
       final frameId = _debugFrames.first.id;
       return runtime.Cmd.perform(
@@ -2575,7 +2585,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     setState(() {
       _hover = null;
-      _activity = 'Requesting hover…';
+      _activity = 'Requesting hover${EllipsisChars.horizontal}';
     });
     return runtime.Cmd.perform(
       () => _workspace.requestHoverAt(buffer, offset),
@@ -2596,7 +2606,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   runtime.Cmd _requestDefinition(EditorBuffer buffer) => _requestGotoLocation(
     buffer,
     () => _workspace.requestDefinition(buffer),
-    'Requesting definition…',
+    'Requesting definition${EllipsisChars.horizontal}',
   );
 
   /// Shared flow for single-target goto requests (definition,
@@ -2693,7 +2703,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   runtime.Cmd _requestCallHierarchy(EditorCallHierarchyDirection direction) {
     final buffer = _buffer;
     if (buffer == null) return runtime.Cmd.none();
-    setState(() => _activity = 'Loading call hierarchy…');
+    setState(() => _activity = 'Loading call hierarchy${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       () => _workspace.requestCallHierarchyMatches(buffer, direction),
       onSuccess: (matches) => _CallHierarchyShown(matches, direction),
@@ -2703,7 +2713,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   runtime.Cmd _showSearch() {
     _updateConfig(_config.showPanel(EditorPanel.search));
-    setState(() => _activity = 'SEARCH WORKSPACE  •  type to search');
+    setState(() => _activity = 'SEARCH WORKSPACE  ${DotChars.bullet}  type to search');
     return runtime.Cmd.delayed(
       Duration.zero,
       () => const _SearchFocusRequest(),
@@ -2751,7 +2761,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     setState(() {
       _references = null;
       _hover = null;
-      _activity = 'Requesting code actions…';
+      _activity = 'Requesting code actions${EllipsisChars.horizontal}';
     });
     return runtime.Cmd.perform(
       () => _workspace.requestCodeActions(buffer),
@@ -2789,7 +2799,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     setState(() {
       _codeActions = null;
       _hover = null;
-      _activity = 'Requesting references…';
+      _activity = 'Requesting references${EllipsisChars.horizontal}';
     });
     return runtime.Cmd.perform(
       () => _workspace.requestReferences(buffer),
@@ -2818,7 +2828,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _references = null;
       _documentSymbols = null;
       _codeActions = null;
-      _activity = 'RENAME SYMBOL  •  enter apply, esc cancel';
+      _activity = 'RENAME SYMBOL  ${DotChars.bullet}  enter apply, esc cancel';
     });
     return runtime.Cmd.delayed(
       Duration.zero,
@@ -2879,7 +2889,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _references = null;
       _codeActions = null;
       _hover = null;
-      _activity = 'Requesting document symbols…';
+      _activity = 'Requesting document symbols${EllipsisChars.horizontal}';
     });
     return runtime.Cmd.perform(
       () => _workspace.documentSymbols(buffer),
@@ -4370,7 +4380,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _references = null;
       _documentSymbols = null;
       _codeActions = null;
-      _activity = 'SEARCH  •  enter search, esc cancel';
+      _activity = 'SEARCH  ${DotChars.bullet}  enter search, esc cancel';
     });
     return runtime.Cmd.delayed(
       Duration.zero,
@@ -4410,7 +4420,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     _macroRecording = trimmed;
     _macros[trimmed] = [];
-    setState(() => _activity = 'Recording macro @$trimmed…');
+    setState(() => _activity = 'Recording macro @$trimmed${EllipsisChars.horizontal}');
     return runtime.Cmd.none();
   }
 
@@ -4434,24 +4444,24 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _renameOpen = false;
       _bufferSearchOpen = false;
       _activity = switch (mode) {
-        _FilePromptMode.create => 'NEW FILE  •  enter create, esc cancel',
-        _FilePromptMode.rename => 'RENAME FILE  •  enter apply, esc cancel',
-        _FilePromptMode.commit => 'GIT COMMIT  •  enter commit, esc cancel',
+        _FilePromptMode.create => 'NEW FILE  ${DotChars.bullet}  enter create, esc cancel',
+        _FilePromptMode.rename => 'RENAME FILE  ${DotChars.bullet}  enter apply, esc cancel',
+        _FilePromptMode.commit => 'GIT COMMIT  ${DotChars.bullet}  enter commit, esc cancel',
         _FilePromptMode.conditionalBreakpoint =>
-          'CONDITIONAL BREAKPOINT  •  enter condition, esc cancel',
+          'CONDITIONAL BREAKPOINT  ${DotChars.bullet}  enter condition, esc cancel',
         _FilePromptMode.logPoint =>
-          'LOGPOINT  •  enter log message, esc cancel',
-        _FilePromptMode.watch => 'ADD WATCH  •  enter expression, esc cancel',
+          'LOGPOINT  ${DotChars.bullet}  enter log message, esc cancel',
+        _FilePromptMode.watch => 'ADD WATCH  ${DotChars.bullet}  enter expression, esc cancel',
         _FilePromptMode.selectRegex =>
-          'SELECT REGEX  •  enter pattern, esc cancel',
+          'SELECT REGEX  ${DotChars.bullet}  enter pattern, esc cancel',
         _FilePromptMode.splitRegex =>
-          'SPLIT REGEX  •  enter pattern, esc cancel',
+          'SPLIT REGEX  ${DotChars.bullet}  enter pattern, esc cancel',
         _FilePromptMode.macroRecord =>
-          'RECORD MACRO  •  enter register, esc cancel',
+          'RECORD MACRO  ${DotChars.bullet}  enter register, esc cancel',
         _FilePromptMode.macroReplay =>
-          'REPLAY MACRO  •  enter register, esc cancel',
+          'REPLAY MACRO  ${DotChars.bullet}  enter register, esc cancel',
         _FilePromptMode.tsSubstitute =>
-          'TREE-SITTER SUBSTITUTE  •  enter kind + replacement, esc cancel',
+          'TREE-SITTER SUBSTITUTE  ${DotChars.bullet}  enter kind + replacement, esc cancel',
       };
     });
     return runtime.Cmd.delayed(
@@ -4535,7 +4545,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _filePromptOpen = false;
       _renameOpen = false;
       _bufferSearchOpen = false;
-      _activity = 'SETTINGS  •  ↑↓ select, enter apply, esc close';
+      _activity = 'SETTINGS  ${DotChars.bullet}  ${Arrows.up}${Arrows.down} select, enter apply, esc close';
     });
     return runtime.Cmd.none();
   }
@@ -4755,7 +4765,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _filePromptOpen = false;
       _renameOpen = false;
       _bufferSearchOpen = false;
-      _activity = 'EX COMMAND  •  enter run, esc cancel';
+      _activity = 'EX COMMAND  ${DotChars.bullet}  enter run, esc cancel';
     });
     return runtime.Cmd.delayed(Duration.zero, () => const _ExFocusRequest());
   }
@@ -5231,7 +5241,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'git.commit',
-        label: 'Git: Commit Staged Changes…',
+        label: 'Git: Commit Staged Changes${EllipsisChars.horizontal}',
         description: 'Commit the index with a message prompt',
         group: 'Git',
         tags: ['vcs', 'commit', 'save'],
@@ -5304,7 +5314,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'debug.conditionalBreakpoint',
-        label: 'Toggle Conditional Breakpoint…',
+        label: 'Toggle Conditional Breakpoint${EllipsisChars.horizontal}',
         description: 'Breakpoint that only stops when the condition holds',
         group: 'Run',
         tags: ['dap', 'breakpoint', 'condition'],
@@ -5312,7 +5322,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'debug.logPoint',
-        label: 'Toggle Logpoint…',
+        label: 'Toggle Logpoint${EllipsisChars.horizontal}',
         description: 'Breakpoint that logs a message instead of stopping',
         group: 'Run',
         tags: ['dap', 'breakpoint', 'log'],
@@ -5320,7 +5330,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'debug.addWatch',
-        label: 'Debug: Add Watch Expression…',
+        label: 'Debug: Add Watch Expression${EllipsisChars.horizontal}',
         description: 'Evaluate an expression at every stop',
         group: 'Run',
         tags: ['dap', 'watch', 'evaluate'],
@@ -5344,7 +5354,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'edit.recordMacro',
-        label: 'Record Macro…',
+        label: 'Record Macro${EllipsisChars.horizontal}',
         description: 'Record keystrokes into a register (q<reg> to stop)',
         group: 'Edit',
         tags: ['macro', 'record', 'q'],
@@ -5352,7 +5362,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'edit.replayMacro',
-        label: 'Replay Macro…',
+        label: 'Replay Macro${EllipsisChars.horizontal}',
         description: 'Replay a recorded macro register (Q<reg>)',
         group: 'Edit',
         tags: ['macro', 'replay', 'Q'],
@@ -5390,7 +5400,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ),
       const w.CommandPaletteItem(
         id: 'syntax.substitute',
-        label: 'Tree-Sitter Substitute…',
+        label: 'Tree-Sitter Substitute${EllipsisChars.horizontal}',
         description: 'Replace every node of a kind with text',
         group: 'Syntax',
         tags: ['tree-sitter', 'substitute', 'tssub', 'replace'],
@@ -5618,15 +5628,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _PaletteAction.goToDefinition => _requestActiveDefinition(),
       _PaletteAction.goToDeclaration => _requestActiveGoto(
         _workspace.requestDeclaration,
-        'Requesting declaration…',
+        'Requesting declaration${EllipsisChars.horizontal}',
       ),
       _PaletteAction.goToTypeDefinition => _requestActiveGoto(
         _workspace.requestTypeDefinition,
-        'Requesting type definition…',
+        'Requesting type definition${EllipsisChars.horizontal}',
       ),
       _PaletteAction.goToImplementation => _requestActiveGoto(
         _workspace.requestImplementation,
-        'Requesting implementation…',
+        'Requesting implementation${EllipsisChars.horizontal}',
       ),
       _PaletteAction.callHierarchyIncoming => _requestCallHierarchy(
         EditorCallHierarchyDirection.incoming,
@@ -5747,7 +5757,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   runtime.Cmd _saveAndClose(EditorBuffer buffer) {
-    setState(() => _activity = 'Saving ${buffer.file.relativePath}…');
+    setState(() => _activity = 'Saving ${buffer.file.relativePath}${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       () async {
         await _workspace.save(buffer);
@@ -5871,7 +5881,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   runtime.Cmd _stageAllGit() {
-    setState(() => _activity = 'Staging all changes…');
+    setState(() => _activity = 'Staging all changes${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       () async {
         final status = await _gitService.stageAll(_workspace.root);
@@ -5885,7 +5895,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   runtime.Cmd _commitGit(String message) {
     if (message.isEmpty) return runtime.Cmd.none();
-    setState(() => _activity = 'Committing…');
+    setState(() => _activity = 'Committing${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       () => _gitService.commit(_workspace.root, message),
       onSuccess: (status) =>
@@ -6028,7 +6038,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _debugStarting = true;
       _debugError = null;
       _debugOutput.clear();
-      _activity = 'Starting debugger…';
+      _activity = 'Starting debugger${EllipsisChars.horizontal}';
     });
     final programPath = buffer.file.path;
     final root = _workspace.root;
@@ -6197,7 +6207,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         onError: (error, _) => const _DebugRestarted(),
       );
     }
-    setState(() => _activity = 'Restarting…');
+    setState(() => _activity = 'Restarting${EllipsisChars.horizontal}');
     return runtime.Cmd.perform(
       () async {
         await service.restart();
@@ -6240,7 +6250,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         return _fetchStoppedSnapshot(event.threadId, event.reason);
       case DebugEventKind.continued:
         _clearStoppedState();
-        setState(() => _activity = 'Running…');
+        setState(() => _activity = 'Running${EllipsisChars.horizontal}');
         return runtime.Cmd.none();
       case DebugEventKind.output:
         setState(() {
@@ -6469,7 +6479,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           TextLineDecoration(
             lineIndex: line - 1,
             styleKey: 'debugBreakpoint',
-            lineNumberMarker: '●',
+            lineNumberMarker: Circles.filled,
           ),
       ], priority: 100);
     }
@@ -6484,7 +6494,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 TextLineDecoration(
                   lineIndex: lineIndex,
                   styleKey: 'debugStop',
-                  lineNumberMarker: '▶',
+                  lineNumberMarker: Triangles.right,
                 ),
               ]
             : const [],
@@ -6546,7 +6556,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     _updateConfig(
       _config.showPanel(EditorPanel.terminal, terminalIndex: index),
     );
-    setState(() => _activity = 'Running ${buffer.file.name}…');
+    setState(() => _activity = 'Running ${buffer.file.name}${EllipsisChars.horizontal}');
     _focus.requestFocus(terminal.focusId);
     return runtime.Cmd.none();
   }
@@ -6692,7 +6702,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final terminals = List<PseudoTerminal>.of(_ownedTerminals);
     final exits = [for (final pty in terminals) _stopPty(pty)];
     _updateConfig(_config.hidePanel());
-    setState(() => _activity = 'Shutting down terminals…');
+    setState(() => _activity = 'Shutting down terminals${EllipsisChars.horizontal}');
     if (terminals.isEmpty) return runtime.Cmd.quit();
 
     return runtime.Cmd.perform(
@@ -6856,7 +6866,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                             separator: w.Container(
                               color: theme.resolvedSurfaceVariant,
                               child: w.Text(
-                                '│',
+                                PanelBoxChars.single.vertical,
                                 style: theme.labelSmall.copy().foreground(
                                   theme.border,
                                 ),
@@ -7032,12 +7042,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
               ? '▾ '
               : '▸ '
         : isActive
-        ? '● '
+        ? '${Circles.filled} '
         : '  ';
     final trailing = isDirectory
         ? ' ${item.children.length}'
         : _isOpen(file)
-        ? '  ●'
+        ? '  ${Circles.filled}'
         : '';
     final line = '${row.prefix}${row.connector}$leading${item.label}$trailing';
     final visible = _panExplorerLine(
@@ -7107,7 +7117,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 key: const w.ValueKey('editor-bottom-divider'),
                 color: theme.border,
                 child: w.Text(
-                  '━',
+                  PanelBoxChars.heavy.horizontal,
                   style: theme.labelSmall.copy().foreground(theme.border),
                 ),
               )
@@ -7186,7 +7196,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           separator: w.Container(
             color: w.ThemeScope.of(context).border,
             child: w.Text(
-              branch.sideBySide ? '│' : '━',
+              branch.sideBySide ? PanelBoxChars.single.vertical : PanelBoxChars.heavy.horizontal,
               style: w.ThemeScope.of(context).labelSmall,
             ),
           ),
@@ -7475,7 +7485,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 separator: w.Container(
                   color: w.ThemeScope.of(context).border,
                   child: w.Text(
-                    '│',
+                    PanelBoxChars.single.vertical,
                     style: w.ThemeScope.of(context).labelSmall,
                   ),
                 ),
@@ -7759,9 +7769,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
   ) {
     final marker = switch (diagnostic.severity) {
       TextDiagnosticSeverity.error => '×',
-      TextDiagnosticSeverity.warning => '▲',
+      TextDiagnosticSeverity.warning => Triangles.up,
       TextDiagnosticSeverity.info => 'i',
-      TextDiagnosticSeverity.hint => '·',
+      TextDiagnosticSeverity.hint => DotChars.middle,
     };
     final message =
         diagnostic.message ?? diagnostic.code ?? diagnostic.severity.name;
@@ -7810,7 +7820,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                         gap: 0,
                         children: [
                           w.Text(
-                            identical(open, activeBuffer) ? '▌' : ' ',
+                            identical(open, activeBuffer) ? BlockShades.left : ' ',
                             style: theme.labelMedium.copy().foreground(
                               theme.primary,
                             ),
@@ -7818,7 +7828,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                           w.SizedBox(width: 1),
                           if (open.isDirty)
                             w.Text(
-                              '● ',
+                              '${Circles.filled} ',
                               style: theme.labelSmall.copy().foreground(
                                 theme.warning,
                               ),
@@ -8107,7 +8117,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                                 58,
                               ).length >
                               8
-                      ? '↑/↓ scroll • esc close'
+                      ? '${Arrows.up}/${Arrows.down} scroll ${DotChars.bullet} esc close'
                       : 'esc close',
                   style: theme.labelSmall,
                 ),
@@ -8169,7 +8179,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
               children: [
                 w.Text('RENAME SYMBOL', style: theme.titleSmall),
                 w.Spacer(),
-                w.Text('enter apply • esc cancel', style: theme.labelSmall),
+                w.Text('enter apply ${DotChars.bullet} esc cancel', style: theme.labelSmall),
               ],
             ),
           ),
@@ -8203,7 +8213,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             controller: _bufferSearchController,
             focusController: _focus,
             focusId: 'buffer-search-input',
-            placeholder: 'search in buffer…',
+            placeholder: 'search in buffer${EllipsisChars.horizontal}',
             width: 40,
           ),
         ],
@@ -8253,18 +8263,19 @@ class _EditorScreenState extends w.State<EditorScreen> {
               focusController: _focus,
               focusId: 'file-prompt-input',
               placeholder: switch (_filePromptMode) {
-                _FilePromptMode.commit => 'commit message…',
+                _FilePromptMode.commit => 'commit message${EllipsisChars.horizontal}',
                 _FilePromptMode.conditionalBreakpoint =>
-                  'condition, e.g. x > 10…',
-                _FilePromptMode.logPoint => 'log message, e.g. x is {x}…',
-                _FilePromptMode.watch => 'expression, e.g. x + 1…',
-                _FilePromptMode.selectRegex => 'regex, e.g. foo|bar…',
-                _FilePromptMode.splitRegex => r'split regex, e.g. \s+…',
-                _FilePromptMode.macroRecord => 'register letter (a-z)…',
-                _FilePromptMode.macroReplay => 'register letter (a-z)…',
+                  'condition, e.g. x > 10${EllipsisChars.horizontal}',
+                _FilePromptMode.logPoint => 'log message, e.g. x is {x}${EllipsisChars.horizontal}',
+                _FilePromptMode.watch => 'expression, e.g. x + 1${EllipsisChars.horizontal}',
+                _FilePromptMode.selectRegex => 'regex, e.g. foo|bar${EllipsisChars.horizontal}',
+                _FilePromptMode.splitRegex =>
+                  'split regex, e.g. \\s+${EllipsisChars.horizontal}',
+                _FilePromptMode.macroRecord => 'register letter (a-z)${EllipsisChars.horizontal}',
+                _FilePromptMode.macroReplay => 'register letter (a-z)${EllipsisChars.horizontal}',
                 _FilePromptMode.tsSubstitute =>
-                  'kind + replacement, e.g. identifier renamed…',
-                _ => 'path in workspace…',
+                  'kind + replacement, e.g. identifier renamed${EllipsisChars.horizontal}',
+                _ => 'path in workspace${EllipsisChars.horizontal}',
               },
               width: 48,
             ),
@@ -8301,7 +8312,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
               softWrap: false,
             ),
           w.Text(
-            '↑↓ select • enter apply • esc close',
+            '${Arrows.up}${Arrows.down} select ${DotChars.bullet} enter apply ${DotChars.bullet} esc close',
             style: theme.labelSmall,
           ),
         ],
@@ -8324,7 +8335,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             controller: _exPromptController,
             focusController: _focus,
             focusId: 'ex-input',
-            placeholder: 'w • q • wq • e <path> • set number',
+            placeholder: 'w ${DotChars.bullet} q ${DotChars.bullet} wq ${DotChars.bullet} e <path> ${DotChars.bullet} set number',
             width: 44,
           ),
         ],
@@ -8591,7 +8602,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             children: [
               _debugButton(
                 context,
-                sessionActive ? '▶ Continue' : '▶ Start',
+                sessionActive ? '${Triangles.right} Continue' : '${Triangles.right} Start',
                 'debug-start',
                 _debugStartContinue,
               ),
@@ -8674,7 +8685,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                   key: w.ValueKey('debug-var-more:${row.moreReference}'),
                   onTap: () => _loadMoreDebugVars(row.moreReference!),
                   child: w.Text(
-                    '${'  ' * row.depth}… more',
+                    '${'  ' * row.depth}${EllipsisChars.horizontal} more',
                     style: theme.bodySmall.copy().foreground(theme.primary),
                   ),
                 ),
@@ -8736,7 +8747,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 key: w.ValueKey('debug-bp:${bp.path}:${bp.line}'),
                 onTap: () => _toggleBreakpointAt(bp.path, bp.line),
                 child: w.Text(
-                  '● ${p.relative(bp.path, from: _workspace.root)}:${bp.line}',
+                  '${Circles.filled} ${p.relative(bp.path, from: _workspace.root)}:${bp.line}',
                   style: theme.bodySmall.copy().foreground(theme.error),
                   softWrap: false,
                   overflow: w.TextOverflow.ellipsis,
@@ -8771,7 +8782,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         w.SizedBox(width: 2),
         if (status != null && !status.isClean)
           w.Text(
-            '${status.stagedCount} staged · ${status.modifiedCount} modified · ${status.untrackedCount} untracked',
+            '${status.stagedCount} staged ${DotChars.middle} ${status.modifiedCount} modified ${DotChars.middle} ${status.untrackedCount} untracked',
             style: theme.bodySmall,
           ),
         w.Spacer(),
@@ -8809,7 +8820,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
               return runtime.Cmd.none();
             },
             child: w.Text(
-              '← back to status  •  ${_gitDiffPath ?? ''}',
+              '${Arrows.left} back to status  ${DotChars.bullet}  ${_gitDiffPath ?? ''}',
               style: theme.labelMedium,
             ),
           ),
@@ -8829,12 +8840,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
       );
     } else if (status == null) {
       body = w.Text(
-        _gitLoading ? 'Loading git status…' : 'No git status yet',
+        _gitLoading ? 'Loading git status${EllipsisChars.horizontal}' : 'No git status yet',
         style: theme.bodySmall,
       );
     } else if (status.isClean) {
       body = w.Text(
-        '✓ Working tree clean',
+        '${StatusChars.check} Working tree clean',
         style: theme.bodySmall.copy().foreground(theme.success),
       );
     } else {
@@ -8864,7 +8875,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
                   w.Text(
                     entry.originalPath == null
                         ? entry.path
-                        : '${entry.originalPath} → ${entry.path}',
+                        : '${entry.originalPath} ${Arrows.right} ${entry.path}',
                     style: theme.bodySmall,
                     softWrap: false,
                     overflow: w.TextOverflow.ellipsis,
@@ -8910,7 +8921,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             controller: _searchController,
             focusController: _focus,
             focusId: 'workspace-search',
-            placeholder: 'Search workspace text…',
+            placeholder: 'Search workspace text${EllipsisChars.horizontal}',
             width: 60,
             onChanged: _onSearchChanged,
           ),
@@ -8943,7 +8954,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
               ),
           if (results.length > maxRows)
             w.Text(
-              '… ${results.length - maxRows} more matches',
+              '${EllipsisChars.horizontal} ${results.length - maxRows} more matches',
               style: theme.bodySmall.copy().foreground(
                 theme.resolvedOnSurfaceVariant,
               ),
@@ -9005,7 +9016,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       return w.Container(
         padding: const w.EdgeInsets.symmetric(horizontal: 1),
         child: w.Text(
-          '✓ No problems detected',
+          '${StatusChars.check} No problems detected',
           style: theme.bodySmall.copy().foreground(theme.success),
         ),
       );
@@ -9034,10 +9045,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
       diagnostic.startOffset,
     );
     final marker = switch (diagnostic.severity) {
-      TextDiagnosticSeverity.error => '✕',
-      TextDiagnosticSeverity.warning => '▲',
-      TextDiagnosticSeverity.info => '●',
-      TextDiagnosticSeverity.hint => '·',
+      TextDiagnosticSeverity.error => StatusChars.x,
+      TextDiagnosticSeverity.warning => Triangles.up,
+      TextDiagnosticSeverity.info => Circles.filled,
+      TextDiagnosticSeverity.hint => DotChars.middle,
     };
     final color = switch (diagnostic.severity) {
       TextDiagnosticSeverity.error => theme.error,
@@ -9125,14 +9136,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
         if (errors > 0)
           w.StatusItem.widget(
             w.Text(
-              '✕ $errors',
+              '${StatusChars.x} $errors',
               style: theme.labelSmall.copy().foreground(theme.error),
             ),
           ),
         if (warnings > 0)
           w.StatusItem.widget(
             w.Text(
-              '▲ $warnings',
+              '${Triangles.up} $warnings',
               style: theme.labelSmall.copy().foreground(theme.warning),
             ),
           ),
@@ -9147,7 +9158,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       ],
       background: theme.surface,
       foreground: theme.muted,
-      separator: ' │ ',
+      separator: ' ${PanelBoxChars.single.vertical} ',
     );
     _statusLineCacheKey = cacheKey;
     _statusLineCacheWidget = built;
@@ -9326,7 +9337,7 @@ final class _ChoiceDialogState<T> extends w.State<_ChoiceDialog<T>> {
             for (var i = 0; i < widget.actions.length; i++)
               _buildAction(i, widget.actions[i]),
             w.Spacer(),
-            w.Text('↑↓ choose   enter confirm', style: theme.labelSmall),
+            w.Text('${Arrows.up}${Arrows.down} choose   enter confirm', style: theme.labelSmall),
           ],
         ),
       ),
@@ -9696,11 +9707,11 @@ String _boundedHoverContents(String contents) {
   const maxCharacters = 2000;
   final boundedCharacters = contents.length <= maxCharacters
       ? contents
-      : '${contents.substring(0, maxCharacters)}…';
+      : '${contents.substring(0, maxCharacters)}${EllipsisChars.horizontal}';
   final lines = boundedCharacters.split('\n');
   return lines.length <= maxLines
       ? boundedCharacters
-      : '${lines.take(maxLines).join('\n')}\n…';
+      : '${lines.take(maxLines).join('\n')}\n${EllipsisChars.horizontal}';
 }
 
 ({String executable, List<String> arguments}) _defaultShell() {

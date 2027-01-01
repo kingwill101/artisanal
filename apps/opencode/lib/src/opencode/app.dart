@@ -67,7 +67,7 @@ class _OpenCodeAppState extends w.State<OpenCodeApp> {
   late final w.SpinnerController _scannerController;
 
   /// Last known terminal width for responsive sidebar toggles (OpenCode >120).
-  int _terminalWidth = 120;
+  int _terminalWidth = ChatModel.sidebarWideBreakpoint;
 
   /// Inline session dock demo (permission / question above prompt).
   SessionAgentDock _sessionDock = SessionAgentDock.none;

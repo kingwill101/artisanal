@@ -4,6 +4,7 @@ library;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
+import '../chords.dart';
 import '../theme.dart';
 import '../widgets/footer_bar.dart';
 
@@ -87,7 +88,10 @@ new file mode 100644
                     ..bold(),
                 ),
                 w.Text(
-                  '↑↓ files · v cycles patch view · ctrl+p commands · esc back',
+                  '${style.Arrows.up}${style.Arrows.down} files '
+                  '${style.DotChars.middle} v cycles patch view '
+                  '${style.DotChars.middle} $openCodeCommandPanelShortcut commands '
+                  '${style.DotChars.middle} esc back',
                   style: style.Style()..foreground(OC.textMuted),
                 ),
                 w.Expanded(child: w.DiffReviewPane(files: sampleFiles)),
@@ -97,7 +101,8 @@ new file mode 100644
         ),
         FooterBar(
           workingDirectory: workingDirectory,
-          statusHint: 'ctrl+x d · review',
+          statusHint:
+              '$openCodeChordPrefixLabel d ${style.DotChars.middle} review',
         ),
       ],
     );

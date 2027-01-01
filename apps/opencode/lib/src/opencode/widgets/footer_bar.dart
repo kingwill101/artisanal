@@ -80,7 +80,10 @@ class FooterBar extends w.StatelessWidget {
           w.Row(
             gap: 1,
             children: [
-              w.Text('\u2022', style: style.Style()..foreground(OC.success)),
+              w.Text(
+                style.DotChars.bullet,
+                style: style.Style()..foreground(OC.success),
+              ),
               w.Text(
                 '$lspCount LSP',
                 style: style.Style()..foreground(OC.textMuted),

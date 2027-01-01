@@ -2,6 +2,7 @@ import '../../../style/border.dart' as style_border;
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'label_tables.dart';
 
 /// A styled block component (Symfony-style).
 ///
@@ -55,15 +56,7 @@ class StyledBlockComponent extends DisplayComponent {
       ) => renderConfig.configureStyle(Style().dim()).render(s),
     };
 
-    final prefixText =
-        prefix ??
-        switch (blockStyle) {
-          BlockStyleType.info => '[INFO]',
-          BlockStyleType.success => '[OK]',
-          BlockStyleType.warning => '[WARNING]',
-          BlockStyleType.error => '[ERROR]',
-          BlockStyleType.note => '[NOTE]',
-        };
+    final prefixText = prefix ?? alertPrefixLabel(blockStyle.name);
 
     final pad = ' ' * padding;
 
@@ -346,13 +339,7 @@ class StyledBlock extends DisplayComponent {
   }
 
   /// Gets the default prefix for the block type.
-  String get _defaultPrefix => switch (_type) {
-    BlockStyleType.info => '[INFO]',
-    BlockStyleType.success => '[OK]',
-    BlockStyleType.warning => '[WARNING]',
-    BlockStyleType.error => '[ERROR]',
-    BlockStyleType.note => '[NOTE]',
-  };
+  String get _defaultPrefix => alertPrefixLabel(_type.name);
 
   /// Gets the default background color for the block type.
   Color get _defaultBackgroundColor => switch (_type) {

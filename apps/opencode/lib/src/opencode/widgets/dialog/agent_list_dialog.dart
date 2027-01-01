@@ -96,7 +96,7 @@ class _AgentListDialogState extends w.State<AgentListDialog> {
             child: w.Row(
               children: [
                 w.Text(
-                  active ? '·' : ' ',
+                  active ? style.DotChars.middle : ' ',
                   style: style.Style()
                     ..foreground(active ? markerFg : rowHintFg),
                 ),

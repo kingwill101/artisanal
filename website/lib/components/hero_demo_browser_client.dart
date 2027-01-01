@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show DotChars, EllipsisChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -129,7 +130,11 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
               span(
                 classes: 'hero-demo-source',
                 attributes: {'data-hero-demo-source': ''},
-                [Component.text('${tab.label} · ${tab.lineCount} lines')],
+                [
+                  Component.text(
+                    '${tab.label} ${DotChars.middle} ${tab.lineCount} lines',
+                  ),
+                ],
               ),
               button(
                 classes: 'hero-demo-source-link',
@@ -164,7 +169,10 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
                   classes: 'snippet-code demo-source',
                   attributes: {'tabindex': '0'},
                   [
-                    highlightedDartCode(_sources[tab.demoId] ?? '// Loading source…'),
+                    highlightedDartCode(
+                      _sources[tab.demoId] ??
+                          '// Loading source${EllipsisChars.horizontal}',
+                    ),
                   ],
                 ),
             ],

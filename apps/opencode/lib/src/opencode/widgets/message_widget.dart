@@ -5,27 +5,13 @@ library;
 
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/artisanal.dart' as markdown;
-import 'package:artisanal/tui.dart' show Cmd;
+import 'package:artisanal/tui.dart' show Cmd, Spinners;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../models/message.dart';
 import '../theme.dart';
 import 'left_accent_pane.dart';
 import 'prompt_input.dart' show agentColor;
-
-/// Braille spinner frames matching the real OpenCode spinner.
-const _brailleFrames = [
-  '\u280b', // ⠋
-  '\u2819', // ⠙
-  '\u2839', // ⠹
-  '\u2838', // ⠸
-  '\u283c', // ⠼
-  '\u2834', // ⠴
-  '\u2826', // ⠦
-  '\u2827', // ⠧
-  '\u2807', // ⠇
-  '\u280f', // ⠏
-];
 
 /// Renders a single [ChatMessage].
 class MessageWidget extends w.StatelessWidget {
@@ -498,14 +484,17 @@ class _AssistantMessageState extends w.State<_AssistantMessage> {
             children: [
               if (isRunning)
                 w.SpinnerIndicator(
-                  frames: _brailleFrames,
+                  frames: Spinners.miniDot.frames,
                   interval: const Duration(milliseconds: 80),
                   color: OC.primary,
                 )
               else if (isPending)
                 w.Text('\u22ef', style: style.Style()..foreground(OC.textMuted))
               else if (isError)
-                w.Text('\u2717', style: style.Style()..foreground(OC.error))
+                w.Text(
+                  style.StatusChars.cross,
+                  style: style.Style()..foreground(OC.error),
+                )
               else
                 w.Text(part.icon, style: style.Style()..foreground(fg)),
               w.Text(
@@ -563,7 +552,7 @@ class _AssistantMessageState extends w.State<_AssistantMessage> {
                 children: [
                   if (isRunning)
                     w.SpinnerIndicator(
-                      frames: _brailleFrames,
+                      frames: Spinners.miniDot.frames,
                       interval: const Duration(milliseconds: 80),
                       color: OC.primary,
                     )
@@ -669,17 +658,17 @@ class _AssistantMessageState extends w.State<_AssistantMessage> {
           w.Text(agentLabel, style: style.Style()..foreground(OC.text)),
           if (modelId.isNotEmpty)
             w.Text(
-              ' \u00b7 $modelId',
+              ' ${style.DotChars.middle} $modelId',
               style: style.Style()..foreground(OC.textMuted),
             ),
           if (durStr != null)
             w.Text(
-              ' \u00b7 $durStr',
+              ' ${style.DotChars.middle} $durStr',
               style: style.Style()..foreground(OC.textMuted),
             ),
           if (interrupted)
             w.Text(
-              ' \u00b7 interrupted',
+              ' ${style.DotChars.middle} interrupted',
               style: style.Style()..foreground(OC.textMuted),
             ),
         ],

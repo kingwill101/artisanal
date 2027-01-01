@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show Arrows;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_content/jaspr_content.dart';
@@ -64,7 +65,9 @@ class SiteDocsLayout extends DocsLayout {
                 div([
                   h3([Component.text('On this page')]),
                   toc.build(),
-                  a(classes: 'back-to-top', href: '#', [Component.text('↑  Scroll to top')]),
+                  a(classes: 'back-to-top', href: '#', [
+                    Component.text('${Arrows.up}  Scroll to top'),
+                  ]),
                 ]),
             ]),
           ]),

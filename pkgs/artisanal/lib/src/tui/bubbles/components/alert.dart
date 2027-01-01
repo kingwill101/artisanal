@@ -35,6 +35,7 @@ import '../../../style/border.dart' as style_border;
 import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'label_tables.dart';
 
 /// Alert types.
 enum AlertType { info, success, warning, error, note }
@@ -61,25 +62,18 @@ class AlertComponent extends DisplayComponent {
   @override
   String render() {
     final style = renderConfig.configureStyle(Style());
-    final (prefix, renderPrefix) = switch (type) {
-      AlertType.info => (
-        '[INFO]',
+    final renderPrefix = switch (type) {
+      AlertType.info =>
         (String s) => style.foreground(Colors.info).bold().render(s),
-      ),
-      AlertType.success => (
-        '[OK]',
+      AlertType.success =>
         (String s) => style.foreground(Colors.success).bold().render(s),
-      ),
-      AlertType.warning => (
-        '[WARN]',
+      AlertType.warning =>
         (String s) => style.foreground(Colors.warning).bold().render(s),
-      ),
-      AlertType.error => (
-        '[ERROR]',
+      AlertType.error =>
         (String s) => style.foreground(Colors.error).bold().render(s),
-      ),
-      AlertType.note => ('[NOTE]', (String s) => style.dim().render(s)),
+      AlertType.note => (String s) => style.dim().render(s),
     };
+    final prefix = alertPrefixLabel(type.name, warningLabel: '[WARN]');
 
     return '${renderPrefix(prefix)} $message';
   }
@@ -264,13 +258,7 @@ class Alert extends DisplayComponent {
   }
 
   /// Gets the default prefix for the alert type.
-  String get _defaultPrefix => switch (_type) {
-    AlertType.info => '[INFO]',
-    AlertType.success => '[OK]',
-    AlertType.warning => '[WARNING]',
-    AlertType.error => '[ERROR]',
-    AlertType.note => '[NOTE]',
-  };
+  String get _defaultPrefix => alertPrefixLabel(_type.name);
 
   /// Gets the default color for the alert type.
   Color get _defaultColor => switch (_type) {

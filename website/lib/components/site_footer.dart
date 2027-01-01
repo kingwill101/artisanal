@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show DotChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -43,7 +44,10 @@ class SiteFooter extends StatelessComponent {
         ]),
       ]),
       div(classes: 'site-footer-bottom', [
-        Component.text('Artisanal · Built with Jaspr · generated from the repository with jaspr_content'),
+        Component.text(
+          'Artisanal ${DotChars.middle} Built with Jaspr ${DotChars.middle} '
+          'generated from the repository with jaspr_content',
+        ),
       ]),
     ]);
   }

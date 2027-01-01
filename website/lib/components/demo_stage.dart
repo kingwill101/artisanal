@@ -1,3 +1,5 @@
+import 'package:artisanal/style.dart'
+    show DotChars, EllipsisChars, StatusChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -190,7 +192,9 @@ class _DemoStageState extends State<DemoStage> {
                       [Component.text('Retry')],
                     ),
                   ] else
-                    Component.text('Loading live demo…'),
+                    Component.text(
+                      'Loading live demo${EllipsisChars.horizontal}',
+                    ),
                 ],
               ),
             if (_status == _StageStatus.ready) ...[
@@ -235,12 +239,22 @@ class _DemoStageState extends State<DemoStage> {
                 onClick: () {
                   _session?.toggleFullscreen();
                 },
-                [Component.text(_fullscreen ? '✕' : '⛶')],
+                [
+                  Component.text(
+                    _fullscreen ? StatusChars.x : '⛶',
+                  ),
+                ],
               ),
               div(
                 classes: 'live-demo-focus-badge',
                 attributes: {'aria-hidden': 'true'},
-                [Component.text(_focused ? 'Focused · keys captured' : 'Click to focus')],
+                [
+                  Component.text(
+                    _focused
+                        ? 'Focused ${DotChars.middle} keys captured'
+                        : 'Click to focus',
+                  ),
+                ],
               ),
             ],
           ],

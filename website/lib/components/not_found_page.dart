@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show DotChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -9,7 +10,9 @@ class NotFoundPage extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     return div(classes: 'not-found', [
-      p(classes: 'not-found-code', [Component.text('404 · NOT FOUND')]),
+      p(classes: 'not-found-code', [
+        Component.text('404 ${DotChars.middle} NOT FOUND'),
+      ]),
       h1([Component.text('This page wandered off.')]),
       p([
         Component.text(

@@ -125,7 +125,7 @@ class _ModelListDialogState extends w.State<ModelListDialog> {
             child: w.Row(
               children: [
                 w.Text(
-                  active ? '\u00b7' : ' ',
+                  active ? style.DotChars.middle : ' ',
                   style: style.Style()
                     ..foreground(active ? markerFg : rowHintFg),
                 ),

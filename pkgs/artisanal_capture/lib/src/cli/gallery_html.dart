@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:artisanal/style.dart' show DotChars;
+
 /// One generated variant and the evidence available for it.
 final class GalleryEntry {
   /// Creates a gallery entry, retaining warnings rather than hiding failures.
@@ -95,7 +97,9 @@ String galleryHtml(List<GalleryEntry> entries) {
         if (entry.hasAnsi) link('${entry.stem}.ansi', 'ANSI'),
         if (entry.hasCapture) link('${entry.stem}.json', 'Cells'),
       ];
-      body.write('<p class="links">${links.join(' · ')}</p>');
+      body.write(
+        '<p class="links">${links.join(' ${DotChars.middle} ')}</p>',
+      );
       if (entry.imageWidth != null) {
         body.write(
           '<div class="frame"><img loading="lazy" '
@@ -146,7 +150,7 @@ img { display: block; max-width: none; }
 }
 </style></head><body>
 <header class="masthead"><h1>Markdown / render matrix</h1>
-<p>${groups.length} scenarios · ${entries.length} width variants · $flagged flagged for inspection</p>
+<p>${groups.length} scenarios ${DotChars.middle} ${entries.length} width variants ${DotChars.middle} $flagged flagged for inspection</p>
 <p>Native PNGs, unscaled. Scroll within a frame or open its full preview. “Rendered” is not a correctness verdict.</p>
 <p>${link('manifest.json', 'Manifest and render profile')}</p></header>
 <div class="layout"><nav aria-label="Scenarios">$navigation</nav><main>$body</main></div>

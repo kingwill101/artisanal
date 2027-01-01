@@ -196,7 +196,7 @@ List<w.Widget> openCodePickerHints({required String countLabel}) {
   );
 
   return [
-    key('↑↓'),
+    key('${style.Arrows.up}${style.Arrows.down}'),
     w.SizedBox(width: 1),
     label('navigate'),
     w.SizedBox(width: 2),

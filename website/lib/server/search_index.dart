@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:artisanal/style.dart' show EllipsisChars;
+
 import '../search/search_core.dart';
 import 'examples_registry.dart';
 import 'repo_docs.dart';
@@ -85,5 +87,5 @@ String _plainText(String markdown) {
 
 String _excerpt(String text, int maxLength) {
   if (text.length <= maxLength) return text;
-  return '${text.substring(0, maxLength).trimRight()}…';
+  return '${text.substring(0, maxLength).trimRight()}${EllipsisChars.horizontal}';
 }

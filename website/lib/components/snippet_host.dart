@@ -248,7 +248,7 @@ final class _Playback extends art.ConsoleBackend {
     if (_nextAnswer < answers.length) {
       final answer = answers[_nextAnswer];
       _nextAnswer += 1;
-      _appendLine(masked ? '> ••••••••' : '> $answer');
+      _appendLine(masked ? '> ${style.DotChars.bullet * 8}' : '> $answer');
       return answer;
     }
     _appendLine('> <EOF>');

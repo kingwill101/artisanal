@@ -74,32 +74,32 @@ class OutputTheme {
   /// Uses brighter variants of the default colors for dark backgrounds.
   static OutputTheme dark() => const OutputTheme(
     info: AdaptiveColor(
-      light: BasicColor('#22c55e'),
-      dark: BasicColor('#4ade80'),
+      light: Colors.success,
+      dark: Colors.brightGreen,
     ),
     warning: AdaptiveColor(
-      light: BasicColor('#f59e0b'),
+      light: Colors.warning,
       dark: BasicColor('#fbbf24'),
     ),
     error: AdaptiveColor(
-      light: BasicColor('#ef4444'),
-      dark: BasicColor('#f87171'),
+      light: Colors.error,
+      dark: Colors.brightRed,
     ),
     success: AdaptiveColor(
-      light: BasicColor('#22c55e'),
-      dark: BasicColor('#4ade80'),
+      light: Colors.success,
+      dark: Colors.brightGreen,
     ),
     comment: AdaptiveColor(
-      light: BasicColor('#f59e0b'),
+      light: Colors.warning,
       dark: BasicColor('#fbbf24'),
     ),
     question: AdaptiveColor(
-      light: BasicColor('#06b6d4'),
-      dark: BasicColor('#22d3ee'),
+      light: Colors.cyan,
+      dark: Colors.brightCyan,
     ),
     muted: AdaptiveColor(
-      light: BasicColor('#6b7280'),
-      dark: BasicColor('#9ca3af'),
+      light: Colors.muted,
+      dark: Colors.gray400,
     ),
   );
 
@@ -109,31 +109,31 @@ class OutputTheme {
   static OutputTheme light() => const OutputTheme(
     info: AdaptiveColor(
       light: BasicColor('#16a34a'),
-      dark: BasicColor('#22c55e'),
+      dark: Colors.success,
     ),
     warning: AdaptiveColor(
       light: BasicColor('#d97706'),
-      dark: BasicColor('#f59e0b'),
+      dark: Colors.warning,
     ),
     error: AdaptiveColor(
       light: BasicColor('#dc2626'),
-      dark: BasicColor('#ef4444'),
+      dark: Colors.error,
     ),
     success: AdaptiveColor(
       light: BasicColor('#16a34a'),
-      dark: BasicColor('#22c55e'),
+      dark: Colors.success,
     ),
     comment: AdaptiveColor(
       light: BasicColor('#d97706'),
-      dark: BasicColor('#f59e0b'),
+      dark: Colors.warning,
     ),
     question: AdaptiveColor(
       light: BasicColor('#0891b2'),
-      dark: BasicColor('#06b6d4'),
+      dark: Colors.cyan,
     ),
     muted: AdaptiveColor(
-      light: BasicColor('#6b7280'),
-      dark: BasicColor('#9ca3af'),
+      light: Colors.muted,
+      dark: Colors.gray400,
     ),
   );
 

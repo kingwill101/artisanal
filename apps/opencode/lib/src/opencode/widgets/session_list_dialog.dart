@@ -12,21 +12,6 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import '../models/chat_model.dart';
 import '../theme.dart';
 
-//TODO replace me with style defined constants
-/// Braille spinner frames for busy session indicator.
-const _brailleFrames = [
-  '\u280b',
-  '\u2819',
-  '\u2839',
-  '\u2838',
-  '\u283c',
-  '\u2834',
-  '\u2826',
-  '\u2827',
-  '\u2807',
-  '\u280f',
-];
-
 class SessionListDialog extends w.StatefulWidget {
   /// Shows a [SessionListDialog] in a modal dialog route.
   ///
@@ -159,13 +144,13 @@ class _SessionListDialogState extends w.State<SessionListDialog> {
                 children: [
                   if (session.isBusy)
                     w.SpinnerIndicator(
-                      frames: _brailleFrames,
+                      frames: tui.Spinners.miniDot.frames,
                       interval: const Duration(milliseconds: 80),
                       color: markerColor,
                     )
                   else if (session.isCurrent)
                     w.Text(
-                      '\u00b7',
+                      style.DotChars.middle,
                       style: style.Style()..foreground(markerColor),
                     )
                   else
@@ -284,7 +269,7 @@ class _SessionListDialogState extends w.State<SessionListDialog> {
               color: dialogBg,
               child: w.Row(
                 children: [
-                  _hintKey('\u2191\u2193'),
+                  _hintKey('${style.Arrows.up}${style.Arrows.down}'),
                   w.SizedBox(width: 1),
                   _hintLabel('navigate'),
                   w.SizedBox(width: 2),

@@ -47,14 +47,14 @@ final class EndMarkerMatcher {
       if (markers.add(pattern)) {
         keyBytes += pattern.length * 2;
         if (keyBytes > maxPatternBytes) {
-          throw const FormatException(
-            'END marker pattern text exceeds 256 KiB.',
+          throw FormatException(
+            'END marker pattern text exceeds ${maxPatternBytes ~/ 1024} KiB.',
           );
         }
       }
       if (markers.length > maxMarkers) {
-        throw const FormatException(
-          'Scenario exceeds 10000 distinct END markers.',
+        throw FormatException(
+          'Scenario exceeds $maxMarkers distinct END markers.',
         );
       }
     }

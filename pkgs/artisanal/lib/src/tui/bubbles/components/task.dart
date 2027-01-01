@@ -1,6 +1,6 @@
-import '../../../style/color.dart';
 import '../../../style/style.dart';
 import 'base.dart';
+import 'label_tables.dart';
 
 /// Task status values.
 enum TaskStatus { success, failure, skipped, running }
@@ -31,15 +31,11 @@ class TaskComponent extends DisplayComponent {
   @override
   String render() {
     final style = renderConfig.configureStyle(Style());
-    final statusText = switch (status) {
-      TaskStatus.success =>
-        style.foreground(Colors.success).bold().render('DONE'),
-      TaskStatus.failure =>
-        style.foreground(Colors.error).bold().render('FAIL'),
-      TaskStatus.skipped =>
-        style.foreground(Colors.warning).bold().render('SKIP'),
-      TaskStatus.running => style.foreground(Colors.info).bold().render('...'),
-    };
+    final (:color, :label, role: _) = taskStatusPresentation(
+      status.name,
+      skippedLabel: 'SKIP',
+    );
+    final statusText = style.foreground(color).bold().render(label);
 
     final descLen = Style.visibleLength(description);
     final statusLen = 4; // DONE/FAIL/SKIP

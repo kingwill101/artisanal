@@ -14,6 +14,7 @@ import 'package:artisanal/editor_core.dart'
         TextDocument,
         TextSelectionRange,
         parseSnippet;
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:path/path.dart' as p;
 import 'package:pro_lsp/pro_lsp.dart';
 import 'package:stream_channel/stream_channel.dart';
@@ -1144,7 +1145,12 @@ class DartLanguageService implements EditorLanguageService, EditorInlayHintProvi
   }
 
   Future<LspClient> _startClient() async {
-    _emit(const EditorLanguageStatus('Starting Dart LSP…', ready: false));
+    _emit(
+      const EditorLanguageStatus(
+        'Starting Dart LSP${EllipsisChars.horizontal}',
+        ready: false,
+      ),
+    );
     final process = await startLanguageServerProcess();
     _process = process;
     final stderrSubscription = process.stderr

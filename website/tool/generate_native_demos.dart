@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:artisanal_docs/server/examples_registry.dart';
 import 'package:artisanal_docs/server/live_demos.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
@@ -323,7 +324,9 @@ String _resolvePackageConfig(String websitePath) {
 
 String _truncateOutput(String value, [int max = 1200]) {
   final trimmed = value.trim();
-  return trimmed.length <= max ? trimmed : '${trimmed.substring(0, max)}\n…';
+  return trimmed.length <= max
+      ? trimmed
+      : '${trimmed.substring(0, max)}\n${EllipsisChars.horizontal}';
 }
 
 /// Compiles every console candidate for the browser in one batch so the

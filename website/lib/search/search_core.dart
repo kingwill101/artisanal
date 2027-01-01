@@ -1,3 +1,5 @@
+import 'package:artisanal/style.dart' show EllipsisChars;
+
 /// Shared search index model + token scoring used by the client search box,
 /// the search results page, and the build-time index generator.
 class SearchEntry {
@@ -140,12 +142,14 @@ String makeSnippet(SearchEntry entry, List<String> tokens) {
   }
   const maxLength = 200;
   if (firstPos == -1) {
-    return source.length > maxLength ? '${source.substring(0, maxLength).trimRight()}…' : source;
+    return source.length > maxLength
+        ? '${source.substring(0, maxLength).trimRight()}${EllipsisChars.horizontal}'
+        : source;
   }
   final start = firstPos - 70 < 0 ? 0 : firstPos - 70;
   final end = start + maxLength > source.length ? source.length : start + maxLength;
   var snippet = source.substring(start, end).trim();
-  if (start > 0) snippet = '…$snippet';
-  if (end < source.length) snippet = '$snippet…';
+  if (start > 0) snippet = '${EllipsisChars.horizontal}$snippet';
+  if (end < source.length) snippet = '$snippet${EllipsisChars.horizontal}';
   return snippet;
 }

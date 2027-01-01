@@ -147,7 +147,7 @@ class OC {
 
 OpenCodePalette _activePalette = OpenCodePalette.fallback;
 w.Theme _activeTheme = _buildTheme(_activePalette);
-String _activeThemeName = 'default';
+String _activeThemeName = openCodeDefaultThemeName;
 Map<String, style.Color> _activeThemeColors = const <String, style.Color>{};
 style.Color _activeRouteBackground = OpenCodePalette.fallback.background;
 

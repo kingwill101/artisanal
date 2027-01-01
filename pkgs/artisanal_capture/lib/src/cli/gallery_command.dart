@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:artisanal/args.dart';
 import 'package:artisanal/markdown.dart';
+import 'package:artisanal/style.dart' show DotChars;
 import 'package:ultraviolet/core.dart';
 
 import '../capture.dart';
@@ -26,7 +27,8 @@ final class GalleryCommand extends Command<void> {
       ..addOption(
         'widths',
         defaultsTo: '32,64,96',
-        help: 'Comma-separated terminal widths (1–1000), up to 10 variants.',
+        help:
+            'Comma-separated terminal widths (1–$terminalCaptureMaxColumns), up to 10 variants.',
       )
       ..addFlag(
         'force',
@@ -60,7 +62,9 @@ final class GalleryCommand extends Command<void> {
     for (final raw in (args['widths'] as String).split(',')) {
       final width = int.tryParse(raw.trim());
       if (width == null || width < 1 || width > terminalCaptureMaxColumns) {
-        usageException('--widths must contain integers between 1 and 1000.');
+        usageException(
+          '--widths must contain integers between 1 and $terminalCaptureMaxColumns.',
+        );
       }
       if (!widths.contains(width)) widths.add(width);
     }
@@ -202,7 +206,11 @@ final class GalleryCommand extends Command<void> {
         if (image != null) {
           await destination('$stem.png').writeAsBytes(image.png);
           await destination('$stem.html')
-              .writeAsString(image.toHtml(title: '$name · $width columns'));
+              .writeAsString(
+                image.toHtml(
+                  title: '$name ${DotChars.middle} $width columns',
+                ),
+              );
         }
         entries.add(
           GalleryEntry(

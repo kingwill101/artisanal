@@ -141,7 +141,7 @@ class PermissionDock extends w.StatelessWidget {
       crossAxisAlignment: w.CrossAxisAlignment.start,
       children: [
         badge,
-        w.Text('·', style: detailStyle),
+        w.Text(style.DotChars.middle, style: detailStyle),
         w.Expanded(child: titleText),
       ],
     );

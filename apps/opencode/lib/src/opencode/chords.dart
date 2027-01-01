@@ -10,6 +10,7 @@
 /// [w.KeymapHubScope] + per-route [w.ShortcutSurfaceScope].
 library;
 
+import 'package:artisanal/style.dart' show EllipsisChars;
 import 'package:artisanal/tui.dart' as tui;
 
 import 'models/chat_model.dart';
@@ -21,7 +22,8 @@ const openCodeChordPrefixLabel = 'ctrl+x';
 const openCodeCommandPanelShortcut = 'ctrl+p';
 
 /// Compact footer status while a leader chord is pending.
-const openCodeChordStatusHint = 'ctrl+x …';
+const openCodeChordStatusHint =
+    '$openCodeChordPrefixLabel ${EllipsisChars.horizontal}';
 
 /// Global / app-chrome bindings (bottom of the surface stack).
 List<tui.ShortcutBinding> openCodeAppBindings() => [

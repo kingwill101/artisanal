@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:artisanal/style.dart' show DotChars;
 import 'package:image/image.dart' as img;
 import 'package:ultraviolet/raster.dart';
 
@@ -123,7 +124,7 @@ section { color: #f1c878; border-top: 1px solid #393d40; }
 </style>
 </head>
 <body>
-<header><h1>$label</h1><p>$columns × $rows cells · $width × $height pixels · native PNG</p></header>
+<header><h1>$label</h1><p>$columns × $rows cells ${DotChars.middle} $width × $height pixels ${DotChars.middle} native PNG</p></header>
 <main><img src="data:image/png;base64,${base64Encode(_png)}" width="$width" height="$height" alt="$label"></main>
 $warnings
 </body>

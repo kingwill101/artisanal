@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `InputEncoder` now derives special-key and SGR mouse byte sequences from the
+  shared `Ansi` builders; emitted bytes are unchanged.
+
 - `TuiController` binds its renderer and program to the same backend
   terminal so a session no longer creates a second wrapper.
 

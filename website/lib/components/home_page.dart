@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show Arrows, DotChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -41,7 +42,10 @@ class HomePage extends StatelessComponent {
                 ]),
               ]),
               p(classes: 'home-stat-note', [
-                Component.text('Also available: artisanal_widgets · ultraviolet · artisanal_capture'),
+                Component.text(
+                  'Also available: artisanal_widgets ${DotChars.middle} '
+                  'ultraviolet ${DotChars.middle} artisanal_capture',
+                ),
               ]),
             ]),
           ]),
@@ -60,13 +64,17 @@ class HomePage extends StatelessComponent {
             ]),
             div([
               p(classes: 'home-statement', [
-                strong([Component.text(r'Model → update → view.')]),
+                strong([
+                  Component.text(
+                    'Model ${Arrows.right} update ${Arrows.right} view.',
+                  ),
+                ]),
                 Component.text(
                   ' The same program runs in a terminal, in a test harness, and in a browser tab. No server process and no PTY.',
                 ),
               ]),
               a(classes: 'home-link', href: '/docs/concepts/architecture', [
-                Component.text('Read the architecture →'),
+                Component.text('Read the architecture ${Arrows.right}'),
               ]),
             ]),
           ]),
@@ -111,7 +119,9 @@ class HomePage extends StatelessComponent {
                 ),
               ]),
               a(classes: 'home-link', href: '/docs/docs_index', [
-                Component.text('Start reading the docs →'),
+                Component.text(
+                  'Start reading the docs ${Arrows.right}',
+                ),
               ]),
             ]),
           ]),
@@ -172,7 +182,9 @@ class HomePage extends StatelessComponent {
       p(classes: 'home-card-number', [Component.text(number)]),
       h3([Component.text(title)]),
       p([Component.text(description)]),
-      a(classes: 'home-link', href: href, [Component.text('$linkLabel →')]),
+      a(classes: 'home-link', href: href, [
+        Component.text('$linkLabel ${Arrows.right}'),
+      ]),
     ]);
   }
 

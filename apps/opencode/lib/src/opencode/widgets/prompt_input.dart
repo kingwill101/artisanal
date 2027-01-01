@@ -517,8 +517,10 @@ class _PromptInputState extends w.State<PromptInput> {
                     w.Spacer(),
                     w.Text(
                       _stashOpen
-                          ? '↑↓ enter · esc'
-                          : (_acOpen ? '↑↓ tab · esc' : submitHelper),
+                          ? '${style.Arrows.up}${style.Arrows.down} enter ${style.DotChars.middle} esc'
+                          : (_acOpen
+                                ? '${style.Arrows.up}${style.Arrows.down} tab ${style.DotChars.middle} esc'
+                                : submitHelper),
                       style: style.Style()..foreground(OC.textMuted),
                     ),
                   ],

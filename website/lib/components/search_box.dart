@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show Arrows, EllipsisChars;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -65,7 +66,7 @@ class _SearchBoxState extends State<SearchBox> {
             value: _query,
             classes: 'site-search-input',
             attributes: {
-              'placeholder': 'Search docs…',
+              'placeholder': 'Search docs${EllipsisChars.horizontal}',
               'aria-label': 'Search documentation',
               'autocomplete': 'off',
             },
@@ -79,7 +80,9 @@ class _SearchBoxState extends State<SearchBox> {
           attributes: {'role': 'listbox', 'aria-label': 'Search results'},
           [
             if (_loading && entries == null)
-              div(classes: 'search-empty', [Component.text('Searching…')])
+              div(classes: 'search-empty', [
+                Component.text('Searching${EllipsisChars.horizontal}'),
+              ])
             else if (_failed && entries == null)
               div(classes: 'search-empty', [Component.text('Search index failed to load.')])
             else if (entries != null && results.isEmpty)
@@ -101,7 +104,9 @@ class _SearchBoxState extends State<SearchBox> {
                 ),
             if (entries != null && results.isNotEmpty)
               a(classes: 'search-all-link', href: searchUrl, [
-                Component.text('View all results for "$query" →'),
+                Component.text(
+                  'View all results for "$query" ${Arrows.right}',
+                ),
               ]),
           ],
         ),

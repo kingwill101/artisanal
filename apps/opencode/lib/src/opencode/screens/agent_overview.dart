@@ -9,6 +9,7 @@ library;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
+import '../chords.dart';
 import '../models/chat_model.dart';
 import '../theme.dart';
 import '../widgets/agent/permission_dock.dart';
@@ -57,7 +58,8 @@ class AgentOverview extends w.StatelessWidget {
               workingDirectory: model.workingDirectory,
               lspCount: model.lspServers.length,
               mcpCount: model.mcpServers.length,
-              statusHint: 'ctrl+x a · agent',
+              statusHint:
+                  '$openCodeChordPrefixLabel a ${style.DotChars.middle} agent',
               mode: model.mode,
             ),
           ],
@@ -83,7 +85,10 @@ class _AgentMainLane extends w.StatelessWidget {
           ..bold(),
       ),
       w.Text(
-        'ctrl+x a here · ctrl+x b sidebar · ctrl+p commands · docks match session',
+        '$openCodeChordPrefixLabel a here ${style.DotChars.middle} '
+        '$openCodeChordPrefixLabel b sidebar ${style.DotChars.middle} '
+        '$openCodeCommandPanelShortcut commands ${style.DotChars.middle} '
+        'docks match session',
         style: style.Style()..foreground(OC.textMuted),
       ),
       w.SizedBox(height: 1),
@@ -132,7 +137,7 @@ class _AgentMainLane extends w.StatelessWidget {
         status: w.SubagentStatus.completed,
         index: 1,
         total: 3,
-        detail: '12s · 4.2k tokens',
+        detail: '12s ${style.DotChars.middle} 4.2k tokens',
       ),
       w.SubagentRow(
         title: 'Draft StatusSection API',
@@ -140,7 +145,7 @@ class _AgentMainLane extends w.StatelessWidget {
         status: w.SubagentStatus.running,
         index: 2,
         total: 3,
-        detail: 'running…',
+        detail: 'running${style.EllipsisChars.horizontal}',
       ),
       w.SubagentRow(
         title: 'Write widget tests',

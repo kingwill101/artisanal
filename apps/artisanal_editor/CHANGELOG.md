@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Internal cleanup: editor glyphs and ellipses now reference the shared
+  Artisanal character constants; rendered output is unchanged.
+
 - Saving a multi-MB buffer streams the document snapshot to
   disk instead of joining and copying the whole text
   (594 MB save: ~3.1 s → ~1.6 s). LSP didOpen/didSave full-text
