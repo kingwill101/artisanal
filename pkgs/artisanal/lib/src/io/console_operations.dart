@@ -121,7 +121,7 @@ final class ConsoleOperations {
     required FutureOr<TaskResult> Function() run,
     required bool clearOnDone,
   }) async {
-    const frames = ['|', '/', '-', '\\'];
+    const frames = Spinners.line.frames;
     final state = _TaskAnimationState(
       prefix: prefix,
       descriptionText: descriptionText,
@@ -359,7 +359,7 @@ final class ConsoleOperations {
         terminal!.hideCursor();
         final stepWatch = Stopwatch()..start();
         var spinnerTick = 0;
-        const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+        const frames = Spinners.miniDot.frames;
         Timer? timer;
 
         try {
