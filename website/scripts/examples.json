@@ -3147,13 +3147,30 @@
       }
     },
     {
+      "slug": "uv-filters",
+      "title": "UV Effects & Filters",
+      "tagline": "Cycle Ultraviolet buffer filters and color effects over a live plasma with the arrow keys.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/uv_effects_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/uv_effects_demo.dart",
+      "order": 83,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "uv_filters",
+        "entrySource": "pkgs/artisanal/example/tui/uv_effects_demo.dart",
+        "entrySymbol": "UvEffectsDemoModel",
+        "port": "uv-filters"
+      }
+    },
+    {
       "slug": "frame-dashboard",
       "title": "Frame Dashboard",
       "tagline": "A responsive, core-only TEA dashboard using positioned styled strings.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
-      "order": 83,
+      "order": 84,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3170,7 +3187,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/frame_glide_demo.dart",
-      "order": 84,
+      "order": 85,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3187,7 +3204,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_view_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/frame_view_demo.dart",
-      "order": 85,
+      "order": 86,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3212,7 +3229,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/globe_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/globe_demo.dart",
-      "order": 87,
+      "order": 88,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3229,7 +3246,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/golden_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/golden_demo.dart",
-      "order": 88,
+      "order": 89,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3245,7 +3262,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/graph_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/graph_demo.dart",
-      "order": 89,
+      "order": 90,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3262,7 +3279,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ink_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/ink_demo.dart",
-      "order": 90,
+      "order": 91,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3279,7 +3296,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/koi_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/koi_demo.dart",
-      "order": 91,
+      "order": 92,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3296,7 +3313,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/layout_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/layout_demo.dart",
-      "order": 92,
+      "order": 93,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3313,7 +3330,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/logs_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/logs_demo.dart",
-      "order": 93,
+      "order": 94,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3330,7 +3347,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/metadata_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/metadata_demo.dart",
-      "order": 94,
+      "order": 95,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3346,7 +3363,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/million_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/million_demo.dart",
-      "order": 95,
+      "order": 96,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3363,7 +3380,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/prompts_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/prompts_demo.dart",
-      "order": 96,
+      "order": 97,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3388,7 +3405,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/radar_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/radar_demo.dart",
-      "order": 97,
+      "order": 98,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3405,7 +3422,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/regions_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/regions_demo.dart",
-      "order": 98,
+      "order": 99,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3422,7 +3439,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/ridgeline_demo.dart",
-      "order": 99,
+      "order": 100,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3439,7 +3456,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/rollout_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/rollout_demo.dart",
-      "order": 100,
+      "order": 101,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3456,7 +3473,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/runner_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/runner_demo.dart",
-      "order": 101,
+      "order": 102,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3473,7 +3490,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/selection_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/selection_demo.dart",
-      "order": 102,
+      "order": 103,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3490,7 +3507,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/shader_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/shader_demo.dart",
-      "order": 103,
+      "order": 104,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3507,7 +3524,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/shooter_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/shooter_demo.dart",
-      "order": 104,
+      "order": 105,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3533,7 +3550,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/trace_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/trace_demo.dart",
-      "order": 106,
+      "order": 107,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3550,7 +3567,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/unicode_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/unicode_demo.dart",
-      "order": 107,
+      "order": 108,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3601,7 +3618,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/maze_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/maze_demo.dart",
-      "order": 108,
+      "order": 109,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3618,7 +3635,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/hello_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/hello_demo.dart",
-      "order": 109,
+      "order": 110,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3635,7 +3652,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/picker_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/picker_demo.dart",
-      "order": 110,
+      "order": 111,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3652,7 +3669,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/rendering_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/rendering_demo.dart",
-      "order": 111,
+      "order": 112,
       "browser": {
         "supported": true,
         "kind": "tea",
@@ -3669,7 +3686,7 @@
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/prompt_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/prompt_demo.dart",
-      "order": 112,
+      "order": 113,
       "browser": {
         "supported": true,
         "kind": "tea",
