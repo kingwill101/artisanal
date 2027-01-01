@@ -163,7 +163,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     final flags = native_demos.nativeDemoFlags[demoId];
     final handle = startBrowserProgram(
       model,
-      options: BrowserRunOptions(
+      browserOptions: BrowserRunOptions(
         container: host,
         fontSize: 14,
         fontFamily: 'monospace',
@@ -197,7 +197,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     try {
       handle = startBrowserProgram(
         app,
-        options: BrowserRunOptions(
+        browserOptions: BrowserRunOptions(
           container: host,
           fontSize: 14,
           fontFamily: 'monospace',

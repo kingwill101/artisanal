@@ -38,6 +38,8 @@ abstract final class SocketTerminalHostServer implements TerminalHostServer {
     Object? colorProfile,
     required M Function() modelBuilder,
     Object? options,
+    Object? legacyOptions,
+    Object? packageDefaults,
   }) => throw UnsupportedError('SocketTerminalHostServer not available on web');
 
   /// Stub: not available on web.

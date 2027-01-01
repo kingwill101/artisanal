@@ -119,7 +119,8 @@ Future<void> runGithubCli(
   await runWidgetApp(
     app,
     imageAutoMode: ImageAutoMode.sessionCapabilities,
-    options: resolvedOptions,
+    // ignore: deprecated_member_use
+    legacyOptions: resolvedOptions,
     host: host,
   );
 }

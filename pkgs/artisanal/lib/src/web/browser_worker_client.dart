@@ -13,7 +13,9 @@ import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
+import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import 'browser_host_binding.dart';
+import 'browser_program_options.dart';
 import 'run_program_web.dart' show BrowserProgramHandle, BrowserRunOptions;
 
 /// Starts a Worker-hosted demo by loading [workerScriptUrl] as a module Worker.
@@ -31,9 +33,25 @@ import 'run_program_web.dart' show BrowserProgramHandle, BrowserRunOptions;
 /// and [BrowserProgramHandle.exited] resolves when the Worker exits or stops.
 BrowserProgramHandle startBrowserWorkerProgram(
   String workerScriptUrl, {
-  BrowserRunOptions options = const BrowserRunOptions(),
+  BrowserRunOptions browserOptions = const BrowserRunOptions(),
+  List<ProgramOption> packageDefaults = const [],
+  List<ProgramOption> options = const [],
 }) {
-  return _WorkerBrowserProgramHost(workerScriptUrl, options);
+  final config = resolveBrowserProgramConfig(
+    frameTick: browserOptions.frameTick,
+    fps: browserOptions.fps,
+    mouse: browserOptions.mouse,
+    bracketedPaste: browserOptions.bracketedPaste,
+    packageDefaults: packageDefaults,
+    options: options,
+  );
+  final encodedConfig = encodeBrowserWorkerProgramConfig(config);
+  return _WorkerBrowserProgramHost(
+    workerScriptUrl,
+    browserOptions,
+    config,
+    encodedConfig,
+  );
 }
 
 typedef _WorkerLayout = ({double width, double height, double scale});
@@ -44,18 +62,22 @@ const _fallbackCellWidth = 8.0;
 const _fallbackCellHeight = 16.0;
 
 final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
-  _WorkerBrowserProgramHost(this._workerScriptUrl, this._options)
-    : _binding = BrowserHostBinding(
+  _WorkerBrowserProgramHost(
+    this._workerScriptUrl,
+    this._browserOptions,
+    ProgramConfig config,
+    this._encodedConfig,
+  ) : _binding = BrowserHostBinding(
         elements: resolveBrowserHostElements(
-          canvasId: _options.canvasId,
-          containerId: _options.containerId,
-          container: _options.container,
+          canvasId: _browserOptions.canvasId,
+          containerId: _browserOptions.containerId,
+          container: _browserOptions.container,
         ),
-        appendToBody: _options.appendToBody,
-        mouse: _options.mouse,
-        bracketedPaste: _options.bracketedPaste,
-        captureTab: _options.captureTab,
-        autofocus: _options.autofocus,
+        appendToBody: _browserOptions.appendToBody,
+        mouse: config.mouse,
+        bracketedPaste: config.bracketedPaste,
+        captureTab: _browserOptions.captureTab,
+        autofocus: _browserOptions.autofocus,
       ) {
     // Measure the host before inserting the canvas so an auto-sized container
     // is not inflated by the canvas' default 300x150 intrinsic box.
@@ -94,7 +116,8 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
   }
 
   final String _workerScriptUrl;
-  final BrowserRunOptions _options;
+  final BrowserRunOptions _browserOptions;
+  final Map<String, Object?> _encodedConfig;
   final BrowserHostBinding _binding;
 
   web.HTMLCanvasElement get _canvas => _binding.canvas;
@@ -198,12 +221,9 @@ final class _WorkerBrowserProgramHost implements BrowserProgramHandle {
         'width': _pixelWidth,
         'height': _pixelHeight,
         'devicePixelRatio': _scale,
-        'fontSize': _options.fontSize,
-        'fontFamily': _options.fontFamily,
-        'fps': _options.fps,
-        'frameTick': _options.frameTick,
-        'mouse': _options.mouse,
-        'bracketedPaste': _options.bracketedPaste,
+        'fontSize': _browserOptions.fontSize,
+        'fontFamily': _browserOptions.fontFamily,
+        'programConfig': _encodedConfig,
       });
       final offscreen = _canvas.transferControlToOffscreen();
       _transferred = true;

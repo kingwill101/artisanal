@@ -6,10 +6,12 @@ import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show BackendTerminal;
 import '../tui/model.dart' show Model;
-import '../tui/program.dart' show ProgramOptions, runProgram;
+import '../tui/program.dart' show runProgram;
+import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import '../tui/renderer.dart' show TuiRendererOptions;
 import 'backend_web.dart' show WebTerminalBackend;
 import 'browser_host_binding.dart';
+import 'browser_program_options.dart';
 import 'browser_terminal_session.dart';
 import 'renderer_web.dart' show WebUltravioletRenderer;
 
@@ -155,19 +157,29 @@ abstract interface class BrowserProgramHandle {
 /// host detaches listeners and removes its canvas.
 BrowserProgramHandle startBrowserProgram(
   Model model, {
-  BrowserRunOptions options = const BrowserRunOptions(),
+  BrowserRunOptions browserOptions = const BrowserRunOptions(),
+  List<ProgramOption> packageDefaults = const [],
+  List<ProgramOption> options = const [],
 }) {
+  final config = resolveBrowserProgramConfig(
+    frameTick: browserOptions.frameTick,
+    fps: browserOptions.fps,
+    mouse: browserOptions.mouse,
+    bracketedPaste: browserOptions.bracketedPaste,
+    packageDefaults: packageDefaults,
+    options: options,
+  );
   final binding = BrowserHostBinding(
     elements: resolveBrowserHostElements(
-      canvasId: options.canvasId,
-      containerId: options.containerId,
-      container: options.container,
+      canvasId: browserOptions.canvasId,
+      containerId: browserOptions.containerId,
+      container: browserOptions.container,
     ),
-    appendToBody: options.appendToBody,
-    mouse: options.mouse,
-    bracketedPaste: options.bracketedPaste,
-    captureTab: options.captureTab,
-    autofocus: options.autofocus,
+    appendToBody: browserOptions.appendToBody,
+    mouse: config.mouse,
+    bracketedPaste: config.bracketedPaste,
+    captureTab: browserOptions.captureTab,
+    autofocus: browserOptions.autofocus,
   );
   final canvas = binding.canvas;
   final context = canvas.getContext('2d');
@@ -178,10 +190,10 @@ BrowserProgramHandle startBrowserProgram(
   }
   final canvasRenderer = CanvasTerminalRenderer(
     context,
-    fontSize: options.fontSize,
-    fontFamily: options.fontFamily,
+    fontSize: browserOptions.fontSize,
+    fontFamily: browserOptions.fontFamily,
   )..measureFont();
-  final host = _BrowserProgramHost._(model, options, binding, canvasRenderer);
+  final host = _BrowserProgramHost._(model, config, binding, canvasRenderer);
   host._start();
   return host;
 }
@@ -194,15 +206,22 @@ BrowserProgramHandle startBrowserProgram(
 /// demos per page.
 Future<void> runBrowserProgram(
   Model model, {
-  BrowserRunOptions options = const BrowserRunOptions(),
+  BrowserRunOptions browserOptions = const BrowserRunOptions(),
+  List<ProgramOption> packageDefaults = const [],
+  List<ProgramOption> options = const [],
 }) {
-  return startBrowserProgram(model, options: options).exited;
+  return startBrowserProgram(
+    model,
+    browserOptions: browserOptions,
+    packageDefaults: packageDefaults,
+    options: options,
+  ).exited;
 }
 
 final class _BrowserProgramHost implements BrowserProgramHandle {
   _BrowserProgramHost._(
     this._model,
-    this._options,
+    this._config,
     this._binding,
     this._canvasRenderer,
   ) {
@@ -217,9 +236,10 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
     _renderer = WebUltravioletRenderer(
       terminal: _terminal,
       options: TuiRendererOptions(
-        fps: _options.fps,
+        fps: _config.fps,
         altScreen: false,
-        hideCursor: true,
+        hideCursor: _config.hideCursor,
+        ansiCompress: _config.ansiCompress,
       ),
       canvasRenderer: _canvasRenderer,
       onPainted: _markPainted,
@@ -246,7 +266,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
   }
 
   final Model _model;
-  final BrowserRunOptions _options;
+  final ProgramConfig _config;
   final BrowserHostBinding _binding;
   final CanvasTerminalRenderer _canvasRenderer;
 
@@ -317,13 +337,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
       await _terminalSession!.runWith(
         () => runProgram<Model>(
           _model,
-          legacyOptions: ProgramOptions(
-            frameTick: _options.frameTick,
-            fps: _options.fps,
-            mouse: _options.mouse,
-            bracketedPaste: _options.bracketedPaste,
-            useUltravioletInputDecoder: true,
-          ),
+          config: _config,
           host: null,
           terminal: _terminal,
           renderer: _renderer,

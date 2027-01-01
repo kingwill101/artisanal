@@ -7,7 +7,10 @@ void main() {
   testWidgets('TUI counter example builds', (WidgetTester tester) async {
     final controller = uv.TuiController<CounterModel>(
       model: const CounterModel(),
-      options: const uv.ProgramOptions(altScreen: true, hotReload: false),
+      options: <uv.ProgramOption>[
+        uv.ProgramOption.fullScreen(),
+        uv.ProgramOption.hotReload(false),
+      ],
     );
 
     await tester.pumpWidget(TuiExample(controller: controller));

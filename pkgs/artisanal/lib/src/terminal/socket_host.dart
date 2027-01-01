@@ -6,6 +6,7 @@ import '../style/color.dart';
 import '../tui/model.dart';
 import '../tui/program.dart';
 import '../tui/program_host_io.dart' show socketHost;
+import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import 'backend.dart';
 import 'host_server.dart' show TerminalHostServer;
 
@@ -54,6 +55,11 @@ final class SocketTerminalHostServer implements TerminalHostServer {
   }
 
   /// Binds a socket host server that runs a fresh program per connection.
+  ///
+  /// Supply typed [options] layered over [packageDefaults], or the deprecated
+  /// [legacyOptions] value. Passing both is an error. When neither is supplied
+  /// the historical socket-session defaults apply (inline screen, no frame
+  /// ticks, no signal handlers).
   static Future<SocketTerminalHostServer> serveProgram<M extends Model>({
     io.InternetAddress? address,
     int port = 2323,
@@ -63,29 +69,58 @@ final class SocketTerminalHostServer implements TerminalHostServer {
     bool supportsAnsi = true,
     ColorProfile colorProfile = ColorProfile.trueColor,
     required M Function() modelBuilder,
-    ProgramOptions options = const ProgramOptions(
-      altScreen: false,
-      frameTick: false,
-      signalHandlers: false,
-    ),
+    @Deprecated('Use the ProgramOption list instead')
+    ProgramOptions? legacyOptions,
+    List<ProgramOption> packageDefaults = const [],
+    List<ProgramOption> options = const [],
   }) {
+    if (legacyOptions != null &&
+        (options.isNotEmpty || packageDefaults.isNotEmpty)) {
+      throw ArgumentError(
+        'Provide either ProgramOption options or legacyOptions, not both.',
+      );
+    }
     return bind(
       address: address,
       port: port,
       v6Only: v6Only,
       shared: shared,
       onSession: (socket) async {
-        await runProgram(
-          modelBuilder(),
-          legacyOptions: options,
-          host: socketHost(
-            socket,
-            initialSize: initialSize,
-            supportsAnsi: supportsAnsi,
-            colorProfile: colorProfile,
-            closeSocketOnDispose: false,
-          ),
+        final host = socketHost(
+          socket,
+          initialSize: initialSize,
+          supportsAnsi: supportsAnsi,
+          colorProfile: colorProfile,
+          closeSocketOnDispose: false,
         );
+        final legacy = legacyOptions;
+        if (legacy != null) {
+          await runProgram(
+            modelBuilder(),
+            // ignore: deprecated_member_use
+            legacyOptions: legacy,
+            host: host,
+          );
+          return;
+        }
+        if (options.isEmpty && packageDefaults.isEmpty) {
+          await runProgram(
+            modelBuilder(),
+            // ignore: deprecated_member_use
+            legacyOptions: const ProgramOptions(
+              altScreen: false,
+              frameTick: false,
+              signalHandlers: false,
+            ),
+            host: host,
+          );
+          return;
+        }
+        final config = ProgramConfig.resolve(
+          packageDefaults: packageDefaults,
+          options: options,
+        );
+        await runProgram(modelBuilder(), config: config, host: host);
       },
     );
   }

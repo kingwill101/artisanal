@@ -8,6 +8,7 @@ Never _throw() => throw UnsupportedError(
 Future<void> runWidgetApp(
   Object app, {
   Object? options,
+  Object? legacyOptions,
   Object? host,
   Object? imageAutoMode,
   Object? browserOptions,
@@ -19,6 +20,8 @@ Future<void> serveWidgetApp({
   int port = 2323,
   Object? imageAutoMode,
   Object? options,
+  Object? legacyOptions,
+  Object? packageDefaults,
   Object? address,
   String pagePath = '/',
   String webSocketPath = '/ws',

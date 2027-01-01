@@ -27,6 +27,8 @@ import 'package:artisanal/src/tui/key.dart' show KeyType;
 import 'package:artisanal/src/tui/program.dart';
 import 'package:artisanal/src/tui/program_devtools.dart'
     show ProgramDiagnosticsOptions;
+import 'package:artisanal/src/tui/program_option.dart' show ProgramConfig;
+import 'package:artisanal/src/web/browser_program_options.dart';
 import 'package:test/test.dart';
 
 import 'program_options_browser_probe.dart';
@@ -1150,30 +1152,179 @@ void main() {
         expect(d['autofocus'], isFalse);
         expect(d['captureTab'], isFalse);
 
-        // Mirrors _BrowserProgramHost._run in
-        // pkgs/artisanal/lib/src/web/run_program_web.dart:320-326.
-        final translated = ProgramOptions(
+        // The browser host-defaults layer derives from the BrowserRunOptions
+        // convenience fields; the effective defaults are unchanged from the
+        // legacy ProgramOptions translation recorded in the baseline.
+        final config = resolveBrowserProgramConfig(
           frameTick: d['frameTick']! as bool,
           fps: d['fps']! as int,
           mouse: d['mouse']! as bool,
           bracketedPaste: d['bracketedPaste']! as bool,
-          useUltravioletInputDecoder: true,
         );
-        expect(translated.frameTick, isFalse);
-        expect(translated.fps, 60);
-        expect(translated.mouse, isFalse);
-        expect(translated.mouseMode, MouseMode.none);
-        expect(translated.bracketedPaste, isTrue);
-        expect(translated.useUltravioletInputDecoder, isTrue);
-        // Core defaults fill the rest (including altScreen: true even though
-        // the browser renderer is constructed with altScreen: false).
-        expect(translated.altScreen, isTrue);
-        expect(translated.effectiveScreenMode, ScreenMode.fullScreen);
-        expect(translated.hideCursor, isTrue);
-        expect(translated.startupProbes, isNull);
-        expect(translated.diagnostics, isNull);
+        expect(config.frameTick, isFalse);
+        expect(config.fps, 60);
+        expect(config.mouse, isFalse);
+        expect(config.mouseMode, MouseMode.none);
+        expect(config.bracketedPaste, isTrue);
+        expect(config.useUltravioletInputDecoder, isTrue);
+        // Core defaults fill the rest (including fullScreen/altScreen: true
+        // even though the browser renderer is constructed with altScreen:
+        // false).
+        expect(config.altScreen, isTrue);
+        expect(config.screenMode, ScreenMode.fullScreen);
+        expect(config.hideCursor, isTrue);
+        expect(config.startupProbes, isNull);
+        expect(config.diagnostics, isNull);
       },
       skip: browserSkip,
     );
+  });
+
+  group('browser host-defaults layer (VM-testable seam)', () {
+    test('silent BrowserRunOptions defaults preserve browser behaviour', () {
+      final config = resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+      );
+      expect(config.frameTick, isFalse);
+      expect(config.fps, 60);
+      expect(config.mouseMode, MouseMode.none);
+      expect(config.bracketedPaste, isTrue);
+      expect(config.altScreen, isTrue);
+      expect(config.screenMode, ScreenMode.fullScreen);
+      expect(config.hideCursor, isTrue);
+      expect(config.useUltravioletInputDecoder, isTrue);
+      expect(config.startupProbes, isNull);
+      expect(config.diagnostics, isNull);
+    });
+
+    test('package defaults layer over browser host defaults', () {
+      final config = resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+        packageDefaults: [
+          .frameTicks(true),
+          .fps(30),
+          .mouseAllMotion(),
+          .bracketedPaste(false),
+          .title('package'),
+        ],
+      );
+      expect(config.frameTick, isTrue);
+      expect(config.fps, 30);
+      expect(config.mouseMode, MouseMode.allMotion);
+      expect(config.bracketedPaste, isFalse);
+      expect(config.startupTitle, 'package');
+    });
+
+    test('caller options win over package and browser defaults', () {
+      final config = resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+        packageDefaults: [.frameTicks(true), .fps(30), .title('package')],
+        options: [
+          .frameTicks(false),
+          .fps(45),
+          .mouseCellMotion(),
+          .bracketedPaste(false),
+          .inline(height: 6),
+          .title('caller'),
+        ],
+      );
+      expect(config.frameTick, isFalse);
+      expect(config.fps, 45);
+      expect(config.mouseMode, MouseMode.cellMotion);
+      expect(config.bracketedPaste, isFalse);
+      expect(config.screenMode, ScreenMode.inline);
+      expect(config.inlineHeight, 6);
+      expect(config.startupTitle, 'caller');
+    });
+
+    test('worker wire encode/decode round-trips a resolved config', () {
+      final config = resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+        options: [
+          .fps(24),
+          .frameTicks(true),
+          .mouseAllMotion(),
+          .bracketedPaste(false),
+          .showCursor(),
+          .title('worker'),
+          .startupProbes(true),
+          .inline(height: 5, anchor: UiAnchor.top),
+          .inputTimeout(const Duration(milliseconds: 25)),
+          .catchPanics(false),
+          .maxStackFrames(4),
+          .signalHandlers(false),
+          .sendInterrupt(false),
+          .sendSuspendSignal(false),
+          .captureOutput(true),
+          .metricsInterval(const Duration(milliseconds: 250)),
+          .renderBudget(
+            const RenderBudgetOptions(
+              enabled: true,
+              overBudgetFrames: 2,
+              recoveryFrames: 5,
+              maxLevel: DegradationLevel.simpleBorders,
+            ),
+          ),
+          .noInput(),
+          .ansiCompression(true),
+          .timeout(const Duration(seconds: 2)),
+        ],
+      );
+      final encoded = encodeBrowserWorkerProgramConfig(config);
+      final decoded = ProgramConfig.resolve(
+        hostDefaults: decodeBrowserWorkerProgramConfig(encoded),
+      );
+      expect(decoded.fps, 24);
+      expect(decoded.frameTick, isTrue);
+      expect(decoded.mouseMode, MouseMode.allMotion);
+      expect(decoded.bracketedPaste, isFalse);
+      expect(decoded.hideCursor, isFalse);
+      expect(decoded.startupTitle, 'worker');
+      expect(decoded.startupProbes, isTrue);
+      expect(decoded.screenMode, ScreenMode.inline);
+      expect(decoded.inlineHeight, 5);
+      expect(decoded.uiAnchor, UiAnchor.top);
+      expect(decoded.inputTimeout, const Duration(milliseconds: 25));
+      expect(decoded.catchPanics, isFalse);
+      expect(decoded.maxStackFrames, 4);
+      expect(decoded.signalHandlers, isFalse);
+      expect(decoded.sendInterrupt, isFalse);
+      expect(decoded.sendSuspendSignal, isFalse);
+      expect(decoded.captureOutput, isTrue);
+      expect(decoded.metricsInterval, const Duration(milliseconds: 250));
+      expect(decoded.renderBudget.enabled, isTrue);
+      expect(decoded.renderBudget.overBudgetFrames, 2);
+      expect(decoded.renderBudget.recoveryFrames, 5);
+      expect(decoded.renderBudget.maxLevel, DegradationLevel.simpleBorders);
+      expect(decoded.inputDisabled, isTrue);
+      expect(decoded.ansiCompress, isTrue);
+      expect(decoded.timeout, const Duration(seconds: 2));
+    });
+
+    test('worker wire encoder rejects non-transferable options', () {
+      final config = resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+        options: [.filter((_, msg) => msg)],
+      );
+      expect(
+        () => encodeBrowserWorkerProgramConfig(config),
+        throwsA(isA<UnsupportedError>()),
+      );
+    });
   });
 }

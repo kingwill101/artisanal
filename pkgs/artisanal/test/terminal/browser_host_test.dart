@@ -382,7 +382,7 @@ void main() {
         port: 0,
         title: 'Browser Host Test',
         modelBuilder: () => const _BrowserHostModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           frameTick: false,
           signalHandlers: false,
@@ -421,7 +421,7 @@ void main() {
           port: 0,
           title: 'Disconnect Test',
           modelBuilder: () => _BrowserDisconnectAwareModel(interrupted),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             frameTick: false,
             signalHandlers: false,

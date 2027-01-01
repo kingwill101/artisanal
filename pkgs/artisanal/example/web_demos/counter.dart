@@ -23,7 +23,7 @@ void _start() {
   _handle?.stop();
   _handle = startBrowserProgram(
     const CounterModel(),
-    options: const BrowserRunOptions(containerId: 'demo'),
+    browserOptions: const BrowserRunOptions(containerId: 'demo'),
   );
 }
 
@@ -65,7 +65,7 @@ void main() {
     unawaited(
       runBrowserProgram(
         const CounterModel(),
-        options: const BrowserRunOptions(containerId: 'demo'),
+        browserOptions: const BrowserRunOptions(containerId: 'demo'),
       ),
     );
     return;

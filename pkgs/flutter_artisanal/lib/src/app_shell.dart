@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:artisanal/runtime.dart'
-    show Model, ProgramOptions, TuiRendererOptions;
+    show Model, ProgramOption, TuiRendererOptions;
 import 'package:flutter_artisanal/src/tui_controller.dart' show TuiController;
 
 Future<void> runFlutterApp(Widget app) async {
@@ -10,12 +10,12 @@ Future<void> runFlutterApp(Widget app) async {
 
 Future<TuiController<M>> runFlutterProgram<M extends Model>({
   required M model,
-  ProgramOptions options = const ProgramOptions(hotReload: false),
+  List<ProgramOption> options = const [],
   TuiRendererOptions? rendererOptions,
 }) async {
   final controller = TuiController<M>(
     model: model,
-    options: options,
+    options: [ProgramOption.hotReload(false), ...options],
     rendererOptions: rendererOptions,
   );
   await controller.start();

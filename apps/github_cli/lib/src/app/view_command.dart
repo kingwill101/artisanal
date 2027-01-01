@@ -190,7 +190,8 @@ Future<void> runGithubPullRequestView(
       GithubPullRequestView(client: client, target: target, keymapHub: hub),
     ),
     imageAutoMode: ImageAutoMode.sessionCapabilities,
-    options: options,
+    // ignore: deprecated_member_use
+    legacyOptions: options,
   );
 }
 

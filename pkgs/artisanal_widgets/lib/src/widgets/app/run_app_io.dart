@@ -8,10 +8,15 @@ import 'package:artisanal/terminal.dart'
         TerminalDimensions,
         TerminalHostServer;
 import 'package:artisanal/runtime.dart'
-    show ProgramHost, ProgramOptions, runProgram;
+    show ProgramConfig, ProgramHost, ProgramOption, ProgramOptions, runProgram;
 
 import 'artisanal_app.dart' show ArtisanalApp;
-import 'transport.dart' show Transport, defaultWidgetProgramOptions;
+import 'transport.dart'
+    show
+        Transport,
+        defaultWidgetProgramLayer,
+        defaultWidgetProgramOptionList,
+        defaultWidgetProgramOptions;
 import 'widget_app.dart' show WidgetApp;
 import '../layout/image.dart' show ImageAutoMode;
 
@@ -39,46 +44,68 @@ Future<T> _runWithDebugCapture<T>(ArtisanalApp app, Future<T> Function() body) {
 
 /// Runs a [WidgetApp] in the local terminal.
 ///
-/// Pass [options] to override widget-oriented defaults, or [host] to target
-/// a custom terminal/backend such as a bridge, websocket, or embedded terminal.
+/// Pass [options] to layer caller [ProgramOption]s over the widget package
+/// defaults, or [host] to target a custom terminal/backend such as a bridge,
+/// websocket, or embedded terminal. The deprecated [legacyOptions] parameter
+/// keeps the previous [ProgramOptions] replacement behaviour during the v1
+/// migration and must not be combined with a non-empty [options] list.
 ///
 /// If [app] is an [ArtisanalApp], its debug console capture and startup title
-/// are applied automatically.
+/// are applied automatically. The inferred title is delivered as a
+/// `.title(...)` package-default option, so a caller `.title()` wins.
 Future<void> runWidgetApp(
   WidgetApp app, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
+  @Deprecated('Use the ProgramOption list instead')
+  ProgramOptions? legacyOptions,
   ProgramHost? host,
   ImageAutoMode? imageAutoMode,
 }) {
-  if (app is ArtisanalApp) {
-    final resolvedOptions = (options ?? defaultWidgetProgramOptions).copyWith(
-      startupTitle: options?.startupTitle ?? app.title,
+  if (options.isNotEmpty && legacyOptions != null) {
+    throw ArgumentError(
+      'Provide either ProgramOption options or legacyOptions, not both.',
     );
-    return _runWithDebugCapture(app, () async {
-      try {
-        await runProgram(
-          _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
-          // ignore: deprecated_member_use
-          legacyOptions: resolvedOptions,
-          host: host,
-        );
-      } finally {
-        app.dispose();
-      }
-    });
   }
-  return () async {
-    try {
+  final configured = _configureImageAutoMode(app, imageAutoMode: imageAutoMode);
+  final inferredTitle = app is ArtisanalApp ? app.title : null;
+  if (legacyOptions != null) {
+    final resolvedOptions = legacyOptions.copyWith(
+      startupTitle: legacyOptions.startupTitle ?? inferredTitle,
+    );
+    return _runWithWidgetLifecycle(app, () async {
       await runProgram(
-        _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
+        configured,
         // ignore: deprecated_member_use
-        legacyOptions: options ?? defaultWidgetProgramOptions,
+        legacyOptions: resolvedOptions,
         host: host,
       );
+    });
+  }
+  final config = ProgramConfig.resolve(
+    packageDefaults: defaultWidgetProgramLayer(title: inferredTitle),
+    options: options,
+  );
+  return _runWithWidgetLifecycle(app, () async {
+    await runProgram(configured, config: config, host: host);
+  });
+}
+
+Future<void> _runWithWidgetLifecycle(
+  WidgetApp app,
+  Future<void> Function() body,
+) {
+  Future<void> run() async {
+    try {
+      await body();
     } finally {
       app.dispose();
     }
-  }();
+  }
+
+  if (app is ArtisanalApp) {
+    return _runWithDebugCapture(app, run);
+  }
+  return run();
 }
 
 /// Serves a [WidgetApp] over the network using the given [transport].
@@ -98,7 +125,9 @@ Future<TerminalHostServer> serveWidgetApp({
   Transport transport = Transport.browser,
   int port = 2323,
   ImageAutoMode imageAutoMode = ImageAutoMode.sessionCapabilities,
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
+  @Deprecated('Use the ProgramOption list instead')
+  ProgramOptions? legacyOptions,
   // Browser-specific
   io.InternetAddress? address,
   String pagePath = '/',
@@ -112,7 +141,13 @@ Future<TerminalHostServer> serveWidgetApp({
   bool supportsAnsi = true,
   ColorProfile colorProfile = ColorProfile.trueColor,
 }) async {
-  final resolvedOptions = options ?? defaultWidgetProgramOptions;
+  if (options.isNotEmpty && legacyOptions != null) {
+    throw ArgumentError(
+      'Provide either ProgramOption options or legacyOptions, not both.',
+    );
+  }
+  final useLegacy = legacyOptions != null;
+  final resolvedLegacy = legacyOptions ?? defaultWidgetProgramOptions;
   switch (transport) {
     case Transport.browser:
       return await BrowserTerminalHostServer.serveProgram<WidgetApp>(
@@ -124,7 +159,12 @@ Future<TerminalHostServer> serveWidgetApp({
         pageHtml: pageHtml,
         modelBuilder: () =>
             _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
-        options: resolvedOptions,
+        // ignore: deprecated_member_use
+        legacyOptions: useLegacy ? resolvedLegacy : null,
+        packageDefaults: useLegacy
+            ? const <ProgramOption>[]
+            : defaultWidgetProgramOptionList,
+        options: useLegacy ? const <ProgramOption>[] : options,
       );
     case Transport.socket:
       return await SocketTerminalHostServer.serveProgram<WidgetApp>(
@@ -137,7 +177,12 @@ Future<TerminalHostServer> serveWidgetApp({
         colorProfile: colorProfile,
         modelBuilder: () =>
             _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
-        options: resolvedOptions,
+        // ignore: deprecated_member_use
+        legacyOptions: useLegacy ? resolvedLegacy : null,
+        packageDefaults: useLegacy
+            ? const <ProgramOption>[]
+            : defaultWidgetProgramOptionList,
+        options: useLegacy ? const <ProgramOption>[] : options,
       );
   }
 }

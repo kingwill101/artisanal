@@ -20,6 +20,8 @@ abstract final class BrowserTerminalHostServer implements TerminalHostServer {
     String? pageHtml,
     required M Function() modelBuilder,
     Object? options,
+    Object? legacyOptions,
+    Object? packageDefaults,
   }) =>
       throw UnsupportedError('BrowserTerminalHostServer not available on web');
 

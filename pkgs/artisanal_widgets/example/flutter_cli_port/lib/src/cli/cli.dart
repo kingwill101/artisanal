@@ -21,16 +21,16 @@ Future<void> runFlutterCli(List<String> args) async {
   await FlutterCliRunner().run(args);
 }
 
-runtime.ProgramOptions flutterCliInlineOptions({required int height}) {
-  return runtime.ProgramOptions(
-    altScreen: false,
-    screenMode: runtime.ScreenMode.inline,
-    inlineHeight: height,
-    uiAnchor: runtime.UiAnchor.bottom,
-    mouseMode: runtime.MouseMode.none,
-    fps: 30,
-    startupProbes: false,
-  );
+List<runtime.ProgramOption> flutterCliInlineOptions({required int height}) {
+  return <runtime.ProgramOption>[
+    runtime.ProgramOption.inline(
+      height: height,
+      anchor: runtime.UiAnchor.bottom,
+    ),
+    runtime.ProgramOption.noMouse(),
+    runtime.ProgramOption.fps(30),
+    runtime.ProgramOption.startupProbes(false),
+  ];
 }
 
 final class FlutterCliRunner extends CommandRunner<void> {

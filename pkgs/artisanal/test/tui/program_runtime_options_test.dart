@@ -17,6 +17,7 @@ import 'package:artisanal/runtime.dart'
         Msg,
         Program,
         ProgramCancelledError,
+        ProgramConfig,
         ProgramHost,
         ProgramHostBinding,
         ProgramInterceptor,
@@ -443,6 +444,26 @@ void main() {
         );
       },
     );
+
+    test('pre-resolved config launches and rejects options together', () async {
+      final config = ProgramConfig.resolve(options: _baseOptions());
+      final model = _QuitModel();
+      final result = await runProgram<_QuitModel>(
+        model,
+        config: config,
+        host: ProgramHost.backend(_backend()),
+      ).timeout(const Duration(seconds: 5));
+      expect(identical(result, model), isTrue);
+
+      expect(
+        () => Program<_QuitModel>(
+          _QuitModel(),
+          options: [.inline()],
+          config: config,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
 
     test(
       'empty options list with legacyOptions launches legacy path',

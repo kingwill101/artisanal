@@ -1173,13 +1173,46 @@ final class _ResolvedProgramSetup {
 _ResolvedProgramSetup _resolveProgramSetup({
   required List<ProgramOption> options,
   required ProgramOptions? legacyOptions,
+  ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
   bool disableCatchPanics = false,
 }) {
+  if (config != null && (options.isNotEmpty || legacyOptions != null)) {
+    throw ArgumentError(
+      'Provide either a resolved ProgramConfig or options/legacyOptions, '
+      'not both.',
+    );
+  }
   if (options.isNotEmpty && legacyOptions != null) {
     throw ArgumentError(
       'Provide either ProgramOption options or legacyOptions, not both.',
+    );
+  }
+
+  if (config != null) {
+    final hostInput = config.toProgramOptions();
+    final binding = _resolveProgramHost(
+      options: hostInput,
+      host: host,
+      terminal: terminal,
+    );
+    var resolved = identical(binding.options, hostInput)
+        ? config
+        : programConfigFromLegacyOptions(
+            binding.options,
+            base: config,
+            hostInput: hostInput,
+          );
+    var snapshot = resolved.toProgramOptions();
+    if (disableCatchPanics) {
+      resolved = programConfigWithCatchPanics(resolved, false);
+      snapshot = snapshot.copyWith(catchPanics: false);
+    }
+    return _ResolvedProgramSetup(
+      config: resolved,
+      legacyOptions: snapshot,
+      terminal: binding.terminal,
     );
   }
 
@@ -1189,14 +1222,14 @@ _ResolvedProgramSetup _resolveProgramSetup({
       host: host,
       terminal: terminal,
     );
-    var config = programConfigFromLegacyOptions(binding.options);
+    var resolvedConfig = programConfigFromLegacyOptions(binding.options);
     var snapshot = binding.options;
     if (disableCatchPanics) {
-      config = programConfigWithCatchPanics(config, false);
+      resolvedConfig = programConfigWithCatchPanics(resolvedConfig, false);
       snapshot = snapshot.copyWith(catchPanics: false);
     }
     return _ResolvedProgramSetup(
-      config: config,
+      config: resolvedConfig,
       legacyOptions: snapshot,
       terminal: binding.terminal,
     );
@@ -1213,7 +1246,7 @@ _ResolvedProgramSetup _resolveProgramSetup({
     host: host,
     terminal: terminal,
   );
-  var config = identical(binding.options, hostInput)
+  var resolvedConfig = identical(binding.options, hostInput)
       ? baseConfig
       : programConfigFromLegacyOptions(
           binding.options,
@@ -1221,12 +1254,12 @@ _ResolvedProgramSetup _resolveProgramSetup({
           hostInput: hostInput,
         );
   if (disableCatchPanics) {
-    config = programConfigWithCatchPanics(config, false);
+    resolvedConfig = programConfigWithCatchPanics(resolvedConfig, false);
   }
   return _ResolvedProgramSetup(
-    config: config,
+    config: resolvedConfig,
     // Derived once from the resolved snapshot for untouched legacy reads.
-    legacyOptions: config.toProgramOptions(),
+    legacyOptions: resolvedConfig.toProgramOptions(),
     terminal: binding.terminal,
   );
 }
@@ -1325,12 +1358,15 @@ class Program<M extends Model> with HotReloadMixin {
   ///
   /// Supply [options] with typed [ProgramOption] values. The deprecated
   /// [legacyOptions] parameter remains during the v1 migration and must not be
-  /// combined with a non-empty [options] list.
+  /// combined with a non-empty [options] list. Package launchers may instead
+  /// pass a pre-resolved [ProgramConfig] through [config], which is mutually
+  /// exclusive with both option forms.
   Program(
     M initialModel, {
     List<ProgramOption> options = const [],
     @Deprecated('Use the ProgramOption list instead')
     ProgramOptions? legacyOptions,
+    ProgramConfig? config,
     ProgramHost? host,
     TuiTerminal? terminal,
     TuiRenderer? renderer,
@@ -1339,6 +1375,7 @@ class Program<M extends Model> with HotReloadMixin {
          _resolveProgramSetup(
            options: options,
            legacyOptions: legacyOptions,
+           config: config,
            host: host,
            terminal: terminal,
          ),
@@ -5161,12 +5198,14 @@ class Program<M extends Model> with HotReloadMixin {
 /// Supply typed [options] (resolved through [ProgramConfig.resolve]). The
 /// deprecated [legacyOptions] parameter remains during the v1 migration;
 /// passing it together with a non-empty [options] list throws
-/// [ArgumentError].
+/// [ArgumentError]. Package launchers may pass an already-resolved
+/// [ProgramConfig] via [config] instead.
 Future<M> runProgram<M extends Model>(
   M model, {
   List<ProgramOption> options = const [],
   @Deprecated('Use the ProgramOption list instead')
   ProgramOptions? legacyOptions,
+  ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
   TuiRenderer? renderer,
@@ -5175,6 +5214,7 @@ Future<M> runProgram<M extends Model>(
     model,
     options: options,
     legacyOptions: legacyOptions,
+    config: config,
     host: host,
     terminal: terminal,
     renderer: renderer,
@@ -5192,6 +5232,7 @@ Future<M> runProgramWithResult<M extends Model>(
   List<ProgramOption> options = const [],
   @Deprecated('Use the ProgramOption list instead')
   ProgramOptions? legacyOptions,
+  ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
   TuiRenderer? renderer,
@@ -5199,6 +5240,7 @@ Future<M> runProgramWithResult<M extends Model>(
   model,
   options: options,
   legacyOptions: legacyOptions,
+  config: config,
   host: host,
   terminal: terminal,
   renderer: renderer,
@@ -5220,6 +5262,7 @@ Future<void> runProgramDebug<M extends Model>(
   List<ProgramOption> options = const [],
   @Deprecated('Use the ProgramOption list instead')
   ProgramOptions? legacyOptions,
+  ProgramConfig? config,
   ProgramHost? host,
   TuiTerminal? terminal,
   TuiRenderer? renderer,
@@ -5227,6 +5270,7 @@ Future<void> runProgramDebug<M extends Model>(
   final setup = _resolveProgramSetup(
     options: options,
     legacyOptions: legacyOptions,
+    config: config,
     host: host,
     terminal: terminal,
     disableCatchPanics: true,

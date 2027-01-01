@@ -28,7 +28,7 @@ void _start() {
   _handle?.stop();
   _handle = startBrowserWorkerProgram(
     './counter_worker_boot.js',
-    options: BrowserRunOptions(containerId: 'demo', mouse: _mouseEnabled()),
+    browserOptions: BrowserRunOptions(containerId: 'demo', mouse: _mouseEnabled()),
   );
 }
 

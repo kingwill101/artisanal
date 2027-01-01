@@ -60,7 +60,8 @@ Future<void> runEditorApp(EditorWorkspace workspace) {
       home: EditorScreen(workspace: workspace, hub: hub),
       theme: w.OpenCodeThemes.ayu(),
     ),
-    options: baseOptions
+    // ignore: deprecated_member_use
+    legacyOptions: baseOptions
         .withFilter(_editorInputFilter)
         .withoutSuspendSignal()
         .withInterceptor(hub),

@@ -5,7 +5,7 @@ import 'package:artisanal/runtime.dart'
         BackendTerminal,
         EmbeddedTerminalBackend,
         ProgramHost,
-        ProgramOptions,
+        ProgramOption,
         TerminalDimensions;
 import 'package:artisanal/runtime.dart'
     show Model, Msg, ProgramInterceptor, TuiRendererOptions, runProgram;
@@ -28,12 +28,12 @@ final class _SendBridgeInterceptor extends ProgramInterceptor {
 class TuiController<M extends Model> {
   TuiController({
     required this._model,
-    this.options = const ProgramOptions(),
+    List<ProgramOption> options = const [],
     this.rendererOptions,
-  });
+  }) : options = List<ProgramOption>.unmodifiable(options);
 
   final M _model;
-  final ProgramOptions options;
+  final List<ProgramOption> options;
   final TuiRendererOptions? rendererOptions;
 
   M get model => _model;
@@ -101,8 +101,7 @@ class TuiController<M extends Model> {
 
     _programFuture = runProgram(
       _model,
-      // ignore: deprecated_member_use
-      legacyOptions: options.withInterceptor(_sendBridge),
+      options: [...options, ProgramOption.intercept(_sendBridge)],
       host: _host,
       renderer: _renderer,
     );

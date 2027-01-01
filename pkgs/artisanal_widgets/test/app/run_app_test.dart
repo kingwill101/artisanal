@@ -1,4 +1,5 @@
 // @TestOn('vm')
+// ignore_for_file: deprecated_member_use
 
 import 'dart:async';
 import 'dart:convert';
@@ -134,13 +135,68 @@ void main() {
       expect(w.defaultWidgetProgramOptions.diagnostics, isNotNull);
     });
 
+    test('typed widget package defaults match the legacy defaults', () {
+      final config = runtime.ProgramConfig.resolve(
+        packageDefaults: w.defaultWidgetProgramOptionList,
+      );
+      expect(config.altScreen, isTrue);
+      expect(config.screenMode, runtime.ScreenMode.fullScreen);
+      expect(config.mouseMode, runtime.MouseMode.allMotion);
+      expect(config.startupProbes, isFalse);
+      expect(config.diagnostics, isNotNull);
+      expect(config.diagnostics!.captureOutput, isFalse);
+      expect(config.fps, 60);
+      expect(config.frameTick, isTrue);
+      expect(config.hideCursor, isTrue);
+      expect(config.bracketedPaste, isFalse);
+      expect(w.defaultWidgetProgramOptions.altScreen, config.altScreen);
+      expect(w.defaultWidgetProgramOptions.mouseMode, config.mouseMode);
+      expect(w.defaultWidgetProgramOptions.startupProbes, config.startupProbes);
+      expect(
+        w.defaultWidgetProgramOptions.diagnostics!.captureOutput,
+        config.diagnostics!.captureOutput,
+      );
+    });
+
+    test('typed options layer over the widget package defaults', () async {
+      final terminal = runtime.StringTerminal();
+
+      await w.runWidgetApp(
+        w.WidgetApp(_QuitOnInitWidget()),
+        host: runtime.ProgramHost.terminal(terminal),
+        options: <runtime.ProgramOption>[
+          .inline(height: 3),
+          .noMouse(),
+          .frameTicks(false),
+          .signalHandlers(false),
+        ],
+      );
+
+      expect(terminal.operations, isNot(contains('enterAltScreen')));
+      expect(terminal.operations, isNot(contains('enableMouse')));
+      expect(terminal.operations, isNot(contains('enableMouseCellMotion')));
+      expect(terminal.operations, isNot(contains('enableMouseAllMotion')));
+    });
+
+    test('options and legacyOptions together throw ArgumentError', () {
+      expect(
+        () => w.runWidgetApp(
+          w.WidgetApp(_QuitOnInitWidget()),
+          host: runtime.ProgramHost.terminal(runtime.StringTerminal()),
+          options: <runtime.ProgramOption>[.inline()],
+          legacyOptions: const runtime.ProgramOptions(),
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
     test('explicit options can disable the widget defaults', () async {
       final terminal = runtime.StringTerminal();
 
       await w.runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -180,6 +236,38 @@ void main() {
       expect(
         _terminalOperationsText(terminal),
         contains('write: \x1B]0;Run App Test\x07'),
+      );
+    });
+
+    test('caller .title() wins over the inferred app title', () async {
+      final terminal = runtime.StringTerminal();
+
+      await w.runWidgetApp(
+        w.ArtisanalApp(title: 'Inferred Title', home: _QuitOnInitWidget()),
+        host: runtime.ProgramHost.terminal(terminal),
+        options: <runtime.ProgramOption>[.title('Caller Title')],
+      );
+
+      final operations = _terminalOperationsText(terminal);
+      expect(operations, contains('write: \x1B]0;Caller Title\x07'));
+      expect(operations, isNot(contains('write: \x1B]0;Inferred Title\x07')));
+    });
+
+    test('inferred app title survives unrelated caller options', () async {
+      final terminal = runtime.StringTerminal();
+
+      await w.runWidgetApp(
+        w.ArtisanalApp(title: 'Inferred Title', home: _QuitOnInitWidget()),
+        host: runtime.ProgramHost.terminal(terminal),
+        options: <runtime.ProgramOption>[
+          .frameTicks(false),
+          .signalHandlers(false),
+        ],
+      );
+
+      expect(
+        _terminalOperationsText(terminal),
+        contains('write: \x1B]0;Inferred Title\x07'),
       );
     });
 
@@ -316,6 +404,41 @@ void main() {
 
   group('hosted runners', () {
     test(
+      'serveWidgetApp layers typed options over widget package defaults',
+      () async {
+        final server = await w.serveWidgetApp(
+          transport: w.Transport.socket,
+          port: 0,
+          options: <runtime.ProgramOption>[
+            .inline(height: 3),
+            .noMouse(),
+            .signalHandlers(false),
+            .frameTicks(false),
+          ],
+          appBuilder: () => w.WidgetApp(_ReadyWidget()),
+        ) as hosts.SocketTerminalHostServer;
+
+        addTearDown(server.close);
+
+        final socket = await Socket.connect(
+          server.server.address.address,
+          server.server.port,
+        );
+        addTearDown(socket.close);
+
+        final output = await _readSocketUntil(
+          socket,
+          (output) => output.contains('ready'),
+        );
+
+        expect(output, contains('ready'));
+        expect(output, isNot(contains(Ansi.altScreenEnter)));
+        expect(output, isNot(contains(Ansi.mouseEnableAny)));
+        expect(output, isNot(contains(Ansi.mouseEnableButton)));
+      },
+    );
+
+    test(
       'serveWidgetApp + browser transport exposes the browser page',
       () async {
         final server = await w.serveWidgetApp(
@@ -344,7 +467,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -374,7 +497,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -458,7 +581,7 @@ void main() {
         final server = await w.serveWidgetApp(
           transport: w.Transport.socket,
           port: 0,
-          options: const runtime.ProgramOptions(
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouseMode: runtime.MouseMode.none,
             signalHandlers: false,
@@ -490,7 +613,7 @@ void main() {
       final server = await w.serveWidgetApp(
         transport: w.Transport.socket,
         port: 0,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -531,7 +654,7 @@ void main() {
         transport: w.Transport.socket,
         port: 0,
         imageAutoMode: w.ImageAutoMode.portableFallback,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -570,7 +693,7 @@ void main() {
         transport: w.Transport.socket,
         port: 0,
         supportsAnsi: false,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -616,7 +739,7 @@ void main() {
         final server = await w.serveWidgetApp(
           transport: w.Transport.socket,
           port: 0,
-          options: const runtime.ProgramOptions(
+          legacyOptions: const runtime.ProgramOptions(
             altScreen: false,
             mouseMode: runtime.MouseMode.none,
             signalHandlers: false,
@@ -667,7 +790,7 @@ void main() {
       final host = await w.serveWidgetApp(
         transport: w.Transport.socket,
         port: 0,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
@@ -731,7 +854,7 @@ void main() {
       final host = await w.serveWidgetApp(
         transport: w.Transport.browser,
         port: 0,
-        options: const runtime.ProgramOptions(
+        legacyOptions: const runtime.ProgramOptions(
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,

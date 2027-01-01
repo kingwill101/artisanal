@@ -14,9 +14,11 @@ import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show BackendTerminal, TerminalDimensions;
 import '../tui/model.dart' show Model;
-import '../tui/program.dart' show ProgramOptions, runProgram;
+import '../tui/program.dart' show runProgram;
+import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import '../tui/renderer.dart' show TuiRendererOptions;
 import 'backend_web.dart' show WebTerminalBackend;
+import 'browser_program_options.dart';
 import 'renderer_web.dart' show WebUltravioletRenderer;
 
 /// Runs [model] inside a dedicated browser Web Worker.
@@ -29,18 +31,29 @@ import 'renderer_web.dart' show WebUltravioletRenderer;
 /// The Worker uses the same `Program`, `WebTerminalBackend`, and
 /// `WebUltravioletRenderer` stack as the main-thread host. It never touches
 /// `document` or `window`.
-Future<void> runBrowserProgramInWorker(Model model) {
-  return _WorkerChannel(_workerScope, model).start();
+Future<void> runBrowserProgramInWorker(
+  Model model, {
+  List<ProgramOption> packageDefaults = const [],
+  List<ProgramOption> options = const [],
+}) {
+  return _WorkerChannel(_workerScope, model, packageDefaults, options).start();
 }
 
 @JS('self')
 external web.DedicatedWorkerGlobalScope get _workerScope;
 
 final class _WorkerChannel {
-  _WorkerChannel(this._scope, this._model);
+  _WorkerChannel(
+    this._scope,
+    this._model,
+    this._packageDefaults,
+    this._options,
+  );
 
   final web.DedicatedWorkerGlobalScope _scope;
   final Model _model;
+  final List<ProgramOption> _packageDefaults;
+  final List<ProgramOption> _options;
 
   Map<String, Object?>? _config;
   web.OffscreenCanvas? _offscreen;
@@ -120,10 +133,7 @@ final class _WorkerChannel {
       }
       final fontSize = (config['fontSize'] as num?)?.toDouble() ?? 14;
       final fontFamily = config['fontFamily'] as String? ?? 'monospace';
-      final fps = (config['fps'] as num?)?.toInt() ?? 60;
-      final frameTick = config['frameTick'] as bool? ?? false;
-      final mouse = config['mouse'] as bool? ?? false;
-      final bracketedPaste = config['bracketedPaste'] as bool? ?? true;
+      final programConfig = _resolveProgramConfig(config);
 
       final canvasRenderer = CanvasTerminalRenderer(
         rawContext,
@@ -149,9 +159,10 @@ final class _WorkerChannel {
       final renderer = WebUltravioletRenderer(
         terminal: terminal,
         options: TuiRendererOptions(
-          fps: fps,
+          fps: programConfig.fps,
           altScreen: false,
-          hideCursor: true,
+          hideCursor: programConfig.hideCursor,
+          ansiCompress: programConfig.ansiCompress,
         ),
         canvasRenderer: canvasRenderer,
         onPainted: _onFirstFrame,
@@ -161,28 +172,41 @@ final class _WorkerChannel {
       _renderer = renderer;
 
       _postMetrics();
-      unawaited(_run(fps: fps, frameTick: frameTick, mouse: mouse, bracketedPaste: bracketedPaste));
+      unawaited(_run(programConfig));
     } catch (error, stackTrace) {
       _fail(error, stackTrace);
     }
   }
 
-  Future<void> _run({
-    required int fps,
-    required bool frameTick,
-    required bool mouse,
-    required bool bracketedPaste,
-  }) async {
+  ProgramConfig _resolveProgramConfig(Map<String, Object?> initMessage) {
+    final encoded = initMessage['programConfig'];
+    if (encoded == null) {
+      // Backward-compatible fallback for a Worker init message without the
+      // encoded config: BrowserRunOptions defaults.
+      return resolveBrowserProgramConfig(
+        frameTick: false,
+        fps: 60,
+        mouse: false,
+        bracketedPaste: true,
+        packageDefaults: _packageDefaults,
+        options: _options,
+      );
+    }
+    final resolvedOptions = decodeBrowserWorkerProgramConfig(
+      (encoded as Map).cast<String, Object?>(),
+    );
+    return ProgramConfig.resolve(
+      hostDefaults: resolvedOptions,
+      packageDefaults: _packageDefaults,
+      options: _options,
+    );
+  }
+
+  Future<void> _run(ProgramConfig config) async {
     try {
       await runProgram(
         _model,
-        legacyOptions: ProgramOptions(
-          fps: fps,
-          frameTick: frameTick,
-          mouse: mouse,
-          bracketedPaste: bracketedPaste,
-          useUltravioletInputDecoder: true,
-        ),
+        config: config,
         host: null,
         terminal: _terminal,
         renderer: _renderer,

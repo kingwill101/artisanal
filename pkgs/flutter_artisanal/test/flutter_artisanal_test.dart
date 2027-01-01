@@ -39,7 +39,10 @@ void main() {
     test('start initializes backend and renderer', () async {
       final controller = TuiController<_TestModel>(
         model: const _TestModel(),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       expect(controller.buffer, isNull);
@@ -55,7 +58,10 @@ void main() {
     test('addInput forwards bytes to backend', () async {
       final controller = TuiController<_TestModel>(
         model: const _TestModel(),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await controller.start();
@@ -69,7 +75,10 @@ void main() {
     test('resize notifies backend of new size', () async {
       final controller = TuiController<_TestModel>(
         model: const _TestModel(),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await controller.start();
@@ -83,7 +92,10 @@ void main() {
     test('dispose cleans up resources', () async {
       final controller = TuiController<_TestModel>(
         model: const _TestModel(),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await controller.start();
@@ -96,7 +108,10 @@ void main() {
     test('start throws if already started', () async {
       final controller = TuiController<_TestModel>(
         model: const _TestModel(),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await controller.start();
@@ -111,7 +126,10 @@ void main() {
     test('exposes buffer, repaint, and done', () async {
       final binding = WidgetAppBinding(
         app: WidgetApp(_TestRoot()),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       expect(binding.buffer, isNull);
@@ -128,7 +146,10 @@ void main() {
     test('addInput and resize forward to controller', () async {
       final binding = WidgetAppBinding(
         app: WidgetApp(_TestRoot()),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await binding.start();
@@ -145,7 +166,10 @@ void main() {
     test('start resolves options from app title', () async {
       final binding = ArtisanalAppBinding(
         app: ArtisanalApp(title: 'Test', home: _TestRoot()),
-        options: const ProgramOptions(altScreen: true, hotReload: false),
+        options: <ProgramOption>[
+          ProgramOption.fullScreen(),
+          ProgramOption.hotReload(false),
+        ],
       );
 
       await binding.start();

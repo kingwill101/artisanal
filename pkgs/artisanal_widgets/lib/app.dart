@@ -20,3 +20,5 @@ export 'src/widgets/app/reload_watcher.dart';
 export 'src/widgets/app/run_app.dart';
 export 'src/widgets/app/transport.dart';
 export 'src/widgets/layout/image.dart' show ImageAutoMode;
+
+export 'package:artisanal/runtime.dart' show ProgramOption;

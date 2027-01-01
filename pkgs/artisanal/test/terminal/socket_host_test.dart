@@ -51,7 +51,7 @@ void main() {
       final server = await SocketTerminalHostServer.serveProgram(
         port: 0,
         modelBuilder: () => const _SocketHostModel(),
-        options: const ProgramOptions(
+        legacyOptions: const ProgramOptions(
           altScreen: false,
           frameTick: false,
           signalHandlers: false,
@@ -113,7 +113,7 @@ void main() {
         final server = await SocketTerminalHostServer.serveProgram(
           port: 0,
           modelBuilder: () => _DisconnectAwareModel(interrupted),
-          options: const ProgramOptions(
+          legacyOptions: const ProgramOptions(
             altScreen: false,
             frameTick: false,
             signalHandlers: false,

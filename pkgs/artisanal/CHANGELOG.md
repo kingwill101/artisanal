@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Browser hosts now resolve program options through the v1 resolver
+  (stage 3B, transitional).** `BrowserRunOptions` remains the browser
+  convenience API and its defaults form a host-defaults layer
+  (`frameTick: false`, `fps: 60`, `mouse` off → `noMouse()`, `bracketedPaste:
+  true`); the browser renderer still uses `altScreen: false` and
+  `useUltravioletInputDecoder: true` as before. `runBrowserProgram`,
+  `startBrowserProgram`, `startBrowserWorkerProgram` and
+  `runBrowserProgramInWorker` now accept `List<ProgramOption> options` (and a
+  `packageDefaults` layer) applied after the `BrowserRunOptions`-derived host
+  defaults, so caller options win. The `BrowserRunOptions` parameter on the
+  main-thread browser launchers was renamed to `browserOptions`; non-browser
+  callers use the default. `Program`, `runProgram`, `runProgramWithResult` and
+  `runProgramDebug` accept an already-resolved `ProgramConfig config` for
+  package launchers (mutually exclusive with `options`/`legacyOptions`). The
+  browser Worker init protocol now carries an encoded resolved configuration;
+  options the Worker bridge cannot transfer (filters, interceptors, replay,
+  custom input/output, diagnostics, cancellation factories, agent,
+  `nowProvider`) throw `UnsupportedError` on the main-thread bridge.
+  `BrowserTerminalHostServer.serveProgram` and
+  `SocketTerminalHostServer.serveProgram` also accept typed options and a
+  package-defaults layer; the legacy `ProgramOptions` parameter is now
+  deprecated `legacyOptions` and preserves historical behaviour.
+
 - **Program launch APIs now route through the v1 option resolver (stage 3A,
   transitional).** `Program`, `runProgram`, `runProgramWithResult` and
   `runProgramDebug` accept `List<ProgramOption> options = const []` and

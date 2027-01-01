@@ -1,12 +1,16 @@
 import 'dart:async';
 
-import 'package:artisanal/runtime.dart' show ProgramOptions, Msg;
+import 'package:artisanal/runtime.dart' show Msg, ProgramOption;
 import 'package:artisanal/runtime.dart' show TuiRendererOptions;
 import 'package:flutter/widgets.dart';
 import 'package:ultraviolet/ultraviolet.dart' as uv;
 
 import 'package:artisanal_widgets/app.dart'
-    show ArtisanalApp, WidgetApp, defaultWidgetProgramOptions;
+    show
+        ArtisanalApp,
+        WidgetApp,
+        defaultWidgetProgramLayer,
+        defaultWidgetProgramOptionList;
 import 'package:artisanal_widgets/widgets.dart' show ImageAutoMode;
 
 import 'tui_controller.dart';
@@ -39,17 +43,18 @@ Future<T> _runWithDebugCapture<T>(
 class WidgetAppBinding {
   WidgetAppBinding({
     required WidgetApp app,
-    this.options,
+    List<ProgramOption> options = const [],
     this.rendererOptions,
     ImageAutoMode? imageAutoMode,
-  }) : _controller = TuiController<WidgetApp>(
+  }) : options = List<ProgramOption>.unmodifiable(options),
+       _controller = TuiController<WidgetApp>(
          model: _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
-         options: options ?? defaultWidgetProgramOptions,
+         options: [...defaultWidgetProgramOptionList, ...options],
          rendererOptions: rendererOptions,
        );
 
   final TuiController<WidgetApp> _controller;
-  final ProgramOptions? options;
+  final List<ProgramOption> options;
   final TuiRendererOptions? rendererOptions;
 
   Future<void> start() => _controller.start();
@@ -67,26 +72,22 @@ class WidgetAppBinding {
 class ArtisanalAppBinding {
   ArtisanalAppBinding({
     required ArtisanalApp app,
-    this.options,
+    List<ProgramOption> options = const [],
     this.rendererOptions,
     ImageAutoMode? imageAutoMode,
-  }) : _controller = TuiController<ArtisanalApp>(
+  }) : options = List<ProgramOption>.unmodifiable(options),
+       _controller = TuiController<ArtisanalApp>(
          model: _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
-         options: _resolveOptions(app, options),
+         options: [
+           ...defaultWidgetProgramLayer(title: app.title),
+           ...options,
+         ],
          rendererOptions: rendererOptions,
        );
 
   final TuiController<ArtisanalApp> _controller;
-  final ProgramOptions? options;
+  final List<ProgramOption> options;
   final TuiRendererOptions? rendererOptions;
-
-  static ProgramOptions _resolveOptions(
-    ArtisanalApp app,
-    ProgramOptions? options,
-  ) {
-    final base = options ?? defaultWidgetProgramOptions;
-    return base.copyWith(startupTitle: options?.startupTitle ?? app.title);
-  }
 
   Future<void> start() =>
       _runWithDebugCapture(_controller.model, _controller.start);

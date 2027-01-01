@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `TuiController`, `WidgetAppBinding`, `ArtisanalAppBinding` and
+  `runFlutterProgram` now take the v1 `List<ProgramOption>` options instead of
+  the deprecated `ProgramOptions` shape. Default settings are unchanged: the
+  controller adds its send-bridge interceptor, widget bindings layer over the
+  widget package defaults, and `ArtisanalAppBinding` still infers the startup
+  title with caller `.title()` precedence. `runFlutterProgram` keeps
+  `hotReload: false` as a default before caller options. Re-exported
+  `defaultWidgetProgramOptionList` and `defaultWidgetProgramLayer` from
+  `artisanal_widgets`.
+
 ## 0.2.1
 
 ### Changed
