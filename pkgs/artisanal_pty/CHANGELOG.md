@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `TerminalInputEncoder` now derives xterm key sequences by reverse lookup from
+  Ultraviolet's decoder key table (direct `ultraviolet` dependency) and uses
+  canonical ANSI builders for terminal output; emitted bytes are unchanged.
+
 ## 0.1.2
 
 - Wire OSC 7501 program status tracking into `VirtualTerminal`: forward

@@ -3275,11 +3275,11 @@ class Program<M extends Model> with HotReloadMixin {
 
   void _resetTerminalColorOverrides() {
     if (_bgColorOverridden) {
-      _terminal?.write('\x1b]111\x07');
+      _terminal?.write(Ansi.resetBackgroundColor);
       _bgColorOverridden = false;
     }
     if (_fgColorOverridden) {
-      _terminal?.write('\x1b]110\x07');
+      _terminal?.write(Ansi.resetForegroundColor);
       _fgColorOverridden = false;
     }
     _resetCursorColorOverride();
@@ -3287,14 +3287,14 @@ class Program<M extends Model> with HotReloadMixin {
 
   void _resetCursorColorOverride() {
     if (_cursorColorOverridden) {
-      _terminal?.write('\x1b]112\x07');
+      _terminal?.write(Ansi.resetCursorColor);
       _cursorColorOverridden = false;
     }
   }
 
   void _resetCursorStyleOverride() {
     if (_cursorStyleOverridden) {
-      _terminal?.write('\x1b[${CursorShape.block.encode(blink: true)} q');
+      _terminal?.write(Ansi.cursorStyle(CursorShape.block.encode(blink: true)));
       _cursorStyleOverridden = false;
     }
   }
@@ -3686,19 +3686,19 @@ class Program<M extends Model> with HotReloadMixin {
 
     if (view.backgroundColor != null) {
       // OSC 11
-      _terminal?.write('\x1b]11;${view.backgroundColor!.toHex()}\x07');
+      _terminal?.write(Ansi.setBackgroundColor(view.backgroundColor!.toHex()));
       _bgColorOverridden = true;
     } else if (_bgColorOverridden) {
-      _terminal?.write('\x1b]111\x07');
+      _terminal?.write(Ansi.resetBackgroundColor);
       _bgColorOverridden = false;
     }
 
     if (view.foregroundColor != null) {
       // OSC 10
-      _terminal?.write('\x1b]10;${view.foregroundColor!.toHex()}\x07');
+      _terminal?.write(Ansi.setForegroundColor(view.foregroundColor!.toHex()));
       _fgColorOverridden = true;
     } else if (_fgColorOverridden) {
-      _terminal?.write('\x1b]110\x07');
+      _terminal?.write(Ansi.resetForegroundColor);
       _fgColorOverridden = false;
     }
 
@@ -3746,12 +3746,12 @@ class Program<M extends Model> with HotReloadMixin {
       );
       // Set shape and blink
       final code = view.cursor!.shape.encode(blink: view.cursor!.blink);
-      _terminal?.write('\x1b[$code q');
+      _terminal?.write(Ansi.cursorStyle(code));
       _cursorStyleOverridden = code != CursorShape.block.encode(blink: true);
       // Set color if provided
       if (view.cursor!.color != null) {
         _terminal?.write(
-          '\x1b]12;${(view.cursor!.color! as Color).toHex()}\x07',
+          Ansi.setCursorColor((view.cursor!.color! as Color).toHex()),
         );
         _cursorColorOverridden = true;
       } else {
@@ -4411,7 +4411,7 @@ bool _isTerminalReportRequest(String data) {
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1b]4;')) {
+    if (remaining.startsWith('${Ansi.osc}4;')) {
       final belLen = _consumePaletteColorRequest(
         remaining,
         terminator: Ansi.bel,
@@ -4450,7 +4450,7 @@ bool _isTerminalReportRequest(String data) {
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1bP+q')) {
+    if (remaining.startsWith('${Ansi.dcs}+q')) {
       final consumed = _consumeXtGetTcapRequest(remaining);
       if (consumed > 0) {
         remaining = remaining.substring(consumed);
@@ -4468,18 +4468,18 @@ bool _isTerminalReportRequest(String data) {
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1b[18t')) {
-      remaining = remaining.substring('\x1b[18t'.length);
+    if (remaining.startsWith(Ansi.requestWindowSize)) {
+      remaining = remaining.substring(Ansi.requestWindowSize.length);
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1b[14t')) {
-      remaining = remaining.substring('\x1b[14t'.length);
+    if (remaining.startsWith(Ansi.requestWindowPixelSize)) {
+      remaining = remaining.substring(Ansi.requestWindowPixelSize.length);
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1b[16t')) {
-      remaining = remaining.substring('\x1b[16t'.length);
+    if (remaining.startsWith(Ansi.requestCellSize)) {
+      remaining = remaining.substring(Ansi.requestCellSize.length);
       matchedAny = true;
       continue;
     }
@@ -4489,7 +4489,7 @@ bool _isTerminalReportRequest(String data) {
       matchedAny = true;
       continue;
     }
-    if (remaining.startsWith('\x1b]52;')) {
+    if (remaining.startsWith('${Ansi.osc}52;')) {
       final belLen = _consumeClipboardReadRequest(
         remaining,
         terminator: Ansi.bel,
@@ -4516,7 +4516,7 @@ int _consumePaletteColorRequest(String text, {required String terminator}) {
   if (end <= 0) return 0;
   final payload = text.substring(0, end);
   final parts = payload.split(';');
-  if (parts.length != 3 || parts[0] != '\x1b]4' || parts[2] != '?') {
+  if (parts.length != 3 || parts[0] != '${Ansi.osc}4' || parts[2] != '?') {
     return 0;
   }
   if (int.tryParse(parts[1]) == null) return 0;
@@ -4524,7 +4524,7 @@ int _consumePaletteColorRequest(String text, {required String terminator}) {
 }
 
 int _consumeXtGetTcapRequest(String text) {
-  const prefix = '\x1bP+q';
+  final prefix = '${Ansi.dcs}+q';
   if (!text.startsWith(prefix)) return 0;
   final end = text.indexOf(Ansi.st, prefix.length);
   if (end < 0) return 0;
@@ -4541,12 +4541,12 @@ int _consumeXtGetTcapRequest(String text) {
 }
 
 int _consumeClipboardReadRequest(String text, {required String terminator}) {
-  if (!text.startsWith('\x1b]52;')) return 0;
+  if (!text.startsWith('${Ansi.osc}52;')) return 0;
   final end = text.indexOf(terminator);
   if (end <= 0) return 0;
   final payload = text.substring(0, end);
   final parts = payload.split(';');
-  if (parts.length != 3 || parts[0] != '\x1b]52' || parts[2] != '?') {
+  if (parts.length != 3 || parts[0] != '${Ansi.osc}52' || parts[2] != '?') {
     return 0;
   }
   if (parts[1].isEmpty) return 0;

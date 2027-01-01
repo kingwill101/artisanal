@@ -1,6 +1,7 @@
 library;
 
 import 'package:characters/characters.dart';
+import 'package:ultraviolet/ultraviolet.dart' as uv show Ansi;
 import 'package:ultraviolet/unicode.dart';
 
 /// Unified ANSI escape sequence constants and utilities.
@@ -605,6 +606,143 @@ abstract final class Ansi {
   static const bgDefault = '\x1b[49m';
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // Canonical builders shared with Ultraviolet
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /// The Device Control String introducer (ESC P).
+  static const dcs = uv.Ansi.dcs;
+
+  /// The Sixel DCS introducer (`ESC P q`).
+  static const sixelIntroducer = uv.Ansi.sixelIntroducer;
+
+  /// Private-prefixed primary device attributes query (DA1).
+  static const requestPrimaryDeviceAttributesPrivate =
+      uv.Ansi.requestPrimaryDeviceAttributesPrivate;
+
+  /// Requests the terminal foreground color using an ST terminator.
+  static const requestForegroundColorSt = uv.Ansi.requestForegroundColorSt;
+
+  /// Requests the terminal background color using an ST terminator.
+  static const requestBackgroundColorSt = uv.Ansi.requestBackgroundColorSt;
+
+  /// Requests the terminal cursor color using an ST terminator.
+  static const requestCursorColorSt = uv.Ansi.requestCursorColorSt;
+
+  /// Requests palette color [index] (OSC 4).
+  static String requestColorPalette(int index, {bool useSt = false}) =>
+      uv.Ansi.requestColorPalette(index, useSt: useSt);
+
+  /// Requests the terminal window size in characters (CSI 18 t).
+  static const requestWindowSize = uv.Ansi.requestWindowSize;
+
+  /// Requests the terminal window size in pixels (CSI 14 t).
+  static const requestWindowPixelSize = uv.Ansi.requestWindowPixelSize;
+
+  /// Requests the terminal cell size in pixels (CSI 16 t).
+  static const requestCellSize = uv.Ansi.requestCellSize;
+
+  /// Requests the current state of a terminal [mode] (DECRQM).
+  static String requestMode(int mode, {bool private = true}) =>
+      uv.Ansi.requestMode(mode, private: private);
+
+  /// Returns an OSC 52 clipboard set sequence for [selection] and [payload].
+  static String setClipboard(String selection, String payload) =>
+      uv.Ansi.setClipboard(selection, payload);
+
+  /// Returns an OSC 52 clipboard read request for [selection].
+  static String requestClipboard(String selection) =>
+      uv.Ansi.requestClipboard(selection);
+
+  /// Returns a DCS sequence carrying [payload], terminated by ST.
+  static String dcsSequence(String payload) => uv.Ansi.dcsSequence(payload);
+
+  /// Returns an OSC sequence carrying [payload].
+  static String oscSequence(String payload, {bool useSt = false}) =>
+      uv.Ansi.oscSequence(payload, useSt: useSt);
+
+  /// Returns a CSI SGR sequence for the raw [params] string.
+  static String sgr(String params) => uv.Ansi.sgr(params);
+
+  /// Returns a CSI SGR sequence joining [params] with `;`.
+  static String sgrParams(Iterable<Object> params) => uv.Ansi.sgrParams(params);
+
+  /// Returns a CSI sequence with raw [params] and [finalByte].
+  static String csiSequence(String params, String finalByte) =>
+      uv.Ansi.csiSequence(params, finalByte);
+
+  /// Returns an SS3 sequence with [finalByte].
+  static String ss3Sequence(String finalByte) => uv.Ansi.ss3Sequence(finalByte);
+
+  /// Enables double underline (SGR 21).
+  static const doubleUnderline = uv.Ansi.doubleUnderline;
+
+  /// Enables curly underline (SGR 4:3).
+  static const curlyUnderline = uv.Ansi.curlyUnderline;
+
+  /// Enables dotted underline (SGR 4:4).
+  static const dottedUnderline = uv.Ansi.dottedUnderline;
+
+  /// Enables dashed underline (SGR 4:5).
+  static const dashedUnderline = uv.Ansi.dashedUnderline;
+
+  /// Resets the underline color to the terminal default (SGR 59).
+  static const underlineColorDefault = uv.Ansi.underlineColorDefault;
+
+  /// Sets the underline color from the 256-color palette (colon form).
+  static String underlineColor256(int index) =>
+      uv.Ansi.underlineColor256(index);
+
+  /// Sets the underline color using true color (colon form).
+  static String underlineColorRgb(int r, int g, int b) =>
+      uv.Ansi.underlineColorRgb(r, g, b);
+
+  /// Sets the underline color from the 256-color palette (semicolon form).
+  static String underlineColor256Semicolon(int index) =>
+      uv.Ansi.underlineColor256Semicolon(index);
+
+  /// Sets the terminal foreground color (OSC 10) to [color].
+  static String setForegroundColor(String color) =>
+      uv.Ansi.setForegroundColor(color);
+
+  /// Sets the terminal background color (OSC 11) to [color].
+  static String setBackgroundColor(String color) =>
+      uv.Ansi.setBackgroundColor(color);
+
+  /// Sets the terminal cursor color (OSC 12) to [color].
+  static String setCursorColor(String color) => uv.Ansi.setCursorColor(color);
+
+  /// Resets the terminal foreground color to its default (OSC 110).
+  static const resetForegroundColor = uv.Ansi.resetForegroundColor;
+
+  /// Resets the terminal background color to its default (OSC 111).
+  static const resetBackgroundColor = uv.Ansi.resetBackgroundColor;
+
+  /// Resets the terminal cursor color to its default (OSC 112).
+  static const resetCursorColor = uv.Ansi.resetCursorColor;
+
+  /// Returns a DECSCUSR cursor-style sequence for [code].
+  static String cursorStyle(int code) => uv.Ansi.cursorStyle(code);
+
+  /// Pushes Kitty keyboard protocol [flags] (CSI > flags u).
+  static String pushKittyKeyboard(int flags) =>
+      uv.Ansi.pushKittyKeyboard(flags);
+
+  /// Pops the most recent Kitty keyboard protocol flags (CSI < u).
+  static const popKittyKeyboard = uv.Ansi.popKittyKeyboard;
+
+  /// Returns an SGR (1006) mouse report.
+  static String mouseSgr(
+    int button,
+    int column,
+    int row, {
+    bool release = false,
+  }) => uv.Ansi.mouseSgr(button, column, row, release: release);
+
+  /// Returns a URXVT (1015) mouse report.
+  static String mouseUrxvt(int button, int column, int row) =>
+      uv.Ansi.mouseUrxvt(button, column, row);
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // Utility Methods
   // ─────────────────────────────────────────────────────────────────────────────
 
@@ -931,7 +1069,7 @@ abstract final class Ansi {
         result.write(ansiSeq);
       } else if (currentVisibleIdx < start) {
         // Track stateful sequences (SGR, OSC 8, etc.)
-        if (ansiSeq.startsWith('\x1b[') || ansiSeq.startsWith('\x1b]')) {
+        if (ansiSeq.startsWith(csi) || ansiSeq.startsWith(osc)) {
           activeAnsi.add(ansiSeq);
         }
       }

@@ -368,7 +368,9 @@ class MarkdownRenderer implements NodeVisitor {
         _ctx.pendingLinkUrl = element.attributes['href'];
         _startInlineStyle(_getLinkStyle());
         if (_ctx.options.hyperlinks && _ctx.pendingLinkUrl != null) {
-          _outputBuffer.write('\x1b]8;;${_ctx.pendingLinkUrl}\x1b\\');
+          _outputBuffer.write(
+            uv_wrap.UvAnsi.setHyperlinkSt(_ctx.pendingLinkUrl!, ''),
+          );
         }
         return true;
 
@@ -591,7 +593,7 @@ class MarkdownRenderer implements NodeVisitor {
 
       case 'a':
         if (_ctx.pendingLinkUrl != null && _ctx.options.hyperlinks) {
-          _outputBuffer.write('\x1b]8;;\x1b\\');
+          _outputBuffer.write(uv_wrap.UvAnsi.resetHyperlinkSt());
           _ctx.pendingLinkUrl = null;
         }
         _endInlineStyle();
@@ -808,7 +810,7 @@ class MarkdownRenderer implements NodeVisitor {
 
     final buffer = StringBuffer();
     if (codes.isNotEmpty) {
-      buffer.write('\x1b[${codes.join(';')}m');
+      buffer.write(Ansi.sgr(codes.join(';')));
     }
 
     final fg = style.getForeground;

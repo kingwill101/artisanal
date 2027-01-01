@@ -98,8 +98,8 @@ final class TerminalReportProbe {
       tty.write(Ansi.requestPrimaryDeviceAttributes);
       tty.write(Ansi.requestSecondaryDeviceAttributes);
       tty.write(Ansi.requestTerminalVersion);
-      tty.write('\x1b[14t');
-      tty.write('\x1b[16t');
+      tty.write(Ansi.requestWindowPixelSize);
+      tty.write(Ansi.requestCellSize);
       await tty.flush();
 
       idleTimer = Timer(idleTimeout, finish);

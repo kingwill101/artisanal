@@ -7,6 +7,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../ansi.dart' show Ansi;
 import 'kitty.dart';
 
 /// Terminal graphics protocols that can appear as display payloads.
@@ -332,7 +333,7 @@ bool mayContainTerminalGraphics(String value) {
 /// padding keeps layout stable while preventing out-of-viewport image paints.
 String suppressOverflowingTerminalGraphics(String text, int viewportHeight) {
   if (viewportHeight <= 0 ||
-      (!text.contains('\x1b_G') && !text.contains('\x9fG'))) {
+      (!text.contains('${Ansi.apc}G') && !text.contains('\x9fG'))) {
     return text;
   }
 
@@ -361,7 +362,7 @@ String suppressOverflowingTerminalGraphics(String text, int viewportHeight) {
 
 /// Whether [value] contains a Sixel display payload.
 bool containsSixelDisplay(String value) {
-  return value.contains('\x1bPq') || value.contains('\x90q');
+  return value.contains(Ansi.sixelIntroducer) || value.contains('\x90q');
 }
 
 /// Returns the retained-graphics delete-all sequence.
@@ -376,7 +377,7 @@ String _suppressOverflowingLineGraphics(
   String line, {
   required int remainingRows,
 }) {
-  if (!line.contains('\x1b_G') && !line.contains('\x9fG')) return line;
+  if (!line.contains('${Ansi.apc}G') && !line.contains('\x9fG')) return line;
 
   final out = StringBuffer();
   var cursor = 0;

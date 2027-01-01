@@ -187,14 +187,14 @@ final class _Playback extends art.ConsoleBackend {
       final cell = snapshot.cellAt(x, y);
       if (cell.width == 0) continue;
       if (cell.style != active) {
-        out.write('\x1b[0m');
+        out.write(art.Ansi.reset);
         final codes = _sgrCodes(cell.style);
-        if (codes.isNotEmpty) out.write('\x1b[${codes}m');
+        if (codes.isNotEmpty) out.write(art.Ansi.sgr(codes));
         active = cell.style;
       }
       out.write(cell.char);
     }
-    out.write('\x1b[0m');
+    out.write(art.Ansi.reset);
     return out.toString();
   }
 

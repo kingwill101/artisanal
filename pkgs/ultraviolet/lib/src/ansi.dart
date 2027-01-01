@@ -127,6 +127,85 @@ abstract final class Ansi {
   /// Terminal responds with `ESC ] 12 ; <color> (BEL|ST)`.
   static const requestCursorColor = '\x1b]12;?\x07';
 
+  /// Requests secondary device attributes (DA2).
+  ///
+  /// Terminal responds with `ESC [ > <attrs> c`.
+  static const requestSecondaryDeviceAttributes = '\x1b[>c';
+
+  /// Requests tertiary device attributes (DA3).
+  ///
+  /// Terminal responds with `DCS ! | <text> ST`.
+  static const requestTertiaryDeviceAttributes = '\x1b[=c';
+
+  /// Requests the terminal name and version (XTVERSION).
+  ///
+  /// Terminal responds with `DCS > | <text> ST`.
+  static const requestTerminalVersion = '\x1b[>0q';
+
+  /// Requests the terminal light/dark color-scheme preference.
+  ///
+  /// Terminal responds with `CSI ? 997 ; <n> n`.
+  static const requestColorScheme = '\x1b[?996n';
+
+  /// Requests the xterm ModifyOtherKeys mode.
+  ///
+  /// Terminals respond with `CSI > 4 ; <mode> m`.
+  static const requestModifyOtherKeys = '\x1b[?4m';
+
+  /// Private-prefixed primary device attributes query (DA1).
+  ///
+  /// Terminals respond with `CSI ? <attrs> c`. The Ultraviolet renderer sends
+  /// this `?`-prefixed form.
+  static const requestPrimaryDeviceAttributesPrivate = '\x1b[?c';
+
+  /// Requests the terminal foreground color using an ST terminator.
+  ///
+  /// Terminal responds with `ESC ] 10 ; <color> (BEL|ST)`.
+  static const requestForegroundColorSt = '\x1b]10;?\x1b\\';
+
+  /// Requests the terminal background color using an ST terminator.
+  ///
+  /// Terminal responds with `ESC ] 11 ; <color> (BEL|ST)`.
+  static const requestBackgroundColorSt = '\x1b]11;?\x1b\\';
+
+  /// Requests the terminal cursor color using an ST terminator.
+  ///
+  /// Terminal responds with `ESC ] 12 ; <color> (BEL|ST)`.
+  static const requestCursorColorSt = '\x1b]12;?\x1b\\';
+
+  /// Requests palette color [index] (OSC 4).
+  ///
+  /// Terminated by BEL by default, or by ST when [useSt] is true.
+  static String requestColorPalette(int index, {bool useSt = false}) =>
+      '\x1b]4;$index;?${useSt ? st : bel}';
+
+  /// Requests the terminal window size in characters (CSI 18 t).
+  static const requestWindowSize = '\x1b[18t';
+
+  /// Requests the terminal window size in pixels (CSI 14 t).
+  static const requestWindowPixelSize = '\x1b[14t';
+
+  /// Requests the terminal cell size in pixels (CSI 16 t).
+  static const requestCellSize = '\x1b[16t';
+
+  /// Requests the current state of a terminal [mode] (DECRQM).
+  ///
+  /// Terminals reply with `CSI [ ? ] <mode> ; <state> $ y`. When [private] is
+  /// true the private-mode form (`CSI ? mode $ p`) is sent.
+  static String requestMode(int mode, {bool private = true}) =>
+      '\x1b[${private ? '?' : ''}$mode\$p';
+
+  /// Returns an OSC 52 clipboard set sequence for [selection] and [payload].
+  ///
+  /// [selection] is the clipboard selection character (typically `c`).
+  /// [payload] is the already-encoded clipboard payload.
+  static String setClipboard(String selection, String payload) =>
+      '\x1b]52;$selection;$payload\x07';
+
+  /// Returns an OSC 52 clipboard read request for [selection].
+  static String requestClipboard(String selection) =>
+      '\x1b]52;$selection;?\x07';
+
   // ─────────────────────────────────────────────────────────────────────────────
   // Escape Sequences
   // ─────────────────────────────────────────────────────────────────────────────
@@ -148,6 +227,37 @@ abstract final class Ansi {
 
   /// The Bell character (BEL, 0x07).
   static const bel = '\x07';
+
+  /// The Device Control String introducer (ESC P).
+  static const dcs = '\x1bP';
+
+  /// The Sixel DCS introducer (`ESC P q`).
+  static const sixelIntroducer = '\x1bPq';
+
+  /// Returns a DCS sequence carrying [payload], terminated by ST.
+  static String dcsSequence(String payload) => '\x1bP$payload$st';
+
+  /// Returns an OSC sequence carrying [payload].
+  ///
+  /// Terminated by BEL by default, or by ST when [useSt] is true.
+  static String oscSequence(String payload, {bool useSt = false}) =>
+      '\x1b]$payload${useSt ? st : bel}';
+
+  /// Returns a CSI SGR sequence for the raw [params] string.
+  ///
+  /// Example: `Ansi.sgr('1;31')` produces `ESC [ 1 ; 31 m`. An empty string
+  /// produces the compact reset `ESC [ m`.
+  static String sgr(String params) => '\x1b[${params}m';
+
+  /// Returns a CSI SGR sequence joining [params] with `;`.
+  static String sgrParams(Iterable<Object> params) => sgr(params.join(';'));
+
+  /// Returns a CSI sequence with raw [params] and [finalByte].
+  static String csiSequence(String params, String finalByte) =>
+      '\x1b[$params$finalByte';
+
+  /// Returns an SS3 sequence with [finalByte].
+  static String ss3Sequence(String finalByte) => '\x1bO$finalByte';
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Cursor Visibility
@@ -433,6 +543,38 @@ abstract final class Ansi {
   /// Disables strikethrough mode.
   static const strikethroughOff = '\x1b[29m';
 
+  /// Enables double underline (SGR 21).
+  ///
+  /// SGR 21 is ambiguous: ECMA-48 defines it as doubly underlined, while older
+  /// xterm versions treat it as bold off. Artisanal styles use it as the
+  /// historical double-underline sequence; [boldOff] shares these bytes.
+  static const doubleUnderline = '\x1b[21m';
+
+  /// Enables curly underline (SGR 4:3).
+  static const curlyUnderline = '\x1b[4:3m';
+
+  /// Enables dotted underline (SGR 4:4).
+  static const dottedUnderline = '\x1b[4:4m';
+
+  /// Enables dashed underline (SGR 4:5).
+  static const dashedUnderline = '\x1b[4:5m';
+
+  /// Resets the underline color to the terminal default (SGR 59).
+  static const underlineColorDefault = '\x1b[59m';
+
+  /// Sets the underline color from the 256-color palette using colon
+  /// parameters (SGR `58:5:<index>`).
+  static String underlineColor256(int index) => '\x1b[58:5:${index}m';
+
+  /// Sets the underline color using true color with colon parameters
+  /// (SGR `58:2::<r>:<g>:<b>`).
+  static String underlineColorRgb(int r, int g, int b) =>
+      '\x1b[58:2::$r:$g:${b}m';
+
+  /// Sets the underline color from the 256-color palette using semicolon
+  /// parameters (SGR `58;5;<index>`).
+  static String underlineColor256Semicolon(int index) => '\x1b[58;5;${index}m';
+
   // ─────────────────────────────────────────────────────────────────────────────
   // Window/Terminal Control
   // ─────────────────────────────────────────────────────────────────────────────
@@ -451,6 +593,30 @@ abstract final class Ansi {
 
   /// Resets the terminal progress bar (OSC 9;4).
   static const resetProgressBar = '\x1b]9;4;0;0\x07';
+
+  /// Sets the terminal foreground color (OSC 10) to [color].
+  static String setForegroundColor(String color) => '\x1b]10;$color\x07';
+
+  /// Sets the terminal background color (OSC 11) to [color].
+  static String setBackgroundColor(String color) => '\x1b]11;$color\x07';
+
+  /// Sets the terminal cursor color (OSC 12) to [color].
+  static String setCursorColor(String color) => '\x1b]12;$color\x07';
+
+  /// Resets the terminal foreground color to its default (OSC 110).
+  static const resetForegroundColor = '\x1b]110\x07';
+
+  /// Resets the terminal background color to its default (OSC 111).
+  static const resetBackgroundColor = '\x1b]111\x07';
+
+  /// Resets the terminal cursor color to its default (OSC 112).
+  static const resetCursorColor = '\x1b]112\x07';
+
+  /// Returns a DECSCUSR cursor-style sequence for [code].
+  ///
+  /// [code] is the numeric shape code from `CursorShape.encode` (for example
+  /// `1` for a blinking block). Note the space before the final `q`.
+  static String cursorStyle(int code) => '\x1b[$code q';
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Kitty Keyboard Protocol
@@ -474,6 +640,15 @@ abstract final class Ansi {
 
   /// Resets the Kitty keyboard protocol flags to 0.
   static const resetKittyKeyboard = '\x1b[>0u';
+
+  /// Pushes Kitty keyboard protocol [flags] (CSI > flags u).
+  ///
+  /// Unlike [kittyKeyboard] this form has no separator before `u`, matching the
+  /// Ultraviolet renderer's keyboard-enhancement push sequence.
+  static String pushKittyKeyboard(int flags) => '\x1b[>${flags}u';
+
+  /// Pops the most recent Kitty keyboard protocol flags (CSI < u).
+  static const popKittyKeyboard = '\x1b[<u';
 
   /// Kitty keyboard protocol flags.
   static const kittyDisambiguateEscapeCodes = 1;
@@ -546,6 +721,23 @@ abstract final class Ansi {
 
   /// Resets background color to default.
   static const bgDefault = '\x1b[49m';
+
+  /// Returns an SGR (1006) mouse report for [button] at 1-based
+  /// [column]/[row].
+  ///
+  /// Set [release] for the `m` final byte; otherwise the `M` press/motion form
+  /// is emitted.
+  static String mouseSgr(
+    int button,
+    int column,
+    int row, {
+    bool release = false,
+  }) => '\x1b[<$button;$column;$row${release ? 'm' : 'M'}';
+
+  /// Returns a URXVT (1015) mouse report for [button] at 1-based
+  /// [column]/[row].
+  static String mouseUrxvt(int button, int column, int row) =>
+      '\x1b[$button;$column;${row}M';
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Utility Methods

@@ -629,12 +629,12 @@ final class DebugOverlayModel {
     // hyperlink). Restore the base pen at the suffix boundary below.
     buf
       ..write(Ansi.reset)
-      ..write('\x1b]8;;\x1b\\')
+      ..write(uv.UvAnsi.resetHyperlinkSt())
       ..write(uv.clipAnsiByCells(overlay, 0, overlayVisLen))
       // Cutting at the final visible cell may omit trailing pen resets.
       // A default-styled suffix has no opening state of its own.
       ..write(Ansi.reset)
-      ..write('\x1b]8;;\x1b\\');
+      ..write(uv.UvAnsi.resetHyperlinkSt());
 
     final endX = x + overlayVisLen;
     if (baseVisLen > endX) {

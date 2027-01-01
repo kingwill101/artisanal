@@ -260,7 +260,7 @@ class DefaultColor extends Color {
       return '';
     }
 
-    if (underline) return '\x1b[59m';
+    if (underline) return Ansi.underlineColorDefault;
     return background ? Ansi.bgDefault : Ansi.fgDefault;
   }
 
@@ -315,7 +315,7 @@ class AnsiColor extends Color {
 
     if (underline) {
       // SGR 58 uses xterm-style colon parameters for underline color.
-      return '\x1B[58:5:${code}m';
+      return Ansi.underlineColor256(code);
     }
     return background ? Ansi.bg256(code) : Ansi.fg256(code);
   }
@@ -438,9 +438,9 @@ class CompleteColor extends Color {
           // Note: Underline color (SGR 58) does not have 16-color variants,
           // but we use 58;5;N as a fallback if needed.
           if (underline) {
-            return '\x1B[58;5;${code}m';
+            return Ansi.underlineColor256Semicolon(code);
           }
-          return '\x1B[${p + code}m';
+          return Ansi.sgr('${p + code}');
         }
         // Fall through to ansi256
         continue ansi256Case;
@@ -448,8 +448,8 @@ class CompleteColor extends Color {
       case ColorProfile.ansi256:
         if (ansi256 != null) {
           final code = int.tryParse(ansi256!) ?? 0;
-          final p = underline ? 58 : (background ? 48 : 38);
-          return '\x1B[$p;5;${code}m';
+          if (underline) return Ansi.underlineColor256Semicolon(code);
+          return background ? Ansi.bg256(code) : Ansi.fg256(code);
         }
         // Fall through to trueColor
         continue trueColorCase;

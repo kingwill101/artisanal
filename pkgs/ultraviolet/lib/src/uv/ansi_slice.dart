@@ -5,6 +5,7 @@
 /// at cut boundaries.
 library;
 
+import '../ansi.dart' show Ansi;
 import 'ansi.dart' as uv_ansi;
 import 'cell.dart';
 import 'styled_string.dart' show SgrParam, StyleState, readStyle;
@@ -257,7 +258,8 @@ List<_Token> _tokenizeAnsi(String input) {
         // silently corrupt the image payload.
         if (next == 0x5F && _kittyChunkHasMore(raw)) {
           final chunks = StringBuffer()..write(raw);
-          while (end + 2 < input.length && input.startsWith('\x1b_G', end)) {
+          while (end + 2 < input.length &&
+              input.startsWith('${Ansi.apc}G', end)) {
             final chunkEnd = _findStringTerminator(input, end + 3);
             final chunk = input.substring(end, chunkEnd);
             chunks.write(chunk);
@@ -347,7 +349,9 @@ int _findStringTerminator(String s, int start) {
 /// `Ansi.visibleLength`: Kitty transmit/put actions occupy `c` columns,
 /// Sixel occupies one, everything else is zero-width.
 int _deviceControlWidth(String raw) {
-  if (raw.startsWith('\x1bPq') || raw.startsWith('\x90q')) return 1;
+  if (raw.startsWith(Ansi.sixelIntroducer) || raw.startsWith('\x90q')) {
+    return 1;
+  }
   final params = _kittyDeviceParams(raw);
   if (params == null) return 0;
   var action = '';
@@ -368,9 +372,9 @@ int _deviceControlWidth(String raw) {
 
 String? _kittyDeviceParams(String raw) {
   String body;
-  if (raw.startsWith('\x1b_G') &&
-      (raw.endsWith('\x1b\\') || raw.endsWith('\x07'))) {
-    body = raw.endsWith('\x07')
+  if (raw.startsWith('${Ansi.apc}G') &&
+      (raw.endsWith(Ansi.st) || raw.endsWith(Ansi.bel))) {
+    body = raw.endsWith(Ansi.bel)
         ? raw.substring(3, raw.length - 1)
         : raw.substring(3, raw.length - 2);
   } else if (raw.startsWith('\x9fG') && raw.endsWith('\x9c')) {

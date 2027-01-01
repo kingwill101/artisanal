@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import '../ansi.dart' show Ansi;
 import '../unicode/grapheme.dart' as uni;
+import 'ansi.dart' show UvAnsi;
 import 'event.dart';
 import 'key.dart';
 import 'mouse.dart';
@@ -102,7 +104,9 @@ final class EventEncoder {
     if ((mouse.mod & KeyMod.shift) != 0) cb += 4;
     if ((mouse.mod & KeyMod.alt) != 0) cb += 8;
     if ((mouse.mod & KeyMod.ctrl) != 0) cb += 16;
-    return _ascii('\x1b[<$cb;${mouse.x + 1};${mouse.y + 1}$finalByte');
+    return _ascii(
+      Ansi.mouseSgr(cb, mouse.x + 1, mouse.y + 1, release: finalByte == 'm'),
+    );
   }
 }
 
@@ -323,7 +327,7 @@ List<int> _encodeNamedSpecialKey(Key key) {
       return _encodeKittyKey(key);
     case keyTab:
       if (mods == 0) return const <int>[0x09];
-      if (mods == KeyMod.shift) return _ascii('\x1b[Z');
+      if (mods == KeyMod.shift) return _ascii(UvAnsi.cursorBackwardTab(1));
       if (mods == KeyMod.alt) return const <int>[0x1b, 0x09];
       return _encodeKittyKey(key);
     case keyBackspace:
@@ -360,7 +364,9 @@ List<int> _encodeNamedSpecialKey(Key key) {
   final functionOffset = key.code - keyF1;
   if (functionOffset >= 0 && functionOffset < 4) {
     if (mods == 0) {
-      return _ascii('\x1bO${String.fromCharCode(0x50 + functionOffset)}');
+      return _ascii(
+        Ansi.ss3Sequence(String.fromCharCode(0x50 + functionOffset)),
+      );
     }
     return _tildeKeySequence(_legacyFunctionKeyCodes[functionOffset], mods);
   }
@@ -436,7 +442,7 @@ List<int> _encodeKittyKey(Key key, {int? eventType}) {
     }
     textField = ';${codePoints.single}';
   }
-  return _ascii('\x1b[$param0;$modField${textField}u');
+  return _ascii(Ansi.csiSequence('$param0;$modField$textField', 'u'));
 }
 
 int? _kittySpecialCodepoint(int code) {
@@ -477,13 +483,15 @@ int? _kittySpecialCodepoint(int code) {
 }
 
 List<int> _cursorKeySequence(String finalByte, int mods) {
-  if (mods == 0) return _ascii('\x1b[$finalByte');
-  return _ascii('\x1b[1;${_xtermModifierBits(mods) + 1}$finalByte');
+  if (mods == 0) return _ascii(Ansi.csiSequence('', finalByte));
+  return _ascii(
+    Ansi.csiSequence('1;${_xtermModifierBits(mods) + 1}', finalByte),
+  );
 }
 
 List<int> _tildeKeySequence(int code, int mods) {
-  if (mods == 0) return _ascii('\x1b[$code~');
-  return _ascii('\x1b[$code;${_xtermModifierBits(mods) + 1}~');
+  if (mods == 0) return _ascii(Ansi.csiSequence('$code', '~'));
+  return _ascii(Ansi.csiSequence('$code;${_xtermModifierBits(mods) + 1}', '~'));
 }
 
 int _xtermModifierBits(int mod) {

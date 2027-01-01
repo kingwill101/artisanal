@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Ansi` gained additive builders backed by Ultraviolet for OSC 4/10/11/12
+  colors, OSC 52 clipboard, device/window/mode queries, DCS/OSC/SGR helpers,
+  mouse reports, cursor style, and kitty keyboard push/pop; remaining hardcoded
+  ANSI literals in style, markdown, TUI, terminal, and link code now use them.
 - Internal cleanup: hardcoded ANSI sequences, status glyphs, box-drawing characters, progress/block glyph tables, FPS timing literals, and tab-width defaults now reference the existing canonical constants (`Ansi`, `UvAnsi`, `StatusChars`, `BlockShades`, `LineChars`, `DotChars`, `Arrows`, `EllipsisChars`, `PanelBoxChars`); rendered output is unchanged.
 - Embedded consoles can set the width and height of `ConsoleBackendTerminal` to match their display.
 - Animated task redraws now home the cursor before erasing (full-width frames previously staircased), and prints made from inside a running `console.task` (e.g. `console.text` progress notes) suspend the frame, print on their own line, and redraw — see `Console.suspendInlineAnimation`. `ConsoleDefaults.runWithBackend` also accepts an ambient `terminalWidth` that new consoles inherit for formatting output to an embedder's pane.

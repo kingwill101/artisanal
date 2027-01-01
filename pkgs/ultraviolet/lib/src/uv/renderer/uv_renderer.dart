@@ -697,13 +697,13 @@ final class UvTerminalRenderer extends TerminalRenderer {
   /// Pushes keyboard enhancements (Kitty Keyboard Protocol).
   @override
   void pushKeyboardEnhancements(int flags) {
-    _buf.write('\x1b[>${flags}u');
+    _buf.write(Ansi.pushKittyKeyboard(flags));
   }
 
   /// Pops keyboard enhancements (Kitty Keyboard Protocol).
   @override
   void popKeyboardEnhancements() {
-    _buf.write('\x1b[<u');
+    _buf.write(Ansi.popKittyKeyboard);
   }
 
   /// Queries keyboard enhancements (Kitty Keyboard Protocol).
@@ -715,61 +715,61 @@ final class UvTerminalRenderer extends TerminalRenderer {
   /// Queries primary device attributes.
   @override
   void queryPrimaryDeviceAttributes() {
-    _buf.write('\x1b[?c');
+    _buf.write(Ansi.requestPrimaryDeviceAttributesPrivate);
   }
 
   /// Queries secondary device attributes.
   @override
   void querySecondaryDeviceAttributes() {
-    _buf.write('\x1b[>c');
+    _buf.write(Ansi.requestSecondaryDeviceAttributes);
   }
 
   /// Queries tertiary device attributes.
   @override
   void queryTertiaryDeviceAttributes() {
-    _buf.write('\x1b[=c');
+    _buf.write(Ansi.requestTertiaryDeviceAttributes);
   }
 
   /// Queries the terminal version string.
   @override
   void queryTerminalVersion() {
-    _buf.write('\x1b[>0q');
+    _buf.write(Ansi.requestTerminalVersion);
   }
 
   /// Queries Kitty Graphics support.
   @override
   void queryKittyGraphics() {
     // Use a random id=31 to query support.
-    _buf.write('\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\');
+    _buf.write(UvAnsi.queryKittyGraphics);
   }
 
   /// Queries the terminal background color.
   @override
   void queryBackgroundColor() {
-    _buf.write('\x1b]11;?\x1b\\');
+    _buf.write(Ansi.requestBackgroundColorSt);
   }
 
   /// Queries the terminal foreground color.
   @override
   void queryForegroundColor() {
-    _buf.write('\x1b]10;?\x1b\\');
+    _buf.write(Ansi.requestForegroundColorSt);
   }
 
   /// Queries the terminal cursor color.
   @override
   void queryCursorColor() {
-    _buf.write('\x1b]12;?\x1b\\');
+    _buf.write(Ansi.requestCursorColorSt);
   }
 
   /// Queries the terminal light/dark color-scheme preference.
   @override
   void queryColorScheme() {
-    _buf.write('\x1b[?996n');
+    _buf.write(Ansi.requestColorScheme);
   }
 
   /// Queries a color from the terminal palette.
   void queryColorPalette(int index) {
-    _buf.write('\x1b]4;$index;?\x1b\\');
+    _buf.write(Ansi.requestColorPalette(index, useSt: true));
   }
 
   /// Marks the screen as needing a full erase on the next render.
@@ -1448,10 +1448,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
     final br = _sgrByte[color_utils.clampRgbChannel(bg.r)];
     final bgGreen = _sgrByte[color_utils.clampRgbChannel(bg.g)];
     final bb = _sgrByte[color_utils.clampRgbChannel(bg.b)];
-    _buf.write(
-      '\x1b[38;2;$fr;$fgGreen;$fb;48;2;$br;$bgGreen;$bb'
-      'm',
-    );
+    _buf.write(Ansi.sgr('38;2;$fr;$fgGreen;$fb;48;2;$br;$bgGreen;$bb'));
   }
 
   void _writeSimpleRgbDiffCode(UvRgb? color, bool fg) {
@@ -1588,7 +1585,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
       Ansi.escape,
       '${Ansi.escape}${Ansi.escape}',
     );
-    return '\x1bPtmux;$escaped${Ansi.st}';
+    return Ansi.dcsSequence('tmux;$escaped');
   }
 
   void _putCellLR(Buffer? newbuf, Cell? cell) {

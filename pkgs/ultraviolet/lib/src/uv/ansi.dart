@@ -153,6 +153,23 @@ abstract final class UvAnsi {
   /// Returns the OSC 8 sequence that clears the current hyperlink.
   static String resetHyperlink() => setHyperlink('', '');
 
+  /// Returns an OSC 8 hyperlink sequence for [url] and [params], terminated by
+  /// ST (ESC \\) instead of BEL.
+  static String setHyperlinkSt(String url, String params) {
+    // OSC 8: ESC ] 8 ; params ; url ST
+    return '\x1b]8;$params;$url\x1b\\';
+  }
+
+  /// Returns the ST-terminated OSC 8 sequence that clears the current
+  /// hyperlink.
+  static String resetHyperlinkSt() => setHyperlinkSt('', '');
+
+  /// Queries terminal support for the Kitty Graphics Protocol.
+  ///
+  /// Uses a random image id of `31`; terminals reply with an APC response.
+  static const queryKittyGraphics =
+      '\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\';
+
   // Synchronized output (DEC private mode 2026).
   //
   // Wrapping a frame's output in BSU/ESU tells the terminal to buffer all

@@ -9,6 +9,7 @@
 /// {@macro artisanal_uv_renderer_overview}
 library;
 
+import '../ansi.dart' show Ansi;
 import '../colorprofile/convert.dart' as cpconv;
 import '../colorprofile/profile.dart' as cp;
 
@@ -148,7 +149,7 @@ String styleToSgr(UvStyle style) {
     _cacheSgr(style, UvAnsi.resetStyle);
     return UvAnsi.resetStyle;
   }
-  final result = '\x1b[${sb.toString()}m';
+  final result = Ansi.sgr(sb.toString());
   _cacheSgr(style, result);
   return result;
 }
@@ -287,7 +288,7 @@ String styleDiff(UvStyle? from, UvStyle? to) {
   }
 
   if (!sep) return '';
-  return '\x1b[${sb.toString()}m';
+  return Ansi.sgr(sb.toString());
 }
 
 /// Returns the cheaper SGR transition from [from] to [to].
@@ -318,15 +319,12 @@ String? _simpleRgbStyleToSgr(UvStyle style) {
   final fgParams = fg == null ? null : _rgbParams(fg);
   final bgParams = bg == null ? null : _rgbParams(bg);
   if (fg != null && bg != null) {
-    return '\x1b[38;2;${fgParams!};48;2;${bgParams!}'
-        'm';
+    return Ansi.sgr('38;2;${fgParams!};48;2;${bgParams!}');
   }
   if (fg != null) {
-    return '\x1b[38;2;${fgParams!}'
-        'm';
+    return Ansi.sgr('38;2;${fgParams!}');
   }
-  return '\x1b[48;2;${bgParams!}'
-      'm';
+  return Ansi.sgr('48;2;${bgParams!}');
 }
 
 String? _simpleRgbStyleDiff(UvStyle from, UvStyle? to) {
@@ -344,15 +342,12 @@ String? _simpleRgbStyleDiff(UvStyle from, UvStyle? to) {
   final fgCode = fgChanged ? _simpleRgbDiffCode(toFg, _ColorTarget.fg) : null;
   final bgCode = bgChanged ? _simpleRgbDiffCode(toBg, _ColorTarget.bg) : null;
   if (fgCode != null && bgCode != null) {
-    return '\x1b[$fgCode;$bgCode'
-        'm';
+    return Ansi.sgr('$fgCode;$bgCode');
   }
   if (fgCode != null) {
-    return '\x1b[$fgCode'
-        'm';
+    return Ansi.sgr(fgCode);
   }
-  return '\x1b[$bgCode'
-      'm';
+  return Ansi.sgr(bgCode!);
 }
 
 bool _isSimpleRgbStyle(UvStyle style) =>

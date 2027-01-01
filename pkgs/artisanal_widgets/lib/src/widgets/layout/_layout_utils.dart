@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
+import 'package:artisanal/terminal.dart' show Ansi;
 import 'package:artisanal/runtime.dart' show View, TuiTrace, TraceTag;
 import 'package:artisanal/uv.dart'
     show
@@ -253,7 +254,7 @@ bool hasUnsupportedPlainContainerControls(String text) {
 }
 
 bool _mayLeaveTerminalStateOpen(String line) {
-  return line.contains('\x1b[') || line.contains('\x9b');
+  return line.contains(Ansi.csi) || line.contains('\x9b');
 }
 
 const _ansiResetStyleForPlainComposition = UvAnsi.resetStyle;

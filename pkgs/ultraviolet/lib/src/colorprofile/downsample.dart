@@ -1,5 +1,6 @@
 library;
 
+import '../ansi.dart';
 import '../uv/ansi.dart';
 import 'convert.dart';
 import 'profile.dart';
@@ -141,7 +142,7 @@ String downsampleSgr(String input, Profile profile) {
       return UvAnsi.resetStyle;
     }
 
-    return '\x1B[${out.join(';')}m';
+    return Ansi.sgr(out.join(';'));
   });
 }
 

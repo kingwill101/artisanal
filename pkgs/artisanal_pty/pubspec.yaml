@@ -18,6 +18,7 @@ dependencies:
   artisanal_widgets: ^0.5.0
   characters: ^1.4.0
   pty2: ^0.5.4
+  ultraviolet: ^0.7.0
 
 dev_dependencies:
   lints: ^6.0.0

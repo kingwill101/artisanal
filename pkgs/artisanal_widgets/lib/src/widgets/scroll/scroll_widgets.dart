@@ -2857,13 +2857,14 @@ bool _needsScrollbarCanvasComposition(String content) {
 }
 
 bool _hasUnsupportedScrollbarFastPathControls(String text) {
-  var escapeIndex = text.indexOf('\x1b');
+  final escape = terminal_keys.Ansi.escape;
+  var escapeIndex = text.indexOf(escape);
   while (escapeIndex >= 0) {
     if (escapeIndex + 1 >= text.length) return true;
     final next = text.codeUnitAt(escapeIndex + 1);
     if (next == 0x5B) {
       // CSI, including SGR, is safe for line-wise composition.
-      escapeIndex = text.indexOf('\x1b', escapeIndex + 2);
+      escapeIndex = text.indexOf(escape, escapeIndex + 2);
       continue;
     }
     if (next == 0x5D) {
@@ -2871,7 +2872,7 @@ bool _hasUnsupportedScrollbarFastPathControls(String text) {
       // content side while appending a separate scrollbar column.
       final osc8End = _safeOsc8End(text, escapeIndex);
       if (osc8End < 0) return true;
-      escapeIndex = text.indexOf('\x1b', osc8End);
+      escapeIndex = text.indexOf(escape, osc8End);
       continue;
     }
     if (next == 0x5F) {
@@ -2880,7 +2881,7 @@ bool _hasUnsupportedScrollbarFastPathControls(String text) {
       // reparses the complete frame into cells before emitting terminal output.
       final kittyEnd = _safeKittyGraphicsEnd(text, escapeIndex);
       if (kittyEnd < 0) return true;
-      escapeIndex = text.indexOf('\x1b', kittyEnd);
+      escapeIndex = text.indexOf(escape, kittyEnd);
       continue;
     }
     return true;
@@ -2895,18 +2896,18 @@ bool _hasUnsupportedScrollbarFastPathControls(String text) {
 }
 
 bool _mayLeaveTerminalStateOpen(String line) {
-  return line.contains('\x1b[') ||
+  return line.contains(terminal_keys.Ansi.csi) ||
       line.contains('\x9b') ||
-      line.contains('\x1b]8;');
+      line.contains('${terminal_keys.Ansi.osc}8;');
 }
 
 String _resetOpenTerminalState(String line) {
   final reset = StringBuffer();
-  if (line.contains('\x1b[') || line.contains('\x9b')) {
+  if (line.contains(terminal_keys.Ansi.csi) || line.contains('\x9b')) {
     reset.write(_ansiResetStyle);
   }
-  if (line.contains('\x1b]8;')) {
-    reset.write(_osc8Reset);
+  if (line.contains('${terminal_keys.Ansi.osc}8;')) {
+    reset.write(UvAnsi.resetHyperlinkSt());
   }
   return reset.toString();
 }
@@ -2965,7 +2966,6 @@ int _stringTerminatorEnd(String text, int start) {
 }
 
 const _ansiResetStyle = UvAnsi.resetStyle;
-const _osc8Reset = '\x1b]8;;\x1b\\';
 
 String _renderScrollbar({
   required ScrollController controller,

@@ -2280,10 +2280,8 @@ class Style {
     }
     if (source.isEmpty || styled.isEmpty) return styled;
     final params = _hyperlinkParams;
-    final open = params.isEmpty
-        ? '\x1b]8;;${_hyperlinkUrl!}\x1b\\'
-        : '\x1b]8;$params;${_hyperlinkUrl!}\x1b\\';
-    const close = '\x1b]8;;\x1b\\';
+    final open = uv_wrap.UvAnsi.setHyperlinkSt(_hyperlinkUrl!, params);
+    final close = uv_wrap.UvAnsi.resetHyperlinkSt();
     if (!styled.contains('\n')) return '$open$styled$close';
     return styled
         .split('\n')
@@ -2358,10 +2356,10 @@ class Style {
         final start = switch (style) {
           UnderlineStyle.none => '',
           UnderlineStyle.single => Ansi.underline,
-          UnderlineStyle.double => '\x1b[21m',
-          UnderlineStyle.curly => '\x1b[4:3m',
-          UnderlineStyle.dotted => '\x1b[4:4m',
-          UnderlineStyle.dashed => '\x1b[4:5m',
+          UnderlineStyle.double => Ansi.doubleUnderline,
+          UnderlineStyle.curly => Ansi.curlyUnderline,
+          UnderlineStyle.dotted => Ansi.dottedUnderline,
+          UnderlineStyle.dashed => Ansi.dashedUnderline,
         };
         if (start.isNotEmpty) {
           // Underline color must be applied *within* the underline span.
@@ -2375,7 +2373,7 @@ class Style {
             );
             if (ansi.isNotEmpty) {
               prefix.write(ansi);
-              suffix.write('\x1b[59m');
+              suffix.write(Ansi.underlineColorDefault);
             }
           }
           suffix.write(Ansi.underlineOff);

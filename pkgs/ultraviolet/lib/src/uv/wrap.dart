@@ -9,6 +9,7 @@
 /// {@macro artisanal_uv_performance_tips}
 library;
 
+import '../ansi.dart' show Ansi;
 import 'ansi.dart';
 import 'cell.dart';
 import 'color_utils.dart' as color_utils;
@@ -286,7 +287,7 @@ String _styleToSgr(UvStyle style) {
   addColor('bg', style.bg);
   addColor('ul', style.underlineColor);
 
-  return '\x1b[${codes.join(';')}m';
+  return Ansi.sgr(codes.join(';'));
 }
 
 // --- Minimal tokenization / SGR + OSC8 decoding -----------------------------

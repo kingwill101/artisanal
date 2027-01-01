@@ -4,6 +4,7 @@ import 'dart:io' as io;
 
 import '../style/color.dart';
 import '../tui/model.dart';
+import 'ansi.dart';
 import '../tui/program.dart';
 import '../tui/program_host_io.dart' show socketHost;
 import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
@@ -103,7 +104,7 @@ final class SocketTerminalHostServer implements TerminalHostServer {
   static String resizeControlSequence({
     required int width,
     required int height,
-  }) => '\x1b]9999;$width;$height\x07';
+  }) => Ansi.oscSequence('9999;$width;$height');
 
   /// Encodes [resizeControlSequence] as bytes for transport over a socket.
   static List<int> resizeControlBytes({

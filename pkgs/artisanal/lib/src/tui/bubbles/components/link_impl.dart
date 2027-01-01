@@ -36,7 +36,7 @@ class LinkComponent extends DisplayComponent {
         '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText${Ansi.reset}';
+      return '${Ansi.sgrParams(const [4, 34])}$linkText${Ansi.reset}';
     }
 
     return linkText;
@@ -92,7 +92,7 @@ class LinkGroupComponent extends DisplayComponent {
         '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText${Ansi.reset}';
+      return '${Ansi.sgrParams(const [4, 34])}$linkText${Ansi.reset}';
     }
 
     return linkText;
@@ -111,7 +111,7 @@ class LinkGroupComponent extends DisplayComponent {
         '${UvAnsi.setHyperlink(url, params)}$displayText${UvAnsi.resetHyperlink()}';
 
     if (styled) {
-      return '\x1B[4;34m$linkText${Ansi.reset}';
+      return '${Ansi.sgrParams(const [4, 34])}$linkText${Ansi.reset}';
     }
 
     return linkText;

@@ -344,7 +344,7 @@ class Cmd {
   static Cmd setClipboard(String text, {String selection = 'c'}) {
     final sel = selection.isEmpty ? 'c' : selection[0];
     final payload = base64.encode(utf8.encode(text));
-    return writeRaw('\x1b]52;$sel;$payload\x07');
+    return writeRaw(term_ansi.Ansi.setClipboard(sel, payload));
   }
 
   /// Set clipboard using external helpers when possible, with OSC 52 fallback.
@@ -420,7 +420,7 @@ class Cmd {
   /// When supported, UV input decoding will emit a [ClipboardMsg].
   static Cmd requestClipboard({String selection = 'c'}) {
     final sel = selection.isEmpty ? 'c' : selection[0];
-    return writeRaw('\x1b]52;$sel;?\x07');
+    return writeRaw(term_ansi.Ansi.requestClipboard(sel));
   }
 
   /// Request the terminal to report primary device attributes (DA1).
@@ -477,7 +477,8 @@ class Cmd {
   ///
   /// Terminals that support xterm window ops respond to `CSI 18 t` with
   /// `CSI 8 ; <rows> ; <cols> t`, which UV decoding maps to [WindowSizeMsg].
-  static Cmd requestWindowSizeReport() => writeRaw('\x1b[18t');
+  static Cmd requestWindowSizeReport() =>
+      writeRaw(term_ansi.Ansi.requestWindowSize);
 
   /// Request the terminal to report the current cursor position.
   ///
@@ -491,20 +492,22 @@ class Cmd {
   /// Terminals that support xterm window ops respond to `CSI 14 t` with
   /// `CSI 4 ; <height> ; <width> t`, which UV decoding maps to
   /// [WindowPixelSizeMsg].
-  static Cmd requestWindowPixelSizeReport() => writeRaw('\x1b[14t');
+  static Cmd requestWindowPixelSizeReport() =>
+      writeRaw(term_ansi.Ansi.requestWindowPixelSize);
 
   /// Request the terminal to report its cell size in pixels.
   ///
   /// Terminals that support xterm window ops respond to `CSI 16 t` with
   /// `CSI 6 ; <height> ; <width> t`, which UV decoding maps to [CellSizeMsg].
-  static Cmd requestCellSizeReport() => writeRaw('\x1b[16t');
+  static Cmd requestCellSizeReport() =>
+      writeRaw(term_ansi.Ansi.requestCellSize);
 
   /// Request the terminal to report the current state of a terminal mode.
   ///
   /// When UV input decoding is enabled, xterm-style mode replies such as
   /// `CSI ? 2004 ; 1 $ y` are translated to [ModeReportMsg].
   static Cmd requestModeReport(int mode, {bool private = true}) =>
-      writeRaw('\x1b[${private ? '?' : ''}$mode\$p');
+      writeRaw(term_ansi.Ansi.requestMode(mode, private: private));
 
   /// Request the terminal to report its light/dark color-scheme preference.
   ///
@@ -843,7 +846,7 @@ class Cmd {
   /// This sends OSC 4 ; [index] ; ? to the terminal. The terminal will respond
   /// with an OSC 4 sequence which is decoded into a [ColorPaletteMsg].
   static Cmd requestColorPalette(int index) =>
-      Cmd(() async => WriteRawMsg('\x1b]4;$index;?\x07'));
+      Cmd(() async => WriteRawMsg(term_ansi.Ansi.requestColorPalette(index)));
 
   /// A command that sends a message immediately.
   ///

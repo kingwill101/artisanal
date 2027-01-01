@@ -51,7 +51,7 @@ class RenderSelectableText extends RenderBox {
       }
       baseLines.add(line);
       baseLineWidths.add(width);
-      baseLineHasAnsi.add(line.contains('\x1b'));
+      baseLineHasAnsi.add(line.contains(Ansi.escape));
     }
 
     _cachedBaseLines = List.unmodifiable(baseLines);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added canonical ANSI builders for OSC 8 ST hyperlinks, OSC 4/10/11/12 color
+  queries and setters/resets, OSC 52 clipboard, window and mode reports, DCS/APC
+  sequences, mouse reports, kitty keyboard push/pop queries, and SGR underline
+  styles/colors; production code now uses these instead of literal escapes.
 - Internal cleanup: hardcoded ANSI/OSC sequences and 1-second/one-second-micros literals now reference the existing canonical constants (`Ansi`, `UvAnsi`, `_oneSecondMicros`); emitted output is unchanged.
 - `DomTerminalRenderer` now extends `TerminalRenderer` (with `width()`, `height()`, `resize()`, and no-op `flush()` in addition to its existing `render()`/`dispose()`), so the selectable DOM grid can be plugged into renderer-agnostic browser hosts alongside `CanvasTerminalRenderer`.
 - Added `renderHtml` for portable terminal snapshots and `DomTerminalRenderer` for selectable browser output with incremental span updates.

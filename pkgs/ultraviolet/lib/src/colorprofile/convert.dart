@@ -156,7 +156,7 @@ String sgrColor({
     if (underline) {
       // SGR 58 uses xterm-style colon parameters for underline color.
       // Example: ESC[58:2::R:G:Bm
-      return '\x1B[58:2::${rgb.r}:${rgb.g}:${rgb.b}m';
+      return Ansi.underlineColorRgb(rgb.r, rgb.g, rgb.b);
     }
     return background
         ? Ansi.bgRgb(rgb.r, rgb.g, rgb.b)
@@ -171,7 +171,7 @@ String sgrColor({
             : (ansi16 != null ? _ansi16ToAnsi256(ansi16) : 0));
     if (underline) {
       // SGR 58 uses colon parameters for underline color.
-      return '\x1B[58:5:${idx}m';
+      return Ansi.underlineColor256(idx);
     }
     return background ? Ansi.bg256(idx) : Ansi.fg256(idx);
   }
@@ -185,7 +185,7 @@ String sgrColor({
             ? rgbToAnsi256(rgb.r, rgb.g, rgb.b)
             : (ansi16 != null ? _ansi16ToAnsi256(ansi16) : 0));
     // SGR 58 uses colon parameters for underline color.
-    return '\x1B[58:5:${idx}m';
+    return Ansi.underlineColor256(idx);
   }
 
   final idx16 =

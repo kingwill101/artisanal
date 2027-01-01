@@ -88,7 +88,7 @@ class SixelImage {
     final buffer = StringBuffer();
 
     // DCS (Device Control String) start with Sixel introducer.
-    buffer.write('\x1bPq');
+    buffer.write(Ansi.sixelIntroducer);
 
     // Declare a 1:1 pixel aspect ratio and the encoded raster dimensions.
     // Terminals like foot can otherwise apply their own defaults and render

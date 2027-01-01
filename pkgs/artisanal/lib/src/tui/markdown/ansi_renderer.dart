@@ -1406,11 +1406,11 @@ class AnsiRenderer implements NodeVisitor {
     final href = _htmlAttributeValue(element, 'href');
     buffer.write(_styleToAnsiOpen(options.linkStyle ?? _defaultLinkStyle()));
     if (options.hyperlinks && href.isNotEmpty) {
-      buffer.write('\x1b]8;;$href\x1b\\');
+      buffer.write(uv_wrap.UvAnsi.setHyperlinkSt(href, ''));
     }
     _renderHtmlChildren(element, buffer, context);
     if (options.hyperlinks && href.isNotEmpty) {
-      buffer.write('\x1b]8;;\x1b\\');
+      buffer.write(uv_wrap.UvAnsi.resetHyperlinkSt());
     }
     buffer.write(_contextualReset);
   }
@@ -1786,14 +1786,14 @@ class AnsiRenderer implements NodeVisitor {
 
     // Add OSC 8 hyperlink if enabled and URL is available
     if (options.hyperlinks && _pendingLinkUrl != null) {
-      _activeBuffer.write('\x1b]8;;${_pendingLinkUrl!}\x1b\\');
+      _activeBuffer.write(uv_wrap.UvAnsi.setHyperlinkSt(_pendingLinkUrl!, ''));
     }
   }
 
   void _endLink() {
     // Close OSC 8 hyperlink if enabled
     if (options.hyperlinks && _pendingLinkUrl != null) {
-      _activeBuffer.write('\x1b]8;;\x1b\\');
+      _activeBuffer.write(uv_wrap.UvAnsi.resetHyperlinkSt());
     }
 
     _activeBuffer.write(_contextualReset);
@@ -1973,7 +1973,7 @@ class AnsiRenderer implements NodeVisitor {
 
     // Add SGR codes
     if (codes.isNotEmpty) {
-      buffer.write('\x1b[${codes.join(';')}m');
+      buffer.write(Ansi.sgr(codes.join(';')));
     }
 
     // Add foreground color

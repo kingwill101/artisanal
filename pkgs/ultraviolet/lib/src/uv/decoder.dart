@@ -24,6 +24,7 @@ library;
 
 import 'dart:convert';
 
+import '../ansi.dart' show Ansi;
 import 'event.dart';
 import 'key.dart';
 import 'mouse.dart';
@@ -2011,7 +2012,7 @@ Event parseTertiaryDevAttrs(List<int> data) {
     );
   } catch (_) {
     final s = String.fromCharCodes(data);
-    return UnknownDcsEvent('\x1bP!|$s\x1b\\');
+    return UnknownDcsEvent(Ansi.dcsSequence('!|$s'));
   }
 }
 

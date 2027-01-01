@@ -1,4 +1,5 @@
 import 'package:ultraviolet/core.dart' as uv;
+import 'package:ultraviolet/ultraviolet.dart' show Ansi;
 
 /// The JSON format version emitted by [TerminalCapture].
 const int terminalCaptureFormatVersion = 1;
@@ -458,16 +459,16 @@ void _validateAnsi(String text) {
           throw const FormatException('only SGR ANSI sequences are supported');
         }
         i = end;
-      } else if (text.startsWith('\x1b]8;', i)) {
-        final st = text.indexOf('\x1b\\', i + 4);
-        final bel = text.indexOf('\x07', i + 4);
+      } else if (text.startsWith('${Ansi.osc}8;', i)) {
+        final st = text.indexOf(Ansi.st, i + 4);
+        final bel = text.indexOf(Ansi.bel, i + 4);
         final usesBel = bel >= 0 && (st < 0 || bel < st);
         final end = usesBel ? bel : st;
         if (end < 0) throw const FormatException('truncated OSC 8 hyperlink');
         final payload = text.substring(i + 4, end);
         if (!payload.contains(';') ||
-            payload.contains('\x1b') ||
-            payload.contains('\x07') ||
+            payload.contains(Ansi.escape) ||
+            payload.contains(Ansi.bel) ||
             !_isSafeLinkText(payload)) {
           throw const FormatException('invalid OSC 8 hyperlink');
         }

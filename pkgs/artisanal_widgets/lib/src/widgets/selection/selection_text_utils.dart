@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:artisanal/style.dart';
+import 'package:artisanal/terminal.dart' show Ansi;
 
 import '../theme/theme.dart' show Theme, currentTheme;
 
@@ -235,7 +236,7 @@ List<String> applySelectionHighlighting(
 
     final hasAnsi = lineHasAnsi != null && i < lineHasAnsi.length
         ? lineHasAnsi[i]
-        : line.contains('\x1b');
+        : line.contains(Ansi.escape);
     line = !hasAnsi
         ? styleRanges(line, [StyleRange(startX, endX, style)])
         : overlayBackgroundRangesPreservingAnsi(line, [
@@ -313,7 +314,7 @@ List<String> applySelectionHighlightingWithRanges(
         : const <StyleRange>[];
     final hasAnsi = lineHasAnsi != null && i < lineHasAnsi.length
         ? lineHasAnsi[i]
-        : line.contains('\x1b');
+        : line.contains(Ansi.escape);
     line = !hasAnsi
         ? styleRanges(line, [StyleRange(startX, endX, defaultStyle)])
         : overlayBackgroundRangesPreservingAnsi(line, [

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Replaced remaining hardcoded escape literals in scroll and selection ANSI
+  checks with canonical `Ansi`/`UvAnsi` constants and builders; output unchanged.
+
 - Widget components now reference the canonical glyph, box-drawing, ANSI, and
   scrollbar-character constants from `artisanal` instead of inline copies,
   with identical rendered output.

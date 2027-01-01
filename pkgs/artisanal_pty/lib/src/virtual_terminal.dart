@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:artisanal/style.dart';
-import 'package:artisanal/terminal.dart' show ProgramStatusStore;
+import 'package:artisanal/terminal.dart' show Ansi, ProgramStatusStore;
 import 'package:characters/characters.dart';
 
 final class _Cell {
@@ -254,10 +254,10 @@ final class VirtualTerminal {
           }
           final next = input.codeUnitAt(end) == 0x07 ? end + 1 : end + 2;
           final sequence = input.substring(i, next);
-          if (sequence.startsWith('\x1b]9;4;')) {
+          if (sequence.startsWith('${Ansi.osc}9;4;')) {
             _programStatus.applyProgress(sequence);
-          } else if (sequence.startsWith('\x1b]7501;') ||
-              sequence.startsWith('\x1b]133;A')) {
+          } else if (sequence.startsWith('${Ansi.osc}7501;') ||
+              sequence.startsWith('${Ansi.osc}133;A')) {
             final reply = _programStatus.applyOsc(sequence);
             if (reply != null) _pendingResponses.write(reply);
           }
@@ -388,8 +388,7 @@ final class VirtualTerminal {
       }
       if (body == '?') {
         _pendingResponses.write(
-          '\x1b[?$keyboardEnhancementFlags'
-          'u',
+          Ansi.csiSequence('?$keyboardEnhancementFlags', 'u'),
         );
         return;
       }
@@ -448,19 +447,19 @@ final class VirtualTerminal {
         if (effective.contains(0)) _sgr = '';
         final remaining = effective.where((value) => value != 0).toList();
         if (remaining.isNotEmpty) {
-          _sgr += '\x1b[${remaining.join(';')}m';
+          _sgr += Ansi.sgr(remaining.join(';'));
         }
       case 'n':
         switch (params.firstOrNull ?? 0) {
           case 5:
-            _pendingResponses.write('\x1b[0n');
+            _pendingResponses.write(Ansi.csiSequence('0', 'n'));
           case 6:
             final row = cursorY.clamp(0, height - 1) + 1;
             final column = cursorX.clamp(0, width - 1) + 1;
-            _pendingResponses.write('\x1b[$row;${column}R');
+            _pendingResponses.write(Ansi.csiSequence('$row;$column', 'R'));
         }
       case 'c':
-        _pendingResponses.write('\x1b[?1;2c');
+        _pendingResponses.write(Ansi.csiSequence('?1;2', 'c'));
     }
   }
 
@@ -559,7 +558,7 @@ final class VirtualTerminal {
       for (var x = 0; x < width; x++) {
         final cell = row[x];
         if (cell.sgr != active) {
-          if (active.isNotEmpty) out.write('\x1b[0m');
+          if (active.isNotEmpty) out.write(Ansi.reset);
           if (cell.sgr.isNotEmpty) out.write(cell.sgr);
           active = cell.sgr;
         }
@@ -569,14 +568,14 @@ final class VirtualTerminal {
             cursorVisible &&
             y == cursorY &&
             x == cursorX.clamp(0, width - 1);
-        if (isCursor) out.write('\x1b[7m');
+        if (isCursor) out.write(Ansi.reverse);
         out.write(cell.text);
         if (isCursor) {
-          out.write('\x1b[27m');
+          out.write(Ansi.reverseOff);
           if (active.isNotEmpty) out.write(active);
         }
       }
-      if (active.isNotEmpty) out.write('\x1b[0m');
+      if (active.isNotEmpty) out.write(Ansi.reset);
       if (y + 1 < height) out.write('\n');
     }
     return out.toString();

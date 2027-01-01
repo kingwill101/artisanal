@@ -1,11 +1,87 @@
 import 'package:artisanal/runtime.dart' show MouseAction, MouseButton, MouseMsg;
 import 'package:artisanal/terminal.dart';
+import 'package:ultraviolet/ultraviolet.dart' as uv;
 
 import 'virtual_terminal.dart' show TerminalMouseTracking;
 
-const _kittyDisambiguate = 1;
-const _kittyReportEvents = 2;
-const _kittyReportAll = 8;
+const _kittyDisambiguate = Ansi.kittyDisambiguateEscapeCodes;
+const _kittyReportEvents = Ansi.kittyReportEventTypes;
+const _kittyReportAll = Ansi.kittyReportAllKeysAsEscapeCodes;
+
+/// Unmodified xterm sequence forms for one Ultraviolet key code.
+final class _KeySequences {
+  const _KeySequences({this.csiFinal, this.csiTilde, this.ss3});
+
+  /// Single-letter CSI form such as `ESC [ A`.
+  final String? csiFinal;
+
+  /// Tilde CSI form such as `ESC [ 5 ~`.
+  final String? csiTilde;
+
+  /// SS3 form such as `ESC O A`.
+  final String? ss3;
+}
+
+/// Reverse lookup derived from Ultraviolet's decoder key table.
+final Map<int, _KeySequences> _reverseKeyTable = _buildReverseKeyTable();
+
+Map<int, _KeySequences> _buildReverseKeyTable() {
+  final table = uv.buildKeysTable(const uv.LegacyKeyEncoding(), 'xterm');
+  final csiFinal = <int, String>{};
+  final csiTilde = <int, String>{};
+  final ss3 = <int, String>{};
+
+  for (final entry in table.entries) {
+    final sequence = entry.key;
+    final key = entry.value;
+    if (key.mod != 0) continue;
+    if (sequence.startsWith('${Ansi.escape}O') && sequence.length == 3) {
+      ss3.putIfAbsent(key.code, () => sequence);
+    } else if (sequence.startsWith(Ansi.csi)) {
+      if (sequence.endsWith('~')) {
+        csiTilde.putIfAbsent(key.code, () => sequence);
+      } else if (sequence.length == 3) {
+        csiFinal.putIfAbsent(key.code, () => sequence);
+      }
+    }
+  }
+
+  final reverse = <int, _KeySequences>{};
+  for (final code in {...csiFinal.keys, ...csiTilde.keys, ...ss3.keys}) {
+    reverse[code] = _KeySequences(
+      csiFinal: csiFinal[code],
+      csiTilde: csiTilde[code],
+      ss3: ss3[code],
+    );
+  }
+  return reverse;
+}
+
+int? _keyCodeForType(KeyType type) => switch (type) {
+  KeyType.up => uv.keyUp,
+  KeyType.down => uv.keyDown,
+  KeyType.right => uv.keyRight,
+  KeyType.left => uv.keyLeft,
+  KeyType.home => uv.keyHome,
+  KeyType.end => uv.keyEnd,
+  KeyType.pageUp => uv.keyPgUp,
+  KeyType.pageDown => uv.keyPgDown,
+  KeyType.delete => uv.keyDelete,
+  KeyType.insert => uv.keyInsert,
+  KeyType.f1 => uv.keyF1,
+  KeyType.f2 => uv.keyF2,
+  KeyType.f3 => uv.keyF3,
+  KeyType.f4 => uv.keyF4,
+  KeyType.f5 => uv.keyF5,
+  KeyType.f6 => uv.keyF6,
+  KeyType.f7 => uv.keyF7,
+  KeyType.f8 => uv.keyF8,
+  KeyType.f9 => uv.keyF9,
+  KeyType.f10 => uv.keyF10,
+  KeyType.f11 => uv.keyF11,
+  KeyType.f12 => uv.keyF12,
+  _ => null,
+};
 
 /// Encodes Artisanal key events as terminal input.
 abstract final class TerminalInputEncoder {
@@ -38,36 +114,53 @@ abstract final class TerminalInputEncoder {
         final code = value.toUpperCase().codeUnitAt(0);
         if (code >= 64 && code <= 95) value = String.fromCharCode(code - 64);
       }
-      return key.alt ? '\x1b$value' : value;
+      return key.alt ? '${Ansi.escape}$value' : value;
     }
     return switch (key.type) {
       KeyType.enter => '\r',
       KeyType.tab => '\t',
       KeyType.backspace => '\x7f',
-      KeyType.escape => '\x1b',
+      KeyType.escape => Ansi.escape,
       KeyType.space => ' ',
-      KeyType.up => applicationCursorKeys ? '\x1bOA' : '\x1b[A',
-      KeyType.down => applicationCursorKeys ? '\x1bOB' : '\x1b[B',
-      KeyType.right => applicationCursorKeys ? '\x1bOC' : '\x1b[C',
-      KeyType.left => applicationCursorKeys ? '\x1bOD' : '\x1b[D',
-      KeyType.home => applicationCursorKeys ? '\x1bOH' : '\x1b[H',
-      KeyType.end => applicationCursorKeys ? '\x1bOF' : '\x1b[F',
-      KeyType.pageUp => '\x1b[5~',
-      KeyType.pageDown => '\x1b[6~',
-      KeyType.delete => '\x1b[3~',
-      KeyType.insert => '\x1b[2~',
-      KeyType.f1 => '\x1bOP',
-      KeyType.f2 => '\x1bOQ',
-      KeyType.f3 => '\x1bOR',
-      KeyType.f4 => '\x1bOS',
-      KeyType.f5 => '\x1b[15~',
-      KeyType.f6 => '\x1b[17~',
-      KeyType.f7 => '\x1b[18~',
-      KeyType.f8 => '\x1b[19~',
-      KeyType.f9 => '\x1b[20~',
-      KeyType.f10 => '\x1b[21~',
-      KeyType.f11 => '\x1b[23~',
-      KeyType.f12 => '\x1b[24~',
+      _ => _legacyNamedKeySequence(
+        key.type,
+        applicationCursorKeys: applicationCursorKeys,
+      ),
+    };
+  }
+
+  static String _legacyNamedKeySequence(
+    KeyType type, {
+    required bool applicationCursorKeys,
+  }) {
+    final code = _keyCodeForType(type);
+    if (code == null) return '';
+    final sequences = _reverseKeyTable[code];
+    if (sequences == null) return '';
+    return switch (type) {
+      KeyType.up ||
+      KeyType.down ||
+      KeyType.right ||
+      KeyType.left ||
+      KeyType.home ||
+      KeyType.end =>
+        (applicationCursorKeys ? sequences.ss3 : sequences.csiFinal) ?? '',
+      KeyType.f1 ||
+      KeyType.f2 ||
+      KeyType.f3 ||
+      KeyType.f4 => sequences.ss3 ?? '',
+      KeyType.pageUp ||
+      KeyType.pageDown ||
+      KeyType.delete ||
+      KeyType.insert ||
+      KeyType.f5 ||
+      KeyType.f6 ||
+      KeyType.f7 ||
+      KeyType.f8 ||
+      KeyType.f9 ||
+      KeyType.f10 ||
+      KeyType.f11 ||
+      KeyType.f12 => sequences.csiTilde ?? '',
       _ => '',
     };
   }
@@ -89,8 +182,8 @@ abstract final class TerminalInputEncoder {
     final modifier = _modifierField(key, reportEvents: reportEvents);
     if (key.type == KeyType.runes && key.runes.isNotEmpty) {
       return modifier == '1'
-          ? '\x1b[${key.runes.first}u'
-          : '\x1b[${key.runes.first};${modifier}u';
+          ? Ansi.csiSequence('${key.runes.first}', 'u')
+          : Ansi.csiSequence('${key.runes.first};$modifier', 'u');
     }
 
     final codePoint = switch (key.type) {
@@ -103,44 +196,31 @@ abstract final class TerminalInputEncoder {
     };
     if (codePoint != null) {
       return modifier == '1'
-          ? '\x1b[${codePoint}u'
-          : '\x1b[$codePoint;${modifier}u';
+          ? Ansi.csiSequence('$codePoint', 'u')
+          : Ansi.csiSequence('$codePoint;$modifier', 'u');
     }
 
-    final finalByte = switch (key.type) {
-      KeyType.up => 'A',
-      KeyType.down => 'B',
-      KeyType.right => 'C',
-      KeyType.left => 'D',
-      KeyType.home => 'H',
-      KeyType.end => 'F',
-      KeyType.f1 => 'P',
-      KeyType.f2 => 'Q',
-      KeyType.f3 => 'R',
-      KeyType.f4 => 'S',
-      _ => null,
-    };
-    if (finalByte != null) {
-      return modifier == '1' ? '\x1b[$finalByte' : '\x1b[1;$modifier$finalByte';
+    final code = _keyCodeForType(key.type);
+    if (code == null) return '';
+    final sequences = _reverseKeyTable[code];
+    if (sequences == null) return '';
+
+    final csiFinal = sequences.csiFinal;
+    if (csiFinal != null) {
+      final finalByte = csiFinal[csiFinal.length - 1];
+      return modifier == '1'
+          ? csiFinal
+          : Ansi.csiSequence('1;$modifier', finalByte);
     }
 
-    final number = switch (key.type) {
-      KeyType.insert => 2,
-      KeyType.delete => 3,
-      KeyType.pageUp => 5,
-      KeyType.pageDown => 6,
-      KeyType.f5 => 15,
-      KeyType.f6 => 17,
-      KeyType.f7 => 18,
-      KeyType.f8 => 19,
-      KeyType.f9 => 20,
-      KeyType.f10 => 21,
-      KeyType.f11 => 23,
-      KeyType.f12 => 24,
-      _ => null,
-    };
-    if (number == null) return '';
-    return modifier == '1' ? '\x1b[$number~' : '\x1b[$number;$modifier~';
+    final csiTilde = sequences.csiTilde;
+    if (csiTilde != null) {
+      final number = csiTilde.substring(2, csiTilde.length - 1);
+      return modifier == '1'
+          ? csiTilde
+          : Ansi.csiSequence('$number;$modifier', '~');
+    }
+    return '';
   }
 
   static String _modifierField(Key key, {required bool reportEvents}) {
@@ -194,10 +274,14 @@ abstract final class TerminalInputEncoder {
     final column = x.clamp(0, 9998) + 1;
     final row = y.clamp(0, 9998) + 1;
     if (sgrCoordinates) {
-      final finalByte = event.action == MouseAction.release ? 'm' : 'M';
-      return '\x1b[<$button;$column;$row$finalByte';
+      return Ansi.mouseSgr(
+        button,
+        column,
+        row,
+        release: event.action == MouseAction.release,
+      );
     }
-    if (urxvtCoordinates) return '\x1b[$button;$column;${row}M';
+    if (urxvtCoordinates) return Ansi.mouseUrxvt(button, column, row);
     if (column > 223 || row > 223 || button > 223) return '';
     return String.fromCharCodes([
       0x1b,

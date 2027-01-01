@@ -4,6 +4,7 @@
 //
 // Port of github.com/lrstanley/bubblezone for Dart/Artisanal.
 
+import '../../terminal/ansi.dart' show Ansi;
 import '../cmd.dart';
 import '../model.dart';
 import '../msg.dart';
@@ -237,7 +238,7 @@ class ZoneManager {
     }
 
     // Generate a new marker ID
-    gid = '\x1B[${++_markerCounter}z';
+    gid = Ansi.csiSequence('${++_markerCounter}', 'z');
     _ids[id] = gid;
     _rids[gid] = id;
 

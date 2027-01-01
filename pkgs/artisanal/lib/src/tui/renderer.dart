@@ -1701,7 +1701,7 @@ class UltravioletTuiRenderer
       final finalByte = m.group(3)!;
       final row = (rowStr == null ? 1 : int.parse(rowStr)) + rowOffset;
       final col = (colStr == null ? 1 : int.parse(colStr)) + columnOffset;
-      return '\x1b[$row;$col$finalByte';
+      return Ansi.csiSequence('$row;$col', finalByte);
     });
     result = result.replaceAllMapped(vpaRe, (m) {
       final row = int.parse(m.group(1)!) + rowOffset;
@@ -1711,7 +1711,7 @@ class UltravioletTuiRenderer
       final horizontalAbsoluteRe = RegExp(r'\x1b\[(\d+)([G`])');
       result = result.replaceAllMapped(horizontalAbsoluteRe, (m) {
         final column = int.parse(m.group(1)!) + columnOffset;
-        return '\x1b[$column${m.group(2)}';
+        return Ansi.csiSequence('$column', m.group(2)!);
       });
     }
 
