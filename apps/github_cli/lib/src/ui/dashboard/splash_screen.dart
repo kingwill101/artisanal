@@ -3,7 +3,7 @@ import 'package:artisanal/style.dart'
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
-const _splashFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+final _splashFrames = tui.Spinners.miniDot.frames;
 
 final class GithubSplashScreen extends w.StatefulWidget {
   GithubSplashScreen({required this.repository, super.key});
