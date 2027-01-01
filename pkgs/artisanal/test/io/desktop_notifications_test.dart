@@ -1,10 +1,15 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:artisanal/src/io/browser_notification.dart';
 import 'package:artisanal/src/io/desktop_notifications.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('browser notification stub reports false outside the web', () async {
+    expect(await sendBrowserNotification('title', body: 'body'), isFalse);
+  });
+
   test(
     'missing, relative-path and unsupported hosts do not launch tools',
     () async {

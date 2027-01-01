@@ -154,7 +154,7 @@ final class ConsolePrompts {
       // Non-TTY input cannot suppress echo; read one plain line instead of
       // entering raw mode / waiting for single-character TUI events.
       host.writeln(question);
-      final line = host.readConsoleLine();
+      final line = host.readSecretLine();
       if (line != null) return line;
       if (fallback != null) return fallback;
       throw StateError('Password prompt cancelled.');

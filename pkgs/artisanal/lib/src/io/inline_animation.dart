@@ -171,9 +171,9 @@ class InlineAnimation {
 
       // Handle completion
       if (clearOnDone && doneMessage == null) {
-        terminal.clearLine();
+        _clearLineHome();
       } else if (successMessage != null || doneMessage != null) {
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(
           successMessage?.call(result, watch.elapsed) ?? doneMessage!,
         );
@@ -192,15 +192,15 @@ class InlineAnimation {
           failureMessage == null &&
           errorMessage == null &&
           doneMessage == null) {
-        terminal.clearLine();
+        _clearLineHome();
       } else if (failureMessage != null || errorMessage != null) {
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(
           failureMessage?.call(error, watch.elapsed) ?? errorMessage!,
         );
       } else if (doneMessage != null) {
         // Use done message format for errors too if no specific error message
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(doneMessage);
       } else {
         terminal.writeln();
@@ -210,6 +210,14 @@ class InlineAnimation {
     } finally {
       terminal.showCursor();
     }
+  }
+
+  /// Clears the current line, homing the cursor first: clearing alone
+  /// leaves the cursor at the end of the previous frame, so a following
+  /// done-message would start mid-line (and wrap at narrow widths).
+  void _clearLineHome() {
+    terminal.cursorToColumn(1);
+    terminal.clearLine();
   }
 
   void _renderSpinnerFrame(String frame, String message, Duration elapsed) {
@@ -329,9 +337,9 @@ class InlineAnimation {
 
       // Handle completion
       if (clearOnDone && doneMessage == null) {
-        terminal.clearLine();
+        _clearLineHome();
       } else if (doneMessage != null) {
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(doneMessage);
       } else {
         // Render final 100% state
@@ -344,9 +352,9 @@ class InlineAnimation {
       watch.stop();
 
       if (clearOnDone && doneMessage == null) {
-        terminal.clearLine();
+        _clearLineHome();
       } else if (doneMessage != null) {
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(doneMessage);
       } else {
         terminal.writeln();
@@ -511,9 +519,9 @@ class InlineAnimation {
 
       // Handle completion
       if (clearOnDone && doneMessage == null) {
-        terminal.clearLine();
+        _clearLineHome();
       } else if (doneMessage != null) {
-        terminal.clearLine();
+        _clearLineHome();
         terminal.writeln(doneMessage);
       } else {
         // Render final 100% state
@@ -568,7 +576,7 @@ class InlineAnimation {
           if (_plainOutput) {
             terminal.writeln('$cross $message');
           } else {
-            terminal.clearLine();
+            _clearLineHome();
             terminal.writeln('$cross $message');
           }
         }

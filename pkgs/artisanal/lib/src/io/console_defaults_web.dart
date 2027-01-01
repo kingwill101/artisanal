@@ -6,8 +6,8 @@ import 'console_backend.dart';
 ///
 /// Inside a browser host (`startBrowserProgram`) console writes and prompt
 /// terminals target the host canvas through the same `StdioTerminal` stack the
-/// docs playground runs. Outside a host the base behavior remains: writes are
-/// discarded, reads return EOF, and notifications return `false`.
+/// docs playground runs. Outside a host writes are discarded, reads return EOF,
+/// and notifications use the browser Notifications API when permitted.
 ConsoleBackend createDefaultConsoleBackend() => const WebConsoleBackend();
 
 /// Browser console backend bound to the active [BrowserTerminalSession].
@@ -37,6 +37,9 @@ final class WebConsoleBackend extends ConsoleBackend {
 
   @override
   bool get inputIsTerminal => _session != null;
+
+  @override
+  bool get supportsAnsi => _session != null;
 
   @override
   Terminal createPromptTerminal() {

@@ -1,6 +1,7 @@
+import 'browser_notification.dart';
 import 'desktop_notifications.dart';
 
-/// Stub for platforms without native process support.
+/// Browser implementation of [DesktopNotifications.send].
 Future<bool> sendDesktopNotification(
   DesktopNotifications config,
   String title, {
@@ -9,4 +10,10 @@ Future<bool> sendDesktopNotification(
   required String sound,
   required String icon,
   required bool silent,
-}) => Future<bool>.value(false);
+}) => sendBrowserNotification(
+  title,
+  body: body,
+  icon: icon,
+  silent: silent,
+  timeout: config.timeout,
+);

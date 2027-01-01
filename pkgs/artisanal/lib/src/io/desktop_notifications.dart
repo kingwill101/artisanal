@@ -7,8 +7,9 @@ enum DesktopNotificationPlatform { linux, macOS, unsupported }
 
 /// Platform integration for best-effort desktop notifications.
 ///
-/// On platforms without native process support (browser/WebAssembly) every
-/// send returns `false` immediately.
+/// Native platforms use their command-line notifier. Browser/WebAssembly builds
+/// use the Web Notifications API and report `false` when permission is denied,
+/// the API is unavailable, or the permission request times out.
 final class DesktopNotifications {
   const DesktopNotifications({
     this.timeout = const Duration(seconds: 10),
@@ -25,10 +26,12 @@ final class DesktopNotifications {
   /// Host override for isolated native-command tests; defaults to this process.
   final DesktopNotificationPlatform? platform;
 
-  /// Sends a notification through the current platform's native command.
+  /// Sends a notification through the current platform integration.
   ///
-  /// Returns `false` on platforms where native commands are unavailable and
-  /// whenever the command cannot be started or exits non-zero.
+  /// On native platforms returns `false` when native commands are unavailable
+  /// or the command cannot be started or exits non-zero. In browsers returns
+  /// `true` once a notification is shown and `false` when permission is denied,
+  /// the API is unavailable, or the permission request times out.
   Future<bool> send(
     String title, {
     String body = '',

@@ -47,6 +47,9 @@ abstract interface class ConsolePromptHost implements ConsoleOperationHost {
   /// Reads one line from the configured input source.
   String? readConsoleLine();
 
+  /// Reads one secret line from the configured input source.
+  String? readSecretLine();
+
   /// Uses the configured secret reader, or returns null when none is installed.
   String? readConfiguredSecret(String prompt, {String? fallback});
 

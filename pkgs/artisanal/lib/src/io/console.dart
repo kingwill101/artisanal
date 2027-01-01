@@ -294,6 +294,10 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
       _readLine != null ? _readLine() : _backend.readLine();
 
   @override
+  String? readSecretLine() =>
+      _readLine != null ? _readLine() : _backend.readSecretLine();
+
+  @override
   String? readConfiguredSecret(String prompt, {String? fallback}) =>
       _secretReader?.call(prompt, fallback: fallback);
 
@@ -516,17 +520,20 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
     }
   }
 
-  /// Sends a desktop notification using the platform's native notification
-  /// system.
+  /// Sends a desktop notification using the platform's notification system.
   ///
   /// - **macOS**: uses `osascript`.
   /// - **Linux**: tries `notify-send`, then falls back to `kdialog`.
+  /// - **Browser/WebAssembly**: uses the Web Notifications API, requesting
+  ///   permission when it is `default` and returning `false` when denied.
   /// - Other platforms: returns `false` immediately.
   ///
-  /// Returns `true` when the native command succeeds; OS preferences may still
-  /// suppress display. Commands time out after ten seconds and never write their
-  /// output into the console. Set [silent] to suppress notification sound;
-  /// this overrides [sound] and excludes providers without silent delivery.
+  /// Returns `true` when the notification is shown (native command success or
+  /// an allowed browser notification); OS preferences may still suppress
+  /// display. Commands and permission requests time out after ten seconds and
+  /// never write their output into the console. Set [silent] to suppress
+  /// notification sound where the platform allows it; this overrides [sound]
+  /// and excludes providers without silent delivery.
   ///
   /// Example:
   /// ```dart

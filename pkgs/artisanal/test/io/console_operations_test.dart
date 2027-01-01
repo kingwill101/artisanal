@@ -57,6 +57,9 @@ final class _OperationHost
   String? readConsoleLine() => _input.moveNext() ? _input.current : null;
 
   @override
+  String? readSecretLine() => readConsoleLine();
+
+  @override
   String? readConfiguredSecret(String prompt, {String? fallback}) => null;
 
   @override
@@ -126,6 +129,9 @@ final class _PromptHost implements ConsolePromptHost, ConsoleInputTerminalHost {
 
   @override
   String? readConsoleLine() => _input.moveNext() ? _input.current : null;
+
+  @override
+  String? readSecretLine() => readConsoleLine();
 
   @override
   String? readConfiguredSecret(String prompt, {String? fallback}) =>

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- `ConsoleBackend` gains `supportsAnsi` (default false) and
+  `readSecretLine()` (default delegates to `readLine()`); `Console.secret`'s
+  plain path reads through the secret seam so embedders can mask echoes.
+  `ConsoleBackendTerminal` now delegates `supportsAnsi` to the backend,
+  treats ANSI support as its terminal-ness for redraw purposes, and emits
+  real cursor/erase sequences (previously recorded-and-dropped by the
+  `StringTerminal` base), so inline animations redraw in place through
+  capable backends (browser canvas sessions, collecting terminal
+  backends) instead of emitting plain status lines.
+- `InlineAnimation` completion paths home the cursor (`cursorToColumn(1)`)
+  before clearing the line, so done/success/error messages start at column
+  1 instead of mid-line at the previous frame's end column.
+- Web/WASM `notify` now uses the browser Notification API (permission
+  requested when default, `silent` honored, false on denied/unavailable)
+  via a conditional-import helper; native behavior unchanged.
+
+- Browser/WASM notifications now use the Web Notifications API for
+  `Console.notify`, `DesktopNotifications`, and the default `ConsoleBackend`:
+  permission is requested when `default`, `silent` maps to
+  `NotificationOptions.silent`, denied or unavailable contexts report `false`,
+  and granted notifications return `true`. Native notification commands are
+  unchanged.
+
+- Added `ConsoleBackend.readSecretLine()` (defaulting to `readLine()`) and
+  routed `Console.secret`'s plain line-mode fallback through it so embedders
+  can mask or suppress secret answers in captured output without changing
+  existing backends.
+
 - Web `TerminalRenderer` now detects a truecolor canvas inside a browser
   host session (`startBrowserProgram`) instead of always reporting ascii:
   profile detection consults the active `BrowserTerminalSession` (via a

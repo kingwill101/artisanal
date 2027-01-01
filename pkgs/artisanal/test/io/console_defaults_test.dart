@@ -2,10 +2,30 @@ import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
+final class _SecretConsoleBackend extends ConsoleBackend {
+  _SecretConsoleBackend();
+
+  final List<String> lines = <String>[];
+  bool readLineCalled = false;
+
+  @override
+  void writeLine(String line) => lines.add(line);
+
+  @override
+  String? readLine() {
+    readLineCalled = true;
+    return 'plain';
+  }
+
+  @override
+  String? readSecretLine() => 'masked-secret';
+}
+
 final class _FakeConsoleBackend extends ConsoleBackend {
-  _FakeConsoleBackend({this.terminal = false, this.answers = const []});
+  _FakeConsoleBackend({this.terminal = false, this.ansi = false, this.answers = const []});
 
   final bool terminal;
+  final bool ansi;
   final List<String?> answers;
 
   final List<String> lines = <String>[];
@@ -32,6 +52,9 @@ final class _FakeConsoleBackend extends ConsoleBackend {
 
   @override
   bool get inputIsTerminal => terminal;
+
+  @override
+  bool get supportsAnsi => ansi;
 
   @override
   Future<bool> notify(
@@ -128,12 +151,74 @@ void main() {
     console.dispose();
   });
 
+  test('capable backend facade reports terminal + ANSI and emits cursor sequences', () {
+    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+    final terminal = backend.createPromptTerminal();
+    expect(terminal, isA<ConsoleBackendTerminal>());
+    expect(terminal.isTerminal, isTrue);
+    expect(terminal.supportsAnsi, isTrue);
+
+    terminal.cursorToColumn(1);
+    terminal.write('frame');
+    terminal.clearLineToEnd();
+    expect(backend.raw.toString(), '\x1b[1Gframe\x1b[K');
+  });
+
+  test('InlineAnimation redraws in place through a capable facade', () async {
+    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+    final animation = InlineAnimation(terminal: backend.createPromptTerminal());
+    await animation.spin(
+      message: 'Loading',
+      task: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return 1;
+      },
+    );
+    final raw = backend.raw.toString();
+    // Cursor-to-column redraws + hide cursor, not plain status lines.
+    expect(raw, contains('\x1b[1G'));
+    expect(raw, contains('\x1b[?25l'));
+    expect(raw, contains('Loading'));
+  });
+
+  test('InlineAnimation progress homes the cursor before the done message', () async {
+    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+    final animation = InlineAnimation(terminal: backend.createPromptTerminal());
+    await animation.progress(
+      message: 'Downloading',
+      doneMessage: '100% complete',
+      task: (setProgress) async {
+        setProgress(0.5);
+        return 1;
+      },
+    );
+    // Completion clears at column 1 (CSI 1G + CSI 2K), so the done message
+    // starts at the line start instead of mid-line at the frame end.
+    expect(backend.raw.toString(), contains('\x1b[1G\x1b[2K100% complete'));
+  });
+
+  test('InlineAnimation falls back to plain lines through a plain facade', () async {
+    final backend = _FakeConsoleBackend();
+    final animation = InlineAnimation(terminal: backend.createPromptTerminal());
+    await animation.spin(
+      message: 'Loading',
+      task: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return 1;
+      },
+    );
+    final raw = backend.raw.toString();
+    expect(raw, isNot(contains('\x1b[1G')));
+    expect(raw, contains('Loading'));
+  });
+
   test(
     'base ConsoleBackend defaults are no-op writers and EOF reads',
     () async {
       const backend = ConsoleBackend();
       expect(backend.inputIsTerminal, isFalse);
       expect(backend.readLine(), isNull);
+      expect(backend.readSecretLine(), isNull);
       expect(await backend.notify('title'), isFalse);
       backend.writeLine('dropped');
       backend.writeErrorLine('dropped');
@@ -147,4 +232,19 @@ void main() {
       expect(terminal.readLine(), isNull);
     },
   );
+
+  test('Console.secret plain path reads the backend secret seam', () async {
+    final previous = ConsoleDefaults.backend;
+    final backend = _SecretConsoleBackend();
+    ConsoleDefaults.backend = backend;
+    addTearDown(() => ConsoleDefaults.backend = previous);
+
+    final console = Console(
+      renderer: StringRenderer(colorProfile: ColorProfile.ascii),
+    );
+    expect(await console.secret('Password:'), 'masked-secret');
+    expect(backend.lines, contains('Password:'));
+    expect(backend.readLineCalled, isFalse);
+    console.dispose();
+  });
 }
