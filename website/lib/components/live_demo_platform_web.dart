@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:artisanal/web.dart' show BrowserProgramHandle, BrowserRunOptions, startBrowserProgram;
+import 'package:artisanal/web.dart'
+    show BrowserProgramHandle, BrowserRunOptions, BrowserTerminalBackend, startBrowserProgram;
 import 'package:artisanal_widgets/app.dart' show ArtisanalApp, defaultWidgetProgramLayer;
 import 'package:web/web.dart' as web;
 
@@ -70,12 +71,38 @@ LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm, 
   return _WarmHandle(() => observer?.disconnect());
 }
 
+const String _backendPreferenceKey = 'artisanal-demo-backend';
+
+/// The persisted backend preference (canvas unless the reader chose DOM).
+LiveDemoBackend readLiveDemoBackendPreference() {
+  try {
+    return web.window.localStorage.getItem(_backendPreferenceKey) == 'dom'
+        ? LiveDemoBackend.dom
+        : LiveDemoBackend.canvas;
+  } catch (_) {
+    return LiveDemoBackend.canvas;
+  }
+}
+
+/// Persists the backend preference across demos and page loads.
+void writeLiveDemoBackendPreference(LiveDemoBackend backend) {
+  try {
+    web.window.localStorage.setItem(_backendPreferenceKey, backend.name);
+  } catch (_) {
+    // Storage unavailable (private mode); the choice lasts this page load.
+  }
+}
+
+BrowserTerminalBackend _toBrowserBackend(LiveDemoBackend backend) =>
+    backend == LiveDemoBackend.dom ? BrowserTerminalBackend.dom : BrowserTerminalBackend.canvas;
+
 class _LiveDemoSession implements LiveDemoSessionHandle {
   _LiveDemoSession({
     required this.demoId,
     required this.containerId,
     required this.figureId,
     required this.hooks,
+    this.backend = LiveDemoBackend.canvas,
   }) {
     _figure = web.document.getElementById(figureId);
     _host = web.document.getElementById(containerId);
@@ -115,6 +142,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
   final String containerId;
   final String figureId;
   final LiveDemoHooks hooks;
+  final LiveDemoBackend backend;
 
   web.Element? _figure;
   web.Element? _host;
@@ -156,7 +184,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     final handle = startBrowserProgram(
       model,
       options: demo.options,
-      browserOptions: BrowserRunOptions(container: host),
+      browserOptions: BrowserRunOptions(container: host, backend: _toBrowserBackend(backend)),
     );
     await _attachHandle(handle);
     if (model is SnippetHost) model.attach(handle.canvas);
@@ -183,7 +211,7 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
         app,
         packageDefaults: defaultWidgetProgramLayer(title: app is ArtisanalApp ? app.title : null),
         options: demo.options,
-        browserOptions: BrowserRunOptions(container: host),
+        browserOptions: BrowserRunOptions(container: host, backend: _toBrowserBackend(backend)),
       );
     } catch (_) {
       app.dispose();
@@ -262,11 +290,13 @@ LiveDemoSessionHandle? startLiveDemoSession({
   required String containerId,
   required String figureId,
   required LiveDemoHooks hooks,
+  LiveDemoBackend backend = LiveDemoBackend.canvas,
 }) {
   return _LiveDemoSession(
     demoId: demoId,
     containerId: containerId,
     figureId: figureId,
     hooks: hooks,
+    backend: backend,
   );
 }

@@ -8,6 +8,12 @@ const int defaultLiveDemoHeight = 480;
 const String consolePlaybackCaption =
     'Scripted console playback: prompt answers come from a fixed script, not live input.';
 
+/// Rendering backend a live demo paints through.
+///
+/// Mirrors `BrowserTerminalBackend` from `package:artisanal/web.dart` so the
+/// shared stage component stays platform-neutral.
+enum LiveDemoBackend { canvas, dom }
+
 abstract interface class LiveDemoWarmHandle {
   void dispose();
 }

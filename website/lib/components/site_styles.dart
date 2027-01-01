@@ -479,6 +479,7 @@ a { color: inherit; }
   min-height: 1100px;
 }
 .live-demo-expand.live-demo-restart { right: 46px; font-size: 18px; }
+.live-demo-expand.live-demo-backend { right: 82px; width: auto; padding: 0 10px; font-family: var(--ds-font-mono); font-size: 11px; }
 .live-demo-host canvas { display: block; }
 .live-demo-host canvas:focus { outline: 2px solid var(--site-text); outline-offset: -2px; }
 .live-demo-overlay {

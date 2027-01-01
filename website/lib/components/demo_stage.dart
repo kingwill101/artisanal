@@ -32,6 +32,7 @@ class _DemoStageState extends State<DemoStage> {
   bool _focused = false;
   bool _fullscreen = false;
   bool _started = false;
+  LiveDemoBackend _backend = LiveDemoBackend.canvas;
   LiveDemoWarmHandle? _warmth;
   LiveDemoSessionHandle? _session;
 
@@ -43,6 +44,7 @@ class _DemoStageState extends State<DemoStage> {
   void initState() {
     super.initState();
     if (!kIsWeb) return;
+    _backend = readLiveDemoBackendPreference();
     context.binding.addPostFrameCallback(_setup);
   }
 
@@ -100,6 +102,7 @@ class _DemoStageState extends State<DemoStage> {
       demoId: component.demoId,
       containerId: _containerId,
       figureId: _figureId,
+      backend: _backend,
       hooks: LiveDemoHooks(
         onReady: () {
           if (mounted) setState(() => _status = _StageStatus.ready);
@@ -153,6 +156,7 @@ class _DemoStageState extends State<DemoStage> {
         'aria-label': label,
         'data-live-demo': component.demoId,
         'data-live-demo-state': statusName,
+        'data-live-demo-backend': _backend.name,
       },
       [
         div(
@@ -190,6 +194,24 @@ class _DemoStageState extends State<DemoStage> {
                 ],
               ),
             if (_status == _StageStatus.ready) ...[
+              button(
+                classes: 'live-demo-expand live-demo-backend',
+                attributes: {
+                  'type': 'button',
+                  'aria-label': 'Switch rendering backend',
+                  'title': _backend == LiveDemoBackend.canvas
+                      ? 'Rendering backend: Canvas. Click to switch to DOM.'
+                      : 'Rendering backend: DOM. Click to switch to Canvas.',
+                },
+                onClick: () {
+                  _backend = _backend == LiveDemoBackend.canvas ? LiveDemoBackend.dom : LiveDemoBackend.canvas;
+                  writeLiveDemoBackendPreference(_backend);
+                  setState(() {});
+                  _stopSession();
+                  _startSession();
+                },
+                [Component.text(_backend == LiveDemoBackend.canvas ? 'Canvas' : 'DOM')],
+              ),
               button(
                 classes: 'live-demo-expand live-demo-restart',
                 attributes: const {

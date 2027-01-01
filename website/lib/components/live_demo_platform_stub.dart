@@ -18,7 +18,14 @@ LiveDemoSessionHandle? startLiveDemoSession({
   required String containerId,
   required String figureId,
   required LiveDemoHooks hooks,
+  LiveDemoBackend backend = LiveDemoBackend.canvas,
 }) =>
     null;
+
+/// The persisted backend preference (no storage on the server).
+LiveDemoBackend readLiveDemoBackendPreference() => LiveDemoBackend.canvas;
+
+/// Persists the backend preference across demos and page loads.
+void writeLiveDemoBackendPreference(LiveDemoBackend backend) {}
 
 void clearLiveDemoRuntimeCache([String basePath = '']) {}
