@@ -89,10 +89,11 @@ Future<void> _jasprBuild(Directory website) async {
   }
   final stdoutText = '${result.stdout ?? ''}';
   final stderrText = '${result.stderr ?? ''}';
-  if (result.exitCode != 0) {
+  final client = File(p.join(website.path, 'build', 'jaspr', 'main.client.dart.js'));
+  if (result.exitCode != 0 || !client.existsSync()) {
     stdout.writeln(stdoutText);
     stderr.writeln(stderrText);
-    throw ProcessException('jaspr', args, 'jaspr build failed (${result.exitCode})');
+    throw ProcessException('jaspr', args, 'jaspr build failed (${result.exitCode}), client emitted: ${client.existsSync()}');
   }
   final lastLine = stdoutText.trim().split('\n').lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
   final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
@@ -108,6 +109,13 @@ void _finalizeOutput(Directory website) {
     throw StateError('Missing rendered 404 page at build/jaspr/404/index.html');
   }
   notFoundSource.copySync(p.join(out.path, '404.html'));
+
+  // Plain static servers do not process Cloudflare's redirect rules.
+  File(p.join(out.path, 'docs', 'index.html')).writeAsStringSync(
+    '<!doctype html><title>Artisanal docs</title>'
+    '<meta http-equiv="refresh" content="0;url=/docs/docs_index">'
+    '<a href="/docs/docs_index">Introduction</a>',
+  );
 
   // `_redirects` is emitted from the Dart rule data into the output root.
   for (final target in [
@@ -197,7 +205,7 @@ void _verifyOutput(Directory website) {
   for (final entity in docsRoot.listSync(recursive: true)) {
     if (entity is File && p.basename(entity.path) == 'index.html') {
       final rel = p.relative(entity.path, from: docsRoot.path).replaceAll('\\', '/');
-      if (rel.startsWith('examples/')) continue;
+      if (rel == 'index.html' || rel.startsWith('examples/')) continue;
       docsCount++;
     }
   }

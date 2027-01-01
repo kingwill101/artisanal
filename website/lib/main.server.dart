@@ -14,6 +14,7 @@ import 'components/code_highlight.dart';
 import 'components/example_embed.dart';
 import 'components/examples_index.dart';
 import 'components/home_page.dart';
+import 'components/hero_demo_browser.dart';
 import 'components/html_report.dart';
 import 'components/link_rewrite_extension.dart';
 import 'components/not_found_page.dart';
@@ -85,6 +86,10 @@ void main() {
       CustomComponent(
         pattern: 'LiveDemo',
         builder: (_, attributes, _) => liveDemoFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'FeaturedApps',
+        builder: (_, _, _) => const HeroDemoBrowser(height: 460),
       ),
       CustomComponent(
         pattern: 'HtmlReport',
@@ -172,6 +177,26 @@ void main() {
 
 /// Sidebar groups mirror the old IA categories, take item labels from each
 /// real doc's leading H1, and add the generated example gallery/categories.
+const _sidebarLabels = {
+  'guides/widgets': 'Build a widget app',
+  'concepts/widget_layout': 'Layout and constraints',
+  'behaviors/animation': 'Animation',
+  'behaviors/colorprofile': 'Color support',
+  'behaviors/inline_tui': 'Inline output',
+  'behaviors/replay': 'Record and replay',
+  'components/args': 'Commands and flags',
+  'components/console': 'Console',
+  'components/io_components': 'Console components',
+  'components/bubbles': 'Prompts and controls',
+  'components/style': 'Styling',
+  'components/layout': 'Text layout',
+  'components/markdown': 'Markdown',
+  'components/charting': 'Charts',
+  'components/terminal': 'Terminal I/O',
+  'components/terminal_graphics': 'Images',
+  'components/uv': 'Ultraviolet',
+};
+
 List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry registry) {
   final byGroup = <String, List<RepoDoc>>{};
   for (final doc in docs) {
@@ -184,7 +209,7 @@ List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry regis
     'Core Concepts',
     'Behaviors',
     'Prompts & CLI',
-    'Widgets & layout',
+    'Widgets',
     'Text & styling',
     'Terminal & rendering',
     'Editors',
@@ -196,7 +221,18 @@ List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry regis
       if (byGroup[group] case final items?)
         SidebarGroup(
           title: group.isEmpty ? null : group,
-          links: [for (final doc in items) SidebarLink(text: doc.title, href: doc.url)],
+          links: [
+            for (final doc in items) SidebarLink(text: _sidebarLabels[doc.id] ?? doc.title, href: doc.url),
+            if (group == 'Widgets')
+              for (final section in const {
+                'input-widgets': 'Inputs',
+                'scroll-widgets': 'Scrolling',
+                'navigation-widgets': 'Navigation',
+                'keyboard-shortcuts-and-chords': 'Keyboard shortcuts',
+                'widget-testing': 'Testing widgets',
+              }.entries)
+                SidebarLink(text: section.value, href: '/docs/guides/widgets#${section.key}'),
+          ],
         ),
     SidebarGroup(
       title: 'Examples',

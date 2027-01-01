@@ -3108,6 +3108,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "bindings",
+        "height": 136,
         "entrySource": "pkgs/artisanal/example/tui/bindings_demo.dart",
         "entrySymbol": "Counter"
       }

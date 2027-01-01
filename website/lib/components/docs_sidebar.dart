@@ -47,7 +47,7 @@ class DocsSidebar extends StatelessComponent {
       for (final item in group.links)
         li([
           div(classes: currentRoute == item.href ? 'active' : null, [
-            a(href: item.href, [Component.text(item.text)]),
+            a(href: item.href, attributes: {if (currentRoute == item.href) 'aria-current': 'page'}, [Component.text(item.text)]),
           ]),
         ]),
     ]);

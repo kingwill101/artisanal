@@ -42,17 +42,17 @@ class SiteDocsLayout extends DocsLayout {
         main_([
           div([
             div(classes: 'content-container', [
-              if (chrome.breadcrumbs.isNotEmpty)
+              if (chrome.breadcrumbs.isNotEmpty && pageData['entryPage'] != true)
                 SiteBreadcrumbs(items: chrome.breadcrumbs),
               div(classes: 'content-header', [
                 if (pageData['title'] case final String title) h1([Component.text(title)]),
-                if (pageData['description'] case final String description)
+                if (pageData['description'] case final String description when pageData['showDescription'] != false)
                   p([Component.text(description)]),
                 if (pageData['image'] case final String image)
                   img(src: image, alt: pageData['imageAlt'] as String?),
               ]),
               child,
-              if (chrome.related.isNotEmpty)
+              if (chrome.related.isNotEmpty && pageData['entryPage'] != true)
                 RelatedExamples(examples: chrome.related),
               if (chrome.hasSiblingNavigation)
                 PageNavigation(previous: chrome.previous, next: chrome.next),
@@ -64,6 +64,7 @@ class SiteDocsLayout extends DocsLayout {
                 div([
                   h3([Component.text('On this page')]),
                   toc.build(),
+                  a(classes: 'back-to-top', href: '#', [Component.text('↑  Scroll to top')]),
                 ]),
             ]),
           ]),

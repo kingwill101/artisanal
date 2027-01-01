@@ -340,11 +340,11 @@ final class DashboardFrame implements FrameRenderable {
   @override
   void render(Frame frame, FrameArea area) {
     if (area.width <= 0 || area.height <= 0) return;
-    if (area.width < 40 || area.height < 12) {
+    if (area.width < 30 || area.height < 12) {
       frame.write(
         Style()
             .foreground(Colors.yellow)
-            .render(_fit(' resize terminal (need 40x12)', area.width)),
+            .render(_fit(' resize terminal (need 30x12)', area.width)),
         target: area,
         wrap: false,
       );
@@ -363,7 +363,7 @@ final class DashboardFrame implements FrameRenderable {
 
   String _header(FrameArea area) {
     final state = core.paused ? 'PAUSED' : 'LIVE';
-    final left = ' ARTISANAL DASHBOARD';
+    final left = area.width < 44 ? ' DASH' : ' ARTISANAL DASHBOARD';
     final right = 'clock ${formatDashboardClock(core.clock)}  [$state] ';
     final gap = area.width - left.length - right.length;
     if (area.width <= 0) return '';

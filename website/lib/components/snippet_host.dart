@@ -76,6 +76,11 @@ final class SnippetHost implements tui.Model {
               ),
             ),
           ),
+          // Size formatted output (alert boxes, tables, leaders) to the
+          // pane the snippet actually renders in, not Console's wide
+          // default. The driver was resized to the frame width by the
+          // first paint, which happens before attach() releases _run.
+          terminalWidth: console.driverColumns,
         );
       }
     } catch (error) {
@@ -134,7 +139,19 @@ final class _Playback extends art.ConsoleBackend {
   @override
   bool get supportsAnsi => true;
 
+  // Inline tasks and alert boxes format their lines to the prompt
+  // terminal's width, so it must track the driver live: the driver starts
+  // at a nominal width and is resized to the pane on the first frame (and
+  // again on layout changes). A width captured up front (80, or the
+  // driver's initial 100) makes every line wrap inside the narrower
+  // driver, staircasing redraws and breaking box borders.
+  @override
+  art.ConsoleBackendTerminal createPromptTerminal() => _PlaybackTerminal(this, _driver);
+
   String get plainText => _driver.snapshot().text;
+
+  /// Current driver width in columns (the rendered pane width).
+  int get driverColumns => _driver.columns;
 
   /// Styled snapshot rows (last [height] visible rows) as ANSI text for
   /// `Frame.write`, which re-parses SGR into cells.
@@ -255,4 +272,19 @@ final class _Playback extends art.ConsoleBackend {
 
   @override
   String? readSecretLine() => _readScriptedLine(masked: true);
+}
+
+/// Prompt terminal whose size always mirrors the playback driver's
+/// current grid, so console formatting (task padding, alert boxes,
+/// dotted leaders) matches the width lines are interpreted at.
+final class _PlaybackTerminal extends art.ConsoleBackendTerminal {
+  _PlaybackTerminal(super.backend, this._driver);
+
+  final TerminalScreenDriver _driver;
+
+  @override
+  int get width => _driver.columns;
+
+  @override
+  int get height => _driver.rows;
 }

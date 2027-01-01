@@ -77,12 +77,7 @@ class ConsoleBackend {
     String sound = '',
     String icon = '',
     bool silent = false,
-  }) => sendBrowserNotification(
-    title,
-    body: body,
-    icon: icon,
-    silent: silent,
-  );
+  }) => sendBrowserNotification(title, body: body, icon: icon, silent: silent);
 }
 
 /// A [Terminal] facade over a [ConsoleBackend].
@@ -95,9 +90,15 @@ class ConsoleBackend {
 /// stream.
 ///
 /// {@category Core}
-final class ConsoleBackendTerminal extends StringTerminal {
+/// Not final: embedded hosts may subclass to override the reported
+/// size (e.g. a playback backend whose grid resizes with its pane).
+class ConsoleBackendTerminal extends StringTerminal {
   /// Creates a terminal whose output forwards to [backend].
-  ConsoleBackendTerminal(this.backend) : super(ansiSupport: backend.supportsAnsi);
+  ConsoleBackendTerminal(
+    this.backend, {
+    super.terminalWidth,
+    super.terminalHeight,
+  }) : super(ansiSupport: backend.supportsAnsi);
 
   /// Backend that receives raw terminal writes.
   final ConsoleBackend backend;

@@ -22,7 +22,11 @@ final class _SecretConsoleBackend extends ConsoleBackend {
 }
 
 final class _FakeConsoleBackend extends ConsoleBackend {
-  _FakeConsoleBackend({this.terminal = false, this.ansi = false, this.answers = const []});
+  _FakeConsoleBackend({
+    this.terminal = false,
+    this.ansi = false,
+    this.answers = const [],
+  });
 
   final bool terminal;
   final bool ansi;
@@ -122,6 +126,12 @@ void main() {
     expect(await console.notify('Build done', body: 'ok'), isFalse);
     expect(backend.lastNotificationTitle, 'Build done');
 
+    final embedded = ConsoleBackendTerminal(
+      backend,
+      terminalWidth: 42,
+      terminalHeight: 12,
+    );
+    expect(embedded.size, (width: 42, height: 12));
     final terminal = console.promptTerminal;
     expect(terminal, isA<ConsoleBackendTerminal>());
     expect(terminal.isTerminal, isFalse);
@@ -151,18 +161,21 @@ void main() {
     console.dispose();
   });
 
-  test('capable backend facade reports terminal + ANSI and emits cursor sequences', () {
-    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
-    final terminal = backend.createPromptTerminal();
-    expect(terminal, isA<ConsoleBackendTerminal>());
-    expect(terminal.isTerminal, isTrue);
-    expect(terminal.supportsAnsi, isTrue);
+  test(
+    'capable backend facade reports terminal + ANSI and emits cursor sequences',
+    () {
+      final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+      final terminal = backend.createPromptTerminal();
+      expect(terminal, isA<ConsoleBackendTerminal>());
+      expect(terminal.isTerminal, isTrue);
+      expect(terminal.supportsAnsi, isTrue);
 
-    terminal.cursorToColumn(1);
-    terminal.write('frame');
-    terminal.clearLineToEnd();
-    expect(backend.raw.toString(), '\x1b[1Gframe\x1b[K');
-  });
+      terminal.cursorToColumn(1);
+      terminal.write('frame');
+      terminal.clearLineToEnd();
+      expect(backend.raw.toString(), '\x1b[1Gframe\x1b[K');
+    },
+  );
 
   test('InlineAnimation redraws in place through a capable facade', () async {
     final backend = _FakeConsoleBackend(terminal: true, ansi: true);
@@ -181,36 +194,46 @@ void main() {
     expect(raw, contains('Loading'));
   });
 
-  test('InlineAnimation progress homes the cursor before the done message', () async {
-    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
-    final animation = InlineAnimation(terminal: backend.createPromptTerminal());
-    await animation.progress(
-      message: 'Downloading',
-      doneMessage: '100% complete',
-      task: (setProgress) async {
-        setProgress(0.5);
-        return 1;
-      },
-    );
-    // Completion clears at column 1 (CSI 1G + CSI 2K), so the done message
-    // starts at the line start instead of mid-line at the frame end.
-    expect(backend.raw.toString(), contains('\x1b[1G\x1b[2K100% complete'));
-  });
+  test(
+    'InlineAnimation progress homes the cursor before the done message',
+    () async {
+      final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+      final animation = InlineAnimation(
+        terminal: backend.createPromptTerminal(),
+      );
+      await animation.progress(
+        message: 'Downloading',
+        doneMessage: '100% complete',
+        task: (setProgress) async {
+          setProgress(0.5);
+          return 1;
+        },
+      );
+      // Completion clears at column 1 (CSI 1G + CSI 2K), so the done message
+      // starts at the line start instead of mid-line at the frame end.
+      expect(backend.raw.toString(), contains('\x1b[1G\x1b[2K100% complete'));
+    },
+  );
 
-  test('InlineAnimation falls back to plain lines through a plain facade', () async {
-    final backend = _FakeConsoleBackend();
-    final animation = InlineAnimation(terminal: backend.createPromptTerminal());
-    await animation.spin(
-      message: 'Loading',
-      task: () async {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        return 1;
-      },
-    );
-    final raw = backend.raw.toString();
-    expect(raw, isNot(contains('\x1b[1G')));
-    expect(raw, contains('Loading'));
-  });
+  test(
+    'InlineAnimation falls back to plain lines through a plain facade',
+    () async {
+      final backend = _FakeConsoleBackend();
+      final animation = InlineAnimation(
+        terminal: backend.createPromptTerminal(),
+      );
+      await animation.spin(
+        message: 'Loading',
+        task: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          return 1;
+        },
+      );
+      final raw = backend.raw.toString();
+      expect(raw, isNot(contains('\x1b[1G')));
+      expect(raw, contains('Loading'));
+    },
+  );
 
   test(
     'base ConsoleBackend defaults are no-op writers and EOF reads',
@@ -246,5 +269,36 @@ void main() {
     expect(backend.lines, contains('Password:'));
     expect(backend.readLineCalled, isFalse);
     console.dispose();
+  });
+
+  test('animated task homes the cursor before every erase/redraw', () async {
+    final backend = _FakeConsoleBackend(terminal: true, ansi: true);
+    await ConsoleDefaults.runWithBackend(backend, () async {
+      final console = Console();
+      await console.task(
+        'Processing files',
+        run: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return TaskResult.success;
+        },
+      );
+    });
+    final raw = backend.raw.toString();
+    final erases = '\x1b[2K'.allMatches(raw).length;
+    final homedErases = '\x1b[1G\x1b[2K'.allMatches(raw).length;
+    expect(erases, greaterThan(1), reason: 'expected spinner redraws in: $raw');
+    // A full-width frame leaves the cursor in pending-wrap at the line
+    // end; erasing without homing first staircases every redraw.
+    expect(homedErases, erases, reason: 'every erase must be preceded by a home: $raw');
+  });
+
+  test('ambient ConsoleDefaults width sizes new consoles', () {
+    final backend = _FakeConsoleBackend();
+    ConsoleDefaults.runWithBackend(backend, () {
+      expect(Console().terminalWidth, 42);
+      // An explicit width still wins over the ambient one.
+      expect(Console(terminalWidth: 7).terminalWidth, 7);
+    }, terminalWidth: 42);
+    expect(ConsoleDefaults.terminalWidth, isNull);
   });
 }

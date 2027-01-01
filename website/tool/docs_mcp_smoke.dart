@@ -246,7 +246,7 @@ Future<void> _runSmoke() async {
   );
 
   final docText = _textContent(byId[5]!);
-  _assert(RegExp(r'^# Build your first terminal app').hasMatch(docText), 'unexpected docs_index markdown');
+  _assert(RegExp(r'^# Introduction').hasMatch(docText), 'unexpected docs_index markdown');
   _assert(
     docText.contains('Choose a starting point'),
     'docs_index markdown missing section heading',
@@ -269,7 +269,7 @@ Future<void> _runSmoke() async {
     'unexpected docs_index mimeType: ${docIndexResource['mimeType']}',
   );
   _assert(
-    docIndexResource['title'] == 'Build your first terminal app',
+    docIndexResource['title'] == 'Introduction',
     'unexpected docs_index title: ${docIndexResource['title']}',
   );
 

@@ -277,10 +277,11 @@ WrappedRunnerSnippet wrapRunnerSource(
     header.writeln("import 'package:artisanal/artisanal.dart';");
   }
   if (directives.isNotEmpty || !hasArtisanalImport) header.writeln();
-  if (!declaresConsole) {
-    header.writeln('final console = Console();');
-    header.writeln();
-  }
+  // The generated `console` binding must be a local of `_snippetMain`,
+  // never a file-scope variable: `Console` captures its backend when
+  // constructed, and the snippet host installs a fresh playback backend
+  // per run — a global would keep writing to the first run's dead backend
+  // after a restart. It is emitted as the body's first statement below.
   for (final declaration in declarations) {
     header.writeln(declaration);
     header.writeln();
@@ -292,7 +293,11 @@ WrappedRunnerSnippet wrapRunnerSource(
   header.writeln('Future<void> _snippetMain() async {');
   final headerText = header.toString();
   final lineOffset = '\n'.allMatches(headerText).length;
-  final wrapped = StringBuffer(headerText)
+  final wrapped = StringBuffer(headerText);
+  if (!declaresConsole) {
+    wrapped.writeln('final console = Console();');
+  }
+  wrapped
     ..write(bodyText)
     ..write('\n}\n');
   return WrappedRunnerSnippet(source: wrapped.toString(), lineOffset: lineOffset);

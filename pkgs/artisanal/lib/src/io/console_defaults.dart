@@ -22,6 +22,7 @@ final class ConsoleDefaults {
   static final _default = ConsoleDefaults._()
     .._backend = createDefaultConsoleBackend();
   late ConsoleBackend _backend;
+  int? _terminalWidth;
 
   static ConsoleDefaults get _current =>
       Zone.current[_key] as ConsoleDefaults? ?? _default;
@@ -30,10 +31,23 @@ final class ConsoleDefaults {
   static ConsoleBackend get backend => _current._backend;
   static set backend(ConsoleBackend value) => _current._backend = value;
 
-  /// Runs [body] and its asynchronous descendants with a local [backend].
-  static T runWithBackend<T>(ConsoleBackend backend, T Function() body) =>
+  /// Terminal width used by new consoles in the current scope when they
+  /// do not pass an explicit width (null → the console's own default).
+  ///
+  /// Embedded hosts use this to size formatted output (alert boxes,
+  /// tables, dotted leaders) to their pane instead of the wide default.
+  static int? get terminalWidth => _current._terminalWidth;
+  static set terminalWidth(int? value) => _current._terminalWidth = value;
+
+  /// Runs [body] and its asynchronous descendants with a local [backend]
+  /// (and an optional ambient [terminalWidth] for new consoles).
+  static T runWithBackend<T>(ConsoleBackend backend, T Function() body, {int? terminalWidth}) =>
       runZoned(
         body,
-        zoneValues: {_key: ConsoleDefaults._().._backend = backend},
+        zoneValues: {
+          _key: ConsoleDefaults._()
+            .._backend = backend
+            .._terminalWidth = terminalWidth,
+        },
       );
 }

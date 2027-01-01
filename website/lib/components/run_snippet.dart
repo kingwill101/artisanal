@@ -72,7 +72,7 @@ class FullSnippet extends StatelessComponent {
     final isConsole = demo.kind == 'console';
     return DemoWindow(
       source: source,
-      split: demo.kind == 'widgets' || (isConsole && source.trim().split('\n').length <= 16),
+      split: demo.kind == 'widgets' || (isConsole && source.trim().split('\n').length <= 12),
       title: isConsole ? 'Console playback' : 'Dart',
       preview: LiveDemo(
         demoId: demo.id,

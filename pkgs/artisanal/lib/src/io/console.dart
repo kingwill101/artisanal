@@ -140,7 +140,7 @@ class Console implements ConsolePromptHost, ConsoleInputTerminalHost {
     Renderer? renderer,
     OutputTheme? outputTheme,
     ComponentTheme? componentTheme,
-  }) : terminalWidth = terminalWidth ?? 120,
+  }) : terminalWidth = terminalWidth ?? ConsoleDefaults.terminalWidth ?? 120,
        _renderer = renderer ?? defaultRenderer,
        _componentTheme = componentTheme ?? ComponentTheme.dark,
        _outputTheme = outputTheme ?? const OutputTheme(),

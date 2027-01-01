@@ -1,15 +1,17 @@
 # Build a TUI with widgets
 
-The widget framework is a good fit for apps with several screens, forms,
-scrolling content, navigation, or reusable UI pieces. If you know Flutter, the
-shape will feel familiar: widgets describe the UI, stateful widgets own mutable
-state, and `build()` returns a tree.
+Compose a terminal screen from text, lists, forms and buttons. Each widget
+describes one part of the screen.
 
-You do not need to understand the lower-level TEA runtime before using widgets.
-If you prefer a smaller `Model` → `update` → `view` loop, start with the
-[TEA guide](tui.md) instead.
+Start with a stateless widget for a fixed view. When the screen needs to
+remember a selection or a search query, use a stateful widget. If you prefer
+to handle messages in a single model, see the [TEA guide](tui.md).
 
 ## Quick start
+
+[Install the widget package](../installation.md#add-widgets), then run the
+example below. The column places the greeting above the keyboard hint. Press
+**q** to exit.
 
 ```dart full
 import 'package:artisanal_widgets/app.dart';

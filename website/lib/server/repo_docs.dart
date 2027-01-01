@@ -58,6 +58,8 @@ class RepoDoc {
       ..writeln('title: ${_yaml(title)}')
       ..writeln('description: ${_yaml(description)}')
       ..writeln('layout: docs')
+      ..writeln('showDescription: false')
+      ..writeln('entryPage: ${categoryLabel.isEmpty}')
       ..writeln('---')
       ..writeln()
       ..write(body);
@@ -136,17 +138,15 @@ String normalizeDocSlug(String id) {
 /// from the Docusaurus `sidebars.ts`; the Dart loaders now own it directly.
 /// Published docs missing from this list are appended alphabetically by id.
 const List<String> sidebarDocOrder = [
-  // Ungrouped landing (mirrors the tui docs' top-level Introduction page;
-  // there is intentionally no separate getting-started/install file).
   'docs_index',
+  'installation',
+  'quick-start',
   // Core Concepts
   'concepts/architecture',
   'workspace_architecture',
   'concepts/renderer',
-  'concepts/widget_layout',
   // Behaviors
   'behaviors/input',
-  'behaviors/animation',
   'behaviors/colorprofile',
   'behaviors/inline_tui',
   'behaviors/replay',
@@ -154,10 +154,14 @@ const List<String> sidebarDocOrder = [
   'components/console',
   'components/args',
   'components/io_components',
-  // Widgets & layout
+  // Widgets
+  'guides/widgets',
+  'concepts/widget_layout',
+  'behaviors/animation',
+  // Components
   'components/bubbles',
-  'components/layout',
   // Text & styling
+  'components/layout',
   'components/style',
   'components/markdown',
   'components/charting',
@@ -174,7 +178,6 @@ const List<String> sidebarDocOrder = [
   'components/editors/integration',
   // Guides
   'guides/tui',
-  'guides/widgets',
   'guides/testing',
   'guides/capture',
   // API Reference
@@ -193,13 +196,10 @@ int compareDocsBySidebarOrder(RepoDoc a, RepoDoc b) {
   return a.id.compareTo(b.id);
 }
 
-/// Sidebar grouping follows the vercel-labs/tui docs IA: an ungrouped
-/// landing page, then Core Concepts / Behaviors / finer component groups /
-/// Guides / API Reference. The empty label marks the ungrouped landing
-/// (rendered without a group heading); there is deliberately no separate
-/// getting-started or installation page.
+/// The three entry pages sit above the collapsible topic groups.
 String categoryLabelForDoc(RepoDoc doc) {
-  if (doc.relativePath == 'docs_index.md') return '';
+  if (const {'docs_index', 'installation', 'quick-start'}.contains(doc.id)) return '';
+  if (const {'guides/widgets', 'concepts/widget_layout', 'behaviors/animation'}.contains(doc.id)) return 'Widgets';
   if (doc.id == 'workspace_architecture') return 'Core Concepts';
   return switch (doc.category) {
     'concepts' => 'Core Concepts',
@@ -211,7 +211,8 @@ String categoryLabelForDoc(RepoDoc doc) {
       'components/console' ||
       'components/args' ||
       'components/io_components' => 'Prompts & CLI',
-      'components/bubbles' || 'components/layout' => 'Widgets & layout',
+      'components/bubbles' => 'Prompts & CLI',
+      'components/layout' ||
       'components/style' ||
       'components/markdown' ||
       'components/charting' => 'Text & styling',
@@ -273,6 +274,7 @@ String cleanInline(String text) {
       .replaceAllMapped(RegExp(r'!\[([^\]]*)\]\([^)]*\)'), (m) => m[1] ?? '')
       .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1] ?? '')
       .replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => m[1] ?? '')
+      .replaceAll('**', '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 }

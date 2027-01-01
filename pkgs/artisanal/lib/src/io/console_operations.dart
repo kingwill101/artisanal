@@ -70,7 +70,11 @@ final class ConsoleOperations {
             dots =
                 '${dots.substring(0, index)}$frame${dots.substring(index + 1)}';
           }
-          terminal!.clearLine();
+          // Home first: after a full-width frame the cursor sits in
+          // pending-wrap at the line end, so erase+write without homing
+          // lands the next frame on the following row (staircase).
+          terminal!.cursorToColumn(1);
+          terminal.clearLine();
           terminal.write('$prefix${_muted(dots)}$elapsed');
         });
       } else if (plainStatus && !clearOnDone) {
@@ -93,7 +97,10 @@ final class ConsoleOperations {
     } finally {
       watch.stop();
       timer?.cancel();
-      if (animate) terminal!.clearLine();
+      if (animate) {
+        terminal!.cursorToColumn(1);
+        terminal.clearLine();
+      }
 
       if (!clearOnDone) {
         final elapsed = run == null
@@ -268,6 +275,7 @@ final class ConsoleOperations {
           void renderRunning() {
             final style = _styleFor('info');
             terminal
+              ..cursorToColumn(1)
               ..clearLine()
               ..write(
                 '  ${style.render(prefix)} $name ${style.render(frames[spinnerTick % frames.length])}',
@@ -283,6 +291,7 @@ final class ConsoleOperations {
           await action();
           stepWatch.stop();
           terminal
+            ..cursorToColumn(1)
             ..clearLine()
             ..writeln(
               '  ${_styleFor('success').render(prefix)} $name ${_styleFor('success').render(StatusChars.check)} ${_muted(formatConsoleDuration(stepWatch.elapsed))}',
@@ -291,6 +300,7 @@ final class ConsoleOperations {
         } catch (error) {
           stepWatch.stop();
           terminal
+            ..cursorToColumn(1)
             ..clearLine()
             ..writeln(
               '  ${_styleFor('error').render(prefix)} $name ${_styleFor('error').render(StatusChars.cross)} ${_muted(formatConsoleDuration(stepWatch.elapsed))}',
@@ -436,6 +446,7 @@ final class ConsoleOperations {
 
     void renderProgress(int current) {
       terminal
+        ..cursorToColumn(1)
         ..clearLine()
         ..write(
           ProgressBarComponent(
@@ -456,7 +467,9 @@ final class ConsoleOperations {
       }
 
       if (clearOnDone) {
-        terminal.clearLine();
+        terminal
+          ..cursorToColumn(1)
+          ..clearLine();
       } else {
         terminal.writeln();
         host.newLine();

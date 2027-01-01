@@ -213,6 +213,19 @@ void main() {
       renderer.dispose();
     });
 
+    test('shows the stacked dashboard on a phone-sized grid', () async {
+      final renderer = await _render(
+        example.DashboardModel(core: _core()).view(),
+        width: 32,
+        height: 24,
+      );
+      final text = _screenText(renderer);
+      expect(text, contains('SPARKLINE'));
+      expect(text, contains('METERS'));
+      expect(text, contains('EVENT LOG'));
+      renderer.dispose();
+    });
+
     test('shows a resize hint below the minimum size', () async {
       final renderer = await _render(
         example.DashboardModel(core: _core()).view(),

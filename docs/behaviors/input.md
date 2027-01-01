@@ -1,8 +1,9 @@
 # Input and key bindings
 
-Click the counter, then press **↑** or **k**. Both keys add one. Once the
-count is positive, **↓** and **j** appear in the help line. Subtract until
-you reach zero and try pressing **j** again.
+Bind more than one key to the same action and show shortcuts only when they work.
+
+Click the counter and press **↑** or **k** to add one. Press **↓** or **j**
+to subtract. At zero, the counter disables both shortcuts for subtraction.
 
 <ExampleEmbed embedded="true" category="tui" slug="bindings" />
 
@@ -25,7 +26,7 @@ Focus the preview and try **Enter**, **Tab**, an arrow and a letter.
 Compare the key name with the modifiers. A browser or terminal may reserve
 a shortcut before the app receives it.
 
-<ExampleEmbed embedded="true" category="tui" slug="uv-input" />
+<ExampleEmbed category="tui" slug="uv-input" />
 
 | Action | Binding strings |
 | --- | --- |

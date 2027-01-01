@@ -33,6 +33,7 @@ const List<RedirectRule> legacyUppercaseRedirects = [
 ];
 
 const List<RedirectRule> iaCategoryRedirects = [
+  RedirectRule('/docs', '/docs/docs_index'),
   RedirectRule('/docs/animation', '/docs/behaviors/animation'),
   RedirectRule('/docs/architecture', '/docs/concepts/architecture'),
   RedirectRule('/docs/args', '/docs/components/args'),

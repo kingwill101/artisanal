@@ -523,7 +523,7 @@ try {
     'snippet demos must be TEA/widgets/console/terminal entries',
   );
   const docFenceCount = countRenderedDocSnippets();
-  assert(docFenceCount === 121, `expected 121 rendered snippets in docs/, got ${docFenceCount}`);
+  assert(docFenceCount === 122, `expected 122 rendered snippets in docs/, got ${docFenceCount}`);
   const classification = JSON.parse(
     fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
   );
@@ -815,18 +815,20 @@ try {
     return {
       title: document.title,
       h1s,
-      description: document.querySelector('.content-header p')?.innerText.trim(),
+      description: document.querySelector('.content > p:first-child')?.innerText.trim(),
       sidebarGroups: [...document.querySelectorAll('.sidebar-group summary')].map((h) => h.innerText.trim()),
       sidebarLinks: [...document.querySelectorAll('.sidebar a')].map((a) => a.getAttribute('href')),
       toc: [...document.querySelectorAll('aside.toc a')].map((a) => a.innerText.trim()),
       consoleLink: [...document.querySelectorAll('.content a')].some((a) => a.getAttribute('href') === '/docs/components/console'),
-      hasTable: !!document.querySelector('.content table'),
+      landing: [...document.querySelectorAll('div.sidebar-group a')].filter(a => a.offsetHeight).map(a => a.textContent),
+      topics: document.querySelectorAll('#choose-a-starting-point + ul a').length,
+      featured: document.querySelectorAll('.hero-demo-tab').length,
     };
   })()`);
-  assert(docs.title === 'Build your first terminal app | Artisanal', `unexpected title: ${docs.title}`);
-  assert(docs.h1s.length === 1 && docs.h1s[0] === 'Build your first terminal app', `h1s: ${JSON.stringify(docs.h1s)}`);
+  assert(docs.title === 'Introduction | Artisanal', `unexpected title: ${docs.title}`);
+  assert(docs.h1s.length === 1 && docs.h1s[0] === 'Introduction', `h1s: ${JSON.stringify(docs.h1s)}`);
   assert(docs.description && docs.description.length > 20, 'docs description missing');
-  for (const group of ['Core Concepts', 'Behaviors', 'Prompts & CLI', 'Widgets & layout', 'Text & styling', 'Terminal & rendering', 'Editors', 'Guides', 'API Reference', 'Examples']) {
+  for (const group of ['Core Concepts', 'Behaviors', 'Prompts & CLI', 'Widgets', 'Text & styling', 'Terminal & rendering', 'Editors', 'Guides', 'API Reference', 'Examples']) {
     assert(docs.sidebarGroups.includes(group), `sidebar group missing: ${group}`);
   }
   assert(!docs.sidebarGroups.includes('Spike proofs'), 'spike proofs group should be gone');
@@ -834,7 +836,18 @@ try {
   assert(docs.sidebarLinks.includes('/docs/examples'), 'sidebar link to examples missing');
   assert(docs.toc.length > 0, 'docs TOC empty');
   assert(docs.consoleLink, 'relative .md link was not rewritten to /docs/components/console');
-  assert(docs.hasTable, 'docs table missing');
+  assert(docs.landing.join('|') === 'Introduction|Installation|Quick Start', 'missing entry links ' + docs.landing);
+  assert(docs.topics === 6 && docs.featured === 6, 'missing introduction links or showcase');
+  await waitFor(async () => (await evaluate(CANVAS_STATE('dashboard'))).nonBlack > 0, 'intro dashboard', 30000);
+  await navigate('/docs/installation');
+  assert(await evaluate("document.querySelector('.content').innerText.includes('dart pub add artisanal_widgets')"), 'widget installation missing');
+  await navigate('/docs/quick-start');
+  await waitFor(async () => await evaluate("document.querySelector('.content canvas')?.getAttribute('data-live-demo-output')?.includes('Ready to build')"), 'quick start output', 25000);
+  await navigate('/docs/guides/widgets');
+  assert(await evaluate(`(() => {
+    const group = [...document.querySelectorAll('details.sidebar-group')].find(g => g.querySelector('summary').textContent === 'Widgets');
+    return group?.open && [...group.querySelectorAll('a[href*="#"]')].every(a => document.getElementById(a.hash.slice(1)));
+  })()`), 'widget links missing');
   summary.checks.push({
     name: 'docs 101 page from real docs/ (title/description/sidebar/TOC/link rewrite)',
     ok: true,
@@ -1830,6 +1843,27 @@ try {
   }
   summary.checks.push({name: 'selectable HTML report renders statically, updates and switches views', ok:true});
 
+  await navigate('/docs/behaviors/input');
+  await waitFor(async () => (await evaluate(CANVAS_STATE('bindings'))).ready === 'true', 'bindings ready for backend switch', 30000);
+  const initialBackend = await evaluate("document.querySelector('[data-live-demo=\"bindings\"]').dataset.liveDemoBackend");
+  if (initialBackend !== 'dom') {
+    await clickSelector('[data-live-demo="bindings"] .live-demo-backend');
+  }
+  await waitFor(async () => await evaluate(`(() => {
+    const fig = document.querySelector('[data-live-demo="bindings"]');
+    const grid = fig?.querySelector('.uv-grid');
+    const canvas = fig?.querySelector('canvas');
+    return fig?.dataset.liveDemoState === 'ready' && fig?.dataset.liveDemoBackend === 'dom' && !!grid
+      && getComputedStyle(canvas).opacity === '0' && grid.innerText.includes('Count:');
+  })()`), 'DOM backend paints the counter', 25000);
+  await clickSelector('#live-demo-bindings canvas');
+  await dispatchKey('k', 'KeyK', 75, {text: 'k'});
+  await waitFor(async () => await evaluate("document.querySelector('[data-live-demo=\"bindings\"] .uv-grid')?.innerText.includes('Count: 1')"), 'DOM backend responds to keys', 15000);
+  await clickSelector('[data-live-demo="bindings"] .live-demo-backend');
+  await waitFor(async () => (await evaluate(CANVAS_STATE('bindings'))).ready === 'true'
+    && await evaluate("document.querySelector('[data-live-demo=\"bindings\"]').dataset.liveDemoBackend === 'canvas'"), 'canvas backend restored', 25000);
+  summary.checks.push({name: 'live demo backend switch renders interactively in DOM and restores canvas', ok:true});
+
   await navigate('/docs/examples/tui/fluid');
   await waitFor(async () => (await evaluate(CANVAS_STATE('fluid'))).nonBlack > 10000, 'Fluid dye');
   const dye = await evaluate(CANVAS_STATE('fluid'));
@@ -1838,6 +1872,7 @@ try {
     return next.nonBlack > 10000 && next.hash !== dye.hash;
   }, 'Fluid animation');
   await navigate('/docs/behaviors/input');
+  assert(await evaluate("!document.querySelector('.content-header p') && document.querySelector('[data-live-demo=bindings] .live-demo-stage').offsetHeight < 200"), 'duplicated lead or oversized counter');
   for (const id of ['bindings', 'uv_input']) {
     await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
     await waitFor(async () => (await evaluate(CANVAS_STATE(id))).nonBlack > 0, id + ' input demo');
