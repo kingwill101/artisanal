@@ -5,7 +5,7 @@ import 'package:jaspr/jaspr.dart';
 
 import '../server/live_demos.dart';
 import '../server/repo_files.dart';
-import 'code_highlight.dart';
+import 'package:jaspr_docs_shell/code_highlight.dart';
 import 'live_demo.dart';
 import 'live_demo_types.dart';
 

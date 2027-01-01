@@ -41,7 +41,7 @@ String buildLlmsTxt(List<RepoDoc> docs, ExamplesRegistry registry) {
       });
     for (final entry in entries) {
       buffer.writeln(
-        _describeLine(entry.title, 'https://artisanal.dev${registry.routeFor(entry)}', entry.tagline),
+        _describeLine(entry.title, '$siteOrigin${registry.routeFor(entry)}', entry.tagline),
       );
     }
     buffer.writeln();

@@ -1,7 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../server/site_navigation.dart';
+import 'navigation.dart';
 
 /// Server-rendered breadcrumb trail (`Home / Docs / Category / Title`).
 class SiteBreadcrumbs extends StatelessComponent {

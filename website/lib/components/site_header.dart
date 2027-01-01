@@ -3,7 +3,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_content/components/sidebar_toggle_button.dart';
 import 'package:jaspr_content/components/theme_toggle.dart';
 
-import 'search_box.dart';
+import 'package:jaspr_docs_shell/search_box.dart';
 import 'site_styles.dart';
 
 /// Site navbar modeled on the geistdocs header (64px high, 1448px frame).

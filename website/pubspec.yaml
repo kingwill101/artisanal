@@ -4,9 +4,11 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.13.0
 
 dependencies:
+  jaspr_docs_shell:
+    path: docs_site
   artisanal:
     path: ../pkgs/artisanal
   artisanal_widgets:
@@ -21,6 +23,7 @@ dependencies:
   web: ^1.1.0
 
 dev_dependencies:
+  watcher: ^1.2.1
   analyzer: ^14.3.0
   build_runner: ^2.16.2
   # The jaspr 0.24 beta stack targets SDK ^3.13.0 (<4.0.0) with

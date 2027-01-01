@@ -1,14 +1,15 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../search/search_core.dart';
+import 'search_core.dart';
 import 'search_runtime.dart';
 
 /// Full-page search results for `/search?q=...`, sharing the token scorer
 /// used by the header dropdown.
 @client
 final class SearchPage extends StatefulComponent {
-  const SearchPage({super.key});
+  const SearchPage({this.title = 'Search docs', super.key});
+  final String title;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -56,12 +57,10 @@ class _SearchPageState extends State<SearchPage> {
   Component build(BuildContext context) {
     final query = _query.trim();
     final entries = _entries;
-    final results = entries == null || query.isEmpty
-        ? const <SearchHit>[]
-        : searchEntries(entries, query, limit: 50);
+    final results = entries == null || query.isEmpty ? const <SearchHit>[] : searchEntries(entries, query, limit: 50);
     return div(classes: 'search-page', [
       p(classes: 'not-found-code', [Component.text('SEARCH')]),
-      h1([Component.text('Search Artisanal docs')]),
+      h1([Component.text(component.title)]),
       form(
         classes: 'search-page-form',
         attributes: {'action': '/search', 'method': 'get', 'role': 'search'},
@@ -105,8 +104,7 @@ class _SearchPageState extends State<SearchPage> {
               ]),
               if (hit.entry.description.isNotEmpty)
                 span(classes: 'search-result-desc', [Component.text(hit.entry.description)]),
-              if (hit.snippet.isNotEmpty)
-                span(classes: 'search-result-snippet', [Component.text(hit.snippet)]),
+              if (hit.snippet.isNotEmpty) span(classes: 'search-result-snippet', [Component.text(hit.snippet)]),
             ]),
         ]),
       ],

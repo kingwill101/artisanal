@@ -4,7 +4,7 @@ import 'package:jaspr/jaspr.dart';
 import 'hero_demo_browser_dom.dart';
 import 'hero_demo_browser_tab.dart';
 import 'demo_stage.dart';
-import 'code_highlight.dart';
+import 'package:jaspr_docs_shell/code_highlight.dart';
 
 /// Stage height for the homepage hero browser. Taller than the standard 480px
 /// docs embed so the featured live program has presence.

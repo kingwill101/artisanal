@@ -3,7 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-import '../search/search_core.dart';
+import 'search_core.dart';
 
 Future<List<SearchEntry>> fetchSearchIndex() async {
   final response = await web.window

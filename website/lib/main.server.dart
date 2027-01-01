@@ -5,24 +5,24 @@ import 'package:jaspr/server.dart';
 import 'package:jaspr_content/components/callout.dart';
 import 'package:jaspr_content/components/sidebar.dart' show SidebarGroup, SidebarLink;
 
-import 'components/docs_sidebar.dart';
+import 'package:jaspr_docs_shell/docs_sidebar.dart';
 import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 import 'package:markdown/markdown.dart' as md;
 
-import 'components/code_highlight.dart';
+import 'package:jaspr_docs_shell/code_highlight.dart';
 import 'components/example_embed.dart';
 import 'components/examples_index.dart';
 import 'components/home_page.dart';
 import 'components/hero_demo_browser.dart';
 import 'components/html_report.dart';
-import 'components/link_rewrite_extension.dart';
+import 'package:jaspr_docs_shell/link_rewrite_extension.dart';
 import 'components/not_found_page.dart';
 import 'components/run_snippet.dart';
-import 'components/search_page.dart';
+import 'package:jaspr_docs_shell/search_page.dart';
 import 'components/site_header.dart';
 import 'layouts/home_layout.dart';
-import 'layouts/site_docs_layout.dart';
+import 'package:jaspr_docs_shell/site_docs_layout.dart';
 import 'markdown/dart_fence_syntax.dart';
 import 'server/examples_registry.dart';
 import 'server/live_demos.dart';
@@ -45,7 +45,7 @@ void main() {
   final docsLayout = SiteDocsLayout(
     headerComponent: const SiteHeader(showSidebarToggle: true),
     sidebar: DocsSidebar(groups: sidebarGroups),
-    navigation: navigation,
+    navigation: navigation.forUrl,
   );
 
   // Every page shares one config; pages select their layout with frontmatter.
@@ -119,7 +119,7 @@ void main() {
       ),
       CustomComponent(
         pattern: 'SearchPage',
-        builder: (_, _, _) => const SearchPage(),
+        builder: (_, _, _) => const SearchPage(title: 'Search Artisanal docs'),
       ),
       CustomComponent(
         pattern: 'NotFoundPage',

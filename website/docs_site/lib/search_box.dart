@@ -1,7 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../search/search_core.dart';
+import 'search_core.dart';
 import 'search_runtime.dart';
 
 /// Header search box with a lazy-loaded index and ranked results dropdown.

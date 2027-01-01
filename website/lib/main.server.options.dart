@@ -10,12 +10,12 @@ import 'package:artisanal_docs/components/hero_demo_browser_client.dart'
 import 'package:artisanal_docs/components/html_report_toggle.dart'
     as _html_report_toggle;
 import 'package:artisanal_docs/components/live_demo.dart' as _live_demo;
-import 'package:artisanal_docs/components/search_box.dart' as _search_box;
-import 'package:artisanal_docs/components/search_page.dart' as _search_page;
 import 'package:jaspr_content/components/callout.dart' as _callout;
 import 'package:jaspr_content/components/sidebar_toggle_button.dart'
     as _sidebar_toggle_button;
 import 'package:jaspr_content/components/theme_toggle.dart' as _theme_toggle;
+import 'package:jaspr_docs_shell/search_box.dart' as _search_box;
+import 'package:jaspr_docs_shell/search_page.dart' as _search_page;
 
 /// Default [ServerOptions] for use with your Jaspr project.
 ///
@@ -49,16 +49,19 @@ ServerOptions get defaultServerOptions => ServerOptions(
       'live_demo',
       params: __live_demoLiveDemo,
     ),
-    _search_box.SearchBox: ClientTarget<_search_box.SearchBox>('search_box'),
-    _search_page.SearchPage: ClientTarget<_search_page.SearchPage>(
-      'search_page',
-    ),
     _sidebar_toggle_button.SidebarToggleButton:
         ClientTarget<_sidebar_toggle_button.SidebarToggleButton>(
           'jaspr_content:sidebar_toggle_button',
         ),
     _theme_toggle.ThemeToggle: ClientTarget<_theme_toggle.ThemeToggle>(
       'jaspr_content:theme_toggle',
+    ),
+    _search_box.SearchBox: ClientTarget<_search_box.SearchBox>(
+      'jaspr_docs_shell:search_box',
+    ),
+    _search_page.SearchPage: ClientTarget<_search_page.SearchPage>(
+      'jaspr_docs_shell:search_page',
+      params: __search_pageSearchPage,
     ),
   },
   styles: () => [
@@ -76,4 +79,7 @@ Map<String, Object?> __live_demoLiveDemo(_live_demo.LiveDemo c) => {
   'caption': c.caption,
   'height': c.height,
   'recycle': c.recycle,
+};
+Map<String, Object?> __search_pageSearchPage(_search_page.SearchPage c) => {
+  'title': c.title,
 };

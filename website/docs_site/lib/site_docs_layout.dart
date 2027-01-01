@@ -2,8 +2,8 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_content/jaspr_content.dart';
 
-import '../components/page_chrome.dart';
-import '../server/site_navigation.dart';
+import 'page_chrome.dart';
+import 'navigation.dart';
 
 /// Docs layout for the site: inherits jaspr_content's [DocsLayout] head
 /// styles and shell structure, and adds server-rendered breadcrumbs,
@@ -19,12 +19,12 @@ class SiteDocsLayout extends DocsLayout {
     required this.navigation,
   }) : super(header: headerComponent, footer: footerComponent);
 
-  final SiteNavigation navigation;
+  final SitePageChrome Function(String) navigation;
 
   @override
   Component buildBody(Page page, Component child) {
     final pageData = page.data.page;
-    final chrome = navigation.forUrl(page.url);
+    final chrome = navigation(page.url);
     final Component? sidebarComponent = sidebar;
     final Component? headerComponent = this.header;
     final Component? footerComponent = this.footer;

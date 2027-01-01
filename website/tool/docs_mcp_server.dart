@@ -43,7 +43,7 @@ const List<String> _supportedProtocolVersions = [
 ];
 const String _defaultProtocolVersion = '2025-06-18';
 const String _resourcePrefix = 'artisanal-docs://docs/';
-const String _siteOrigin = 'https://artisanal.dev';
+
 
 const List<Map<String, Object?>> _tools = [
   {
@@ -262,7 +262,7 @@ class _ServerIndex {
             .join(' ');
         final source = entry.source;
         final run = entry.run;
-        final url = '$_siteOrigin${registry.routeFor(entry)}';
+        final url = '$siteOrigin${registry.routeFor(entry)}';
         exampleEntries.add(
           _IndexEntry(
             kind: 'example',
