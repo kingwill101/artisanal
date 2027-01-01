@@ -21,14 +21,7 @@ void main() async {
   Println('Starting TUI Metadata Demo in 2 seconds...');
   await Future.delayed(const Duration(seconds: 2));
 
-  await runProgram(
-    MetadataModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      // You can also use SimpleTuiRenderer for non-diffing, scrolling output:
-      // disableRenderer: true,
-    ),
-  );
+  await runProgram(MetadataModel(), options: [.fullScreen()]);
 }
 
 class MetadataModel implements Model {

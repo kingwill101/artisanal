@@ -60,3 +60,17 @@ Use fictional inputs only. The answers ship in the client bundle.
 The Preview and Source controls share a window. Switching views keeps the
 canvas mounted. Scrolling away from a gallery item releases its program,
 so returning to it starts a new session.
+
+
+## Sharing runtime options
+
+A registry example may export a zero-argument `programOptions()` function
+returning `List<ProgramOption>`. Call it from the native launcher too.
+The generator detects this declaration without executing the example. Each
+deferred factory calls it when mounting a fresh app. Keep session-specific
+closures and native I/O outside shared presets.
+
+Use `.mouseCellMotion()` for drag input or `.mouseAllMotion()` for hover.
+Implement `FrameTickModel` and return the current animation demand from
+`wantsFrameTicks`. A single `Cmd.tick` schedules itself. The site registry
+only needs presentation data such as height and scripted answers.

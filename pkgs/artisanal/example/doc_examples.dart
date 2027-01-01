@@ -141,12 +141,7 @@ Cmd batchExample() {
 
 // #region program_options_example
 void runWithOpts() async {
-  await runProgram(
-    const CounterModel(),
-    legacyOptions: ProgramOptions(
-      altScreen: true, // Use the alternate screen buffer
-    ),
-  );
+  await runProgram(const CounterModel(), options: [.fullScreen()]);
 }
 // #endregion
 
@@ -199,20 +194,7 @@ void checkMetrics(UvTerminalRenderer renderer) {
 
 // #region tui_renderer_options_example
 void customRenderer() async {
-  final program = Program(
-    const CounterModel(),
-    legacyOptions: ProgramOptions(
-      // Ultraviolet is the default renderer and input decoder
-      // useUltravioletRenderer: true,
-      // useUltravioletInputDecoder: true,
-
-      // To use the simpler FullScreenTuiRenderer instead:
-      // useUltravioletRenderer: false,
-
-      // Run in inline mode (doesn't take over the screen)
-      altScreen: false,
-    ),
-  );
+  final program = Program(const CounterModel(), options: [.inline()]);
   await program.run();
 }
 // #endregion

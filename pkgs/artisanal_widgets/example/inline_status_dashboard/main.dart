@@ -14,14 +14,12 @@ void main() async {
   final app = InlineWidgetDashboardApp();
   await tui.runProgram(
     app,
-    legacyOptions: const tui.ProgramOptions(
-      screenMode: tui.ScreenMode.inline,
-      inlineHeight: 8,
-      uiAnchor: tui.UiAnchor.bottom,
-      mouseMode: tui.MouseMode.none,
-      fps: 30,
-      startupProbes: false,
-    ),
+    options: [
+      .inline(height: 8, anchor: tui.UiAnchor.bottom),
+      .noMouse(),
+      .fps(30),
+      .startupProbes(false),
+    ],
   );
 }
 

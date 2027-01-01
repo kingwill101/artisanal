@@ -268,76 +268,57 @@ The `Program` class manages the runtime lifecycle:
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    screenMode: ScreenMode.fullScreen,
-    mouseMode: MouseMode.allMotion, // Enable passive hover tracking
-    fps: 60,                // Maximum frames per second
-    frameTick: true,        // Auto-send FrameTickMsg
-    hideCursor: true,       // Hide cursor during execution
-    bracketedPaste: false,  // Enable bracketed paste mode
-    catchPanics: true,      // Catch exceptions and restore terminal
-  ),
+  options: [.fullScreen(), .mouseAllMotion(), .fps(60)],
 );
-
 await program.run();
 ```
 
-### ProgramOptions
+### Program options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `altScreen` | `bool` | `true` | Use alternate screen buffer (fullscreen mode) |
-| `screenMode` | `ScreenMode?` | `null` | Explicitly choose `fullScreen`, `inline`, `inlineAuto`, or `fixed`; takes precedence over `altScreen` |
-| `inlineHeight` | `int` | `4` | Height of the inline UI region when using inline modes |
-| `uiAnchor` | `UiAnchor` | `bottom` | Anchor the inline UI to the top or bottom of the viewport |
-| `fixedViewport` | `FixedViewport?` | `null` | Zero-based terminal rectangle owned by `ScreenMode.fixed` |
-| `mouse` | `bool` | `false` | Enable mouse tracking |
-| `mouseMode` | `MouseMode` | `none` | Mouse tracking mode (`none`, `cellMotion`, `allMotion`) |
-| `fps` | `int` | `60` | Maximum frames per second (1-120) |
-| `frameTick` | `bool` | `true` | Auto-send FrameTickMsg at configured fps |
-| `hideCursor` | `bool` | `true` | Hide cursor during execution |
-| `bracketedPaste` | `bool` | `false` | Enable bracketed paste mode |
-| `inputTimeout` | `Duration` | `50ms` | Timeout for incomplete escape sequences |
-| `catchPanics` | `bool` | `true` | Catch exceptions and restore terminal |
-| `filter` | `MessageFilter?` | `null` | Filter messages before reaching model |
-| `interceptor` | `ProgramInterceptor?` | `null` | Hook for message interception, automation, and timing |
-| `replay` | `ProgramReplay?` | `null` | Stream/script source for automatic message injection |
-| `blockInputWhileReplay` | `bool` | `false` | Drop terminal input while replay stream is active |
-| `signalHandlers` | `bool` | `true` | Install signal handlers (SIGINT, SIGWINCH) |
-| `sendInterrupt` | `bool` | `true` | Deliver SIGINT/Ctrl+C as `InterruptMsg` instead of a Ctrl+C `KeyMsg` |
-| `sendSuspendSignal` | `bool` | `true` | Let `SuspendMsg` send `SIGTSTP`; disable it to exercise suspend release/restore without suspending the parent process |
-| `startupTitle` | `String?` | `null` | Set window title on startup |
-| `useUltravioletRenderer` | `bool` | `true` | Use UV cell-based renderer |
-| `startupProbes` | `bool?` | `null` | Force startup probes on/off; `null` auto-runs only on built-in terminals |
-| `renderBudget` | `RenderBudgetOptions` | disabled | Enable budget-aware degradation and define frame-pressure thresholds |
+Options are ordered. Later assignments replace earlier values. Filters and
+interceptors accumulate in declaration order. Put reusable settings in a
+group and override individual fields at the call site.
 
-`mouse: true` alone enables `MouseMode.cellMotion`, which reports clicks,
-wheel input, and pointer motion while a button is pressed. Use
-`MouseMode.allMotion` for passive hover behavior such as tooltips and
-`MouseRegion` enter/exit callbacks.
+```dart
+final editor = ProgramOption.group([
+  .fullScreen(),
+  .mouseAllMotion(),
+  .bracketedPaste(),
+]);
 
-`screenMode` is the preferred way to select between full-screen and inline
-presentation. `altScreen` remains for backward compatibility and resolves to
-`ScreenMode.fullScreen` when `true` and `ScreenMode.inline` when `false`.
+final result = await runProgram(
+  MyModel(),
+  options: [editor, .title('Notes'), .fps(30)],
+);
+```
 
-Convenience helpers are available on `ProgramOptions`:
+| Goal | Options |
+| --- | --- |
+| Select a screen | `.fullScreen()`, `.inline(height: 4, anchor: UiAnchor.bottom)`, `.fixed(viewport)` |
+| Track clicks, wheel and drags | `.mouseCellMotion()` |
+| Track hover even without a pressed button | `.mouseAllMotion()` |
+| Disable mouse events | `.noMouse()` |
+| Set frame rate and budget | `.fps(60)` accepts 1–120. Use `.renderBudget(budget)` for degradation. |
+| Control cursor and paste | `.showCursor()`, `.hideCursor()`, `.bracketedPaste()` |
+| Select an input source | `.input(stream)`, `.terminalInput()`, `.noInput()` |
+| Capture or redirect output | `.captureOutput()`, `.output(writer)` |
+| Transform or observe messages | `.filter(fn)`, `.intercept(hook)` |
+| Replay messages | `.replay(replay)`, `.blockReplayInput(true)` |
+| Cancel a run | `.timeout(duration)`, `.cancelOn(factory)` |
+| Control error handling and signals | `.catchPanics(false)`, `.signalHandlers(false)`, `.sendInterrupt(false)`, `.sendSuspendSignal(false)` |
+| Configure startup | `.title('Notes')`, `.startupProbes(false)` |
 
-- `withFilter(...)` / `withoutFilter()`
-- `withInterceptor(...)` / `withoutInterceptor()`
-- `withReplay(...)` / `withoutReplay()`
-- `withReplayInputBlocking(...)`
-- `withoutInterruptMsg()`
-- `withStartupProbes(...)`
+Implement `FrameTickModel` if a model needs periodic `FrameTickMsg` updates.
+For example, return `!paused` from `wantsFrameTicks` to stop the timer
+while paused. The runtime checks demand again after each update. For
+one-shot delays or animation chains that stop on their own, use `Cmd.tick`.
 
 ### Renderers and Output Modes
 
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    ansiCompress: true,
-    useUltravioletRenderer: true,
-  ),
+  options: [.ansiCompression()],
 );
 await program.run();
 
@@ -356,11 +337,7 @@ logs, and widget-based inline panels, see [inline_tui.md](../behaviors/inline_tu
 ```dart
 await runProgram(
   const StatusModel(),
-  options: const ProgramOptions(
-    screenMode: ScreenMode.inline,
-    inlineHeight: 4,
-    uiAnchor: UiAnchor.bottom,
-  ),
+  options: [.inline(height: 4, anchor: UiAnchor.bottom)],
 );
 ```
 
@@ -371,12 +348,7 @@ to the top of the viewport.
 ```dart
 await runProgram(
   const MonitorModel(),
-  options: const ProgramOptions(
-    screenMode: ScreenMode.inline,
-    inlineHeight: 4,
-    uiAnchor: UiAnchor.top,
-    startupProbes: false,
-  ),
+  options: [.inline(height: 4, anchor: UiAnchor.top), .startupProbes(false)],
 );
 ```
 
@@ -401,10 +373,7 @@ terminal-owned content.
 ```dart
 await runProgram(
   const StatusModel(),
-  options: const ProgramOptions(
-    screenMode: ScreenMode.fixed,
-    fixedViewport: FixedViewport(x: 2, y: 1, width: 58, height: 20),
-  ),
+  options: [.fixed(FixedViewport(x: 2, y: 1, width: 58, height: 20))],
 );
 ```
 
@@ -419,14 +388,12 @@ The runtime can degrade `View` content when render frames stay over budget.
 ```dart
 final program = Program(
   const DashboardModel(),
-  options: const ProgramOptions(
-    renderBudget: RenderBudgetOptions(
+  options: [.renderBudget(RenderBudgetOptions(
       enabled: true,
       overBudgetFrames: 3,
       recoveryFrames: 8,
       maxLevel: DegradationLevel.essentialOnly,
-    ),
-  ),
+    ))],
 );
 ```
 
@@ -449,7 +416,7 @@ Current behavior:
 - tracks sustained over-budget renders and steps through degradation levels
 - recovers toward full fidelity after sustained within-budget renders
 - preserves all other `View` metadata when swapping degraded content
-- keeps this feature opt-in through `ProgramOptions.renderBudget`
+- keeps this feature opt-in through `ProgramOption.renderBudget`
 - emits `RenderBudgetMsg` when the active degradation level changes so models
   can react directly
 
@@ -522,10 +489,8 @@ final updated = manager.split('editor', PaneSplitDirection.vertical);
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    inputTTY: true,
-    altScreen: false,
-  ),
+  host: ProgramHost.stdio(inputTTY: true),
+  options: [.inline()],
 );
 await program.run();
 
@@ -551,8 +516,7 @@ When UV rendering and UV input decoding are both enabled on a real terminal,
 By default, this auto-runs only for the built-in terminal implementations
 (`StdioTerminal`, `SplitTerminal`, `TtyTerminal`, and backend terminals). If
 you inject a custom terminal, probes are skipped unless you opt in with
-`ProgramOptions(startupProbes: true)` or
-`ProgramOptions().withStartupProbes(true)`.
+`options: [.startupProbes()]`.
 
 Inline programs skip auto-probing by default even when UV rendering is enabled.
 Set `startupProbes: true` only if you explicitly want probe traffic on the
@@ -573,7 +537,7 @@ quits while probing is still in progress.
 ### Program Hosts
 
 `ProgramHost` packages backend selection separately from your model and
-`ProgramOptions`. Use it when you want a reusable launch target for stdio,
+application options. Use it when you want a reusable launch target for stdio,
 split-TTY, embedded terminals, or future remote/web backends.
 
 ```dart
@@ -587,7 +551,7 @@ final backend = EmbeddedTerminalBackend(
 );
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(altScreen: false, frameTick: false),
+  options: [.inline()],
   host: ProgramHost.backend(backend),
 );
 
@@ -599,13 +563,13 @@ xterm.onResize((size) {
 });
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(altScreen: false),
+  options: [.inline()],
   host: ProgramHost.bridge(bridge),
 );
 
 await runProgram(
   MyModel(),
-  host: ProgramHost.socket(socket),
+  host: socketHost(socket),
 );
 
 final socketServer = await SocketTerminalHostServer.serveProgram(
@@ -617,20 +581,31 @@ print('Connect with: nc 127.0.0.1:${socketServer.server.port}');
 final terminal = StringTerminal();
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(altScreen: false),
+  options: [.inline()],
   host: ProgramHost.terminal(terminal),
 );
 
 await runProgram(
   MyModel(),
-  host: ProgramHost.custom((options) {
-    return ProgramHostBinding(
-      options: options.copyWith(startupTitle: 'Embedded demo'),
-      terminal: terminal,
-    );
-  }),
+  host: ProgramHost.custom(
+    (config) => ProgramHostBinding(terminal: StringTerminal()),
+    defaults: [.inline(), .title('Embedded demo')],
+  ),
+  options: [.title('Project status')],
 );
 ```
+
+The custom host receives a validated `ProgramConfig` with the title
+`Project status`. Core defaults apply first, followed by host defaults,
+package defaults and caller options. A pre-resolved `config:` already
+contains its defaults. Binding happens once when the program runs.
+
+The program disposes a supplied terminal and renderer by default. When the
+embedding application owns them, pass `ownsTerminal: false` and
+`ownsRenderer: false` to `ProgramHost.terminal` or `ProgramHostBinding`.
+Use `onClose` on a custom binding for additional cleanup. The program awaits
+it even if model initialization fails. A factory that throws before returning
+a binding must clean up any resources it acquired.
 
 Use the helpers that fit the current runtime:
 
@@ -640,10 +615,10 @@ Use the helpers that fit the current runtime:
   `StdioTerminalBackend` or `EmbeddedTerminalBackend`
 - `ProgramHost.bridge(...)` wraps a `TerminalBridge` for hosts that already
   expose callbacks or streams for output, input, and resize
-- `ProgramHost.jsonChannel(...)` wraps any message-oriented transport using the
+- `jsonChannelHost(...)` wraps any message-oriented transport using the
   JSON bridge protocol
-- `ProgramHost.webSocket(...)` is the websocket-specific JSON bridge host
-- `ProgramHost.socket(...)` creates a `SocketTerminalBackend` for shell/remote
+- `webSocketHost(...)` is the websocket-specific JSON bridge host
+- `socketHost(...)` creates a `SocketTerminalBackend` for shell/remote
   transport and understands `OSC 9999;<cols>;<rows>` resize updates
 - `SocketTerminalHostServer.bind(...)` accepts raw TCP terminal sessions
 - `SocketTerminalHostServer.serveProgram(...)` runs one program per TCP client
@@ -692,7 +667,7 @@ webSocket.listen(channel.addInboundJson);
 
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(altScreen: false),
+  options: [.inline()],
   host: ProgramHost.bridge(bridge),
 );
 ```
@@ -707,13 +682,13 @@ Example protocol messages:
 ```
 
 For direct host setup without manually constructing a `TerminalBridge`, use
-`ProgramHost.jsonChannel(...)` or `ProgramHost.webSocket(...)`:
+`jsonChannelHost(...)` or `webSocketHost(...)`:
 
 ```dart
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(altScreen: false),
-  host: ProgramHost.jsonChannel(
+  options: [.inline()],
+  host: jsonChannelHost(
     sendMessage: socket.add,
     inboundMessages: socket,
   ),
@@ -760,10 +735,7 @@ await runProgram(MyModel());
 // With options
 await runProgram(
   MyModel(),
-  options: const ProgramOptions(
-    altScreen: true,
-    mouseMode: MouseMode.allMotion,
-  ),
+  options: [.fullScreen(), .mouseAllMotion()],
 );
 ```
 
@@ -907,7 +879,7 @@ PasteMsg('pasted content')
 // From Cmd.tick
 TickMsg(DateTime.now(), id: 'myTimer')
 
-// From frameTick option
+// From a model declaring frame tick demand
 FrameTickMsg(
   time: DateTime.now(),
   frameNumber: 42,
@@ -931,14 +903,12 @@ BatchMsg([msg1, msg2, msg3])
 By default, terminal Ctrl+C is delivered as `InterruptMsg`, not as
 `KeyMsg(key: Key(ctrl: true, ...))`. This makes interrupt handling explicit and
 keeps it separate from normal key bindings. If you need the legacy key-based
-behavior, set `ProgramOptions(sendInterrupt: false)` or call
-`ProgramOptions().withoutInterruptMsg()`.
+behavior, set `options: [.sendInterrupt(false)]`.
 
 `Cmd.suspend()` and `SuspendMsg` normally release the terminal and then send
 `SIGTSTP` on Unix. For tests, embedded hosts, or environments that want the
 release/restore lifecycle without suspending the parent process, set
-`ProgramOptions(sendSuspendSignal: false)` or call
-`ProgramOptions().withoutSuspendSignal()`.
+`options: [.sendSuspendSignal(false)]`.
 
 ## Interrupt Handling
 
@@ -965,7 +935,7 @@ messages:
 ```dart
 await runProgram(
   MyModel(),
-  options: ProgramOptions().withoutInterruptMsg(),
+  options: [.sendInterrupt(false)],
 );
 ```
 
@@ -1272,7 +1242,7 @@ Msg? preventUnsavedQuit(Model model, Msg msg) {
 
 final program = Program(
   EditorModel(),
-  options: ProgramOptions(filter: preventUnsavedQuit),
+  options: [.filter(preventUnsavedQuit)],
 );
 ```
 
@@ -1304,9 +1274,7 @@ class MetricsInterceptor extends ProgramInterceptor {
 
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    interceptor: MetricsInterceptor(),
-  ),
+  options: [.intercept(MetricsInterceptor())],
 );
 ```
 
@@ -1344,7 +1312,7 @@ final interceptor = tui.KeyChordInterceptor(
 
 await tui.runProgram(
   MyModel(),
-  options: tui.ProgramOptions(interceptor: interceptor),
+  options: [.intercept(interceptor)],
 );
 ```
 
@@ -1408,7 +1376,7 @@ hub.push(
 
 await tui.runProgram(
   MyModel(),
-  options: tui.ProgramOptions(interceptor: hub),
+  options: [.intercept(hub)],
 );
 ```
 
@@ -1504,7 +1472,7 @@ final replay = ProgramReplay.script([
 
 await runProgram(
   MyModel(),
-  options: ProgramOptions(replay: replay),
+  options: [.replay(replay)],
 );
 ```
 
@@ -1515,9 +1483,7 @@ final controller = StreamController<Msg>();
 
 await runProgram(
   MyModel(),
-  options: ProgramOptions(
-    replay: ProgramReplay.stream(controller.stream),
-  ),
+  options: [.replay(ProgramReplay.stream(controller.stream))],
 );
 
 controller.add(const CustomMsg('step-1'));
@@ -1529,10 +1495,7 @@ controller.add(const QuitMsg());
 ```dart
 await runProgram(
   MyModel(),
-  options: ProgramOptions(
-    replay: replay,
-    blockInputWhileReplay: true,
-  ),
+  options: [.replay(replay), .blockReplayInput(true)],
 );
 ```
 
@@ -1541,7 +1504,7 @@ Notes:
 - Replay messages are injected through `Program.send(...)`, so filters/interceptors still apply.
 - Replay does not quit automatically; include `QuitMsg` (or call `program.quit()`) when needed.
 - Replay and real terminal input can run together for mixed-mode automation.
-- Set `blockInputWhileReplay: true` to ignore manual key/mouse input until replay completes.
+- Set `.blockReplayInput(true)` to ignore manual key/mouse input until replay completes.
 - Custom replay `event` actions are supported. Register `eventHook` in
   `ReplayScenario.toProgramReplay(...)` / `replayScenarioStream(...)` to run
   synchronous or asynchronous (`FutureOr`) handlers and decide replay behavior
@@ -1555,7 +1518,7 @@ later as deterministic input.
 ```dart
 final program = Program(
   MyModel(),
-  options: const ProgramOptions(altScreen: false, frameTick: false),
+  options: [.inline()],
 );
 
 await program.run();
@@ -1568,11 +1531,7 @@ final macro = program.stopMacroRecording();
 // Later, replay on another run.
 await Program(
   MyModel(),
-  options: ProgramOptions(
-    altScreen: false,
-    frameTick: false,
-    replay: macro.toReplay(),
-  ),
+  options: [.inline(), .replay(macro.toReplay())],
 ).run();
 ```
 
@@ -1789,14 +1748,12 @@ additional watcher dependency.
 ## Universal Developer Tools Overlay
 
 Enable the program-owned diagnostics overlay for raw TUI models and
-`artisanal_widgets` applications with `ProgramOptions.diagnostics`:
+`artisanal_widgets` applications with `ProgramOption.diagnostics`:
 
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    diagnostics: ProgramDiagnosticsOptions(),
-  ),
+  options: [.diagnostics(ProgramDiagnosticsOptions())],
 );
 ```
 
@@ -2001,9 +1958,7 @@ The TUI system can use the Ultraviolet cell-based renderer for optimized renderi
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    useUltravioletRenderer: true, // Default
-  ),
+  options: [.ultravioletRenderer(true)],
 );
 ```
 

@@ -6,7 +6,7 @@ import 'package:artisanal/tui.dart';
 /// their own [MotionTicker] tick loops: `createModel(motions: ...)` routes
 /// each `MotionTickMsg` to the matching ticker, which advances the motion
 /// and stops scheduling frames once it settles. The program-wide frame
-/// timer is off (`frameTick: false`); the tickers are the only clock.
+/// timer is off. The tickers are the only clock.
 ///
 /// Run with:
 ///
@@ -49,10 +49,7 @@ Model createMotionDemoModel({MotionDemoState? state}) {
       KeyMsg(key: Key(ctrl: true, runes: [0x63])) => (s, Cmd.quit()),
       KeyMsg(key: Key(type: KeyType.escape)) => (s, Cmd.quit()),
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => (s, Cmd.quit()),
-      KeyMsg(key: Key(type: KeyType.runes, runes: [0x20])) => (
-        s,
-        _toggle(s),
-      ),
+      KeyMsg(key: Key(type: KeyType.runes, runes: [0x20])) => (s, _toggle(s)),
       _ => (s, null),
     },
     view: (s) => [
@@ -86,8 +83,5 @@ String _bar(double value) {
 }
 
 Future<void> main() async {
-  await runProgram(
-    createMotionDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true, frameTick: false),
-  );
+  await runProgram(createMotionDemoModel(), options: [.fullScreen()]);
 }

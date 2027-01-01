@@ -4,6 +4,12 @@ import 'package:artisanal/tui.dart';
 import 'package:artisanal/uv.dart'
     show Attr, Canvas, Cell, Rectangle, Screen, UvRgb, UvStyle, rect;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .fps(TraceDemoModel.tickFps),
+];
+
 /// A request-trace waterfall viewer built on `TuiTrace` event shapes.
 ///
 /// Run with:
@@ -49,10 +55,7 @@ import 'package:artisanal/uv.dart'
 /// clock); [TraceDemoModel] is the thin TEA shell that forwards ticks, keys,
 /// and wheel events and paints through a [FrameView].
 Future<void> main() async {
-  await runProgram(
-    TraceDemoModel(),
-    options: [.fullScreen(), .fps(TraceDemoModel.tickFps)],
-  );
+  await runProgram(TraceDemoModel(), options: programOptions());
 }
 
 /// Structured event types used by the demo trace.

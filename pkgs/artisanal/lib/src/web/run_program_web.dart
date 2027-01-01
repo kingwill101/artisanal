@@ -6,7 +6,7 @@ import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show BackendTerminal;
 import '../tui/model.dart' show Model;
-import '../tui/program.dart' show runProgram;
+import '../tui/program.dart' show ProgramHost, runProgram;
 import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import '../tui/renderer.dart' show TuiRendererOptions;
 import 'backend_web.dart' show WebTerminalBackend;
@@ -33,13 +33,9 @@ final class BrowserRunOptions {
     this.containerId,
     this.container,
     this.appendToBody = true,
-    this.frameTick = false,
-    this.fps = 60,
-    this.mouse = false,
-    this.bracketedPaste = true,
     this.autofocus = false,
     this.captureTab = false,
-  }) : assert(fps >= 1 && fps <= 120, 'fps must be between 1 and 120');
+  });
 
   /// Font size in pixels for the canvas renderer.
   final double fontSize;
@@ -69,31 +65,6 @@ final class BrowserRunOptions {
   /// Whether to append a created canvas to `document.body` when no container
   /// is supplied.
   final bool appendToBody;
-
-  /// Whether the runtime should emit `FrameTickMsg` on a timer at [fps].
-  ///
-  /// Defaults to `false` for browser hosts so an idle demo does not repaint at
-  /// [fps] forever. Models that animate can set this to `true` (or implement
-  /// `FrameTickModel.wantsFrameTicks`); command-driven rendering stays
-  /// model-driven either way.
-  final bool frameTick;
-
-  /// Frame rate used for [frameTick] and renderer pacing (1-120).
-  final int fps;
-
-  /// Whether mouse/wheel input is captured while the canvas is focused.
-  ///
-  /// Defaults to `false` so wheel scrolling over an idle demo scrolls the page
-  /// and no mouse `preventDefault` is applied. When enabled, mouse events are
-  /// only delivered/prevented while the host is focused.
-  final bool mouse;
-
-  /// Whether DOM `paste` events are wrapped as bracketed paste so the runtime
-  /// delivers a single `PasteMsg`.
-  ///
-  /// When `false`, pasted text is forwarded as raw UTF-8 key input. Defaults
-  /// to `true`.
-  final bool bracketedPaste;
 
   /// Whether the canvas should take keyboard focus as soon as the host starts.
   final bool autofocus;
@@ -162,10 +133,6 @@ BrowserProgramHandle startBrowserProgram(
   List<ProgramOption> options = const [],
 }) {
   final config = resolveBrowserProgramConfig(
-    frameTick: browserOptions.frameTick,
-    fps: browserOptions.fps,
-    mouse: browserOptions.mouse,
-    bracketedPaste: browserOptions.bracketedPaste,
     packageDefaults: packageDefaults,
     options: options,
   );
@@ -338,9 +305,7 @@ final class _BrowserProgramHost implements BrowserProgramHandle {
         () => runProgram<Model>(
           _model,
           config: _config,
-          host: null,
-          terminal: _terminal,
-          renderer: _renderer,
+          host: ProgramHost.terminal(_terminal, renderer: _renderer),
         ),
       );
     } catch (e, st) {

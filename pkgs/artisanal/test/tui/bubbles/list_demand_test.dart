@@ -50,7 +50,7 @@ void main() {
           .signalHandlers(false),
           .hotReload(false),
           .fps(120),
-          .frameTicks(true),
+
           .input(input.stream),
           .filter((model, msg) {
             if (msg is FrameTickMsg) {
@@ -63,7 +63,7 @@ void main() {
         host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
       );
 
-      // Idle ListModel refuses ticks even though legacy frameTick is true.
+      // Idle ListModel refuses ticks when idle.
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(ticks, 0);
 

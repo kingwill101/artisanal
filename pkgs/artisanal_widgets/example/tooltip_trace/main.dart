@@ -48,14 +48,16 @@ Future<void> runTooltipTraceDemo(List<String> args) async {
   }
 
   final shell = createTooltipTraceDemoApp(replayPlan: replayPlan);
-  final options = runtime.ProgramOptions(
-    altScreen: true,
-    mouseMode: runtime.MouseMode.allMotion,
-    startupProbes: false,
-    replay: replayPlan?.replay,
-    blockInputWhileReplay: replayPlan?.blockInput ?? false,
-    interceptor: replayPlan?.interceptor,
-  );
+  final options = <runtime.ProgramOption>[
+    .fullScreen(),
+    .mouseAllMotion(),
+    .startupProbes(false),
+    if (replayPlan != null) ...[
+      .replay(replayPlan.replay),
+      .blockReplayInput(replayPlan.blockInput),
+      .intercept(replayPlan.interceptor),
+    ],
+  ];
 
   if (replayPlan != null) {
     stdout.writeln(
@@ -64,7 +66,7 @@ Future<void> runTooltipTraceDemo(List<String> args) async {
     );
   }
 
-  await runtime.runProgram(shell, legacyOptions: options);
+  await runtime.runProgram(shell, options: options);
 }
 
 app.ArtisanalApp createTooltipTraceDemoApp({

@@ -13,10 +13,7 @@ import 'package:artisanal/style.dart';
 /// eases toward its target with a spring on [MotionTicker] frame ticks and
 /// goes idle as soon as the spring settles.
 Future<void> main() async {
-  await runProgram(
-    CounterModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(CounterModel(), options: [.fullScreen()]);
 }
 
 final class CounterModel implements Model {

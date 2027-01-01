@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Widget launchers apply host defaults before widget and caller options.
+  The fallback entry point now supplies the same static type for Dart dot
+  shorthand. The widget tester uses the typed options and terminal host.
+
 - **Widget launchers now supply widget defaults through the v1 resolver
   (stage 3B, transitional).** `defaultWidgetProgramOptionList` expresses the
   widget package defaults (`fullScreen`, `mouseAllMotion`, startup probes

@@ -508,8 +508,5 @@ final class PromptComposerModel implements tui.Model {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    PromptComposerModel.initial(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false),
-  );
+  await tui.runProgram(PromptComposerModel.initial(), options: [.inline()]);
 }

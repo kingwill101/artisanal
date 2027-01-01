@@ -14,8 +14,6 @@ class HeroDemoTab {
     required this.sourcePath,
     required this.lineCount,
     required this.sourceHref,
-    required this.frameTick,
-    required this.mouse,
   });
 
   /// Demo id from `examples.json` `browser.entryId` and the live-demos manifest.
@@ -39,10 +37,6 @@ class HeroDemoTab {
   /// Example page route, e.g. `/docs/examples/tui/earth`.
   final String sourceHref;
 
-  /// Registry hints retained for markup parity with [LiveDemo].
-  final bool frameTick;
-  final bool mouse;
-
   @encoder
   Map<String, dynamic> toRaw() => {
     'demoId': demoId,
@@ -52,8 +46,6 @@ class HeroDemoTab {
     'sourcePath': sourcePath,
     'lineCount': lineCount,
     'sourceHref': sourceHref,
-    'frameTick': frameTick,
-    'mouse': mouse,
   };
 
   @decoder
@@ -65,7 +57,5 @@ class HeroDemoTab {
     sourcePath: raw['sourcePath'] as String,
     lineCount: raw['lineCount'] as int,
     sourceHref: raw['sourceHref'] as String,
-    frameTick: raw['frameTick'] as bool,
-    mouse: raw['mouse'] as bool,
   );
 }

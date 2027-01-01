@@ -74,14 +74,12 @@ void main() async {
 
   await runProgram(
     const TopPanelModel(),
-    legacyOptions: const ProgramOptions(
-      screenMode: ScreenMode.inline,
-      inlineHeight: 4,
-      uiAnchor: UiAnchor.top,
-      fps: 5,
-      hideCursor: true,
-      startupProbes: false,
-    ),
+    options: [
+      .inline(height: 4, anchor: UiAnchor.top),
+      .fps(5),
+      .hideCursor(),
+      .startupProbes(false),
+    ],
   );
 
   print('');

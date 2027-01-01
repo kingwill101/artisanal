@@ -14,17 +14,14 @@ Model createBrowserModel() {
   return ZoneExampleModel();
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseAllMotion()];
+
 void main() async {
   // Initialize the global zone manager before running the program
   initGlobalZone();
 
-  await runProgram(
-    ZoneExampleModel(),
-    legacyOptions: const ProgramOptions(
-      mouseMode: MouseMode.allMotion, // Enable passive hover + mouse support
-      altScreen: true, // Use alternate screen
-    ),
-  );
+  await runProgram(ZoneExampleModel(), options: programOptions());
 
   // Clean up when done
   closeGlobalZone();

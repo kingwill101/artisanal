@@ -7,6 +7,7 @@ import 'package:artisanal/src/tui/devtools.dart';
 import 'package:artisanal/src/tui/model.dart';
 import 'package:artisanal/src/tui/msg.dart';
 import 'package:artisanal/src/tui/program.dart';
+import 'package:artisanal/src/tui/program_option.dart';
 import 'package:artisanal/src/tui/terminal.dart';
 import 'package:artisanal/src/tui/terminal_native_frame.dart';
 import 'package:test/test.dart';
@@ -212,7 +213,7 @@ void main() {
     });
 
     test('bindOptions stores options', () {
-      const options = ProgramOptions(altScreen: false, fps: 30);
+      final options = ProgramConfig.resolve(options: [.inline(), .fps(30)]);
       devtools.bindOptions(options);
 
       // Verify through the internal state (options are stored).

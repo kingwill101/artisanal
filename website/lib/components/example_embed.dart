@@ -39,8 +39,6 @@ class ExampleEmbed extends StatelessComponent {
                 ? defaultLiveDemoCaption
                 : 'Scripted playback. Run locally to try your own input.',
             height: entry.browserHeight ?? defaultLiveDemoHeight,
-            frameTick: entry.frameTick,
-            mouse: entry.mouse,
           ),
         )
       else

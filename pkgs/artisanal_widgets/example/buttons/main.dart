@@ -24,14 +24,7 @@ void main() async {
   );
 
   final app = WidgetApp(ButtonShowcase());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class ButtonShowcase extends w.StatefulWidget {

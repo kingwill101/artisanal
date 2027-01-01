@@ -55,7 +55,6 @@ class SnippetCalls extends RecursiveAstVisitor<void> {
   final calls = <String>{};
   final names = <String>{};
   final runs = <Expression?>[];
-  bool frameTick = false;
   bool notifies = false;
 
   @override
@@ -78,7 +77,6 @@ class SnippetCalls extends RecursiveAstVisitor<void> {
     if (name == 'runProgram' || name == 'runApp') {
       runs.add(node.argumentList.arguments.firstOrNull);
     }
-    if (target == 'Cmd' && name == 'tick') frameTick = true;
     if (target == 'console' && name == 'notify') notifies = true;
     super.visitMethodInvocation(node);
   }

@@ -17,13 +17,7 @@ import 'package:artisanal/tui.dart';
 Future<void> main() async {
   await runProgram(
     MyStatusModel(),
-    options: const ProgramOptions(
-      screenMode: ScreenMode.inline,
-      inlineHeight: 4,
-      uiAnchor: UiAnchor.bottom,
-      mouseMode: MouseMode.none,
-      startupProbes: false,
-    ),
+    options: [.inline(height: 4, anchor: UiAnchor.bottom), .noMouse(), .startupProbes(false)],
   );
 }
 ```
@@ -118,13 +112,7 @@ the status region.
 ```dart
 await runProgram(
   MonitorModel(),
-  options: const ProgramOptions(
-    screenMode: ScreenMode.inline,
-    inlineHeight: 4,
-    uiAnchor: UiAnchor.top,
-    mouseMode: MouseMode.none,
-    startupProbes: false,
-  ),
+  options: [.inline(height: 4, anchor: UiAnchor.top), .noMouse(), .startupProbes(false)],
 );
 ```
 
@@ -147,13 +135,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 Future<void> main() async {
   await tui.runProgram(
     w.WidgetApp(MyInlinePanel()),
-    options: const tui.ProgramOptions(
-      screenMode: tui.ScreenMode.inline,
-      inlineHeight: 8,
-      uiAnchor: tui.UiAnchor.bottom,
-      mouseMode: tui.MouseMode.none,
-      startupProbes: false,
-    ),
+    options: [.inline(height: 8, anchor: tui.UiAnchor.bottom), .noMouse(), .startupProbes(false)],
   );
 }
 ```

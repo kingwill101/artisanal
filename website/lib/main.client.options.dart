@@ -58,8 +58,6 @@ ClientOptions get defaultClientOptions => ClientOptions(
         title: p['title'] as String,
         caption: p['caption'] as String,
         height: p['height'] as int,
-        frameTick: p['frameTick'] as bool,
-        mouse: p['mouse'] as bool,
         recycle: p['recycle'] as bool,
       ),
       loader: _live_demo.loadLibrary,

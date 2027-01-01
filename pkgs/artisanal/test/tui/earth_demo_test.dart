@@ -173,44 +173,41 @@ void main() {
       expect(demo.wantsFrameTicks, isFalse);
     });
 
-    test(
-      'Program delivers ticks from demand despite legacy frameTick: false',
-      () async {
-        final demo = example.EarthDemoModel();
-        final initialYaw = demo.earth.yaw;
-        final input = StreamController<List<int>>();
-        final firstTick = Completer<FrameTickMsg>();
-        final run = runProgram<example.EarthDemoModel>(
-          demo,
-          legacyOptions: ProgramOptions(
-            altScreen: false,
-            frameTick: false,
-            fps: 120,
-            startupProbes: false,
-            signalHandlers: false,
-            hotReload: false,
-            input: input.stream,
-            filter: (model, msg) {
-              if (msg is FrameTickMsg &&
-                  msg.frameNumber >= 2 &&
-                  !firstTick.isCompleted) {
-                firstTick.complete(msg);
-              }
-              return msg;
-            },
-          ),
-          host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
-        );
+    test('Program delivers ticks from demand', () async {
+      final demo = example.EarthDemoModel();
+      final initialYaw = demo.earth.yaw;
+      final input = StreamController<List<int>>();
+      final firstTick = Completer<FrameTickMsg>();
+      final run = runProgram<example.EarthDemoModel>(
+        demo,
+        legacyOptions: ProgramOptions(
+          altScreen: false,
 
-        final tick = await firstTick.future.timeout(const Duration(seconds: 2));
-        expect(tick.frameNumber, greaterThanOrEqualTo(2));
-        expect(demo.earth.yaw, isNot(initialYaw));
+          fps: 120,
+          startupProbes: false,
+          signalHandlers: false,
+          hotReload: false,
+          input: input.stream,
+          filter: (model, msg) {
+            if (msg is FrameTickMsg &&
+                msg.frameNumber >= 2 &&
+                !firstTick.isCompleted) {
+              firstTick.complete(msg);
+            }
+            return msg;
+          },
+        ),
+        host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
+      );
 
-        input.add([0x71]); // 'q' quits
-        await run.timeout(const Duration(seconds: 2));
-        await input.close();
-      },
-    );
+      final tick = await firstTick.future.timeout(const Duration(seconds: 2));
+      expect(tick.frameNumber, greaterThanOrEqualTo(2));
+      expect(demo.earth.yaw, isNot(initialYaw));
+
+      input.add([0x71]); // 'q' quits
+      await run.timeout(const Duration(seconds: 2));
+      await input.close();
+    });
 
     test('renders braille globe and HUD at small sizes', () async {
       final model = example.EarthModel(paused: true, yaw: 0.4, pitch: 0.2);

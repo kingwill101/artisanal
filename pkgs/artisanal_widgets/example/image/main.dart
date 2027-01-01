@@ -16,13 +16,7 @@ import 'package:image/image.dart' as img;
 
 void main() async {
   final app = WidgetApp(ImageDemo());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 /// Generates a simple gradient PNG in memory.

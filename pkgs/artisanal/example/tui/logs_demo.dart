@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A streaming log explorer demo built on [IncrementalFilter] and
 /// [ListNavigationBehavior].
 ///
@@ -20,10 +23,7 @@ import 'package:artisanal/tui.dart';
 /// follow-at-end, and `q` (or `ctrl+c`) to quit. The mouse wheel moves the
 /// selection when mouse reporting is enabled.
 Future<void> main() async {
-  await runProgram(
-    LogDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion()],
-  );
+  await runProgram(LogDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [LogModel].
@@ -211,7 +211,8 @@ final class LogGenerator {
         : LogLevel.error;
     final source = _sources[_random.nextInt(_sources.length)];
     final message = _buildMessage(level, id);
-    final line = '$timestamp ${level.paddedLabel} '
+    final line =
+        '$timestamp ${level.paddedLabel} '
         '${source.padRight(14)} $message';
     return LogEntry(
       id: id,
@@ -226,9 +227,15 @@ final class LogGenerator {
 
   String _buildMessage(LogLevel level, int id) {
     final latency = 5 + _random.nextInt(900);
-    final status = const <int>[200, 201, 204, 400, 404, 500, 503][
-      _random.nextInt(7)
-    ];
+    final status = const <int>[
+      200,
+      201,
+      204,
+      400,
+      404,
+      500,
+      503,
+    ][_random.nextInt(7)];
     switch (level) {
       case LogLevel.debug:
         return switch (_random.nextInt(4)) {
@@ -619,8 +626,7 @@ final class LogModel {
       return -1;
     }
     final count = _filter.count;
-    if (_visibleCacheVersion != _queryVersion ||
-        count < _visibleCacheCount) {
+    if (_visibleCacheVersion != _queryVersion || count < _visibleCacheCount) {
       _visibleIndexById.clear();
       _visibleCacheVersion = _queryVersion;
       _visibleCacheCount = 0;
@@ -947,11 +953,10 @@ int logTableRows(int width, int height) {
   final mainHeight = height - 4;
   if (mainHeight <= 0) return 1;
   if (width >= _wideLayoutWidth) return math.max(1, mainHeight - 3);
-  final split = FrameLayout.vertical(
-    FrameArea(0, 0, width, mainHeight),
-    const [FramePercentage(60), FrameFill()],
-    gap: 1,
-  );
+  final split = FrameLayout.vertical(FrameArea(0, 0, width, mainHeight), const [
+    FramePercentage(60),
+    FrameFill(),
+  ], gap: 1);
   return math.max(1, split.first.height - 3);
 }
 
@@ -990,9 +995,10 @@ final class LogFrame implements FrameRenderable {
     final title =
         ' LOG STREAM   backlog ${model.backlogGenerated}/${model.backlogTarget}'
         '   lines ${model.totalEntries}';
-    return Style().foreground(Colors.cyan).bold().render(
-      _fit(title, area.width),
-    );
+    return Style()
+        .foreground(Colors.cyan)
+        .bold()
+        .render(_fit(title, area.width));
   }
 
   String _filterRow(FrameArea area) {
@@ -1014,9 +1020,7 @@ final class LogFrame implements FrameRenderable {
         'scan ${model.scanned}/${model.filterTotal}$scanState   '
         '[${model.paused ? 'PAUSED' : 'LIVE'}] '
         '[${model.follow ? 'FOLLOW' : 'DETACHED'}]';
-    return Style().foreground(Colors.gray).render(
-      _fit(text, area.width),
-    );
+    return Style().foreground(Colors.gray).render(_fit(text, area.width));
   }
 
   String _footer(FrameArea area) {
@@ -1025,9 +1029,7 @@ final class LogFrame implements FrameRenderable {
               'esc: cancel   ctrl+u: clear'
         : ' /: filter   ↑/↓: select   enter: detail   space: pause   '
               'f: follow   q: quit';
-    return Style().foreground(Colors.gray).render(
-      _fit(text, area.width),
-    );
+    return Style().foreground(Colors.gray).render(_fit(text, area.width));
   }
 
   void _paintMain(Frame frame, FrameArea area) {
@@ -1058,13 +1060,15 @@ final class LogFrame implements FrameRenderable {
     final innerWidth = area.width - 2;
     final innerHeight = area.height - 2;
     final rows = <String>[
-      Style().foreground(Colors.gray).render(
-        _fit(
-          '  ${'TIME'.padRight(12)} ${'LEVEL'.padRight(5)} '
-          '${'SOURCE'.padRight(14)} MESSAGE',
-          innerWidth,
-        ),
-      ),
+      Style()
+          .foreground(Colors.gray)
+          .render(
+            _fit(
+              '  ${'TIME'.padRight(12)} ${'LEVEL'.padRight(5)} '
+              '${'SOURCE'.padRight(14)} MESSAGE',
+              innerWidth,
+            ),
+          ),
     ];
     final logRows = math.max(0, innerHeight - 1);
     final count = model.visibleCount;

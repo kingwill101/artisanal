@@ -208,6 +208,6 @@ ListSimpleModel createBrowserModel() => ListSimpleModel(list: _buildList());
 Future<void> main() async {
   await tui.runProgram(
     createBrowserModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

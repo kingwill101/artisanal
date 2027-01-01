@@ -17,13 +17,7 @@ void main() async {
       initialEntries: [w.OverlayEntry(builder: (_) => ListAccordionShowcase())],
     ),
   );
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class ListAccordionShowcase extends w.StatefulWidget {

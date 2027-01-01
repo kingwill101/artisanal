@@ -10,7 +10,6 @@
 ///   options: [
 ///     .fullScreen(),
 ///     .mouseAllMotion(),
-///     .frameTicks(),
 ///     .fps(30),
 ///   ],
 /// );
@@ -215,13 +214,17 @@ final class ProgramOption {
   static ProgramOption fps(int value) =>
       ProgramOption((builder) => builder._fps = value);
 
-  /// Enables or disables the global frame-tick timer.
-  ///
-  /// The optional argument is transitional: ticking becomes demand-driven in
-  /// v1 and the boolean is removed then. `.frameTicks()` remains the spelling
-  /// for requesting ticking.
-  static ProgramOption frameTicks([bool enabled = true]) =>
-      ProgramOption((builder) => builder._frameTick = enabled);
+  /// Selects the UV renderer or the classic terminal renderer.
+  static ProgramOption ultravioletRenderer(bool enabled) =>
+      ProgramOption((builder) => builder._useUltravioletRenderer = enabled);
+
+  /// Selects the UV input decoder or the classic key parser.
+  static ProgramOption ultravioletInputDecoder(bool enabled) =>
+      ProgramOption((builder) => builder._useUltravioletInputDecoder = enabled);
+
+  /// Leaves the shared input stream open for the next console session.
+  static ProgramOption keepStdinOpen() =>
+      ProgramOption((builder) => builder._shutdownSharedStdinOnExit = false);
 
   /// Sets budget-aware render degradation options.
   static ProgramOption renderBudget(RenderBudgetOptions options) =>
@@ -401,7 +404,6 @@ final class ProgramBuilder {
   MouseMode _mouseMode = MouseMode.none;
 
   int _fps = 60;
-  bool _frameTick = true;
   bool _hideCursor = true;
   bool _bracketedPaste = false;
   Duration _inputTimeout = const Duration(milliseconds: 50);
@@ -511,7 +513,6 @@ final class ProgramConfig {
     required this.fixedViewport,
     required this.mouseMode,
     required this.fps,
-    required this.frameTick,
     required this.hideCursor,
     required this.bracketedPaste,
     required this.inputTimeout,
@@ -580,7 +581,6 @@ final class ProgramConfig {
     fixedViewport: builder._fixedViewport,
     mouseMode: builder._mouseMode,
     fps: builder._fps,
-    frameTick: builder._frameTick,
     hideCursor: builder._hideCursor,
     bracketedPaste: builder._bracketedPaste,
     inputTimeout: builder._inputTimeout,
@@ -646,12 +646,6 @@ final class ProgramConfig {
 
   /// Maximum frames per second for rendering (1-120).
   final int fps;
-
-  /// Whether automatic frame ticks are enabled.
-  ///
-  /// Transitional field mirroring the current runtime; v1 replaces it with
-  /// demand-driven ticking.
-  final bool frameTick;
 
   /// Whether the cursor is hidden while running.
   final bool hideCursor;
@@ -879,7 +873,6 @@ final class ProgramConfig {
       mouse: mouse,
       mouseMode: mouseMode,
       fps: fps,
-      frameTick: frameTick,
       hideCursor: hideCursor,
       bracketedPaste: bracketedPaste,
       inputTimeout: inputTimeout,
@@ -947,18 +940,8 @@ final class ProgramConfig {
 /// a cancellation factory invoked once by the runtime at its registration
 /// point (errors follow the program panic policy).
 ///
-/// When [base] and [hostInput] are supplied (resolver path through a legacy
-/// host binding), fields that the legacy host options cannot represent are
-/// carried over from [base] unless the host changed the corresponding legacy
-/// field: multiple filters/interceptors, cancellation factories/timeout and
-/// the explicit no-input state.
 @internal
-ProgramConfig programConfigFromLegacyOptions(
-  ProgramOptions options, {
-  ProgramConfig? base,
-  ProgramOptions? hostInput,
-}) {
-  final retainCollections = base != null && hostInput != null;
+ProgramConfig programConfigFromLegacyOptions(ProgramOptions options) {
   final builder = ProgramBuilder._();
   builder
     .._screenMode = options.effectiveScreenMode
@@ -967,7 +950,6 @@ ProgramConfig programConfigFromLegacyOptions(
     .._fixedViewport = options.fixedViewport
     .._mouseMode = _effectiveLegacyMouseMode(options)
     .._fps = options.fps
-    .._frameTick = options.frameTick
     .._hideCursor = options.hideCursor
     .._bracketedPaste = options.bracketedPaste
     .._inputTimeout = options.inputTimeout
@@ -1001,37 +983,14 @@ ProgramConfig programConfigFromLegacyOptions(
     .._nowProvider = options.nowProvider
     .._agent = options.agent;
 
-  if (retainCollections && identical(options.filter, hostInput.filter)) {
-    builder._filters.addAll(base.filters);
-  } else if (options.filter case final filter?) {
-    builder._filters.add(filter);
-  }
-
-  if (retainCollections &&
-      identical(options.interceptor, hostInput.interceptor)) {
-    builder._interceptors.addAll(base.interceptors);
-  } else if (options.interceptor case final interceptor?) {
+  if (options.filter case final filter?) builder._filters.add(filter);
+  if (options.interceptor case final interceptor?) {
     builder._interceptors.add(interceptor);
-  }
-
-  if (retainCollections) {
-    builder._cancellations.addAll(base.cancellations);
-    builder._timeout = base.timeout;
   }
   if (options.cancelSignal case final signal?) {
     builder._cancellations.add(() => signal);
   }
-
-  if (retainCollections && identical(options.input, hostInput.input)) {
-    builder
-      .._input = base.input
-      .._inputDisabled = base.inputDisabled;
-  } else {
-    // Legacy options without a custom stream fall back to terminal input.
-    builder
-      .._input = options.input
-      .._inputDisabled = false;
-  }
+  builder._input = options.input;
 
   final config = ProgramConfig._fromBuilder(builder);
   config._validate();
@@ -1060,7 +1019,6 @@ ProgramConfig programConfigWithCatchPanics(
     fixedViewport: config.fixedViewport,
     mouseMode: config.mouseMode,
     fps: config.fps,
-    frameTick: config.frameTick,
     hideCursor: config.hideCursor,
     bracketedPaste: config.bracketedPaste,
     inputTimeout: config.inputTimeout,

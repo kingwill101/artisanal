@@ -37,10 +37,7 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  await runProgram(
-    const _CounterModel(0),
-    legacyOptions: const ProgramOptions(altScreen: false),
-  );
+  await runProgram(const _CounterModel(0), options: [.inline()]);
 }
 
 /// Command runner with harness mixin.

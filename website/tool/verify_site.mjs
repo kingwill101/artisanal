@@ -252,7 +252,6 @@ const HERO_STATE = `(() => {
     sourceHref: browser.querySelector('[data-hero-demo-source-link]')?.getAttribute('href') ?? null,
     caption: browser.querySelector('[data-hero-demo-caption]')?.innerText.trim() ?? '',
     stageHeight: Math.round(figure?.querySelector('.live-demo-stage')?.getBoundingClientRect().height ?? 0),
-    frameTick: figure?.getAttribute('data-frame-tick') ?? null,
     oldDashboardGone: !document.querySelector('[data-live-demo="dashboard"]'),
     oldEarthGone: !document.querySelector('[data-live-demo="earth"]'),
   };
@@ -469,7 +468,7 @@ try {
   );
   for (const [id, meta] of metaEntries) {
     assert(meta && typeof meta === 'object', `live_demo_meta.json entry ${id} is not an object`);
-    assert(typeof meta.frameTick === 'boolean', `live_demo_meta.json entry ${id} missing boolean frameTick`);
+    assert(!('frameTick' in meta || 'mouse' in meta), `runtime flags leaked into metadata for ${id}`);
     assert(
       meta.height === null || meta.height === undefined || typeof meta.height === 'number',
       `live_demo_meta.json entry ${id} height is not a number`,
@@ -507,10 +506,9 @@ try {
   assert(
     snippetDemoEntries.every(
       ([, meta]) =>
-        (meta.kind === 'tea' || meta.kind === 'console' || meta.kind === 'terminal') &&
-        typeof meta.frameTick === 'boolean',
+        (meta.kind === 'tea' || meta.kind === 'console' || meta.kind === 'terminal'),
     ),
-    'snippet demos must be TEA/console/terminal entries with boolean frameTick',
+    'snippet demos must be TEA/console/terminal entries',
   );
   const docFenceCount = countRenderedDocSnippets();
   assert(docFenceCount === 70, `expected 70 rendered snippets in docs/, got ${docFenceCount}`);
@@ -760,7 +758,6 @@ try {
   assert(logsState.figureCount === 1, `expected one host after Logs switch, got ${logsState.figureCount}`);
   assert(logsState.canvasCount === 1, `expected one canvas after Logs switch, got ${logsState.canvasCount}`);
   assert(logsState.oldEarthGone, 'previous Earth host was not removed on switch');
-  assert(logsState.frameTick === 'true', `Logs host missing frameTick hint: ${logsState.frameTick}`);
   assert(logsState.source === logsMeta.label, `Logs source label mismatch: ${logsState.source} != ${logsMeta.label}`);
   assert(logsState.sourceHref === routeForEntry(logsEntry), `Logs Source link mismatch: ${logsState.sourceHref}`);
   assert(logsState.caption && logsState.caption !== earthSelected.caption, 'Logs caption did not update');

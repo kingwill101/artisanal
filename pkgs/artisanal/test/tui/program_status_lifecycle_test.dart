@@ -34,7 +34,7 @@ ProgramOptions _lifecycleOptions({
   altScreen: false,
   hideCursor: false,
   disableRenderer: true,
-  frameTick: false,
+
   signalHandlers: false,
   shutdownSharedStdinOnExit: false,
   autoProgramStatus: autoProgramStatus,

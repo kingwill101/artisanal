@@ -1,7 +1,7 @@
 /// Browser host defaults and Worker wire helpers for program configuration.
 ///
 /// Kept free of `dart:js_interop`/`package:web` imports so VM tests can pin
-/// the `BrowserRunOptions` → [ProgramOption] translation.
+/// host precedence and worker serialization.
 library;
 
 import '../tui/degradation.dart' show DegradationLevel, RenderBudgetOptions;
@@ -9,43 +9,13 @@ import '../tui/msg.dart' show MouseMode;
 import '../tui/program.dart' show FixedViewport, ScreenMode, UiAnchor;
 import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 
-/// Host-defaults layer derived from the browser convenience fields.
-///
-/// Mirrors the legacy translation in `_BrowserProgramHost._run`: browser
-/// hosts default to ticking off, 60 FPS, mouse off and bracketed paste on.
-/// `useUltravioletInputDecoder: true` is already the core default and has no
-/// public option override.
-List<ProgramOption> browserHostDefaults({
-  required bool frameTick,
-  required int fps,
-  required bool mouse,
-  required bool bracketedPaste,
-}) => <ProgramOption>[
-  ProgramOption.frameTicks(frameTick),
-  ProgramOption.fps(fps),
-  mouse ? ProgramOption.mouseCellMotion() : ProgramOption.noMouse(),
-  ProgramOption.bracketedPaste(bracketedPaste),
-];
-
-/// Resolves the browser host-defaults layer with optional application
-/// package defaults and caller options.
-///
-/// Precedence matches [ProgramConfig.resolve]: browser host defaults first,
-/// then [packageDefaults], then caller [options].
+/// Resolve browser defaults once. The core defaults already provide 60 FPS
+/// and mouse tracking off. Browser sessions enable bracketed paste.
 ProgramConfig resolveBrowserProgramConfig({
-  required bool frameTick,
-  required int fps,
-  required bool mouse,
-  required bool bracketedPaste,
   List<ProgramOption> packageDefaults = const [],
   List<ProgramOption> options = const [],
 }) => ProgramConfig.resolve(
-  hostDefaults: browserHostDefaults(
-    frameTick: frameTick,
-    fps: fps,
-    mouse: mouse,
-    bracketedPaste: bracketedPaste,
-  ),
+  hostDefaults: [.bracketedPaste()],
   packageDefaults: packageDefaults,
   options: options,
 );
@@ -67,7 +37,7 @@ Map<String, Object?> encodeBrowserWorkerProgramConfig(ProgramConfig config) {
       config.agent != null ||
       config.nowProvider != defaultNowProvider) {
     throw UnsupportedError(
-      'The browser Worker host cannot forward ProgramOptions that use '
+      'The browser Worker host cannot forward options that use '
       'filters, interceptors, replay, custom input/output, diagnostics, '
       'cancellation factories, agent, or nowProvider. Use the main-thread '
       'browser host for those options.',
@@ -105,7 +75,6 @@ Map<String, Object?> encodeBrowserWorkerProgramConfig(ProgramConfig config) {
           },
     'mouseMode': config.mouseMode.name,
     'fps': config.fps,
-    'frameTick': config.frameTick,
     'hideCursor': config.hideCursor,
     'bracketedPaste': config.bracketedPaste,
     'inputTimeoutMicros': config.inputTimeout.inMicroseconds,
@@ -182,7 +151,6 @@ List<ProgramOption> decodeBrowserWorkerProgramConfig(
   });
   options
     ..add(ProgramOption.fps(data['fps']! as int))
-    ..add(ProgramOption.frameTicks(data['frameTick']! as bool))
     ..add(
       (data['hideCursor']! as bool)
           ? ProgramOption.hideCursor()

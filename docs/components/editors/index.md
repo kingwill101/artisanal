@@ -107,10 +107,7 @@ final class EditorApp implements Model {
 
 Future<void> main() => runProgram(
       EditorApp.initial(),
-      options: const ProgramOptions(
-        altScreen: true,
-        bracketedPaste: true,
-      ),
+      options: [.fullScreen(), .bracketedPaste()],
     );
 ```
 

@@ -39,6 +39,6 @@ class WindowSizeModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     const WindowSizeModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

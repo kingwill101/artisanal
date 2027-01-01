@@ -3,9 +3,7 @@ import 'dart:io' as io;
 import 'package:artisanal/args.dart' show ArgResults, CommandRunner;
 import 'package:artisanal/artisanal.dart' show ProgramHost;
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal/tui.dart' show ProgramOptions;
-import 'package:artisanal_widgets/app.dart'
-    show defaultWidgetProgramOptions, runWidgetApp;
+import 'package:artisanal_widgets/app.dart' show runWidgetApp;
 import 'package:artisanal_widgets/widgets.dart' show ImageAutoMode, WidgetApp;
 
 import '../client/client_cli.dart';
@@ -87,23 +85,9 @@ Future<void> runGithubCli(
   GithubCliConfig config, {
   tui.ResolvedReplay? replayPlan,
   ProgramHost? host,
-  ProgramOptions Function(ProgramOptions defaults)? options,
+  List<tui.ProgramOption> options = const [],
 }) async {
-  var resolvedOptions =
-      options?.call(defaultWidgetProgramOptions) ?? defaultWidgetProgramOptions;
-  if (replayPlan != null) {
-    resolvedOptions = resolvedOptions.copyWith(
-      replay: replayPlan.replay,
-      blockInputWhileReplay: replayPlan.blockInput,
-    );
-  }
-  // The keymap hub is the program interceptor; any pre-existing
-  // interceptor (custom options or replay) becomes a base layer so
-  // surface claims happen first and fallthrough still reaches it.
-  final priorInterceptor = resolvedOptions.interceptor;
-  final replayInterceptor = replayPlan?.interceptor;
-  final hub = tui.KeymapHub(base: [?priorInterceptor, ?replayInterceptor]);
-  resolvedOptions = resolvedOptions.copyWith(interceptor: hub);
+  final hub = tui.KeymapHub(base: [?replayPlan?.interceptor]);
 
   final app = WidgetApp(
     GithubCliDashboard(
@@ -119,8 +103,14 @@ Future<void> runGithubCli(
   await runWidgetApp(
     app,
     imageAutoMode: ImageAutoMode.sessionCapabilities,
-    // ignore: deprecated_member_use
-    legacyOptions: resolvedOptions,
+    options: [
+      .intercept(hub),
+      ...options,
+      if (replayPlan != null) ...[
+        .replay(replayPlan.replay),
+        .blockReplayInput(replayPlan.blockInput),
+      ],
+    ],
     host: host,
   );
 }

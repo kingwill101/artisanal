@@ -80,18 +80,17 @@ class _MacroReplayModel implements tui.Model {
 int? _primaryRune(tui.Key key) => key.runes.isNotEmpty ? key.runes.first : null;
 
 void main() async {
-  final runtimeOptions = const tui.ProgramOptions(
-    altScreen: false,
-    hideCursor: false,
-    frameTick: false,
-    startupProbes: false,
-    useUltravioletRenderer: false,
-  );
+  final runtimeOptions = <tui.ProgramOption>[
+    .inline(),
+    .showCursor(),
+    .startupProbes(false),
+    .ultravioletRenderer(false),
+  ];
 
   final captured = <int>[];
   final recorder = tui.Program<_MacroCaptureModel>(
     _MacroCaptureModel(onInput: captured.add),
-    legacyOptions: runtimeOptions,
+    options: runtimeOptions,
   );
   final recordFuture = recorder.run();
 
@@ -123,14 +122,7 @@ void main() async {
   final replayed = <int>[];
   final replay = tui.Program<_MacroReplayModel>(
     _MacroReplayModel(target: macro.steps.length, onInput: replayed.add),
-    legacyOptions: tui.ProgramOptions(
-      altScreen: false,
-      hideCursor: false,
-      frameTick: false,
-      startupProbes: false,
-      useUltravioletRenderer: false,
-      replay: macro.toReplay(),
-    ),
+    options: [...runtimeOptions, .replay(macro.toReplay())],
   );
   await replay.run();
   print('Replay output: ${String.fromCharCodes(replayed)}');
@@ -138,7 +130,7 @@ void main() async {
   final looping = <int>[];
   final loopProgram = tui.Program<_MacroCaptureModel>(
     _MacroCaptureModel(onInput: looping.add),
-    legacyOptions: runtimeOptions,
+    options: runtimeOptions,
   );
   final loopFuture = loopProgram.run();
 

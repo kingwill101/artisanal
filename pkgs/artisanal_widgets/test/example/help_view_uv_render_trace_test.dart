@@ -270,15 +270,12 @@ void main() {
     final grid = _TermGrid(width, height);
     final program = Program<WidgetApp>(
       createHelpViewApp(),
-      // ignore: deprecated_member_use
-      legacyOptions: const ProgramOptions(
-        useUltravioletRenderer: true,
-        altScreen: true,
-        mouse: true,
-        mouseMode: MouseMode.allMotion,
-        signalHandlers: false,
-        catchPanics: false,
-      ),
+      options: [
+        .fullScreen(),
+        .mouseAllMotion(),
+        .signalHandlers(false),
+        .catchPanics(false),
+      ],
       terminal: terminal,
     );
     final runFuture = program.run();

@@ -207,6 +207,6 @@ class EyesModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     EyesModel.initial(),
-    legacyOptions: const tui.ProgramOptions(altScreen: true, hideCursor: false),
+    options: [.fullScreen(), .showCursor()],
   );
 }

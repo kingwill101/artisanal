@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `TuiController` binds its renderer and program to the same backend
+  terminal so a session no longer creates a second wrapper.
+
 - `TuiController`, `WidgetAppBinding`, `ArtisanalAppBinding` and
   `runFlutterProgram` now take the v1 `List<ProgramOption>` options instead of
   the deprecated `ProgramOptions` shape. Default settings are unchanged: the

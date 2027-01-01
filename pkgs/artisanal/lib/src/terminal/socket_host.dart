@@ -103,20 +103,8 @@ final class SocketTerminalHostServer implements TerminalHostServer {
           );
           return;
         }
-        if (options.isEmpty && packageDefaults.isEmpty) {
-          await runProgram(
-            modelBuilder(),
-            // ignore: deprecated_member_use
-            legacyOptions: const ProgramOptions(
-              altScreen: false,
-              frameTick: false,
-              signalHandlers: false,
-            ),
-            host: host,
-          );
-          return;
-        }
         final config = ProgramConfig.resolve(
+          hostDefaults: [.inline(), .signalHandlers(false)],
           packageDefaults: packageDefaults,
           options: options,
         );

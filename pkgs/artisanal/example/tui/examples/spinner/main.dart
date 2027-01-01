@@ -52,8 +52,5 @@ class SpinnerExampleModel implements Model {
 // #endregion
 
 Future<void> main() async {
-  await runProgram(
-    SpinnerExampleModel(),
-    legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await runProgram(SpinnerExampleModel(), options: [.inline(), .showCursor()]);
 }

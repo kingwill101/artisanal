@@ -10,12 +10,11 @@ void main(List<String> args) async {
     port: port,
     title: 'Artisanal Browser Host Demo',
     modelBuilder: () => const _BrowserDemoModel(),
-    options: const ProgramOptions(
-      altScreen: false,
-      frameTick: false,
-      signalHandlers: false,
-      startupTitle: 'Artisanal Browser Host Demo',
-    ),
+    options: [
+      .inline(),
+      .signalHandlers(false),
+      .title('Artisanal Browser Host Demo'),
+    ],
   );
 
   io.stdout.writeln('Browser websocket demo listening on ${server.pageUri}');

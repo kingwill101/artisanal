@@ -1153,10 +1153,12 @@ tui.Msg? _editorInputFilter(tui.Model model, tui.Msg msg) {
 Future<void> main() async {
   await tui.runProgram(
     AdvancedEditorModel.initial(),
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      hideCursor: true,
-      bracketedPaste: true,
-    ).withFilter(_editorInputFilter).withoutSuspendSignal(),
+    options: [
+      .fullScreen(),
+      .hideCursor(),
+      .bracketedPaste(),
+      .filter(_editorInputFilter),
+      .sendSuspendSignal(false),
+    ],
   );
 }

@@ -213,8 +213,5 @@ tui.ListModel _buildList() {
 ListDefaultModel createBrowserModel() => ListDefaultModel(list: _buildList());
 
 Future<void> main() async {
-  await tui.runProgram(
-    createBrowserModel(),
-    legacyOptions: const tui.ProgramOptions(),
-  );
+  await tui.runProgram(createBrowserModel(), options: [.fullScreen()]);
 }

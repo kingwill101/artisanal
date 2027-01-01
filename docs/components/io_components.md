@@ -72,7 +72,7 @@ Future<void> main() async {
 
   final value = await io.components.textArea(
     model,
-    options: textareaPromptOptions,
+    options: [textareaPromptOptions],
   );
 
   io.components.comment(value ?? 'No input');

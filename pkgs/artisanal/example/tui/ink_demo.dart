@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// An ink-on-paper drawing surface rendered through a braille [PixelCanvas].
 ///
 /// Run with:
@@ -38,14 +41,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 /// earth/radar/fireworks surface-cache pattern), a cursor ring marks the
 /// current brush position, and a deterministic HUD frames the view.
 Future<void> main() async {
-  await runProgram(
-    InkDemoModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      frameTick: false,
-    ),
-  );
+  await runProgram(InkDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [InkModel].

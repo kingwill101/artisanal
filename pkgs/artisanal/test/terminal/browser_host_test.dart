@@ -384,7 +384,7 @@ void main() {
         modelBuilder: () => const _BrowserHostModel(),
         legacyOptions: const ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           signalHandlers: false,
         ),
       );
@@ -423,7 +423,7 @@ void main() {
           modelBuilder: () => _BrowserDisconnectAwareModel(interrupted),
           legacyOptions: const ProgramOptions(
             altScreen: false,
-            frameTick: false,
+
             signalHandlers: false,
           ),
         );

@@ -34,10 +34,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key;
 /// synthetic children; drilling into a directory therefore shows the exact
 /// total of the block that was selected in its parent.
 Future<void> main() async {
-  await runProgram(
-    DiskDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(DiskDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [DiskModel].

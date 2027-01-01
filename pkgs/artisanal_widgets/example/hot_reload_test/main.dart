@@ -16,10 +16,7 @@ const _title = 'WidgetApp Hot Reload Test (v1)';
 
 void main() async {
   final app = tui.WidgetApp(_HotReloadRoot(), debugRebuilds: true);
-  await runtime.runProgram(
-    app,
-    legacyOptions: const runtime.ProgramOptions(altScreen: true, hotReload: true),
-  );
+  await runtime.runProgram(app, options: [.fullScreen(), .hotReload(true)]);
 }
 
 class _HotReloadRoot extends tui.StatelessWidget {

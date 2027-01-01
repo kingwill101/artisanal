@@ -41,12 +41,9 @@ import 'package:ultraviolet/rendering.dart' show RenderMetrics;
 /// Baseline resolver options that keep tests fast and quiet: inline screen,
 /// no startup probes, no signals/hot-reload and panic catching off so errors
 /// surface from `run`.
-List<ProgramOption> _baseOptions({
-  bool frameTick = false,
-  bool catchPanics = false,
-}) => [
+List<ProgramOption> _baseOptions({bool catchPanics = false}) => [
   .inline(height: 3),
-  .frameTicks(frameTick),
+
   .startupProbes(false),
   .signalHandlers(false),
   .hotReload(false),
@@ -55,7 +52,7 @@ List<ProgramOption> _baseOptions({
 
 ProgramOptions _inlineLegacy() => const ProgramOptions(
   altScreen: false,
-  frameTick: false,
+
   startupProbes: false,
   signalHandlers: false,
   hotReload: false,
@@ -380,6 +377,7 @@ class _LoggingInterceptor extends ProgramInterceptor {
 
 final class _RecordingRenderer implements TuiRenderer {
   int renders = 0;
+  int disposals = 0;
 
   @override
   void render(Object view) => renders++;
@@ -388,7 +386,7 @@ final class _RecordingRenderer implements TuiRenderer {
   void clear() {}
 
   @override
-  void dispose() {}
+  void dispose() => disposals++;
 
   @override
   Future<void> flush() async {}
@@ -480,17 +478,14 @@ void main() {
       },
     );
 
-    test('host binding rewrites apply to resolver list launches', () async {
+    test('host defaults apply to resolver list launches', () async {
       final output = StringBuffer();
       final backend = _backend(output);
-      ProgramOptions? seen;
+      ProgramConfig? seen;
       final host = ProgramHost.custom((options) {
         seen = options;
-        return ProgramHostBinding(
-          options: options.copyWith(startupTitle: 'from-host'),
-          terminal: BackendTerminal(backend),
-        );
-      });
+        return ProgramHostBinding(terminal: BackendTerminal(backend));
+      }, defaults: [.title('from-host'), .fps(24)]);
       await runProgram<_QuitModel>(
         _QuitModel(),
         options: [..._baseOptions(), .fps(45)],
@@ -514,6 +509,54 @@ void main() {
         );
       },
     );
+
+    test('binding is lazy, sees the same snapshot and closes once after failed startup', () async {
+      final renderer = _RecordingRenderer();
+      final config = ProgramConfig.resolve(options: _baseOptions());
+      var binds = 0;
+      var closes = 0;
+      ProgramConfig? seen;
+      final program = Program(
+        _InitPanicModel(),
+        config: config,
+        host: ProgramHost.custom((resolved) {
+          binds++;
+          seen = resolved;
+          return ProgramHostBinding(
+            terminal: BackendTerminal(_backend()),
+            renderer: renderer,
+            onClose: () async {
+              await Future<void>.delayed(Duration.zero);
+              closes++;
+            },
+          );
+        }),
+      );
+      expect(binds, 0);
+      await expectLater(program.run(), throwsStateError);
+      expect(seen, same(config));
+      expect(binds, 1);
+      expect(renderer.disposals, 1);
+      expect(closes, 1);
+    });
+
+    test('borrowed terminal and renderer survive two runs', () async {
+      final renderer = _RecordingRenderer();
+      final terminal = BackendTerminal(_backend());
+      addTearDown(terminal.dispose);
+      final host = ProgramHost.terminal(
+        terminal,
+        renderer: renderer,
+        ownsTerminal: false,
+        ownsRenderer: false,
+      );
+      for (var i = 0; i < 2; i++) {
+        await runProgram(_QuitModel(), options: _baseOptions(), host: host);
+        expect(terminal.isRawMode, isFalse);
+        expect(renderer.disposals, 0);
+      }
+      expect(renderer.renders, greaterThanOrEqualTo(2));
+    });
 
     test('runProgramDebug accepts a custom renderer', () async {
       final renderer = _RecordingRenderer();
@@ -843,7 +886,7 @@ void main() {
         model,
         options: [
           .inline(height: 3),
-          .frameTicks(false),
+
           .startupProbes(true),
           .signalHandlers(false),
           .hotReload(false),
@@ -923,84 +966,70 @@ void main() {
   });
 
   group('frame tick demand gate', () {
-    test(
-      'FrameTickModel wanting ticks gets them even with frameTick: false',
-      () async {
-        final model = _DemandTickModel(
-          wantsFrameTicks: true,
-          quitOnFirstTick: true,
-        );
-        await runProgram<_DemandTickModel>(
-          model,
-          options: [..._baseOptions(frameTick: false), .fps(120)],
-          host: ProgramHost.backend(_backend()),
-        ).timeout(const Duration(seconds: 5));
-        expect(model.ticks, greaterThanOrEqualTo(1));
-      },
-    );
-
-    test(
-      'FrameTickModel refusing ticks gets none with frameTick: true',
-      () async {
-        final model = _DemandTickModel(
-          wantsFrameTicks: false,
-          quitOnFirstTick: false,
-          quitAfter: const Duration(milliseconds: 80),
-        );
-        await runProgram<_DemandTickModel>(
-          model,
-          options: [..._baseOptions(frameTick: true), .fps(120)],
-          host: ProgramHost.backend(_backend()),
-        ).timeout(const Duration(seconds: 5));
-        expect(model.ticks, 0);
-      },
-    );
-
-    test('plain Model keeps legacy frameTick behavior', () async {
-      final enabled = _PlainTickModel(quitOnFirstTick: true);
-      await runProgram<_PlainTickModel>(
-        enabled,
-        options: [..._baseOptions(frameTick: true), .fps(120)],
+    test('FrameTickModel wanting ticks gets them', () async {
+      final model = _DemandTickModel(
+        wantsFrameTicks: true,
+        quitOnFirstTick: true,
+      );
+      await runProgram<_DemandTickModel>(
+        model,
+        options: [..._baseOptions(), .fps(120)],
         host: ProgramHost.backend(_backend()),
       ).timeout(const Duration(seconds: 5));
-      expect(enabled.ticks, greaterThanOrEqualTo(1));
+      expect(model.ticks, greaterThanOrEqualTo(1));
+    });
 
-      final disabled = _PlainTickModel(
+    test('FrameTickModel refusing ticks gets none', () async {
+      final model = _DemandTickModel(
+        wantsFrameTicks: false,
         quitOnFirstTick: false,
         quitAfter: const Duration(milliseconds: 80),
       );
-      await runProgram<_PlainTickModel>(
-        disabled,
-        options: [..._baseOptions(frameTick: false), .fps(120)],
+      await runProgram<_DemandTickModel>(
+        model,
+        options: [..._baseOptions(), .fps(120)],
         host: ProgramHost.backend(_backend()),
       ).timeout(const Duration(seconds: 5));
-      expect(disabled.ticks, 0);
+      expect(model.ticks, 0);
     });
 
     test(
-      'createModel(wantsFrameTicks: true) gets ticks with frameTick: false',
+      'plain models receive no automatic ticks even with explicit fps',
       () async {
-        var ticks = 0;
-        final model = createModel<int>(
-          initialState: () => 0,
-          wantsFrameTicks: true,
-          update: (count, msg) {
-            if (msg is FrameTickMsg) {
-              ticks++;
-              return (count + 1, Cmd.quit());
-            }
-            return (count, null);
-          },
-          view: (count) => 'count=$count',
+        final disabled = _PlainTickModel(
+          quitOnFirstTick: false,
+          quitAfter: const Duration(milliseconds: 80),
         );
-        await runProgram<Model>(
-          model,
-          options: [..._baseOptions(frameTick: false), .fps(120)],
+        await runProgram<_PlainTickModel>(
+          disabled,
+          options: [..._baseOptions(), .fps(120)],
           host: ProgramHost.backend(_backend()),
         ).timeout(const Duration(seconds: 5));
-        expect(ticks, greaterThanOrEqualTo(1));
+        expect(disabled.ticks, 0);
       },
     );
+
+    test('createModel(wantsFrameTicks: true) gets ticks', () async {
+      var ticks = 0;
+      final model = createModel<int>(
+        initialState: () => 0,
+        wantsFrameTicks: true,
+        update: (count, msg) {
+          if (msg is FrameTickMsg) {
+            ticks++;
+            return (count + 1, Cmd.quit());
+          }
+          return (count, null);
+        },
+        view: (count) => 'count=$count',
+      );
+      await runProgram<Model>(
+        model,
+        options: [..._baseOptions(), .fps(120)],
+        host: ProgramHost.backend(_backend()),
+      ).timeout(const Duration(seconds: 5));
+      expect(ticks, greaterThanOrEqualTo(1));
+    });
   });
 
   group('final model return', () {

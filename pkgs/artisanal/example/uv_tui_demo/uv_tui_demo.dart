@@ -14,13 +14,11 @@ import 'model.dart';
 Future<void> main() async {
   await tui.runProgram(
     NexusModel.initial(),
-    legacyOptions: const tui.ProgramOptions(
-      useUltravioletRenderer: true,
-      useUltravioletInputDecoder: true,
-      mouse: true,
-      fps: 60,
-      altScreen: true,
-      startupTitle: 'Artisanal Nexus · UV + TUI',
-    ),
+    options: [
+      .fullScreen(),
+      .mouseCellMotion(),
+      .fps(60),
+      .title('Artisanal Nexus · UV + TUI'),
+    ],
   );
 }

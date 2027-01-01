@@ -78,8 +78,5 @@ class AltScreenModel implements tui.Model {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    AltScreenModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await tui.runProgram(AltScreenModel(), options: [.inline(), .showCursor()]);
 }

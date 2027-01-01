@@ -1127,13 +1127,13 @@ Future<void> main(List<String> args) async {
 
   await tui.runProgram(
     TrelloModel.initial(),
-    legacyOptions: tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      bracketedPaste: true,
-      useUltravioletRenderer: uvRenderer,
-      useUltravioletInputDecoder: uvInput,
-      metricsInterval: const Duration(milliseconds: 250),
-    ),
+    options: [
+      .fullScreen(),
+      .mouseCellMotion(),
+      .bracketedPaste(),
+      .ultravioletRenderer(uvRenderer),
+      .ultravioletInputDecoder(uvInput),
+      .metricsInterval(const Duration(milliseconds: 250)),
+    ],
   );
 }

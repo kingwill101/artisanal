@@ -145,12 +145,10 @@ Future<void> main(List<String> args) async {
   }
 
   // In daemon mode or when not attached to a TTY, still run but avoid alt screen.
-  final options = tui.ProgramOptions(
-    altScreen: !(daemonMode || !io.stdout.hasTerminal),
-    hideCursor: !(daemonMode || !io.stdout.hasTerminal),
-    useUltravioletRenderer: true,
-    useUltravioletInputDecoder: true,
+  await tui.runProgram(
+    DaemonComboModel.initial(),
+    options: [
+      if (daemonMode || !io.stdout.hasTerminal) ...[.inline(), .showCursor()],
+    ],
   );
-
-  await tui.runProgram(DaemonComboModel.initial(), legacyOptions: options);
 }

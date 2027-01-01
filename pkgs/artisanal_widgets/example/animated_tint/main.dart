@@ -12,13 +12,7 @@ import 'package:artisanal_widgets/widgets.dart';
 
 void main() async {
   final app = WidgetApp(AnimatedTintDemo());
-  await runProgram(
-    app,
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouseMode: MouseMode.allMotion,
-    ),
-  );
+  await runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class AnimatedTintDemo extends StatefulWidget {

@@ -46,25 +46,18 @@ import '../workspace/editor_file_repository.dart';
 import '../workspace/editor_workspace.dart';
 
 Future<void> runEditorApp(EditorWorkspace workspace) {
-  final baseOptions = app.defaultWidgetProgramOptions;
-  // Surface-first keymap hub: installed as the program interceptor so
-  // chrome chords resolve through the surface stack (app / terminal)
-  // before they reach the widget tree. Any interceptor the defaults
-  // already carry stays underneath the surfaces.
-  final hub = runtime.KeymapHub(
-    base: [?baseOptions.interceptor],
-  );
+  final hub = runtime.KeymapHub();
   return app.runWidgetApp(
     app.ArtisanalApp(
       title: 'Artisanal Editor',
       home: EditorScreen(workspace: workspace, hub: hub),
       theme: w.OpenCodeThemes.ayu(),
     ),
-    // ignore: deprecated_member_use
-    legacyOptions: baseOptions
-        .withFilter(_editorInputFilter)
-        .withoutSuspendSignal()
-        .withInterceptor(hub),
+    options: [
+      .filter(_editorInputFilter),
+      .sendSuspendSignal(false),
+      .intercept(hub),
+    ],
   );
 }
 
@@ -515,7 +508,19 @@ final class _HoverLoaded extends runtime.Msg {
   final EditorLanguageHover? hover;
 }
 
-enum _FilePromptMode { create, rename, commit, conditionalBreakpoint, logPoint, watch, selectRegex, splitRegex, macroRecord, macroReplay, tsSubstitute }
+enum _FilePromptMode {
+  create,
+  rename,
+  commit,
+  conditionalBreakpoint,
+  logPoint,
+  watch,
+  selectRegex,
+  splitRegex,
+  macroRecord,
+  macroReplay,
+  tsSubstitute,
+}
 
 enum _DeleteFileAction { delete }
 
@@ -1006,9 +1011,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   @override
   void initState() {
     super.initState();
-    _settings = EditorSettings.load(
-      EditorSettings.pathFor(_workspace.root),
-    );
+    _settings = EditorSettings.load(EditorSettings.pathFor(_workspace.root));
     _workspace.inlayHintsEnabled = _settings.showInlayHints;
     _fileTree = TreeModel(items: _buildFileTree(_workspace.files));
     _lastTerminalFocus = _terminalHasFocus;
@@ -1150,9 +1153,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (_settingsOpen) {
       switch (key.type) {
         case KeyType.up:
-          setState(
-            () => _settingsIndex = (_settingsIndex + 3) % 4,
-          );
+          setState(() => _settingsIndex = (_settingsIndex + 3) % 4);
           return runtime.Cmd.none();
         case KeyType.down:
           setState(() => _settingsIndex = (_settingsIndex + 1) % 4);
@@ -1263,7 +1264,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     if (_isControlCharacter(key, 'w') && !key.shift) {
       _windowCommandPending = true;
-      setState(() => _activity = 'Ctrl+W  •  s/v split, c close, o only, hjkl panes');
+      setState(
+        () => _activity = 'Ctrl+W  •  s/v split, c close, o only, hjkl panes',
+      );
       return runtime.Cmd.none();
     }
     // Chrome chords resolve through the same binding table that feeds
@@ -1286,9 +1289,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
         );
         final maxOffset = docLines.length > 8 ? docLines.length - 8 : 0;
         setState(
-          () => _signatureDocOffset = (_signatureDocOffset +
-                  (key.type == KeyType.down ? 1 : -1))
-              .clamp(0, maxOffset),
+          () => _signatureDocOffset =
+              (_signatureDocOffset + (key.type == KeyType.down ? 1 : -1)).clamp(
+                0,
+                maxOffset,
+              ),
         );
         return runtime.Cmd.none();
       }
@@ -1304,8 +1309,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         setState(() => _signatureHelp = null);
       }
     }
-    if ((_hover != null || _syntaxInfo != null) &&
-        key.type == KeyType.escape) {
+    if ((_hover != null || _syntaxInfo != null) && key.type == KeyType.escape) {
       setState(() {
         _hover = null;
         _syntaxInfo = null;
@@ -1582,9 +1586,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     for (final command in result.commands) {
       final motion = ModalCommandIds.parseMotion(command.commandId);
       final surround = ModalCommandIds.parseSurround(command.commandId);
-      final markCommand = ModalCommandIds.parseMarkCommand(
-        command.commandId,
-      );
+      final markCommand = ModalCommandIds.parseMarkCommand(command.commandId);
       final textObject = ModalCommandIds.parseTextObject(command.commandId);
       if (motion != null) {
         pendingCmd = _handleMotion(buffer, motion);
@@ -1889,7 +1891,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
           );
         }
         return runtime.Cmd.none();
-      case _MouseHoverIdle(:final buffer, :final line, :final column, :final generation):
+      case _MouseHoverIdle(
+        :final buffer,
+        :final line,
+        :final column,
+        :final generation,
+      ):
         if (!buffer.canSyncLanguageDocument ||
             generation != _hoverGeneration ||
             !identical(_bufferForPath(buffer.file.path), buffer)) {
@@ -2037,9 +2044,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         :final exitCode,
       ):
         if (exitCode != 0) {
-          setState(
-            () => _activity = 'Shell command failed (exit $exitCode)',
-          );
+          setState(() => _activity = 'Shell command failed (exit $exitCode)');
           return runtime.Cmd.none();
         }
         final lines = buffer.controller.text.split('\n');
@@ -2048,7 +2053,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
             : output.split('\n');
         // Keep the phantom final line from a trailing newline.
         final effectiveEnd =
-            lines.isNotEmpty && lines.last.isEmpty && endLine >= lines.length - 1
+            lines.isNotEmpty &&
+                lines.last.isEmpty &&
+                endLine >= lines.length - 1
             ? lines.length - 1
             : endLine + 1;
         lines.replaceRange(
@@ -2128,8 +2135,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             (_exPromptOpen && _focus.focusedId == 'ex-input') ||
             (_filePromptOpen && _focus.focusedId == 'file-prompt-input') ||
             (_renameOpen && _focus.focusedId == 'rename-input') ||
-            (_bufferSearchOpen &&
-                _focus.focusedId == 'buffer-search-input');
+            (_bufferSearchOpen && _focus.focusedId == 'buffer-search-input');
         if (_focus.focusedId == 'editor' || promptHasFocus) {
           return runtime.Cmd.none();
         }
@@ -2174,8 +2180,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           _hiddenMarkdownPreviews.add(buffer.file.path);
         }
         setState(
-          () => _activity =
-              message ?? 'Renamed to ${buffer.file.relativePath}',
+          () => _activity = message ?? 'Renamed to ${buffer.file.relativePath}',
         );
         _focus.requestFocus('editor');
       case _FileDeleted(:final buffer):
@@ -2426,9 +2431,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
         );
         return description ?? '';
       },
-      onSuccess: (info) => info.isEmpty
-          ? const _SyntaxNavFailed()
-          : _SyntaxInfoLoaded(info),
+      onSuccess: (info) =>
+          info.isEmpty ? const _SyntaxNavFailed() : _SyntaxInfoLoaded(info),
       onError: (error, _) => _EditorFailure(error),
     );
   }
@@ -2452,7 +2456,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
           matches: (nodeKind) => nodeKind == kind,
         );
       },
-      onSuccess: (ranges) => _TsSubstituteDone(buffer, ranges, replacement, kind),
+      onSuccess: (ranges) =>
+          _TsSubstituteDone(buffer, ranges, replacement, kind),
       onError: (error, _) => _EditorFailure(error),
     );
   }
@@ -2521,17 +2526,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     // Deferred: dispatching recorded keys re-enters the element
     // tree, which must not happen from inside intercept handling.
-    return runtime.Cmd.delayed(
-      Duration.zero,
-      () => _MacroReplayStart(name),
-    );
+    return runtime.Cmd.delayed(Duration.zero, () => _MacroReplayStart(name));
   }
 
-  runtime.Cmd _scheduleMouseHover(
-    EditorBuffer buffer,
-    int line,
-    int column,
-  ) {
+  runtime.Cmd _scheduleMouseHover(EditorBuffer buffer, int line, int column) {
     final generation = ++_hoverGeneration;
     if (!buffer.canSyncLanguageDocument) return runtime.Cmd.none();
     return runtime.Cmd.delayed(
@@ -2822,7 +2820,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _codeActions = null;
       _activity = 'RENAME SYMBOL  •  enter apply, esc cancel';
     });
-    return runtime.Cmd.delayed(Duration.zero, () => const _RenameFocusRequest());
+    return runtime.Cmd.delayed(
+      Duration.zero,
+      () => const _RenameFocusRequest(),
+    );
   }
 
   String _wordAtCursor(EditorBuffer buffer) {
@@ -2897,7 +2898,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   /// Interprets modal register commands (yank/put) against [buffer].
-  void _handleRegisterCommand(EditorBuffer buffer, String commandId, int count) {
+  void _handleRegisterCommand(
+    EditorBuffer buffer,
+    String commandId,
+    int count,
+  ) {
     final modal = buffer.modal;
     final document = buffer.controller.document;
     final model = buffer.controller.model;
@@ -2926,19 +2931,13 @@ class _EditorScreenState extends w.State<EditorScreen> {
       case ModalCommandIds.yankLineLeft:
         final line = buffer.controller.line;
         modal.setRegister(
-          document
-              .lineGraphemesAt(line)
-              .take(buffer.controller.column)
-              .join(),
+          document.lineGraphemesAt(line).take(buffer.controller.column).join(),
           linewise: false,
         );
       case ModalCommandIds.yankLineRight:
         final line = buffer.controller.line;
         modal.setRegister(
-          document
-              .lineGraphemesAt(line)
-              .skip(buffer.controller.column)
-              .join(),
+          document.lineGraphemesAt(line).skip(buffer.controller.column).join(),
           linewise: false,
         );
       case ModalCommandIds.yankSelection:
@@ -2952,7 +2951,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
   }
 
-  void _putRegister(EditorBuffer buffer, {required bool after, required int count}) {
+  void _putRegister(
+    EditorBuffer buffer, {
+    required bool after,
+    required int count,
+  }) {
     final modal = buffer.modal;
     final text = modal.registerText;
     if (text.isEmpty) return;
@@ -3041,10 +3044,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final model = buffer.controller.model;
     final selections = model.selections;
     final ranges = selections.ranges;
-    void apply(
-      List<TextSelectionRange> next, {
-      int? primaryOffset,
-    }) {
+    void apply(List<TextSelectionRange> next, {int? primaryOffset}) {
       buffer.controller.setSelections(
         TextSelectionSet(
           next,
@@ -3077,9 +3077,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         if (primary != null) apply([primary]);
       case ModalCommandIds.trimSelections:
         final document = buffer.controller.document;
-        apply([
-          for (final range in ranges) _trimmedRange(document, range),
-        ]);
+        apply([for (final range in ranges) _trimmedRange(document, range)]);
       case ModalCommandIds.alignSelections:
         _alignSelections(buffer, ranges);
     }
@@ -3097,6 +3095,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       final grapheme = document.graphemeAt(index);
       return grapheme == ' ' || grapheme == '\t';
     }
+
     while (start < end && isBlankAt(start)) {
       start++;
     }
@@ -3110,10 +3109,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     );
   }
 
-  void _alignSelections(
-    EditorBuffer buffer,
-    List<TextSelectionRange> ranges,
-  ) {
+  void _alignSelections(EditorBuffer buffer, List<TextSelectionRange> ranges) {
     if (ranges.length < 2) return;
     final document = buffer.controller.document;
     int endColumn(TextSelectionRange range) =>
@@ -3176,16 +3172,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (targetLine < 0 || targetLine >= document.lineCount) return;
     final lineLength = document.lineLength(targetLine);
     final newStart = document.offsetForPosition(
-      TextPosition(
-        line: targetLine,
-        column: start.column.clamp(0, lineLength),
-      ),
+      TextPosition(line: targetLine, column: start.column.clamp(0, lineLength)),
     );
     final newEnd = document.offsetForPosition(
-      TextPosition(
-        line: targetLine,
-        column: end.column.clamp(0, lineLength),
-      ),
+      TextPosition(line: targetLine, column: end.column.clamp(0, lineLength)),
     );
     buffer.controller.setSelections(
       model.selections.add(
@@ -3309,9 +3299,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final hasSelection = buffer.controller.model.hasSelection;
     final scopes = hasSelection
         ? buffer.controller.model.selections.ranges
-        : [
-            TextSelectionRange(startOffset: 0, endOffset: document.length),
-          ];
+        : [TextSelectionRange(startOffset: 0, endOffset: document.length)];
 
     // UTF-16 <-> grapheme conversion without a whole-document
     // grapheme table (that table alone needed gigabytes on
@@ -3416,10 +3404,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         }
         if (cursor < scope.endOffset) {
           result.add(
-            TextSelectionRange(
-              startOffset: cursor,
-              endOffset: scope.endOffset,
-            ),
+            TextSelectionRange(startOffset: cursor, endOffset: scope.endOffset),
           );
         }
       }
@@ -3483,8 +3468,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
             ? TreeSitterNavigator.isBlockNodeKind
             : TreeSitterNavigator.isCallableDeclarationKind;
         final fromOffset = buffer.controller.model.cursorOffset;
-        final navigatorFuture =
-            _navigatorFuture ??= TreeSitterNavigator.initialize();
+        final navigatorFuture = _navigatorFuture ??=
+            TreeSitterNavigator.initialize();
         final document = buffer.controller.document;
         return runtime.Cmd.perform(
           () async {
@@ -3512,8 +3497,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   runtime.Cmd _motionTo(EditorBuffer buffer, int offset) {
     final mode = buffer.modal.mode;
     final isVisual =
-        mode == ModalEditingMode.visual ||
-        mode == ModalEditingMode.visualLine;
+        mode == ModalEditingMode.visual || mode == ModalEditingMode.visualLine;
     if (!isVisual) _pushJump();
     return runtime.Cmd.delayed(
       Duration.zero,
@@ -3851,35 +3835,21 @@ class _EditorScreenState extends w.State<EditorScreen> {
     // offsets, brackets/tags within a bounded grapheme window.
     return switch (kind.substring(1)) {
       'w' => _wordRangeAt(document, cursor, inner, count),
-      '"' || "'" || '`' => _quoteTextObject(
-        buffer,
-        cursor,
-        kind.substring(1),
-        inner,
-        count,
-      ),
+      '"' ||
+      "'" ||
+      '`' => _quoteTextObject(buffer, cursor, kind.substring(1), inner, count),
       't' => _windowedTextObject(
         document,
         cursor,
         (window, local) => _tagTextObject(window, local, inner, count),
       ),
-      's' || 'p' => _blockTextObject(
-        buffer,
-        cursor,
-        kind.substring(1),
-        inner,
-        count,
-      ),
+      's' ||
+      'p' => _blockTextObject(buffer, cursor, kind.substring(1), inner, count),
       '(' || '[' || '{' => _windowedTextObject(
         document,
         cursor,
-        (window, local) => _bracketTextObject(
-          window,
-          local,
-          kind.substring(1),
-          inner,
-          count,
-        ),
+        (window, local) =>
+            _bracketTextObject(window, local, kind.substring(1), inner, count),
       ),
       _ => null,
     };
@@ -3903,9 +3873,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         document.lineEndOffset(line.clamp(0, lineCount - 1));
 
     bool isBlank(int line) =>
-        line < 0 ||
-        line >= lineCount ||
-        document.lineAt(line).trim().isEmpty;
+        line < 0 || line >= lineCount || document.lineAt(line).trim().isEmpty;
 
     final cursorLine = document
         .positionForOffset(cursor.clamp(0, document.length))
@@ -3960,12 +3928,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
     // free multi-MB file is one giant paragraph); sentences at
     // the window edges may be truncated there.
     const maxScanGraphemes = 400000;
-    final scanStart =
-        paragraphEnd - paragraphStart > maxScanGraphemes
+    final scanStart = paragraphEnd - paragraphStart > maxScanGraphemes
         ? mathMax(paragraphStart, cursor - maxScanGraphemes ~/ 2)
         : paragraphStart;
-    final scanEnd =
-        paragraphEnd - paragraphStart > maxScanGraphemes
+    final scanEnd = paragraphEnd - paragraphStart > maxScanGraphemes
         ? mathMin(paragraphEnd, scanStart + maxScanGraphemes)
         : paragraphEnd;
     final segment = document.graphemesInRange(
@@ -4096,17 +4062,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     if (pairs.isEmpty) return null;
     final containing =
-        pairs
-            .where((pair) => pair.$1 <= cursor && cursor < pair.$4)
-            .toList()
+        pairs.where((pair) => pair.$1 <= cursor && cursor < pair.$4).toList()
           ..sort((a, b) => (a.$4 - a.$1).compareTo(b.$4 - b.$1));
     final (int, int, int, int) chosen;
     if (containing.isNotEmpty) {
       chosen = containing[(count - 1).clamp(0, containing.length - 1)];
     } else {
-      final upcoming =
-          pairs.where((pair) => pair.$1 > cursor).toList()
-            ..sort((a, b) => a.$1.compareTo(b.$1));
+      final upcoming = pairs.where((pair) => pair.$1 > cursor).toList()
+        ..sort((a, b) => a.$1.compareTo(b.$1));
       if (upcoming.isEmpty) return null;
       chosen = upcoming.first;
     }
@@ -4170,9 +4133,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     int count,
   ) {
     if (document.length == 0) return null;
-    final at = document.positionForOffset(
-      cursor.clamp(0, document.length),
-    );
+    final at = document.positionForOffset(cursor.clamp(0, document.length));
     final lineStart = document.lineStartOffset(at.line);
     final lineLength = document.lineLength(at.line);
     if (at.column >= lineLength && at.line < document.lineCount - 1) {
@@ -4257,7 +4218,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
       if (extended > end) {
         end = extended;
       } else {
-        while (start > 0 && (flat[start - 1] == ' ' || flat[start - 1] == '\t')) {
+        while (start > 0 &&
+            (flat[start - 1] == ' ' || flat[start - 1] == '\t')) {
           start--;
         }
       }
@@ -4332,21 +4294,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     if (pairs.isEmpty) return null;
     final containing =
-        pairs
-            .where((pair) => pair.$1 <= cursor && cursor <= pair.$2)
-            .toList()
+        pairs.where((pair) => pair.$1 <= cursor && cursor <= pair.$2).toList()
           ..sort((a, b) => (a.$2 - a.$1).compareTo(b.$2 - b.$1));
     final int pairOpen;
     final int pairClose;
     if (containing.isNotEmpty) {
-      (pairOpen, pairClose) = containing[(count - 1).clamp(
-        0,
-        containing.length - 1,
-      )];
+      (pairOpen, pairClose) =
+          containing[(count - 1).clamp(0, containing.length - 1)];
     } else {
-      final upcoming =
-          pairs.where((pair) => pair.$1 > cursor).toList()
-            ..sort((a, b) => a.$1.compareTo(b.$1));
+      final upcoming = pairs.where((pair) => pair.$1 > cursor).toList()
+        ..sort((a, b) => a.$1.compareTo(b.$1));
       if (upcoming.isEmpty) return null;
       (pairOpen, pairClose) = upcoming.first;
     }
@@ -4426,9 +4383,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (buffer == null) return;
     final model = buffer.controller.model;
     final cursor = model.cursorOffset;
-    model.startSearch(
-      TextSearchQuery(pattern: query, caseSensitive: false),
-    );
+    model.startSearch(TextSearchQuery(pattern: query, caseSensitive: false));
     final matches = model.searchMatches;
     if (matches.isEmpty) {
       setState(() => _activity = 'No matches for "$query"');
@@ -4528,10 +4483,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         logMessage: path,
       ),
       _FilePromptMode.watch => _addWatch(path),
-      _FilePromptMode.selectRegex => _applyRegexSelection(
-        path,
-        split: false,
-      ),
+      _FilePromptMode.selectRegex => _applyRegexSelection(path, split: false),
       _FilePromptMode.splitRegex => _applyRegexSelection(path, split: true),
       _FilePromptMode.macroRecord => _armMacroRecording(path),
       _FilePromptMode.macroReplay => _replayMacro(path.trim()),
@@ -4647,13 +4599,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     lines.removeRange(start, (end + 1).clamp(start + 1, lines.length));
     if (lines.isEmpty) lines.add('');
     buffer.controller.text = lines.join('\n');
-    buffer.controller.setCursor(
-      start.clamp(0, lines.length - 1),
-      0,
-    );
-    setState(
-      () => _activity = 'Deleted ${end - start + 1} line(s)',
-    );
+    buffer.controller.setCursor(start.clamp(0, lines.length - 1), 0);
+    setState(() => _activity = 'Deleted ${end - start + 1} line(s)');
     return runtime.Cmd.none();
   }
 
@@ -4701,8 +4648,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     buffer.controller.text = lines.join('\n');
     setState(
-      () => _activity =
-          '$substitutions substitution(s) on $touchedLines line(s)',
+      () =>
+          _activity = '$substitutions substitution(s) on $touchedLines line(s)',
     );
     return runtime.Cmd.none();
   }
@@ -4761,19 +4708,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
         final process = await Process.start('sh', ['-c', command]);
         process.stdin.write(input.endsWith('\n') ? input : '$input\n');
         await process.stdin.close();
-        final output = await process.stdout
-            .transform(utf8.decoder)
-            .join();
+        final output = await process.stdout.transform(utf8.decoder).join();
         final code = await process.exitCode;
         return (output, code);
       },
-      onSuccess: (result) => _ShellFilterResult(
-        buffer,
-        startLine,
-        endLine,
-        result.$1,
-        result.$2,
-      ),
+      onSuccess: (result) =>
+          _ShellFilterResult(buffer, startLine, endLine, result.$1, result.$2),
       onError: (error, _) => _EditorFailure(error),
     );
   }
@@ -4793,9 +4733,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (total <= 0) return runtime.Cmd.none();
     final startLine = rawStart.clamp(0, total - 1);
     final endLine = rawEnd.clamp(startLine, total - 1);
-    final slice = lines.sublist(startLine, endLine + 1)..sort(
-      (a, b) => flags.contains('r') ? b.compareTo(a) : a.compareTo(b),
-    );
+    final slice = lines.sublist(startLine, endLine + 1)
+      ..sort((a, b) => flags.contains('r') ? b.compareTo(a) : a.compareTo(b));
     final sorted = flags.contains('u')
         ? [
             for (var i = 0; i < slice.length; i++)
@@ -4818,19 +4757,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _bufferSearchOpen = false;
       _activity = 'EX COMMAND  •  enter run, esc cancel';
     });
-    return runtime.Cmd.delayed(
-      Duration.zero,
-      () => const _ExFocusRequest(),
-    );
+    return runtime.Cmd.delayed(Duration.zero, () => const _ExFocusRequest());
   }
 
   /// Executes an ex command line: w, q, qa, wq, q!, qa!, e [path],
   /// set number/nonumber, noh.
   runtime.Cmd _submitExCommand(String input) {
     // Range forms first: `2,4d`, `%d`, `s/a/b/`, `2,4s/a/b/g`.
-    final rangeMatch = RegExp(
-      r'^(\d+|%)?(?:,(\d+|%))?\s*(.*)$',
-    ).firstMatch(input.trim());
+    final rangeMatch = RegExp(r'^(\d+|%)?(?:,(\d+|%))?\s*(.*)$')
+        .firstMatch(input.trim());
     final rest = rangeMatch?.group(3) ?? '';
     if (rangeMatch != null &&
         (rangeMatch.group(1) != null || rangeMatch.group(2) != null)) {
@@ -4842,7 +4777,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
       final shellCommand = rest.substring(1).trim();
       if (shellCommand.isEmpty) return runtime.Cmd.none();
       if (rangeMatch?.group(1) != null) {
-        return _exFilter(rangeMatch!.group(1), rangeMatch.group(2), shellCommand);
+        return _exFilter(
+          rangeMatch!.group(1),
+          rangeMatch.group(2),
+          shellCommand,
+        );
       }
       return _runShellCommand(shellCommand);
     }
@@ -4856,13 +4795,12 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (rest.startsWith('s') &&
         rest.length > 2 &&
         !RegExp(r'[A-Za-z0-9]').hasMatch(rest[1])) {
-      return _exSubstitute(
-        rangeMatch?.group(1),
-        rangeMatch?.group(2),
-        rest,
-      );
+      return _exSubstitute(rangeMatch?.group(1), rangeMatch?.group(2), rest);
     }
-    final parts = input.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = input
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return runtime.Cmd.none();
     final command = parts.first;
     final arg = parts.length > 1 ? parts.sublist(1).join(' ') : '';
@@ -4900,9 +4838,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           onError: (error, _) => _EditorFailure(error),
         );
       case 'e':
-        final target = arg.isEmpty
-            ? _workspace.activeBuffer?.file.path
-            : arg;
+        final target = arg.isEmpty ? _workspace.activeBuffer?.file.path : arg;
         if (target == null || target.isEmpty) {
           setState(() => _activity = 'No file specified');
           return runtime.Cmd.none();
@@ -4964,16 +4900,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
         _buffer?.file.path;
     return runtime.Cmd.perform(
       () => _workspace.openPath(arg),
-      onSuccess: (buffer) =>
-          _SplitOpened(buffer, sideBySide: sideBySide, restorePath: restorePath),
+      onSuccess: (buffer) => _SplitOpened(
+        buffer,
+        sideBySide: sideBySide,
+        restorePath: restorePath,
+      ),
       onError: (error, _) => _EditorFailure(error),
     );
   }
 
-  runtime.Cmd _applySettings(
-    EditorSettings next, {
-    required String activity,
-  }) {
+  runtime.Cmd _applySettings(EditorSettings next, {required String activity}) {
     setState(() {
       _settings = next;
       _activity = activity;
@@ -5603,7 +5539,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
         w.CommandPaletteItem(
           id: 'buffer:${buffer.file.path}',
           label: buffer.file.relativePath,
-          description: buffer.isDirty ? 'Open buffer (modified)' : 'Open buffer',
+          description: buffer.isDirty
+              ? 'Open buffer (modified)'
+              : 'Open buffer',
           group: 'Buffers',
           tags: ['buffer', 'tab', buffer.file.name],
           payload: _OpenFileAction(buffer.file),
@@ -5621,7 +5559,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
       for (final mark in _marks.entries)
         w.CommandPaletteItem(
           id: 'mark:${mark.key}',
-          label: "'${mark.key}  ${p.basename(mark.value.path)}:${mark.value.line}",
+          label:
+              "'${mark.key}  ${p.basename(mark.value.path)}:${mark.value.line}",
           description: 'Go to mark',
           group: 'Marks',
           tags: ['mark', mark.key],
@@ -5732,22 +5671,26 @@ class _EditorScreenState extends w.State<EditorScreen> {
       _PaletteAction.debugStepIn => _debugStep('stepIn'),
       _PaletteAction.debugStepOut => _debugStep('stepOut'),
       _PaletteAction.toggleBreakpoint => _toggleBreakpoint(),
-      _PaletteAction.conditionalBreakpoint =>
-        _openFilePrompt(_FilePromptMode.conditionalBreakpoint),
+      _PaletteAction.conditionalBreakpoint => _openFilePrompt(
+        _FilePromptMode.conditionalBreakpoint,
+      ),
       _PaletteAction.logPoint => _openFilePrompt(_FilePromptMode.logPoint),
       _PaletteAction.addWatch => _openFilePrompt(_FilePromptMode.watch),
       _PaletteAction.jumpBack => _jumpBy(-1),
       _PaletteAction.jumpForward => _jumpBy(1),
-      _PaletteAction.recordMacro =>
-        _openFilePrompt(_FilePromptMode.macroRecord),
-      _PaletteAction.replayMacro =>
-        _openFilePrompt(_FilePromptMode.macroReplay),
+      _PaletteAction.recordMacro => _openFilePrompt(
+        _FilePromptMode.macroRecord,
+      ),
+      _PaletteAction.replayMacro => _openFilePrompt(
+        _FilePromptMode.macroReplay,
+      ),
       _PaletteAction.toggleExceptions => _toggleExceptionBreakpoints(),
       _PaletteAction.restartDebugging => _restartDebugging(),
       _PaletteAction.inspectSyntaxNode => _inspectSyntaxNode(),
       _PaletteAction.syntaxSubtree => _showSyntaxSubtree(),
-      _PaletteAction.tsSubstitute =>
-        _openFilePrompt(_FilePromptMode.tsSubstitute),
+      _PaletteAction.tsSubstitute => _openFilePrompt(
+        _FilePromptMode.tsSubstitute,
+      ),
       _PaletteAction.newTerminal => _newTerminal(),
       _PaletteAction.closeTerminal => _closeTerminal(),
       _PaletteAction.toggleExplorer => _toggleExplorer(),
@@ -5971,11 +5914,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (service == null) return runtime.Cmd.none();
     final start = _debugVarChildren[reference]?.length ?? 0;
     return runtime.Cmd.perform(
-      () => service.variables(
-        reference,
-        start: start,
-        count: _debugVarPageSize,
-      ),
+      () =>
+          service.variables(reference, start: start, count: _debugVarPageSize),
       onSuccess: (variables) {
         final existing = _debugVarChildren[reference] ?? const [];
         return _DebugVarsExpanded(reference, [...existing, ...variables]);
@@ -6013,8 +5953,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
           depth + 1,
         ),
         if ((_debugVarChildren[variable.variablesReference] ?? const [])
-                .length %
-            _debugVarPageSize ==
+                    .length %
+                _debugVarPageSize ==
             0)
           (
             variable: null,
@@ -6082,9 +6022,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         .where((part) => part.isNotEmpty)
         .toList();
     final command = parts.isEmpty ? 'dart' : parts.first;
-    final args = parts.length > 1
-        ? parts.sublist(1)
-        : const ['debug_adapter'];
+    final args = parts.length > 1 ? parts.sublist(1) : const ['debug_adapter'];
     _updateConfig(_config.showPanel(EditorPanel.debug));
     setState(() {
       _debugStarting = true;
@@ -6095,12 +6033,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final programPath = buffer.file.path;
     final root = _workspace.root;
     return runtime.Cmd.perform(
-      () async {        final service = await EditorDebugService.start(
+      () async {
+        final service = await EditorDebugService.start(
           command: command,
           args: args,
         );
         try {
-          await service.initialize(adapterId: adapterId);          unawaited(
+          await service.initialize(adapterId: adapterId);
+          unawaited(
             service
                 .launch(
                   program: programPath,
@@ -6110,7 +6050,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 )
                 .then((_) {}, onError: (_, _) {}),
           );
-          await service.waitForInitialized();          final snapshot = {
+          await service.waitForInitialized();
+          final snapshot = {
             for (final entry in _breakpoints.entries)
               entry.key: entry.value.toList(),
           };
@@ -6119,7 +6060,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
               entry.key,
               entry.value,
               conditions: _bpDetailsFor(entry.key, entry.value, _bpConditions),
-              logMessages: _bpDetailsFor(entry.key, entry.value, _bpLogMessages),
+              logMessages: _bpDetailsFor(
+                entry.key,
+                entry.value,
+                _bpLogMessages,
+              ),
             );
           }
           await service.configurationDone();
@@ -6200,7 +6145,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       onError: (error, _) {
         return _DebugStoppedData(
           threadId: threadHint,
-        reason: reason,
+          reason: reason,
           frames: const [],
           variables: const [],
         );
@@ -6266,11 +6211,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             entry.key,
             entry.value,
             conditions: _bpDetailsFor(entry.key, entry.value, _bpConditions),
-            logMessages: _bpDetailsFor(
-              entry.key,
-              entry.value,
-              _bpLogMessages,
-            ),
+            logMessages: _bpDetailsFor(entry.key, entry.value, _bpLogMessages),
           );
         }
         if (_debugExceptionsEnabled &&
@@ -6412,9 +6353,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     String path,
     Iterable<int> lines,
     Map<String, String> details,
-  ) => {
-    for (final line in lines) line: ?details[_bpKey(path, line)],
-  };
+  ) => {for (final line in lines) line: ?details[_bpKey(path, line)]};
 
   runtime.Cmd _syncBreakpointsFor(String path) {
     final service = _debugService;
@@ -6438,9 +6377,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     String? condition,
     String? logMessage,
   }) {
-    final cond = (condition != null && condition.isNotEmpty)
-        ? condition
-        : null;
+    final cond = (condition != null && condition.isNotEmpty) ? condition : null;
     final log = (logMessage != null && logMessage.isNotEmpty)
         ? logMessage
         : null;
@@ -6527,18 +6464,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
   void _applyBreakpointDecorations() {
     for (final buffer in _workspace.openBuffers) {
       final lines = _breakpoints[buffer.file.path] ?? const <int>{};
-      buffer.controller.setLineDecorationLayer(
-        'debug-breakpoints',
-        [
-          for (final line in lines)
-            TextLineDecoration(
-              lineIndex: line - 1,
-              styleKey: 'debugBreakpoint',
-              lineNumberMarker: '●',
-            ),
-        ],
-        priority: 100,
-      );
+      buffer.controller.setLineDecorationLayer('debug-breakpoints', [
+        for (final line in lines)
+          TextLineDecoration(
+            lineIndex: line - 1,
+            styleKey: 'debugBreakpoint',
+            lineNumberMarker: '●',
+          ),
+      ], priority: 100);
     }
   }
 
@@ -6649,9 +6582,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       );
       _focus.requestFocus(terminal.focusId);
     } catch (error) {
-      _updateConfig(
-        _config.showPanel(EditorPanel.terminal, terminalIndex: 0),
-      );
+      _updateConfig(_config.showPanel(EditorPanel.terminal, terminalIndex: 0));
       setState(() {
         _terminalFailure = error;
         _activity = 'Unable to start terminal';
@@ -7310,15 +7241,13 @@ class _EditorScreenState extends w.State<EditorScreen> {
     if (node is _SplitLeaf) return node.id == id ? null : node;
     final branch = node as _SplitBranch;
     branch.first = _removeSplitLeaf(branch.first, id) ?? branch.first;
-    if (branch.first is _SplitLeaf &&
-        (branch.first as _SplitLeaf).id == id) {
+    if (branch.first is _SplitLeaf && (branch.first as _SplitLeaf).id == id) {
       return branch.second;
     }
     final second = _removeSplitLeaf(branch.second, id);
     if (second == null) return branch.first;
     branch.second = second;
-    if (branch.second is _SplitLeaf &&
-        (branch.second as _SplitLeaf).id == id) {
+    if (branch.second is _SplitLeaf && (branch.second as _SplitLeaf).id == id) {
       return branch.first;
     }
     return branch;
@@ -7346,10 +7275,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final focused = _findSplitLeaf(_splitRoot, _focusedSplitId);
     if (focused == null) return runtime.Cmd.none();
     final bufferPath = path ?? focused.bufferPath ?? _buffer?.file.path;
-    final leaf = _SplitLeaf(
-      _nextSplitId('leaf'),
-      bufferPath: bufferPath,
-    );
+    final leaf = _SplitLeaf(_nextSplitId('leaf'), bufferPath: bufferPath);
     setState(() {
       _splitRoot = _replaceSplitLeaf(
         _splitRoot,
@@ -7417,8 +7343,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   /// Path of (branch, inFirst) steps from the root to the focused
   /// leaf, root-first; empty when the root itself is focused.
-  List<({ _SplitBranch branch, bool inFirst })> _splitPathToFocused() {
-    List<({ _SplitBranch branch, bool inFirst })>? walk(_SplitNode node) {
+  List<({_SplitBranch branch, bool inFirst})> _splitPathToFocused() {
+    List<({_SplitBranch branch, bool inFirst})>? walk(_SplitNode node) {
       if (node is _SplitLeaf) {
         return node.id == _focusedSplitId ? const [] : null;
       }
@@ -7459,7 +7385,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
       });
       return runtime.Cmd.none();
     }
-    setState(() => _activity = 'No ${stacked ? 'horizontal' : 'vertical'} split to resize');
+    setState(
+      () => _activity =
+          'No ${stacked ? 'horizontal' : 'vertical'} split to resize',
+    );
     return runtime.Cmd.none();
   }
 
@@ -7537,7 +7466,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
                   : 80;
               final initialEditorWidth = (width * 0.55).round();
               return w.ResizableSplitView(
-                key: w.ValueKey('markdown-preview-split:${leafBuffer.file.path}'),
+                key: w.ValueKey(
+                  'markdown-preview-split:${leafBuffer.file.path}',
+                ),
                 initialFirstExtent: initialEditorWidth,
                 minFirstExtent: 32,
                 minSecondExtent: 24,
@@ -7549,7 +7480,11 @@ class _EditorScreenState extends w.State<EditorScreen> {
                   ),
                 ),
                 first: editorPane,
-                second: _buildMarkdownPreview(context, leafBuffer, contentHeight),
+                second: _buildMarkdownPreview(
+                  context,
+                  leafBuffer,
+                  contentHeight,
+                ),
               );
             },
           ),
@@ -8291,23 +8226,20 @@ class _EditorScreenState extends w.State<EditorScreen> {
             padding: const w.EdgeInsets.symmetric(horizontal: 1),
             child: w.Row(
               children: [
-                w.Text(
-                  switch (_filePromptMode) {
-                    _FilePromptMode.create => 'NEW FILE',
-                    _FilePromptMode.rename => 'RENAME FILE',
-                    _FilePromptMode.commit => 'GIT COMMIT',
-                    _FilePromptMode.conditionalBreakpoint =>
-                      'CONDITIONAL BREAKPOINT',
-                    _FilePromptMode.logPoint => 'LOGPOINT',
-                    _FilePromptMode.watch => 'ADD WATCH',
-                    _FilePromptMode.selectRegex => 'SELECT REGEX',
-                    _FilePromptMode.splitRegex => 'SPLIT REGEX',
-                    _FilePromptMode.macroRecord => 'RECORD MACRO',
-                    _FilePromptMode.macroReplay => 'REPLAY MACRO',
-                    _FilePromptMode.tsSubstitute => 'TS SUBSTITUTE',
-                  },
-                  style: theme.titleSmall,
-                ),
+                w.Text(switch (_filePromptMode) {
+                  _FilePromptMode.create => 'NEW FILE',
+                  _FilePromptMode.rename => 'RENAME FILE',
+                  _FilePromptMode.commit => 'GIT COMMIT',
+                  _FilePromptMode.conditionalBreakpoint =>
+                    'CONDITIONAL BREAKPOINT',
+                  _FilePromptMode.logPoint => 'LOGPOINT',
+                  _FilePromptMode.watch => 'ADD WATCH',
+                  _FilePromptMode.selectRegex => 'SELECT REGEX',
+                  _FilePromptMode.splitRegex => 'SPLIT REGEX',
+                  _FilePromptMode.macroRecord => 'RECORD MACRO',
+                  _FilePromptMode.macroReplay => 'REPLAY MACRO',
+                  _FilePromptMode.tsSubstitute => 'TS SUBSTITUTE',
+                }, style: theme.titleSmall),
                 w.Spacer(),
                 w.Text('esc cancel', style: theme.labelSmall),
               ],
@@ -8368,7 +8300,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
                   : theme.bodyMedium,
               softWrap: false,
             ),
-          w.Text('↑↓ select • enter apply • esc close', style: theme.labelSmall),
+          w.Text(
+            '↑↓ select • enter apply • esc close',
+            style: theme.labelSmall,
+          ),
         ],
       ),
     );
@@ -8490,10 +8425,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
                     ),
                   );
                   setState(
-                    () =>
-                        _activity = index == 0
-                            ? 'Problems panel'
-                            : 'Output panel',
+                    () => _activity = index == 0
+                        ? 'Problems panel'
+                        : 'Output panel',
                   );
                   _focus.requestFocus('editor');
                   return runtime.Cmd.none();
@@ -8636,10 +8570,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final theme = w.ThemeScope.of(context);
     final sessionActive = _debugService != null || _debugStarting;
     final stopped = _debugStopReason != null;
-    final breakpointRows = <({String path, int line})>[
-      for (final entry in _breakpoints.entries)
-        for (final line in entry.value) (path: entry.key, line: line),
-    ]..sort((a, b) => a.path != b.path ? a.path.compareTo(b.path) : a.line.compareTo(b.line));
+    final breakpointRows =
+        <({String path, int line})>[
+          for (final entry in _breakpoints.entries)
+            for (final line in entry.value) (path: entry.key, line: line),
+        ]..sort(
+          (a, b) => a.path != b.path
+              ? a.path.compareTo(b.path)
+              : a.line.compareTo(b.line),
+        );
     return w.Container(
       key: const w.ValueKey('debug-panel'),
       padding: const w.EdgeInsets.symmetric(horizontal: 1),
@@ -8656,10 +8595,30 @@ class _EditorScreenState extends w.State<EditorScreen> {
                 'debug-start',
                 _debugStartContinue,
               ),
-              _debugButton(context, 'Step Over', 'debug-step-over', () => _debugStep('next')),
-              _debugButton(context, 'Step Into', 'debug-step-in', () => _debugStep('stepIn')),
-              _debugButton(context, 'Step Out', 'debug-step-out', () => _debugStep('stepOut')),
-              _debugButton(context, 'Pause', 'debug-pause', () => _debugStep('pause')),
+              _debugButton(
+                context,
+                'Step Over',
+                'debug-step-over',
+                () => _debugStep('next'),
+              ),
+              _debugButton(
+                context,
+                'Step Into',
+                'debug-step-in',
+                () => _debugStep('stepIn'),
+              ),
+              _debugButton(
+                context,
+                'Step Out',
+                'debug-step-out',
+                () => _debugStep('stepOut'),
+              ),
+              _debugButton(
+                context,
+                'Pause',
+                'debug-pause',
+                () => _debugStep('pause'),
+              ),
               _debugButton(context, 'Stop', 'debug-stop', _stopDebugging),
               _debugButton(
                 context,
@@ -8806,9 +8765,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       gap: 0,
       children: [
         w.Text(
-          status?.branch == null
-              ? '⎇ detached'
-              : '⎇ ${status!.branch}',
+          status?.branch == null ? '⎇ detached' : '⎇ ${status!.branch}',
           style: theme.labelMedium.copy().foreground(theme.primary),
         ),
         w.SizedBox(width: 2),
@@ -8938,11 +8895,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     );
   }
 
-
-  w.Widget _buildSearchPanel(
-    w.BuildContext context, {
-    required int maxRows,
-  }) {
+  w.Widget _buildSearchPanel(w.BuildContext context, {required int maxRows}) {
     final theme = w.ThemeScope.of(context);
     final results = _searchResults;
     return w.Container(
@@ -9368,11 +9321,7 @@ final class _ChoiceDialogState<T> extends w.State<_ChoiceDialog<T>> {
               style: theme.bodyMedium.copy().bold(),
               softWrap: false,
             ),
-            w.Text(
-              widget.message,
-              style: theme.bodySmall,
-              softWrap: false,
-            ),
+            w.Text(widget.message, style: theme.bodySmall, softWrap: false),
             w.SizedBox(height: 1),
             for (var i = 0; i < widget.actions.length; i++)
               _buildAction(i, widget.actions[i]),
@@ -9600,7 +9549,8 @@ final class _EditorScrollController implements w.ScrollController {
   }
 
   @override
-  int get offset => buffer.controller.model.viewportStartRow.clamp(0, maxOffset);
+  int get offset =>
+      buffer.controller.model.viewportStartRow.clamp(0, maxOffset);
 
   @override
   double get scrollPercent => maxOffset == 0 ? 0 : offset / maxOffset;

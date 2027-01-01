@@ -114,11 +114,7 @@ Future<void> main() async {
   try {
     await tui.runProgram(
       const EvidenceLoggerModel(tick: 1, maxTicks: _maxTicks),
-      legacyOptions: const tui.ProgramOptions(
-        altScreen: false,
-        hideCursor: false,
-        frameTick: false,
-      ),
+      options: [.inline(), .showCursor()],
     );
   } finally {
     tui.TuiEvidence.clearTestOverrides();

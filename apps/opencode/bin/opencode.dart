@@ -81,15 +81,13 @@ void main(List<String> args) async {
   try {
     await tui.runProgram(
       app,
-      // ignore: deprecated_member_use
-      legacyOptions: tui.ProgramOptions(
-        altScreen: true,
-        mouse: true,
-        mouseMode: tui.MouseMode.allMotion,
-        replay: replayPlan?.replay,
-        interceptor: hub,
-        blockInputWhileReplay: replayPlan?.blockInput ?? false,
-      ),
+      options: [
+        .fullScreen(),
+        .mouseAllMotion(),
+        if (replayPlan != null) .replay(replayPlan.replay),
+        .intercept(hub),
+        .blockReplayInput(replayPlan?.blockInput ?? false),
+      ],
     );
   } catch (error, stackTrace) {
     // _restoreTerminalBestEffort();

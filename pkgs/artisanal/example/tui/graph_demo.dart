@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode, MouseButton;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A force-directed monorepo dependency graph on a braille canvas.
 ///
 /// Run with:
@@ -29,10 +32,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode, MouseButton;
 /// [PixelCanvas.drawLine] and nodes with [PixelCanvas.drawCircle] before
 /// writing labels and HUD cells over the blitted canvas.
 Future<void> main() async {
-  await runProgram(
-    GraphDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion()],
-  );
+  await runProgram(GraphDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [GraphModel].

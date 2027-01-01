@@ -111,8 +111,6 @@ class ExamplesIndex extends StatelessComponent {
           demoId: entry.liveDemoId!,
           title: entry.title,
           height: 440,
-          frameTick: entry.frameTick,
-          mouse: entry.mouse,
           caption: '',
           recycle: true,
         ),

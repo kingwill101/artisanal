@@ -43,9 +43,7 @@ void main() {
 
     test('update returns fresh state and the same adapter identity', () {
       final model = counter();
-      final (returned, cmd) = model.update(
-        const KeyMsg(Key(KeyType.up)),
-      );
+      final (returned, cmd) = model.update(const KeyMsg(Key(KeyType.up)));
       expect(returned, same(model));
       expect(cmd, isNull);
       expect(model.view(), 'count=1');
@@ -240,7 +238,7 @@ void main() {
 
       final runFuture = runProgram(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         host: ProgramHost.backend(backend),
       );
 

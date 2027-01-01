@@ -6,6 +6,12 @@ import 'package:artisanal/tui.dart';
 import 'package:artisanal/uv.dart'
     show Canvas, UvRgb, UvStyle, drawMeter, drawSparklineRow, rect;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .fps(DashboardModel.tickFps),
+];
+
 /// A multi-panel ticking dashboard built on [FrameView] and UV draw painters.
 ///
 /// Run with:
@@ -23,10 +29,7 @@ import 'package:artisanal/uv.dart'
 /// Ultraviolet's [drawSparklineRow] and [drawMeter] — this demo only supplies
 /// data, rectangles, and colors.
 Future<void> main() async {
-  await runProgram(
-    DashboardModel(),
-    options: [.fullScreen(), .fps(DashboardModel.tickFps)],
-  );
+  await runProgram(DashboardModel(), options: programOptions());
 }
 
 /// Formats [time] as a zero-padded `HH:MM:SS` clock label.

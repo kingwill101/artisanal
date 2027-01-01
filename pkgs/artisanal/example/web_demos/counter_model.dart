@@ -4,10 +4,7 @@ import 'package:artisanal/tui.dart';
 /// A small counting demo: raw key input changes state, the TEA runtime
 /// redraws the canvas, and resize events update the viewport dimensions.
 ///
-/// No [FrameTickModel] workaround is needed: the scoped browser host defaults
-/// to `frameTick: false`, so an idle demo does not keep a 60 Hz timer (and
-/// full canvas repaint) running. Interactive demos can opt back in with
-/// `BrowserRunOptions(frameTick: true)`.
+/// The counter is event-driven and needs no periodic timer.
 class CounterModel implements Model {
   const CounterModel({
     this.count = 0,

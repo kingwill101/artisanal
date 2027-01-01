@@ -14,7 +14,7 @@ Replay automation allows you to:
 - Capture and inspect render state during playback
 - Block manual input during replay for consistent profiling
 
-The system integrates with the TUI runtime through `ProgramOptions.replay`, with optional input blocking and custom event hooks.
+The system integrates with the TUI runtime through `ProgramOption.replay`, with optional input blocking and custom event hooks.
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ void main() async {
 
   await runProgram(
     MyModel(),
-    options: ProgramOptions(replay: replay),
+    options: [.replay(replay)],
   );
 }
 ```
@@ -70,15 +70,12 @@ final step = ProgramReplayStep(
 );
 ```
 
-### ProgramOptions Integration
+### Program options
 
 ```dart
 final program = Program(
   MyModel(),
-  options: ProgramOptions(
-    replay: ProgramReplay.script([...]),
-    blockInputWhileReplay: true, // Ignore manual input during replay
-  ),
+  options: [.replay(ProgramReplay.script([...])), .blockReplayInput(true)],
 );
 ```
 
@@ -199,7 +196,7 @@ final macro = program.stopMacroRecording();
 // Replay the macro
 await Program(
   MyModel(),
-  options: ProgramOptions(replay: macro.toReplay()),
+  options: [.replay(macro.toReplay())],
 );
 ```
 
@@ -388,7 +385,7 @@ python analyze_trace.py "$LATEST_TRACE" --top 12
 
 | Class | Description |
 |-------|-------------|
-| `ProgramReplay` | Message replay source for `ProgramOptions.replay` |
+| `ProgramReplay` | Message replay source for `ProgramOption.replay` |
 | `ProgramReplayStep` | Timed replay step for script mode |
 | `ProgramMacro` | Recorded user input macro |
 | `ReplayScenario` | JSON-serializable replay document |

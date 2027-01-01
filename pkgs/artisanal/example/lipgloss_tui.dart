@@ -97,10 +97,7 @@ class CounterModel implements Model {
 }
 
 Future<void> _runCounter() async {
-  await runProgram(
-    const CounterModel(),
-    legacyOptions: ProgramOptions(altScreen: true),
-  );
+  await runProgram(const CounterModel(), options: [.fullScreen()]);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -149,10 +146,7 @@ class CountdownModel implements Model {
 }
 
 Future<void> _runCountdown() async {
-  await runProgram(
-    const CountdownModel(10),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(const CountdownModel(10), options: [.fullScreen()]);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -359,7 +353,7 @@ Future<void> _runInput() async {
       label: 'Enter your name',
       placeholder: 'Type your name here...',
     ),
-    legacyOptions: const ProgramOptions(altScreen: true),
+    options: [.fullScreen()],
   );
 }
 
@@ -451,14 +445,7 @@ Future<void> _runList() async {
       '🍝 Pasta',
     ],
   );
-  final result = await runProgramWithResult(
-    model,
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      useUltravioletRenderer: true,
-      useUltravioletInputDecoder: true,
-    ),
-  );
+  final result = await runProgramWithResult(model, options: [.fullScreen()]);
   // ignore: avoid_print
   print(
     result.selected == null
@@ -492,13 +479,7 @@ class UvDemoModel implements Model {
 }
 
 Future<void> _runUv() async {
-  await runProgram(
-    UvDemoModel(),
-    legacyOptions: const ProgramOptions(
-      useUltravioletRenderer: true,
-      altScreen: true,
-    ),
-  );
+  await runProgram(UvDemoModel(), options: [.fullScreen()]);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -581,6 +562,6 @@ Future<void> _runChord() async {
 
   await runProgram(
     const KeyChordModel(),
-    legacyOptions: ProgramOptions(altScreen: true, interceptor: interceptor),
+    options: [.fullScreen(), .intercept(interceptor)],
   );
 }

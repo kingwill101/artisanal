@@ -23,11 +23,12 @@ void main() async {
   final app = WidgetApp(DebugOverlayDemo());
   await tui.runProgram(
     app,
-    legacyOptions: tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-      diagnostics: tui.ProgramDiagnosticsOptions(initiallyVisible: true),
-    ).withInterceptor(monitor),
+    options: [
+      .fullScreen(),
+      .mouseAllMotion(),
+      .diagnostics(tui.ProgramDiagnosticsOptions(initiallyVisible: true)),
+      .intercept(monitor),
+    ],
   );
 }
 

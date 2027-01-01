@@ -365,15 +365,12 @@ void main() {
       );
       final program = Program<WidgetApp>(
         WidgetApp(_HelpScrollFixture()),
-        // ignore: deprecated_member_use
-        legacyOptions: const ProgramOptions(
-          useUltravioletRenderer: true,
-          altScreen: true,
-          mouse: true,
-          mouseMode: MouseMode.allMotion,
-          signalHandlers: false,
-          catchPanics: false,
-        ),
+        options: [
+          .fullScreen(),
+          .mouseAllMotion(),
+          .signalHandlers(false),
+          .catchPanics(false),
+        ],
         terminal: terminal,
       );
       final grid = _TermGrid(width, height);

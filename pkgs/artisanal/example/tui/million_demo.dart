@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A one-million-row explorer whose rows are generated on demand by index.
 ///
 /// Run with:
@@ -22,13 +25,7 @@ import 'package:artisanal/tui.dart';
 /// `ctrl+c`) quits, and the mouse wheel moves the selection when mouse
 /// reporting is enabled.
 Future<void> main() async {
-  await runProgram(
-    MillionDemoModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouseMode: MouseMode.cellMotion,
-    ),
-  );
+  await runProgram(MillionDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [MillionModel].

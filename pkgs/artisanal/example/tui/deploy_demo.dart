@@ -2,6 +2,13 @@ import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .inline(height: DeployDemoModel.inlineHeight, anchor: UiAnchor.bottom),
+  .noMouse(),
+  .startupProbes(false),
+];
+
 /// An inline deploy command demo built on [ScreenMode.inline].
 ///
 /// Run with:
@@ -26,14 +33,7 @@ import 'package:artisanal/tui.dart';
 /// `esc` goes back/cancels (except while typing a tag), and `q`/`ctrl+c` quit
 /// outside text input.
 Future<void> main() async {
-  await runProgram(
-    DeployDemoModel(),
-    options: [
-      .inline(height: DeployDemoModel.inlineHeight, anchor: UiAnchor.bottom),
-      .noMouse(),
-      .startupProbes(false),
-    ],
-  );
+  await runProgram(DeployDemoModel(), options: programOptions());
 }
 
 /// One deploy wizard phase.

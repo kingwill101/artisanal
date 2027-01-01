@@ -12,7 +12,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -58,7 +58,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -95,7 +95,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -129,7 +129,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -153,7 +153,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -195,7 +195,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -236,7 +236,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -278,7 +278,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -327,7 +327,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -385,7 +385,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -423,7 +423,7 @@ void main() {
         legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           replay: macro.toReplay(),
@@ -462,7 +462,7 @@ void main() {
         legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
         ),
@@ -499,7 +499,7 @@ void main() {
         legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           replay: macro.toReplay(),

@@ -32,31 +32,29 @@ Future<void> main() async {
   final started = _DrivenStartSignal();
   final program = Program<DrivenAppModel>(
     model,
-    legacyOptions: ProgramOptions(
-      altScreen: false,
-      disableRenderer: true,
-      frameTick: false,
-      signalHandlers: false,
-      shutdownSharedStdinOnExit: false,
-      interceptor: started,
-      agent: AgentOptions(
-        name: 'artisanal-driven-demo',
-        semantics: model.semantics,
-        allow: drivenAllow,
-        // In-process runtime only: no socket, no rendezvous file.
-        transport: const AgentTransportOptions(enabled: false),
+    options: [
+      .inline(),
+      .noRenderer(),
+      .signalHandlers(false),
+      .keepStdinOpen(),
+      .intercept(started),
+      .agent(
+        AgentOptions(
+          name: 'artisanal-driven-demo',
+          semantics: model.semantics,
+          allow: drivenAllow,
+          // In-process runtime only: no socket, no rendezvous file.
+          transport: const AgentTransportOptions(enabled: false),
+        ),
       ),
-    ),
+    ],
     terminal: StringTerminal(),
   );
   final runFuture = program.run();
   await started.started.future.timeout(const Duration(seconds: 3));
 
   // The driver is a separate async loop and only ever receives the runtime.
-  final result = await DrivenDriver().run(
-    program.agentRuntime!,
-    onLine: print,
-  );
+  final result = await DrivenDriver().run(program.agentRuntime!, onLine: print);
 
   if (program.isRunning) program.quit();
   await runFuture.timeout(const Duration(seconds: 3));

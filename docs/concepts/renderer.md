@@ -25,11 +25,7 @@ The TUI runtime can drive renderers in either full-screen or inline mode.
 ```dart
 await runProgram(
   const MyModel(),
-  options: const ProgramOptions(
-    screenMode: ScreenMode.inline,
-    inlineHeight: 4,
-    uiAnchor: UiAnchor.bottom,
-  ),
+  options: [.inline(height: 4, anchor: UiAnchor.bottom)],
 );
 ```
 

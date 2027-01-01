@@ -273,6 +273,6 @@ Future<void> main() async {
   ];
   await tui.runProgram(
     TabsModel(tabs: tabs, contents: contents),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

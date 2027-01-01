@@ -75,8 +75,5 @@ class ResultModel implements tui.Model {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    ResultModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await tui.runProgram(ResultModel(), options: [.inline(), .showCursor()]);
 }

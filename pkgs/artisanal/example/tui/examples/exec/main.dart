@@ -82,8 +82,5 @@ class ExecModel implements tui.Model {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    const ExecModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await tui.runProgram(const ExecModel(), options: [.inline(), .showCursor()]);
 }

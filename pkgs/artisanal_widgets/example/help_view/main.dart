@@ -31,14 +31,7 @@ Color _resolvedHelpViewTerminalBackground() {
 
 void main() async {
   final shell = createHelpViewApp();
-  await runtime.runProgram(
-    shell,
-    legacyOptions: const runtime.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: runtime.MouseMode.allMotion,
-    ),
-  );
+  await runtime.runProgram(shell, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class HelpViewShowcase extends w.StatefulWidget {

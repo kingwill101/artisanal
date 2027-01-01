@@ -47,6 +47,6 @@ class DebounceModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     const DebounceModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

@@ -14,6 +14,12 @@ import 'package:artisanal/uv.dart'
         drawSparklineRow,
         rect;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .fps(RolloutDemoModel.tickFps),
+];
+
 /// A staged percentage-rollout and feature-flag simulator.
 ///
 /// Run with:
@@ -53,10 +59,7 @@ import 'package:artisanal/uv.dart'
 /// wall clock); [RolloutDemoModel] is the thin TEA shell that forwards frame
 /// ticks and keys and paints through a [FrameView].
 Future<void> main() async {
-  await runProgram(
-    RolloutDemoModel(),
-    options: [.fullScreen(), .fps(RolloutDemoModel.tickFps)],
-  );
+  await runProgram(RolloutDemoModel(), options: programOptions());
 }
 
 /// FNV-1a 32-bit hash of [userId].

@@ -30,10 +30,7 @@ import 'package:ultraviolet/unicode.dart' as uni;
 /// process-wide width settings it intentionally drives; [UnicodeDemoModel]
 /// is the thin TEA shell that forwards keys and paints through a [FrameView].
 Future<void> main() async {
-  await runProgram(
-    UnicodeDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(UnicodeDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [UnicodeInspectorModel].

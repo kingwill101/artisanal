@@ -38,10 +38,6 @@ BrowserProgramHandle startBrowserWorkerProgram(
   List<ProgramOption> options = const [],
 }) {
   final config = resolveBrowserProgramConfig(
-    frameTick: browserOptions.frameTick,
-    fps: browserOptions.fps,
-    mouse: browserOptions.mouse,
-    bracketedPaste: browserOptions.bracketedPaste,
     packageDefaults: packageDefaults,
     options: options,
   );

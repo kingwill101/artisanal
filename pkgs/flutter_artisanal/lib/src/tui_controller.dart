@@ -97,13 +97,12 @@ class TuiController<M extends Model> {
       },
     );
 
-    _host = ProgramHost.backend(_backend);
+    _host = ProgramHost.terminal(backendTerminal, renderer: _renderer);
 
     _programFuture = runProgram(
       _model,
       options: [...options, ProgramOption.intercept(_sendBridge)],
       host: _host,
-      renderer: _renderer,
     );
   }
 

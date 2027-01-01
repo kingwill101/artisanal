@@ -20,7 +20,7 @@ ProgramOptions _programOptions(
 }) => ProgramOptions(
   altScreen: false,
   disableRenderer: true,
-  frameTick: false,
+
   signalHandlers: false,
   shutdownSharedStdinOnExit: false,
   interceptor: interceptor,
@@ -67,9 +67,7 @@ Future<_RunningCounter> _startCounter({
       AgentOptions(
         name: 'counter-test',
         semantics: counter.semantics,
-        allow:
-            allow ??
-            (allowDefault ? (_) => true : null),
+        allow: allow ?? (allowDefault ? (_) => true : null),
         transport: const AgentTransportOptions(enabled: false),
       ),
       interceptor: interceptor,
@@ -98,20 +96,23 @@ void main() {
       expect(options.withoutAgent().agent, isNull);
     });
 
-    test('Program without agent options exposes no runtime and is inert', () async {
-      final interceptor = _StartInterceptor();
-      final program = Program<example.AgentCounterModel>(
-        example.AgentCounterModel(),
-        legacyOptions: _programOptions(null, interceptor: interceptor),
-        terminal: StringTerminal(),
-      );
-      final runFuture = program.run();
-      await interceptor.started.future.timeout(const Duration(seconds: 2));
-      expect(program.agentRuntime, isNull);
-      expect(program.agentTransportError, isNull);
-      program.quit();
-      await runFuture.timeout(const Duration(seconds: 2));
-    });
+    test(
+      'Program without agent options exposes no runtime and is inert',
+      () async {
+        final interceptor = _StartInterceptor();
+        final program = Program<example.AgentCounterModel>(
+          example.AgentCounterModel(),
+          legacyOptions: _programOptions(null, interceptor: interceptor),
+          terminal: StringTerminal(),
+        );
+        final runFuture = program.run();
+        await interceptor.started.future.timeout(const Duration(seconds: 2));
+        expect(program.agentRuntime, isNull);
+        expect(program.agentTransportError, isNull);
+        program.quit();
+        await runFuture.timeout(const Duration(seconds: 2));
+      },
+    );
   });
 
   group('Program agent runtime', () {
@@ -127,59 +128,55 @@ void main() {
       expect(running.model.commits, 0);
     });
 
-    test(
-      'semantic action runs normal update+Cmd and returns fresh source=agent snapshot',
-      () async {
-        final running = await _startCounter();
-        final result = await running.agent.act(
-          AgentActRequest(
-            steps: [
-              AgentStep(
-                ref: 'counter',
-                action: 'increment',
-                args: {'by': 2},
-              ),
-            ],
-          ),
-        );
-        expect(result.ok, isTrue);
-        expect(result.changes.single.toJson(), {
-          'ref': 'counter',
-          'action': 'increment',
-          'source': 'agent',
-        });
-        expect(result.snapshot.components.single.state['count'], 2);
-        expect(running.model.count, 2);
-        // The Cmd returned by update(CountCommittedMsg path) executes through
-        // the normal command executor after the act result is produced.
-        await _waitUntil(() => running.model.commits == 1);
-        final fresh = await running.agent.snapshot();
-        expect(fresh.components.single.state['count'], 2);
-        expect(fresh.revision, greaterThan(result.snapshot.revision - 1));
-      },
-    );
-
-    test('refusal mid-batch stops dispatch and keeps completed changes', () async {
-      final running = await _startCounter(
-        allow: (context) => context.action != 'decrement',
-      );
+    test('semantic action runs normal update+Cmd and returns fresh source=agent snapshot', () async {
+      final running = await _startCounter();
       final result = await running.agent.act(
         AgentActRequest(
           steps: [
-            AgentStep(ref: 'counter', action: 'increment'),
-            AgentStep(ref: 'counter', action: 'decrement'),
-            AgentStep(ref: 'counter', action: 'increment'),
+            AgentStep(ref: 'counter', action: 'increment', args: {'by': 2}),
           ],
         ),
       );
-      expect(result.ok, isFalse);
-      expect(result.error, contains('refused'));
-      expect(result.changes, hasLength(1));
-      expect(result.changes.single.action, 'increment');
-      expect(result.changes.single.source, 'agent');
-      expect(running.model.count, 1);
-      expect(result.snapshot.components.single.state['count'], 1);
+      expect(result.ok, isTrue);
+      expect(result.changes.single.toJson(), {
+        'ref': 'counter',
+        'action': 'increment',
+        'source': 'agent',
+      });
+      expect(result.snapshot.components.single.state['count'], 2);
+      expect(running.model.count, 2);
+      // The Cmd returned by update(CountCommittedMsg path) executes through
+      // the normal command executor after the act result is produced.
+      await _waitUntil(() => running.model.commits == 1);
+      final fresh = await running.agent.snapshot();
+      expect(fresh.components.single.state['count'], 2);
+      expect(fresh.revision, greaterThan(result.snapshot.revision - 1));
     });
+
+    test(
+      'refusal mid-batch stops dispatch and keeps completed changes',
+      () async {
+        final running = await _startCounter(
+          allow: (context) => context.action != 'decrement',
+        );
+        final result = await running.agent.act(
+          AgentActRequest(
+            steps: [
+              AgentStep(ref: 'counter', action: 'increment'),
+              AgentStep(ref: 'counter', action: 'decrement'),
+              AgentStep(ref: 'counter', action: 'increment'),
+            ],
+          ),
+        );
+        expect(result.ok, isFalse);
+        expect(result.error, contains('refused'));
+        expect(result.changes, hasLength(1));
+        expect(result.changes.single.action, 'increment');
+        expect(result.changes.single.source, 'agent');
+        expect(running.model.count, 1);
+        expect(result.snapshot.components.single.state['count'], 1);
+      },
+    );
 
     test('default policy allows snapshots and denies acts', () async {
       final running = await _startCounter(allowDefault: false);
@@ -195,35 +192,38 @@ void main() {
       expect(running.model.count, 0);
     });
 
-    test('explicit key/text fallback routes ordinary messages through update', () async {
-      final running = await _startCounter();
-      final keyResult = await running.agent.act(
-        AgentActRequest(
-          steps: [
-            AgentStep(ref: '', action: 'key', args: {'key': '+'}),
-          ],
-        ),
-      );
-      expect(keyResult.ok, isTrue);
-      expect(keyResult.changes.single.ref, 'counter');
-      expect(keyResult.changes.single.action, 'key');
-      expect(keyResult.changes.single.source, 'agent');
-      expect(running.model.count, 1);
-      expect(keyResult.snapshot.components.single.state['count'], 1);
+    test(
+      'explicit key/text fallback routes ordinary messages through update',
+      () async {
+        final running = await _startCounter();
+        final keyResult = await running.agent.act(
+          AgentActRequest(
+            steps: [
+              AgentStep(ref: '', action: 'key', args: {'key': '+'}),
+            ],
+          ),
+        );
+        expect(keyResult.ok, isTrue);
+        expect(keyResult.changes.single.ref, 'counter');
+        expect(keyResult.changes.single.action, 'key');
+        expect(keyResult.changes.single.source, 'agent');
+        expect(running.model.count, 1);
+        expect(keyResult.snapshot.components.single.state['count'], 1);
 
-      final textResult = await running.agent.act(
-        AgentActRequest(
-          steps: [
-            AgentStep(ref: '', action: 'text', args: {'text': '42'}),
-          ],
-        ),
-      );
-      expect(textResult.ok, isTrue);
-      expect(textResult.changes.single.action, 'text');
-      expect(running.model.count, 42);
-      expect(textResult.snapshot.components.single.state['count'], 42);
-      await _waitUntil(() => running.model.commits == 2);
-    });
+        final textResult = await running.agent.act(
+          AgentActRequest(
+            steps: [
+              AgentStep(ref: '', action: 'text', args: {'text': '42'}),
+            ],
+          ),
+        );
+        expect(textResult.ok, isTrue);
+        expect(textResult.changes.single.action, 'text');
+        expect(running.model.count, 42);
+        expect(textResult.snapshot.components.single.state['count'], 42);
+        await _waitUntil(() => running.model.commits == 2);
+      },
+    );
 
     test('built-in press maps to a normal TEA update', () async {
       final running = await _startCounter();
@@ -238,24 +238,27 @@ void main() {
       expect(result.snapshot.components.single.state['count'], 1);
     });
 
-    test('concurrent act requests serialize without interleaving batches', () async {
-      final running = await _startCounter();
-      final first = running.agent.act(
-        AgentActRequest(
-          steps: [AgentStep(ref: 'counter', action: 'increment')],
-        ),
-      );
-      final second = running.agent.act(
-        AgentActRequest(
-          steps: [AgentStep(ref: 'counter', action: 'increment')],
-        ),
-      );
-      final results = await Future.wait([first, second]);
-      expect(results[0].ok, isTrue);
-      expect(results[1].ok, isTrue);
-      expect(results[0].snapshot.components.single.state['count'], 1);
-      expect(results[1].snapshot.components.single.state['count'], 2);
-      expect(running.model.count, 2);
-    });
+    test(
+      'concurrent act requests serialize without interleaving batches',
+      () async {
+        final running = await _startCounter();
+        final first = running.agent.act(
+          AgentActRequest(
+            steps: [AgentStep(ref: 'counter', action: 'increment')],
+          ),
+        );
+        final second = running.agent.act(
+          AgentActRequest(
+            steps: [AgentStep(ref: 'counter', action: 'increment')],
+          ),
+        );
+        final results = await Future.wait([first, second]);
+        expect(results[0].ok, isTrue);
+        expect(results[1].ok, isTrue);
+        expect(results[0].snapshot.components.single.state['count'], 1);
+        expect(results[1].snapshot.components.single.state['count'], 2);
+        expect(running.model.count, 2);
+      },
+    );
   });
 }

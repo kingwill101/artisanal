@@ -182,4 +182,10 @@ export 'src/tui/markdown/fence_language_resolver.dart';
 export 'src/tui/markdown/syntax_highlighter.dart';
 // Hosts (terminal backends, bridges, and host servers)
 export 'src/tui/tui.dart'
-    show ProgramHostResolver, ProgramHostBinding, ProgramHost, ProgramOptions;
+    show
+        ProgramConfig,
+        ProgramOption,
+        ProgramHostResolver,
+        ProgramHostBinding,
+        ProgramHost,
+        ProgramOptions;

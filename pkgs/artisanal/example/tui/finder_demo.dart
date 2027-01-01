@@ -29,10 +29,7 @@ import 'package:artisanal/tui.dart';
 /// changes when it is still a match. Typeahead is disabled on the navigation
 /// behavior because printable keys edit the query instead of jumping the list.
 Future<void> main() async {
-  await runProgram(
-    FinderDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(FinderDemoModel(), options: [.fullScreen()]);
 }
 
 /// TEA wrapper around the headless [FinderModel].

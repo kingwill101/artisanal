@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:artisanal/web.dart' show BrowserProgramHandle, BrowserRunOptions, startBrowserProgram;
+import 'package:artisanal_widgets/app.dart' show ArtisanalApp, defaultWidgetProgramLayer;
 import 'package:web/web.dart' as web;
 
 import 'live_demo_types.dart';
@@ -138,9 +139,9 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
     try {
       // Native TEA and widgets demos run in-process through
       // `startBrowserProgram` and load their deferred JS parts.
-      if (native_demos.nativeDemoFlags.containsKey(demoId)) {
+      if (native_demos.nativeDemoIds.contains(demoId)) {
         await _runNative();
-      } else if (native_widgets.nativeWidgetFlags.containsKey(demoId)) {
+      } else if (native_widgets.nativeWidgetIds.contains(demoId)) {
         await _runNativeWidgets();
       } else {
         throw StateError('Unknown live demo: $demoId');
@@ -151,40 +152,33 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
   }
 
   Future<void> _runNative() async {
-    final model = await native_demos.createNativeDemoModel(demoId);
+    final demo = await native_demos.createNativeDemoModel(demoId);
     if (_disposed) return;
-    if (model == null) {
+    if (demo == null) {
       throw Exception('Unknown native live demo: $demoId');
     }
     final host = _host;
     if (host == null) {
       throw Exception('Missing live demo host element #$containerId.');
     }
-    final flags = native_demos.nativeDemoFlags[demoId];
+    final model = demo.app;
     final handle = startBrowserProgram(
       model,
-      browserOptions: BrowserRunOptions(
-        container: host,
-        fontSize: 14,
-        fontFamily: 'monospace',
-        autofocus: false,
-        mouse: true,
-        fps: 60,
-        bracketedPaste: true,
-        frameTick: flags?.frameTick ?? false,
-      ),
+      options: demo.options,
+      browserOptions: BrowserRunOptions(container: host),
     );
     await _attachHandle(handle);
     if (model is SnippetHost) model.attach(handle.canvas);
   }
 
   Future<void> _runNativeWidgets() async {
-    final app = await native_widgets.createNativeWidgetApp(demoId);
+    final demo = await native_widgets.createNativeWidgetApp(demoId);
+    final app = demo?.app;
     if (_disposed) {
       app?.dispose();
       return;
     }
-    if (app == null) {
+    if (demo == null || app == null) {
       throw Exception('Unknown native widgets live demo: $demoId');
     }
     final host = _host;
@@ -192,21 +186,13 @@ class _LiveDemoSession implements LiveDemoSessionHandle {
       app.dispose();
       throw Exception('Missing live demo host element #$containerId.');
     }
-    final flags = native_widgets.nativeWidgetFlags[demoId];
     final BrowserProgramHandle handle;
     try {
       handle = startBrowserProgram(
         app,
-        browserOptions: BrowserRunOptions(
-          container: host,
-          fontSize: 14,
-          fontFamily: 'monospace',
-          autofocus: false,
-          mouse: true,
-          fps: 60,
-          bracketedPaste: true,
-          frameTick: flags?.frameTick ?? false,
-        ),
+        packageDefaults: defaultWidgetProgramLayer(title: app is ArtisanalApp ? app.title : null),
+        options: demo.options,
+        browserOptions: BrowserRunOptions(container: host),
       );
     } catch (_) {
       app.dispose();

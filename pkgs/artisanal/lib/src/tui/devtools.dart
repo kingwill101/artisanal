@@ -35,7 +35,7 @@
 ///   status, render generation, and queue depth
 /// - `ext.artisanal.getMessageLog` — returns the last N dispatched messages
 /// - `ext.artisanal.getRenderStats` — returns render timing statistics
-/// - `ext.artisanal.getOptions` — returns the active ProgramOptions summary
+/// - `ext.artisanal.getOptions` — returns the active ProgramConfig summary
 ///
 /// ## Live Event Stream
 ///
@@ -54,6 +54,7 @@ import 'dart:developer' as dev;
 import 'degradation.dart';
 import 'msg.dart';
 import 'program.dart';
+import 'program_option.dart';
 import 'program_devtools.dart';
 import 'terminal_native_frame.dart';
 
@@ -197,7 +198,7 @@ class ArtisanalDevTools extends ProgramInterceptor {
   int _queuedMessageCount = 0;
   String _lastModelString = '';
   bool _extensionsRegistered = false;
-  ProgramOptions? _options;
+  ProgramConfig? _options;
 
   // TimelineTask supports messages that are queued before earlier messages
   // finish processing. Lists also handle the same Msg instance being sent more
@@ -453,11 +454,10 @@ class ArtisanalDevTools extends ProgramInterceptor {
       final opts = _options;
       final result = <String, Object?>{
         'altScreen': opts?.altScreen,
-        'screenMode': opts?.effectiveScreenMode.name,
+        'screenMode': opts?.screenMode.name,
         'mouse': opts?.mouse,
         'mouseMode': opts?.mouseMode.name,
         'fps': opts?.fps,
-        'frameTick': opts?.frameTick,
         'hideCursor': opts?.hideCursor,
         'bracketedPaste': opts?.bracketedPaste,
         'catchPanics': opts?.catchPanics,
@@ -520,7 +520,7 @@ class ArtisanalDevTools extends ProgramInterceptor {
 
   /// Called by [Program] to pass the resolved options for service extension
   /// queries. This is set internally and should not be called by consumers.
-  void bindOptions(ProgramOptions options) {
+  void bindOptions(ProgramConfig options) {
     _options = options;
   }
 

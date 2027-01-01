@@ -29,10 +29,7 @@ import 'package:artisanal/tui.dart';
 /// - `enter`: activate the highlighted item
 /// - `q` or `ctrl+c`: quit
 Future<void> main() async {
-  await runProgram(
-    SelectionDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(SelectionDemoModel(), options: [.fullScreen()]);
 }
 
 /// One selectable row in the selection demo.

@@ -45,7 +45,7 @@ ProgramOptions _probeOptions({bool? startupProbes = true}) => ProgramOptions(
   useUltravioletRenderer: true,
   useUltravioletInputDecoder: true,
   startupProbes: startupProbes,
-  frameTick: false,
+
   signalHandlers: false,
   shutdownSharedStdinOnExit: false,
 );

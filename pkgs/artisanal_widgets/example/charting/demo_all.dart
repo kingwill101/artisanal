@@ -12,10 +12,7 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/artisanal_widgets.dart';
 
 void main() async {
-  await tui.runProgram(
-    WidgetApp(_DemoAllApp()),
-    legacyOptions: const tui.ProgramOptions(altScreen: true),
-  );
+  await tui.runProgram(WidgetApp(_DemoAllApp()), options: [.fullScreen()]);
 }
 
 // ─── Navigation ──────────────────────────────────────────────────────────────

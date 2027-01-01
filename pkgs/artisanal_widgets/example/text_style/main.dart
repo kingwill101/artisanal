@@ -12,13 +12,7 @@ import 'package:artisanal_widgets/selection.dart' as w;
 
 Future<void> main() async {
   final app = w.WidgetApp(TextStyleShowcase());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 /// A runnable catalog of Artisanal's immutable terminal text styling.

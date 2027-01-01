@@ -23,11 +23,7 @@ void main() async {
   try {
     await runProgram(
       const _JsonBridgeCounterModel(),
-      legacyOptions: const ProgramOptions(
-        altScreen: false,
-        frameTick: false,
-        signalHandlers: false,
-      ),
+      options: [.inline(), .signalHandlers(false)],
       host: ProgramHost.bridge(bridge),
     );
   } finally {

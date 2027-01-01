@@ -21,8 +21,6 @@ class ExampleEntry {
     this.modelFactory,
     this.port,
     this.answers,
-    this.frameTick = false,
-    this.mouse = false,
     this.browserHeight,
   });
 
@@ -45,8 +43,6 @@ class ExampleEntry {
       modelFactory: browser['modelFactory'] as String?,
       port: browser['port'] as String?,
       answers: (browser['answers'] as List?)?.cast<String>(),
-      frameTick: browser['frameTick'] == true,
-      mouse: browser['mouse'] == true,
       browserHeight: (browser['height'] as num?)?.toInt(),
     );
   }
@@ -73,8 +69,6 @@ class ExampleEntry {
 
   /// Script for a line-oriented program. Null selects live terminal input.
   final List<String>? answers;
-  final bool frameTick;
-  final bool mouse;
 
   /// Optional stage height override from `browser.height` in examples.json.
   final int? browserHeight;

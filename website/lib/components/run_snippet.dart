@@ -21,11 +21,6 @@ String? attr(Map<String, String> attributes, String key) {
   return null;
 }
 
-bool boolAttr(Map<String, String> attributes, String key) {
-  final value = attr(attributes, key)?.toLowerCase();
-  return value == 'true' || value == '1' || value == 'yes' || value == '';
-}
-
 /// Builds the client [LiveDemo] from markdown component attributes.
 LiveDemo liveDemoFromAttributes(Map<String, String> attributes) {
   final demoId = attr(attributes, 'demo') ?? attr(attributes, 'demoid') ?? '';
@@ -35,8 +30,6 @@ LiveDemo liveDemoFromAttributes(Map<String, String> attributes) {
     title: title,
     caption: attr(attributes, 'caption') ?? defaultLiveDemoCaption,
     height: int.tryParse(attr(attributes, 'height') ?? '') ?? 320,
-    frameTick: boolAttr(attributes, 'frametick') || boolAttr(attributes, 'frame-tick'),
-    mouse: boolAttr(attributes, 'mouse'),
   );
 }
 
@@ -85,7 +78,6 @@ class FullSnippet extends StatelessComponent {
         title: isConsole ? 'Live console playback' : 'Live Dart example',
         caption: isConsole ? consolePlaybackCaption : defaultLiveDemoCaption,
         height: demo.height ?? _fullSnippetDemoHeight,
-        frameTick: demo.frameTick,
       ),
     );
   }
@@ -212,8 +204,6 @@ class SnippetView extends StatelessComponent {
     required this.src,
     this.lines,
     this.demoId,
-    this.frameTick = false,
-    this.mouse = false,
     this.height = 360,
     this.title,
     this.caption,
@@ -228,8 +218,6 @@ class SnippetView extends StatelessComponent {
 
   /// Optional live demo to embed under the code.
   final String? demoId;
-  final bool frameTick;
-  final bool mouse;
   final int height;
   final String? title;
   final String? caption;
@@ -269,8 +257,6 @@ class SnippetView extends StatelessComponent {
           demoId: demoId!,
           title: displayTitle,
           caption: caption ?? defaultLiveDemoCaption,
-          frameTick: frameTick,
-          mouse: mouse,
           height: height,
         ),
       );
@@ -314,8 +300,6 @@ SnippetView snippetFromAttributes(Map<String, String> attributes) {
     src: src,
     lines: attr(attributes, 'lines'),
     demoId: attr(attributes, 'demo'),
-    frameTick: boolAttr(attributes, 'frametick') || boolAttr(attributes, 'frame-tick'),
-    mouse: boolAttr(attributes, 'mouse'),
     height: int.tryParse(attr(attributes, 'height') ?? '') ?? 360,
     title: attr(attributes, 'title'),
     caption: attr(attributes, 'caption'),

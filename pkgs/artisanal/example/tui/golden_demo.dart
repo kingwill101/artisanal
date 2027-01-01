@@ -223,11 +223,11 @@ void main(List<String> args) async {
 
     final result = await tui.runProgramWithResult(
       model,
-      legacyOptions: tui.ProgramOptions(
-        altScreen: true,
-        useUltravioletRenderer: useUvRenderer,
-        useUltravioletInputDecoder: useUvInput,
-      ),
+      options: [
+        .fullScreen(),
+        .ultravioletRenderer(useUvRenderer),
+        .ultravioletInputDecoder(useUvInput),
+      ],
     );
 
     if (result.shouldQuit) break;

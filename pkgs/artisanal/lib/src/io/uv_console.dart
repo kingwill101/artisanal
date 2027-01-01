@@ -9,6 +9,7 @@ import '../tui/key.dart';
 import '../tui/msg.dart';
 import '../tui/model.dart';
 import '../tui/program.dart';
+import '../tui/program_option.dart';
 import '../tui/view.dart' show View;
 import 'console.dart';
 import 'output_theme.dart';
@@ -56,16 +57,12 @@ class UVConsole {
   /// Default console instance used if none is provided.
   static final _defaultIo = Console();
 
-  static ProgramOptions _optionsWithAnchor(UiAnchor anchor) {
-    return ProgramOptions(
-      screenMode: ScreenMode.inline,
-      inlineHeight: 3,
-      uiAnchor: anchor,
-      fps: 20,
-      hideCursor: true,
-      startupProbes: false,
-    );
-  }
+  static List<ProgramOption> _optionsWithAnchor(UiAnchor anchor) => [
+    .inline(height: 3, anchor: anchor),
+    .fps(20),
+    .hideCursor(),
+    .startupProbes(false),
+  ];
 
   /// Shows a spinner while running a task.
   ///
@@ -100,7 +97,7 @@ class UVConsole {
     );
 
     try {
-      await runProgram(model, legacyOptions: _optionsWithAnchor(anchor));
+      await runProgram(model, options: _optionsWithAnchor(anchor));
     } catch (e) {
       // Handled via model callbacks
     }

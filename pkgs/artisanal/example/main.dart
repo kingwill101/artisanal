@@ -1453,7 +1453,7 @@ class UiPauseCommand extends Command<void> {
           duration: const Duration(seconds: 5),
           message: 'Continuing in',
         ),
-        legacyOptions: promptProgramOptions,
+        options: [promptProgramOptions],
         terminal: terminal,
       ).run();
       io.success('Countdown complete!');
@@ -1463,7 +1463,7 @@ class UiPauseCommand extends Command<void> {
 
       await Program(
         PauseModel(message: 'Press any key to continue...'),
-        legacyOptions: promptProgramOptions,
+        options: [promptProgramOptions],
         terminal: terminal,
       ).run();
 

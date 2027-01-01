@@ -158,8 +158,6 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
                 demoId: tab.demoId,
                 title: tab.title,
                 height: component.height,
-                frameTick: tab.frameTick,
-                mouse: tab.mouse,
               ),
               if (_source)
                 pre(

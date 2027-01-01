@@ -39,13 +39,13 @@ class MouseModel implements Model {
   }
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .inline(),
+  .mouseAllMotion(),
+  .showCursor(),
+];
+
 Future<void> main() async {
-  await runProgram(
-    const MouseModel(),
-    legacyOptions: const ProgramOptions(
-      mouseMode: MouseMode.allMotion,
-      altScreen: false, // keep prints visible
-      hideCursor: false,
-    ),
-  );
+  await runProgram(const MouseModel(), options: programOptions());
 }

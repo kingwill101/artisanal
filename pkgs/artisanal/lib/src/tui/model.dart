@@ -214,8 +214,9 @@ abstract class Model {
 
 /// Optional interface for models that want to control frame ticks.
 ///
-/// When implemented, the runtime will only start the frame tick timer if
-/// [wantsFrameTicks] is true.
+/// Only models implementing this interface can start the periodic timer.
+/// Demand is checked after initialization and each update. Return false
+/// when paused or idle. One-shot commands run independently.
 abstract class FrameTickModel {
   /// Whether the model wants to receive frame tick messages.
   bool get wantsFrameTicks;

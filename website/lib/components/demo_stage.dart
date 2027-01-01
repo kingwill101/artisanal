@@ -10,8 +10,6 @@ class DemoStage extends StatefulComponent {
     required this.demoId,
     required this.title,
     required this.height,
-    required this.frameTick,
-    required this.mouse,
     this.caption = '',
     this.recycle = false,
   });
@@ -19,8 +17,6 @@ class DemoStage extends StatefulComponent {
   final String demoId;
   final String title;
   final int height;
-  final bool frameTick;
-  final bool mouse;
   final String caption;
   final bool recycle;
 
@@ -53,11 +49,7 @@ class _DemoStageState extends State<DemoStage> {
   @override
   void didUpdateComponent(covariant DemoStage oldComponent) {
     super.didUpdateComponent(oldComponent);
-    final changed =
-        oldComponent.demoId != component.demoId ||
-        oldComponent.frameTick != component.frameTick ||
-        oldComponent.mouse != component.mouse;
-    if (!changed) return;
+    if (oldComponent.demoId == component.demoId) return;
     // Tab switch: stop the previous program (handle.stop via dispose) before
     // the rebuilt DOM exposes the new figure/container ids, then start the new
     // demo once that DOM is in place. The registry lazy-loads the new demo's
@@ -162,8 +154,6 @@ class _DemoStageState extends State<DemoStage> {
         'aria-label': label,
         'data-live-demo': component.demoId,
         'data-live-demo-state': statusName,
-        'data-frame-tick': component.frameTick ? 'true' : 'false',
-        'data-mouse': component.mouse ? 'true' : 'false',
       },
       [
         div(

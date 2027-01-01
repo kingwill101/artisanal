@@ -3,7 +3,7 @@
 // for the spinner) and returning [Cmd.quit()].
 //
 // Strategy: each [runXxxPrompt] helper accepts an optional `options:` parameter.
-// We use a [ProgramOptions.withFilter] that converts any incoming Ctrl+C
+// We use a message filter that converts any incoming Ctrl+C
 // [KeyMsg] (byte 0x03 → Key(runes: [0x63], ctrl: true)) to [InterruptMsg],
 // then inject those bytes via the mock terminal. This cleanly exercises the
 // [InterruptMsg] handling path in each wrapper without needing real signals.
@@ -24,8 +24,8 @@ import 'package:artisanal/src/tui/bubbles/textinput.dart';
 import 'package:artisanal/src/tui/bubbles/textarea.dart';
 import 'package:artisanal/src/tui/bubbles/wizard.dart';
 import 'package:artisanal/src/tui/msg.dart' show InterruptMsg, KeyMsg;
-import 'package:artisanal/src/tui/program.dart'
-    show ProgramCancelledError, ProgramOptions;
+import 'package:artisanal/src/tui/program.dart' show ProgramCancelledError;
+import 'package:artisanal/src/tui/program_option.dart' show ProgramOption;
 import 'package:artisanal/src/tui/terminal.dart';
 import 'package:artisanal/src/style/color.dart';
 import 'package:test/test.dart';
@@ -176,40 +176,14 @@ class _MockTerminal implements TuiTerminal {
 bool _isCtrlC(KeyMsg msg) =>
     msg.key.ctrl && msg.key.runes.length == 1 && msg.key.runes.first == 0x63;
 
-/// Returns base [ProgramOptions] (inline, no alt-screen) with the Ctrl+C →
-/// InterruptMsg filter applied.
-ProgramOptions get _opts =>
-    const ProgramOptions(
-      altScreen: false,
-      hideCursor: false,
-      fps: 20,
-      mouse: false,
-      bracketedPaste: false,
-      signalHandlers: false,
-      sendInterrupt: false,
-      useUltravioletRenderer: false,
-      useUltravioletInputDecoder: false,
-      shutdownSharedStdinOnExit: false,
-    ).withFilter(
-      (_, msg) => msg is KeyMsg && _isCtrlC(msg) ? const InterruptMsg() : msg,
-    );
-
-/// Alt-screen variant for TextArea.
-ProgramOptions get _optsAltScreen =>
-    const ProgramOptions(
-      altScreen: true,
-      hideCursor: true,
-      fps: 60,
-      mouse: false,
-      bracketedPaste: true,
-      signalHandlers: false,
-      sendInterrupt: false,
-      useUltravioletRenderer: true,
-      useUltravioletInputDecoder: true,
-      shutdownSharedStdinOnExit: false,
-    ).withFilter(
-      (_, msg) => msg is KeyMsg && _isCtrlC(msg) ? const InterruptMsg() : msg,
-    );
+/// Override signal handling while keeping each prompt's screen and decoder.
+final _opts = <ProgramOption>[
+  .signalHandlers(false),
+  .sendInterrupt(false),
+  .filter(
+    (_, msg) => msg is KeyMsg && _isCtrlC(msg) ? const InterruptMsg() : msg,
+  ),
+];
 
 /// Waits [startupMs] for the program to start, sends Ctrl+C via [terminal],
 /// then awaits [promptFuture] with a [timeoutSecs] deadline.
@@ -352,7 +326,7 @@ void main() {
       final future = runTextAreaPrompt(
         TextAreaModel(),
         terminal,
-        options: _optsAltScreen,
+        options: _opts,
       );
       final result = await _runWithInterrupt(terminal, future);
       expect(result, isNull);
@@ -384,7 +358,7 @@ void main() {
           rowBuilder: (s) => [s],
         ),
         terminal,
-        options: _opts.copyWith(mouse: true),
+        options: [..._opts, .mouseCellMotion()],
       );
       final result = await _runWithInterrupt(terminal, future);
       expect(result, isNull);

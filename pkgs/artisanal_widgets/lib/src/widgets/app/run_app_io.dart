@@ -82,6 +82,7 @@ Future<void> runWidgetApp(
     });
   }
   final config = ProgramConfig.resolve(
+    hostDefaults: host?.defaults ?? const [],
     packageDefaults: defaultWidgetProgramLayer(title: inferredTitle),
     options: options,
   );

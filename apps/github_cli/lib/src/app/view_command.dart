@@ -2,8 +2,7 @@ import 'dart:io' as io;
 
 import 'package:artisanal/args.dart' show ArgResults, Command;
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/app.dart'
-    show defaultWidgetProgramOptions, runWidgetApp;
+import 'package:artisanal_widgets/app.dart' show runWidgetApp;
 import 'package:artisanal_widgets/artisanal_widgets.dart'
     show WidgetApp, ImageAutoMode;
 
@@ -176,22 +175,19 @@ Future<void> runGithubPullRequestView(
   if (target == null) {
     throw ArgumentError('A pull request target is required.');
   }
-  var options = replayPlan == null
-      ? defaultWidgetProgramOptions
-      : defaultWidgetProgramOptions.copyWith(
-          replay: replayPlan.replay,
-          blockInputWhileReplay: replayPlan.blockInput,
-        );
-  final replayInterceptor = replayPlan?.interceptor;
-  final hub = tui.KeymapHub(base: [?replayInterceptor]);
-  options = options.copyWith(interceptor: hub);
+  final hub = tui.KeymapHub(base: [?replayPlan?.interceptor]);
   await runWidgetApp(
     WidgetApp(
       GithubPullRequestView(client: client, target: target, keymapHub: hub),
     ),
     imageAutoMode: ImageAutoMode.sessionCapabilities,
-    // ignore: deprecated_member_use
-    legacyOptions: options,
+    options: [
+      .intercept(hub),
+      if (replayPlan != null) ...[
+        .replay(replayPlan.replay),
+        .blockReplayInput(replayPlan.blockInput),
+      ],
+    ],
   );
 }
 

@@ -302,10 +302,10 @@ Future<void> main(List<String> args) async {
 
   await tui.runProgram(
     _ComponentsHostModel(useUvInput: !legacy, useUvRenderer: uvRenderer),
-    legacyOptions: tui.ProgramOptions(
-      altScreen: true,
-      useUltravioletInputDecoder: !legacy,
-      useUltravioletRenderer: uvRenderer,
-    ),
+    options: [
+      .fullScreen(),
+      .ultravioletInputDecoder(!legacy),
+      .ultravioletRenderer(uvRenderer),
+    ],
   );
 }

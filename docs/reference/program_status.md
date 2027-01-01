@@ -47,8 +47,7 @@ if (support?.supportsState(ProgramStatusState.working) ?? false) {
 
 With startup probes enabled, `Program` sends the query followed by DA1
 (DA1-first means unsupported), exposes `programStatusSupport`, and delivers
-`ProgramStatusSupportMsg`. `ProgramOptions(autoProgramStatus: true,
-programStatusApp: ...)` or `withAutoProgramStatus()` opts into lifecycle
+`ProgramStatusSupportMsg`. `options: [.autoProgramStatus(app: "demo")]` opts into lifecycle
 reports: `done` on normal exit, `idle` on cancellation, `error` on failure.
 
 ## Receive (`ProgramStatusStore`)

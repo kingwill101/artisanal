@@ -3,6 +3,13 @@ import 'dart:collection';
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .mouseAllMotion(),
+  .bracketedPaste(),
+];
+
 /// An input/event inspector: every decoded TEA message appears in a scrolling
 /// log with a type badge.
 ///
@@ -18,10 +25,7 @@ import 'package:artisanal/tui.dart';
 /// directly; tests drive it with synthetic messages without a terminal.
 /// Press `q` (or `ctrl+c`) to quit.
 Future<void> main() async {
-  await runProgram(
-    EventsModel(),
-    options: [.fullScreen(), .mouseAllMotion(), .bracketedPaste()],
-  );
+  await runProgram(EventsModel(), options: programOptions());
 }
 
 /// Badge categories shown in the event log.

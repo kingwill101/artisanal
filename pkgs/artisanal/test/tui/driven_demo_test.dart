@@ -36,7 +36,7 @@ Future<_RunningDriven> _startDriven({example.DrivenAppModel? model}) async {
     legacyOptions: ProgramOptions(
       altScreen: false,
       disableRenderer: true,
-      frameTick: false,
+
       signalHandlers: false,
       shutdownSharedStdinOnExit: false,
       interceptor: interceptor,

@@ -1,6 +1,17 @@
 # Artisanal v1 program configuration and hosting plan
 
-**Status** — Proposed breaking change for the coordinated v1 release. The Dart examples below describe the target API. They do not run against the current release.
+**Status** — In progress. Stages 1–3 landed through `0c876c60`. Stages 4–6 are in the working tree. Stage 7 is open. Examples describe the v1 target. The current `Program.run()` still returns void and `runProgram` returns the final model.
+
+## Migration record
+
+- **Stage 3** — Browser, worker and widget launchers layer typed defaults. Models declaring `FrameTickModel` control their timer. The transitional fallback was removed during the website migration.
+- **Stage 4** — `ProgramHost.bind(ProgramConfig)` receives a finalized snapshot when a run begins. Custom host defaults precede package and caller options. Explicit configs and legacy snapshots are complete inputs. Built-in hosts select TTY input in their binding. Browser, worker and Flutter use terminal/renderer bindings. The runtime and DevTools read the same config. Inline printing now follows the resolved screen mode.
+- **Verification** — The focused VM suite passed 368 tests with one browser-only skip, including cleanup after startup failure and reuse of borrowed resources. See the [host guide](docs/guides/tui.md#program-hosts) for the new contract.
+- **Stage 5** — Prompts, widget testing, first-party examples and applications use typed options. All 70 complete documentation snippets compiled. Prompt tests passed 16/16, widget launcher and tester tests 35/35 and Flutter tests 38/38. The workspace analyzer was clean at this checkpoint.
+- **Stage 6** — Removed mouse and frame tick hints from the Jaspr registry, metadata, generated client flags and markup. Deferred factories now return the application and an option list. Examples can expose `programOptions()` for native and browser use. The widget adapter uses the package defaults. Browser-only settings describe the DOM host.
+- **Site verification** — The production build generated 36 docs pages, 229 example pages and 237 native demos. All 21 Chrome checks passed, including shared source and preview windows, streaming logs, keyboard interaction, prompt reuse and widget input. Chrome reported no console errors or uncaught exceptions. The build emitted 208 deferred parts. Workspace analysis and separate analysis of site components, server code and tools passed. A comparative startup benchmark remains open.
+- **Stage 7** — The tick switch is gone. Remove the remaining `ProgramOptions` adapter and `legacyOptions` arguments, migrate tests, replace `runProgramDebug` with `.catchPanics(false)`, and consolidate `runProgramWithResult` into `runProgram`. Verify the final model from direct `Program.run()` calls before release.
+- **Frame demand** — Removed both the fallback switch and the public factory. Plain models stay idle. The focused native suite passed 412 tests with one browser-only skip. FPS still sets the interval for models requesting periodic ticks as well as the render budget.
 
 **Decision** — Use one ordered list of typed `ProgramOption` values for every launcher. Core options support Dart dot shorthand. Packages can supply ordinary option values, factories, groups and extensions on a setup-only builder. Keep host selection separate. Resolve the options once per session and give the runtime an immutable snapshot.
 
@@ -18,7 +29,6 @@ An application can share a preset across a terminal, an embedded host and the do
 final dashboardDefaults = ProgramOption.group([
   .fullScreen(),
   .mouseAllMotion(),
-  .frameTicks(),
   .fps(30),
 ]);
 
@@ -184,7 +194,7 @@ Proposed spellings below are the API review baseline. Audit every current constr
 | `mouse`, `mouseMode`, paste, timeout | `.mouseCellMotion()`, `.mouseAllMotion()`, `.noMouse()`, `.bracketedPaste(...)`, `.inputTimeout(...)` |
 | Custom input, TTY and stdin ownership | `.input(stream)`, `.terminalInput()`, `.noInput()`. TTY selection and shared stdin ownership belong to the host. |
 | Output and capture | `.output(writer)` preserves the current callback contract. `.captureOutput()` uses scoped output routing. Keep browser builds free of native sink types. |
-| Frame rate, ticking, budget, compression and renderer disabling | `.fps(...)`, `.frameTicks(...)`, `.renderBudget(...)`, `.ansiCompression(...)`, `.noRenderer()` |
+| Frame rate, ticking, budget, compression and renderer disabling | `FrameTickModel.wantsFrameTicks`, `.fps(...)`, `.renderBudget(...)`, `.ansiCompression(...)`, `.noRenderer()` |
 | Renderer and decoder selection, environment, movement capabilities | Preserve existing implementations through host bindings until parity tests justify retirement. Keep diff and rendering internals in Ultraviolet. |
 | Panic handling, stack depth, signals, interrupt and suspend | Typed flags and a debug preset. Verify signal handling on supported platforms. |
 | `cancelSignal` | `.cancelOn(factory)` and `.timeout(duration)`. Preserve existing cancellation timing for migrated callers. |
@@ -212,15 +222,15 @@ The current FPS signal cannot be carried into v1 unchanged; it measures the wron
 
 ### What is wrong today
 
-`RenderMetrics` in ultraviolet (`lib/src/uv/renderer/uv_renderer.dart`) records inter-frame *gaps* into a 60-sample circular buffer, but only when a frame actually renders. Frames render only when a message arrives, so with `frameTick: false` (most demos and tests opt out) an idle program records nothing, and after a hard-coded two-second `_idleTimeout` both `currentFps` and `averageFps` report literal `0.0` regardless of capability. The debug overlay's own refreshes are excluded via `metricsOnlyFrame`, so the displayed number is effectively "time since last input-driven render". Three further defects compound this:
+`RenderMetrics` in ultraviolet (`lib/src/uv/renderer/uv_renderer.dart`) records inter-frame *gaps* into a 60-sample circular buffer, but only when a frame actually renders. Frames render only when a message arrives, so without tick demand an idle program records nothing, and after a hard-coded two-second `_idleTimeout` both `currentFps` and `averageFps` report literal `0.0` regardless of capability. The debug overlay's own refreshes are excluded via `metricsOnlyFrame`, so the displayed number is effectively "time since last input-driven render". Three further defects compound this:
 
 - The first frame after an idle stretch records a multi-second gap as a frame time, poisoning the average for a full sample window.
 - Renders are coalesced to the `1000 ~/ fps` budget, so measured FPS can never exceed the configured target: requested rate and delivered rate are conflated into one number.
-- The global `frameTick` metronome (default on) exists only because `FrameTickModel.wantsFrameTicks` demand gating went unused — no model in the repo implements it — while demand-driven ticking (`Cmd.tick` chains and `MotionTicker`, which stops scheduling when its motion settles) already exists. The boolean therefore opts programs *into* a permanent timer instead of letting demand decide.
+- The former global `frameTick` metronome (default on) existed only because `FrameTickModel.wantsFrameTicks` demand gating went unused — previously many animated models omitted it — while demand-driven ticking (`Cmd.tick` chains and `MotionTicker`, which stops scheduling when its motion settles) already exists. The boolean therefore opted programs *into* a permanent timer instead of letting demand decide.
 
 ### Target design
 
-1. **Ticking is demand-driven.** Delete the public `frameTick` boolean. The program frame timer runs only when the model demands ticks (`FrameTickModel.wantsFrameTicks`, dynamically evaluated); `MotionTicker`/`Cmd.tick` chains remain the preferred animation mechanism and need no global timer. `fps` survives only as render pacing (frame budget), rehomed with the renderer options.
+1. **Ticking is demand-driven.** The public `frameTick` boolean has been removed. The program frame timer runs only when the model demands ticks (`FrameTickModel.wantsFrameTicks`, dynamically evaluated); `MotionTicker`/`Cmd.tick` chains remain the preferred animation mechanism and need no global timer. `fps` sets the render budget and the interval for requested ticks.
 2. **System-tracked frame timestamps.** The renderer records a monotonic timestamp for every presented frame — including skipped/coalesced frames — in a fixed ring buffer. Sampling is always on and is the renderer's job, independent of what triggered the frame. No allocations in the hot path (existing O(1) circular-buffer discipline).
 3. **Delivered FPS is a wall-clock windowed count:** frames presented in the trailing one second. It decays naturally to the true delivered rate (0 at idle, honestly) with no idle cliff and no gap poisoning. Gaps of one second or more are treated as suspension (reset the window), never as frame times — the same guard browser FPS counters use for hidden tabs.
 4. **Distribution under the headline number.** Retain frame-time samples for p50/p95/p99 and jitter, excluding suspension gaps. Averages alone hide hitches; percentiles are the diagnostic.
@@ -244,10 +254,10 @@ Export the model factory and shared program options from the real example when b
 ```dart
 Dashboard createModel() => Dashboard();
 
-final options = <ProgramOption>[.fullScreen(), .frameTicks(), .fps(30)];
+List<ProgramOption> programOptions() => [.fullScreen(), .fps(30)];
 
 Future<void> main() async {
-  await runProgram(createModel(), options: options);
+  await runProgram(createModel(), options: programOptions());
 }
 ```
 
@@ -261,11 +271,11 @@ Remove duplicated mouse and tick metadata only after every affected example has 
 | --- | --- | --- |
 | 1. Baseline | Inventory constructor calls, defaults, host resolvers, launcher wrappers, generated templates, examples, snippets and docs. Record current behaviour before changing it. | Characterization tests for native, browser, widget, debug and custom host setup. |
 | 2. Resolver | Implement typed options, groups, package extension fixture, immutable config, validation and reset semantics. | Unit tests for precedence, list mutation, invalid combinations, callback order and reuse across concurrent sessions. |
-| 3. Runtime | Route manual and convenience launches through one resolver. Implement filter/interceptor chains, input modes, cancellation and final-model return. Land W-FPS-1 (windowed delivered FPS, percentiles, target-vs-delivered snapshot) and remove the global `frameTick` boolean in favour of model demand. | Tests for dropped and transformed messages, frame demand, replay, cancellation races and errors, normal quit, panic and cleanup. Debug overlay shows truthful delivered FPS at idle and under tick-only animation with no input. |
+| 3. Runtime | Route manual and convenience launches through one resolver. Implement filter/interceptor chains, input modes, cancellation and final-model return. Land W-FPS-1 (windowed delivered FPS, percentiles, target-vs-delivered snapshot) and prefer model demand over the transitional fallback. | Tests for dropped and transformed messages, frame demand, replay, cancellation races and errors, normal quit, panic and cleanup. Debug overlay shows truthful delivered FPS at idle and under tick-only animation with no input. |
 | 4. Hosts | Migrate existing factories and browser binding. Add explicit ownership and lifecycle tests. | Exactly one bind and shutdown per session, including failed startup. Borrowed resources remain usable. Native, JS and WASM builds compile. |
 | 5. Consumers | Migrate widgets, Flutter, capture, PTY consumers, apps, CLI scaffolding, examples and benchmarks. | Workspace analysis and package suites pass. Compile generated starter applications and exercise served sessions. |
 | 6. Site | Migrate the Dart generator, registry, runnable fences, example imports and shared presets. | Production build and Chrome verification pass for gallery, guides, source switching and interactive snippets. Compare deferred loading and startup with baseline. |
-| 7. Release | Remove old APIs and temporary migration adapters. Update package changelogs, public API docs, migration guide, READMEs and version constraints together. | Search for stale symbols, review public exports and validate a clean checkout on the supported CI matrix. |
+| 7. Release | Remove the frame tick fallback, old APIs and temporary migration adapters. Update package changelogs, public API docs, migration guide, READMEs and version constraints together. | Search for stale symbols, review public exports and validate a clean checkout on the supported CI matrix. |
 
 Keep any transitional translation internal to the migration branch. Ship one public setup path. Keep this plan separate from the [sprint status index](tui_sprint_index.md).
 

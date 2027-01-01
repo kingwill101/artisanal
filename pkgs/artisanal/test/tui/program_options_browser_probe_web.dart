@@ -13,10 +13,7 @@ Map<String, Object?>? browserRunOptionsDefaults() {
     'containerId': options.containerId,
     'container': options.container,
     'appendToBody': options.appendToBody,
-    'frameTick': options.frameTick,
-    'fps': options.fps,
-    'mouse': options.mouse,
-    'bracketedPaste': options.bracketedPaste,
+
     'autofocus': options.autofocus,
     'captureTab': options.captureTab,
   };

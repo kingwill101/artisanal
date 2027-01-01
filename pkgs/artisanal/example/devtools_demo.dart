@@ -105,13 +105,7 @@ final devtools = ArtisanalDevTools();
 void main() async {
   await runProgram(
     DemoModel.initial(),
-    legacyOptions: ProgramOptions(
-      altScreen: true,
-      captureOutput: true,
-      interceptor: devtools,
-      // Enable render metrics so the overlay has data.
-      frameTick: false,
-    ),
+    options: [.fullScreen(), .captureOutput(), .intercept(devtools)],
   );
 }
 

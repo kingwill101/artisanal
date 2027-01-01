@@ -108,7 +108,7 @@ import 'package:artisanal_widgets/app.dart';
 final app = WidgetApp(MyRoot(), scanZones: true);
 runProgram(
   app,
-  options: const ProgramOptions(mouseMode: MouseMode.allMotion),
+  options: [.mouseAllMotion()],
 );
 ```
 
@@ -199,7 +199,7 @@ Set `scanZones: true` when you want automatic zone scanning at the root.
 Use `debugRebuilds: true` to log dirty element rebuilds.
 
 For one diagnostics overlay shared with raw `artisanal` programs, configure
-`ProgramOptions.diagnostics` on the program host. Existing
+`ProgramOption.diagnostics` on the program host. Existing
 `RenderMetricsInjector` custom metrics are forwarded to that universal overlay
 as well as the widget-local metrics provider.
 
@@ -358,7 +358,7 @@ final monitor = RenderMetricsProgramMonitor(prefix: 'Render');
 
 await runWidgetApp(
   ArtisanalApp(home: MyApp()),
-  options: ProgramOptions(interceptors: [monitor]),
+  options: [.intercept(monitor)],
 );
 ```
 
@@ -372,12 +372,10 @@ to toggle.
 ```dart
 runWidgetApp(
   ArtisanalApp(home: MyApp()),
-  options: ProgramOptions(
-    diagnostics: ProgramDiagnosticsOptions(
+  options: [.diagnostics(ProgramDiagnosticsOptions(
       initiallyVisible: true,
       position: ProgramDiagnosticsPosition.topRight,
-    ),
-  ),
+    ))],
 )
 ```
 
@@ -1116,7 +1114,7 @@ GestureDetector(
 ```
 
 Drag callbacks capture the mouse so movement continues outside the zone.
-Use `MouseMode.cellMotion` or `MouseMode.allMotion` in `ProgramOptions`.
+Use `.mouseCellMotion()` for drags or `.mouseAllMotion()` for hover.
 
 > **Breaking Change:** Callbacks no longer take raw `MouseMsg` parameters.
 > Tap/double-tap/long-press/drag callbacks use typed detail objects (or no
@@ -1952,7 +1950,7 @@ solid gutters and smoother scrollbars. Gradients apply per row.
 By default the scrollbar reserves space to the right of the child. Set
 `overlay: true` to draw on top of the child instead.
 
-Hover styling requires `MouseMode.allMotion` (see `ProgramOptions`).
+Hover styling requires `.mouseAllMotion()`.
 
 Use `gutterWidth` to reserve a wider track than the thumb, and `roundedCaps`
 to add a rounded top/bottom glyph when using non-space thumb characters.
@@ -3082,7 +3080,7 @@ void main() async {
 
 ### `WidgetApp` + `runProgram` (advanced / low-level)
 
-Use when you need direct control over `ProgramOptions` or are composing with a
+Use when you need direct control over program options or are composing with a
 custom `Program` host. `WidgetApp` **is** a `Model`, so it can be passed to the
 TEA runner. This is appropriate for non-`StatefulWidget` trees or specialised
 embedded scenarios:
@@ -3092,7 +3090,7 @@ void main() async {
   final app = WidgetApp(MyRoot(), scanZones: true);
   await runProgram(
     app,
-    options: const ProgramOptions(mouseMode: MouseMode.allMotion),
+    options: [.mouseAllMotion()],
   );
 }
 ```
@@ -3137,10 +3135,9 @@ Widgets commonly handle these message types:
 ```
 
 When widgets run through `WidgetApp` or `runProgram()`, real Ctrl+C usually
-arrives as `InterruptMsg` because `ProgramOptions.sendInterrupt` defaults to
+arrives as `InterruptMsg` because `ProgramOption.sendInterrupt` defaults to
 `true`. Handle `KeyMsg(key: Key(ctrl: true, ...))` only if you opt into the
-legacy behavior with `ProgramOptions(sendInterrupt: false)` or
-`ProgramOptions().withoutInterruptMsg()`.
+legacy behavior with `options: [.sendInterrupt(false)]`.
 
 ---
 

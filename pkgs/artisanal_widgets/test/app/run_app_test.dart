@@ -130,6 +130,22 @@ void main() {
       expect(terminal.operations, contains('enableMouseAllMotion'));
     });
 
+    test('host defaults precede widget defaults and caller options', () async {
+      runtime.ProgramConfig? seen;
+      await w.runWidgetApp(
+        w.WidgetApp(_QuitOnInitWidget()),
+        host: runtime.ProgramHost.custom((config) {
+          seen = config;
+          return runtime.ProgramHostBinding(terminal: runtime.StringTerminal());
+        }, defaults: [.inline(), .noMouse(), .title('host'), .fps(24)]),
+        options: [.title('caller')],
+      );
+      expect(seen!.altScreen, isTrue);
+      expect(seen!.mouseMode, runtime.MouseMode.allMotion);
+      expect(seen!.startupTitle, 'caller');
+      expect(seen!.fps, 24);
+    });
+
     test('default widget program options disable startup probes', () {
       expect(w.defaultWidgetProgramOptions.startupProbes, isFalse);
       expect(w.defaultWidgetProgramOptions.diagnostics, isNotNull);
@@ -146,7 +162,7 @@ void main() {
       expect(config.diagnostics, isNotNull);
       expect(config.diagnostics!.captureOutput, isFalse);
       expect(config.fps, 60);
-      expect(config.frameTick, isTrue);
+
       expect(config.hideCursor, isTrue);
       expect(config.bracketedPaste, isFalse);
       expect(w.defaultWidgetProgramOptions.altScreen, config.altScreen);
@@ -167,7 +183,7 @@ void main() {
         options: <runtime.ProgramOption>[
           .inline(height: 3),
           .noMouse(),
-          .frameTicks(false),
+
           .signalHandlers(false),
         ],
       );
@@ -200,7 +216,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
       );
 
@@ -259,10 +274,7 @@ void main() {
       await w.runWidgetApp(
         w.ArtisanalApp(title: 'Inferred Title', home: _QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
-        options: <runtime.ProgramOption>[
-          .frameTicks(false),
-          .signalHandlers(false),
-        ],
+        options: <runtime.ProgramOption>[.signalHandlers(false)],
       );
 
       expect(
@@ -413,7 +425,6 @@ void main() {
             .inline(height: 3),
             .noMouse(),
             .signalHandlers(false),
-            .frameTicks(false),
           ],
           appBuilder: () => w.WidgetApp(_ReadyWidget()),
         ) as hosts.SocketTerminalHostServer;
@@ -471,7 +482,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => app = w.ArtisanalApp(
           home: w.Image(
@@ -501,7 +511,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => w.ArtisanalApp(
           home: w.Image(
@@ -585,7 +594,6 @@ void main() {
             altScreen: false,
             mouseMode: runtime.MouseMode.none,
             signalHandlers: false,
-            frameTick: false,
           ),
           appBuilder: () =>
               w.ArtisanalApp(title: 'Socket App', home: _ReadyWidget()),
@@ -617,7 +625,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => app = w.WidgetApp(
           w.Image(
@@ -658,7 +665,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => w.WidgetApp(
           w.Image(
@@ -697,7 +703,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => w.ArtisanalApp(home: w.Text('plain socket client')),
       ) as hosts.SocketTerminalHostServer;
@@ -743,7 +748,6 @@ void main() {
             altScreen: false,
             mouseMode: runtime.MouseMode.none,
             signalHandlers: false,
-            frameTick: false,
           ),
           appBuilder: () => w.WidgetApp(
             w.ReloadHost(
@@ -794,7 +798,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => w.WidgetApp(
           w.ReloadHost(
@@ -858,7 +861,6 @@ void main() {
           altScreen: false,
           mouseMode: runtime.MouseMode.none,
           signalHandlers: false,
-          frameTick: false,
         ),
         appBuilder: () => w.WidgetApp(
           w.ReloadHost(

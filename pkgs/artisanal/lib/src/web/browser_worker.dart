@@ -14,7 +14,7 @@ import 'package:web/web.dart' as web;
 
 import '../terminal/backend.dart' show BackendTerminal, TerminalDimensions;
 import '../tui/model.dart' show Model;
-import '../tui/program.dart' show runProgram;
+import '../tui/program.dart' show ProgramHost, runProgram;
 import '../tui/program_option.dart' show ProgramConfig, ProgramOption;
 import '../tui/renderer.dart' show TuiRendererOptions;
 import 'backend_web.dart' show WebTerminalBackend;
@@ -60,7 +60,6 @@ final class _WorkerChannel {
   bool _started = false;
 
   WebTerminalBackend? _backend;
-  BackendTerminal? _terminal;
   WebUltravioletRenderer? _renderer;
   CanvasTerminalRenderer? _canvasRenderer;
   int _cols = 80;
@@ -168,11 +167,12 @@ final class _WorkerChannel {
         onPainted: _onFirstFrame,
       );
       _backend = backend;
-      _terminal = terminal;
       _renderer = renderer;
 
       _postMetrics();
-      unawaited(_run(programConfig));
+      unawaited(
+        _run(programConfig, ProgramHost.terminal(terminal, renderer: renderer)),
+      );
     } catch (error, stackTrace) {
       _fail(error, stackTrace);
     }
@@ -184,10 +184,6 @@ final class _WorkerChannel {
       // Backward-compatible fallback for a Worker init message without the
       // encoded config: BrowserRunOptions defaults.
       return resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
         packageDefaults: _packageDefaults,
         options: _options,
       );
@@ -202,15 +198,9 @@ final class _WorkerChannel {
     );
   }
 
-  Future<void> _run(ProgramConfig config) async {
+  Future<void> _run(ProgramConfig config, ProgramHost host) async {
     try {
-      await runProgram(
-        _model,
-        config: config,
-        host: null,
-        terminal: _terminal,
-        renderer: _renderer,
-      );
+      await runProgram(_model, config: config, host: host);
       _post({'type': 'exit'});
     } catch (error, stackTrace) {
       _post({

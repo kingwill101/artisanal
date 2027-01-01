@@ -21,10 +21,7 @@ import 'package:artisanal/tui.dart';
 /// the split state; tests call [LayoutSplitModel.computeLayoutFor] to verify the
 /// resulting rectangles against direct [FrameLayout] calls.
 Future<void> main() async {
-  await runProgram(
-    LayoutDemoModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(LayoutDemoModel(), options: [.fullScreen()]);
 }
 
 /// Which adjustable split the arrow keys move.

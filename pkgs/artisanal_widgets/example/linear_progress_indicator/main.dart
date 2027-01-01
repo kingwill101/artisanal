@@ -10,14 +10,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 void main() async {
   final app = WidgetApp(LinearProgressIndicatorShowcase());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class LinearProgressIndicatorShowcase extends w.StatefulWidget {

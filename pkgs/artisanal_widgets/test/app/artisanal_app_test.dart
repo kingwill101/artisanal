@@ -213,7 +213,6 @@ void main() {
       legacyOptions: const runtime.ProgramOptions(
         signalHandlers: false,
         startupProbes: false,
-        frameTick: false,
       ),
     );
     final run = program.run();

@@ -77,14 +77,7 @@ index abcdef0..1234567 100644
 
 void main() async {
   final app = WidgetApp(DiffShowcase());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class DiffShowcase extends w.StatefulWidget {

@@ -48,7 +48,7 @@ final class _RecordingInterceptor extends ProgramInterceptor {
 final ProgramOption _dashboardDefaults = ProgramOption.group([
   .fullScreen(),
   .mouseAllMotion(),
-  .frameTicks(),
+
   .fps(30),
 ]);
 
@@ -82,7 +82,7 @@ void _expectDefaultsMatchProgramOptions(
   expect(config.mouseMode, b.mouseMode);
   expect(config.mouse, b.mouse);
   expect(config.fps, b.fps);
-  expect(config.frameTick, b.frameTick);
+
   expect(config.hideCursor, b.hideCursor);
   expect(config.bracketedPaste, b.bracketedPaste);
   expect(config.inputTimeout, b.inputTimeout);
@@ -183,7 +183,7 @@ void main() {
       expect(viaConfigure.fps, 45);
       expect(viaConfigure.mouseMode, MouseMode.allMotion);
       expect(viaConfigure.screenMode, ScreenMode.fullScreen);
-      expect(viaConfigure.frameTick, isTrue);
+
       expect(viaConfigure.startupTitle, 'System Monitor');
 
       final viaFactory = ProgramConfig.resolve(options: [_monitoring(fps: 50)]);
@@ -211,7 +211,7 @@ void main() {
       expect(translated.mouse, baseline.mouse);
       expect(translated.mouseMode, baseline.mouseMode);
       expect(translated.fps, baseline.fps);
-      expect(translated.frameTick, baseline.frameTick);
+
       expect(translated.hideCursor, baseline.hideCursor);
       expect(translated.bracketedPaste, baseline.bracketedPaste);
       expect(translated.inputTimeout, baseline.inputTimeout);
@@ -730,7 +730,7 @@ void main() {
           .output(_writer),
           .captureOutput(),
           .fps(45),
-          .frameTicks(false),
+
           .renderBudget(budget),
           .ansiCompression(),
           .noRenderer(),
@@ -767,7 +767,7 @@ void main() {
       expect(config.output, same(_writer));
       expect(config.captureOutput, isTrue);
       expect(config.fps, 45);
-      expect(config.frameTick, isFalse);
+
       expect(config.renderBudget, same(budget));
       expect(config.ansiCompress, isTrue);
       expect(config.disableRenderer, isTrue);
@@ -805,7 +805,7 @@ void main() {
       expect(translated.output, same(_writer));
       expect(translated.captureOutput, isTrue);
       expect(translated.fps, 45);
-      expect(translated.frameTick, isFalse);
+
       expect(translated.renderBudget, same(budget));
       expect(translated.ansiCompress, isTrue);
       expect(translated.disableRenderer, isTrue);

@@ -231,13 +231,13 @@ class CellbufferModel implements tui.Model {
   String view() => cells.toString();
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<tui.ProgramOption> programOptions() => [
+  .fullScreen(),
+  .hideCursor(),
+  .mouseAllMotion(),
+];
+
 Future<void> main() async {
-  await tui.runProgram(
-    CellbufferModel(),
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      hideCursor: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(CellbufferModel(), options: programOptions());
 }

@@ -140,7 +140,7 @@ void main() {
           legacyOptions: const ProgramOptions(
             altScreen: false,
             hideCursor: false,
-            frameTick: false,
+
             startupProbes: false,
             useUltravioletRenderer: false,
             renderBudget: RenderBudgetOptions(
@@ -181,7 +181,7 @@ void main() {
         legacyOptions: const ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           renderBudget: RenderBudgetOptions(

@@ -24,6 +24,6 @@ class SetTitleModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     const SetTitleModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

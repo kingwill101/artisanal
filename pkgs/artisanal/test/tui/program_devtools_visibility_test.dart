@@ -35,7 +35,7 @@ void main() {
         legacyOptions: ProgramOptions(
           altScreen: false,
           hideCursor: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           diagnostics: available
@@ -77,7 +77,7 @@ void main() {
         altScreen: false,
         hideCursor: false,
         startupProbes: false,
-        frameTick: false,
+
         useUltravioletRenderer: false,
         diagnostics: ProgramDiagnosticsOptions(
           initiallyVisible: true,

@@ -61,8 +61,5 @@ tui.Cmd sleepPrintln(String text, int millis) {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    SequenceModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await tui.runProgram(SequenceModel(), options: [.inline(), .showCursor()]);
 }

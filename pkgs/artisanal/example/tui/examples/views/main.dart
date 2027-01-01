@@ -280,6 +280,6 @@ double _easeOutBounce(double t) {
 Future<void> main() async {
   await tui.runProgram(
     ViewsModel.initial(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

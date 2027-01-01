@@ -48,7 +48,7 @@ Rules for a predictable host:
    requests are returned to the TEA runtime.
 5. Window size updates the editor's **content** size, not the whole screen.
 
-Use `ProgramOptions(altScreen: true, bracketedPaste: true)` for a conventional
+Use `options: [.fullScreen(), .bracketedPaste()]` for a conventional
 full-screen editor.
 
 ## Widget integration

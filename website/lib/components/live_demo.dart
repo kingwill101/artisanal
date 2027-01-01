@@ -17,8 +17,6 @@ final class LiveDemo extends StatelessComponent {
     this.title = '',
     this.caption = defaultLiveDemoCaption,
     this.height = defaultLiveDemoHeight,
-    this.frameTick = false,
-    this.mouse = false,
     this.recycle = false,
     super.key,
   });
@@ -35,11 +33,6 @@ final class LiveDemo extends StatelessComponent {
   /// Fixed stage height in CSS pixels. Width follows the column.
   final int height;
 
-  /// Registry hint retained for markup/config parity. The native client path
-  /// bakes frameTick/mouse behavior into `BrowserRunOptions`.
-  final bool frameTick;
-  final bool mouse;
-
   /// Gallery entries release their program while far outside the viewport.
   final bool recycle;
 
@@ -48,8 +41,6 @@ final class LiveDemo extends StatelessComponent {
     demoId: demoId,
     title: title,
     height: height,
-    frameTick: frameTick,
-    mouse: mouse,
     caption: caption,
     recycle: recycle,
   );

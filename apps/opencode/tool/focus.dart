@@ -13,15 +13,7 @@ import 'package:opencode/src/opencode/widgets/chat_body.dart';
 
 void main() async {
   final app = WidgetApp(_DiffScrollReproApp());
-  await tui.runProgram(
-    app,
-    // ignore: deprecated_member_use
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class _DiffScrollReproApp extends w.StatefulWidget {

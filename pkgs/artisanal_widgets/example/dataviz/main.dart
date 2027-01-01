@@ -21,14 +21,7 @@ import 'package:artisanal_widgets/charting.dart' as charting;
 
 void main() async {
   final app = WidgetApp(DataVizDemo());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class DataVizDemo extends w.StatefulWidget {

@@ -9,12 +9,11 @@ void main(List<String> args) async {
   final server = await SocketTerminalHostServer.serveProgram(
     port: port,
     modelBuilder: () => const _SocketDemoModel(),
-    options: const ProgramOptions(
-      altScreen: false,
-      frameTick: false,
-      signalHandlers: false,
-      startupTitle: 'Artisanal Socket Host Demo',
-    ),
+    options: [
+      .inline(),
+      .signalHandlers(false),
+      .title('Artisanal Socket Host Demo'),
+    ],
   );
 
   io.stdout.writeln('Socket host demo listening on ${server.uri}');

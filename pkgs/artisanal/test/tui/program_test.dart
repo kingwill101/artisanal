@@ -6,6 +6,7 @@ import 'package:artisanal/src/tui/cmd.dart';
 import 'package:artisanal/src/tui/model.dart';
 import 'package:artisanal/src/tui/msg.dart';
 import 'package:artisanal/src/tui/program.dart';
+import 'package:artisanal/src/tui/program_option.dart';
 import 'package:artisanal/src/platform/platform_io.dart' as platformio;
 import 'package:artisanal/src/tui/program_host_io.dart'
     show jsonChannelHost, webSocketHost, socketHost;
@@ -614,63 +615,60 @@ void main() {
   group('ProgramHost', () {
     test('stdio host can prefer inputTTY', () {
       final binding = ProgramHost.stdio(inputTTY: true)
-          .resolve(const ProgramOptions());
+          .bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isNull);
-      expect(binding.options.inputTTY, isTrue);
+      expect(binding.inputTTY, isTrue);
     });
 
     test('terminal host injects terminal and disables inputTTY override', () {
       final terminal = MockTerminal();
-      final binding = ProgramHost.terminal(terminal)
-          .resolve(const ProgramOptions(inputTTY: true));
+      final binding = ProgramHost.terminal(terminal).bind(
+        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
+      );
 
       expect(binding.terminal, same(terminal));
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
     });
 
     test('split host creates a split terminal', () {
       final control = MockTerminal();
       final output = MockTerminal();
-      final binding = ProgramHost.split(
-        control: control,
-        output: output,
-      ).resolve(const ProgramOptions(inputTTY: true));
+      final binding = ProgramHost.split(control: control, output: output).bind(
+        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
+      );
 
       expect(binding.terminal, isA<SplitTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
     });
 
-    test('custom host can override options and terminal', () {
+    test('custom host can supply defaults and a terminal', () {
       final terminal = MockTerminal();
-      final binding = ProgramHost.custom((options) {
-        return ProgramHostBinding(
-          options: options.copyWith(startupTitle: 'Custom Host'),
-          terminal: terminal,
-        );
-      }).resolve(const ProgramOptions());
-
-      expect(binding.terminal, same(terminal));
-      expect(binding.options.startupTitle, 'Custom Host');
+      final host = ProgramHost.custom(
+        (_) => ProgramHostBinding(terminal: terminal),
+        defaults: [.title('Custom Host')],
+      );
+      final config = ProgramConfig.resolve(hostDefaults: host.defaults);
+      expect(host.bind(config).terminal, same(terminal));
+      expect(config.startupTitle, 'Custom Host');
     });
 
     test('backend host resolves to a BackendTerminal', () {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final binding = ProgramHost.backend(backend)
-          .resolve(const ProgramOptions());
+          .bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isA<BackendTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
       binding.terminal?.dispose();
     });
 
     test('bridge host resolves to a BackendTerminal', () {
       final bridge = TerminalBridge();
-      final binding = ProgramHost.bridge(bridge)
-          .resolve(const ProgramOptions());
+      final binding = ProgramHost.bridge(bridge).bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isA<BackendTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
       bridge.dispose();
     });
 
@@ -679,10 +677,10 @@ void main() {
       final binding = jsonChannelHost(
         sendMessage: (_) {},
         inboundMessages: inbound.stream,
-      ).resolve(const ProgramOptions());
+      ).bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isA<BackendTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
 
       binding.terminal?.dispose();
       await inbound.close();
@@ -699,11 +697,10 @@ void main() {
       );
       final serverSocket = await acceptedSocket;
 
-      final binding = webSocketHost(serverSocket)
-          .resolve(const ProgramOptions());
+      final binding = webSocketHost(serverSocket).bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isA<BackendTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
 
       binding.terminal?.dispose();
       await client.close();
@@ -722,10 +719,10 @@ void main() {
       );
       final serverSocket = await accepted;
 
-      final binding = socketHost(serverSocket).resolve(const ProgramOptions());
+      final binding = socketHost(serverSocket).bind(ProgramConfig.resolve());
 
       expect(binding.terminal, isA<BackendTerminal>());
-      expect(binding.options.inputTTY, isFalse);
+      expect(binding.inputTTY, isFalse);
 
       binding.terminal?.dispose();
       await client.close();
@@ -761,14 +758,11 @@ void main() {
     });
 
     test(
-      'runProgramDebug keeps panic catching disabled after host resolution',
+      'runProgramDebug keeps panic catching disabled before host binding',
       () async {
         final terminal = MockTerminal();
         final host = ProgramHost.custom((options) {
-          return ProgramHostBinding(
-            options: options.copyWith(catchPanics: true),
-            terminal: terminal,
-          );
+          return ProgramHostBinding(terminal: terminal);
         });
 
         await expectLater(
@@ -798,7 +792,7 @@ void main() {
 
       final runFuture = runProgram(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         host: ProgramHost.backend(backend),
       );
 
@@ -834,7 +828,7 @@ void main() {
 
         final runFuture = runProgram(
           model,
-          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -887,7 +881,7 @@ void main() {
 
         final runFuture = runProgram(
           model,
-          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -931,7 +925,7 @@ void main() {
               return null;
             },
           ),
-          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           host: ProgramHost.backend(backend),
         );
 
@@ -950,7 +944,7 @@ void main() {
         const CounterModel(),
         legacyOptions: const ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           signalHandlers: false,
         ),
         host: ProgramHost.bridge(bridge),
@@ -1092,7 +1086,10 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: ProgramOptions(altScreen: false, interceptor: interceptor),
+        legacyOptions: ProgramOptions(
+          altScreen: false,
+          interceptor: interceptor,
+        ),
         terminal: terminal,
       );
 
@@ -1562,7 +1559,10 @@ void main() {
     test('rethrows when catchPanics is false', () async {
       final program = Program(
         InitPanicModel(),
-        legacyOptions: const ProgramOptions(altScreen: false, catchPanics: false),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          catchPanics: false,
+        ),
         terminal: terminal,
       );
 
@@ -1594,7 +1594,10 @@ void main() {
     test('Model returning wrong type gives clear error', () async {
       final program = Program<WrongTypeModel>(
         const WrongTypeModel(),
-        legacyOptions: const ProgramOptions(altScreen: false, catchPanics: false),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          catchPanics: false,
+        ),
         terminal: terminal,
       );
 
@@ -2107,7 +2110,10 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          hideCursor: false,
+        ),
         terminal: terminal,
       );
 
@@ -2149,7 +2155,10 @@ void main() {
     test('enables bracketed paste when option is set', () async {
       final program = Program(
         ImmediateQuitModel(),
-        legacyOptions: const ProgramOptions(altScreen: false, bracketedPaste: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          bracketedPaste: true,
+        ),
         terminal: terminal,
       );
 
@@ -3312,7 +3321,7 @@ void main() {
 
       program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3358,7 +3367,7 @@ void main() {
 
       program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3397,7 +3406,7 @@ void main() {
         model,
         legacyOptions: const ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           useUltravioletInputDecoder: true,
         ),
         terminal: terminal,
@@ -3444,7 +3453,7 @@ void main() {
 
         program = Program(
           model,
-          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -3493,7 +3502,7 @@ void main() {
 
         program = Program(
           model,
-          legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+          legacyOptions: const ProgramOptions(altScreen: false),
           terminal: terminal,
         );
 
@@ -3520,7 +3529,7 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3548,7 +3557,7 @@ void main() {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3602,7 +3611,7 @@ void main() {
 
       program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, frameTick: false),
+        legacyOptions: const ProgramOptions(altScreen: false),
         terminal: terminal,
       );
 
@@ -3959,11 +3968,7 @@ Future<void> main() async {
 
       program = Program(
         model,
-        legacyOptions: const ProgramOptions(
-          altScreen: false,
-          frameTick: true,
-          fps: 60,
-        ),
+        legacyOptions: const ProgramOptions(altScreen: false, fps: 60),
         terminal: terminal,
       );
 
@@ -4617,7 +4622,10 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
+          legacyOptions: const ProgramOptions(
+            altScreen: true,
+            hideCursor: true,
+          ),
           terminal: terminal,
         );
 
@@ -4662,7 +4670,10 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
+          legacyOptions: const ProgramOptions(
+            altScreen: false,
+            hideCursor: false,
+          ),
           terminal: terminal,
         );
 
@@ -4701,7 +4712,10 @@ Future<void> main() async {
 
         final program = Program(
           model,
-          legacyOptions: const ProgramOptions(altScreen: true, hideCursor: true),
+          legacyOptions: const ProgramOptions(
+            altScreen: true,
+            hideCursor: true,
+          ),
           terminal: terminal,
         );
 
@@ -6081,7 +6095,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: ProgramOptions(altScreen: false, interceptor: interceptor),
+        legacyOptions: ProgramOptions(
+          altScreen: false,
+          interceptor: interceptor,
+        ),
         terminal: terminal,
       );
 
@@ -6379,7 +6396,6 @@ Future<void> main() async {
             legacyOptions: const ProgramOptions(
               altScreen: true,
               mouseMode: MouseMode.allMotion,
-              frameTick: false,
             ),
             terminal: terminal,
           );
@@ -6424,7 +6440,7 @@ Future<void> main() async {
           legacyOptions: ProgramOptions(
             altScreen: true,
             mouseMode: MouseMode.allMotion,
-            frameTick: false,
+
             filter: (model, msg) => msg is QuitMsg ? null : msg,
           ),
           terminal: terminal,
@@ -6743,7 +6759,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, hideCursor: false),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          hideCursor: false,
+        ),
         terminal: terminal,
       );
 
@@ -8114,7 +8133,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: true,
+        ),
         terminal: terminal,
       );
 
@@ -8148,7 +8170,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: false),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: false,
+        ),
         terminal: terminal,
       );
 
@@ -8183,7 +8208,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: true,
+        ),
         terminal: terminal,
       );
 
@@ -8233,7 +8261,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: true,
+        ),
         terminal: terminal,
       );
 
@@ -8258,7 +8289,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: true,
+        ),
         terminal: terminal,
       );
 
@@ -8290,7 +8324,10 @@ Future<void> main() async {
 
       final program = Program(
         model,
-        legacyOptions: const ProgramOptions(altScreen: false, captureOutput: true),
+        legacyOptions: const ProgramOptions(
+          altScreen: false,
+          captureOutput: true,
+        ),
         terminal: terminal,
       );
 

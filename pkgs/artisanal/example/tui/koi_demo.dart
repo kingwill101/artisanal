@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A deterministic koi pond rendered through a half-block [PixelCanvas].
 ///
 /// Run with:
@@ -42,10 +45,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 /// are 6×3 pixel templates with a heading flip/transpose, animated tail
 /// wiggle, and a soft shadow; ripples are antialiased-by-fade circle rings.
 Future<void> main() async {
-  await runProgram(
-    KoiDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion()],
-  );
+  await runProgram(KoiDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [KoiPond].

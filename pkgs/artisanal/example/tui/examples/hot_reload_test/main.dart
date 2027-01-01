@@ -66,10 +66,6 @@ Model createBrowserModel() => const _HotReloadTestModel();
 Future<void> main() async {
   await runProgram(
     const _HotReloadTestModel(),
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      hideCursor: true,
-      hotReload: true,
-    ),
+    options: [.fullScreen(), .hideCursor(), .hotReload(true)],
   );
 }

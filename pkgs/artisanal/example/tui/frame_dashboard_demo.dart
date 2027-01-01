@@ -12,10 +12,7 @@ import 'package:artisanal/tui.dart';
 /// Use the arrow keys or `j`/`k` to move, Enter to toggle the detail overlay,
 /// and `q` to quit.
 Future<void> main() async {
-  await runProgram(
-    DashboardModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(DashboardModel(), options: [.fullScreen()]);
 }
 
 /// Model used by the positioned-frame dashboard example.

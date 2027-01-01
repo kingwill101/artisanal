@@ -11,11 +11,7 @@ void main() async {
   final app = WidgetApp(ThemeHost(), scanZones: false);
   await tui.runProgram(
     app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      useUltravioletRenderer: false,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
+    options: [.fullScreen(), .ultravioletRenderer(false), .mouseAllMotion()],
   );
 }
 

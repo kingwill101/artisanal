@@ -301,11 +301,11 @@ Future<void> main(List<String> args) async {
 
   await tui.runProgram(
     PackageManagerModel.initial(),
-    legacyOptions: tui.ProgramOptions(
-      altScreen: false,
-      hideCursor: false,
-      useUltravioletRenderer: useUvRenderer,
-      useUltravioletInputDecoder: useUvInput,
-    ),
+    options: [
+      .inline(),
+      .showCursor(),
+      .ultravioletRenderer(useUvRenderer),
+      .ultravioletInputDecoder(useUvInput),
+    ],
   );
 }

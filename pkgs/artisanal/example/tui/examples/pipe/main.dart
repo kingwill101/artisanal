@@ -150,6 +150,6 @@ Future<void> main() async {
 
   await tui.runProgram(
     PipeModel(initial: data.trim()),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

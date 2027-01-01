@@ -30,7 +30,6 @@ void main() {
           altScreen: false,
           interceptor: interceptor,
           input: input.stream,
-          frameTick: false,
         ),
       );
 
@@ -72,7 +71,6 @@ void main() {
             altScreen: false,
             interceptor: interceptor,
             input: input.stream,
-            frameTick: false,
           ),
         );
 
@@ -115,7 +113,6 @@ void main() {
           altScreen: false,
           interceptor: interceptor,
           input: input.stream,
-          frameTick: false,
         ),
       );
 

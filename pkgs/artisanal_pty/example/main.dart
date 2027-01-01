@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:artisanal/runtime.dart' as runtime;
 import 'package:artisanal_pty/widgets.dart';
 import 'package:artisanal_widgets/app.dart';
 import 'package:pty2/pty2.dart';
@@ -22,7 +21,7 @@ Future<void> main() async {
         title: 'Artisanal PTY',
         home: PseudoTerminalView(pty: pty),
       ),
-      options: runtime.ProgramOptions().withoutInterruptMsg(),
+      options: [.sendInterrupt(false)],
     );
   } finally {
     pty.kill();

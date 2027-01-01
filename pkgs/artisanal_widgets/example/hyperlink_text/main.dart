@@ -6,14 +6,7 @@ import 'package:artisanal_widgets/artisanal_widgets.dart';
 
 void main() async {
   final app = WidgetApp(HyperlinkTextShowcase());
-  await runProgram(
-    app,
-    legacyOptions: const ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: MouseMode.allMotion,
-    ),
-  );
+  await runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class HyperlinkTextShowcase extends StatefulWidget {

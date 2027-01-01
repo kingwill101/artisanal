@@ -380,6 +380,6 @@ tui.Cmd? _batch(List<tui.Cmd?> cmds) {
 Future<void> main() async {
   await tui.runProgram(
     SplitEditorsModel.initial(),
-    legacyOptions: const tui.ProgramOptions(altScreen: true, hideCursor: true),
+    options: [.fullScreen(), .hideCursor()],
   );
 }

@@ -157,17 +157,19 @@ Future<void> main() async {
   final model = AgentCounterModel();
   await runProgram(
     model,
-    legacyOptions: ProgramOptions(
-      agent: AgentOptions(
-        name: 'artisanal-agent-counter',
-        semantics: model.semantics,
-        // Snapshot reads are always allowed (redacted). Acts are opt-in:
-        // only semantic/built-in actions targeting the counter component pass.
-        allow: (context) =>
-            context.componentRef == 'counter' &&
-            (context.kind == AgentRequestKind.semantic ||
-                context.kind == AgentRequestKind.builtin),
+    options: [
+      .agent(
+        AgentOptions(
+          name: 'artisanal-agent-counter',
+          semantics: model.semantics,
+          // Snapshot reads are always allowed (redacted). Acts are opt-in:
+          // only semantic/built-in actions targeting the counter component pass.
+          allow: (context) =>
+              context.componentRef == 'counter' &&
+              (context.kind == AgentRequestKind.semantic ||
+                  context.kind == AgentRequestKind.builtin),
+        ),
       ),
-    ),
+    ],
   );
 }

@@ -135,19 +135,20 @@ Future<void> main() async {
   try {
     await tui.runProgram(
       _RenderBudgetEvidenceModel(tick: 1, maxTicks: _maxTicks),
-      legacyOptions: const tui.ProgramOptions(
-        altScreen: false,
-        hideCursor: false,
-        fps: 60,
-        frameTick: false,
-        renderBudget: tui.RenderBudgetOptions(
-          enabled: true,
-          frameBudget: Duration(microseconds: 300),
-          overBudgetFrames: 1,
-          recoveryFrames: 4,
-          maxLevel: tui.DegradationLevel.noStyling,
+      options: [
+        .inline(),
+        .showCursor(),
+        .fps(60),
+        .renderBudget(
+          tui.RenderBudgetOptions(
+            enabled: true,
+            frameBudget: Duration(microseconds: 300),
+            overBudgetFrames: 1,
+            recoveryFrames: 4,
+            maxLevel: tui.DegradationLevel.noStyling,
+          ),
         ),
-      ),
+      ],
     );
   } finally {
     tui.TuiEvidence.clearTestOverrides();

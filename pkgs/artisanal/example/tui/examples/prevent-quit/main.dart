@@ -315,13 +315,13 @@ tui.Msg? preventQuitFilter(tui.Model model, tui.Msg msg) {
   return msg;
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<tui.ProgramOption> programOptions() => [
+  .inline(),
+  .showCursor(),
+  .filter(preventQuitFilter),
+];
+
 Future<void> main() async {
-  await tui.runProgram(
-    PreventQuitModel(),
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: false,
-      hideCursor: false,
-      filter: preventQuitFilter,
-    ),
-  );
+  await tui.runProgram(PreventQuitModel(), options: programOptions());
 }

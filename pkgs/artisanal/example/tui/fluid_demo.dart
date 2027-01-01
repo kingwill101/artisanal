@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A deterministic dye-in-fluid simulation rendered through a braille
 /// [PixelCanvas].
 ///
@@ -43,10 +46,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 /// cache pattern. Each dye family has a 10-step glow ramp from a dim base to a
 /// near-white highlight, and a deterministic HUD frames the view.
 Future<void> main() async {
-  await runProgram(
-    FluidDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion()],
-  );
+  await runProgram(FluidDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [FluidModel].

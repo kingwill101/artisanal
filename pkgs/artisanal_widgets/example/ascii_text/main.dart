@@ -12,13 +12,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 void main() async {
   final app = WidgetApp(AsciiTextDemo());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class AsciiTextDemo extends w.StatefulWidget {

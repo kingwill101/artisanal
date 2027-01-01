@@ -303,7 +303,6 @@ class ProgramOptions {
     this.mouse = false,
     this.mouseMode = MouseMode.none,
     this.fps = 60,
-    this.frameTick = true,
     this.hideCursor = true,
     this.bracketedPaste = false,
     this.inputTimeout = const Duration(milliseconds: 50),
@@ -407,30 +406,6 @@ class ProgramOptions {
 
   /// Budget-aware render degradation configuration.
   final RenderBudgetOptions renderBudget;
-
-  /// Whether to automatically send [FrameTickMsg] at the configured [fps].
-  ///
-  /// When true (default), the runtime sends [FrameTickMsg] messages at
-  /// regular intervals based on the [fps] setting. This drives animations
-  /// and continuous updates without requiring each application to set up
-  /// its own tick loop.
-  ///
-  /// When false, no automatic ticks are sent. This is useful for static
-  /// UIs that only update in response to user input, reducing CPU usage.
-  ///
-  /// ## Example
-  ///
-  /// ```dart
-  /// // Dynamic UI with animations (default)
-  /// final program = Program(MyAnimatedModel());
-  ///
-  /// // Static UI that only updates on input
-  /// final program = Program(
-  ///   MyStaticModel(),
-  ///   legacyOptions: ProgramOptions(frameTick: false),
-  /// );
-  /// ```
-  final bool frameTick;
 
   /// Whether to hide the cursor during program execution.
   final bool hideCursor;
@@ -673,7 +648,6 @@ class ProgramOptions {
     bool? mouse,
     MouseMode? mouseMode,
     int? fps,
-    bool? frameTick,
     bool? hideCursor,
     bool? bracketedPaste,
     Duration? inputTimeout,
@@ -718,7 +692,6 @@ class ProgramOptions {
       mouse: mouse ?? this.mouse,
       mouseMode: mouseMode ?? this.mouseMode,
       fps: fps ?? this.fps,
-      frameTick: frameTick ?? this.frameTick,
       hideCursor: hideCursor ?? this.hideCursor,
       bracketedPaste: bracketedPaste ?? this.bracketedPaste,
       inputTimeout: inputTimeout ?? this.inputTimeout,
@@ -877,19 +850,6 @@ class ProgramOptions {
   ProgramOptions withMouseAllMotion() =>
       copyWith(mouseMode: MouseMode.allMotion);
 
-  /// Creates options that disable automatic frame ticks.
-  ///
-  /// Use this for static UIs that only update in response to user input,
-  /// which reduces CPU usage since no periodic timer is running.
-  ///
-  /// ```dart
-  /// final program = Program(
-  ///   MyStaticModel(),
-  ///   legacyOptions: ProgramOptions().withoutFrameTick(),
-  /// );
-  /// ```
-  ProgramOptions withoutFrameTick() => copyWith(frameTick: false);
-
   /// Creates options with replay disabled.
   ProgramOptions withoutReplay() => _copyClearingNullable(replay: null);
 
@@ -928,7 +888,6 @@ class ProgramOptions {
       mouse: mouse,
       mouseMode: mouseMode,
       fps: fps,
-      frameTick: frameTick,
       hideCursor: hideCursor,
       bracketedPaste: bracketedPaste,
       inputTimeout: inputTimeout,
@@ -988,188 +947,115 @@ class ProgramOptions {
   }
 }
 
-/// Resolves a reusable launch target for a [Program].
-///
-/// Hosts package the terminal/backend choice separately from the model and
-/// other runtime options so callers can reuse the same launch surface across
-/// local stdio, split-TTY, embedded, or future remote backends.
-typedef ProgramHostResolver = ProgramHostBinding Function(
-  ProgramOptions options,
-);
+/// Binds resources for one run after the configuration has been finalized.
+typedef ProgramHostResolver = ProgramHostBinding Function(ProgramConfig config);
 
-/// Resolved runtime configuration produced by a [ProgramHost].
-///
-/// The [options] value should be treated as the final runtime options after
-/// any host-specific adjustments. When [terminal] is omitted, [Program] falls
-/// back to its built-in stdio terminal selection.
+/// Resources for one session. The program restores terminal modes on exit.
+/// By default the program disposes supplied resources, including on failure.
+/// Set ownership flags to false for resources managed by the embedding app.
 final class ProgramHostBinding {
-  /// Creates a resolved host binding.
-  const ProgramHostBinding({required this.options, this.terminal});
+  /// Creates a binding. An omitted terminal selects stdio.
+  const ProgramHostBinding({
+    this.terminal,
+    this.renderer,
+    this.inputTTY = false,
+    this.ownsTerminal = true,
+    this.ownsRenderer = true,
+    this.onClose,
+  });
 
-  /// Final runtime options after host adjustments.
-  final ProgramOptions options;
-
-  /// Optional terminal implementation to use for the run.
+  /// The session terminal, if supplied.
   final TuiTerminal? terminal;
+
+  /// Optional renderer for this session.
+  final TuiRenderer? renderer;
+
+  /// Read from the controlling TTY when using stdio.
+  final bool inputTTY;
+
+  /// Whether the program disposes the supplied terminal.
+  final bool ownsTerminal;
+
+  /// Whether the program disposes the supplied renderer.
+  final bool ownsRenderer;
+
+  /// Additional session cleanup, awaited after terminal restoration.
+  final FutureOr<void> Function()? onClose;
 }
 
-/// Reusable launch target for a [Program].
-///
-/// Use [ProgramHost] to package backend selection separately from model logic.
-/// The current runtime supports:
-///
-/// - [ProgramHost.stdio] for the built-in stdio host
-/// - [ProgramHost.backend] for backend-driven embedded/native hosts
-/// - [ProgramHost.bridge] for ergonomic embedded/web bridge hosts
-/// - [ProgramHost.terminal] for an already-created terminal
-/// - [ProgramHost.split] for separate control/output terminals
-/// - [ProgramHost.custom] for embedding adapters and future backends
-///
-/// For `io.WebSocket`-backed and `io.Socket`-backed hosts, use the
-/// top-level `webSocketHost()` and `socketHost()` helpers from
-/// `package:artisanal/src/tui/program_host_io.dart`.
+/// Reusable launch target. Defaults precede package and caller options.
+/// Bindings receive the finalized configuration once per run.
 abstract interface class ProgramHost {
-  /// Creates a stdio-backed host.
-  ///
-  /// Set [inputTTY] when the app should read input from `/dev/tty` even if
-  /// stdin is redirected.
-  factory ProgramHost.stdio({bool inputTTY = false}) =>
-      _StdioProgramHost(inputTTY: inputTTY);
+  /// Use stdio, optionally reading input from the controlling TTY.
+  factory ProgramHost.stdio({bool inputTTY = false}) => ProgramHost.custom(
+    (config) => ProgramHostBinding(inputTTY: inputTTY || config.inputTTY),
+  );
 
-  /// Creates a host backed by [backend].
-  factory ProgramHost.backend(TerminalBackend backend) =>
-      _BackendProgramHost(backend);
+  /// Create a terminal around a backend for each binding.
+  factory ProgramHost.backend(TerminalBackend backend) => ProgramHost.custom(
+    (_) => ProgramHostBinding(terminal: BackendTerminal(backend)),
+  );
 
-  /// Creates a host backed by [bridge].
+  /// Use the terminal bridge's backend.
   factory ProgramHost.bridge(TerminalBridge bridge) =>
-      _BackendProgramHost(bridge.backend);
+      ProgramHost.backend(bridge.backend);
 
-  /// Creates a host that always uses [terminal].
-  factory ProgramHost.terminal(TuiTerminal terminal) =>
-      _TerminalProgramHost(terminal);
+  /// Supply an existing terminal and optionally a renderer.
+  factory ProgramHost.terminal(
+    TuiTerminal terminal, {
+    TuiRenderer? renderer,
+    bool ownsTerminal = true,
+    bool ownsRenderer = true,
+  }) => ProgramHost.custom(
+    (_) => ProgramHostBinding(
+      terminal: terminal,
+      renderer: renderer,
+      ownsTerminal: ownsTerminal,
+      ownsRenderer: ownsRenderer,
+    ),
+  );
 
-  /// Creates a split host with separate [control] and [output] terminals.
+  /// Separate the control and output terminals.
   factory ProgramHost.split({
     required TuiTerminal control,
     required TuiTerminal output,
-  }) => _SplitProgramHost(control: control, output: output);
-
-  /// Creates a custom host using [resolver].
-  factory ProgramHost.custom(ProgramHostResolver resolver) =>
-      _CustomProgramHost(resolver);
-
-  /// Resolves the host against [options].
-  ProgramHostBinding resolve(ProgramOptions options);
-}
-
-final class _StdioProgramHost implements ProgramHost {
-  const _StdioProgramHost({this.inputTTY = false});
-
-  final bool inputTTY;
-
-  @override
-  ProgramHostBinding resolve(ProgramOptions options) {
-    return ProgramHostBinding(
-      options: options.copyWith(inputTTY: inputTTY || options.inputTTY),
-    );
-  }
-}
-
-final class _TerminalProgramHost implements ProgramHost {
-  const _TerminalProgramHost(this.terminal);
-
-  final TuiTerminal terminal;
-
-  @override
-  ProgramHostBinding resolve(ProgramOptions options) {
-    return ProgramHostBinding(
-      // A supplied terminal should own its own input source.
-      options: options.copyWith(inputTTY: false),
-      terminal: terminal,
-    );
-  }
-}
-
-final class _BackendProgramHost implements ProgramHost {
-  const _BackendProgramHost(this.backend);
-
-  final TerminalBackend backend;
-
-  @override
-  ProgramHostBinding resolve(ProgramOptions options) {
-    return ProgramHostBinding(
-      options: options.copyWith(inputTTY: false),
-      terminal: BackendTerminal(backend),
-    );
-  }
-}
-
-final class _SplitProgramHost implements ProgramHost {
-  const _SplitProgramHost({required this.control, required this.output});
-
-  final TuiTerminal control;
-  final TuiTerminal output;
-
-  @override
-  ProgramHostBinding resolve(ProgramOptions options) {
-    return ProgramHostBinding(
-      // Split terminals already provide the control/input path.
-      options: options.copyWith(inputTTY: false),
+  }) => ProgramHost.custom(
+    (_) => ProgramHostBinding(
       terminal: SplitTerminal(control: control, output: output),
-    );
-  }
+    ),
+  );
+
+  /// Provide optional defaults and a resource factory. A factory that throws
+  /// before returning a binding must release its own partially acquired resources.
+  factory ProgramHost.custom(
+    ProgramHostResolver resolver, {
+    Iterable<ProgramOption> defaults = const [],
+  }) => _CustomProgramHost(resolver, List.unmodifiable(defaults));
+
+  /// Applied before package and application options.
+  List<ProgramOption> get defaults;
+
+  /// Acquire resources for a single run.
+  ProgramHostBinding bind(ProgramConfig config);
 }
 
 final class _CustomProgramHost implements ProgramHost {
-  const _CustomProgramHost(this.resolver);
-
-  final ProgramHostResolver resolver;
-
+  const _CustomProgramHost(this._resolver, this.defaults);
+  final ProgramHostResolver _resolver;
   @override
-  ProgramHostBinding resolve(ProgramOptions options) => resolver(options);
-}
-
-ProgramHostBinding _resolveProgramHost({
-  required ProgramOptions options,
-  ProgramHost? host,
-  TuiTerminal? terminal,
-}) {
-  assert(
-    host == null || terminal == null,
-    'Provide either a ProgramHost or a terminal, not both.',
-  );
-  if (host == null) {
-    return ProgramHostBinding(options: options, terminal: terminal);
-  }
-  final binding = host.resolve(options);
-  return ProgramHostBinding(
-    options: binding.options,
-    terminal: binding.terminal,
-  );
+  final List<ProgramOption> defaults;
+  @override
+  ProgramHostBinding bind(ProgramConfig config) => _resolver(config);
 }
 
 final class _ResolvedProgramSetup {
-  const _ResolvedProgramSetup({
-    required this.config,
-    required this.legacyOptions,
-    this.terminal,
-  });
-
+  const _ResolvedProgramSetup(this.config, this.host);
   final ProgramConfig config;
-  final ProgramOptions legacyOptions;
-  final TuiTerminal? terminal;
+  final ProgramHost host;
 }
 
-/// Resolves caller options (or legacy options) and binds the host once.
-///
-/// The resolver path starts from core defaults, applies [ProgramConfig.resolve]
-/// with no host/package defaults (the built-in hosts provide no default
-/// values; their `inputTTY` adjustments are applied through the binding layer
-/// below) and then lets the host binding rewrite the derived snapshot exactly
-/// as it does for legacy options. Fields the legacy options shape cannot
-/// represent (filter/interceptor chains, cancellation factories and timeout,
-/// and `.noInput()`) are preserved from the resolved config when the host
-/// leaves the corresponding legacy fields untouched.
+/// A supplied config or legacy snapshot is already complete. Only typed
+/// options need defaults. Resource acquisition waits until the program runs.
 _ResolvedProgramSetup _resolveProgramSetup({
   required List<ProgramOption> options,
   required ProgramOptions? legacyOptions,
@@ -1178,10 +1064,14 @@ _ResolvedProgramSetup _resolveProgramSetup({
   TuiTerminal? terminal,
   bool disableCatchPanics = false,
 }) {
+  if (host != null && terminal != null) {
+    throw ArgumentError(
+      'Provide either a ProgramHost or a terminal, not both.',
+    );
+  }
   if (config != null && (options.isNotEmpty || legacyOptions != null)) {
     throw ArgumentError(
-      'Provide either a resolved ProgramConfig or options/legacyOptions, '
-      'not both.',
+      'Provide either a resolved ProgramConfig or options/legacyOptions, not both.',
     );
   }
   if (options.isNotEmpty && legacyOptions != null) {
@@ -1189,78 +1079,22 @@ _ResolvedProgramSetup _resolveProgramSetup({
       'Provide either ProgramOption options or legacyOptions, not both.',
     );
   }
-
-  if (config != null) {
-    final hostInput = config.toProgramOptions();
-    final binding = _resolveProgramHost(
-      options: hostInput,
-      host: host,
-      terminal: terminal,
-    );
-    var resolved = identical(binding.options, hostInput)
-        ? config
-        : programConfigFromLegacyOptions(
-            binding.options,
-            base: config,
-            hostInput: hostInput,
-          );
-    var snapshot = resolved.toProgramOptions();
-    if (disableCatchPanics) {
-      resolved = programConfigWithCatchPanics(resolved, false);
-      snapshot = snapshot.copyWith(catchPanics: false);
-    }
-    return _ResolvedProgramSetup(
-      config: resolved,
-      legacyOptions: snapshot,
-      terminal: binding.terminal,
-    );
-  }
-
-  if (legacyOptions != null) {
-    final binding = _resolveProgramHost(
-      options: legacyOptions,
-      host: host,
-      terminal: terminal,
-    );
-    var resolvedConfig = programConfigFromLegacyOptions(binding.options);
-    var snapshot = binding.options;
-    if (disableCatchPanics) {
-      resolvedConfig = programConfigWithCatchPanics(resolvedConfig, false);
-      snapshot = snapshot.copyWith(catchPanics: false);
-    }
-    return _ResolvedProgramSetup(
-      config: resolvedConfig,
-      legacyOptions: snapshot,
-      terminal: binding.terminal,
-    );
-  }
-
-  final baseConfig = ProgramConfig.resolve(
-    hostDefaults: const [],
-    packageDefaults: const [],
-    options: options,
-  );
-  final hostInput = baseConfig.toProgramOptions();
-  final binding = _resolveProgramHost(
-    options: hostInput,
-    host: host,
-    terminal: terminal,
-  );
-  var resolvedConfig = identical(binding.options, hostInput)
-      ? baseConfig
-      : programConfigFromLegacyOptions(
-          binding.options,
-          base: baseConfig,
-          hostInput: hostInput,
-        );
-  if (disableCatchPanics) {
-    resolvedConfig = programConfigWithCatchPanics(resolvedConfig, false);
-  }
+  final target =
+      host ??
+      (terminal == null ? ProgramHost.stdio() : ProgramHost.terminal(terminal));
+  final resolved =
+      config ??
+      (legacyOptions == null
+          ? ProgramConfig.resolve(
+              hostDefaults: target.defaults,
+              options: options,
+            )
+          : programConfigFromLegacyOptions(legacyOptions));
   return _ResolvedProgramSetup(
-    config: resolvedConfig,
-    // Derived once from the resolved snapshot for untouched legacy reads.
-    legacyOptions: resolvedConfig.toProgramOptions(),
-    terminal: binding.terminal,
+    disableCatchPanics
+        ? programConfigWithCatchPanics(resolved, false)
+        : resolved,
+    target,
   );
 }
 
@@ -1387,8 +1221,7 @@ class Program<M extends Model> with HotReloadMixin {
     _ResolvedProgramSetup setup, {
     TuiRenderer? renderer,
   }) : _config = setup.config,
-       _options = setup.legacyOptions,
-       _terminal = setup.terminal,
+       _host = setup.host,
        _customRenderer = renderer {
     final options = _config.diagnostics;
     final devToolsInterceptors = _config.interceptors
@@ -1433,11 +1266,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// Resolved, immutable settings for this session (single source of truth).
   final ProgramConfig _config;
 
-  /// Legacy [ProgramOptions] view used by untouched read sites.
-  ///
-  /// For legacy launches this is the host-bound caller value; for resolver
-  /// launches it is derived once from [_config]. It is never mutated.
-  final ProgramOptions _options;
+  final ProgramHost _host;
+  ProgramHostBinding? _binding;
+  bool _wasRaw = false;
+  bool get _ownsRenderer =>
+      _binding?.renderer == null || _binding!.ownsRenderer;
   TuiTerminal? _terminal;
   AgentRuntime? _agentRuntime;
   AgentTransportServer? _agentTransport;
@@ -1984,11 +1817,20 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Sets up the terminal and renderer.
   Future<void> _setup() async {
-    _terminal ??= platform.createDefaultTerminal(
-      inputTTY: _config.inputTTY,
-      output: _config.output,
-    );
+    final binding = _binding = _host.bind(_config);
+    _terminal =
+        binding.terminal ??
+        platform.createDefaultTerminal(
+          inputTTY: binding.inputTTY,
+          output: _config.output,
+        );
 
+    _wasRaw = _terminal!.isRawMode;
+    if (_customRenderer != null && binding.renderer != null) {
+      throw ArgumentError(
+        'Provide a renderer through the host or the launcher, not both.',
+      );
+    }
     // Enable raw mode for character-by-character input
     _terminal!.enableRawMode();
     if (TuiTrace.enabled) {
@@ -1996,7 +1838,7 @@ class Program<M extends Model> with HotReloadMixin {
         'setup terminal=${_terminal.runtimeType} raw=${_terminal?.isRawMode}',
       );
       _trace(
-        'setup options altScreen=${_options.altScreen} '
+        'setup options altScreen=${_config.altScreen} '
         'mouse=${_config.mouseMode} '
         'fps=${_config.fps} '
         'uvRenderer=${_config.useUltravioletRenderer} '
@@ -2059,7 +1901,7 @@ class Program<M extends Model> with HotReloadMixin {
     // Bind DevTools bridge if an interceptor supports it.
     for (final interceptor in _config.interceptors) {
       if (interceptor case final ArtisanalDevTools dt) {
-        dt.bindOptions(_options);
+        dt.bindOptions(_config);
       }
     }
   }
@@ -2083,8 +1925,9 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Sets up the renderer, respecting a custom renderer if one was provided.
   void _setupRenderer(TuiRendererOptions options) {
-    if (_customRenderer != null) {
-      _renderer = _customRenderer;
+    final custom = _binding?.renderer ?? _customRenderer;
+    if (custom != null) {
+      _renderer = custom;
       _renderer!.initialize();
     } else {
       _createRenderer(options);
@@ -2322,12 +2165,9 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Effective frame-tick demand for the current model/config.
   ///
-  /// Transitional rule: a [FrameTickModel]'s [FrameTickModel.wantsFrameTicks]
-  /// is authoritative; other models fall back to [ProgramConfig.frameTick].
-  /// The legacy boolean is removed in v1 once all consumers declare demand.
   bool get _effectiveFrameTickDemand => switch (_model) {
     FrameTickModel(:final wantsFrameTicks) => wantsFrameTicks,
-    _ => _config.frameTick,
+    _ => false,
   };
 
   /// Starts the automatic frame tick timer.
@@ -2558,7 +2398,7 @@ class Program<M extends Model> with HotReloadMixin {
     // Use custom input stream if provided, otherwise use terminal input
     final inputStream =
         _config.input ??
-        ((_config.inputTTY && _terminal is! SplitTerminal)
+        ((_binding?.inputTTY == true && _terminal is! SplitTerminal)
             ? _openTtyInput()
             : null) ??
         _terminal!.input;
@@ -3654,7 +3494,7 @@ class Program<M extends Model> with HotReloadMixin {
         return true;
 
       case EnterAltScreenMsg():
-        if (_options.altScreen) {
+        if (_config.altScreen) {
           _terminal?.enterAltScreen();
         } else {
           _commandAltScreenEnabled = true;
@@ -3663,7 +3503,7 @@ class Program<M extends Model> with HotReloadMixin {
         return true;
 
       case ExitAltScreenMsg():
-        if (_options.altScreen) {
+        if (_config.altScreen) {
           _terminal?.exitAltScreen();
         } else {
           _commandAltScreenEnabled = false;
@@ -3737,7 +3577,7 @@ class Program<M extends Model> with HotReloadMixin {
           final view = _model?.view() ?? '';
           final content = view is View ? view.content : view.toString();
           r.renderImmediate(content);
-        } else if (!_options.altScreen) {
+        } else if (!_config.altScreen) {
           _renderer?.clear();
           _terminal?.writeln(text);
           scheduleRender();
@@ -3897,7 +3737,7 @@ class Program<M extends Model> with HotReloadMixin {
     _inputSubscription = null;
 
     // Dispose renderer (restores cursor, exits alt screen if needed)
-    _renderer?.dispose();
+    if (_ownsRenderer) _renderer?.dispose();
 
     _resetProgressBarIfOverridden();
     _resetTerminalColorOverrides();
@@ -4182,7 +4022,7 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _applyDynamicAltScreen() {
-    if (_options.altScreen) return;
+    if (_config.altScreen) return;
     if (_terminalReleased) return;
     final target = _viewAltScreenOverride ?? _commandAltScreenEnabled;
     if (_appliedDynamicAltScreen == target) return;
@@ -4241,7 +4081,7 @@ class Program<M extends Model> with HotReloadMixin {
     final rendererHandledCursor = _rendererHandlesCursorLifecycle();
 
     // Save terminal state
-    _renderer?.dispose();
+    if (_ownsRenderer) _renderer?.dispose();
 
     // Stop input listening and timers temporarily.
     _inputTimeoutTimer?.cancel();
@@ -4276,7 +4116,7 @@ class Program<M extends Model> with HotReloadMixin {
     // When resumed, restore terminal state
     _terminalReleased = false;
     _terminal?.enableRawMode();
-    if (!_options.altScreen && restoreDynamicAltScreen) {
+    if (!_config.altScreen && restoreDynamicAltScreen) {
       _terminal?.enterAltScreen();
       _appliedDynamicAltScreen = true;
     }
@@ -4976,7 +4816,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// program.println('Loading complete!');
   /// ```
   void println(String text) {
-    if (!_running || _options.altScreen || _appliedDynamicAltScreen) return;
+    if (!_running || _config.altScreen || _appliedDynamicAltScreen) return;
     send(PrintLineMsg(text));
   }
 
@@ -4989,7 +4829,7 @@ class Program<M extends Model> with HotReloadMixin {
   /// program.printf('Loaded %d items', [items.length]);
   /// ```
   void printf(String format, List<Object?> args) {
-    if (!_running || _options.altScreen || _appliedDynamicAltScreen) return;
+    if (!_running || _config.altScreen || _appliedDynamicAltScreen) return;
 
     // Simple printf-style formatting
     var result = format;
@@ -5136,7 +4976,9 @@ class Program<M extends Model> with HotReloadMixin {
     _startupProbeContext = null;
 
     // Dispose renderer (this should restore cursor/alt screen)
-    trySync(() => _renderer?.dispose());
+    if (_ownsRenderer) {
+      trySync(() => (_renderer ?? _binding?.renderer)?.dispose());
+    }
     _renderer = null;
 
     trySync(() {
@@ -5170,7 +5012,16 @@ class Program<M extends Model> with HotReloadMixin {
     _devToolsMetricsSubscription = null;
 
     // Final terminal cleanup
-    trySync(() => _terminal?.dispose());
+    final binding = _binding;
+    if (binding?.terminal == null || binding!.ownsTerminal) {
+      trySync(() => _terminal?.dispose());
+    } else if (!_wasRaw) {
+      trySync(() => _terminal?.disableRawMode());
+    }
+    if (binding?.onClose case final close?) {
+      await tryAsync(() async => close());
+    }
+    _binding = null;
     _terminal = null;
     _model = null;
     _programZone = null;

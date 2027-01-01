@@ -69,7 +69,5 @@ Map<String, Object?> __live_demoLiveDemo(_live_demo.LiveDemo c) => {
   'title': c.title,
   'caption': c.caption,
   'height': c.height,
-  'frameTick': c.frameTick,
-  'mouse': c.mouse,
   'recycle': c.recycle,
 };

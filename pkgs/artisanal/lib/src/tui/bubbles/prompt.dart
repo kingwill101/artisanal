@@ -5,6 +5,7 @@ import '../component.dart';
 import '../msg.dart';
 import '../view.dart' as tui_view;
 import '../program.dart';
+import '../program_option.dart';
 import '../terminal.dart';
 import 'anticipate.dart';
 import 'confirm.dart';
@@ -30,61 +31,51 @@ import 'wizard.dart';
 /// prompt wrapper handles [InterruptMsg] by completing its controller with
 /// `null` and issuing [Cmd.quit()], which triggers [Program._cleanup()] and
 /// restores the terminal to a clean state before the process exits.
-const promptProgramOptions = ProgramOptions(
-  altScreen: false,
-  hideCursor: false,
-  fps: 20,
-  mouse: false,
-  bracketedPaste: false,
-  signalHandlers: true,
-  sendInterrupt: true,
-  useUltravioletRenderer: false,
-  useUltravioletInputDecoder: false,
-  shutdownSharedStdinOnExit: false,
-);
+final promptProgramOptions = ProgramOption.group([
+  .inline(),
+  .showCursor(),
+  .fps(20),
+  .noMouse(),
+  .bracketedPaste(false),
+  .signalHandlers(),
+  .sendInterrupt(),
+  .keepStdinOpen(),
+  .ultravioletRenderer(false),
+  .ultravioletInputDecoder(false),
+]);
 
-/// Dedicated defaults for interactive data-table prompts.
-///
-/// Identical to [promptProgramOptions] but with [ProgramOptions.mouse] enabled
-/// so that wheel/trackpad scroll events reach the [DataTableModel].
-const dataTablePromptOptions = ProgramOptions(
-  altScreen: false,
-  hideCursor: false,
-  fps: 20,
-  mouse: true,
-  bracketedPaste: false,
-  signalHandlers: true,
-  sendInterrupt: true,
-  useUltravioletRenderer: false,
-  useUltravioletInputDecoder: false,
-  shutdownSharedStdinOnExit: false,
-);
+/// Inline prompt with wheel and trackpad support.
+final dataTablePromptOptions = ProgramOption.group([
+  promptProgramOptions,
+  .mouseCellMotion(),
+]);
 
-const textareaPromptOptions = ProgramOptions(
-  altScreen: true,
-  hideCursor: true,
-  fps: 60,
-  mouse: false,
-  bracketedPaste: true,
-  signalHandlers: true,
-  sendInterrupt: true,
-  useUltravioletRenderer: true,
-  useUltravioletInputDecoder: true,
-  shutdownSharedStdinOnExit: false,
-);
+/// Full-screen editor using the UV renderer and decoder.
+final textareaPromptOptions = ProgramOption.group([
+  .fullScreen(),
+  .hideCursor(),
+  .fps(60),
+  .noMouse(),
+  .bracketedPaste(),
+  .signalHandlers(),
+  .sendInterrupt(),
+  .keepStdinOpen(),
+  .ultravioletRenderer(true),
+  .ultravioletInputDecoder(true),
+]);
 
 /// Runs a [PasswordModel] and resolves to the submitted password, or `null` if
 /// cancelled.
 Future<String?> runPasswordPrompt(
   PasswordModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _PasswordPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -95,13 +86,13 @@ Future<String?> runPasswordPrompt(
 Future<String?> runPasswordConfirmPrompt(
   PasswordConfirmModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _PasswordConfirmPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -112,13 +103,13 @@ Future<String?> runPasswordConfirmPrompt(
 Future<T?> runSelectPrompt<T>(
   SelectModel<T> model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<T?>();
   final program = Program(
     _SelectPromptModel<T>(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -129,13 +120,13 @@ Future<T?> runSelectPrompt<T>(
 Future<List<T>?> runMultiSelectPrompt<T>(
   MultiSelectModel<T> model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<List<T>?>();
   final program = Program(
     _MultiSelectPromptModel<T>(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -146,13 +137,13 @@ Future<List<T>?> runMultiSelectPrompt<T>(
 Future<bool?> runConfirmPrompt(
   ConfirmModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<bool?>();
   final program = Program(
     _ConfirmPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -163,13 +154,13 @@ Future<bool?> runConfirmPrompt(
 Future<T?> runSearchPrompt<T>(
   SearchModel<T> model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<T?>();
   final program = Program(
     _SearchPromptModel<T>(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -180,13 +171,13 @@ Future<T?> runSearchPrompt<T>(
 Future<List<T>?> runMultiSearchPrompt<T>(
   MultiSearchModel<T> model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<List<T>?>();
   final program = Program(
     _MultiSearchPromptModel<T>(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -197,13 +188,13 @@ Future<List<T>?> runMultiSearchPrompt<T>(
 Future<T?> runDataTablePrompt<T>(
   DataTableModel<T> model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<T?>();
   final program = Program(
     _DataTablePromptModel<T>(model, controller),
-    legacyOptions: options ?? dataTablePromptOptions,
-    terminal: terminal,
+    options: [dataTablePromptOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -214,13 +205,13 @@ Future<T?> runDataTablePrompt<T>(
 Future<String?> runAnticipatePrompt(
   AnticipateModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _AnticipatePromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -231,13 +222,13 @@ Future<String?> runAnticipatePrompt(
 Future<String?> runTextInputPrompt(
   TextInputModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _TextInputPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -250,13 +241,13 @@ Future<String?> runTextInputPrompt(
 Future<String?> runTextAreaPrompt(
   TextAreaModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _TextAreaPromptModel(model, controller),
-    legacyOptions: options ?? textareaPromptOptions,
-    terminal: terminal,
+    options: [textareaPromptOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -267,13 +258,13 @@ Future<String?> runTextAreaPrompt(
 Future<Map<String, dynamic>?> runWizardPrompt(
   WizardModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<Map<String, dynamic>?>();
   final program = Program(
     _WizardPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -285,7 +276,7 @@ Future<T> runSpinnerTask<T>({
   required Future<T> Function() task,
   Spinner spinner = Spinners.miniDot,
   required Terminal terminal,
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<T>();
   // Pre-attach an error listener so that if [_SpinnerTaskModel] calls
@@ -303,8 +294,8 @@ Future<T> runSpinnerTask<T>({
       spinner: spinner,
       controller: controller,
     ),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await resultFuture;
@@ -934,13 +925,13 @@ class _DataTablePromptModel<T> extends ViewComponent {
 Future<num?> runNumberInputPrompt(
   NumberInputModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<num?>();
   final program = Program(
     _NumberInputPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;
@@ -992,13 +983,13 @@ class _NumberInputPromptModel extends ViewComponent {
 Future<String?> runSuggestPrompt(
   SuggestModel model,
   Terminal terminal, {
-  ProgramOptions? options,
+  List<ProgramOption> options = const [],
 }) async {
   final controller = _PromptController<String?>();
   final program = Program(
     _SuggestPromptModel(model, controller),
-    legacyOptions: options ?? promptProgramOptions,
-    terminal: terminal,
+    options: [promptProgramOptions, ...options],
+    host: ProgramHost.terminal(terminal),
   );
   await program.run();
   return await controller.future;

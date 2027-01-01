@@ -45,7 +45,9 @@ void main() {
     });
 
     test('simulated agent session drives the running app through MCP bridge', () async {
-      final dir = Directory.systemTemp.createTempSync('artisanal-agent-example-');
+      final dir = Directory.systemTemp.createTempSync(
+        'artisanal-agent-example-',
+      );
       addTearDown(() {
         try {
           if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -58,7 +60,7 @@ void main() {
         legacyOptions: ProgramOptions(
           altScreen: false,
           disableRenderer: true,
-          frameTick: false,
+
           signalHandlers: false,
           shutdownSharedStdinOnExit: false,
           interceptor: interceptor,
@@ -90,11 +92,7 @@ void main() {
           'method': 'initialize',
           'params': {'protocolVersion': '2024-11-05'},
         }),
-        jsonEncode({
-          'jsonrpc': '2.0',
-          'id': 2,
-          'method': 'tools/list',
-        }),
+        jsonEncode({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}),
         jsonEncode({
           'jsonrpc': '2.0',
           'id': 3,
@@ -109,7 +107,11 @@ void main() {
             'name': 'act',
             'arguments': {
               'steps': [
-                {'ref': 'counter', 'action': 'increment', 'args': {'by': 3}},
+                {
+                  'ref': 'counter',
+                  'action': 'increment',
+                  'args': {'by': 3},
+                },
               ],
             },
           },
@@ -122,7 +124,11 @@ void main() {
             'name': 'act',
             'arguments': {
               'steps': [
-                {'ref': 'Counter', 'action': 'decrement', 'args': {'by': 1}},
+                {
+                  'ref': 'Counter',
+                  'action': 'decrement',
+                  'args': {'by': 1},
+                },
               ],
             },
           },
@@ -135,7 +141,11 @@ void main() {
             'name': 'act',
             'arguments': {
               'steps': [
-                {'ref': '', 'action': 'key', 'args': {'key': '+'}},
+                {
+                  'ref': '',
+                  'action': 'key',
+                  'args': {'key': '+'},
+                },
               ],
             },
           },
@@ -169,20 +179,17 @@ void main() {
           Map<String, Object?>.from(jsonDecode(line) as Map),
       ];
       expect(responses.map((r) => r['id']).toList(), [1, 2, 3, 4, 5, 6, 7]);
-      final tools =
-          (responses[1]['result']! as Map)['tools']! as List;
+      final tools = (responses[1]['result']! as Map)['tools']! as List;
       expect(tools, hasLength(2));
 
-      Map<String, Object?> toolPayload(int index) =>
-          Map<String, Object?>.from(
-            ((responses[index]['result']! as Map)['structuredContent']! as Map),
-          );
+      Map<String, Object?> toolPayload(int index) => Map<String, Object?>.from(
+        ((responses[index]['result']! as Map)['structuredContent']! as Map),
+      );
 
       final snapshotBefore = toolPayload(2);
-      expect(
-        ((snapshotBefore['components']! as List).single as Map)['state'],
-        {'count': 0},
-      );
+      expect(((snapshotBefore['components']! as List).single as Map)['state'], {
+        'count': 0,
+      });
 
       final incrementResult = toolPayload(3);
       expect(incrementResult['ok'], isTrue);
@@ -192,8 +199,7 @@ void main() {
         'source': 'agent',
       });
       expect(
-        ((incrementResult['snapshot']! as Map)['components']! as List)
-            .single,
+        ((incrementResult['snapshot']! as Map)['components']! as List).single,
         containsPair('state', {'count': 3}),
       );
 
@@ -207,8 +213,7 @@ void main() {
       });
       expect(program.currentModel!.count, 2);
       expect(
-        ((decrementResult['snapshot']! as Map)['components']! as List)
-            .single,
+        ((decrementResult['snapshot']! as Map)['components']! as List).single,
         containsPair('state', {'count': 2}),
       );
 
@@ -219,10 +224,9 @@ void main() {
       expect(program.currentModel!.count, 2);
 
       final snapshotAfter = toolPayload(6);
-      expect(
-        ((snapshotAfter['components']! as List).single as Map)['state'],
-        {'count': 2},
-      );
+      expect(((snapshotAfter['components']! as List).single as Map)['state'], {
+        'count': 2,
+      });
       // The Cmd returned by update ran normally for both successful acts.
       await _waitUntil(() => program.currentModel!.commits == 2);
 

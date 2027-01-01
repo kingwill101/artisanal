@@ -94,8 +94,6 @@ List<HeroDemoTab> _resolveFeaturedTabs() {
         sourcePath: sourcePath,
         lineCount: _countLines(sourcePath),
         sourceHref: registry.routeFor(selected),
-        frameTick: selected.frameTick,
-        mouse: selected.mouse,
       ),
     );
   }

@@ -36,14 +36,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 Future<void> main() async {
   final app = w.WidgetApp(DesktopDemo());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 /// Root desktop widget. Owns the shared [FocusController] so window focus and

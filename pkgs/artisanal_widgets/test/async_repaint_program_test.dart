@@ -17,7 +17,7 @@ void main() {
       // ignore: deprecated_member_use
       legacyOptions: const ProgramOptions(
         altScreen: false,
-        frameTick: false,
+
         startupProbes: false,
         useUltravioletRenderer: true,
       ),

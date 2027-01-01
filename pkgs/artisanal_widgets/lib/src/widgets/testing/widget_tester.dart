@@ -52,7 +52,7 @@ import 'package:artisanal/runtime.dart'
         ProgramInterceptor,
         ProgramDiagnosticsOptions,
         ProgramDiagnosticsPosition,
-        ProgramOptions,
+        ProgramHost,
         DegradationLevel,
         TerminalNativeFrame,
         TerminalNativeDeltaFrame,
@@ -647,35 +647,36 @@ class WidgetTester {
 
       _program = Program<WidgetApp>(
         _app!,
-        // ignore: deprecated_member_use
-        legacyOptions: ProgramOptions(
-          altScreen: altScreen,
-          hideCursor: false,
-          mouse: true,
-          disableRenderer: !enableRenderer,
-          useUltravioletRenderer: enableRenderer,
-          startupProbes: false,
-          signalHandlers: false,
-          catchPanics: false,
-          interceptor: enableNativeFrameCapture
-              ? (_nativeFrameInterceptor = _LatestNativeFrameInterceptor())
-              : null,
-          diagnostics: ProgramDiagnosticsOptions(
-            initiallyVisible: debugOverlay,
-            position: switch (debugOverlayPosition ??
-                DebugOverlayPosition.topRight) {
-              DebugOverlayPosition.topLeft =>
-                ProgramDiagnosticsPosition.topLeft,
-              DebugOverlayPosition.topRight =>
-                ProgramDiagnosticsPosition.topRight,
-              DebugOverlayPosition.bottomLeft =>
-                ProgramDiagnosticsPosition.bottomLeft,
-              DebugOverlayPosition.bottomRight =>
-                ProgramDiagnosticsPosition.bottomRight,
-            },
+        host: ProgramHost.terminal(_terminal!),
+        options: [
+          if (altScreen) .fullScreen() else .inline(),
+          .showCursor(),
+          .mouseCellMotion(),
+          .noRenderer(!enableRenderer),
+          .startupProbes(false),
+          .signalHandlers(false),
+          .catchPanics(false),
+          if (enableNativeFrameCapture)
+            .intercept(
+              _nativeFrameInterceptor = _LatestNativeFrameInterceptor(),
+            ),
+          .diagnostics(
+            ProgramDiagnosticsOptions(
+              initiallyVisible: debugOverlay,
+              position: switch (debugOverlayPosition ??
+                  DebugOverlayPosition.topRight) {
+                DebugOverlayPosition.topLeft =>
+                  ProgramDiagnosticsPosition.topLeft,
+                DebugOverlayPosition.topRight =>
+                  ProgramDiagnosticsPosition.topRight,
+                DebugOverlayPosition.bottomLeft =>
+                  ProgramDiagnosticsPosition.bottomLeft,
+                DebugOverlayPosition.bottomRight =>
+                  ProgramDiagnosticsPosition.bottomRight,
+              },
+            ),
           ),
-        ),
-        terminal: _terminal!,
+        ],
       );
 
       // Start the program.  run() is a long-lived future that resolves when

@@ -53,7 +53,7 @@ void main() {
         modelBuilder: () => const _SocketHostModel(),
         legacyOptions: const ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           signalHandlers: false,
         ),
       );
@@ -115,7 +115,7 @@ void main() {
           modelBuilder: () => _DisconnectAwareModel(interrupted),
           legacyOptions: const ProgramOptions(
             altScreen: false,
-            frameTick: false,
+
             signalHandlers: false,
           ),
         );

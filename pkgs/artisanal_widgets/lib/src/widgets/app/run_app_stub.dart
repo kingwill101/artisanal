@@ -1,13 +1,15 @@
 /// Stub for `run_app.dart` when neither `dart:io` nor `dart:html` is available.
 library;
 
+import 'package:artisanal/runtime.dart' show ProgramOption;
+
 Never _throw() => throw UnsupportedError(
   'Widget app entrypoints are not available on this platform.',
 );
 
 Future<void> runWidgetApp(
   Object app, {
-  Object? options,
+  List<ProgramOption> options = const [],
   Object? legacyOptions,
   Object? host,
   Object? imageAutoMode,
@@ -19,9 +21,9 @@ Future<void> serveWidgetApp({
   Object transport = Object,
   int port = 2323,
   Object? imageAutoMode,
-  Object? options,
+  List<ProgramOption> options = const [],
   Object? legacyOptions,
-  Object? packageDefaults,
+  List<ProgramOption> packageDefaults = const [],
   Object? address,
   String pagePath = '/',
   String webSocketPath = '/ws',

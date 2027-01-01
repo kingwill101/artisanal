@@ -20,14 +20,7 @@ import 'package:artisanal_widgets/charting.dart' as w;
 
 void main() async {
   final app = WidgetApp(ChartShowcase());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 // ---------------------------------------------------------------------------

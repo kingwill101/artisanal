@@ -278,8 +278,5 @@ AutocompleteModel _initialModel() {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    _initialModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
-  );
+  await tui.runProgram(_initialModel(), options: [.inline(), .showCursor()]);
 }

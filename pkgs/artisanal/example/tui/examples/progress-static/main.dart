@@ -147,6 +147,6 @@ class ProgressStaticModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     ProgressStaticModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

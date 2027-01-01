@@ -340,17 +340,13 @@ void main(List<String> args) async {
   try {
     await runProgram(
       PinnedBuildDashboard.initial(tickInterval: config.tickInterval),
-      legacyOptions: ProgramOptions(
-        screenMode: ScreenMode.inline,
-        inlineHeight: 6,
-        uiAnchor: UiAnchor.bottom,
-        mouseMode: MouseMode.none,
-        fps: 30,
-        startupProbes: false,
-        interceptor: config.tracePath == null
-            ? null
-            : _InlineTraceInterceptor(),
-      ),
+      options: [
+        .inline(height: 6, anchor: UiAnchor.bottom),
+        .noMouse(),
+        .fps(30),
+        .startupProbes(false),
+        if (config.tracePath != null) .intercept(_InlineTraceInterceptor()),
+      ],
     );
   } finally {
     _traceEvent('example.exit');

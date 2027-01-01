@@ -408,8 +408,8 @@ class TickMsg extends Msg {
 
 /// Message sent automatically by the TUI runtime every frame.
 ///
-/// When [ProgramOptions.frameTick] is enabled (default), the runtime
-/// sends this message at the configured [ProgramOptions.fps] rate.
+/// A model that implements `FrameTickModel` receives this message at the
+/// configured frame rate while `wantsFrameTicks` is true.
 /// This drives animations and continuous updates without requiring
 /// each application to set up its own tick loop.
 ///
@@ -436,16 +436,8 @@ class TickMsg extends Msg {
 /// }
 /// ```
 ///
-/// ## Disabling Frame Ticks
-///
-/// For static UIs that don't need continuous updates, disable frame ticks:
-///
-/// ```dart
-/// final program = Program(
-///   MyModel(),
-///   options: [.frameTicks(false)],
-/// );
-/// ```
+/// Return false from `wantsFrameTicks` to idle the timer. Plain models do
+/// not receive periodic ticks. Commands such as `Cmd.tick` are independent.
 class FrameTickMsg extends Msg {
   /// Creates a frame tick message.
   const FrameTickMsg({

@@ -168,6 +168,6 @@ class ProgressAnimatedModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     ProgressAnimatedModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: false, hideCursor: false),
+    options: [.inline(), .showCursor()],
   );
 }

@@ -36,14 +36,7 @@ Future<void> main(List<String> args) async {
     enableRenderMetrics: false,
     enableRenderMetricsInjection: false,
   );
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      mouseMode: tui.MouseMode.allMotion,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 void _traceEvent(

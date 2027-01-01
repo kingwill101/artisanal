@@ -226,6 +226,6 @@ class DiffViewerModel implements tui.Model {
 Future<void> main() async {
   await tui.runProgram(
     DiffViewerModel(),
-    legacyOptions: const tui.ProgramOptions(altScreen: true, mouse: true),
+    options: [.fullScreen(), .mouseCellMotion()],
   );
 }

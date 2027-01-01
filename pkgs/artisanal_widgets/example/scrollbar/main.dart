@@ -8,14 +8,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 void main() async {
   final app = WidgetApp(ScrollbarDemo());
-  await tui.runProgram(
-    app,
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-      useUltravioletRenderer: true,
-    ),
-  );
+  await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
 class ScrollbarDemo extends w.StatefulWidget {

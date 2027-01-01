@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .mouseCellMotion()];
+
 /// A deterministic fireworks show rendered through a braille [PixelCanvas].
 ///
 /// Run with:
@@ -45,10 +48,7 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseButton;
 /// steady auto mode and ~1.1 ms/frame at the [FireworksModel.maxParticles]
 /// cap.
 Future<void> main() async {
-  await runProgram(
-    FireworksDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion()],
-  );
+  await runProgram(FireworksDemoModel(), options: programOptions());
 }
 
 /// TEA wrapper around the headless [FireworksModel].

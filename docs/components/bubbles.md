@@ -109,7 +109,7 @@ Future<void> main() async {
   final value = await runTextAreaPrompt(
     model,
     terminal,
-    options: textareaPromptOptions,
+    options: [textareaPromptOptions],
   );
 
   terminal.writeln(value ?? 'No input');
@@ -248,7 +248,7 @@ void main() {
 
 ## Prompt Options
 
-Prompt helpers accept optional `ProgramOptions`:
+Prompt helpers layer caller options over the defaults for each prompt. This example changes only the frame rate.
 
 ```dart full
 import 'package:artisanal/bubbles.dart';
@@ -257,7 +257,7 @@ import 'package:artisanal/tui.dart';
 
 Future<void> main() async {
   final terminal = StdioTerminal();
-  final options = ProgramOptions(altScreen: false, fps: 30);
+  final options = <ProgramOption>[.fps(30)];
 
   final value = await runTextInputPrompt(
     TextInputModel(prompt: 'Value: '),
@@ -269,7 +269,7 @@ Future<void> main() async {
 }
 ```
 
-Use `textareaPromptOptions` for full-screen editing and `promptProgramOptions` for inline prompts.
+Use `options: [textareaPromptOptions]` for full-screen editing or `options: [promptProgramOptions]` for inline prompts. Data tables enable mouse scrolling by default.
 
 ## Things to keep in mind
 

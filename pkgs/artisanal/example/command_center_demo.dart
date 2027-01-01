@@ -1719,14 +1719,11 @@ class CommandCenterModel implements tui.Model, tui.FrameTickModel {
 void main() async {
   final p = tui.Program(
     CommandCenterModel.initial(),
-    legacyOptions: const tui.ProgramOptions(
-      useUltravioletRenderer: true,
-      altScreen: true,
-      metricsInterval: Duration(
-        milliseconds: 250,
-      ), // Update metrics 4x per second
-      mouseMode: tui.MouseMode.allMotion,
-    ),
+    options: [
+      .fullScreen(),
+      .metricsInterval(Duration(milliseconds: 250)),
+      .mouseAllMotion(),
+    ],
   );
 
   await p.run();

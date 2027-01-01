@@ -9,7 +9,6 @@ class LiveSnippetDemo {
   const LiveSnippetDemo({
     required this.id,
     required this.kind,
-    required this.frameTick,
     required this.height,
   });
 
@@ -19,7 +18,6 @@ class LiveSnippetDemo {
   /// Console/print playback snippets, or `'terminal'` for live canvas-driven
   /// terminal/prompt snippets.
   final String kind;
-  final bool frameTick;
 
   /// Per-snippet stage height override from the generator manifest, if any.
   final int? height;
@@ -31,7 +29,6 @@ class LiveDemoMeta {
   const LiveDemoMeta({
     required this.id,
     required this.kind,
-    required this.frameTick,
     required this.height,
   });
 
@@ -39,8 +36,6 @@ class LiveDemoMeta {
 
   /// `'tea'`, `'widgets'`, `'console'`, or `'terminal'`.
   final String kind;
-
-  final bool frameTick;
 
   /// Per-demo stage height override in CSS pixels, or null for the default.
   final int? height;
@@ -61,7 +56,6 @@ LiveSnippetDemo? liveSnippetDemo(String snippetId) {
   return LiveSnippetDemo(
     id: meta.id,
     kind: meta.kind,
-    frameTick: meta.frameTick,
     height: meta.height,
   );
 }
@@ -86,7 +80,6 @@ Map<String, LiveDemoMeta> _loadMetaIndex() {
       index[id] = LiveDemoMeta(
         id: id,
         kind: meta['kind'] is String ? meta['kind']! as String : 'tea',
-        frameTick: meta['frameTick'] == true,
         height: height is int ? height : null,
       );
     }

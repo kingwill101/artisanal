@@ -34,7 +34,7 @@ void main() {
             mouse: true,
             mouseMode: runtime.MouseMode.allMotion,
             signalHandlers: false,
-            frameTick: false,
+
             startupProbes: false,
           ),
           terminal: terminal,

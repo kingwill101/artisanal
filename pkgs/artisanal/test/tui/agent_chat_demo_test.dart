@@ -758,7 +758,7 @@ void main() {
           legacyOptions: ProgramOptions(
             altScreen: false,
             disableRenderer: true,
-            frameTick: false,
+
             signalHandlers: false,
             shutdownSharedStdinOnExit: false,
             interceptor: interceptor,

@@ -255,10 +255,6 @@ Future<void> main() async {
   final content = await io.File('README.md').readAsString();
   await tui.runProgram(
     PagerModel(content: content),
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: true,
-      mouse: true,
-      hideCursor: true,
-    ),
+    options: [.fullScreen(), .mouseCellMotion(), .hideCursor()],
   );
 }

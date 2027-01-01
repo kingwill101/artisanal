@@ -15,10 +15,7 @@ import 'package:artisanal/tui.dart';
 /// soon as their motion settles, so the example goes completely idle at rest.
 /// `q` quits.
 Future<void> main() async {
-  await runProgram(
-    GlideModel(),
-    legacyOptions: const ProgramOptions(altScreen: true),
-  );
+  await runProgram(GlideModel(), options: [.fullScreen()]);
 }
 
 /// Tiny TEA model proving MotionTicker-driven glide in a FrameView.

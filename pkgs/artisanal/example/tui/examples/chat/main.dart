@@ -225,13 +225,13 @@ ChatModel createBrowserModel() {
   );
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<tui.ProgramOption> programOptions() => [
+  .inline(),
+  .showCursor(),
+  .noMouse(),
+];
+
 Future<void> main() async {
-  await tui.runProgram(
-    createBrowserModel(),
-    legacyOptions: const tui.ProgramOptions(
-      altScreen: false,
-      hideCursor: false,
-      mouse: false,
-    ),
-  );
+  await tui.runProgram(createBrowserModel(), options: programOptions());
 }

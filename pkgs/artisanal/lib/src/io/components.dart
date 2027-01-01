@@ -17,7 +17,7 @@ import '../tui/bubbles/prompt.dart'
     show promptProgramOptions, runTextAreaPrompt;
 import '../tui/bubbles/spinner.dart' show Spinner, Spinners;
 import '../tui/bubbles/textarea.dart' show TextAreaModel;
-import '../tui/program.dart' show ProgramOptions;
+import '../tui/program_option.dart' show ProgramOption;
 import 'console.dart';
 import 'console_operations.dart';
 import 'console_presentation.dart';
@@ -256,12 +256,12 @@ class Components {
   /// Runs a multi-line text editor inline and returns the submitted value.
   Future<String?> textArea(
     TextAreaModel model, {
-    ProgramOptions? options,
+    List<ProgramOption> options = const [],
   }) async {
     return runTextAreaPrompt(
       model,
       io.promptTerminal,
-      options: options ?? promptProgramOptions,
+      options: [promptProgramOptions, ...options],
     );
   }
 

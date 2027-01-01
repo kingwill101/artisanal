@@ -1,9 +1,7 @@
 // Characterization tests for the v1 program-options baseline.
 //
-// These tests intentionally pin CURRENT behaviour (including known precedence
-// inconsistencies) so the stage-2 resolver and stage-3 runtime migration can
-// prove parity. They must not be changed to encode the desired v1 behaviour.
-//
+// Stage 4 supersedes the legacy host rewrites and raw altScreen leak.
+// Keep all other baseline assertions until their migration is explicit.
 // Run on the VM:
 //   dart test pkgs/artisanal/test/tui/program_options_characterization_test.dart
 // The browser-translation test is skipped there because `BrowserRunOptions`
@@ -27,7 +25,8 @@ import 'package:artisanal/src/tui/key.dart' show KeyType;
 import 'package:artisanal/src/tui/program.dart';
 import 'package:artisanal/src/tui/program_devtools.dart'
     show ProgramDiagnosticsOptions;
-import 'package:artisanal/src/tui/program_option.dart' show ProgramConfig;
+import 'package:artisanal/src/tui/program_option.dart'
+    show ProgramConfig, programConfigFromLegacyOptions;
 import 'package:artisanal/src/web/browser_program_options.dart';
 import 'package:test/test.dart';
 
@@ -35,7 +34,7 @@ import 'program_options_browser_probe.dart';
 
 const _inlineBase = ProgramOptions(
   altScreen: false,
-  frameTick: false,
+
   startupProbes: false,
   useUltravioletRenderer: false,
   hotReload: false,
@@ -44,7 +43,7 @@ const _inlineBase = ProgramOptions(
 
 ProgramOptions _noProbes({
   bool altScreen = false,
-  bool frameTick = false,
+
   ScreenMode? screenMode,
   bool mouse = false,
   MouseMode mouseMode = MouseMode.none,
@@ -60,7 +59,7 @@ ProgramOptions _noProbes({
   mouse: mouse,
   mouseMode: mouseMode,
   fps: fps,
-  frameTick: frameTick,
+
   hideCursor: hideCursor,
   bracketedPaste: bracketedPaste,
   disableRenderer: disableRenderer,
@@ -271,7 +270,7 @@ void main() {
       expect(options.mouse, isFalse);
       expect(options.mouseMode, MouseMode.none);
       expect(options.fps, 60);
-      expect(options.frameTick, isTrue);
+
       expect(options.hideCursor, isTrue);
       expect(options.bracketedPaste, isFalse);
       expect(options.inputTimeout, const Duration(milliseconds: 50));
@@ -403,15 +402,12 @@ void main() {
       },
     );
 
-    test('raw altScreen read blocks PrintLineMsg in inline screenMode '
-        '(known precedence inconsistency)', () async {
-      // Non-UV InlineTuiRenderer path reads raw `_options.altScreen` at
-      // program.dart:3504, bypassing `effectiveScreenMode`.
+    test('PrintLineMsg follows the resolved screen mode', () async {
       final inlineModeOut = await _runWithBackend(
         _PrintThenQuitModel(),
         _noProbes(altScreen: true, screenMode: ScreenMode.inline),
       );
-      expect(inlineModeOut, isNot(contains('marker-line')));
+      expect(inlineModeOut, contains('marker-line'));
 
       final plainInlineOut = await _runWithBackend(
         _PrintThenQuitModel(),
@@ -419,13 +415,12 @@ void main() {
       );
       expect(plainInlineOut, contains('marker-line'));
 
-      // The inverse leak: altScreen: false + screenMode: fullScreen prints
-      // even though effectiveScreenMode is fullScreen.
+      // Fullscreen suppresses inline printing even when altScreen was false.
       final fullModeOut = await _runWithBackend(
         _PrintThenQuitModel(),
         _noProbes(altScreen: false, screenMode: ScreenMode.fullScreen),
       );
-      expect(fullModeOut, contains('marker-line'));
+      expect(fullModeOut, isNot(contains('marker-line')));
     });
   });
 
@@ -477,9 +472,9 @@ void main() {
     );
   });
 
-  group('frameTick reads and demand gating', () {
+  group('frame tick demand gating', () {
     test(
-      'default frameTick starts ticks; first FrameTickMsg is numbered 1',
+      'model demand starts ticks; first FrameTickMsg is numbered 1',
       () async {
         final model = _TickProbeModel(
           wantsFrameTicks: true,
@@ -487,7 +482,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          legacyOptions: _noProbes(fps: 120, frameTick: true),
+          legacyOptions: _noProbes(fps: 120),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, greaterThanOrEqualTo(1));
@@ -496,25 +491,18 @@ void main() {
       },
     );
 
-    test(
-      'FrameTickModel demand overrides legacy frameTick: false '
-      '(stage 3A demand gate)',
-      () async {
-        // Intentional stage 3A behaviour change: a model that implements
-        // FrameTickModel has authoritative demand, so wantsFrameTicks: true
-        // starts ticks even when the legacy frameTick boolean is false.
-        final model = _TickProbeModel(
-          wantsFrameTicks: true,
-          waitForTimeout: true,
-        );
-        await runProgram<Model>(
-          model,
-          legacyOptions: _noProbes(fps: 120, frameTick: false),
-          host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
-        ).timeout(const Duration(seconds: 5));
-        expect(model.ticks, greaterThanOrEqualTo(1));
-      },
-    );
+    test('active demand keeps the timer running', () async {
+      final model = _TickProbeModel(
+        wantsFrameTicks: true,
+        waitForTimeout: true,
+      );
+      await runProgram<Model>(
+        model,
+        legacyOptions: _noProbes(fps: 120),
+        host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
+      ).timeout(const Duration(seconds: 5));
+      expect(model.ticks, greaterThanOrEqualTo(1));
+    });
 
     test(
       'FrameTickModel.wantsFrameTicks false gates the default timer',
@@ -525,7 +513,7 @@ void main() {
         );
         await runProgram<Model>(
           model,
-          legacyOptions: _noProbes(fps: 120, frameTick: true),
+          legacyOptions: _noProbes(fps: 120),
           host: ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})),
         ).timeout(const Duration(seconds: 5));
         expect(model.ticks, 0);
@@ -598,7 +586,7 @@ void main() {
         model,
         legacyOptions: ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           hotReload: false,
@@ -606,10 +594,7 @@ void main() {
           input: controller.stream,
         ),
         host: ProgramHost.custom(
-          (options) => ProgramHostBinding(
-            options: options,
-            terminal: BackendTerminal(backend),
-          ),
+          (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
       );
       await started.future.timeout(const Duration(seconds: 5));
@@ -633,7 +618,7 @@ void main() {
         model,
         legacyOptions: ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           hotReload: false,
@@ -642,10 +627,7 @@ void main() {
           filter: (_, msg) => msg is KeyMsg ? const InterruptMsg() : msg,
         ),
         host: ProgramHost.custom(
-          (options) => ProgramHostBinding(
-            options: options,
-            terminal: BackendTerminal(backend),
-          ),
+          (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
       );
       await started.future.timeout(const Duration(seconds: 5));
@@ -662,7 +644,7 @@ void main() {
         _DelayedQuitModel(),
         legacyOptions: ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           hotReload: false,
@@ -670,10 +652,7 @@ void main() {
           interceptor: interceptor,
         ),
         host: ProgramHost.custom(
-          (options) => ProgramHostBinding(
-            options: options,
-            terminal: BackendTerminal(backend),
-          ),
+          (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
       ).timeout(const Duration(seconds: 5));
       expect(interceptor.events, containsAll(<String>['start', 'stop']));
@@ -694,7 +673,7 @@ void main() {
         model,
         legacyOptions: ProgramOptions(
           altScreen: false,
-          frameTick: false,
+
           startupProbes: false,
           useUltravioletRenderer: false,
           hotReload: false,
@@ -702,10 +681,7 @@ void main() {
           cancelSignal: cancel.future,
         ),
         host: ProgramHost.custom(
-          (options) => ProgramHostBinding(
-            options: options,
-            terminal: BackendTerminal(backend),
-          ),
+          (options) => ProgramHostBinding(terminal: BackendTerminal(backend)),
         ),
       );
       await started.future.timeout(const Duration(seconds: 5));
@@ -732,7 +708,7 @@ void main() {
         mouse: true,
         mouseMode: MouseMode.allMotion,
         fps: 30,
-        frameTick: false,
+
         hideCursor: false,
         bracketedPaste: true,
         inputTimeout: const Duration(milliseconds: 25),
@@ -778,7 +754,7 @@ void main() {
       expect(copy.mouse, isTrue);
       expect(copy.mouseMode, MouseMode.allMotion);
       expect(copy.fps, 30);
-      expect(copy.frameTick, isFalse);
+
       expect(copy.hideCursor, isFalse);
       expect(copy.bracketedPaste, isTrue);
       expect(copy.inputTimeout, const Duration(milliseconds: 25));
@@ -929,7 +905,7 @@ void main() {
       expect(base.withoutSignalHandlers().signalHandlers, isFalse);
       expect(base.withoutInterruptMsg().sendInterrupt, isFalse);
       expect(base.withoutSuspendSignal().sendSuspendSignal, isFalse);
-      expect(base.withoutFrameTick().frameTick, isFalse);
+
       expect(base.withCaptureOutput().captureOutput, isTrue);
       expect(base.withoutRenderer().disableRenderer, isTrue);
       expect(base.withReplayInputBlocking(true).blockInputWhileReplay, isTrue);
@@ -947,71 +923,75 @@ void main() {
   });
 
   group('host resolvers', () {
-    test('inputTTY rewrites by host kind', () {
+    test('inputTTY selection by host kind', () {
       final backend = EmbeddedTerminalBackend(output: (_) {});
       final terminal = BackendTerminal(backend);
       addTearDown(terminal.dispose);
 
-      final stdioDefault = ProgramHost.stdio().resolve(const ProgramOptions());
-      expect(stdioDefault.options.inputTTY, isFalse);
+      final stdioDefault = ProgramHost.stdio().bind(ProgramConfig.resolve());
+      expect(stdioDefault.inputTTY, isFalse);
       expect(stdioDefault.terminal, isNull);
 
       final stdioOn = ProgramHost.stdio(inputTTY: true)
-          .resolve(const ProgramOptions());
-      expect(stdioOn.options.inputTTY, isTrue);
+          .bind(ProgramConfig.resolve());
+      expect(stdioOn.inputTTY, isTrue);
 
-      final stdioCallerOn = ProgramHost.stdio(inputTTY: false)
-          .resolve(const ProgramOptions(inputTTY: true));
-      expect(stdioCallerOn.options.inputTTY, isTrue);
+      final stdioCallerOn = ProgramHost.stdio(inputTTY: false).bind(
+        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
+      );
+      expect(stdioCallerOn.inputTTY, isTrue);
 
-      final terminalBinding = ProgramHost.terminal(terminal)
-          .resolve(const ProgramOptions(inputTTY: true));
-      expect(terminalBinding.options.inputTTY, isFalse);
+      final terminalBinding = ProgramHost.terminal(terminal).bind(
+        programConfigFromLegacyOptions(const ProgramOptions(inputTTY: true)),
+      );
+      expect(terminalBinding.inputTTY, isFalse);
       expect(terminalBinding.terminal, same(terminal));
 
-      final backendBinding = ProgramHost.backend(
-        EmbeddedTerminalBackend(output: (_) {}),
-      ).resolve(const ProgramOptions(inputTTY: true));
-      expect(backendBinding.options.inputTTY, isFalse);
+      final backendBinding =
+          ProgramHost.backend(EmbeddedTerminalBackend(output: (_) {})).bind(
+            programConfigFromLegacyOptions(
+              const ProgramOptions(inputTTY: true),
+            ),
+          );
+      expect(backendBinding.inputTTY, isFalse);
       expect(backendBinding.terminal, isA<BackendTerminal>());
       backendBinding.terminal?.dispose();
 
       final control = EmbeddedTerminalBackend(output: (_) {});
       final output = EmbeddedTerminalBackend(output: (_) {});
-      final splitBinding = ProgramHost.split(
-        control: BackendTerminal(control),
-        output: BackendTerminal(output),
-      ).resolve(const ProgramOptions(inputTTY: true));
-      expect(splitBinding.options.inputTTY, isFalse);
+      final splitBinding =
+          ProgramHost.split(
+            control: BackendTerminal(control),
+            output: BackendTerminal(output),
+          ).bind(
+            programConfigFromLegacyOptions(
+              const ProgramOptions(inputTTY: true),
+            ),
+          );
+      expect(splitBinding.inputTTY, isFalse);
       splitBinding.terminal?.dispose();
     });
 
-    test(
-      'custom host resolver receives options and can rewrite them',
-      () async {
-        final buffer = StringBuffer();
-        final backend = EmbeddedTerminalBackend(
-          output: (data) => buffer.write(data),
-        );
-        ProgramOptions? seen;
-        final host = ProgramHost.custom((options) {
-          seen = options;
-          return ProgramHostBinding(
-            options: options.copyWith(startupTitle: 'from-host'),
-            terminal: BackendTerminal(backend),
-          );
-        });
-        await runProgram<Model>(
-          _QuitModel(),
-          legacyOptions: _inlineBase,
-          host: host,
-        ).timeout(const Duration(seconds: 5));
-        expect(seen, isNotNull);
-        expect(seen!.startupTitle, isNull);
-        expect(seen!.fps, 60);
-        expect(buffer.toString(), contains(Ansi.setTitle('from-host')));
-      },
-    );
+    test('custom host sees the caller title above its default', () async {
+      final buffer = StringBuffer();
+      final backend = EmbeddedTerminalBackend(
+        output: (data) => buffer.write(data),
+      );
+      ProgramConfig? seen;
+      final host = ProgramHost.custom((options) {
+        seen = options;
+        return ProgramHostBinding(terminal: BackendTerminal(backend));
+      }, defaults: [.title('host-default')]);
+      await runProgram<Model>(
+        _QuitModel(),
+        options: [.inline(), .title('from-host')],
+        host: host,
+      ).timeout(const Duration(seconds: 5));
+      expect(seen, isNotNull);
+      expect(seen!.startupTitle, 'from-host');
+      expect(seen!.fps, 60);
+      expect(buffer.toString(), contains(Ansi.setTitle('from-host')));
+    });
 
     test('Program constructor rejects host and terminal together', () {
       final backend = EmbeddedTerminalBackend(output: (_) {});
@@ -1023,7 +1003,7 @@ void main() {
           host: ProgramHost.stdio(),
           terminal: terminal,
         ),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
     });
   });
@@ -1041,18 +1021,17 @@ void main() {
       },
     );
 
-    test('runProgram honours host-rewritten catchPanics', () async {
+    test('caller panic policy overrides host defaults', () async {
       final throwBackend = EmbeddedTerminalBackend(output: (_) {});
       final throwingHost = ProgramHost.custom(
-        (options) => ProgramHostBinding(
-          options: options.copyWith(catchPanics: false),
-          terminal: BackendTerminal(throwBackend),
-        ),
+        (options) =>
+            ProgramHostBinding(terminal: BackendTerminal(throwBackend)),
+        defaults: [.catchPanics(false)],
       );
       await expectLater(
         runProgram<Model>(
           _InitPanicModel(),
-          legacyOptions: _inlineBase,
+          options: [.inline()],
           host: throwingHost,
         ),
         throwsA(isA<StateError>()),
@@ -1060,29 +1039,25 @@ void main() {
 
       final swallowBackend = EmbeddedTerminalBackend(output: (_) {});
       final swallowingHost = ProgramHost.custom(
-        (options) => ProgramHostBinding(
-          options: options.copyWith(catchPanics: true),
-          terminal: BackendTerminal(swallowBackend),
-        ),
+        (options) =>
+            ProgramHostBinding(terminal: BackendTerminal(swallowBackend)),
+        defaults: [.catchPanics(false)],
       );
       await runProgram<Model>(
         _InitPanicModel(),
-        legacyOptions: _inlineBase.copyWith(catchPanics: false),
+        options: [.inline(), .catchPanics(true)],
         host: swallowingHost,
       ).timeout(const Duration(seconds: 5));
     });
 
     test(
-      'runProgramDebug forces catchPanics: false after host resolution',
+      'runProgramDebug forces catchPanics: false before host binding',
       () async {
         final backend = EmbeddedTerminalBackend(output: (_) {});
-        ProgramOptions? seen;
+        ProgramConfig? seen;
         final host = ProgramHost.custom((options) {
           seen = options;
-          return ProgramHostBinding(
-            options: options.copyWith(catchPanics: true),
-            terminal: BackendTerminal(backend),
-          );
+          return ProgramHostBinding(terminal: BackendTerminal(backend));
         });
         await expectLater(
           runProgramDebug<Model>(
@@ -1092,9 +1067,9 @@ void main() {
           ),
           throwsA(isA<StateError>()),
         );
-        // The resolver sees caller options before the debug preset is applied.
+        // Binding sees the final debug configuration.
         expect(seen, isNotNull);
-        expect(seen!.catchPanics, isTrue);
+        expect(seen!.catchPanics, isFalse);
       },
     );
 
@@ -1145,23 +1120,11 @@ void main() {
         expect(d['containerId'], isNull);
         expect(d['container'], isNull);
         expect(d['appendToBody'], isTrue);
-        expect(d['frameTick'], isFalse);
-        expect(d['fps'], 60);
-        expect(d['mouse'], isFalse);
-        expect(d['bracketedPaste'], isTrue);
+
         expect(d['autofocus'], isFalse);
         expect(d['captureTab'], isFalse);
 
-        // The browser host-defaults layer derives from the BrowserRunOptions
-        // convenience fields; the effective defaults are unchanged from the
-        // legacy ProgramOptions translation recorded in the baseline.
-        final config = resolveBrowserProgramConfig(
-          frameTick: d['frameTick']! as bool,
-          fps: d['fps']! as int,
-          mouse: d['mouse']! as bool,
-          bracketedPaste: d['bracketedPaste']! as bool,
-        );
-        expect(config.frameTick, isFalse);
+        final config = resolveBrowserProgramConfig();
         expect(config.fps, 60);
         expect(config.mouse, isFalse);
         expect(config.mouseMode, MouseMode.none);
@@ -1182,13 +1145,8 @@ void main() {
 
   group('browser host-defaults layer (VM-testable seam)', () {
     test('silent BrowserRunOptions defaults preserve browser behaviour', () {
-      final config = resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
-      );
-      expect(config.frameTick, isFalse);
+      final config = resolveBrowserProgramConfig();
+
       expect(config.fps, 60);
       expect(config.mouseMode, MouseMode.none);
       expect(config.bracketedPaste, isTrue);
@@ -1202,19 +1160,14 @@ void main() {
 
     test('package defaults layer over browser host defaults', () {
       final config = resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
         packageDefaults: [
-          .frameTicks(true),
           .fps(30),
           .mouseAllMotion(),
           .bracketedPaste(false),
           .title('package'),
         ],
       );
-      expect(config.frameTick, isTrue);
+
       expect(config.fps, 30);
       expect(config.mouseMode, MouseMode.allMotion);
       expect(config.bracketedPaste, isFalse);
@@ -1223,13 +1176,8 @@ void main() {
 
     test('caller options win over package and browser defaults', () {
       final config = resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
-        packageDefaults: [.frameTicks(true), .fps(30), .title('package')],
+        packageDefaults: [.fps(30), .title('package')],
         options: [
-          .frameTicks(false),
           .fps(45),
           .mouseCellMotion(),
           .bracketedPaste(false),
@@ -1237,7 +1185,7 @@ void main() {
           .title('caller'),
         ],
       );
-      expect(config.frameTick, isFalse);
+
       expect(config.fps, 45);
       expect(config.mouseMode, MouseMode.cellMotion);
       expect(config.bracketedPaste, isFalse);
@@ -1248,13 +1196,9 @@ void main() {
 
     test('worker wire encode/decode round-trips a resolved config', () {
       final config = resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
         options: [
           .fps(24),
-          .frameTicks(true),
+
           .mouseAllMotion(),
           .bracketedPaste(false),
           .showCursor(),
@@ -1287,7 +1231,7 @@ void main() {
         hostDefaults: decodeBrowserWorkerProgramConfig(encoded),
       );
       expect(decoded.fps, 24);
-      expect(decoded.frameTick, isTrue);
+
       expect(decoded.mouseMode, MouseMode.allMotion);
       expect(decoded.bracketedPaste, isFalse);
       expect(decoded.hideCursor, isFalse);
@@ -1315,10 +1259,6 @@ void main() {
 
     test('worker wire encoder rejects non-transferable options', () {
       final config = resolveBrowserProgramConfig(
-        frameTick: false,
-        fps: 60,
-        mouse: false,
-        bracketedPaste: true,
         options: [.filter((_, msg) => msg)],
       );
       expect(

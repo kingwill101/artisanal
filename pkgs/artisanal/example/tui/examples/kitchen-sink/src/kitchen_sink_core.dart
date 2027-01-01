@@ -520,12 +520,12 @@ Options:
 
   await tui.runProgram(
     _KitchenSinkModel(useUvInput: !legacy, useUvRenderer: uvRenderer),
-    legacyOptions: tui.ProgramOptions(
-      altScreen: true,
-      mouseMode: tui.MouseMode.allMotion,
-      bracketedPaste: true,
-      useUltravioletInputDecoder: !legacy,
-      useUltravioletRenderer: uvRenderer,
-    ),
+    options: [
+      .fullScreen(),
+      .mouseAllMotion(),
+      .bracketedPaste(),
+      .ultravioletInputDecoder(!legacy),
+      .ultravioletRenderer(uvRenderer),
+    ],
   );
 }

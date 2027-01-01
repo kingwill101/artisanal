@@ -67,13 +67,7 @@ void main() {
     final terminal = StringTerminal(terminalWidth: 100, terminalHeight: 32);
     final program = runtime.Program<app.WidgetApp>(
       createHelpViewApp(),
-      // ignore: deprecated_member_use
-      legacyOptions: const runtime.ProgramOptions(
-        useUltravioletRenderer: true,
-        altScreen: true,
-        signalHandlers: false,
-        catchPanics: false,
-      ),
+      options: [.fullScreen(), .signalHandlers(false), .catchPanics(false)],
       terminal: terminal,
     );
 
@@ -101,13 +95,7 @@ void main() {
       final terminal = StringTerminal(terminalWidth: 100, terminalHeight: 32);
       final program = runtime.Program<app.WidgetApp>(
         createHelpViewApp(),
-        // ignore: deprecated_member_use
-        legacyOptions: const runtime.ProgramOptions(
-          useUltravioletRenderer: true,
-          altScreen: true,
-          signalHandlers: false,
-          catchPanics: false,
-        ),
+        options: [.fullScreen(), .signalHandlers(false), .catchPanics(false)],
         terminal: terminal,
       );
 

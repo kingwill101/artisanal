@@ -109,13 +109,11 @@ void main() async {
 
   await runProgram(
     const InlineStatusModel(),
-    legacyOptions: const ProgramOptions(
-      screenMode: ScreenMode.inline,
-      inlineHeight: 4,
-      uiAnchor: UiAnchor.bottom,
-      fps: 30,
-      startupProbes: false,
-    ),
+    options: [
+      .inline(height: 4, anchor: UiAnchor.bottom),
+      .fps(30),
+      .startupProbes(false),
+    ],
   );
 
   print('');
