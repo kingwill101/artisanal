@@ -819,7 +819,7 @@ try {
   assert(docs.title === 'Build your first terminal app | Artisanal', `unexpected title: ${docs.title}`);
   assert(docs.h1s.length === 1 && docs.h1s[0] === 'Build your first terminal app', `h1s: ${JSON.stringify(docs.h1s)}`);
   assert(docs.description && docs.description.length > 20, 'docs description missing');
-  for (const group of ['Getting Started', 'Concepts', 'Behaviors', 'Components', 'Guides', 'Reference', 'Examples']) {
+  for (const group of ['Core Concepts', 'Behaviors', 'Prompts & CLI', 'Widgets & layout', 'Text & styling', 'Terminal & rendering', 'Editors', 'Guides', 'API Reference', 'Examples']) {
     assert(docs.sidebarGroups.includes(group), `sidebar group missing: ${group}`);
   }
   assert(!docs.sidebarGroups.includes('Spike proofs'), 'spike proofs group should be gone');
@@ -897,7 +897,7 @@ try {
       rawInnerHtmlHasInfoTag: (document.querySelector('.content')?.innerHTML ?? '').includes('<info>'),
     };
   })()`);
-  assert(consoleDoc.crumbLabels.join('|') === 'Home|Docs|Components|Print and prompt from a CLI', `unexpected console breadcrumbs: ${consoleDoc.crumbLabels}`);
+  assert(consoleDoc.crumbLabels.join('|') === 'Home|Docs|Prompts & CLI|Print and prompt from a CLI', `unexpected console breadcrumbs: ${consoleDoc.crumbLabels}`);
   assert(consoleDoc.crumbLinks.some((l) => l.label === 'Home' && l.href === '/'), `Home breadcrumb missing: ${JSON.stringify(consoleDoc.crumbLinks)}`);
   assert(consoleDoc.crumbLinks.some((l) => l.label === 'Docs' && l.href === '/docs/docs_index'), `Docs breadcrumb missing: ${JSON.stringify(consoleDoc.crumbLinks)}`);
   assert(consoleDoc.hasNav && consoleDoc.nextHref === '/docs/components/args', `console page next link wrong: ${consoleDoc.hasNav} ${consoleDoc.nextHref}`);
@@ -1267,7 +1267,7 @@ try {
     };
   })()`);
   assert(argsNav.prevHref === '/docs/components/console', `args prev link wrong: ${argsNav.prevHref}`);
-  assert(argsNav.nextHref === '/docs/components/terminal', `args next link wrong: ${argsNav.nextHref}`);
+  assert(argsNav.nextHref === '/docs/components/io_components', `args next link wrong: ${argsNav.nextHref}`);
   assert(argsNav.annTok > 0, 'expected @override annotations highlighted on args doc');
   summary.checks.push({
     name: 'docs prev/next works both ways within sidebar category + annotations highlighted',

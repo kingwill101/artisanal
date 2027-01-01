@@ -136,38 +136,49 @@ String normalizeDocSlug(String id) {
 /// from the Docusaurus `sidebars.ts`; the Dart loaders now own it directly.
 /// Published docs missing from this list are appended alphabetically by id.
 const List<String> sidebarDocOrder = [
+  // Ungrouped landing (mirrors the tui docs' top-level Introduction page;
+  // there is intentionally no separate getting-started/install file).
   'docs_index',
+  // Core Concepts
   'concepts/architecture',
+  'workspace_architecture',
   'concepts/renderer',
   'concepts/widget_layout',
+  // Behaviors
   'behaviors/animation',
   'behaviors/colorprofile',
   'behaviors/inline_tui',
   'behaviors/replay',
+  // Prompts & CLI
   'components/console',
   'components/args',
-  'components/terminal',
-  'components/style',
-  'components/layout',
-  'components/bubbles',
   'components/io_components',
-  'components/uv',
-  'components/terminal_graphics',
+  // Widgets & layout
+  'components/bubbles',
+  'components/layout',
+  // Text & styling
+  'components/style',
   'components/markdown',
   'components/charting',
+  // Terminal & rendering
+  'components/terminal',
+  'components/terminal_graphics',
+  'components/uv',
+  // Editors
   'components/editors/index',
   'components/editors/fundamentals',
   'components/editors/editing',
   'components/editors/presentation',
   'components/editors/language-tooling',
   'components/editors/integration',
+  // Guides
   'guides/tui',
   'guides/widgets',
   'guides/testing',
   'guides/capture',
+  // API Reference
   'reference/unicode',
   'reference/program_status',
-  'reference/diff_rebuild',
 ];
 
 /// Sorts docs with explicit sidebar entries first (in sidebar order), then any
@@ -181,16 +192,31 @@ int compareDocsBySidebarOrder(RepoDoc a, RepoDoc b) {
   return a.id.compareTo(b.id);
 }
 
-/// Sidebar grouping mirrors the old IA (`website/sidebars.ts`).
+/// Sidebar grouping follows the vercel-labs/tui docs IA: an ungrouped
+/// landing page, then Core Concepts / Behaviors / finer component groups /
+/// Guides / API Reference. The empty label marks the ungrouped landing
+/// (rendered without a group heading); there is deliberately no separate
+/// getting-started or installation page.
 String categoryLabelForDoc(RepoDoc doc) {
-  if (doc.relativePath == 'docs_index.md') return 'Getting Started';
+  if (doc.relativePath == 'docs_index.md') return '';
+  if (doc.id == 'workspace_architecture') return 'Core Concepts';
   return switch (doc.category) {
-    'concepts' => 'Concepts',
+    'concepts' => 'Core Concepts',
     'behaviors' => 'Behaviors',
-    'components' => 'Components',
     'guides' => 'Guides',
-    'reference' => 'Reference',
-    _ => 'Reference',
+    'reference' => 'API Reference',
+    'components' => switch (doc.id) {
+      _ when doc.id.startsWith('components/editors/') => 'Editors',
+      'components/console' ||
+      'components/args' ||
+      'components/io_components' => 'Prompts & CLI',
+      'components/bubbles' || 'components/layout' => 'Widgets & layout',
+      'components/style' ||
+      'components/markdown' ||
+      'components/charting' => 'Text & styling',
+      _ => 'Terminal & rendering',
+    },
+    _ => 'API Reference',
   };
 }
 

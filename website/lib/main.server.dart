@@ -170,12 +170,25 @@ List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry regis
   for (final doc in docs) {
     byGroup.putIfAbsent(categoryLabelForDoc(doc), () => []).add(doc);
   }
-  const order = ['Getting Started', 'Concepts', 'Behaviors', 'Components', 'Guides', 'Reference'];
+  // '' is the ungrouped landing group (no heading), mirroring the tui
+  // docs' top-level Introduction link.
+  const order = [
+    '',
+    'Core Concepts',
+    'Behaviors',
+    'Prompts & CLI',
+    'Widgets & layout',
+    'Text & styling',
+    'Terminal & rendering',
+    'Editors',
+    'Guides',
+    'API Reference',
+  ];
   return [
     for (final group in order)
       if (byGroup[group] case final items?)
         SidebarGroup(
-          title: group,
+          title: group.isEmpty ? null : group,
           links: [for (final doc in items) SidebarLink(text: doc.title, href: doc.url)],
         ),
     SidebarGroup(

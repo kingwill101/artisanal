@@ -142,7 +142,8 @@ class SiteNavigation {
       breadcrumbs: [
         const SiteBreadcrumb('Home', href: '/'),
         const SiteBreadcrumb('Docs', href: '/docs/docs_index'),
-        SiteBreadcrumb(category, href: _categoryLandings[category]),
+        if (category.isNotEmpty)
+          SiteBreadcrumb(category, href: _categoryLandings[category]),
         SiteBreadcrumb(doc.title),
       ],
       previous: previous,
