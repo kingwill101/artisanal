@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:watcher/watcher.dart';
 
-import 'generate_native_demos.dart' as demos;
+import 'src/generate_native_demos.dart' as demos;
 
 /// Prepare the first build, then keep Jaspr's inputs in sync with external files.
 Future<void> main(List<String> args) async {

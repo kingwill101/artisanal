@@ -7,8 +7,10 @@ import 'package:path/path.dart' as p;
 import 'package:artisanal_docs/server/redirects.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
 
+import 'src/generate_native_demos.dart' as demos;
+
 /// Complete website build for the Jaspr static site:
-/// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA and
+/// 1. Generate the native TEA and
 ///    widgets client registries (`lib/components/native_demos.g.dart`,
 ///    `lib/components/native_widgets.g.dart` + grouped libraries under `lib/`),
 ///    and `.native-demos/live_demo_meta.json`.
@@ -26,44 +28,14 @@ Future<void> main(List<String> args) async {
   final started = DateTime.now();
   stdout.writeln('[build] website: ${website.path}');
 
-  await _generateNativeDemos(website);
+  stdout.writeln('[build] 1/4 generating demos…');
+  demos.generate();
   await _jasprBuild(website);
   _finalizeOutput(website);
   _verifyOutput(website);
 
   final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
   stdout.writeln('[build] done in ${seconds}s');
-}
-
-Future<void> _generateNativeDemos(Directory website) async {
-  stdout.writeln('[build] 1/4 generating native TEA and widgets demos (dart run tool/generate_native_demos.dart)…');
-  final started = DateTime.now();
-  final result = await Process.run(
-    'dart',
-    ['run', 'tool/generate_native_demos.dart'],
-    workingDirectory: website.path,
-  );
-  final stdoutText = '${result.stdout ?? ''}';
-  final stderrText = '${result.stderr ?? ''}';
-  if (result.exitCode != 0) {
-    stdout.writeln(stdoutText);
-    stderr.writeln(stderrText);
-    throw ProcessException('dart', [
-      'run',
-      'tool/generate_native_demos.dart',
-    ], 'native demos generation failed (${result.exitCode})');
-  }
-  for (final name in ['live_demo_meta.json']) {
-    final generatedFile = File(p.join(website.path, '.native-demos', name));
-    if (!generatedFile.existsSync()) {
-      stdout.writeln(stdoutText);
-      stderr.writeln(stderrText);
-      throw StateError('generate_native_demos.dart did not produce .native-demos/$name');
-    }
-  }
-  final summary = stdoutText.trim().split('\n').lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
-  final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
-  stdout.writeln('[build]   ${summary.trim()} (${seconds}s)');
 }
 
 Future<void> _jasprBuild(Directory website) async {

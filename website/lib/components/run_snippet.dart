@@ -70,7 +70,7 @@ class FullSnippet extends StatelessComponent {
     if (snippetId == null) return code;
     final demo = liveDemoMetaIndex()[snippetId];
     if (demo == null) {
-      throw StateError('Missing preview $snippetId. Run dart run tool/generate_native_demos.dart.');
+      throw StateError('Missing preview $snippetId. Restart the development server or rebuild the site.');
     }
     final isConsole = demo.kind == 'console';
     return DemoWindow(

@@ -297,7 +297,6 @@ Run affected Flutter and capture suites from their package directories. Repeat t
 ```sh
 cd website
 dart pub get
-dart run tool/doc_snippets_smoke.dart
 dart run tool/check_snippets.dart
 dart run tool/build.dart
 node tool/verify_site.mjs

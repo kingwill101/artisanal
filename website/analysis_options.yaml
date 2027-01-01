@@ -17,7 +17,7 @@ analyzer:
   exclude:
     - lib/repo_examples/**
     # Generated bundle factories and links to real example
-    # sources (see tool/generate_native_demos.dart). Analyzed in their home
+    # sources (see tool/src/generate_native_demos.dart). Analyzed in their home
     # packages.
     - lib/native_demos_src/**
     - lib/native_widgets_src/**

@@ -30,7 +30,7 @@ Map<String, LiveDemoMeta> liveDemoMetaIndex() => _metaIndex ??= _loadMetaIndex()
 
 Map<String, LiveDemoMeta> _loadMetaIndex() {
   try {
-    // tool/generate_native_demos.dart runs before `jaspr build` and writes
+    // tool/src/generate_native_demos.dart runs before `jaspr build` and writes
     // `.native-demos/live_demo_meta.json` for every native demo. It may be
     // absent under `jaspr serve`; then runnable snippets still render their
     // static source.
@@ -62,7 +62,7 @@ Map<String, LiveDemoMeta> _loadMetaIndex() {
 }
 
 /// Deterministic snippet slug shared with the docs-fence classifier in
-/// `website/tool/generate_native_demos.dart`: docs-relative path without
+/// `website/tool/src/generate_native_demos.dart`: docs-relative path without
 /// extension, lowercased, with `/` and `-` replaced by `_`.
 String snippetDocSlugForPagePath(String pagePath) {
   var relative = pagePath.replaceAll('\\', '/');

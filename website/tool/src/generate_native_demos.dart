@@ -12,7 +12,7 @@ import 'package:path/path.dart' as p;
 import 'demo_source.dart';
 import 'doc_snippets.dart';
 
-const String _generatorPath = 'website/tool/generate_native_demos.dart';
+const String _generatorPath = 'website/tool/src/generate_native_demos.dart';
 
 String _posixRelative(String fromDir, String toPath) {
   var rel = p.relative(toPath, from: fromDir).replaceAll('\\', '/');
@@ -379,8 +379,6 @@ void _writeLiveDemoMeta(String path, List<_NativeDemoEntry> demos) {
     ..createSync(recursive: true)
     ..writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(payload)}\n');
 }
-
-void main(List<String> args) => generate();
 
 void _write(String path, String value) {
   final file = File(path);

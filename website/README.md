@@ -55,7 +55,7 @@ symlinks under lib/. Edit the original files.
 The generator and renderer use the same Markdown syntax. The generator emits
 deferred factories and one metadata index under .native-demos. The client
 creates a fresh instance for every mount. Use `dart run tool/check_snippets.dart`
-for Dart diagnostics mapped to Markdown lines. The production build compiles
+for parser checks and Dart diagnostics mapped to Markdown lines. The production build compiles
 the browser factories. Use `node tool/verify_site.mjs` with Chrome for the
 interactive checks.
 
