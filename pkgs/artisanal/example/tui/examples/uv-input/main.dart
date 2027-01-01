@@ -1,89 +1,3 @@
-/// UV input decoder demo.
-///
-/// Run:
-///   dart run packages/artisanal/example/tui/examples/uv-input/main.dart
-///
-/// Options:
-///   --legacy-input     Use the legacy KeyParser (default is UV decoder)
-///   --uv-renderer      Use the UV renderer (cell-buffer diff)
-library;
-
-import 'package:artisanal/bubbles.dart'
-    hide
-        CodeBlockCommentDelimiters,
-        CodeLanguageProfile,
-        Column,
-        CommonKeyBindings,
-        EditBuffer,
-        EditHistoryCoalescePredicate,
-        EditHistoryController,
-        EditHistoryMarkerBuilder,
-        EditHistoryStateEquals,
-        EditorCoreConfig,
-        EditorState,
-        GraphemePredicate,
-        GraphemeReader,
-        Help,
-        KeyBinding,
-        KeyMap,
-        PasteMsg,
-        Row,
-        Spinner,
-        SpinnerModel,
-        SpinnerTickMsg,
-        Spinners,
-        Text,
-        TextCommandResult,
-        TextCursorCommandResult,
-        TextDecorationLayerKey,
-        TextDecorationRange,
-        TextDiagnosticRange,
-        TextDiagnosticSeverity,
-        TextDocument,
-        TextDocumentChange,
-        TextDocumentEditResult,
-        TextEditResult,
-        TextExtmark,
-        TextExtmarkOptions,
-        TextExtmarkPositionRange,
-        TextExtmarksController,
-        TextHighlightRange,
-        TextHitResult,
-        TextLineCommandResult,
-        TextLineDecoration,
-        TextLineStateCommandExtensions,
-        TextLineStateSnapshot,
-        TextOffsetStateCommandExtensions,
-        TextOffsetStateDocumentEditingExtensions,
-        TextOffsetStateSnapshot,
-        TextPasteChunk,
-        TextPasteChunkStep,
-        TextPasteController,
-        TextPasteMode,
-        TextPastePlan,
-        TextPasteReference,
-        TextPasteReferenceStore,
-        TextPasteSession,
-        TextPatternDiagnosticRule,
-        TextPosition,
-        TextPositionDiagnosticRange,
-        TextSelection,
-        TextSyntaxBuildResult,
-        TextSyntaxChangeWindow,
-        TextSyntaxDecorationPatch,
-        TextSyntaxLineWindow,
-        TextSyntaxProvider,
-        TextSyntaxSession,
-        TextSyntaxSnapshot,
-        TextView,
-        TextViewLine,
-        TextViewport,
-        TextVisualCursorPosition,
-        UndoCommandDecoder,
-        UndoCommandJournalEntry,
-        UndoManager,
-        UndoableCommand;
-
 import 'package:artisanal/artisanal.dart' show Style;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/terminal.dart' as term;
@@ -274,9 +188,6 @@ void main(List<String> args) async {
   if (args.contains('-h') || args.contains('--help')) {
     tui.Cmd.println(''' // tui:allow-stdout
 UV input decoder demo
-
-Usage:
-  dart run packages/artisanal/example/tui/examples/uv-input/main.dart [options]
 
 Options:
   --legacy-input     Use legacy KeyParser input

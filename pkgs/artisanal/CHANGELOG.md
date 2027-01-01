@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fluid now simulates four ink jets on a pressure grid. The previous braille animation remains available as Particle flow.
 - `ConsoleBackend` gains `supportsAnsi` (default false) and
   `readSecretLine()` (default delegates to `readLine()`); `Console.secret`'s
   plain path reads through the secret seam so embedders can mask echoes.
