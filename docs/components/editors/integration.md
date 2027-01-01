@@ -309,31 +309,3 @@ test('inserts through the command registry', () {
   expect(editor.value, 'aXb');
 });
 ```
-
-Recommended layers:
-
-1. Pure unit tests for document/edit functions.
-2. Component tests that call `TextAreaModel.update`.
-3. Provider tests for stale response rejection and incremental changes.
-4. Render tests with ANSI stripped or stable cell-buffer assertions.
-5. A small number of real TTY/manual checks for cursor shape, mouse input, and
-   terminal-specific graphics.
-
-Use injected clocks and `MemoryEditorDocumentStore` for deterministic history
-and persistence tests. Avoid tests that depend on a user's `$EDITOR`, terminal
-size, or live stdin.
-
-## Production checklist
-
-- [ ] Convert external coordinates at the boundary.
-- [ ] Reserve stable gutter width.
-- [ ] Keep the cursor visible after every motion and resize.
-- [ ] Route intent through stable commands.
-- [ ] Group compound edits into transactions.
-- [ ] Reject stale async tooling results.
-- [ ] Separate semantic decorations into layers.
-- [ ] Cap work with `EditorWorkBudget`.
-- [ ] Preview and validate workspace edits before writes.
-- [ ] Mark clean only after a durable save.
-- [ ] Reconcile and clean sidecar records.
-- [ ] Test Unicode graphemes, Windows behavior, resize, and undo/redo.

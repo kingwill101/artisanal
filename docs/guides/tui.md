@@ -33,9 +33,7 @@ Flutter-style state, start with [the widget guide](widgets.md).
 - [Replay + Trace Workflow (OpenCode Example)](#replay--trace-workflow-opencode-example)
 - [UV Renderer Integration](#uv-renderer-integration)
 - [Helper Functions](#helper-functions)
-- [Best Practices](#best-practices)
-- [Import](#import)
-- [Where to go next](#where-to-go-next)
+- [Related guides](#related-guides)
 
 ## The basic loop
 
@@ -213,23 +211,6 @@ parses its styled string into cells, so using positioned regions is not by
 itself a guarantee of lower frame-construction cost. Ultraviolet still compares
 the completed buffer with the previous frame and writes only changed terminal
 cells.
-
-See the runnable examples:
-
-- `pkgs/artisanal/example/tui/frame_view_demo.dart` for a centered counter;
-- `pkgs/artisanal/example/tui/frame_dashboard_demo.dart` for responsive panes,
-  selection, and an overlay.
-
-To compare equivalent two-pane content rendered as one composed string and as
-two positioned regions, run:
-
-```sh
-dart run pkgs/artisanal/benchmark/positioned_frame_benchmark.dart
-```
-
-Treat the result as a local comparison rather than a fixed performance claim.
-The benchmark reports total renderer time and output bytes; both paths still
-use the same Ultraviolet terminal diff.
 
 ### Immutability
 
@@ -734,13 +715,6 @@ await runProgram(
   ),
 );
 ```
-
-The package examples include scripted JSON bridge, raw socket, and browser
-websocket demos:
-
-- `dart run pkgs/artisanal/example/tui/bridge_json_demo.dart`
-- `dart run pkgs/artisanal/example/tui/socket_host_demo.dart --port=2323`
-- `dart run pkgs/artisanal/example/tui/browser_websocket_demo.dart --port=8080`
 
 For a reusable server wrapper, use `BrowserTerminalHostServer.bind(...)` or
 `BrowserTerminalHostServer.serveProgram(...)`. These helpers serve the default
@@ -1706,12 +1680,6 @@ void main() async {
 Use `TuiEvidence.tryParseLine(...)` to decode one line and validate schema
 before feeding it into downstream audit tooling.
 
-For a runnable end-to-end example, use
-`pkgs/artisanal/example/tui/examples/evidence-logging/main.dart` and the matching
-`inspect.dart` helper in the same folder.
-For a built-in runtime event example (render-budget transitions), use
-`pkgs/artisanal/example/tui/examples/evidence-logging/render_budget.dart`.
-
 ## Hot Reload Support
 
 Widget apps can detect and apply live source-code changes without restarting
@@ -2018,30 +1986,10 @@ UpdateResult noCmd(Model model) => (model, null);
 UpdateResult quit(Model model) => (model, Cmd.quit());
 ```
 
-## Best Practices
+## Related guides
 
-1. **Keep Models Immutable** - Use `copyWith` pattern
-2. **Pure View Functions** - No side effects in `view()`
-3. **Use Pattern Matching** - Dart's `switch` expressions are perfect for `update()`
-4. **Choose the Right Command Combiner** - Use `Cmd.batch()` for finite commands; use `ParallelCmd` when including `EveryCmd`/`StreamCmd`
-5. **Handle All Key Types** - Include a default case in your update function
-6. **Clean Up Resources** - Return cleanup commands when needed
-
-## Import
-
-```dart
-// Stable core TUI runtime
-import 'package:artisanal/tui.dart';
-
-// Pre-built TEA components
-import 'package:artisanal/bubbles.dart';
-```
-
-## Where to go next
-
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [widgets.md](widgets.md) - Flutter-like Widget system (the alternative UI model)
-- [replay.md](../behaviors/replay.md) - Replay automation system
-- [bubbles.md](../components/bubbles.md) - TEA-composable interactive components
-- [uv.md](../components/uv.md) - UV renderer integration
-- [markdown.md](../components/markdown.md) - Markdown rendering
+- [Build a TUI with widgets](widgets.md)
+- [Record and replay TUI sessions](../behaviors/replay.md)
+- [Add interactive prompts and components](../components/bubbles.md)
+- [Draw directly with Ultraviolet](../components/uv.md)
+- [Render Markdown in the terminal](../components/markdown.md)

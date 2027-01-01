@@ -754,7 +754,6 @@ for (final source in sources) {
 }
 ```
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [uv.md](uv.md)
+- [Draw directly with Ultraviolet](uv.md)

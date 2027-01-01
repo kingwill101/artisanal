@@ -30,16 +30,33 @@ void main() {
 }
 ```
 
-## Common Helpers
+## Stack rows and align blocks
 
-- Size: `getSize`, `getWidth`, `getHeight`
-- Join: `joinHorizontal`, `joinVertical`
-- Align: `place`, `placeHorizontal`, `placeVertical`
-- Truncate: `truncate`, `truncateLines`, `truncateHeight`
-- Wrap: `wrap`, `wrapLines`
-- ANSI: `stripAnsi`, `visibleLength`
+`joinHorizontal` takes a vertical alignment because neighboring blocks can
+have different heights. `joinVertical` takes a horizontal alignment because
+stacked blocks can have different widths. A vertical gap adds blank rows.
 
-## Truncate Example
+```dart
+final page = Layout.joinVertical(
+  HorizontalAlign.left,
+  ['Resources', 'CPU  72%    RAM  5.2G'],
+  gap: 1,
+);
+```
+
+| Task | Helper |
+| --- | --- |
+| Measure a block in cells | `Layout.getSize(text)` returns a record with `width` and `height`. |
+| Center a block in a fixed area | Use `Layout.place` as above. Pass `whitespace: WhitespaceOptions(chars: '.')` to fill unused space with dots. |
+| Overlay text on a background | `Layout.stack([background, foreground])` treats literal spaces as transparent and styled spaces as opaque. |
+| Wrap each line separately | `Layout.wrapLines(text, width)` |
+| Remove ANSI codes | `Layout.stripAnsi(text)` |
+
+## Truncate to a cell budget
+
+The ellipsis counts toward the width. Truncating a styled string can insert
+a reset before the ellipsis, so apply the style after clipping when the
+ellipsis should match the text.
 
 ```dart full
 import 'package:artisanal/artisanal.dart';
@@ -51,14 +68,7 @@ void main() {
 }
 ```
 
-## Things to keep in mind
+## Related guides
 
-- `truncate` appends a reset before the ellipsis; this can reset styles.
-- `placeHeight` always pads with spaces, even if a fill char is provided.
-- `stack` treats only literal spaces as transparent; styled spaces are opaque.
-
-## Where to go next
-
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [style.md](style.md)
-- [unicode.md](../reference/unicode.md)
+- [Style terminal output](style.md)
+- [Measure terminal text correctly](../reference/unicode.md)

@@ -51,8 +51,7 @@ final drawable = SixelImageDrawable(
 ### Protocol Helpers
 
 The `uv_graphics` module in `ultraviolet` provides low-level helpers for working
-with these protocols directly. The primary source file is
-`pkgs/ultraviolet/lib/src/uv/terminal_graphics.dart`.
+with these protocols directly.
 
 - **`TerminalGraphicsProtocol`**: Enum for `kitty` or `sixel`.
 - **`TerminalGraphicsControl`**: Represents a parsed graphics control sequence.

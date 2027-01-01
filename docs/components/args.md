@@ -900,10 +900,9 @@ void main() async {
 
 ---
 
-## Related Documentation
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [console.md](console.md) - Console I/O operations and styling
-- [style.md](style.md) - Text styling and formatting
-- [tui.md](../guides/tui.md) - Interactive terminal applications
-- [architecture.md](../concepts/architecture.md) - System architecture
+- [Print and prompt from a CLI](console.md)
+- [Style terminal output](style.md)
+- [Build a TUI with the TEA runtime](../guides/tui.md)
+- [How Artisanal fits together](../concepts/architecture.md)

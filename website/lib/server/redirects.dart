@@ -1,7 +1,4 @@
-/// Cloudflare `_redirects` rules, ported from the old
-/// `website/static/_redirects` data (57 rules: 24 legacy uppercase doc URLs +
-/// 33 flat→category IA moves). The site tool writes this file into the
-/// Jaspr output root at build time and a dev route serves it too.
+/// Cloudflare redirects for old documentation routes.
 class RedirectRule {
   const RedirectRule(this.from, this.to);
   final String from;
@@ -20,7 +17,7 @@ const List<RedirectRule> legacyUppercaseRedirects = [
   RedirectRule('/docs/INLINE_TUI', '/docs/inline_tui'),
   RedirectRule('/docs/IO_COMPONENTS', '/docs/io_components'),
   RedirectRule('/docs/LAYOUT', '/docs/layout'),
-  RedirectRule('/docs/LIQUID', '/docs/liquid'),
+  RedirectRule('/docs/LIQUID', '/docs/docs_index'),
   RedirectRule('/docs/MARKDOWN', '/docs/markdown'),
   RedirectRule('/docs/RENDERER', '/docs/renderer'),
   RedirectRule('/docs/REPLAY', '/docs/replay'),
@@ -54,9 +51,13 @@ const List<RedirectRule> iaCategoryRedirects = [
   RedirectRule('/docs/inline_tui', '/docs/behaviors/inline_tui'),
   RedirectRule('/docs/io_components', '/docs/components/io_components'),
   RedirectRule('/docs/layout', '/docs/components/layout'),
-  RedirectRule('/docs/liquid', '/docs/guides/experimental/liquid'),
+  RedirectRule('/docs/liquid', '/docs/docs_index'),
+  RedirectRule('/docs/guides/experimental/liquid', '/docs/docs_index'),
   RedirectRule('/docs/markdown', '/docs/components/markdown'),
-  RedirectRule('/docs/math_rendering_design', '/docs/reference/math_rendering_design'),
+  RedirectRule('/docs/math_rendering_design', '/docs/components/markdown'),
+  RedirectRule('/docs/reference/math_rendering_design', '/docs/components/markdown'),
+  RedirectRule('/docs/concepts', '/docs/concepts/architecture'),
+  RedirectRule('/docs/behaviors', '/docs/docs_index'),
   RedirectRule('/docs/program_status', '/docs/reference/program_status'),
   RedirectRule('/docs/renderer', '/docs/concepts/renderer'),
   RedirectRule('/docs/replay', '/docs/behaviors/replay'),

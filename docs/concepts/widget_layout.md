@@ -67,6 +67,10 @@ parent constraints invalid to preserve that discrepancy.
 
 ## Flex allocation
 
+Compare the widths of the flexible children and the space left for the spacer.
+
+<ExampleEmbed embedded="true" category="widgets" slug="flex_layout" />
+
 `Row` and `Column` apply their explicit extents before measuring flex children.
 They subtract fixed child extents and gaps, then distribute whole terminal cells.
 
@@ -119,6 +123,10 @@ same rule. For an explicit empty row between items, use `separator: '\n\n'`.
 
 ## Parent-aware builders
 
+Switch between Preview and Split to change the available width. Watch which layout the builder selects.
+
+<ExampleEmbed embedded="true" category="widgets" slug="layout_builder" />
+
 `LayoutBuilder` receives the constraints its immediate render parent supplies
 during layout. Padding, borders, explicit dimensions, and flex allocation have
 already affected those constraints. For example, inside a 24-cell container
@@ -139,52 +147,83 @@ layout themselves.
 whole terminal viewport. `LayoutBuilder` no longer substitutes viewport
 dimensions for parent constraints.
 
-## Alignment geometry
+## Align a label inside a box
 
-`Align` resolves its own allocation before laying out its child. An implicit
-dimension fills a bounded parent axis and shrink-wraps an unbounded axis;
-explicit dimensions still respect parent minimum and maximum bounds.
+Both boxes are 24 cells wide. The first centers the two letters in `OK`.
+The second centers an eight-cell box containing the same letters. The first
+label starts in column 12 and the second in column 9. Use the ruler to check.
 
-Alignment uses the child's allocated size, including reserved blank space, not
-just the number of visible characters it paints. Sparse paint is fitted to that
-child allocation before positioning, so text and hit regions share one origin.
-Cell-centering uses consistent integer rounding.
+```dart full
+import 'package:artisanal_widgets/app.dart';
+import 'package:artisanal_widgets/widgets.dart';
 
-A mounted `Align.view()` uses its existing render object. A standalone view has
-no parent constraints and uses the corresponding unconstrained sizing path.
+ArtisanalApp buildDemo() {
+  Widget center(Widget child) => Container(
+    width: 24,
+    height: 3,
+    child: Align(alignment: Alignment.center, child: child),
+  );
 
-## Stack clipping and positioning
+  return ArtisanalApp(
+    home: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('|123456789012345678901234|'),
+        center(Text('OK')),
+        center(SizedBox(width: 8, child: Text('OK'))),
+      ],
+    ),
+  );
+}
 
-Stack painting and hit testing are bounded by its allocated rectangle.
-Positioned children may extend beyond it, but clipped cells cannot receive
-pointer hits. Negative offsets are supported and rounded as signed cell
-positions, rather than clamped to zero.
-
-Opposite insets, such as `left` and `right`, stretch a child against the
-**allocated** stack size after parent constraints apply. `StackFit.loose`
-loosens child minima, `expand` fills bounded axes, and `passthrough` retains
-the effective constraints.
-
-Only `Overflow.clip` is supported by the current stack compositor.
-`Overflow.visible` now throws `UnsupportedError` rather than silently clipping.
-Use an ancestor `Overlay` for popups that need to extend beyond a component.
-
-Fractional dimensions are quantized for terminal painting. Prefer integer-cell
-dimensions when exact boundary alignment is important.
-
-## Testing a layout
-
-Check allocated render-object rectangles and child constraints, not only whether
-a substring appears in the output. Important cases include:
-
-- Parent smaller or larger than the child's requested size.
-- Padding, border, or margins consuming most of the allocation.
-- Unequal flex weights, one spare cell, and mixed tight/loose children.
-- Resizing the same mounted tree.
-- Painting, scroll metrics, and pointer positions agreeing with measured bounds.
-
-Run the layout regression suite from the repository root:
-
-```sh
-dart test pkgs/artisanal_widgets/test/layout
+Future<void> main() async {
+  await runWidgetApp(buildDemo());
+}
 ```
+
+`Align` centers the space allocated to its child. If a label looks off
+center, check the width of its wrapper. On an axis with a finite maximum,
+`Align` fills the available space by default. On an unbounded axis it sizes
+itself to the child.
+
+## Position and clip a layer
+
+Read the first and last rows of this 20-cell stack. The label starts two
+cells outside the left edge, so only `CDE` is visible. The bottom row leaves
+two cells on each side, giving the bar 16 cells.
+
+```dart full
+import 'package:artisanal_widgets/app.dart';
+import 'package:artisanal_widgets/widgets.dart';
+
+ArtisanalApp buildDemo() => ArtisanalApp(
+  home: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('12345678901234567890'),
+      Stack(
+        width: 20,
+        height: 3,
+        children: [
+          Positioned(left: -2, top: 0, child: Text('ABCDE')),
+          Positioned(
+            left: 2,
+            right: 2,
+            bottom: 0,
+            child: Text('================'),
+          ),
+        ],
+      ),
+    ],
+  ),
+);
+
+Future<void> main() async {
+  await runWidgetApp(buildDemo());
+}
+```
+
+A `Positioned` child with both `left` and `right` stretches across the
+remaining width. Use whole cells for exact offsets. Clipped cells cannot
+receive pointer input. For a popup that extends past the stack, put it in
+an ancestor `Overlay`. Setting `Overflow.visible` throws `UnsupportedError`.

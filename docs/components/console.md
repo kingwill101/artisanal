@@ -4,12 +4,6 @@
 for status messages, questions, tables, progress, and errors without managing
 ANSI sequences or terminal capabilities yourself.
 
-For concurrent tasks, use `ConsoleDefaults.runWithBackend(backend, body)`
-to scope the defaults for consoles created inside `body`, including after
-an `await`. Existing consoles keep their original callbacks. For styled
-helpers such as `Println`, use `runWithWriter(renderer, body)` from
-`package:artisanal/style.dart`. Both scopes can be nested.
-
 ## Quick start
 
 ```dart full
@@ -39,15 +33,10 @@ void main() {
 }
 ```
 
-## Creating a Console
+## Configure a console
 
-### Default Console
-
-```dart
-final console = Console();
-```
-
-### Custom Configuration
+Use `Console()` for the current terminal. To preview a narrow terminal or
+disable interactive prompts in a script, set the width and input mode explicitly.
 
 ```dart
 final console = Console(
@@ -76,45 +65,28 @@ final console = Console(
 ### Basic Output
 
 ```dart
-console.writeln('Hello, World!');
 console.write('Loading...');
-console.newLine(2);
-
-console.writelnErr('Error message');
-console.writeErr('Error details');
+console.writeln(' done');
+console.newLine();
+console.writelnErr('Missing configuration');
 ```
 
 ### Formatted Output
 
-```dart
-console.title('Main Title');
-console.section('Section Header');
-console.text('This is some indented text');
+Group a list under a section heading. Use `info`, `success` and `warn` for
+individual status lines.
 
-console.listing([
-  'First item',
-  'Second item',
-  'Third item',
-]);
+```dart full
+import 'package:artisanal/artisanal.dart';
+
+void main() {
+  final console = Console();
+  console.title('Release');
+  console.section('Packages');
+  console.listing(['artisanal', 'artisanal_widgets']);
+  console.success('Checks passed');
+}
 ```
-
-### Message Blocks
-
-```dart
-console.line('This is a plain line');
-console.info('This is an information message');
-console.success('Operation completed successfully');
-console.comment('This is a comment');
-console.question('This is a question');
-console.warn('This is a warning');
-console.error('An error occurred');
-console.note('This is a note');
-console.caution('This is a caution');
-console.verbose('Verbose message (only in verbose mode)');
-console.debug('Debug message (only in debug mode)');
-```
-
-These methods print directly in color without label prefixes, matching Laravel Artisan.
 
 ### Alert Boxes
 
@@ -139,15 +111,17 @@ with multiple paragraphs.
 
 Use Symfony/Laravel-style tags for inline styling:
 
-```dart
-console.writeln('<info>Information message</info>');
-console.writeln('<comment>Comment</comment>');
-console.writeln('<question>Question?</question>');
-console.writeln('<error>Error message</error>');
-console.writeln('<success>Success!</success>');
-console.writeln('<warning>Warning</warning>');
-console.writeln('<alert>Alert!</alert>');
-console.writeln('<muted>Muted text</muted>');
+```dart full
+import 'package:artisanal/artisanal.dart';
+
+void main() {
+  final console = Console();
+  console.writeln('<info>Information message</info>');
+  console.writeln('<comment>Comment</comment>');
+  console.writeln('<question>Question?</question>');
+  console.writeln('<error>Error message</error>');
+  console.writeln('<success>Success!</success>');
+}
 ```
 
 Tags automatically map to the active `OutputTheme` semantic colors.
@@ -293,13 +267,19 @@ if (tasks.success) {
 
 ### Tables
 
-```dart
-console.table([
-  ['Name', 'Email', 'Role'],
-  ['John Doe', 'john@example.com', 'Admin'],
-  ['Jane Smith', 'jane@example.com', 'User'],
-  ['Bob Johnson', 'bob@example.com', 'Guest'],
-]);
+```dart full
+import 'package:artisanal/artisanal.dart';
+
+void main() {
+  final console = Console();
+  console.table(
+    headers: ['Package', 'Tests'],
+    rows: [
+      ['Core', 42],
+      ['Widgets', 18],
+    ],
+  );
+}
 ```
 
 ### Trees
@@ -670,18 +650,47 @@ final console = Console(
 );
 ```
 
-### Custom I/O Callbacks
+### Route output from concurrent tasks
 
-```dart
-final output = <String>[];
-final console = Console(
-  out: (line) => output.add(line),
-  err: (line) => output.add(line),
-  readLine: () => 'user input',
-);
+For concurrent tasks, use `ConsoleDefaults.runWithBackend(backend, body)`
+to scope the defaults for consoles created inside `body`, including after
+an `await`. Existing consoles keep their original callbacks. For styled
+helpers such as `Println`, use `runWithWriter(renderer, body)` from
+`package:artisanal/style.dart`. Both scopes can be nested.
+
+### Compare standard output and errors
+
+Capture each stream separately to test which messages a shell pipeline
+receives. Here the filename goes to standard output and the diagnostic goes
+to standard error.
+
+```dart full
+import 'package:artisanal/artisanal.dart';
+
+void main() {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final console = Console(out: out.write, err: err.write);
+  console.writeln('report.csv');
+  console.writelnErr('Skipped row 3');
+  print('stdout: ${out.toString().trim()}');
+  print('stderr: ${err.toString().trim()}');
+}
 ```
 
----
+### Compare status messages
+
+```dart full
+import 'package:artisanal/artisanal.dart';
+
+void main() {
+  final console = Console();
+  console.info('Checking release');
+  console.success('Tests passed');
+  console.warn('Missing changelog');
+  console.error('Publish cancelled');
+}
+```
 
 ## Integration with Args
 
@@ -710,11 +719,10 @@ class MyCommand extends Command<void> {
 
 ---
 
-## Related Documentation
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [args.md](args.md) - Command runner and argument parsing
-- [style.md](style.md) - Text styling and formatting
-- [tui.md](../guides/tui.md) - Interactive terminal applications
-- [architecture.md](../concepts/architecture.md) - System architecture
-- [io_components.md](io_components.md) - Console components helper
+- [Build commands and subcommands](args.md)
+- [Style terminal output](style.md)
+- [Build a TUI with the TEA runtime](../guides/tui.md)
+- [How Artisanal fits together](../concepts/architecture.md)
+- [Use higher-level console components](io_components.md)

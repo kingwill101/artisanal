@@ -9,51 +9,55 @@ the terminal's color capabilities. The API is inspired by Go's
 
 The Style system is designed around a fluent API where each method returns the Style instance, allowing method chaining:
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
-final style = Style()
-    .bold()
-    .foreground(Colors.green)
-    .padding(1, 2)
-    .border(Border.rounded)
-    .width(40);
+void main() {
+  final style = Style()
+      .bold()
+      .foreground(Colors.green)
+      .padding(1, 2)
+      .border(Border.rounded)
+      .width(40);
 
-print(style.render('Hello World'));
+  print(style.render('Hello World'));
+}
 ```
 
 ## Common styling patterns
 
 ### Basic Text Styling
 
-```dart
+```dart full
 import 'package:artisanal/style.dart';
 
-// Bold green text
-final success = Style()
-    .bold()
-    .foreground(Colors.success)
-    .render('Operation completed!');
+void main() {
+  // Bold green text
+  final success = Style()
+      .bold()
+      .foreground(Colors.success)
+      .render('Operation completed!');
 
-// Red error with background
-final error = Style()
-    .foreground(Colors.white)
-    .background(Colors.error)
-    .padding(0, 1)
-    .render(' ERROR ');
+  // Red error with background
+  final error = Style()
+      .foreground(Colors.white)
+      .background(Colors.error)
+      .padding(0, 1)
+      .render(' ERROR ');
 
-// Styled box
-final box = Style()
-    .foreground(Colors.cyan)
-    .border(Border.rounded)
-    .padding(1, 2)
-    .width(30)
-    .align(HorizontalAlign.center)
-    .render('Welcome!');
+  // Styled box
+  final box = Style()
+      .foreground(Colors.cyan)
+      .border(Border.rounded)
+      .padding(1, 2)
+      .width(30)
+      .align(HorizontalAlign.center)
+      .render('Welcome!');
 
-print(success);
-print(error);
-print(box);
+  print(success);
+  print(error);
+  print(box);
+}
 ```
 
 ### Pre-set String Values
@@ -113,13 +117,6 @@ This is separate from ASCII-art fonts. Widget applications can use
 expand each character into a multi-cell glyph. That matches Nocterm's
 selectable ASCII-font model without treating an ASCII glyph map as a terminal
 typeface or `TextStyle` property.
-
-For a runnable comparison of these APIs, including nested and selectable text,
-run:
-
-```sh
-dart run pkgs/artisanal_widgets/example/text_style/main.dart
-```
 
 ---
 
@@ -814,143 +811,43 @@ list.offset(1, -1);  // Skip first and last
 
 ## Layout Composition
 
-The `Layout` class provides utilities for composing styled blocks:
-
-### Join Horizontal
-
-Place blocks side by side:
+Render each styled block first, then join the resulting strings. For
+example, align two panels at their top edges and leave two cells between
+them.
 
 ```dart
-import 'package:artisanal/style.dart';
-
-final left = Style()
-    .border(Border.rounded)
-    .width(20)
-    .render('Left panel');
-
-final right = Style()
-    .border(Border.rounded)
-    .width(20)
-    .render('Right panel');
-
-final combined = Layout.joinHorizontal(
+final panel = Style().border(Border.rounded).width(20);
+final row = Layout.joinHorizontal(
   VerticalAlign.top,
-  [left, right],
-  gap: 2,  // Optional gap between blocks
+  [panel.render('CPU\n72%'), panel.render('RAM\n5.2G')],
+  gap: 2,
 );
+print(row);
 ```
 
-### Join Vertical
-
-Stack blocks vertically:
-
-```dart
-final header = Style()
-    .bold()
-    .align(HorizontalAlign.center)
-    .width(40)
-    .render('Header');
-
-final content = Style()
-    .width(40)
-    .render('Content goes here...');
-
-final page = Layout.joinVertical(
-  HorizontalAlign.left,
-  [header, content],
-  gap: 1,
-);
-```
-
-### Place Content
-
-Position content within a container:
-
-```dart
-final centered = Layout.place(
-  width: 80,
-  height: 24,
-  horizontal: HorizontalAlign.center,
-  vertical: VerticalAlign.center,
-  content: 'Centered!',
-);
-
-// With custom whitespace
-final fancy = Layout.place(
-  width: 40,
-  height: 10,
-  horizontal: HorizontalAlign.center,
-  vertical: VerticalAlign.center,
-  content: 'Hello',
-  whitespace: WhitespaceOptions(
-    chars: '.',
-    foreground: Colors.muted,
-  ),
-);
-```
-
-### Stack Layers
-
-Overlay blocks with transparency:
-
-```dart
-final background = Style()
-    .background(Colors.gray800)
-    .width(40)
-    .height(10)
-    .render('');
-
-final foreground = Style()
-    .foreground(Colors.white)
-    .render('Overlay text');
-
-final layered = Layout.stack([background, foreground]);
-```
-
-### Utility Functions
-
-```dart
-Layout.visibleLength('Hello')      // 5 (ignores ANSI codes)
-Layout.width('Line 1\nLonger')     // Width of widest line
-Layout.height('Line 1\nLine 2')    // Number of lines
-Layout.size('Text\nHere')          // (width, height) tuple
-
-Layout.pad('Hello', 10)            // Pad right to width
-Layout.padLeft('Hello', 10)        // Pad left to width
-Layout.center('Hello', 10)         // Center within width
-
-Layout.truncate('Long text', 5)    // Truncate with ellipsis
-Layout.wrap('Long text here', 10)  // Word wrap to width
-
-Layout.stripAnsi('\x1b[31mRed\x1b[0m')  // Returns 'Red'
-```
-
----
+See [Arrange terminal content](layout.md) for vertical joins, centering,
+overlays and truncation.
 
 ## Rendering and Color Degradation
 
 ### Color Profile Detection
 
-Colors automatically degrade based on terminal capabilities:
+`Style.renderTo(renderer, text)` uses the renderer’s color profile and
+background setting for that call, writes the result, then leaves the
+style’s original settings intact. For a string you plan to write yourself,
+set the target profile before calling `render`.
 
 ```dart
-final style = Style().foreground(BasicColor('#ff5500'));
-
-// TrueColor terminal: Uses exact RGB
-style.colorProfile = ColorProfile.trueColor;
-
-// 256-color terminal: Finds nearest ANSI-256 color
-style.colorProfile = ColorProfile.ansi256;
-
-// 16-color terminal: Finds nearest basic ANSI color
-style.colorProfile = ColorProfile.ansi;
-
-// No color: Strips all color codes
-style.colorProfile = ColorProfile.noColor;
-
-// Plain text: Strips all ANSI codes
-style.colorProfile = ColorProfile.ascii;
+final warning = Style().bold().foreground(BasicColor('#ff5500'));
+warning.colorProfile = ColorProfile.noColor;
+final monochrome = warning.render('Warning'); // Keeps bold.
+warning.colorProfile = ColorProfile.ascii;
+final plain = warning.render('Warning'); // Removes all ANSI styling.
 ```
+
+Use `ansi` for 16 colors, `ansi256` for an indexed palette or `trueColor`
+for RGB. See [Adapt colors to the terminal](../behaviors/colorprofile.md)
+for environment detection and downsampling existing ANSI text.
 
 ### Light/Dark Background
 
@@ -963,16 +860,6 @@ final style = Style()
 
 style.hasDarkBackground = true;   // Uses dark variant
 style.hasDarkBackground = false;  // Uses light variant
-```
-
-### Rendering to a Renderer
-
-```dart
-final style = Style().bold();
-final renderer = SomeRenderer();
-
-// Temporarily adopts renderer's profile and writes output
-style.renderTo(renderer, 'Text');
 ```
 
 ### Static Utilities
@@ -1447,9 +1334,8 @@ final output = Style().render(text);
 - `renderTo(Renderer, [text])` - Render with renderer's settings
 - `toString()` - Render pre-set string or debug representation
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [console.md](console.md) - Console output and tags
-- [layout.md](layout.md) - Layout helpers
-- [colorprofile.md](../behaviors/colorprofile.md) - Color capability detection
+- [Print and prompt from a CLI](console.md)
+- [Arrange terminal content](layout.md)
+- [Adapt colors to the terminal](../behaviors/colorprofile.md)

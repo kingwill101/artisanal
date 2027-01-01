@@ -577,8 +577,3 @@ final parser = ArgParser()
 final config = ReplayHarnessConfig.fromArgResults(parser.parse(args));
 final resolved = await loadReplayPlan(config: config);
 ```
-
-### References
-
-- **`pkgs/artisanal/example/tui/examples/harness_demo/main.dart`** — minimal example (10 lines of app code).
-- **`pkgs/artisanal/lib/src/tui/replay_harness_mixin.dart`** — source of `ReplayHarnessMixin`, `ProfileHarnessMixin`, `HarnessCommandsMixin`.

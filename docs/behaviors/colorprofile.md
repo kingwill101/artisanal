@@ -45,8 +45,7 @@ Detection respects common env vars:
 - `Profile.ascii` strips color parameters but preserves bold/underline.
 - `NO_COLOR` only reduces output when stdout is a TTY.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [style.md](../components/style.md)
-- [renderer.md](../concepts/renderer.md)
+- [Style terminal output](../components/style.md)
+- [Choose where output goes](../concepts/renderer.md)

@@ -8,14 +8,12 @@ renderer for documents. Choose based on the output you need:
 - `package:artisanal/glamour.dart`: high-fidelity rendering with
   theme-driven formatting.
 
-Use the ANSI renderer for fast, minimal output. Use Glamour for rich,
-document-style rendering.
+## Render math
 
 Math is registered on the shared markdown parser. `markdownToAnsi`,
 `MarkdownRenderer`, `MarkdownText`, GitHub CLI issue/PR bodies, and the
 Artisanal editor preview all render `\(…\)`, `\[…\]`, `$$…$$`, and `$…$`
-(when it is not currency) without calling `renderMath` yourself. See the
-[math rendering notes](../reference/math_rendering_design.md).
+(when it is not currency) without calling `renderMath` yourself.
 
 ## Nested blockquotes
 
@@ -342,26 +340,8 @@ Warning :warning: - Check the docs
 
 Supported shortcodes follow the GitHub emoji specification, with rendering that respects the current theme's color palette. Emoji display varies by terminal capability, with fallbacks to shortcode text where emoji rendering is unavailable.
 
-### ANSI vs Glamour Renderer Comparison
+## Related guides
 
-| Feature | ANSI Renderer (`markdown.dart`) | Glamour Renderer (`glamour.dart`) |
-|---------|---------------------------------|-----------------------------------|
-| **Speed** | Faster - lightweight parsing | Moderate - theme processing overhead |
-| **Tables** | Width-bounded cell wrapping and alignment | Dynamic column widths, alignment hints |
-| **Code blocks** | Syntax highlighting only | Chroma-integrated with theme adaptation |
-| **Nesting** | Supported, basic indentation | Enhanced indentation with per-level control |
-| **Blockquotes** | Nested `│ ` borders around all child blocks | Styled with border markers and nesting |
-| **Headings** | Color per level | Full theme-driven styling with backgrounds |
-| **Customization** | Style options per render | Comprehensive theme system |
-| **Inline HTML** | Scoped containers and semantic styles | Semantic style mapping |
-| **Link handling** | Standard and OSC 8 | Standard, OSC 8, and themed styling |
-| **Emoji support** | Basic shortcodes | Full GitHub shortcode set with theme awareness |
-| **Horizontal rules** | Static characters | Theme-adaptive formats |
-| **Best for** | Logs, inline docs, speed-critical | Documents, reports, rich output |
-
-### Related Docs
-
-- [style.md](style.md) - Style system for terminal output
-- [console.md](console.md) - Console output and markdown integration  
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [terminal.md](terminal.md)
+- [Style terminal output](style.md)
+- [Print and prompt from a CLI](console.md)
+- [Work with the terminal](terminal.md)

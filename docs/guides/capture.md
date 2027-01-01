@@ -11,24 +11,25 @@ required.
 
 ## Quick start
 
-From the repository root, save the nested Markdown fixture:
+Install the capture CLI and save a Markdown document as a cell snapshot.
 
 ```sh
-dart run pkgs/artisanal_capture/bin/artisanal_capture.dart render \
-  pkgs/artisanal_capture/example/scenarios/nested_quotes.md \
-  --columns 66 --format capture --output nested-quotes.json
+dart pub add artisanal_capture
+dart run artisanal_capture render \
+  notes.md \
+  --columns 66 --format capture --output notes.json
 ```
 
 Then export it using fonts available on your machine:
 
 ```sh
-dart run pkgs/artisanal_capture/bin/artisanal_capture.dart render \
-  nested-quotes.json --input-format capture \
+dart run artisanal_capture render \
+  notes.json --input-format capture \
   --font /path/to/Mono-Regular.ttf \
   --font-bold /path/to/Mono-Bold.ttf \
   --font-italic /path/to/Mono-Italic.ttf \
   --font-bold-italic /path/to/Mono-BoldItalic.ttf \
-  --font-size 16 --padding 16 --output nested-quotes.png
+  --font-size 16 --padding 16 --output notes.png
 ```
 
 `--format html` embeds the exact PNG in a self-contained, script-free preview.

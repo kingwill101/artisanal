@@ -185,10 +185,9 @@ bash: put the same `printf` in `PROMPT_COMMAND`. fish: run it from
 - `moveCursor()` and `cursorToColumn()` use 1-based coordinates.
 - Shared stdin keeps the event loop alive; call `shutdownSharedStdinStream()` when done.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [program_status.md](../reference/program_status.md) - OSC 7501 program status reports
-- [renderer.md](../concepts/renderer.md)
-- [uv.md](uv.md)
-- [tui.md](../guides/tui.md)
+- [Program Status Protocol (OSC 7501)](../reference/program_status.md)
+- [Choose where output goes](../concepts/renderer.md)
+- [Draw directly with Ultraviolet](uv.md)
+- [Build a TUI with the TEA runtime](../guides/tui.md)

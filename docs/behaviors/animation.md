@@ -5,6 +5,11 @@ animation schedules a tick, updates its value when that message arrives, and
 stops scheduling ticks when it is complete. This keeps animation state visible
 to the normal update and testing pipeline.
 
+
+Press `a` to replay the color transition. Press `f` twice to fade out and back in.
+
+<ExampleEmbed embedded="true" category="widgets" slug="animated_tint" />
+
 ## Core Concepts
 
 ### TEA-Native Lifecycle
@@ -164,6 +169,10 @@ but accept a `Listenable` / `ValueListenable` instead of an `Animation`,
 making them useful for any change-notifier source beyond `AnimationController`.
 
 ### ImplicitlyAnimated Widgets
+
+Press `+` or `-` to change the target width. Press again mid-transition to see how the box responds.
+
+<ExampleEmbed embedded="true" category="widgets" slug="implicitly_animated" />
 
 `ImplicitlyAnimatedWidget` (and its companion `AnimatedWidgetBaseState`)
 provide a higher-level pattern for widgets that animate to a **new target

@@ -157,10 +157,9 @@ renderer.render(result);
 See [uv.md → Post-Processing Filters](../components/uv.md#post-processing-filters) for the
 full filter catalog and `BufferRenderSink` usage.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [terminal.md](../components/terminal.md)
-- [style.md](../components/style.md)
-- [colorprofile.md](../behaviors/colorprofile.md)
-- [uv.md](../components/uv.md) - UV system and buffer filter pipeline
+- [Work with the terminal](../components/terminal.md)
+- [Style terminal output](../components/style.md)
+- [Adapt colors to the terminal](../behaviors/colorprofile.md)
+- [Draw directly with Ultraviolet](../components/uv.md)

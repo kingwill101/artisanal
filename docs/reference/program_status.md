@@ -86,7 +86,6 @@ records. Reports are untrusted input: titles/messages stay plain text, and
 hosts should disarm bidi/invisible formatting, label the source terminal, and
 keep external effects rate-limited.
 
-- Example: `dart run pkgs/artisanal/example/program_status_demo.dart` (or `--self-check` for a headless run); Ghostty (libghostty) and Rex are known consumers of OSC 7501.
 
 ## Follow-ups
 

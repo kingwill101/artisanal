@@ -41,7 +41,6 @@ void main() {
 - Width is minimal and approximate; complex emoji sequences may be undercounted.
 - Emoji width is a global setting; set it once at startup.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [layout.md](../components/layout.md)
+- [Arrange terminal content](../components/layout.md)

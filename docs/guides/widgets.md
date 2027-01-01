@@ -31,13 +31,13 @@ class HelloApp extends StatelessWidget {
   }
 }
 
-void main() async {
-  await runWidgetApp(
-    ArtisanalApp(
-      title: 'Hello widgets',
-      home: HelloApp(),
-    ),
-  );
+ArtisanalApp buildDemo() => ArtisanalApp(
+  title: 'Hello widgets',
+  home: HelloApp(),
+);
+
+Future<void> main() async {
+  await runWidgetApp(buildDemo());
 }
 ```
 
@@ -270,7 +270,7 @@ await runWatchedArtisanalApp(
 
 To expose the same reload flow through the browser host, use
 `serveWatchedArtisanalAppInBrowser(...)`. See
-[`pkgs/artisanal_widgets/example/browser_host/main.dart`](https://github.com/kingwill101/artisanal/blob/artisanal/pkgs/artisanal_widgets/example/browser_host/main.dart)
+[Browser host example](https://github.com/kingwill101/artisanal/blob/artisanal/pkgs/artisanal_widgets/example/browser_host/main.dart)
 for a complete example.
 
 The watched browser/socket host wrappers also expose `close(force: true)` when
@@ -762,6 +762,10 @@ setTheme(customTheme);
 
 ## Layout Widgets
 
+Compare how the same children align in a row and in a column.
+
+<ExampleEmbed embedded="true" category="widgets" slug="row_column" />
+
 Implemented layout widgets are grouped as follows:
 
 - **Core text/display:** `Text`, `Text.rich`, `RichText`, `Label`, `Icon`,
@@ -881,14 +885,6 @@ rectangular and resize with wrapped text instead of being wrapped themselves.
 
 `SelectableText` and `SelectableRichText` accept the same `textStyle`
 overlay, including nested `TextSpan` inheritance.
-
-Run the complete showcase to see immutable updates, `Style` composition,
-nested inheritance and resets, selectable spans, decorations, and ASCII-art
-fonts together:
-
-```sh
-dart run pkgs/artisanal_widgets/example/text_style/main.dart
-```
 
 ### ASCII text and selectable fonts
 
@@ -1413,6 +1409,10 @@ Expanded(
 ---
 
 ## Focus Widgets
+
+Click a button and watch its focus indicator. Press Tab to move focus.
+
+<ExampleEmbed embedded="true" category="widgets" slug="buttons" />
 
 ### FocusController
 
@@ -2184,8 +2184,6 @@ collisions with bubbles components that expose `Alert`, `Panel`, and `ListItem`.
 - Sliders: `Slider`, `RangeSlider`, `RangeValues`
 - Indicators: `LinearProgressIndicator`, `CircularProgressIndicator`
 
-Each port has a focused example under `pkgs/artisanal_widgets/example/` and a
-dedicated component test file under `pkgs/artisanal_widgets/test/components/`.
 
 `PopupMenuButton` caps its menu to the rows available below the trigger
 (override with `menuMaxHeight`, in rows including border) and scrolls the
@@ -3308,29 +3306,9 @@ Divider(width: 60, char: '═')
 Spacer(size: 10)
 ```
 
-### Alignment Constants
+## Related guides
 
-```dart
-// Horizontal
-HorizontalAlign.left
-HorizontalAlign.center
-HorizontalAlign.right
-
-// Vertical
-VerticalAlign.top
-VerticalAlign.center
-VerticalAlign.bottom
-
-// Flutter-like alignment
-Alignment.topLeft
-Alignment.center
-Alignment.bottomRight
-```
-
-## Where to go next
-
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [tui.md](tui.md) - TEA programming model (the alternative to the Widget system)
-- [uv.md](../components/uv.md) - UV renderer
-- [animation.md](../behaviors/animation.md) - Animation timeline and tween system
-- [testing.md](testing.md) - Widget testing infrastructure
+- [Build a TUI with the TEA runtime](tui.md)
+- [Draw directly with Ultraviolet](../components/uv.md)
+- [Add animation to a widget app](../behaviors/animation.md)
+- [Test widget apps](testing.md)

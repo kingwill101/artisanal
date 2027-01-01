@@ -85,8 +85,7 @@ Future<void> main() async {
 - `spin()` falls back to non-animated output when `interactive` is false.
 - `line()` and `rule()` use terminal width to size their output.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [console.md](console.md)
-- [bubbles.md](bubbles.md)
+- [Print and prompt from a CLI](console.md)
+- [Add interactive prompts and components](bubbles.md)

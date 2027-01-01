@@ -1574,9 +1574,8 @@ MouseMode, MouseButton
 TerminalCapabilities
 ```
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [terminal.md](terminal.md) - Terminal abstraction
-- [terminal_graphics.md](terminal_graphics.md) - Sixel / Kitty / iTerm2 image protocols
-- [charting.md](charting.md) - Charting primitives
+- [Work with the terminal](terminal.md)
+- [Show images in the terminal](terminal_graphics.md)
+- [Draw charts in the terminal](charting.md)

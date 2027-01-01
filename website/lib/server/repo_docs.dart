@@ -137,11 +137,9 @@ String normalizeDocSlug(String id) {
 /// Published docs missing from this list are appended alphabetically by id.
 const List<String> sidebarDocOrder = [
   'docs_index',
-  'concepts/index',
   'concepts/architecture',
   'concepts/renderer',
   'concepts/widget_layout',
-  'behaviors/index',
   'behaviors/animation',
   'behaviors/colorprofile',
   'behaviors/inline_tui',
@@ -167,10 +165,8 @@ const List<String> sidebarDocOrder = [
   'guides/widgets',
   'guides/testing',
   'guides/capture',
-  'guides/experimental/liquid',
   'reference/unicode',
   'reference/program_status',
-  'reference/math_rendering_design',
   'reference/diff_rebuild',
 ];
 

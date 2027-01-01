@@ -277,8 +277,7 @@ Use `options: [textareaPromptOptions]` for full-screen editing or `options: [pro
 - Text area prompts use `ctrl+s` to submit and `esc` to cancel by default.
 - `RenderConfig` should match terminal width for display components.
 
-## Where to go next
+## Related guides
 
-- [docs_index.md](../docs_index.md) - Full documentation index
-- [tui.md](../guides/tui.md)
-- [io_components.md](io_components.md)
+- [Build a TUI with the TEA runtime](../guides/tui.md)
+- [Use higher-level console components](io_components.md)
