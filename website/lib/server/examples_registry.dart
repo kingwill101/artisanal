@@ -25,13 +25,14 @@ class ExampleEntry {
 
   factory ExampleEntry.fromJson(Map<String, Object?> json) {
     final browser = (json['browser'] as Map<String, Object?>?) ?? const {};
+    final source = json['source'] as String? ?? '';
     return ExampleEntry(
       slug: json['slug']! as String,
       title: json['title']! as String,
       tagline: json['tagline'] as String? ?? '',
       category: json['category'] as String? ?? '',
-      source: json['source'] as String? ?? '',
-      run: json['run'] as String?,
+      source: source,
+      run: json['run'] as String? ?? (source.isEmpty ? null : 'dart run $source'),
       order: (json['order'] as num?)?.toInt() ?? 0,
       browserSupported: browser['supported'] == true,
       browserKind: browser['kind'] as String?,

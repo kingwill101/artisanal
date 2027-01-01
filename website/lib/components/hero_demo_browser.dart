@@ -84,7 +84,7 @@ List<HeroDemoTab> _resolveFeaturedTabs() {
         'HeroDemoBrowser: none of ${candidates.join(', ')} exist in examples.json and the native-demo metadata.',
       );
     }
-    final sourcePath = selected.entrySource ?? selected.source;
+    final sourcePath = selected.displaySource;
     tabs.add(
       HeroDemoTab(
         demoId: selectedId,

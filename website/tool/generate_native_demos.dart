@@ -29,7 +29,6 @@ class _NativeDemoEntry {
   _NativeDemoEntry({
     required this.id,
     required this.kind,
-    required this.entrySource,
     required this.sourceAbsolute,
     required this.entrySymbol,
     this.modelFactory,
@@ -45,7 +44,6 @@ class _NativeDemoEntry {
 
   /// `tea`, `widgets`, `console`, or `terminal`.
   final String kind;
-  final String entrySource;
   final String sourceAbsolute;
   final String entrySymbol;
   final String? modelFactory;
@@ -108,13 +106,13 @@ List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
     final id = entry.entryId;
     final symbol = entry.entrySymbol;
     final factory = entry.modelFactory;
-    final source = entry.entrySource;
+    final source = entry.displaySource;
     if (kind != 'tea' && kind != 'widgets') throw StateError('$label: unsupported browser kind $kind');
     if (id == null || !RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(id)) {
       throw StateError('$label: invalid browser.entryId: $id');
     }
-    if (symbol == null || !identifier.hasMatch(symbol) || source == null) {
-      throw StateError('$label: expected a public entrySymbol and entrySource');
+    if (symbol == null || !identifier.hasMatch(symbol)) {
+      throw StateError('$label: expected a public entrySymbol');
     }
     if (factory != null && (kind != 'tea' || !identifier.hasMatch(factory))) {
       throw StateError('$label: invalid modelFactory: $factory');
@@ -133,7 +131,6 @@ List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
       _NativeDemoEntry(
         id: id,
         kind: kind!,
-        entrySource: source,
         sourceAbsolute: path,
         entrySymbol: symbol,
         modelFactory: factory,
@@ -170,7 +167,6 @@ _NativeDemoEntry _snippetDemo(DocSnippet snippet, String srcDir, String widgetSr
     return _NativeDemoEntry(
       id: fence.id,
       kind: kind,
-      entrySource: file,
       sourceAbsolute: path,
       entrySymbol: mode.split('=').last,
       widgetRootMode: 'app',
@@ -191,7 +187,6 @@ _NativeDemoEntry _snippetDemo(DocSnippet snippet, String srcDir, String widgetSr
   return _NativeDemoEntry(
     id: fence.id,
     kind: kind,
-    entrySource: snippet.docPath,
     sourceAbsolute: p.join(kind == 'widgets' ? widgetSrcDir : srcDir, '${fence.id}.dart'),
     entrySymbol: symbol,
     widgetRootMode: 'app',
