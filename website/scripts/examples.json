@@ -3097,9 +3097,41 @@
       }
     },
     {
+      "slug": "bindings",
+      "title": "Key bindings",
+      "tagline": "Use arrow keys or j and k to change a counter.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/bindings_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/bindings_demo.dart",
+      "order": 82,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "bindings",
+        "entrySource": "pkgs/artisanal/example/tui/bindings_demo.dart",
+        "entrySymbol": "Counter"
+      }
+    },
+    {
+      "slug": "particle_flow",
+      "title": "Particle flow",
+      "tagline": "Drag to stir the trails and press f to switch fields.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/particle_flow_demo.dart",
+      "run": "dart run pkgs/artisanal/example/tui/particle_flow_demo.dart",
+      "order": 82,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "particle_flow",
+        "entrySource": "pkgs/artisanal/example/tui/particle_flow_demo.dart",
+        "entrySymbol": "FluidDemoModel"
+      }
+    },
+    {
       "slug": "fluid",
       "title": "Fluid Flow",
-      "tagline": "A deterministic dye-in-fluid simulation rendered through a braille PixelCanvas.",
+      "tagline": "Move the pointer to stir four jets of ink. Press Space to clear the grid.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/fluid_demo.dart",
       "run": "dart run pkgs/artisanal/example/tui/fluid_demo.dart",

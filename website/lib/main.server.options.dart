@@ -7,6 +7,8 @@
 import 'package:jaspr/server.dart';
 import 'package:artisanal_docs/components/hero_demo_browser_client.dart'
     as _hero_demo_browser_client;
+import 'package:artisanal_docs/components/html_report_toggle.dart'
+    as _html_report_toggle;
 import 'package:artisanal_docs/components/live_demo.dart' as _live_demo;
 import 'package:artisanal_docs/components/search_box.dart' as _search_box;
 import 'package:artisanal_docs/components/search_page.dart' as _search_page;
@@ -38,6 +40,10 @@ ServerOptions get defaultServerOptions => ServerOptions(
         ClientTarget<_hero_demo_browser_client.HeroDemoBrowserClient>(
           'hero_demo_browser_client',
           params: __hero_demo_browser_clientHeroDemoBrowserClient,
+        ),
+    _html_report_toggle.HtmlReportToggle:
+        ClientTarget<_html_report_toggle.HtmlReportToggle>(
+          'html_report_toggle',
         ),
     _live_demo.LiveDemo: ClientTarget<_live_demo.LiveDemo>(
       'live_demo',

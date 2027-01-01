@@ -523,7 +523,7 @@ try {
     'snippet demos must be TEA/widgets/console/terminal entries',
   );
   const docFenceCount = countRenderedDocSnippets();
-  assert(docFenceCount === 118, `expected 118 rendered snippets in docs/, got ${docFenceCount}`);
+  assert(docFenceCount === 121, `expected 121 rendered snippets in docs/, got ${docFenceCount}`);
   const classification = JSON.parse(
     fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
   );
@@ -1793,6 +1793,60 @@ try {
     }
   }
   summary.checks.push({name: 'ten TEA examples launch and Git Diff switches views', ok: true});
+
+  const reportPage = fs.readFileSync(path.join(webRoot, 'docs/components/uv/index.html'), 'utf8');
+  assert(/id="html-report-output"[^>]*>\s*<div class="uv-grid"[\s\S]*?Tests passed/.test(reportPage),
+    'build report missing from static HTML');
+  await navigate('/docs/components/uv');
+  const reportRoot = '#html-report-output';
+  const reportButton = '.html-report button';
+  await waitFor(async () => await evaluate("!!document.querySelector('.html-report button')"), 'report control');
+  await clickSelector(reportButton);
+  await waitFor(async () => await evaluate("document.querySelector('#html-report-output').innerText.includes('Tests failed')"), 'live report update');
+  await evaluate(`(() => {
+    const row = document.querySelector('#html-report-output .uv-row');
+    const range = document.createRange();
+    range.selectNodeContents(row);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  })()`);
+  assert((await evaluate('getSelection().toString()')).trim() === 'Build report', 'report text selection');
+  await clickSelector(reportButton);
+  await waitFor(async () => await evaluate("document.querySelector('#html-report-output').innerText.includes('Tests passed')"), 'restore passing tests');
+  for (const mode of ['Source', 'Preview', 'Split']) {
+    const state = await evaluate(`(() => {
+      const root = document.querySelector('${reportRoot}');
+      const frame = root.closest('.demo-window');
+      frame.querySelector('[data-view="${mode}"]').click();
+      return {
+        source: frame.querySelector('.demo-source').offsetWidth > 0,
+        report: getComputedStyle(root).visibility === 'visible',
+        rows: root.querySelectorAll('.uv-row').length,
+        canvases: frame.querySelectorAll('canvas').length,
+      };
+    })()`);
+    assert(state.source === (mode !== 'Preview') && state.report === (mode !== 'Source')
+      && state.rows === 4 && !state.canvases, 'HTML report ' + mode + JSON.stringify(state));
+  }
+  summary.checks.push({name: 'selectable HTML report renders statically, updates and switches views', ok:true});
+
+  await navigate('/docs/examples/tui/fluid');
+  await waitFor(async () => (await evaluate(CANVAS_STATE('fluid'))).nonBlack > 10000, 'Fluid dye');
+  const dye = await evaluate(CANVAS_STATE('fluid'));
+  await waitFor(async () => {
+    const next = await evaluate(CANVAS_STATE('fluid'));
+    return next.nonBlack > 10000 && next.hash !== dye.hash;
+  }, 'Fluid animation');
+  await navigate('/docs/behaviors/input');
+  for (const id of ['bindings', 'uv_input']) {
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
+    await waitFor(async () => (await evaluate(CANVAS_STATE(id))).nonBlack > 0, id + ' input demo');
+    await clickSelector('#live-demo-' + id + ' canvas');
+    const before = await evaluate(CANVAS_STATE(id));
+    await dispatchKey('k', 'KeyK', 75, {text: 'k'});
+    await waitFor(async () => (await evaluate(CANVAS_STATE(id))).hash !== before.hash, id + ' key response');
+  }
+  summary.checks.push({name: 'Fluid animates and both input examples respond to k', ok: true});
 
   await navigate('/docs/examples/tui/glamour');
   assert(await evaluate(`document.querySelector('.content-header p').innerText.startsWith('Scroll through a Markdown menu')`), 'raw Markdown in Glamour description');

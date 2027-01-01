@@ -1579,3 +1579,24 @@ TerminalCapabilities
 - [Work with the terminal](terminal.md)
 - [Show images in the terminal](terminal_graphics.md)
 - [Draw charts in the terminal](charting.md)
+
+## Render selectable HTML
+
+To put terminal output in a report or a server-rendered page, draw into a
+`Canvas` and call `renderHtml(canvas.buffer)`. The result is a standalone
+HTML fragment with one row per terminal line. Adjacent cells with the same
+style share a span. Readers can select and copy the text without JavaScript.
+
+Select and copy the report below. Switch the test result to see the same
+report update in the browser. The initial report is part of the page HTML.
+
+<HtmlReport />
+
+For a live browser view, import `package:ultraviolet/web.dart` and create
+`DomTerminalRenderer(container)` once. Call `renderer.render(canvas.buffer)`
+after each update. Unchanged spans stay in place. Call `renderer.dispose()`
+when the view closes.
+
+Both paths escape markup and leave links inactive. Use a canvas renderer
+for graphics that change nearly every cell each frame. The DOM renderer
+displays a buffer. Your app still handles keyboard input and resizing.

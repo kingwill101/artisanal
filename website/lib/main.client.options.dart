@@ -10,6 +10,8 @@ import 'package:artisanal_docs/components/hero_demo_browser_client.dart'
     deferred as _hero_demo_browser_client;
 import 'package:artisanal_docs/components/hero_demo_browser_tab.dart'
     as _hero_demo_browser_tab;
+import 'package:artisanal_docs/components/html_report_toggle.dart'
+    deferred as _html_report_toggle;
 import 'package:artisanal_docs/components/live_demo.dart'
     deferred as _live_demo;
 import 'package:artisanal_docs/components/search_box.dart'
@@ -51,6 +53,10 @@ ClientOptions get defaultClientOptions => ClientOptions(
         height: p['height'] as int,
       ),
       loader: _hero_demo_browser_client.loadLibrary,
+    ),
+    'html_report_toggle': ClientLoader(
+      (p) => _html_report_toggle.HtmlReportToggle(),
+      loader: _html_report_toggle.loadLibrary,
     ),
     'live_demo': ClientLoader(
       (p) => _live_demo.LiveDemo(

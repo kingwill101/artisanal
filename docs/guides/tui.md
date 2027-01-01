@@ -3,7 +3,7 @@
 Choose the TEA runtime when you want application state and event handling to be
 small, explicit, and easy to trace. Your model receives a message, returns its
 next state, and renders a view. Commands handle work that happens outside that
-pure update loop.
+pure update loop. Try [Input and key bindings](../behaviors/input.md) to see how a key press changes a model and its help line.
 
 The design is inspired by [Bubble Tea](https://github.com/charmbracelet/bubbletea).
 If you would rather compose screens from `Widget` objects and use

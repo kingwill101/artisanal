@@ -544,6 +544,9 @@ a { color: inherit; }
 .live-demo:fullscreen { display: flex; flex-direction: column; margin: 0; background: #0b0e14; }
 .live-demo:fullscreen .live-demo-stage { flex: 1; height: auto !important; border: none; border-radius: 0; }
 .live-demo-caption { margin-top: 8px; color: var(--site-muted); font-size: 0.85rem; line-height: 20px; }
+.html-report { background: #000; padding: 24px; min-height: 210px; overflow: auto; }
+.html-report .uv-grid { user-select: text; }
+.html-report button { margin-top: 24px; padding: 6px 12px; border: 1px solid #555; border-radius: 6px; color: #eee; background: #202020; cursor: pointer; }
 .demo-window { overflow: hidden; border: 1px solid var(--site-border); border-radius: 12px; }
 .demo-toolbar, .demo-switch { display: flex; align-items: center; }
 .demo-toolbar { padding: 8px 12px; gap: 14px; background: var(--site-surface); border-bottom: 1px solid var(--site-border); }

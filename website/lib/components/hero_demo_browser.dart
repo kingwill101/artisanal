@@ -57,7 +57,7 @@ const Map<String, String> _captionsByDemoId = {
   'maze': 'Walk with W and S, turn with A and D, and press M for the map.',
   'uv_tui_demo': 'Click it, then press [ or ] to flip telemetry pages; ? shows all shortcuts.',
   'earth': 'Click it, then turn the globe with the arrow keys; space toggles auto-rotation.',
-  'fluid': 'Click it, then drag to stir the dye; space pauses and f cycles the field.',
+  'fluid': 'Move the pointer to stir the ink. Press Space to clear it.',
   'logs': 'Click it, then press / to filter; space pauses ingestion and f toggles follow.',
   'finder': 'Click it, then type to filter commands; arrows move and enter runs.',
   'agent_chat': 'Click it, then press enter to send; y approves a pending tool call.',

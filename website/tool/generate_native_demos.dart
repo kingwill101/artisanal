@@ -997,6 +997,9 @@ void main(List<String> args) {
   final srcDirectory = Directory(srcDir);
   if (srcDirectory.existsSync()) srcDirectory.deleteSync(recursive: true);
   srcDirectory.createSync(recursive: true);
+  // The HTML example also runs during static generation, outside TEA.
+  _createSourceLink(p.join(srcDir, 'html_report.dart'),
+      p.join(repoRoot, 'pkgs/ultraviolet/example/html.dart'), 'html_report');
   final widgetSrcDirectory = Directory(widgetSrcDir);
   if (widgetSrcDirectory.existsSync()) widgetSrcDirectory.deleteSync(recursive: true);
   widgetSrcDirectory.createSync(recursive: true);

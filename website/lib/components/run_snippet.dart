@@ -87,15 +87,19 @@ class FullSnippet extends StatelessComponent {
 /// Server-rendered switch. Keeping the canvas mounted preserves app state,
 /// scroll position and the terminal's measured size while reading source.
 class DemoWindow extends StatelessComponent {
-  const DemoWindow({required this.title, required this.source, required this.preview, this.split = false, super.key});
+  DemoWindow({required this.title, required this.source, required LiveDemo preview, this.split = false, super.key})
+      : preview = preview, viewId = preview.demoId;
+
+  const DemoWindow.html({required this.title, required this.source, required this.preview, required this.viewId, this.split = false, super.key});
   final String title;
   final String source;
-  final LiveDemo preview;
+  final Component preview;
+  final String viewId;
   final bool split;
 
   @override
   Component build(BuildContext context) {
-    final name = 'view-${preview.demoId}';
+    final name = 'view-$viewId';
     return figure(classes: 'run-snippet', [
       div(classes: split ? 'window snippet-window demo-window demo-split' : 'window snippet-window demo-window', [
         div(classes: 'demo-toolbar', [

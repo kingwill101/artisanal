@@ -14,6 +14,7 @@ import 'components/code_highlight.dart';
 import 'components/example_embed.dart';
 import 'components/examples_index.dart';
 import 'components/home_page.dart';
+import 'components/html_report.dart';
 import 'components/link_rewrite_extension.dart';
 import 'components/not_found_page.dart';
 import 'components/run_snippet.dart';
@@ -84,6 +85,10 @@ void main() {
       CustomComponent(
         pattern: 'LiveDemo',
         builder: (_, attributes, _) => liveDemoFromAttributes(attributes),
+      ),
+      CustomComponent(
+        pattern: 'HtmlReport',
+        builder: (_, _, _) => htmlReport(),
       ),
       CustomComponent(
         pattern: 'RunSnippet',

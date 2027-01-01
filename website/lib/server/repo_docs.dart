@@ -145,6 +145,7 @@ const List<String> sidebarDocOrder = [
   'concepts/renderer',
   'concepts/widget_layout',
   // Behaviors
+  'behaviors/input',
   'behaviors/animation',
   'behaviors/colorprofile',
   'behaviors/inline_tui',

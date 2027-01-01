@@ -25,6 +25,7 @@ void main() {
 | --- | --- |
 | Ask a question or show progress | [Console output](components/console.md) |
 | Parse flags and subcommands | [Commands and arguments](components/args.md) |
+| Bind shortcuts and inspect key events | [Input and key bindings](behaviors/input.md) |
 | Handle input with a model and update loop | [TEA runtime](guides/tui.md) |
 | Build a screen with reusable controls | [Widgets](guides/widgets.md) |
 | Keep shell history visible | [Inline mode](behaviors/inline_tui.md) |
