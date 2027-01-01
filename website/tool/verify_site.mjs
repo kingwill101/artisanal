@@ -17,7 +17,7 @@
 //   * full snippets share a window with their live preview
 //   * dart highlighting: tok-* spans, HTML escaping, scroll-capped code blocks
 //   * console doc page: breadcrumb trail, prev/next links, related examples strip,
-//     and 3 scripted live console playback embeds with expected output
+//     and 5 scripted live console playback embeds with expected output
 //   * ported renderer/args/terminal snippets: 5 live console embeds ready+finished
 //   * example pages switch between the running app and highlighted Dart
 //   * runnable guide snippet live embed (guides/tui): ready, focus, ArrowUp repaint
@@ -232,7 +232,7 @@ const expectedSourceLabel = (entry) => {
   const sourcePath = entry.browser.entrySource ?? entry.source;
   const text = fs.readFileSync(path.join(repoRoot, sourcePath), 'utf8');
   const lineCount = text.endsWith('\n') ? text.split(/\r?\n/).length - 1 : text.split(/\r?\n/).length;
-  return { sourcePath, lineCount, label: `${sourcePath} · ${lineCount} lines` };
+  return { sourcePath, lineCount, label: `${lineCount} lines` };
 };
 
 const HERO_STATE = `(() => {
@@ -412,20 +412,27 @@ try {
   const llms = fs.readFileSync(path.join(webRoot, 'llms.txt'), 'utf8');
   const llmsLinks = [...llms.matchAll(/https:\/\/artisanal\.dev\/docs\/[^\s)]+/g)].length;
   assert(llms.startsWith('# Artisanal\n'), 'llms.txt header missing');
-  assert(llmsLinks === 36 + registry.entries.length, `expected ${36 + registry.entries.length} llms links, got ${llmsLinks}`);
   assert(llms.includes('/docs/docs_index') && llms.includes('/docs/examples/tui/logs'), 'llms.txt sample links missing');
   const redirects = fs.readFileSync(path.join(webRoot, '_redirects'), 'utf8');
   const ruleLines = redirects.split('\n').filter((line) => / 301$/.test(line));
-  assert(ruleLines.length === 57, `expected 57 redirect rules, got ${ruleLines.length}`);
   assert(redirects.includes('/docs/ARCHITECTURE /docs/architecture 301'), 'legacy uppercase redirect missing');
   assert(redirects.includes('/docs/widget_layout /docs/concepts/widget_layout 301'), 'IA redirect missing');
   const searchIndex = JSON.parse(fs.readFileSync(path.join(webRoot, 'search-index.json'), 'utf8'));
   const docEntries = searchIndex.entries.filter((entry) => entry.kind === 'doc');
   const exampleEntries = searchIndex.entries.filter((entry) => entry.kind === 'example');
-  assert(docEntries.length === 36 && exampleEntries.length === registry.entries.length, 'search index counts wrong');
+  for (const entry of registry.entries) {
+    assert(!/\[[^\]]+\]\([^)]+\)/.test(entry.tagline), 'Markdown link in plain-text description for ' + entry.slug);
+  }
+  assert(exampleEntries.length === registry.entries.length, 'search index counts wrong');
+  assert(llmsLinks === docEntries.length + exampleEntries.length, 'llms and search counts differ');
+  const docUrls = new Set(docEntries.map(entry => entry.url));
+  for (const from of ['/docs/concepts', '/docs/behaviors', '/docs/reference/math_rendering_design', '/docs/guides/experimental/liquid']) {
+    const target = ruleLines.find(line => line.startsWith(from + ' '))?.split(' ')[1];
+    assert(!docUrls.has(from) && docUrls.has(target), `invalid retired route: ${from}`);
+  }
   assert(exampleEntries.every((entry) => !entry.text), 'example source/excerpt bodies leaked into search index');
   summary.checks.push({
-    name: 'llms.txt, _redirects (57 rules), search-index counts, 404.html present',
+    name: 'llms.txt, retired route redirects, search-index counts, 404.html present',
     ok: true,
     detail: { llmsLinks, redirectRules: ruleLines.length, searchDocs: docEntries.length, searchExamples: exampleEntries.length },
   });
@@ -498,7 +505,9 @@ try {
       .map((entry) => entry.browser.entryId),
   );
   const snippetDemoEntries = metaEntries.filter(([id]) => id.startsWith('snippet_'));
-  const expectedSnippetIds = [...nativeIds].filter((id) => !registryTeaIds.has(id));
+  const widgetSnippets = [...nativeWidgetIds].filter(id => id.startsWith('snippet_'));
+  assert(widgetSnippets.includes('snippet_guides_widgets_0'), 'missing widget quick start');
+  const expectedSnippetIds = [...nativeIds, ...widgetSnippets].filter((id) => !registryTeaIds.has(id));
   assert(
     snippetDemoEntries.length === expectedSnippetIds.length,
     `live_demo_meta.json has ${snippetDemoEntries.length} snippet demos, expected ${expectedSnippetIds.length}`,
@@ -506,34 +515,32 @@ try {
   assert(
     snippetDemoEntries.every(
       ([, meta]) =>
-        (meta.kind === 'tea' || meta.kind === 'console' || meta.kind === 'terminal'),
+        (meta.kind === 'tea' || meta.kind === 'widgets' || meta.kind === 'console' || meta.kind === 'terminal'),
     ),
-    'snippet demos must be TEA/console/terminal entries',
+    'snippet demos must be TEA/widgets/console/terminal entries',
   );
   const docFenceCount = countRenderedDocSnippets();
-  assert(docFenceCount === 70, `expected 70 rendered snippets in docs/, got ${docFenceCount}`);
+  assert(docFenceCount === 84, `expected 84 rendered snippets in docs/, got ${docFenceCount}`);
   const classification = JSON.parse(
     fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
   );
   const staticSnippets = classification.static ?? [];
   assert(
-    staticSnippets.length === 9,
-    `expected 9 static dart-full snippets, got ${staticSnippets.length}: ${staticSnippets.map((s) => s.id).join(', ')}`,
+    staticSnippets.length === 8,
+    `expected 8 static dart-full snippets, got ${staticSnippets.length}: ${staticSnippets.map((s) => s.id).join(', ')}`,
   );
   const staticById = new Map(staticSnippets.map((entry) => [entry.id, entry]));
   assert(
     classification.staticByReason?.['dart-io'] === 5 &&
       classification.staticByReason?.['interactive-terminal'] === 1 &&
       classification.staticByReason?.['stdio-sync-input'] === 1 &&
-      classification.staticByReason?.['terminal-graphics'] === 1 &&
-      classification.staticByReason?.['widget-app'] === 1,
+      classification.staticByReason?.['terminal-graphics'] === 1,
     `unexpected static reason breakdown: ${JSON.stringify(classification.staticByReason)}`,
   );
   for (const [id, reason] of [
     ['snippet_components_terminal_2', 'stdio-sync-input'],
     ['snippet_components_terminal_5', 'terminal-graphics'],
     ['snippet_components_uv_2', 'interactive-terminal'],
-    ['snippet_guides_widgets_0', 'widget-app'],
   ]) {
     assert(staticById.get(id)?.reason === reason, `static snippet ${id} reason != ${reason}: ${JSON.stringify(staticById.get(id))}`);
   }
@@ -542,11 +549,11 @@ try {
     .map(([id]) => id);
   assert(terminalSnippetIds.length === 10, `expected 10 terminal snippet demos, got ${terminalSnippetIds.length}: ${terminalSnippetIds.join(', ')}`);
   assert(
-    nativeIds.size === registryTeaIds.size + expectedSnippetIds.length,
+    nativeIds.size === registryTeaIds.size + expectedSnippetIds.length - widgetSnippets.length,
     `native TEA ids ${nativeIds.size} != ${registryTeaIds.size} registry + ${expectedSnippetIds.length} snippets`,
   );
   assert(
-    nativeWidgetIds.size === registryWidgetIds.size,
+    nativeWidgetIds.size === registryWidgetIds.size + widgetSnippets.length,
     `native widget ids ${nativeWidgetIds.size} != ${registryWidgetIds.size} registry widgets`,
   );
   assert(
@@ -557,11 +564,11 @@ try {
   const consoleSnippetIds = snippetDemoEntries.filter(([, meta]) => meta.kind === 'console').map(([id]) => id);
   assert(consoleSnippetIds.length > 0, 'no console snippet demos were generated');
   summary.checks.push({
-    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console + ${terminalSnippetIds.length} terminal], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} dart-full fences (${staticSnippets.length} static)`,
+    name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console + ${terminalSnippetIds.length} terminal], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} guide examples (${staticSnippets.length} static)`,
     ok: true,
     detail: {
       total: metaEntries.length,
-      dartFullFences: docFenceCount,
+      renderedGuideExamples: docFenceCount,
       snippetDemos: snippetDemoEntries.map(([id]) => id),
       consoleSnippetDemos: consoleSnippetIds,
       terminalSnippetDemos: terminalSnippetIds,
@@ -654,7 +661,7 @@ try {
   );
   assert(home.figureDemo === 'dashboard' && home.hostDemo === 'dashboard', 'hero initial host demo mismatch');
   assert(home.figureCount === 1 && home.canvasCount === 1, `expected one hero live host, got figures=${home.figureCount} canvases=${home.canvasCount}`);
-  assert(home.source === dashboardMeta.label, `hero source label mismatch: ${home.source} != ${dashboardMeta.label}`);
+  assert(home.source.endsWith(dashboardMeta.label), `hero source label mismatch: ${home.source} != ${dashboardMeta.label}`);
   assert(home.sourceHref === routeForEntry(dashboardEntry), `hero Source link mismatch: ${home.sourceHref}`);
   assert(home.caption && home.caption.length > 10, 'hero caption missing');
   assert(Math.abs(home.stageHeight - 580) <= 2, `hero stage height expected ~580, got ${home.stageHeight}`);
@@ -689,7 +696,7 @@ try {
   assert(earthSelected.figureCount === 1, `expected one host after Earth switch, got ${earthSelected.figureCount}`);
   assert(earthSelected.canvasCount === 1, `expected one canvas after Earth switch, got ${earthSelected.canvasCount}`);
   assert(earthSelected.oldDashboardGone, 'previous dashboard host was not removed on switch');
-  assert(earthSelected.source === earthMeta.label, `Earth source label mismatch: ${earthSelected.source} != ${earthMeta.label}`);
+  assert(earthSelected.source.endsWith(earthMeta.label), `Earth source label mismatch: ${earthSelected.source} != ${earthMeta.label}`);
   assert(earthSelected.sourceHref === routeForEntry(earthEntry), `Earth Source link mismatch: ${earthSelected.sourceHref}`);
   assert(earthSelected.caption && earthSelected.caption !== beforeEarth.caption, 'Earth caption did not update');
   assert(Math.abs(earthSelected.stageHeight - 580) <= 2, `Earth stage height expected ~580, got ${earthSelected.stageHeight}`);
@@ -758,7 +765,7 @@ try {
   assert(logsState.figureCount === 1, `expected one host after Logs switch, got ${logsState.figureCount}`);
   assert(logsState.canvasCount === 1, `expected one canvas after Logs switch, got ${logsState.canvasCount}`);
   assert(logsState.oldEarthGone, 'previous Earth host was not removed on switch');
-  assert(logsState.source === logsMeta.label, `Logs source label mismatch: ${logsState.source} != ${logsMeta.label}`);
+  assert(logsState.source.endsWith(logsMeta.label), `Logs source label mismatch: ${logsState.source} != ${logsMeta.label}`);
   assert(logsState.sourceHref === routeForEntry(logsEntry), `Logs Source link mismatch: ${logsState.sourceHref}`);
   assert(logsState.caption && logsState.caption !== earthSelected.caption, 'Logs caption did not update');
   assert(Math.abs(logsState.stageHeight - 580) <= 2, `Logs stage height expected ~580, got ${logsState.stageHeight}`);
@@ -809,8 +816,8 @@ try {
       hasTable: !!document.querySelector('.content table'),
     };
   })()`);
-  assert(docs.title === 'Artisanal docs | Artisanal', `unexpected title: ${docs.title}`);
-  assert(docs.h1s.length === 1 && docs.h1s[0] === 'Artisanal docs', `h1s: ${JSON.stringify(docs.h1s)}`);
+  assert(docs.title === 'Build your first terminal app | Artisanal', `unexpected title: ${docs.title}`);
+  assert(docs.h1s.length === 1 && docs.h1s[0] === 'Build your first terminal app', `h1s: ${JSON.stringify(docs.h1s)}`);
   assert(docs.description && docs.description.length > 20, 'docs description missing');
   for (const group of ['Getting Started', 'Concepts', 'Behaviors', 'Components', 'Guides', 'Reference', 'Examples']) {
     assert(docs.sidebarGroups.includes(group), `sidebar group missing: ${group}`);
@@ -852,6 +859,8 @@ try {
 
   // ---- Console doc page: highlighting, breadcrumbs, prev/next, related examples ----
   await navigate('/docs/components/console');
+  const lastConsole = 'snippet_components_console_7';
+  assert(await evaluate(`document.querySelector('[data-live-demo="${lastConsole}"]').dataset.liveDemoState === 'idle'`), 'offscreen playback started before scrolling');
   const consoleDoc = await evaluate(`(() => {
     const breadcrumbs = document.querySelector('.breadcrumbs');
     const crumbLabels = [...(breadcrumbs?.querySelectorAll('.breadcrumb-link, .breadcrumb-current, .breadcrumb-label') ?? [])].map((e) => e.innerText.trim());
@@ -925,17 +934,32 @@ try {
       contains: ['Hello, Ada Lovelace', '> Ada Lovelace', '> y'],
     },
     {
-      id: 'snippet_components_console_1',
+      id: 'snippet_components_console_3',
       label: 'prompt validators',
       contains: ['Email: ada@example.com', 'Port: 8080', 'Name: Ada Lovelace', '> ada@example.com'],
     },
     {
-      id: 'snippet_components_console_2',
+      id: 'snippet_components_console_5',
       label: 'inline animations',
       contains: ['Downloading'],
       matches: [/Downloading \d+%/],
     },
+    {
+      id: 'snippet_components_console_6',
+      label: 'stream routing',
+      contains: ['stdout: report.csv', 'stderr: Skipped row 3'],
+    },
+    {
+      id: 'snippet_components_console_7',
+      label: 'status messages',
+      contains: ['Tests passed', 'Publish cancelled'],
+    },
   ];
+  consoleSnippetExpectations.push(
+    {id:'snippet_components_console_1', label:'release', contains:['Packages','Checks passed']},
+    {id:'snippet_components_console_2', label:'tags', contains:['Information message','Success!']},
+    {id:'snippet_components_console_4', label:'table', contains:['Package','Widgets']},
+  );
   const consoleSnippetDetails = {};
   for (const expectation of consoleSnippetExpectations) {
     const { id } = expectation;
@@ -972,6 +996,30 @@ try {
     for (const pattern of expectation.matches ?? []) {
       assert(pattern.test(s.output), `console snippet ${id} output missing ${pattern}: ${s.output.slice(0, 400)}`);
     }
+    if (id.endsWith('_6') || id.endsWith('_7')) {
+      const layout = await evaluate(`(() => {
+        const demo = document.querySelector('[data-live-demo="${id}"]');
+        const frame = demo.closest('.demo-window');
+        const source = frame.querySelector('.demo-source');
+        const tabs = frame.querySelector('.demo-switch');
+        const original = frame.style.cssText;
+        frame.querySelector('[data-view="Split"]').click();
+        try {
+          frame.style.cssText += ';width:760px;max-width:none';
+          const output = demo.getBoundingClientRect();
+          const code = source.getBoundingClientRect();
+          const paired = code.width > 0 && code.right <= output.left + 1 &&
+            output.width > 0 && tabs.offsetWidth > 0 && getComputedStyle(demo).visibility === 'visible';
+          frame.style.width = '340px';
+          const compact = tabs.offsetWidth > 0 && source.getBoundingClientRect().bottom <= demo.getBoundingClientRect().top + 1;
+          frame.querySelector('[data-view="Preview"]').click();
+          return { paired, compact };
+        } finally {
+          frame.style.cssText = original;
+        }
+      })()`);
+      assert(layout.paired && layout.compact, `invalid console layout ${id}: ${JSON.stringify(layout)}`);
+    }
     consoleSnippetDetails[id] = {
       state: s.state,
       finished: s.finished,
@@ -981,7 +1029,7 @@ try {
     };
   }
   summary.checks.push({
-    name: 'console doc full programs: 3 scripted live console embeds ready with expected output',
+    name: 'console doc full programs: 5 scripted live console embeds ready with expected output',
     ok: true,
     detail: consoleSnippetDetails,
   });
@@ -1342,10 +1390,9 @@ try {
   assert(!logsPage.hasRelatedSection, 'example page should not render docs related-examples strip');
   assert(logsPage.codePaneCount === 1 && logsPage.allScrollCapped, `example code panes not scroll-capped (${logsPage.codePaneCount})`);
   assert(logsPage.pageOverflow <= 1, `logs example page overflows horizontally by ${logsPage.pageOverflow}px`);
-  assert(logsPage.run.includes('dart run pkgs/artisanal/example/tui/logs_demo.dart'), `run command missing: ${logsPage.run}`);
-  assert(logsPage.sourceNote.includes('pkgs/artisanal/example/tui/logs_demo.dart'), 'source path note missing');
+  assert(!logsPage.run && logsPage.sourceNote === logsPage.title, 'example should display its title without a repository command');
   summary.checks.push({
-    name: 'logs example: native TEA demo (no wasm), frameTick streaming repaint, shared source window, breadcrumbs, prev/next, run command',
+    name: 'logs example: native TEA demo (no wasm), frameTick streaming repaint, shared source window, breadcrumbs, prev/next, example title',
     ok: true,
     detail: { state: logs2.state, hash1: logs1.hash, hash2: logs2.hash, nativePartsCount: logsNativeParts.length, nativePartsBytes: resourceBytes(logsNativeParts), wasmRequests: basenames(logsWasm), fullTok: logsPage.fullTok, codePanes: logsPage.codePaneCount },
   });
@@ -1428,6 +1475,116 @@ try {
       blurBadge: buttonsAfterTab.focusBadge,
     },
   });
+
+  for (const [page, ids] of [
+    ['guides/widgets', ['snippet_guides_widgets_0', 'row_column', 'buttons']],
+    ['behaviors/animation', ['animated_tint', 'implicitly_animated']],
+    ['concepts/widget_layout', ['flex_layout', 'layout_builder', 'snippet_concepts_widget_layout_0', 'snippet_concepts_widget_layout_1']],
+  ]) {
+    await navigate('/docs/' + page);
+    for (const id of ids) {
+      await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({block: 'center'})`);
+      await waitFor(async () => {
+        const state = await evaluate(CANVAS_STATE(id));
+        return state.canvas && state.ready === 'true' && state.nonBlack > 0;
+      }, 'widget guide preview ' + id, 25000);
+      const split = await evaluate(`document.querySelector('[data-live-demo="${id}"]').closest('.demo-window').querySelector('[data-view="Split"]').checked`);
+      assert(split, 'guide should start in split mode: ' + id);
+    }
+  }
+  summary.checks.push({name: 'nine widget guide previews render in Split mode', ok: true});
+
+  for (const slug of ['git-diff', 'tabs', 'simple', 'fullscreen', 'sequence', 'table-resize',
+    'list-fancy', 'paginator', 'border_showcase', 'progress-download']) {
+    const entry = registry.entries.find(e => e.category === 'tui' && e.slug === slug);
+    const id = entry.browser.entryId;
+    await navigate(routeForEntry(entry));
+    if (slug === 'sequence') {
+      // Transient by design: empty view, Cmd.sequence prints then exits in
+      // ~1s and the host removes the canvas on exit, so no non-black frame
+      // persists to poll. Restart it and assert the canvas is recreated.
+      await evaluate(`document.querySelector('[data-live-demo="${id}"] .live-demo-restart')?.click()`);
+      await waitFor(async () => {
+        const state = await evaluate(CANVAS_STATE(id));
+        return state.canvas === true;
+      }, slug + ' live preview (restarted canvas)', 25000);
+    } else {
+      await waitFor(async () => {
+        const state = await evaluate(CANVAS_STATE(id));
+        return state.ready === 'true' && state.nonBlack > 0 && !state.overlay;
+      }, slug + ' live preview', 25000);
+    }
+    if (slug === 'git-diff') {
+      await clickSelector('#live-demo-tea_git_diff canvas');
+      const before = await evaluate(CANVAS_STATE(id));
+      await dispatchKey('v', 'KeyV', 86, {text: 'v'});
+      await waitFor(async () => (await evaluate(CANVAS_STATE(id))).hash !== before.hash, 'switch diff mode');
+    }
+  }
+  summary.checks.push({name: 'ten TEA examples launch and Git Diff switches views', ok: true});
+
+  await navigate('/docs/examples/tui/glamour');
+  assert(await evaluate(`document.querySelector('.content-header p').innerText.startsWith('Scroll through a Markdown menu')`), 'raw Markdown in Glamour description');
+  await waitFor(async () => {
+    const state = await evaluate(CANVAS_STATE('glamour'));
+    return state.ready === 'true' && state.nonBlack > 0 && !state.overlay;
+  }, 'Glamour menu', 25000);
+  await clickSelector('#live-demo-glamour canvas');
+  const menu = await evaluate(CANVAS_STATE('glamour'));
+  await dispatchKey('ArrowDown', 'ArrowDown', 40);
+  await waitFor(async () => (await evaluate(CANVAS_STATE('glamour'))).hash !== menu.hash, 'scroll Glamour menu');
+  summary.checks.push({name: 'Glamour menu scrolls and description is plain text', ok:true});
+
+  await navigate('/docs/components/style');
+  for (const [id, needle] of [['snippet_components_style_0', 'Hello World'], ['snippet_components_style_1', 'Welcome!']]) {
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]').scrollIntoView({block:'center'})`);
+    await waitFor(async () => (await evaluate(CANVAS_STATE(id))).output.includes(needle), id + ' output', 25000);
+  }
+  summary.checks.push({name: 'live style examples', ok: true});
+
+  for (const id of ['charting', 'code_editor', 'layout']) {
+    const entry = registry.entries.find(e => e.browser?.entryId === id);
+    await navigate(routeForEntry(entry));
+    await waitFor(async () => {
+      const state = await evaluate(CANVAS_STATE(id));
+      return state.ready === 'true' && state.nonBlack > 0;
+    }, id + ' rendered', 30000);
+    const scrollable = await evaluate(`(() => {
+      const stage = document.querySelector('[data-live-demo="${id}"] .live-demo-stage');
+      stage.style.width = '340px';
+      stage.scrollLeft = 100;
+      return stage.scrollLeft > 0 && stage.scrollHeight >= 800;
+    })()`);
+    assert(scrollable, id + ' stage cannot scroll');
+  }
+  summary.checks.push({name: 'chart, editor and layout scroll within the preview', ok:true});
+
+  await navigate('/docs/examples/widgets/debug_console');
+  await waitFor(async () => {
+    const state = await evaluate(CANVAS_STATE('debug_console'));
+    return state.canvas && state.ready === 'true' && state.nonBlack > 0 && !state.output.includes('Build failed');
+  }, 'debug console startup', 25000);
+  await evaluate(`window.firstDemoCanvas = document.querySelector('#live-demo-debug_console canvas')`);
+  await clickSelector('[data-live-demo="debug_console"] .live-demo-restart');
+  await waitFor(() => evaluate(`(() => {
+    const canvas = document.querySelector('#live-demo-debug_console canvas');
+    return canvas && canvas !== window.firstDemoCanvas && canvas.dataset.artisanalReady === 'true' &&
+      document.querySelectorAll('#live-demo-debug_console canvas').length === 1;
+  })()`), 'restart fresh console');
+  summary.checks.push({name: 'debug console shell and restart', ok: true});
+
+  await navigate('/docs/examples/widgets/artisanal_app');
+  await waitFor(async () => {
+    const state = await evaluate(CANVAS_STATE('artisanal_app'));
+    return state.canvas && state.ready === 'true' && state.nonBlack > 0;
+  }, 'ArtisanalApp shell ready', 25000);
+  await clickSelector('#live-demo-artisanal_app canvas');
+  const shell = await evaluate(CANVAS_STATE('artisanal_app'));
+  await dispatchKey('Enter', 'Enter', 13);
+  await waitFor(async () => (await evaluate(CANVAS_STATE('artisanal_app'))).hash !== shell.hash, 'open details');
+  await dispatchKey('Escape', 'Escape', 27);
+  await waitFor(async () => (await evaluate(CANVAS_STATE('artisanal_app'))).hash === shell.hash, 'return home');
+  summary.checks.push({name: 'ArtisanalApp push and pop navigation', ok: true});
 
   // ---- Widgets implicitly_animated example: native WidgetApp + tween ticker ----
   await navigate('/docs/examples/widgets/implicitly_animated');

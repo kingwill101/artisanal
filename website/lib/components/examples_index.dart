@@ -105,7 +105,7 @@ class ExamplesIndex extends StatelessComponent {
       ]),
       p([Component.text(entry.tagline)]),
       DemoWindow(
-        title: entry.displaySource.split('/').last,
+        title: entry.title,
         source: readRepoText(entry.displaySource),
         preview: LiveDemo(
           demoId: entry.liveDemoId!,
@@ -116,7 +116,6 @@ class ExamplesIndex extends StatelessComponent {
         ),
       ),
       div(classes: 'showpiece-foot', [
-        if (entry.run != null) code([Component.text(entry.run!)]),
         a(href: route, [Component.text('Open example ↗')]),
       ]),
     ]);

@@ -129,7 +129,7 @@ class _HeroDemoBrowserClientState extends State<HeroDemoBrowserClient> {
               span(
                 classes: 'hero-demo-source',
                 attributes: {'data-hero-demo-source': ''},
-                [Component.text('${tab.sourcePath} · ${tab.lineCount} lines')],
+                [Component.text('${tab.label} · ${tab.lineCount} lines')],
               ),
               button(
                 classes: 'hero-demo-source-link',

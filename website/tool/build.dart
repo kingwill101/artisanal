@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/redirects.dart';
@@ -12,7 +13,7 @@ import 'package:artisanal_docs/server/repo_files.dart';
 ///    `lib/components/native_widgets.g.dart` + grouped libraries under `lib/`),
 ///    the excluded-id records, and `.native-demos/live_demo_meta.json`.
 /// 2. Run `jaspr build` — compile client assets (including deferred native
-///    demo JS parts) and statically render all routes (home, 36 docs, 222
+///    demo JS parts) and statically render all routes (home, docs,
 ///    examples + gallery, search, 404, llms.txt, search-index.json,
 ///    `_redirects`) with sitemap generation. The hero reads demo ids from
 ///    `live_demo_meta.json` via `server/live_demos.dart` at SSR time.
@@ -200,8 +201,8 @@ void _verifyOutput(Directory website) {
       docsCount++;
     }
   }
-  if (docsCount != 36) {
-    throw StateError('Expected 36 published doc pages, found $docsCount');
+  if (docsCount != sidebarDocOrder.length) {
+    throw StateError('Expected ${sidebarDocOrder.length} published doc pages, found $docsCount');
   }
 
   for (final removed in [

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
 import 'package:path/path.dart' as p;
 
 /// Smoke test for `website/tool/docs_mcp_server.dart`.
@@ -111,7 +112,7 @@ const List<Map<String, Object?>> _requests = [
 
 /// Number of published markdown docs under `docs/` (excludes
 /// `workspace_architecture.md` and the generated `examples/` subtree).
-const int _publishedDocCount = 36;
+final int _publishedDocCount = sidebarDocOrder.length;
 
 Future<void> _runSmoke() async {
   final website = _findWebsiteDir();
@@ -245,9 +246,9 @@ Future<void> _runSmoke() async {
   );
 
   final docText = _textContent(byId[5]!);
-  _assert(RegExp(r'^# Artisanal docs').hasMatch(docText), 'unexpected docs_index markdown');
+  _assert(RegExp(r'^# Build your first terminal app').hasMatch(docText), 'unexpected docs_index markdown');
   _assert(
-    docText.contains('What do you want to build?'),
+    docText.contains('Choose a starting point'),
     'docs_index markdown missing section heading',
   );
 
@@ -268,7 +269,7 @@ Future<void> _runSmoke() async {
     'unexpected docs_index mimeType: ${docIndexResource['mimeType']}',
   );
   _assert(
-    docIndexResource['title'] == 'Artisanal docs',
+    docIndexResource['title'] == 'Build your first terminal app',
     'unexpected docs_index title: ${docIndexResource['title']}',
   );
 

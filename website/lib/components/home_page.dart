@@ -82,85 +82,16 @@ class HomePage extends StatelessComponent {
               ]),
               pre(classes: 'home-window-pre', [
                 span(classes: 'prompt-dollar', [Component.text(r'$ ')]),
-                Component.text('dart run example/tui/logs_demo.dart\n'),
+                Component.text('dart create -t console hello\n'),
                 span(classes: 'prompt-dollar', [Component.text(r'$ ')]),
-                Component.text('dart test pkgs/artisanal\n'),
+                Component.text('cd hello\n'),
                 span(classes: 'prompt-dollar', [Component.text(r'$ ')]),
-                Component.text('dart compile wasm example/web_demos/counter.dart'),
+                Component.text('dart pub add artisanal'),
               ]),
             ]),
-            statCard('${registry.entries.length}', 'example pages', 'from examples.json', 1),
-            statCard('${registry.browserSupportedCount}', 'browser demos', 'in the registry', registry.browserSupportedCount / registry.entries.length),
-            statCard('$docs', 'hand-written docs', 'rendered from docs/', 1),
-          ]),
-        ]),
-      ]),
-      section(classes: 'home-section', [
-        div(classes: 'home-wrap', [
-          div(classes: 'home-section-head', [
-            h2([
-              Component.text('Written once,'),
-              br(),
-              Component.text('checked by the build.'),
-            ]),
-            div([
-              p(classes: 'home-statement', [
-                strong([Component.text('Snippets read the real files.')]),
-                Component.text(
-                  ' Example routes are generated from examples.json, and partial snippets name a source path and line range instead of pasting code.',
-                ),
-              ]),
-              a(classes: 'home-link', href: '/docs/examples/tui/logs', [
-                Component.text('Open the registry-generated example →'),
-              ]),
-            ]),
-          ]),
-          div(classes: 'home-grid-two', [
-            div(classes: 'window', [
-              div(classes: 'window-bar', [
-                span(classes: 'window-dots', [
-                  span(classes: 'window-dot', []),
-                  span(classes: 'window-dot', []),
-                  span(classes: 'window-dot', []),
-                ]),
-                span(classes: 'window-title', [Component.text('logs_demo.dart')]),
-                span(classes: 'window-meta', [Component.text('lines 1-15 of 1196')]),
-              ]),
-              pre(classes: 'home-window-pre', [
-                Component.text('import \'dart:math\' as math;\n\n'),
-                Component.text('import \'package:artisanal/style.dart\';\n'),
-                Component.text('import \'package:artisanal/tui.dart\';\n\n'),
-                Component.text('/// A streaming log explorer demo built on [IncrementalFilter] and\n'),
-                Component.text('/// [ListNavigationBehavior].\n'),
-                Component.text('/// ...'),
-              ]),
-            ]),
-            ul(classes: 'home-list', [
-              li([
-                h3([Component.text('Data-driven routes')]),
-                p([
-                  Component.text(
-                    'Each of the 222 example pages is built from one entry in website/scripts/examples.json, with duplicate slugs kept distinct by category route.',
-                  ),
-                ]),
-              ]),
-              li([
-                h3([Component.text('Source, not copies')]),
-                p([
-                  Component.text(
-                    'The snippet and example components resolve repository files at build time; updating the Dart file updates the page and its live embed together.',
-                  ),
-                ]),
-              ]),
-              li([
-                h3([Component.text('Search and catalog built in')]),
-                p([
-                  Component.text(
-                    'A build-time search index powers the header search. /llms.txt, _redirects, 404, and sitemap.xml all come from the same repository loaders.',
-                  ),
-                ]),
-              ]),
-            ]),
+            statCard('${registry.entries.length}', 'example pages', 'to explore', 1),
+            statCard('${registry.browserSupportedCount}', 'browser demos', 'with live output', registry.browserSupportedCount / registry.entries.length),
+            statCard('$docs', 'hand-written docs', 'with practical guides', 1),
           ]),
         ]),
       ]),

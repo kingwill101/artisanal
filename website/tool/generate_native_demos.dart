@@ -42,7 +42,7 @@ const Map<String, List<String>> consoleSnippetAnswerScripts = <String, List<Stri
   // What is your name? / Do you want to continue?
   'components_console#0': <String>['Ada Lovelace', 'y'],
   // Email / Port / Name (validators: email, integer 1-65535, string 3-20)
-  'components_console#1': <String>['ada@example.com', '8080', 'Ada Lovelace'],
+  'components_console#3': <String>['ada@example.com', '8080', 'Ada Lovelace'],
 };
 
 /// Generic scripted queue for console/print snippets without a tailored script.
@@ -183,6 +183,10 @@ _ClassifySnippetResult _classifySnippet(DocSnippet snippet, SnippetCalls facts) 
     return _ClassifySnippetResult(runnable: false, reason: 'process', detail: 'uses Process');
   }
   if (calls.contains('runWidgetApp')) {
+    // An explicit factory lets the browser own the app's lifetime.
+    if (unit.functionNamed('buildDemo') != null) {
+      return _ClassifySnippetResult(runnable: true, className: 'buildDemo');
+    }
     return _ClassifySnippetResult(
       runnable: false,
       reason: 'widget-app',
@@ -570,14 +574,17 @@ List<_NativeDemoEntry> _collectRegistryDemos(String repoRoot) {
         hasOptions: unit.functionNamed('programOptions') != null,
         height: entry.browserHeight,
         answers: entry.answers,
-        widgetRootMode: declaration?.extendsClause?.superclass.name.lexeme == 'WidgetApp' ? 'app' : 'widget',
+        widgetRootMode: declaration?.extendsClause?.superclass.name.lexeme == 'WidgetApp' ||
+                const {'WidgetApp', 'ArtisanalApp'}.contains(unit.functionNamed(symbol)?.returnType?.toSource().split('.').last)
+            ? 'app'
+            : 'widget',
       ),
     );
   }
   return result;
 }
 
-List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassification classification) {
+List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, String widgetSrcDir, _SnippetClassification classification) {
   final result = <_NativeDemoEntry>[];
   for (final snippet in classification.runnable) {
     final id = snippet.snippet.id;
@@ -587,12 +594,14 @@ List<_NativeDemoEntry> _collectSnippetDemos(String srcDir, _SnippetClassificatio
       );
     }
     final source = snippet.snippet.source;
+    final widgetApp = snippet.className == 'buildDemo';
     result.add(
       _NativeDemoEntry(
         id: id,
-        kind: 'tea',
+        kind: widgetApp ? 'widgets' : 'tea',
+        widgetRootMode: widgetApp ? 'app' : 'widget',
         entrySource: snippet.snippet.docPath,
-        sourceAbsolute: p.join(srcDir, '$id.dart'),
+        sourceAbsolute: p.join(widgetApp ? widgetSrcDir : srcDir, '$id.dart'),
         entrySymbol: snippet.className,
         modelFactory: snippet.modelFactory,
         snippetSource: source.endsWith('\n') ? source : '$source\n',
@@ -880,7 +889,7 @@ void main(List<String> args) {
   }
 
   final snippetSrcDir = srcDir;
-  final snippetDemos = _collectSnippetDemos(snippetSrcDir, classification);
+  final snippetDemos = _collectSnippetDemos(snippetSrcDir, widgetSrcDir, classification);
   final allDemos = <_NativeDemoEntry>[...registryTeaDemos, ...registryWidgetDemos, ...snippetDemos];
 
   // Detect collisions across TEA, widgets, and snippet ids.
@@ -941,7 +950,7 @@ void main(List<String> args) {
   widgetSrcDirectory.createSync(recursive: true);
   Directory(p.dirname(outRegistry)).createSync(recursive: true);
 
-  for (final demo in nativeTeaDemos) {
+  for (final demo in snippetDemos) {
     if (demo.snippetSource != null) {
       File(demo.sourceAbsolute).writeAsStringSync(demo.snippetSource!);
     }

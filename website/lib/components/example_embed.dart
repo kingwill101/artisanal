@@ -13,8 +13,9 @@ import 'run_snippet.dart';
 /// GIFs are deliberately not rendered anywhere in this site (the old
 /// Docusaurus pages already retired them; no `/gifs/` references remain).
 class ExampleEmbed extends StatelessComponent {
-  const ExampleEmbed({required this.slug, this.category, super.key});
+  const ExampleEmbed({required this.slug, this.category, this.embedded = false, super.key});
 
+  final bool embedded;
   final String slug;
   final String? category;
 
@@ -30,24 +31,23 @@ class ExampleEmbed extends StatelessComponent {
     return div(classes: 'example-embed', [
       if (entry.liveDemoId != null)
         DemoWindow(
-          title: sourcePath,
+          title: entry.title,
+          split: embedded,
           source: source,
           preview: LiveDemo(
             demoId: entry.liveDemoId!,
             title: entry.title,
             caption: entry.answers == null
                 ? defaultLiveDemoCaption
-                : 'Scripted playback. Run locally to try your own input.',
+                : 'Scripted playback.',
             height: entry.browserHeight ?? defaultLiveDemoHeight,
           ),
         )
-      else
-        SnippetCodeView(source: source, title: sourcePath),
-      if (entry.run != null && entry.run!.isNotEmpty) ...[
-        h2([Component.text('Run locally')]),
-        pre(classes: 'snippet-code example-run-code', [
-          code(classes: 'language-bash', [Component.text(entry.run!)]),
+      else ...[
+        p(classes: 'example-source-note', [
+          Component.text('Source only. This example has no browser preview.'),
         ]),
+        SnippetCodeView(source: source, title: entry.title),
       ],
     ]);
   }

@@ -72,6 +72,7 @@ class FullSnippet extends StatelessComponent {
     final isConsole = demo.kind == 'console';
     return DemoWindow(
       source: source,
+      split: demo.kind == 'widgets' || (isConsole && source.trim().split('\n').length <= 16),
       title: isConsole ? 'Console playback' : 'Dart',
       preview: LiveDemo(
         demoId: demo.id,
@@ -86,16 +87,17 @@ class FullSnippet extends StatelessComponent {
 /// Server-rendered switch. Keeping the canvas mounted preserves app state,
 /// scroll position and the terminal's measured size while reading source.
 class DemoWindow extends StatelessComponent {
-  const DemoWindow({required this.title, required this.source, required this.preview, super.key});
+  const DemoWindow({required this.title, required this.source, required this.preview, this.split = false, super.key});
   final String title;
   final String source;
   final LiveDemo preview;
+  final bool split;
 
   @override
   Component build(BuildContext context) {
     final name = 'view-${preview.demoId}';
     return figure(classes: 'run-snippet', [
-      div(classes: 'window snippet-window demo-window', [
+      div(classes: split ? 'window snippet-window demo-window demo-split' : 'window snippet-window demo-window', [
         div(classes: 'demo-toolbar', [
           span(
             classes: 'window-dots',
@@ -109,12 +111,12 @@ class DemoWindow extends StatelessComponent {
             classes: 'demo-switch',
             attributes: {'role': 'radiogroup', 'aria-label': 'View $title'},
             [
-              for (final mode in ['Preview', 'Source'])
+              for (final mode in ['Preview', 'Source', 'Split'])
                 label([
                   input<bool>(
                     name: name,
                     type: InputType.radio,
-                    checked: mode == 'Preview',
+                    checked: mode == (split ? 'Split' : 'Preview'),
                     attributes: {'data-view': mode},
                   ),
                   span([Component.text(mode)]),

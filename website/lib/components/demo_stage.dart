@@ -65,7 +65,6 @@ class _DemoStageState extends State<DemoStage> {
     context.binding.addPostFrameCallback(() {
       if (!mounted) return;
       _setup();
-      _warm();
     });
   }
 
@@ -191,6 +190,19 @@ class _DemoStageState extends State<DemoStage> {
                 ],
               ),
             if (_status == _StageStatus.ready) ...[
+              button(
+                classes: 'live-demo-expand live-demo-restart',
+                attributes: const {
+                  'type': 'button',
+                  'aria-label': 'Restart demo',
+                  'title': 'Restart demo',
+                },
+                onClick: () {
+                  _stopSession();
+                  _startSession();
+                },
+                [Component.text('↻')],
+              ),
               button(
                 classes: 'live-demo-expand',
                 attributes: {

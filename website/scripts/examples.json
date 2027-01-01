@@ -214,7 +214,7 @@
     {
       "slug": "lipgloss-table",
       "title": "Styled tables",
-      "tagline": "Lip Gloss tables: simple, bordered, and themed.",
+      "tagline": "Compare plain, bordered and themed tables.",
       "category": "core",
       "order": 1,
       "source": "pkgs/artisanal/example/lipgloss_table.dart",
@@ -224,7 +224,7 @@
     {
       "slug": "lipgloss-list",
       "title": "Styled lists",
-      "tagline": "Lip Gloss lists, enumerators, and nested trees-as-lists.",
+      "tagline": "Format nested lists with custom markers and numbering.",
       "category": "core",
       "order": 2,
       "source": "pkgs/artisanal/example/lipgloss_list.dart",
@@ -234,7 +234,7 @@
     {
       "slug": "lipgloss-tree",
       "title": "Styled trees",
-      "tagline": "Lip Gloss file-system and styled trees.",
+      "tagline": "Draw a directory tree with styled branches.",
       "category": "core",
       "order": 3,
       "source": "pkgs/artisanal/example/lipgloss_tree.dart",
@@ -313,7 +313,14 @@
       "source": "pkgs/artisanal_widgets/example/artisanal_app/main.dart",
       "gif": "pkgs/artisanal_widgets/assets/artisanal_app.gif",
       "run": "dart run pkgs/artisanal_widgets/example/artisanal_app/main.dart",
-      "order": 15
+      "order": 15,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "artisanal_app",
+        "entrySource": "pkgs/artisanal_widgets/example/artisanal_app/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "ascii_text",
@@ -345,6 +352,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "badge_showcase",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
         "entrySymbol": "BadgeShowcase"
       }
@@ -413,6 +421,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "charting",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/charting/main.dart",
         "entrySymbol": "ChartShowcase"
       }
@@ -498,6 +507,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "code_editor",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/code-editor/main.dart",
         "entrySymbol": "CodeEditorDemoScreen"
       }
@@ -583,6 +593,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "dataviz",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/dataviz/main.dart",
         "entrySymbol": "DataVizDemo"
       }
@@ -600,8 +611,9 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "debug_console",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/debug_console/main.dart",
-        "entrySymbol": "DebugConsoleShowcaseScreen"
+        "entrySymbol": "buildDemo"
       }
     },
     {
@@ -719,6 +731,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "editor_core_playground",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
         "entrySymbol": "EditorCorePlaygroundScreen"
       }
@@ -995,6 +1008,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "inline_status_dashboard",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
         "entrySymbol": "InlineWidgetDashboardApp"
       }
@@ -1114,6 +1128,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "markdown_editor",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
         "entrySymbol": "MarkdownEditorDemo"
       }
@@ -1450,6 +1465,7 @@
         "supported": true,
         "kind": "widgets",
         "entryId": "text_editor",
+        "height": 800,
         "entrySource": "pkgs/artisanal_widgets/example/text-editor/main.dart",
         "entrySymbol": "TextEditorDemoScreen"
       }
@@ -1687,7 +1703,7 @@
     {
       "slug": "lipgloss-layout",
       "title": "Lip Gloss layout",
-      "tagline": "The Lip Gloss layout port: tabbed dialog composition.",
+      "tagline": "Arrange tabs, a dialog and status messages in a responsive layout.",
       "category": "core",
       "source": "pkgs/artisanal/example/lipgloss_layout.dart",
       "gif": "pkgs/artisanal/assets/lipgloss_layout.gif",
@@ -1774,7 +1790,7 @@
     {
       "slug": "altscreen-toggle",
       "title": "Alt Screen Toggle",
-      "tagline": "The altscreen-toggle example shows how to transition between the alternative screen buffer and the normal screen buffer using Bubble Tea.",
+      "tagline": "Switch between the normal terminal and the alternate screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/altscreen-toggle/altscreen-toggle.gif",
@@ -1806,7 +1822,14 @@
       "source": "pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/border_showcase/border_showcase.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
-      "order": 3
+      "order": 3,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_border_showcase",
+        "entrySource": "pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "cellbuffer",
@@ -1864,7 +1887,7 @@
     {
       "slug": "composable-views",
       "title": "Composable Views",
-      "tagline": "The composable-views example shows how to compose two bubble models (spinner and timer) together in a single application and switch between them.",
+      "tagline": "Switch between a spinner and a timer while keeping each component’s state.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/composable-views/composable-views.gif",
@@ -1882,7 +1905,7 @@
     {
       "slug": "credit-card-form",
       "title": "Credit Card Form",
-      "tagline": "The credit-card-form example demonstrates how to build a multi-step form with textinputs bubbles and validation on the inputs.",
+      "tagline": "Validate card details as you move through a multi-step form.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/credit-card-form/credit-card-form.gif",
@@ -1900,7 +1923,7 @@
     {
       "slug": "debounce",
       "title": "Debounce",
-      "tagline": "The debounce example shows how to throttle key presses to avoid overloading your Bubble Tea application.",
+      "tagline": "Wait for typing to pause before processing the latest input.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/debounce/debounce.gif",
@@ -1927,7 +1950,7 @@
     {
       "slug": "exec",
       "title": "Exec",
-      "tagline": "The exec example shows how to execute a running command during the execution of a Bubble Tea application such as launching an EDITOR.",
+      "tagline": "Launch an external editor and resume the terminal app when it closes.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/exec/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/exec/exec.gif",
@@ -1937,7 +1960,7 @@
     {
       "slug": "eyes",
       "title": "Eyes",
-      "tagline": "The eyes example is a blinking-eyes animation ported from Bubble Tea.",
+      "tagline": "Watch a pair of eyes blink.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/eyes/eyes.gif",
@@ -1955,7 +1978,7 @@
     {
       "slug": "file-picker",
       "title": "File Picker",
-      "tagline": "The file-picker example shows the file-picker bubble.",
+      "tagline": "Browse directories and select a file.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/file-picker/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/file-picker/file-picker.gif",
@@ -1983,27 +2006,41 @@
     {
       "slug": "fullscreen",
       "title": "Full Screen",
-      "tagline": "The fullscreen example shows how to make a Bubble Tea application fullscreen.",
+      "tagline": "Open an app in full-screen mode.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/fullscreen/fullscreen.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
-      "order": 15
+      "order": 15,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_fullscreen",
+        "entrySource": "pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "git-diff",
       "title": "Git Diff",
-      "tagline": "The git-diff example shows the git-diff viewer bubble.",
+      "tagline": "Review added and removed lines in a Git patch.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/git-diff/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/git-diff/git-diff.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/git-diff/main.dart",
-      "order": 16
+      "order": 16,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_git_diff",
+        "entrySource": "pkgs/artisanal/example/tui/examples/git-diff/main.dart",
+        "entrySymbol": "DiffViewerModel"
+      }
     },
     {
       "slug": "glamour",
       "title": "Glamour",
-      "tagline": "The glamour example shows how to use [Glamour](https://github.com/charmbracelet/glamour) inside a viewport bubble.",
+      "tagline": "Scroll through a Markdown menu with ↑ and ↓. Resize the preview to see the text reflow.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/glamour/glamour.gif",
@@ -2038,7 +2075,7 @@
     {
       "slug": "help",
       "title": "Help",
-      "tagline": "The help example shows how to use the help bubble to display help to the user of your application.",
+      "tagline": "Show keyboard shortcuts for the current screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/help/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/help/help.gif",
@@ -2072,7 +2109,7 @@
     {
       "slug": "http",
       "title": "Http",
-      "tagline": "The http example shows how to make an http call within your Bubble Tea application.",
+      "tagline": "Send an HTTP request and display its response.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/http/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/http/http.gif",
@@ -2092,7 +2129,7 @@
     {
       "slug": "kitchen-sink",
       "title": "Kitchen Sink",
-      "tagline": "The kitchen-sink example is a composite demo of many bubbles at once.",
+      "tagline": "Try several interactive controls in one screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/kitchen-sink/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/kitchen-sink/kitchen-sink.gif",
@@ -2112,6 +2149,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "layout",
+        "height": 800,
         "entrySource": "pkgs/artisanal/example/tui/examples/layout/main.dart",
         "entrySymbol": "createBrowserModel"
       }
@@ -2136,7 +2174,7 @@
     {
       "slug": "list-default",
       "title": "Default List",
-      "tagline": "The list-default example shows how to use the list bubble.",
+      "tagline": "Navigate a list with the keyboard.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/list-default/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/list-default/list-default.gif",
@@ -2153,12 +2191,19 @@
     {
       "slug": "list-fancy",
       "title": "Fancy List",
-      "tagline": "The list-fancy example shows how to use the list bubble with extra customizations.",
+      "tagline": "Customize the appearance and behavior of a list.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/list-fancy/list-fancy.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
-      "order": 27
+      "order": 27,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_list_fancy",
+        "entrySource": "pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "list-simple",
@@ -2209,7 +2254,7 @@
     {
       "slug": "mouse",
       "title": "Mouse",
-      "tagline": "The mouse example shows how to receive mouse events in a Bubble Tea application.",
+      "tagline": "Inspect mouse clicks and pointer movements.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/mouse/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/mouse/mouse.gif",
@@ -2259,12 +2304,19 @@
       "source": "pkgs/artisanal/example/tui/examples/paginator/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/paginator/paginator.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/paginator/main.dart",
-      "order": 34
+      "order": 34,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_paginator",
+        "entrySource": "pkgs/artisanal/example/tui/examples/paginator/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "pipe",
       "title": "Pipe",
-      "tagline": "The pipe example demonstrates using shell pipes to communicate with Bubble Tea applications.",
+      "tagline": "Read piped input from the shell.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/pipe/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/pipe/pipe.gif",
@@ -2308,12 +2360,19 @@
     {
       "slug": "progress-download",
       "title": "Download Progress",
-      "tagline": "The progress-download example demonstrates how to download a file while indicating download progress through Bubble Tea.",
+      "tagline": "Track download progress as bytes arrive.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/progress-download/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/progress-download/progress-download.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/progress-download/main.dart",
-      "order": 38
+      "order": 38,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_progress_download",
+        "entrySource": "pkgs/artisanal/example/tui/examples/progress-download/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "progress-static",
@@ -2335,7 +2394,7 @@
     {
       "slug": "realtime",
       "title": "Real Time",
-      "tagline": "The realtime example demonstrates the use of go channels to perform realtime communication with a Bubble Tea application.",
+      "tagline": "Stream updates into the app as new data arrives.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/realtime/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/realtime/realtime.gif",
@@ -2385,7 +2444,14 @@
       "source": "pkgs/artisanal/example/tui/examples/sequence/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/sequence/sequence.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/sequence/main.dart",
-      "order": 43
+      "order": 43,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_sequence",
+        "entrySource": "pkgs/artisanal/example/tui/examples/sequence/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "set-window-title",
@@ -2407,17 +2473,24 @@
     {
       "slug": "simple",
       "title": "Simple",
-      "tagline": "The simple example shows a very simple Bubble Tea application.",
+      "tagline": "Count down to zero or quit early.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/simple/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/simple/simple.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/simple/main.dart",
-      "order": 45
+      "order": 45,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_simple",
+        "entrySource": "pkgs/artisanal/example/tui/examples/simple/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "spinner",
       "title": "Spinner",
-      "tagline": "The spinner example demonstrates a spinner bubble being used to indicate loading.",
+      "tagline": "Show a spinner while a task runs.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/spinner/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/spinner/spinner.gif",
@@ -2462,6 +2535,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "split_editors",
+        "height": 800,
         "entrySource": "pkgs/artisanal/example/tui/examples/split-editors/main.dart",
         "entrySymbol": "SplitEditorsModel",
         "modelFactory": "initial"
@@ -2470,7 +2544,7 @@
     {
       "slug": "stopwatch",
       "title": "Stop Watch",
-      "tagline": "The stopwatch example shows a sample stop watch built with Bubble Tea.",
+      "tagline": "Start, pause and reset a stopwatch.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/stopwatch/stopwatch.gif",
@@ -2488,7 +2562,7 @@
     {
       "slug": "suspend",
       "title": "Suspend",
-      "tagline": "The suspend example demonstrates suspend and resume, ported from Bubble Tea.",
+      "tagline": "Suspend a terminal session and resume it from the shell.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/suspend/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/suspend/suspend.gif",
@@ -2505,7 +2579,7 @@
     {
       "slug": "table",
       "title": "Table",
-      "tagline": "The table example demonstrates the table bubble being used to display tabular data.",
+      "tagline": "Browse data in a table with keyboard navigation.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/table/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/table/table.gif",
@@ -2528,22 +2602,36 @@
       "source": "pkgs/artisanal/example/tui/examples/table-resize/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/table-resize/table-resize.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/table-resize/main.dart",
-      "order": 52
+      "order": 52,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_table_resize",
+        "entrySource": "pkgs/artisanal/example/tui/examples/table-resize/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "tabs",
       "title": "Tabs",
-      "tagline": "The tabs example demonstrates tabbed navigation styled with [Lip Gloss](https://github.com/charmbracelet/lipgloss).",
+      "tagline": "Switch between tabs and highlight the active tab.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/tabs/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/tabs/tabs.gif",
       "run": "dart run pkgs/artisanal/example/tui/examples/tabs/main.dart",
-      "order": 53
+      "order": 53,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tea_tabs",
+        "entrySource": "pkgs/artisanal/example/tui/examples/tabs/main.dart",
+        "entrySymbol": "buildDemo"
+      }
     },
     {
       "slug": "textarea",
       "title": "Text Area",
-      "tagline": "The textarea example demonstrates a simple Bubble Tea application using a textarea bubble.",
+      "tagline": "Edit multiple lines of text.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/textarea/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/textarea/textarea.gif",
@@ -2561,7 +2649,7 @@
     {
       "slug": "textinput",
       "title": "Text Input",
-      "tagline": "The textinput example demonstrates a simple Bubble Tea application using a textinput bubble.",
+      "tagline": "Type and edit a single line of text.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/textinput/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/textinput/textinput.gif",
@@ -2596,7 +2684,7 @@
     {
       "slug": "timer",
       "title": "Timer",
-      "tagline": "The timer example shows a simple timer built with Bubble Tea.",
+      "tagline": "Display the time remaining on a countdown.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/timer/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/timer/timer.gif",
@@ -2614,7 +2702,7 @@
     {
       "slug": "tui-daemon-combo",
       "title": "TUI Daemon",
-      "tagline": "The tui-daemon-combo demonstrates building a text-user interface along with a daemon mode using Bubble Tea.",
+      "tagline": "Run a terminal interface and a background service from the same command.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/tui-daemon-combo/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/tui-daemon-combo/tui-daemon-combo.gif",
@@ -2652,7 +2740,7 @@
     {
       "slug": "views",
       "title": "Views",
-      "tagline": "The views example demonstrates how to build a Bubble Tea application with multiple views and switch between them.",
+      "tagline": "Switch between screens in one app.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/views/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/views/views.gif",
@@ -2687,7 +2775,7 @@
     {
       "slug": "zone",
       "title": "Zone",
-      "tagline": "The zone example demonstrates clickable bubble zones.",
+      "tagline": "Make regions of the terminal respond to clicks.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/zone/main.dart",
       "gif": "pkgs/artisanal/example/tui/examples/zone/zone.gif",
@@ -2865,6 +2953,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "dashboard",
+        "height": 800,
         "entrySource": "pkgs/artisanal/example/tui/dashboard_demo.dart",
         "entrySymbol": "DashboardModel",
         "port": "dashboard"
@@ -3036,6 +3125,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "frame_dashboard",
+        "height": 800,
         "entrySource": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
         "entrySymbol": "DashboardModel"
       }

@@ -46,15 +46,10 @@ LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm, 
     onWarm();
   }
 
-  final onEnter = ((web.Event _) => warm()).toJS;
-  final onFocus = ((web.Event _) => warm()).toJS;
-  figure.addEventListener('mouseenter', onEnter);
-  figure.addEventListener('focusin', onFocus);
-
   web.IntersectionObserver? observer;
   if (globalContext.has('IntersectionObserver')) {
     final callback = ((JSArray<web.IntersectionObserverEntry> entries, web.IntersectionObserver obs) {
-      final intersecting = entries.toDart.any((entry) => entry.isIntersecting);
+      final intersecting = entries.toDart.any((entry) => entry.isIntersecting && entry.intersectionRatio > 0);
       if (intersecting) {
         if (onCold == null) obs.disconnect();
         warm();
@@ -65,18 +60,14 @@ LiveDemoWarmHandle watchLiveDemoWarmth(String figureId, void Function() onWarm, 
     }).toJS;
     observer = web.IntersectionObserver(
       callback,
-      web.IntersectionObserverInit(rootMargin: '120px 0px', threshold: 0.01.toJS),
+      web.IntersectionObserverInit(rootMargin: '0px', threshold: 0.01.toJS),
     );
-    observer.observe(figure);
+    observer.observe(figure.querySelector('.live-demo-stage') ?? figure);
   } else {
     warm();
   }
 
-  return _WarmHandle(() {
-    figure.removeEventListener('mouseenter', onEnter);
-    figure.removeEventListener('focusin', onFocus);
-    observer?.disconnect();
-  });
+  return _WarmHandle(() => observer?.disconnect());
 }
 
 class _LiveDemoSession implements LiveDemoSessionHandle {

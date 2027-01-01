@@ -100,6 +100,7 @@ void main() {
       CustomComponent(
         pattern: 'ExampleEmbed',
         builder: (_, attributes, _) => ExampleEmbed(
+          embedded: attr(attributes, 'embedded') == 'true',
           slug: attr(attributes, 'slug') ?? '',
           category: attr(attributes, 'category'),
         ),
