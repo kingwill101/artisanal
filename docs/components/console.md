@@ -38,7 +38,7 @@ void main() {
 Use `Console()` for the current terminal. To preview a narrow terminal or
 disable interactive prompts in a script, set the width and input mode explicitly.
 
-```dart
+```dart runner
 final console = Console(
   verbosity: Verbosity.verbose,
   interactive: false,
@@ -48,7 +48,7 @@ final console = Console(
 
 ### Testing Configuration
 
-```dart
+```dart runner
 final output = <String>[];
 final console = Console(
   out: (line) => output.add(line),
@@ -64,7 +64,7 @@ final console = Console(
 
 ### Basic Output
 
-```dart
+```dart runner
 console.write('Loading...');
 console.writeln(' done');
 console.newLine();
@@ -90,7 +90,7 @@ void main() {
 
 ### Alert Boxes
 
-```dart
+```dart runner
 console.alert('This is an important alert!');
 
 console.alert('''
@@ -128,7 +128,7 @@ Tags automatically map to the active `OutputTheme` semantic colors.
 
 ### Custom Styles
 
-```dart
+```dart runner
 console.registerStyle('brand', Style().foreground(BasicColor('#ff5500')).bold());
 console.registerStyle('highlight', Style().foreground(Colors.yellow).background(Colors.black));
 
@@ -138,7 +138,7 @@ console.writeln('<highlight>Important content</highlight>');
 
 ### Direct Styling
 
-```dart
+```dart runner
 final style = Style()
     .bold()
     .foreground(Colors.blue)
@@ -153,14 +153,14 @@ console.writeln(style.render('Styled text'));
 
 ### Text Input
 
-```dart
+```dart runner
 final name = console.ask('What is your name?');
 final email = console.ask('What is your email?', defaultValue: 'user@example.com');
 ```
 
 ### Confirm Dialogs
 
-```dart
+```dart runner
 final confirmed = console.confirm('Are you sure?');
 final proceed = console.confirm('Do you want to continue?', defaultValue: true);
 ```
@@ -212,7 +212,7 @@ void main() {
 
 ### Simple Tasks
 
-```dart
+```dart runner
 console.task('Processing files', run: () async {
   await Future.delayed(Duration(seconds: 1));
   return TaskResult.success;
@@ -221,7 +221,7 @@ console.task('Processing files', run: () async {
 
 ### Complex Tasks
 
-```dart
+```dart runner
 final result = await console.task('Deploying application', run: () async {
   console.text('Step 1: Preparing');
   await Future.delayed(Duration(milliseconds: 500));
@@ -284,7 +284,7 @@ void main() {
 
 ### Trees
 
-```dart
+```dart runner
 console.tree({
   'Folder 1': {
     'File 1.txt': null,
@@ -312,7 +312,7 @@ progress.complete();
 
 ### Listings
 
-```dart
+```dart runner
 console.listing([
   'Item 1',
   'Item 2',
@@ -332,7 +332,7 @@ console.listing([
 
 ### Components Helper
 
-```dart
+```dart runner
 final console = Console();
 
 console.components.alert('Heads up!');
@@ -368,7 +368,7 @@ final verboseConsole = Console(verbosity: Verbosity.veryVerbose);
 
 ### Interactive Mode
 
-```dart
+```dart runner
 final console = Console(interactive: false);
 
 // Check if interactive

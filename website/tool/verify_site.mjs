@@ -520,7 +520,7 @@ try {
     'snippet demos must be TEA/widgets/console/terminal entries',
   );
   const docFenceCount = countRenderedDocSnippets();
-  assert(docFenceCount === 84, `expected 84 rendered snippets in docs/, got ${docFenceCount}`);
+  assert(docFenceCount === 98, `expected 98 rendered snippets in docs/, got ${docFenceCount}`);
   const classification = JSON.parse(
     fs.readFileSync(path.join(websiteDir, '.native-demos', 'snippet_classification.json'), 'utf8'),
   );
@@ -563,6 +563,10 @@ try {
 
   const consoleSnippetIds = snippetDemoEntries.filter(([, meta]) => meta.kind === 'console').map(([id]) => id);
   assert(consoleSnippetIds.length > 0, 'no console snippet demos were generated');
+  assert(
+    consoleSnippetIds.length === 68,
+    `expected 68 console snippet demos (54 full + 14 runner fragments), got ${consoleSnippetIds.length}`,
+  );
   summary.checks.push({
     name: `native live demos: ${metaEntries.length} metadata entries (${registryTeaIds.size} TEA registry + ${expectedSnippetIds.length} snippets [${consoleSnippetIds.length} console + ${terminalSnippetIds.length} terminal], ${nativeWidgetIds.size} widgets), 0 exclusions; ${docFenceCount} guide examples (${staticSnippets.length} static)`,
     ok: true,
@@ -859,7 +863,7 @@ try {
 
   // ---- Console doc page: highlighting, breadcrumbs, prev/next, related examples ----
   await navigate('/docs/components/console');
-  const lastConsole = 'snippet_components_console_7';
+  const lastConsole = 'snippet_components_console_21';
   assert(await evaluate(`document.querySelector('[data-live-demo="${lastConsole}"]').dataset.liveDemoState === 'idle'`), 'offscreen playback started before scrolling');
   const consoleDoc = await evaluate(`(() => {
     const breadcrumbs = document.querySelector('.breadcrumbs');
@@ -934,31 +938,31 @@ try {
       contains: ['Hello, Ada Lovelace', '> Ada Lovelace', '> y'],
     },
     {
-      id: 'snippet_components_console_3',
+      id: 'snippet_components_console_11',
       label: 'prompt validators',
       contains: ['Email: ada@example.com', 'Port: 8080', 'Name: Ada Lovelace', '> ada@example.com'],
     },
     {
-      id: 'snippet_components_console_5',
+      id: 'snippet_components_console_19',
       label: 'inline animations',
       contains: ['Downloading'],
       matches: [/Downloading \d+%/],
     },
     {
-      id: 'snippet_components_console_6',
+      id: 'snippet_components_console_20',
       label: 'stream routing',
       contains: ['stdout: report.csv', 'stderr: Skipped row 3'],
     },
     {
-      id: 'snippet_components_console_7',
+      id: 'snippet_components_console_21',
       label: 'status messages',
       contains: ['Tests passed', 'Publish cancelled'],
     },
   ];
   consoleSnippetExpectations.push(
-    {id:'snippet_components_console_1', label:'release', contains:['Packages','Checks passed']},
-    {id:'snippet_components_console_2', label:'tags', contains:['Information message','Success!']},
-    {id:'snippet_components_console_4', label:'table', contains:['Package','Widgets']},
+    {id:'snippet_components_console_4', label:'release', contains:['Packages','Checks passed']},
+    {id:'snippet_components_console_6', label:'tags', contains:['Information message','Success!']},
+    {id:'snippet_components_console_14', label:'table', contains:['Package','Widgets']},
   );
   const consoleSnippetDetails = {};
   for (const expectation of consoleSnippetExpectations) {
@@ -996,7 +1000,7 @@ try {
     for (const pattern of expectation.matches ?? []) {
       assert(pattern.test(s.output), `console snippet ${id} output missing ${pattern}: ${s.output.slice(0, 400)}`);
     }
-    if (id.endsWith('_6') || id.endsWith('_7')) {
+    if (id === 'snippet_components_console_20' || id === 'snippet_components_console_21') {
       const layout = await evaluate(`(() => {
         const demo = document.querySelector('[data-live-demo="${id}"]');
         const frame = demo.closest('.demo-window');
@@ -1029,9 +1033,154 @@ try {
     };
   }
   summary.checks.push({
-    name: 'console doc full programs: 5 scripted live console embeds ready with expected output',
+    name: 'console doc full programs: 8 scripted live console embeds ready with expected output',
     ok: true,
     detail: consoleSnippetDetails,
+  });
+
+  // ---- Console doc runner fragments: wrapped scripted live console demos ----
+  const consoleRunnerExpectations = [
+    {
+      id: 'snippet_components_console_1',
+      label: 'configure a console',
+      contains: [],
+      allowEmptyOutput: true,
+    },
+    {
+      id: 'snippet_components_console_2',
+      label: 'testing configuration',
+      contains: [],
+      allowEmptyOutput: true,
+    },
+    {
+      id: 'snippet_components_console_3',
+      label: 'basic output',
+      contains: ['Loading... done', 'Missing configuration'],
+    },
+    {
+      id: 'snippet_components_console_5',
+      label: 'alert boxes',
+      contains: ['This is an important alert!', 'This is a multi-line alert', '- Point 1'],
+    },
+    {
+      id: 'snippet_components_console_7',
+      label: 'custom styles',
+      contains: ['My Brand', 'Important content'],
+    },
+    {
+      id: 'snippet_components_console_8',
+      label: 'direct styling',
+      contains: ['Styled text'],
+    },
+    {
+      id: 'snippet_components_console_9',
+      label: 'text input',
+      contains: ['> Ada Lovelace', '> ada@example.com'],
+    },
+    {
+      id: 'snippet_components_console_10',
+      label: 'confirm dialogs',
+      contains: ['> y'],
+    },
+    {
+      id: 'snippet_components_console_12',
+      label: 'simple tasks',
+      contains: ['Processing files'],
+    },
+    {
+      id: 'snippet_components_console_13',
+      label: 'complex tasks',
+      contains: ['Step 1: Preparing', 'Step 2: Deploying', 'Step 3: Verifying'],
+    },
+    {
+      id: 'snippet_components_console_15',
+      label: 'trees',
+      contains: ['Folder 1', 'File 1.txt'],
+    },
+    {
+      id: 'snippet_components_console_16',
+      label: 'listings',
+      contains: ['Item 1', 'First level'],
+    },
+    {
+      id: 'snippet_components_console_17',
+      label: 'components helper',
+      contains: ['Heads up!', 'Version', '1.2.3'],
+    },
+    {
+      id: 'snippet_components_console_18',
+      label: 'interactive mode',
+      contains: ['Using default settings'],
+    },
+  ];
+  const consoleRunnerIds = consoleRunnerExpectations.map((expectation) => expectation.id);
+  const consolePageLiveDemos = await evaluate(`(() => {
+    const ids = [...document.querySelectorAll('.content [data-live-demo^="snippet_components_console_"]')]
+      .map((el) => el.getAttribute('data-live-demo'));
+    const codeBlocks = [...document.querySelectorAll('.content .code-block')];
+    return { count: ids.length, unique: [...new Set(ids)].sort(), codeBlocks: codeBlocks.length };
+  })()`);
+  assert(
+    consolePageLiveDemos.count === 22 && consolePageLiveDemos.unique.length === 22,
+    `expected 22 console embeds (8 full + 14 runner) on console page, got ${consolePageLiveDemos.count} (${consolePageLiveDemos.unique.join(', ')})`,
+  );
+  assert(
+    consoleRunnerIds.length === 14 && consoleRunnerIds.every((id) => consolePageLiveDemos.unique.includes(id)),
+    `console page missing runner embeds: ${consoleRunnerIds.filter((id) => !consolePageLiveDemos.unique.includes(id)).join(', ')}`,
+  );
+  assert(
+    consolePageLiveDemos.codeBlocks === 19,
+    `expected 19 static plain-dart code blocks on console page, got ${consolePageLiveDemos.codeBlocks}`,
+  );
+  const consoleRunnerDetails = {};
+  for (const expectation of consoleRunnerExpectations) {
+    const { id } = expectation;
+    assert(metaDemos[id], `live_demo_meta.json missing console runner snippet ${id}`);
+    assert(metaDemos[id].kind === 'console', `console runner snippet ${id} kind != console`);
+    assert(metaDemos[id].height === 320, `console runner snippet ${id} height != 320`);
+    await evaluate(`document.querySelector('[data-live-demo="${id}"]')?.scrollIntoView({ block: 'center' })`);
+    await waitFor(
+      async () => {
+        const s = await evaluate(CANVAS_STATE(id));
+        return (
+          s.canvas &&
+          s.state === 'ready' &&
+          s.ready === 'true' &&
+          s.nonBlack > 0 &&
+          !s.overlay &&
+          s.finished &&
+          (expectation.allowEmptyOutput || s.output.length > 0) &&
+          expectation.contains.every((needle) => s.output.includes(needle))
+        );
+      },
+      `console runner fragment ${expectation.label} (${id}) live scripted output`,
+      30000,
+    );
+    const s = await evaluate(CANVAS_STATE(id));
+    assert(s.output.length > 0 || expectation.allowEmptyOutput, `console runner snippet ${id} produced no output`);
+    assert(Math.abs(s.stageHeight - 320) <= 4, `console runner snippet ${id} stage height ${s.stageHeight} != ~320`);
+    assert(
+      s.caption.toLowerCase().includes('scripted console playback'),
+      `console runner snippet ${id} missing scripted playback caption: ${s.caption}`,
+    );
+    for (const needle of expectation.contains) {
+      assert(
+        s.output.includes(needle),
+        `console runner snippet ${id} output missing ${JSON.stringify(needle)}: ${s.output.slice(0, 400)}`,
+      );
+    }
+    consoleRunnerDetails[id] = {
+      state: s.state,
+      finished: s.finished,
+      stageHeight: s.stageHeight,
+      outputChars: s.output.length,
+      outputPreview: s.output.slice(0, 240),
+    };
+  }
+  summary.checks.push({
+    name: 'console doc runner fragments: 14 wrapped scripted live console embeds ready+finished with expected output',
+    ok: true,
+    detail: consoleRunnerDetails,
   });
 
   // ---- Ported web-compile snippet embeds on renderer / args / terminal docs ----

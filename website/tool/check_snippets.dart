@@ -6,20 +6,28 @@ import 'package:artisanal_docs/server/repo_files.dart';
 
 import 'doc_snippets.dart';
 
-/// Checks that documentation snippets marked as complete programs still compile.
+/// Checks that documentation snippets marked as complete programs or runner
+/// fragments still compile.
 ///
 /// Marker convention: a fenced code block whose info string starts with `dart`
-/// and also contains the exact whitespace-separated token `full`, e.g.
+/// and also contains the exact whitespace-separated token `full` or `runner`:
 ///
 /// ```dart full
 /// void main() {}
 /// ```
 ///
-/// Port of the old `website/scripts/check-snippets.mjs`:
-/// 1. Walk docs/**/*.md (excluding docs/examples/), extract every `dart full`
-///    block and remember its doc line number.
-/// 2. Write the blocks to pkgs/artisanal/example/_snippet_check/ as temporary
-///    Dart files so the workspace package resolution applies.
+/// ```dart runner
+/// console.info('fragment');
+/// ```
+///
+/// `full` snippets compile verbatim; `runner` fragments compile through the
+/// shared wrapper from `doc_snippets.dart` (the same wrapper the browser demo
+/// generator compiles).
+///
+/// 1. Walk docs/**/*.md (excluding docs/examples/), extract every marked block
+///    and remember its doc line number.
+/// 2. Write the (wrapped) blocks to pkgs/artisanal/example/_snippet_check/ as
+///    temporary Dart files so the workspace package resolution applies.
 /// 3. Run one `dart analyze --format=machine` over that temporary directory.
 /// 4. Map ERROR diagnostics back to docs file:line and delete the temporary
 ///    directory in a finally block.
@@ -38,13 +46,16 @@ Future<void> main() async {
   if (temp.existsSync()) temp.deleteSync(recursive: true);
   temp.createSync(recursive: true);
   try {
-    final snippetByFile = <String, DocSnippet>{};
+    final snippetByFile = <String, _CheckedSnippet>{};
     for (var i = 0; i < allSnippets.length; i++) {
       final snippet = allSnippets[i];
       final safeName = snippet.docPath.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
       final fileName = 's${(i + 1).toString().padLeft(3, '0')}_${safeName}_${snippet.fenceLine}.dart';
-      File(p.join(tempDir, fileName)).writeAsStringSync('${snippet.source}\n');
-      snippetByFile[fileName] = snippet;
+      final wrapped = snippet.isRunner
+          ? wrapRunnerSnippet(snippet)
+          : WrappedRunnerSnippet(source: snippet.source, lineOffset: 0);
+      File(p.join(tempDir, fileName)).writeAsStringSync('${wrapped.source}\n');
+      snippetByFile[fileName] = _CheckedSnippet(snippet: snippet, lineOffset: wrapped.lineOffset);
     }
 
     for (final error in fenceErrors) {
@@ -98,9 +109,16 @@ Future<void> main() async {
   }
 }
 
+class _CheckedSnippet {
+  const _CheckedSnippet({required this.snippet, required this.lineOffset});
+
+  final DocSnippet snippet;
+  final int lineOffset;
+}
+
 ({List<_Diagnostic> errors, int warnings, int infos}) _parseAnalyzerOutput(
   String output,
-  Map<String, DocSnippet> snippetByFile,
+  Map<String, _CheckedSnippet> snippetByFile,
 ) {
   final errors = <_Diagnostic>[];
   var warnings = 0;
@@ -125,12 +143,13 @@ Future<void> main() async {
     }
     if (severity != 'ERROR' || lineNumber == null || column == null) continue;
     final base = p.basename(file);
-    final snippet = snippetByFile[base];
-    if (snippet == null) continue;
+    final checked = snippetByFile[base];
+    if (checked == null) continue;
+    final snippet = checked.snippet;
     errors.add(
       _Diagnostic(
         relPath: snippet.docPath,
-        line: snippet.fenceLine + lineNumber,
+        line: snippet.fenceLine + lineNumber - checked.lineOffset,
         column: column,
         code: code,
         type: type,

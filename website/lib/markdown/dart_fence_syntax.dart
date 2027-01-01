@@ -6,16 +6,17 @@ import 'package:markdown/markdown.dart' as md;
 ///
 /// A fence whose info string starts with `dart` is emitted as a server
 /// component:
-/// * `dart full` (any number of extra whitespace-separated tokens) becomes a
-///   `<FullSnippet data-source="...">` element: first 15 lines plus a
-///   `<details>` disclosure with the complete highlighted source.
+/// * `dart full` and `dart runner` fences (any number of extra
+///   whitespace-separated tokens) become `<FullSnippet data-source="...">`
+///   elements: first 15 lines plus a `<details>` disclosure with the complete
+///   highlighted source, and a hosted live demo when one was generated.
 /// * Any other `dart` fence becomes a `<CodeBlock data-source="...">`
 ///   element: highlighted and scroll-capped in a `.code-block` container.
 ///
-/// When constructed with a document slug, each `full` fence also carries the
-/// deterministic `data-snippet-id` (`snippet_<docslug>_<fenceIndex>`) that
-/// matches `website/tool/generate_native_demos.dart`, so runnable snippets
-/// can embed their native live demo.
+/// When constructed with a document slug, each `full` or `runner` fence also
+/// carries the deterministic `data-snippet-id` (`snippet_<docslug>_<fenceIndex>`)
+/// that matches `website/tool/generate_native_demos.dart`, so runnable snippets
+/// and wrapped fragments can embed their native live demo.
 ///
 /// Fences for other languages fall through to the standard Markdown fence
 /// syntax and remain plain `<pre><code>` blocks.
@@ -25,7 +26,8 @@ class DartFenceSyntax extends md.BlockSyntax {
   /// Docs-relative path slug (e.g. `guides_tui`) for the current page.
   final String docSlug;
 
-  /// Zero-based ordinal among `dart full` fences in the current document.
+  /// Zero-based ordinal among `dart full` and `dart runner` fences in the
+  /// current document.
   int _fenceIndex = 0;
 
   static final RegExp openingFence = RegExp(r'^ {0,3}(`{3,}|~{3,})\s*(.*)$');
@@ -56,6 +58,8 @@ class DartFenceSyntax extends md.BlockSyntax {
     final marker = opening.group(1)!;
     final tokens = opening.group(2)!.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final isFull = tokens.length >= 2 && tokens.skip(1).contains('full');
+    final isRunner = tokens.length >= 2 && !isFull && tokens.skip(1).contains('runner');
+    final isMarked = isFull || isRunner;
     parser.advance();
 
     final codeLines = <String>[];
@@ -69,9 +73,9 @@ class DartFenceSyntax extends md.BlockSyntax {
     }
 
     final source = codeLines.join('\n');
-    final element = md.Element(isFull ? 'FullSnippet' : 'CodeBlock', const []);
+    final element = md.Element(isMarked ? 'FullSnippet' : 'CodeBlock', const []);
     element.attributes['data-source'] = base64Url.encode(utf8.encode(source));
-    if (isFull) {
+    if (isMarked) {
       final fenceIndex = _fenceIndex++;
       if (docSlug.isNotEmpty) {
         element.attributes['data-snippet-id'] = snippetId(docSlug, fenceIndex);

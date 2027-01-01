@@ -1,9 +1,18 @@
+import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
 /// Syntax-only inspection. Browser compilation remains the type check.
-CompilationUnit parseDemo(String source, String path) => parseString(content: source, path: path).unit;
+///
+/// Fragments (statement lists rather than whole libraries) produce analyzer
+/// diagnostics when parsed at top level; [parseDemoResult] keeps those
+/// diagnostics so callers can locate valid top-level declarations alongside
+/// them.
+ParseStringResult parseDemoResult(String source, String path) =>
+    parseString(content: source, path: path, throwIfDiagnostics: false);
+
+CompilationUnit parseDemo(String source, String path) => parseDemoResult(source, path).unit;
 
 extension DemoDeclarations on CompilationUnit {
   ClassDeclaration? classNamed(String name) =>

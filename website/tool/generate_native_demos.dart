@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:artisanal_docs/server/examples_registry.dart';
 import 'package:artisanal_docs/server/live_demos.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
@@ -39,10 +40,15 @@ const String _generatorPath = 'website/tool/generate_native_demos.dart';
 /// answer as `> <answer>` into the output, and returns EOF (`null`) when a queue
 /// is exhausted (Console's documented end-of-input semantics).
 const Map<String, List<String>> consoleSnippetAnswerScripts = <String, List<String>>{
-  // What is your name? / Do you want to continue?
+  // Quick start: What is your name? / Do you want to continue?
   'components_console#0': <String>['Ada Lovelace', 'y'],
-  // Email / Port / Name (validators: email, integer 1-65535, string 3-20)
-  'components_console#3': <String>['ada@example.com', '8080', 'Ada Lovelace'],
+  // Text Input fragment: What is your name? / What is your email?
+  'components_console#9': <String>['Ada Lovelace', 'ada@example.com'],
+  // Confirm Dialogs fragment: Are you sure? (the second confirm falls back to
+  // its true default when the queue reaches EOF)
+  'components_console#10': <String>['y'],
+  // Prompt Validators: Email / Port / Name (email, integer 1-65535, string 3-20)
+  'components_console#11': <String>['ada@example.com', '8080', 'Ada Lovelace'],
 };
 
 /// Generic scripted queue for console/print snippets without a tailored script.
@@ -61,11 +67,11 @@ const List<String> webIncompatibleImportPrefixes = <String>[
   'dart:cli',
 ];
 
-/// Human-readable note recorded for plain (non-`full`) ```dart fences that
-/// stay static because they reference surrounding document locals.
+/// Human-readable note recorded for plain (non-`full`, non-`runner`) ```dart
+/// fences that stay static because they reference surrounding document locals.
 const String plainDartFenceNote =
-    'Plain dart fences without the full marker stay static: they are fragments '
-    'that reference surrounding locals (for example unifiedDiff, '
+    'Plain dart fences without a full or runner marker stay static: they are '
+    'fragments that reference surrounding locals (for example unifiedDiff, '
     'addReviewComment) and cannot run verbatim.';
 
 String _posixRelative(String fromDir, String toPath) {
@@ -251,6 +257,28 @@ _ClassifySnippetResult _classifySnippet(DocSnippet snippet, SnippetCalls facts) 
   );
 }
 
+/// Same static-reason taxonomy used by [_classifySnippet], applied to a
+/// wrapped `dart runner` fragment before the browser compile probe.
+_ClassifySnippetResult? _fragmentStaticBlocker(CompilationUnit unit, SnippetCalls facts) {
+  if (unit.sourceUris.contains('dart:io')) {
+    return _ClassifySnippetResult(runnable: false, reason: 'dart-io');
+  }
+  for (final uri in unit.sourceUris) {
+    for (final prefix in webIncompatibleImportPrefixes) {
+      if (uri == prefix || uri.startsWith('$prefix/')) {
+        return _ClassifySnippetResult(runnable: false, reason: 'web-import', detail: uri);
+      }
+    }
+  }
+  if (facts.notifies) {
+    return _ClassifySnippetResult(runnable: false, reason: 'console-notify', detail: 'calls console.notify');
+  }
+  if (facts.names.contains('Process')) {
+    return _ClassifySnippetResult(runnable: false, reason: 'process', detail: 'uses Process');
+  }
+  return null;
+}
+
 class _ClassifySnippetResult {
   _ClassifySnippetResult({
     required this.runnable,
@@ -381,6 +409,30 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
   }
 
   for (final snippet in allSnippets) {
+    if (snippet.isRunner) {
+      final wrapped = wrapRunnerSnippet(snippet);
+      final unit = parseDemo(wrapped.source, '${snippet.docPath}:${snippet.fenceLine}');
+      final facts = SnippetCalls();
+      unit.accept(facts);
+      final blocker = _fragmentStaticBlocker(unit, facts);
+      if (blocker != null) {
+        recordStatic(snippet, blocker.reason!, blocker.detail);
+        continue;
+      }
+      final key = '${snippetDocSlugForPagePath(snippet.docRelativePath)}#${snippet.fenceIndex}';
+      final tailored = consoleSnippetAnswerScripts[key];
+      consoleCandidates.add(
+        _ConsoleSnippet(
+          snippet: snippet,
+          source: wrapped.source,
+          mainCall: '_snippetMain()',
+          answers: tailored ?? genericConsoleAnswerScripts,
+          tailoredAnswers: tailored != null,
+          usesPrompts: facts.usesPrompts,
+        ),
+      );
+      continue;
+    }
     final facts = SnippetCalls();
     final result = _classifySnippet(snippet, facts);
     if (result.runnable) {
@@ -429,7 +481,7 @@ _SnippetClassification _classifyDocsSnippets(String docsDir, String websitePath)
   for (final candidate in consoleCandidates) {
     final detail = probe.failures[candidate.snippet.id];
     if (detail != null) {
-      recordStatic(candidate.snippet, 'web-compile', detail);
+      recordStatic(candidate.snippet, 'web-compile', candidate.snippet.isRunner ? 'fragment: $detail' : detail);
     } else {
       consoleSnippets.add(candidate);
     }
@@ -1012,6 +1064,11 @@ void main(List<String> args) {
     '(${tailored.length} tailored script(s), ${classification.consoleSnippets.length - tailored.length} generic queue(s)); '
     '${genericPromptUses.isEmpty ? 'generic queue unused by current prompts' : 'generic queue in use: ${genericPromptUses.join(', ')}'}; '
     'empty queue -> readLine returns null (EOF)',
+  );
+  final runnerConsoleCount = classification.consoleSnippets.where((snippet) => snippet.snippet.isRunner).length;
+  final runnerStaticCount = classification.staticSnippets.where((snippet) => snippet.isRunner).length;
+  stdout.writeln(
+    '[native-demos] runner fragments: $runnerConsoleCount runnable, $runnerStaticCount static',
   );
   stdout.writeln(
     '[native-demos] static dart-full snippets: ${classification.staticSnippets.length} '
