@@ -1,4 +1,4 @@
-/// Paginator example ported from Bubble Tea.
+/// The paginator example shows how to build a simple paginated list.
 library;
 
 import 'package:artisanal/bubbles.dart'
@@ -206,9 +206,10 @@ class PaginatorExampleModel implements tui.Model {
 
 List<String> _items() => List.generate(100, (i) => 'Item ${i + 1}');
 
+PaginatorExampleModel buildDemo() {
+  return PaginatorExampleModel(items: _items());
+}
+
 Future<void> main() async {
-  await tui.runProgram(
-    PaginatorExampleModel(items: _items()),
-    options: [.inline(), .showCursor()],
-  );
+  await tui.runProgram(buildDemo(), options: [.inline(), .showCursor()]);
 }

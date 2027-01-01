@@ -60,6 +60,8 @@ tui.Cmd sleepPrintln(String text, int millis) {
   });
 }
 
+SequenceModel buildDemo() => SequenceModel();
+
 Future<void> main() async {
-  await tui.runProgram(SequenceModel(), options: [.inline(), .showCursor()]);
+  await tui.runProgram(buildDemo(), options: [.inline(), .showCursor()]);
 }

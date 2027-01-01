@@ -1,4 +1,4 @@
-/// Bubble Tea "simple" example ported to artisanal.
+/// Count down to zero or quit early.
 ///
 /// Counts down from 5 and exits. Press `q`, `esc`, or `Ctrl+C` to quit early
 /// and `Ctrl+Z` to suspend (if your shell supports it).
@@ -59,6 +59,10 @@ class SimpleModel implements Model {
   }
 }
 
+SimpleModel buildDemo() {
+  return const SimpleModel(5);
+}
+
 Future<void> main() async {
-  await runProgram(const SimpleModel(5), options: [.inline(), .showCursor()]);
+  await runProgram(buildDemo(), options: [.inline(), .showCursor()]);
 }

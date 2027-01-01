@@ -1,4 +1,4 @@
-/// Fullscreen countdown example ported from Bubble Tea.
+/// Open an app in full-screen mode.
 library;
 
 import 'package:artisanal/tui.dart' as tui;
@@ -42,9 +42,10 @@ class FullscreenModel implements tui.Model {
   String view() => '\n\n     Hi. This program will exit in $counter seconds...';
 }
 
+FullscreenModel buildDemo() {
+  return const FullscreenModel(5);
+}
+
 Future<void> main() async {
-  await tui.runProgram(
-    const FullscreenModel(5),
-    options: [.fullScreen(), .hideCursor()],
-  );
+  await tui.runProgram(buildDemo(), options: [.fullScreen(), .hideCursor()]);
 }

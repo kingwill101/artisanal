@@ -8,15 +8,13 @@ import 'package:artisanal_widgets/app.dart' as app;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
-void main() async {
-  final shell = app.ArtisanalApp(
-    title: 'ArtisanalApp Demo',
-    theme: w.Theme.adaptive(),
-    home: _HomeScreen(),
-  );
+app.ArtisanalApp buildDemo() => app.ArtisanalApp(
+  title: 'ArtisanalApp Demo',
+  theme: w.Theme.adaptive(),
+  home: _HomeScreen(),
+);
 
-  await app.runWidgetApp(shell);
-}
+Future<void> main() => app.runWidgetApp(buildDemo());
 
 final class _HomeScreen extends w.StatefulWidget {
   @override

@@ -1,4 +1,4 @@
-/// Table resize example ported from Bubble Tea using the table component.
+/// The table-resize example shows a resizable data table.
 library;
 
 import 'package:artisanal/bubbles.dart'
@@ -230,6 +230,10 @@ TableResizeModel _buildModel() {
   return TableResizeModel(table: table, width: 0, height: 0);
 }
 
+TableResizeModel buildDemo() {
+  return _buildModel();
+}
+
 Future<void> main() async {
-  await tui.runProgram(_buildModel(), options: [.fullScreen(), .hideCursor()]);
+  await tui.runProgram(buildDemo(), options: [.fullScreen(), .hideCursor()]);
 }

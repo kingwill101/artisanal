@@ -1,4 +1,4 @@
-/// Download progress example ported from Bubble Tea.
+/// Track download progress as bytes arrive.
 library;
 
 import 'package:artisanal/bubbles.dart'
@@ -179,9 +179,10 @@ class DownloadModel implements tui.Model {
   }
 }
 
+DownloadModel buildDemo() {
+  return DownloadModel(totalBytes: 500_000);
+}
+
 Future<void> main() async {
-  await tui.runProgram(
-    DownloadModel(totalBytes: 500_000),
-    options: [.inline(), .showCursor()],
-  );
+  await tui.runProgram(buildDemo(), options: [.inline(), .showCursor()]);
 }

@@ -94,11 +94,12 @@ final _heroStyle = Style()
 
 final _cardBaseStyle = Style().foreground(Colors.gray).padding(1, 2);
 
+BorderShowcaseModel buildDemo() {
+  return const BorderShowcaseModel(width: 0, height: 0);
+}
+
 Future<void> main() async {
-  await tui.runProgram(
-    const BorderShowcaseModel(width: 0, height: 0),
-    options: [.fullScreen(), .hideCursor()],
-  );
+  await tui.runProgram(buildDemo(), options: [.fullScreen(), .hideCursor()]);
 }
 
 final class BorderShowcaseModel implements tui.Model {

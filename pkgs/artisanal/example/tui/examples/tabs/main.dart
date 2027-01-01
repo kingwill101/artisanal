@@ -1,4 +1,4 @@
-/// Tabs example ported from Bubble Tea (lipgloss styling).
+/// Switch between tabs and highlight the active tab.
 library;
 
 import 'package:artisanal/bubbles.dart'
@@ -262,7 +262,7 @@ String _joinHorizontalTop(List<String> parts) {
   return buffer.toString();
 }
 
-Future<void> main() async {
+TabsModel buildDemo() {
   final tabs = ['Lip Gloss', 'Blush', 'Eye Shadow', 'Mascara', 'Foundation'];
   final contents = [
     'Lip Gloss Tab',
@@ -271,8 +271,9 @@ Future<void> main() async {
     'Mascara Tab',
     'Foundation Tab',
   ];
-  await tui.runProgram(
-    TabsModel(tabs: tabs, contents: contents),
-    options: [.inline(), .showCursor()],
-  );
+  return TabsModel(tabs: tabs, contents: contents);
+}
+
+Future<void> main() async {
+  await tui.runProgram(buildDemo(), options: [.inline(), .showCursor()]);
 }

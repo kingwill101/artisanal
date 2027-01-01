@@ -2,9 +2,6 @@
 //
 // Demonstrates immutable text declarations, Style composition, nested span
 // inheritance and resets, selectable text, decorations, and ASCII-art fonts.
-//
-// Run from the workspace root with:
-// dart run pkgs/artisanal_widgets/example/text_style/main.dart
 
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart' as tui;

@@ -153,5 +153,6 @@ String _panel({
     for (final line in details) _metaStyle.render('- $line'),
   ], gap: 1);
 
-  return _cardBorder.width(width).render(body);
+  // Reserve two border cells and one cell of padding on each side.
+  return _cardBorder.width(math.max(1, width - 4)).render(body);
 }

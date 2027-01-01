@@ -1,4 +1,4 @@
-/// Fancy list example ported from Bubble Tea.
+/// Customize the appearance and behavior of a list.
 library;
 
 import 'package:artisanal/bubbles.dart'
@@ -313,13 +313,14 @@ tui.ListModel _buildList(FancyKeys keys, RandomItemGenerator generator) {
   return list;
 }
 
-Future<void> main() async {
+FancyModel buildDemo() {
   final generator = RandomItemGenerator();
   final keys = FancyKeys();
   final list = _buildList(keys, generator);
 
-  await tui.runProgram(
-    FancyModel(list: list, generator: generator, keys: keys),
-    options: [.fullScreen()],
-  );
+  return FancyModel(list: list, generator: generator, keys: keys);
+}
+
+Future<void> main() async {
+  await tui.runProgram(buildDemo(), options: [.fullScreen()]);
 }

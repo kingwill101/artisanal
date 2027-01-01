@@ -2,16 +2,19 @@ import 'package:artisanal_widgets/app.dart' as app;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
-void main() async {
+app.ArtisanalApp buildDemo() {
   final controller = w.DebugConsoleController(initiallyVisible: true);
-  final shell = app.ArtisanalApp(
+  return app.ArtisanalApp(
     title: 'Debug Console Showcase',
     debugConsoleController: controller,
     debugConsoleCapturePrint: true,
     debugConsoleCaptureErrors: true,
     home: DebugConsoleShowcaseScreen(),
   );
-  await app.runWidgetApp(shell);
+}
+
+Future<void> main() {
+  return app.runWidgetApp(buildDemo());
 }
 
 class DebugConsoleShowcaseScreen extends w.StatefulWidget {

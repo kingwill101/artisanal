@@ -2,9 +2,6 @@
 //
 // Runs a widget-based dashboard in the primary screen's bottom rows while
 // streaming log lines above it through Cmd.println.
-//
-// Run with:
-//   dart run pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart' as tui;

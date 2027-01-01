@@ -4,10 +4,6 @@ import 'package:artisanal_widgets/artisanal_widgets.dart';
 // Demonstrates PopupMenuButton, PopupMenuItem, CheckedPopupMenuItem,
 // and PopupMenuDivider.
 //
-// Run with: dart run example/popup_menu_button/main.dart
-//
-// Record a trace:
-// ARTISANAL_TUI_TRACE=1 dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart
 
 import 'dart:io';
 
@@ -62,13 +58,9 @@ String _traceOutputHint() {
 const String _usage = '''
 PopupMenuButton showcase
 
-Run:
-  dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart
-
-Trace:
-  ARTISANAL_TUI_TRACE=1 dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart
-  ARTISANAL_TUI_TRACE=1 ARTISANAL_TUI_TRACE_TAGS=input,dispatch,render,general dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart
-  ARTISANAL_TUI_TRACE_PATH=/tmp/popup-menu.log ARTISANAL_TUI_TRACE=1 dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart
+Set ARTISANAL_TUI_TRACE=1 to record a session.
+Use ARTISANAL_TUI_TRACE_TAGS to select events and ARTISANAL_TUI_TRACE_PATH
+to choose the destination file.
 ''';
 
 class PopupMenuButtonShowcase extends w.StatelessWidget {

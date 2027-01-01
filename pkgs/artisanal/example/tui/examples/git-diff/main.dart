@@ -1,92 +1,12 @@
-/// Git diff viewer example — TUI bubble.
-///
-/// Displays a hardcoded sample diff with syntax-highlighted additions,
-/// deletions, file headers, and hunk headers. Scroll with j/k, pgup/pgdn.
-///
-/// Run with: dart run example/tui/examples/git-diff/main.dart
+/// Scroll a sample patch with j/k and press v to change the view.
 library;
 
 import 'package:artisanal/bubbles.dart'
     as tui
-    hide
-        CodeBlockCommentDelimiters,
-        CodeLanguageProfile,
-        Column,
-        CommonKeyBindings,
-        EditBuffer,
-        EditHistoryCoalescePredicate,
-        EditHistoryController,
-        EditHistoryMarkerBuilder,
-        EditHistoryStateEquals,
-        EditorCoreConfig,
-        EditorState,
-        GraphemePredicate,
-        GraphemeReader,
-        Help,
-        KeyBinding,
-        KeyMap,
-        PasteMsg,
-        Row,
-        Spinner,
-        SpinnerModel,
-        SpinnerTickMsg,
-        Spinners,
-        Text,
-        TextCommandResult,
-        TextCursorCommandResult,
-        TextDecorationLayerKey,
-        TextDecorationRange,
-        TextDiagnosticRange,
-        TextDiagnosticSeverity,
-        TextDocument,
-        TextDocumentChange,
-        TextDocumentEditResult,
-        TextEditResult,
-        TextExtmark,
-        TextExtmarkOptions,
-        TextExtmarkPositionRange,
-        TextExtmarksController,
-        TextHighlightRange,
-        TextHitResult,
-        TextLineCommandResult,
-        TextLineDecoration,
-        TextLineStateCommandExtensions,
-        TextLineStateSnapshot,
-        TextOffsetStateCommandExtensions,
-        TextOffsetStateDocumentEditingExtensions,
-        TextOffsetStateSnapshot,
-        TextPasteChunk,
-        TextPasteChunkStep,
-        TextPasteController,
-        TextPasteMode,
-        TextPastePlan,
-        TextPasteReference,
-        TextPasteReferenceStore,
-        TextPasteSession,
-        TextPatternDiagnosticRule,
-        TextPosition,
-        TextPositionDiagnosticRange,
-        TextSelection,
-        TextSyntaxBuildResult,
-        TextSyntaxChangeWindow,
-        TextSyntaxDecorationPatch,
-        TextSyntaxLineWindow,
-        TextSyntaxProvider,
-        TextSyntaxSession,
-        TextSyntaxSnapshot,
-        TextView,
-        TextViewLine,
-        TextViewport,
-        TextVisualCursorPosition,
-        UndoCommandDecoder,
-        UndoCommandJournalEntry,
-        UndoManager,
-        UndoableCommand;
-
+    show GitDiffModel, DiffViewMode, DiffStyles;
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/tui.dart' as tui;
 
-/// Status bar style matching the light theme.
 final _statusBarStyle = style.Style()
     .foreground(const style.BasicColor('#57606a'))
     .background(const style.BasicColor('#ece7e1'));
@@ -217,7 +137,9 @@ class DiffViewerModel implements tui.Model {
     };
     final status =
         ' $fileCount file(s)  +$adds  -$dels  |  $pct%  |  $modeName (v)  j/k scroll  q quit';
-    final styledStatus = _statusBarStyle.render(status.padRight(diff.width));
+    final styledStatus = _statusBarStyle.render(
+      style.Layout.pad(style.Layout.truncate(status, diff.width), diff.width),
+    );
 
     return '${diff.view()}\n$styledStatus';
   }

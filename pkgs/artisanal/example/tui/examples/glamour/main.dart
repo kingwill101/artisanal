@@ -1,5 +1,7 @@
-/// Glamour + viewport example ported from Bubble Tea.
+/// Scroll a Markdown menu in a framed viewport.
 library;
+
+import 'dart:math' as math;
 
 import 'package:artisanal/bubbles.dart'
     as tui
@@ -134,12 +136,28 @@ class GlamourExample implements tui.Model {
     required this.height,
   });
 
-  factory GlamourExample.initial() {
-    const width = 78;
-    final rendered = tui.markdownToAnsi(_content);
-    final vp = tui.ViewportModel(width: width, height: 20)
-      ..setContent(rendered);
-    return GlamourExample(viewport: vp, width: width, height: 20);
+  factory GlamourExample.initial() => _layout(78, 23);
+
+  static GlamourExample _layout(
+    int width,
+    int height, [
+    tui.ViewportModel? previous,
+  ]) {
+    final columns = math.max(1, width - _borderStyle.getHorizontalFrameSize);
+    final rows = math.max(1, height - _borderStyle.getVerticalFrameSize - 1);
+    final rendered = tui.markdownToAnsi(
+      _content,
+      options: tui.AnsiRendererOptions(width: columns),
+    );
+    final viewport =
+        previous?.copyWith(width: columns, height: rows) ??
+        tui.ViewportModel(width: columns, height: rows);
+
+    return GlamourExample(
+      viewport: viewport.setContent(rendered),
+      width: width,
+      height: height,
+    );
   }
 
   final tui.ViewportModel viewport;
@@ -160,10 +178,7 @@ class GlamourExample implements tui.Model {
           return (this, tui.Cmd.quit());
         }
       case tui.WindowSizeMsg(width: final w, height: final h):
-        final rendered = tui.markdownToAnsi(_content);
-        final vp = viewport.copyWith(width: w, height: h - 2)
-          ..setContent(rendered);
-        return (copyWith(viewport: vp, width: w, height: h), null);
+        return (_layout(w, h, viewport), null);
     }
 
     final (newVp, cmd) = viewport.update(msg);
@@ -183,8 +198,16 @@ class GlamourExample implements tui.Model {
   }
 
   @override
-  String view() =>
-      '${_borderStyle.render(viewport.view())}\n${_helpStyle('  ↑/↓: Navigate • q: Quit')}\n';
+  String view() {
+    final help = _helpStyle(
+      Layout.truncate('  ↑/↓: Navigate • q: Quit', width),
+    );
+    if (width <= _borderStyle.getHorizontalFrameSize ||
+        height <= _borderStyle.getVerticalFrameSize + 1) {
+      return help;
+    }
+    return '${_borderStyle.render(viewport.view())}\n$help';
+  }
 }
 
 Future<void> main() async {

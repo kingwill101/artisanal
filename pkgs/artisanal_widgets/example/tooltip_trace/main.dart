@@ -9,14 +9,8 @@ import 'replay_driver.dart';
 
 /// Tooltip trace + replay demo.
 ///
-/// Record a trace:
-/// `ARTISANAL_TUI_TRACE=1 dart run pkgs/artisanal_widgets/example/tooltip_trace/main.dart`
-///
-/// Convert a trace to a replay scenario:
-/// `dart run pkgs/artisanal_widgets/example/tooltip_trace/main.dart --replay-trace traces/your-trace.log --replay-trace-out /tmp/tooltip.json --replay-convert-only`
-///
-/// Replay a scenario:
-/// `dart run pkgs/artisanal_widgets/example/tooltip_trace/main.dart --replay-scenario /tmp/tooltip.json --replay-block-input`
+/// Set `ARTISANAL_TUI_TRACE=1` to record pointer and keyboard events.
+/// Pass `--replay-trace <path>` to play back the recorded events.
 Future<void> main(List<String> args) async {
   try {
     await runTooltipTraceDemo(args);
@@ -434,8 +428,7 @@ class _TooltipTraceDemoScreenState extends w.State<TooltipTraceDemoScreen> {
 const String _usage = '''
 Tooltip Trace Demo
 
-Run live with tracing:
-  ARTISANAL_TUI_TRACE=1 dart run pkgs/artisanal_widgets/example/tooltip_trace/main.dart
+Set ARTISANAL_TUI_TRACE=1 to record a session.
 
 Replay options:
   --replay-scenario <path>     Load a replay scenario JSON file.
