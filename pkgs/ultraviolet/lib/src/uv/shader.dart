@@ -167,3 +167,22 @@ UvRgb _clampColor(UvRgb color) {
   }
   return UvRgb(r, g, b, a: a);
 }
+
+/// Quantizes a shader pixel to RGB555 with ordered dithering.
+///
+/// Pass local pixel coordinates (two vertical pixels per terminal cell).
+/// The returned channels expand back to eight bits for terminal output.
+UvRgb ditherRgb555(UvRgb color, int x, int y) {
+  final threshold = (_bayer4[y & 3][x & 3] + 0.5) / 16;
+  int channel(int value) {
+    final level = (clampRgbChannel(value) * 31 / 255 + threshold).floor();
+    return (level << 3) | (level >> 2);
+  }
+
+  return UvRgb(
+    channel(color.r),
+    channel(color.g),
+    channel(color.b),
+    a: color.a,
+  );
+}

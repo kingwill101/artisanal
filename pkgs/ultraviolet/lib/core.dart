@@ -33,7 +33,7 @@ export 'src/uv/layout.dart';
 export 'src/uv/meter.dart' show drawMeter;
 export 'src/uv/pixel_canvas.dart' show PixelCanvas, PixelCanvasMode;
 export 'src/uv/screen.dart';
-export 'src/uv/shader.dart' show ShaderCallback, drawShader;
+export 'src/uv/shader.dart' show ShaderCallback, ditherRgb555, drawShader;
 export 'src/uv/sparkline.dart' show drawSparklineRow;
 export 'src/uv/stroke.dart' show drawHorizontal, drawVertical, drawStroke;
 export 'src/uv/styled_string.dart'

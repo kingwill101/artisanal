@@ -36,6 +36,8 @@ export 'src/uv/iterm2_drawable.dart' show ITerm2ImageDrawable;
 export 'src/uv/kitty.dart' show KittyImage;
 export 'src/uv/kitty_drawable.dart' show KittyImageDrawable;
 export 'src/uv/progress_bar.dart';
+export 'src/uv/cell_paint.dart' show UvPaintPolicy, UvCellPaint;
+export 'src/uv/renderer/html.dart' show renderHtml;
 export 'src/uv/renderer/renderer.dart';
 export 'src/uv/screen_ops.dart';
 export 'src/uv/sixel.dart' show SixelImage;

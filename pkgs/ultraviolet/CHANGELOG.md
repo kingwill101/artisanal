@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `renderHtml` for portable terminal snapshots and `DomTerminalRenderer` for selectable browser output with incremental span updates.
+- Added `ditherRgb555` for ordered dithering of shader pixels to 32 levels per channel.
 - Reworked `RenderMetrics` FPS reporting around a fixed ring buffer of
   presented-frame timestamps (`endFrame`, including skipped frames and
   excluding `metricsOnlyFrame` cycles). Added `deliveredFps` (frames presented

@@ -7,6 +7,13 @@ const _red = UvRgb(255, 0, 0);
 const _blue = UvRgb(0, 0, 255);
 
 void main() {
+  test('RGB555 dithers adjacent vertical samples and preserves alpha', () {
+    const color = UvRgb(128, 0, 255, a: 90);
+    expect(ditherRgb555(color, 0, 0), const UvRgb(123, 0, 255, a: 90));
+    expect(ditherRgb555(color, 0, 1), const UvRgb(132, 0, 255, a: 90));
+    expect(ditherRgb555(color, 4, 5), ditherRgb555(color, 0, 1));
+  });
+
   group('drawShader', () {
     test('evaluates two pixels per cell with local coordinates and time', () {
       final screen = Canvas(2, 2);
