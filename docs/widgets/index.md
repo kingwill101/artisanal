@@ -45,8 +45,8 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
   `FocusScope`, `Focusable`, `KeyboardListener`, `BlockFocus`, `GestureDetector`,
   `MouseRegion`, `Zone`, `IgnorePointer`.
 - [Expose shortcuts](input.md#keyhint-helpview-and-whichkeypanel) — `KeyHint`,
-  `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`, `ChordHost`,
-  `ChordScope`, `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
+  `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`,
+  `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
   `CommandPalette`.
 - [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogAlert`,
   `DialogConfirm`, `DialogPrompt`, `DialogSelect`, `Overlay`, `DialogStack`,

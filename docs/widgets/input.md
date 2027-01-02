@@ -164,10 +164,27 @@ that scope; read the hub with `KeymapHubScope.of(context)`.
 3. Use `ShortcutsSheet.forHub(hub)` for a reference built from the same
    bindings. `KeymapHubScope` can toggle this sheet for its `helpActionId`.
 
-For an existing `ChordController` setup, install `controller.interceptor`
-and wrap the app in `ChordHost(controller: …, onResolved: …, child: …)`.
-The host reports resolved IDs and provides `ChordScope` so descendants can
-read `ChordController.of(context)`. `WhichKeySlot` works with this setup too.
+Create the hub once, pass it as the program interceptor, and host the app
+with `KeymapHubScope`. Each route registers its own surface:
+
+```dart
+final hub = tui.KeymapHub();
+// Program options: [.intercept(hub)]
+
+KeymapHubScope(
+  hub: hub,
+  onAction: (id, surfaceId) { /* dispatch the resolved action id */ },
+  child: ShortcutSurfaceScope(
+    surfaceId: 'session',
+    bindings: sessionBindings,
+    child: SessionShell(),
+  ),
+)
+```
+
+`KeymapHubScope` reports resolved action IDs through `onAction` and
+provides the hub to descendants, so they can read live pending state with
+`KeymapHubScope.of(context)`. `WhichKeySlot` reads that same pending state.
 
 ## CommandPalette
 

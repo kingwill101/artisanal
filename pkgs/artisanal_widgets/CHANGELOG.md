@@ -10,6 +10,15 @@
   barrel. Import `widgets.dart`, `app.dart`, `editors.dart`, `charting.dart`,
   `selection.dart`, or `testing.dart` instead. Internal `Element` types are
   no longer exported from `widgets.dart`.
+- Removed the chords compatibility facade (`ChordController`, `ChordHost`,
+  `ChordScope`, and `whichKeyEntriesFromChords`). `KeymapHub` with
+  `KeymapHubScope` + `ShortcutSurfaceScope` is canonical; legacy
+  `KeyChord*Msg` compatibility handling in widgets was removed.
+- Removed the compatibility `TreeView(nodes: ...)` constructor. Use
+  `TreeView.model(model: treeModelFromNodes(nodes))` with `TreeViewNode`
+  entries, or a shared `bubbles.TreeModel`. Pass
+  `showExpandIndicators: false, showSelection: false` to preserve the old
+  defaults. `TreeView` branch chevrons now animate on toggle.
 - Removed deprecated dialog surfaces: `Modal`, `DialogStack`,
   `FadeModalBarrier`, and `ModalRoute`. Use `Dialog`/`DialogRoute` via
   `Navigator.of(context).showDialog()` or `Dialog.show(...)`.

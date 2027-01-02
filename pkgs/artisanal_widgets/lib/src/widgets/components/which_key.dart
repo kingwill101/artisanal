@@ -5,8 +5,7 @@ import 'frame.dart';
 
 import 'package:artisanal/style.dart'
     show Border, Color, DotChars, EllipsisChars, Layout, Style;
-import 'package:artisanal/runtime.dart'
-    show KeyChordBinding, ShortcutContinuation;
+import 'package:artisanal/runtime.dart' show ShortcutContinuation;
 
 /// Layout mode for [WhichKeyPanel].
 enum WhichKeyLayout {
@@ -39,41 +38,6 @@ final class WhichKeyEntry {
   final String? id;
 }
 
-/// Builds [WhichKeyEntry]s from [KeyChordBinding]s that share a prefix.
-///
-/// When [prefixKeyLabel] is non-null, only bindings whose prefix help key
-/// matches are included (case-insensitive). Otherwise all bindings are used.
-List<WhichKeyEntry> whichKeyEntriesFromChords(
-  Iterable<KeyChordBinding> bindings, {
-  String? prefixKeyLabel,
-}) {
-  final prefix = prefixKeyLabel?.toLowerCase();
-  final entries = <WhichKeyEntry>[];
-  for (final b in bindings) {
-    final pHelp = b.prefix.help;
-    if (prefix != null &&
-        pHelp.key.isNotEmpty &&
-        pHelp.key.toLowerCase() != prefix) {
-      continue;
-    }
-    final cont = b.key.help;
-    final keyLabel = cont.key.isNotEmpty
-        ? cont.key
-        : (b.key.keys.isNotEmpty ? b.key.keys.first : b.id);
-    final desc = cont.desc.isNotEmpty ? cont.desc : b.id;
-    final group = pHelp.desc.isNotEmpty ? pHelp.desc : 'Commands';
-    entries.add(
-      WhichKeyEntry(
-        id: b.id,
-        keyLabel: keyLabel,
-        description: desc,
-        group: group,
-      ),
-    );
-  }
-  return entries;
-}
-
 /// Builds [WhichKeyEntry]s from hub [ShortcutContinuation]s.
 List<WhichKeyEntry> whichKeyEntriesFromContinuations(
   Iterable<ShortcutContinuation> continuations,
@@ -91,16 +55,17 @@ List<WhichKeyEntry> whichKeyEntriesFromContinuations(
 
 /// Pending-chord discoverability panel (which-key style).
 ///
-/// Pure presentation: apps feed [entries] from [KeyChordBinding]s (via
-/// [whichKeyEntriesFromChords]) when a [KeyChordPrefixMsg] is active.
+/// Pure presentation: apps feed [entries] from hub continuations (via
+/// [whichKeyEntriesFromContinuations]) while a sequence is pending.
+/// [WhichKeySlot] automates this from the nearest hub.
 ///
 /// ```dart
-/// if (chordActive)
+/// if (hub.isSequencePending)
 ///   Align(
 ///     alignment: Alignment.bottomCenter,
 ///     child: WhichKeyPanel(
 ///       prefixLabel: 'ctrl+x',
-///       entries: whichKeyEntriesFromChords(bindings),
+///       entries: whichKeyEntriesFromContinuations(hub.activeContinuations),
 ///     ),
 ///   )
 /// ```
