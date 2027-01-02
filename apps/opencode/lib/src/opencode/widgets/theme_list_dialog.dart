@@ -86,7 +86,7 @@ class ThemeListDialog extends w.StatelessWidget {
       emptyBuilder: (query) => w.Padding(
         padding: const w.EdgeInsets.only(left: 1),
         child: w.Text(
-          'No themes matching "$query"',
+          query.isEmpty ? 'No themes' : 'No themes matching "$query"',
           style: style.Style()..foreground(shortcutFg),
         ),
       ),

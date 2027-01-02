@@ -80,7 +80,7 @@ class ModelListDialog extends w.StatelessWidget {
       emptyBuilder: (query) => w.Padding(
         padding: const w.EdgeInsets.only(left: 1),
         child: w.Text(
-          'No models matching "$query"',
+          query.isEmpty ? 'No models' : 'No models matching "$query"',
           style: style.Style()..foreground(shortcutFg),
         ),
       ),
