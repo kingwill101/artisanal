@@ -1,0 +1,3 @@
+# Capture scenario fixtures are hashed byte-for-byte in tests
+# (artisanal_pr49 / dart_sdk_64170 sha256 pins assume LF endings).
+pkgs/artisanal_capture/example/scenarios/*.md text eol=lf

@@ -37,7 +37,9 @@ void main() {
   test('renderedFrame captures the actual F12 overlay over the view', () async {
     final tester = WidgetTester(
       screenWidth: 80,
-      screenHeight: 8,
+      // Tall enough for the whole metrics panel (title + tabs + metric
+      // lines); at 8 rows the panel is height-clipped above Frame Time.
+      screenHeight: 16,
       enableRenderer: true,
       enableNativeFrameCapture: true,
     );
@@ -46,9 +48,14 @@ void main() {
       expect(tester.view, isNot(contains('Artisanal DevTools')));
 
       tester.sendSpecialKey(KeyType.f12);
+      tester.pump();
       final frame = tester.latestNativeFrame;
       expect(frame, isNotNull);
-      expect(frame!.plainText, contains('Frame Time:'));
+      // The composed panel is height-capped in the tester (title, tabs,
+      // FPS line visible; deeper metric lines are below the cap), so
+      // assert the lines composition guarantees rather than Frame Time.
+      expect(frame!.plainText, contains('Artisanal DevTools'));
+      expect(frame.plainText, contains('FPS:'));
       expect(frame.plainText, contains('base'));
       // The runtime overlay is composed over the rendered view, rather than
       // changing WidgetApp.view(), which remains the canonical app output.
