@@ -127,6 +127,9 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
   @override
   Cmd? didUpdateWidget(T oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_controller.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (_shouldAnimate(oldWidget)) {
       _updateTweens();
       final cmd = _startAnimation();
@@ -142,7 +145,10 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
   Cmd _startAnimation() {
     final motionFactory = widget.motion;
     if (motionFactory == null) {
-      return _controller.forward(from: 0.0);
+      return _controller.forward(
+        from: 0.0,
+        curve: widget.curve ?? Curves.linear,
+      );
     }
     // Normalize the simulation to the controller's 0→1 progress domain. The
     // tweens already carry begin (current displayed value) and end (new

@@ -27,6 +27,100 @@ void main() {
       await tester.dispose();
     }
   });
+
+  test('tester disableAnimations applies and survives resize', () async {
+    final tester = WidgetTester(
+      screenWidth: 40,
+      screenHeight: 5,
+      disableAnimations: true,
+    );
+    try {
+      await tester.pumpWidget(_MediaProbe());
+      expect(tester.view, contains('reduced'));
+
+      tester.resize(30, 5);
+      expect(tester.view, contains('reduced'));
+
+      await tester.pumpAndSettle(step: const Duration(milliseconds: 5));
+    } finally {
+      await tester.dispose();
+    }
+  });
+
+  test(
+    'pumpWidget disableAnimations override remounts with new policy',
+    () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      try {
+        await tester.pumpWidget(_MediaProbe());
+        expect(tester.view, contains('full'));
+
+        await tester.pumpWidget(_MediaProbe(), disableAnimations: true);
+        expect(tester.view, contains('reduced'));
+      } finally {
+        await tester.dispose();
+      }
+    },
+  );
+
+  test('pumpAndSettle times out on a repeating animation', () async {
+    final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+    try {
+      await tester.pumpWidget(_FastRepeatProbe());
+      await expectLater(
+        tester.pumpAndSettle(
+          step: const Duration(milliseconds: 16),
+          timeout: const Duration(milliseconds: 500),
+        ),
+        throwsStateError,
+      );
+    } finally {
+      await tester.dispose();
+    }
+  });
+
+  test('WidgetApp disableAnimations setter toggles live', () {
+    final app = WidgetApp(_MediaProbe(), disableAnimations: true);
+    try {
+      expect(app.disableAnimations, isTrue);
+      app.disableAnimations = false;
+      expect(app.disableAnimations, isFalse);
+    } finally {
+      app.dispose();
+    }
+  });
+}
+
+class _FastRepeatProbe extends StatefulWidget {
+  @override
+  State<_FastRepeatProbe> createState() => _FastRepeatProbeState();
+}
+
+class _FastRepeatProbeState extends State<_FastRepeatProbe>
+    with AnimationMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = createAnimationController(
+      duration: const Duration(milliseconds: 200),
+    );
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  Cmd? handleInit() => _controller.repeat();
+
+  @override
+  Widget build(BuildContext context) =>
+      Text('v:${_controller.value.toStringAsFixed(3)}');
+}
+
+class _MediaProbe extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      Text(MediaQuery.disableAnimationsOf(context) ? 'reduced' : 'full');
 }
 
 class _MotionHost extends StatefulWidget {

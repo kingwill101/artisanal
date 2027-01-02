@@ -1,20 +1,24 @@
 import 'package:artisanal/runtime.dart'
     show Cmd, KeyMsg, Motion, Msg, SpringMotion;
-import 'package:artisanal_widgets/artisanal_widgets.dart'
+import 'package:artisanal_widgets/widgets.dart'
     show
         AnimatedWidgetBaseState,
         BuildContext,
+        Curve,
+        Curves,
         ImplicitlyAnimatedWidget,
         MotionScope,
         State,
-        StatefulElement,
         StatefulWidget,
         Text,
         Tween,
         TweenVisitor,
         Widget;
 import 'package:artisanal_widgets/testing.dart' show ManualClock, WidgetTester;
+import 'package:artisanal_widgets/src/widgets/core/element.dart'
+    show StatefulElement;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 void main() {
   group('ImplicitlyAnimatedWidget motion simulations', () {
@@ -108,6 +112,56 @@ void main() {
       }
     });
 
+    test('duration changes sync to the controller', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(_ImplicitHost());
+        expect(
+          _probeState(tester).controller.duration,
+          const Duration(milliseconds: 200),
+        );
+
+        await tester.pumpWidget(
+          _ImplicitHost(duration: const Duration(milliseconds: 400)),
+        );
+        expect(
+          _probeState(tester).controller.duration,
+          const Duration(milliseconds: 400),
+        );
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test('curve applies to duration-driven changes', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(_ImplicitHost(curve: Curves.easeInQuad));
+        tester.sendKey('x');
+        final state = _probeState(tester);
+        expect(state.controller.isAnimating, isTrue);
+
+        final clock = ManualClock();
+        tester.sendAnimationTick(state.controller.id, clock.now);
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        // Halfway through an ease-in curve the value trails linear (0.500).
+        expect(state.controller.value, lessThan(0.4));
+
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        expect(tester.view, contains('value:1.000'));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
     test(
       'a single property change schedules its own animation ticks',
       () async {
@@ -145,9 +199,11 @@ _ImplicitProbeState _probeState(WidgetTester tester) {
 }
 
 class _ImplicitHost extends StatefulWidget {
-  _ImplicitHost({this.motion});
+  _ImplicitHost({this.motion, this.duration, this.curve});
 
   final Motion Function()? motion;
+  final Duration? duration;
+  final Curve? curve;
 
   @override
   State<_ImplicitHost> createState() => _ImplicitHostState();
@@ -171,13 +227,19 @@ class _ImplicitHostState extends State<_ImplicitHost> {
   @override
   Widget build(BuildContext context) => _ImplicitProbe(
     target: _target,
-    duration: const Duration(milliseconds: 200),
+    duration: widget.duration ?? const Duration(milliseconds: 200),
+    curve: widget.curve,
     motion: widget.motion,
   );
 }
 
 class _ImplicitProbe extends ImplicitlyAnimatedWidget {
-  _ImplicitProbe({required this.target, required super.duration, super.motion});
+  _ImplicitProbe({
+    required this.target,
+    required super.duration,
+    super.curve,
+    super.motion,
+  });
 
   final double target;
 

@@ -25,6 +25,23 @@ T _configureImageAutoMode<T extends WidgetApp>(
   return app;
 }
 
+/// Whether the environment requests reduced motion.
+///
+/// Terminals have no standard reduced-motion query, so this is explicit:
+/// `ARTISANAL_NO_ANIMATION` (canonical, matching the other `ARTISANAL_TUI_*`
+/// variables) or `NO_ANIMATION`. An app that already disables animations
+/// keeps its setting; the variable only ever turns motion off.
+bool get _envDisablesAnimations =>
+    io.Platform.environment.containsKey('ARTISANAL_NO_ANIMATION') ||
+    io.Platform.environment.containsKey('NO_ANIMATION');
+
+T _configureReducedMotion<T extends WidgetApp>(T app) {
+  if (_envDisablesAnimations && !app.disableAnimations) {
+    app.disableAnimations = true;
+  }
+  return app;
+}
+
 Future<T> _runWithDebugCapture<T>(ArtisanalApp app, Future<T> Function() body) {
   final controller = app.debugConsoleController;
   if (controller == null) return body();
@@ -53,7 +70,9 @@ Future<void> runWidgetApp(
   ProgramHost? host,
   ImageAutoMode? imageAutoMode,
 }) {
-  final configured = _configureImageAutoMode(app, imageAutoMode: imageAutoMode);
+  final configured = _configureReducedMotion(
+    _configureImageAutoMode(app, imageAutoMode: imageAutoMode),
+  );
   final inferredTitle = app is ArtisanalApp ? app.title : null;
   final config = ProgramConfig.resolve(
     hostDefaults: host?.defaults ?? const [],
@@ -123,8 +142,9 @@ Future<TerminalHostServer> serveWidgetApp({
         webSocketPath: webSocketPath,
         title: browserTitle,
         pageHtml: pageHtml,
-        modelBuilder: () =>
-            _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
+        modelBuilder: () => _configureReducedMotion(
+          _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
+        ),
         packageDefaults: defaultWidgetProgramOptionList,
         options: options,
       );
@@ -137,8 +157,9 @@ Future<TerminalHostServer> serveWidgetApp({
         initialSize: initialSize,
         supportsAnsi: supportsAnsi,
         colorProfile: colorProfile,
-        modelBuilder: () =>
-            _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
+        modelBuilder: () => _configureReducedMotion(
+          _configureImageAutoMode(appBuilder(), imageAutoMode: imageAutoMode),
+        ),
         packageDefaults: defaultWidgetProgramOptionList,
         options: options,
       );

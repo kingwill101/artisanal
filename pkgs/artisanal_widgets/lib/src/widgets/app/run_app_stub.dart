@@ -1,27 +1,34 @@
 /// Stub for `run_app.dart` when neither `dart:io` nor `dart:html` is available.
 library;
 
-import 'package:artisanal/runtime.dart' show ProgramOption;
+import 'package:artisanal/runtime.dart' show ProgramHost, ProgramOption;
+import 'package:artisanal/style.dart' show ColorProfile;
+import 'package:artisanal/terminal.dart'
+    show TerminalDimensions, TerminalHostServer;
+
+import 'transport.dart' show Transport;
+import 'widget_app.dart' show WidgetApp;
+import '../layout/image.dart' show ImageAutoMode;
 
 Never _throw() => throw UnsupportedError(
   'Widget app entrypoints are not available on this platform.',
 );
 
 Future<void> runWidgetApp(
-  Object app, {
+  WidgetApp app, {
   List<ProgramOption> options = const [],
-  Object? host,
-  Object? imageAutoMode,
-  Object? browserOptions,
+  ProgramHost? host,
+  ImageAutoMode? imageAutoMode,
 }) async => _throw();
 
-Future<void> serveWidgetApp({
-  required Object Function() appBuilder,
-  Object transport = Object,
+Future<TerminalHostServer> serveWidgetApp({
+  required WidgetApp Function() appBuilder,
+  Transport transport = Transport.browser,
   int port = 2323,
-  Object? imageAutoMode,
+  ImageAutoMode imageAutoMode = ImageAutoMode.sessionCapabilities,
   List<ProgramOption> options = const [],
-  List<ProgramOption> packageDefaults = const [],
+  // `dart:io` types (e.g. InternetAddress) cannot appear in this stub; the
+  // io variant accepts them. Callers on stub platforms cannot serve anyway.
   Object? address,
   String pagePath = '/',
   String webSocketPath = '/ws',
@@ -29,7 +36,7 @@ Future<void> serveWidgetApp({
   String? pageHtml,
   bool v6Only = false,
   bool shared = false,
-  Object? initialSize,
+  TerminalDimensions initialSize = const (width: 80, height: 24),
   bool supportsAnsi = true,
-  Object? colorProfile,
+  ColorProfile colorProfile = ColorProfile.trueColor,
 }) async => _throw();

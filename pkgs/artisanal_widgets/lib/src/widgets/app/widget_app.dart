@@ -75,7 +75,7 @@ import '../input/input_widgets.dart'
     show TextArea, TextField, blurFocusedTextInput, hasFocusedTextInput;
 import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart'
-    show RenderScrollbar, ScrollView, SingleChildScrollView, VirtualListView;
+    show RenderScrollbar, SingleChildScrollView, VirtualListView;
 import '../selection/selection.dart'
     show
         GlobalSelectionScope,
@@ -115,9 +115,9 @@ class WidgetApp
     TerminalCapabilities? initialImageCapabilities,
     int? initialImageCellPixelWidth,
     int? initialImageCellPixelHeight,
-    this.scanZones = false,
     this.useHitTesting = true,
     this.handleFrameTick = false,
+    bool disableAnimations = false,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
     TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
@@ -125,11 +125,15 @@ class WidgetApp
     this.nowProvider,
     bool debugRebuilds = false,
   }) : _textSelectionMode = textSelectionMode,
+       _disableAnimations = disableAnimations,
        _globalSelectionController =
            textSelectionMode == TextSelectionMode.global
            ? SelectionController(nowProvider: nowProvider)
            : null,
-       _mediaQueryData = MediaQueryData.zero,
+       _mediaQueryData = MediaQueryData(
+         size: Size.zero,
+         disableAnimations: disableAnimations,
+       ),
        _sessionImageCapabilities =
            initialImageCapabilities ?? TerminalCapabilities(),
        _sessionImageCellPixelWidth = initialImageCellPixelWidth,
@@ -138,7 +142,7 @@ class WidgetApp
     _tree = ElementTree(
       _MediaQueryHost(
         key: _mediaQueryKey,
-        data: MediaQueryData.zero,
+        data: _mediaQueryData,
         metricsHolder: _metricsHolder,
         selectionController: _globalSelectionController,
         selectionMode: textSelectionMode,
@@ -180,18 +184,34 @@ class WidgetApp
     _dirty = true;
   }
 
-  /// Legacy no-op compatibility flag.
-  ///
-  /// Zone scanning was removed from `artisanal_widgets`; rendering now relies
-  /// exclusively on render-tree hit-testing.
-  final bool scanZones;
-
   /// When `true` (the default), mouse events are dispatched via render-tree
   /// hit-testing instead of zone scanning. Set to `false` to fall back to
   /// zone-based dispatch.
   final bool useHitTesting;
 
   final bool handleFrameTick;
+
+  bool _disableAnimations;
+
+  /// Whether decorative animations are disabled app-wide.
+  ///
+  /// Defaults to `false`. When `true`, one-shot animations complete
+  /// immediately at their target and repeating animations freeze at their
+  /// current frame; see `MediaQueryData.disableAnimations`. Subtrees can
+  /// further restrict motion with `MotionScope`, but cannot re-enable motion
+  /// an ancestor disabled. Changing this at runtime rebuilds the media
+  /// scope so live animations pick up the new policy.
+  bool get disableAnimations => _disableAnimations;
+
+  set disableAnimations(bool value) {
+    if (_disableAnimations == value) return;
+    _disableAnimations = value;
+    _mediaQueryData = _mediaQueryData.copyWith(disableAnimations: value);
+    _updateHostTree();
+    _dirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
 
   /// Whether to opt into the TUI runtime's [RenderMetricsMsg] stream.
   /// When `true` (the default), the runtime starts a periodic timer that
@@ -234,7 +254,7 @@ class WidgetApp
       }
       previous.clearSelection();
     }
-    _updateSelectionModeTree();
+    _updateHostTree();
     _dirty = true;
     _selectionOverlayDirty = true;
     _cachedView = null;
@@ -258,9 +278,6 @@ class WidgetApp
   /// The app-owned [SelectionController] in global selection mode, or `null`.
   SelectionController? get globalSelectionController =>
       _globalSelectionController;
-
-  /// Alias for [globalSelectionController].
-  SelectionController? get selectionController => _globalSelectionController;
 
   /// The text selected by the app-wide global selection, or `''`.
   String get globalSelectedText =>
@@ -592,7 +609,7 @@ class WidgetApp
             Size(msg.width.toDouble(), msg.height.toDouble()),
           ),
         );
-        _mediaQueryData = MediaQueryData(
+        _mediaQueryData = _mediaQueryData.copyWith(
           size: Size(msg.width.toDouble(), msg.height.toDouble()),
         );
         _tree.update(
@@ -1250,7 +1267,7 @@ class WidgetApp
           return true;
         }
       }
-      if ((widget is ScrollView && widget.enableSelection) ||
+      if ((widget is SingleChildScrollView && widget.enableSelection) ||
           (widget is SingleChildScrollView && widget.enableSelection) ||
           (widget is VirtualListView && widget.enableSelection)) {
         return true;
@@ -1345,11 +1362,6 @@ class WidgetApp
   /// Builds and returns the current accessibility tree snapshot.
   A11yTree buildAccessibilityTree() {
     return _tree.buildA11yTree();
-  }
-
-  /// Diffs the current accessibility tree against [previousTree].
-  A11yTreeDiff diffAccessibilityTree(A11yTree previousTree) {
-    return buildAccessibilityTree().diff(previousTree);
   }
 
   void _recordKeyTimestamp() {
@@ -1473,7 +1485,7 @@ class WidgetApp
     return widget;
   }
 
-  void _updateSelectionModeTree() {
+  void _updateHostTree() {
     if (_disposed) return;
     _tree.update(
       _MediaQueryHost(
