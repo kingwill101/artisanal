@@ -113,6 +113,40 @@ void main() {
       }
     });
 
+    test('multiple tweens animate together', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
+      try {
+        await tester.pumpWidget(_TwoTweenProbe(width: 10, height: 2));
+        expect(tester.view, contains('w:10.0 h:2.0'));
+
+        await tester.pumpWidget(_TwoTweenProbe(width: 30, height: 6));
+        final element =
+            tester
+                    .elementsWhere(
+                      (element) =>
+                          element is StatefulElement &&
+                          element.state is AnimatedWidgetBaseState,
+                    )
+                    .single
+                as StatefulElement;
+        final state = element.state as AnimatedWidgetBaseState;
+        expect(state.controller.isAnimating, isTrue);
+
+        final clock = ManualClock();
+        tester.sendAnimationTick(state.controller.id, clock.now);
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        // Halfway: both properties are midway through their tweens.
+        expect(tester.view, contains('w:20.0'));
+        expect(tester.view, contains('h:4.0'));
+      } finally {
+        await tester.dispose();
+      }
+    });
+
     test('duration changes sync to the controller', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 3);
       try {
@@ -317,6 +351,44 @@ class _ImplicitProbe extends ImplicitlyAnimatedWidget {
   @override
   AnimatedWidgetBaseState<_ImplicitProbe> createState() =>
       _ImplicitProbeState();
+}
+
+class _TwoTweenProbe extends ImplicitlyAnimatedWidget {
+  _TwoTweenProbe({required this.width, required this.height})
+    : super(duration: const Duration(milliseconds: 200));
+
+  final double width;
+  final double height;
+
+  @override
+  AnimatedWidgetBaseState<_TwoTweenProbe> createState() =>
+      _TwoTweenProbeState();
+}
+
+class _TwoTweenProbeState extends AnimatedWidgetBaseState<_TwoTweenProbe> {
+  Tween<double>? _widthTween;
+  Tween<double>? _heightTween;
+
+  @override
+  void forEachTween(TweenVisitor visitor) {
+    _widthTween = visitor(
+      _widthTween,
+      widget.width,
+      (value) => Tween<double>(begin: value as double, end: value),
+    ) as Tween<double>?;
+    _heightTween = visitor(
+      _heightTween,
+      widget.height,
+      (value) => Tween<double>(begin: value as double, end: value),
+    ) as Tween<double>?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wv = _widthTween?.evaluate(controller) ?? widget.width;
+    final hv = _heightTween?.evaluate(controller) ?? widget.height;
+    return Text('w:${wv.toStringAsFixed(1)} h:${hv.toStringAsFixed(1)}');
+  }
 }
 
 class _ImplicitProbeState extends AnimatedWidgetBaseState<_ImplicitProbe> {

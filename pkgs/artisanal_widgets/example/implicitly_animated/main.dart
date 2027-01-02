@@ -28,6 +28,27 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
   int _width = 20;
   int _height = 3;
 
+  // Intercept arrows before the scroll view sees them: the scroll view
+  // scrolls on arrows AND lets them bubble, so without this the page
+  // scrolls at the same time as the box resizes, masking the height
+  // animation. Step by 2 so the 800ms tween crosses whole-row
+  // boundaries more than once (a 1-row step only jumps at the midpoint
+  // after round()).
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg) {
+      if (msg.key.type == tui.KeyType.up) {
+        setState(() => _height = (_height + 2).clamp(1, 10));
+        return tui.Cmd.none();
+      }
+      if (msg.key.type == tui.KeyType.down) {
+        setState(() => _height = (_height - 2).clamp(1, 10));
+        return tui.Cmd.none();
+      }
+    }
+    return null;
+  }
+
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
     if (msg is tui.KeyMsg) {
@@ -37,12 +58,6 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
       }
       if (msg.key.char == '-') {
         setState(() => _width = (_width - 5).clamp(10, 60));
-      }
-      if (msg.key.type == tui.KeyType.up) {
-        setState(() => _height = (_height + 1).clamp(1, 10));
-      }
-      if (msg.key.type == tui.KeyType.down) {
-        setState(() => _height = (_height - 1).clamp(1, 10));
       }
     }
     return null;
