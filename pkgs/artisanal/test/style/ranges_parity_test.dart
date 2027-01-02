@@ -80,5 +80,23 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('StyleRange toString names the offending range in errors', () {
+      expect(
+        StyleRange(4, 8, Style().italic()).toString(),
+        'StyleRange(4..8)',
+      );
+      Object? err;
+      try {
+        styleRanges('hello world', [
+          StyleRange(0, 5, Style().bold()),
+          StyleRange(4, 8, Style().italic()),
+        ]);
+      } catch (e) {
+        err = e;
+      }
+      expect(err, isA<ArgumentError>());
+      expect(err.toString(), contains('StyleRange(4..8)'));
+    });
   });
 }

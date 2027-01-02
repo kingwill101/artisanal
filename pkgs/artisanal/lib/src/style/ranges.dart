@@ -22,6 +22,9 @@ final class StyleRange {
   final int start;
   final int end;
   final Style style;
+
+  @override
+  String toString() => 'StyleRange($start..$end)';
 }
 
 /// A collection of [StyleRange]s that can be applied to a string.
@@ -109,13 +112,25 @@ List<StyleRange> _validatedRanges(Iterable<StyleRange> ranges) {
   var lastEnd = 0;
   for (final r in rs) {
     if (r.start < 0 || r.end < 0) {
-      throw ArgumentError.value(r, 'ranges', 'Range indices must be >= 0');
+      throw ArgumentError.value(
+        r.toString(),
+        'ranges',
+        'Range indices must be >= 0',
+      );
     }
     if (r.end < r.start) {
-      throw ArgumentError.value(r, 'ranges', 'Range end must be >= start');
+      throw ArgumentError.value(
+        r.toString(),
+        'ranges',
+        'Range end must be >= start',
+      );
     }
     if (r.start < lastEnd) {
-      throw ArgumentError.value(r, 'ranges', 'Ranges must not overlap');
+      throw ArgumentError.value(
+        r.toString(),
+        'ranges',
+        'Ranges must not overlap',
+      );
     }
     lastEnd = r.end;
   }
