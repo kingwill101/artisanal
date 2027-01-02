@@ -96,7 +96,8 @@ class _CheckboxState extends State<Checkbox> with AnimationMixin {
     final key = msg.key;
     final isToggle =
         key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isToggle) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not a toggle.
+    if (!isToggle || key.ctrl || key.alt || key.meta) return null;
     return _toggle();
   }
 

@@ -340,6 +340,14 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
   Cmd? handleIntercept(Msg msg) {
     if (!widget.open) return null;
     if (msg is KeyMsg) return _handleKey(msg);
+    if (msg is MouseMsg) {
+      // Consume raw mouse events here, before children: the self-phase
+      // trap in handleUpdate runs after children saw the message, so a
+      // raw release broadcast still reached the app behind the palette.
+      // Hit-tested taps (items, search field, backdrop) dispatch through
+      // bubble-up and never pass through intercept, so they still work.
+      return Cmd.none();
+    }
     return null;
   }
 

@@ -1,6 +1,15 @@
 import 'package:artisanal/style.dart' show AdaptiveColor, BasicColor;
 import 'package:artisanal/tui.dart'
-    show Cmd, InterruptMsg, Key, KeyMsg, KeyType, Msg, QuitMsg, View;
+    show
+        Cmd,
+        InterruptMsg,
+        Key,
+        KeyMsg,
+        KeyType,
+        Msg,
+        QuitMsg,
+        View,
+        WindowSizeMsg;
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
@@ -65,6 +74,27 @@ void main() {
       expect(darkView.backgroundColor, equals(const BasicColor('#0d1117')));
     });
 
+    test('update after dispose is a no-op (no crash, no dispatch)', () async {
+      var keysSeen = 0;
+      final app = w.WidgetApp(_KeyCountingText(onKey: () => keysSeen++));
+      app.view();
+      app.dispose();
+
+      // Ordinary keys, Ctrl+C, and resize must all be inert after dispose:
+      // the tree is unmounted, so dispatching could resurrect it or crash.
+      final messages = <Msg>[
+        const KeyMsg(Key(KeyType.enter)),
+        const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)),
+        const WindowSizeMsg(80, 24),
+      ];
+      for (final msg in messages) {
+        final (_, cmd) = app.update(msg);
+        expect(cmd, isNull, reason: '$msg');
+      }
+      expect(keysSeen, 0);
+      expect(app.view(), '');
+    });
+
     test('unconsumed Ctrl+C and InterruptMsg quit by default', () async {
       final app = w.WidgetApp(w.Text('hi'));
       app.view();
@@ -111,6 +141,26 @@ void main() {
       expect(tester.find.text('boom from build'), isTrue);
     });
   });
+}
+
+class _KeyCountingText extends w.StatefulWidget {
+  _KeyCountingText({required this.onKey});
+
+  final void Function() onKey;
+
+  @override
+  w.State<_KeyCountingText> createState() => _KeyCountingTextState();
+}
+
+class _KeyCountingTextState extends w.State<_KeyCountingText> {
+  @override
+  w.Widget build(w.BuildContext context) => w.Text('counter');
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is KeyMsg) widget.onKey();
+    return null;
+  }
 }
 
 class _CtrlCConsumer extends w.StatefulWidget {

@@ -117,6 +117,78 @@ void main() {
       expect(actions, ['confirm']);
     });
 
+    test('nested scopes fire the action only on the inner hub', () async {
+      final innerHub = tui.KeymapHub();
+      final outerHub = tui.KeymapHub();
+      final innerActions = <String>[];
+      final outerActions = <String>[];
+
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: KeymapHubScope(
+            hub: outerHub,
+            onAction: (id, surfaceId) => outerActions.add(id),
+            child: KeymapHubScope(
+              hub: innerHub,
+              onAction: (id, surfaceId) => innerActions.add(id),
+              child: Text('body'),
+            ),
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        const tui.KeymapActionMsg(
+          id: 'sidebar_toggle',
+          surfaceId: 'session',
+          sequence: ['ctrl+x', 'b'],
+        ),
+      );
+      expect(innerActions, ['sidebar_toggle']);
+      expect(outerActions, isEmpty);
+    });
+
+    test('batched action fires once on the inner hub only', () async {
+      final innerHub = tui.KeymapHub();
+      final outerHub = tui.KeymapHub();
+      final innerActions = <String>[];
+      final outerActions = <String>[];
+
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: KeymapHubScope(
+            hub: outerHub,
+            onAction: (id, surfaceId) => outerActions.add(id),
+            child: KeymapHubScope(
+              hub: innerHub,
+              onAction: (id, surfaceId) => innerActions.add(id),
+              child: Text('body'),
+            ),
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        const tui.BatchMsg([
+          tui.KeymapActionMsg(
+            id: 'sidebar_toggle',
+            surfaceId: 'session',
+            sequence: ['ctrl+x', 'b'],
+          ),
+        ]),
+      );
+      expect(innerActions, ['sidebar_toggle']);
+      expect(outerActions, isEmpty);
+    });
+
     test('clearSurfaces removes registered surface', () async {
       final hub = tui.KeymapHub();
       final tester = WidgetTester();

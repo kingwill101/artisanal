@@ -91,7 +91,8 @@ class _SwitchState extends State<Switch> with AnimationMixin {
         key.type == terminal_keys.KeyType.enter ||
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
-    if (!isToggle) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not a toggle.
+    if (!isToggle || key.ctrl || key.alt || key.meta) return null;
     return _toggle();
   }
 

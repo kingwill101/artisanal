@@ -150,7 +150,9 @@ class _ButtonState extends State<Button> {
         key.type == terminal_keys.KeyType.enter ||
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
-    if (!isActivate) return null;
+    // Modified activation belongs to shortcuts (e.g. Ctrl+Enter), not the
+    // button: let it bubble instead of firing onPressed.
+    if (!isActivate || key.ctrl || key.alt || key.meta) return null;
     return _activate();
   }
 

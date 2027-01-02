@@ -395,11 +395,19 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
         _adjust(1);
         return Cmd.none();
       case terminal_keys.KeyType.tab:
-        _focusController.requestFocus(
-          _focusController.isFocused(_rowsFocusId)
-              ? _searchFocusId
-              : _rowsFocusId,
-        );
+        if (msg.key.shift) {
+          // Backwards traversal, like the FocusScope default. With the
+          // two current stops (search, rows) previous() wraps to the
+          // other stop — the same destination the toggle below picks —
+          // but it stays correct if stops are ever added between them.
+          _focusController.previous();
+        } else {
+          _focusController.requestFocus(
+            _focusController.isFocused(_rowsFocusId)
+                ? _searchFocusId
+                : _rowsFocusId,
+          );
+        }
         return Cmd.none();
       default:
         // Typeahead is disabled in the engine behavior, so printable

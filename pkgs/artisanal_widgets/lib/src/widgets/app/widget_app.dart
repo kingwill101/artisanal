@@ -584,6 +584,10 @@ class WidgetApp
 
   @override
   (Model, Cmd?) update(Msg msg) {
+    // Mirrors the [view] guard: after [dispose] the tree is unmounted, so
+    // dispatching would resurrect it (e.g. a resize re-mounts the root)
+    // or fire the quit fallback for Ctrl+C. Late messages are inert.
+    if (_disposed) return (this, null);
     final cmds = <Cmd>[];
 
     if (TuiTrace.captureDispatchEnabled) {

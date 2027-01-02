@@ -1,6 +1,7 @@
 import 'package:artisanal/bubbles.dart' as bubbles;
 import 'package:artisanal/terminal.dart' show KeyType;
-import 'package:artisanal/tui.dart' show Cmd;
+import 'package:artisanal/terminal.dart' as terminal_keys;
+import 'package:artisanal/tui.dart' show Cmd, KeyMsg;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/src/widgets/components/dialog_confirm.dart';
 import 'package:artisanal_widgets/widgets.dart';
@@ -521,6 +522,119 @@ void main() {
       expect(deletes, 1);
       expect(ancestorKeys, 0);
     });
+
+    test(
+      'Ctrl+Enter never activates; it bubbles like an unhandled key',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(() => tester.dispose());
+        var fired = 0;
+        var ancestorKeys = 0;
+
+        Future<void> check(Widget child) async {
+          fired = 0;
+          ancestorKeys = 0;
+          await tester.pumpWidget(
+            _guardedByAncestor(
+              onAncestorKey: () => ancestorKeys++,
+              child: child,
+            ),
+          );
+          tester.sendMsg(
+            const KeyMsg(terminal_keys.Key(KeyType.enter, ctrl: true)),
+          );
+          expect(fired, 0, reason: 'Ctrl+Enter must not activate');
+          expect(ancestorKeys, 1, reason: 'Ctrl+Enter must bubble');
+          tester.sendSpecialKey(KeyType.enter);
+          expect(fired, 1, reason: 'plain Enter still activates');
+          expect(ancestorKeys, 1);
+        }
+
+        await check(
+          Button(
+            label: 'Go',
+            autofocus: true,
+            onPressed: () {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          Checkbox(
+            value: false,
+            autofocus: true,
+            onChanged: (value) {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          Switch(
+            value: false,
+            autofocus: true,
+            onChanged: (value) {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          Radio<String>(
+            value: 'a',
+            groupValue: 'b',
+            autofocus: true,
+            onChanged: (value) {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          Chip(
+            label: Text('tag'),
+            autofocus: true,
+            onTap: () {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          InputChip(
+            label: Text('tag'),
+            autofocus: true,
+            onPressed: () {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        await check(
+          ListTile(
+            title: 'Row',
+            autofocus: true,
+            onTap: () {
+              fired++;
+              return null;
+            },
+          ),
+        );
+        // DisclosureHeader activation, via Expandable.
+        await check(
+          Expandable(
+            title: 'Section',
+            autofocus: true,
+            onChanged: (expanded) {
+              fired++;
+              return null;
+            },
+            child: Text('body'),
+          ),
+        );
+      },
+    );
 
     test('TreeView navigation is consumed only when selection moves', () async {
       final tester = WidgetTester();

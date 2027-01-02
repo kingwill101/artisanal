@@ -184,11 +184,25 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
   void _onStatusChanged(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && _isDismissing) {
       _isDismissing = false;
-      // The reverse animation completed; now pop the route.
+      // The reverse animation completed; now remove this dialog's route.
       // The navigator is an ancestor of this context since this widget
-      // lives inside the navigator's overlay entries.
+      // lives inside the navigator's overlay entries. A route may have
+      // been pushed above this dialog while the reverse ran, so pop()
+      // (which removes the top route) is only correct when this dialog
+      // is still on top; otherwise remove the dialog route itself and
+      // leave the route above it untouched.
       // ignore: use_build_context_synchronously
-      Navigator.of(context).pop();
+      final navigator = Navigator.of(context);
+      // ignore: use_build_context_synchronously
+      final route = Route.of(context);
+      if (route == null) {
+        navigator.pop();
+      } else if (navigator.routes.isNotEmpty &&
+          identical(navigator.routes.last, route)) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
     }
   }
 

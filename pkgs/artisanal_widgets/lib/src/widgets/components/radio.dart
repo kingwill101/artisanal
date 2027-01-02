@@ -96,7 +96,8 @@ class _RadioState<T> extends State<Radio<T>> with AnimationMixin {
         key.type == terminal_keys.KeyType.enter ||
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
-    if (!isSelect) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not a selection.
+    if (!isSelect || key.ctrl || key.alt || key.meta) return null;
     return _select();
   }
 

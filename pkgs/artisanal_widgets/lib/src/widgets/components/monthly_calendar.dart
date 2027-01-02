@@ -3,6 +3,11 @@ import 'package:artisanal/style.dart' show Color, DotChars, Style;
 import '_component_foundation.dart';
 
 /// A compact month calendar with independently styled dates and markers.
+///
+/// Display-only: this widget renders the month grid and exposes no
+/// selection callback, gesture handling, or keyboard interaction —
+/// [selectedDate] only styles a day. Hosts that need date picking
+/// compose their own focus and gesture handling around it.
 class MonthlyCalendar extends StatelessWidget {
   /// Creates a month calendar containing [month].
   MonthlyCalendar({

@@ -86,7 +86,14 @@ class _DisclosureHeaderState extends State<DisclosureHeader> {
     final key = msg.key;
     final isActivate =
         key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate || widget.onToggle == null) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+    if (!isActivate ||
+        key.ctrl ||
+        key.alt ||
+        key.meta ||
+        widget.onToggle == null) {
+      return null;
+    }
     // Only the header itself (primary focus) toggles. When a nested
     // control in the leading slot holds focus, Enter/Space belong to
     // it (same guard as ListTile/Chip).

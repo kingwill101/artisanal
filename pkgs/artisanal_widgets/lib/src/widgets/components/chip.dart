@@ -114,7 +114,11 @@ class _ChipState extends State<Chip> {
         key.type == terminal_keys.KeyType.enter ||
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
-    if (isActivate) return _activateMain();
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+    if (isActivate) {
+      if (key.ctrl || key.alt || key.meta) return null;
+      return _activateMain();
+    }
     final isDelete =
         key.type == terminal_keys.KeyType.delete ||
         key.type == terminal_keys.KeyType.backspace;
@@ -413,6 +417,8 @@ class _InputChipState extends State<InputChip> {
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
     if (isActivate) {
+      // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+      if (key.ctrl || key.alt || key.meta) return null;
       return _activateMain();
     }
 

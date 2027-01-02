@@ -1,5 +1,5 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal/tui.dart' show CommandPaletteItem;
+import 'package:artisanal/tui.dart' show Cmd, CommandPaletteItem, MouseMsg, Msg;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -510,6 +510,81 @@ void main() {
       expect(selectedItem!.label, equals('Beta'));
     });
 
+    test('outside tap does not activate the app behind the palette', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+      var behindTaps = 0;
+      var behindMouseMsgs = 0;
+      CommandPaletteItem? selectedItem;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              CommandPaletteItem(label: 'Alpha'),
+              CommandPaletteItem(label: 'Beta'),
+            ],
+            onSelect: (item) {
+              selectedItem = item;
+              return null;
+            },
+            child: _MouseCountingButton(
+              label: 'Behind',
+              onTap: () => behindTaps++,
+              onMouseMsg: () => behindMouseMsgs++,
+            ),
+          ),
+        ),
+      );
+
+      // Behind controls sit at the top-left, under IgnorePointer and the
+      // backdrop: a tap in the corner must not reach them (neither as a
+      // tap nor as a raw MouseMsg), while the palette itself stays open.
+      final beforeMouseMsgs = behindMouseMsgs;
+      tester.tapAt(0, 0);
+      expect(behindTaps, 0);
+      expect(
+        behindMouseMsgs,
+        beforeMouseMsgs,
+        reason: 'raw MouseMsg leaked to the child behind the palette',
+      );
+
+      // Palette items still receive taps.
+      final beta = tester.locateText('Beta');
+      expect(beta, isNotNull, reason: tester.view);
+      tester.tapAt(beta!.x, beta.y);
+      expect(selectedItem?.label, 'Beta');
+      expect(behindTaps, 0);
+    });
+
+    test('search field click focuses it for typing', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              CommandPaletteItem(label: 'Alpha'),
+              CommandPaletteItem(label: 'Beta'),
+            ],
+            child: Text('bg'),
+          ),
+        ),
+      );
+
+      final search = tester.locateText('Search');
+      expect(search, isNotNull, reason: tester.view);
+      tester.tapAt(search!.x, search.y);
+      tester.typeText('bet');
+      expect(tester.find.text('Beta'), isTrue);
+      expect(tester.find.text('Alpha'), isFalse);
+    });
+
     test('stores widget properties', () {
       final palette = CommandPalette(
         open: true,
@@ -627,4 +702,40 @@ void main() {
       },
     );
   });
+}
+
+/// Stand-in for app content behind the palette: a tappable button that
+/// also records every raw [MouseMsg] its state sees in the update phase.
+class _MouseCountingButton extends StatefulWidget {
+  _MouseCountingButton({
+    required this.label,
+    required this.onTap,
+    required this.onMouseMsg,
+  });
+
+  final String label;
+  final void Function() onTap;
+  final void Function() onMouseMsg;
+
+  @override
+  State<_MouseCountingButton> createState() => _MouseCountingButtonState();
+}
+
+class _MouseCountingButtonState extends State<_MouseCountingButton> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is MouseMsg) widget.onMouseMsg();
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        widget.onTap();
+        return null;
+      },
+      child: Text(widget.label),
+    );
+  }
 }

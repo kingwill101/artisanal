@@ -131,6 +131,18 @@ class _KeymapHubScopeState extends State<KeymapHubScope> {
   int _generation = 0;
   bool _helpOpen = false;
 
+  /// The scope state that already fired a given [tui.KeymapActionMsg].
+  ///
+  /// Element dispatch runs the self phase bottom-up, so the innermost
+  /// scope sees an action first. Returning [tui.Cmd.none] cannot stop
+  /// an outer scope's self phase (only keys use one-winner dispatch),
+  /// so the handling scope records itself here and outer scopes skip
+  /// actions a descendant already fired. A scope that sees its own
+  /// mark treats it as stale (the same message instance re-dispatched)
+  /// and fires again.
+  static final Expando<_KeymapHubScopeState> _handledBy =
+      Expando<_KeymapHubScopeState>('KeymapHubScope.handledBy');
+
   @override
   void initState() {
     super.initState();
@@ -187,13 +199,27 @@ class _KeymapHubScopeState extends State<KeymapHubScope> {
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
     if (msg is tui.BatchMsg) {
+      final cmds = <tui.Cmd>[];
       for (final m in msg.messages) {
-        handleUpdate(m);
+        final cmd = handleUpdate(m);
+        if (cmd != null) cmds.add(cmd);
       }
-      return super.handleUpdate(msg);
+      if (cmds.isEmpty) return super.handleUpdate(msg);
+      if (cmds.length == 1) return cmds.single;
+      return tui.Cmd.batch(cmds);
     }
 
     if (msg is tui.KeymapActionMsg) {
+      final handledBy = _handledBy[msg];
+      if (handledBy != null &&
+          handledBy.mounted &&
+          !identical(handledBy, this)) {
+        // A descendant scope already fired this action in this dispatch.
+        // (An unmounted handler means a stale mark from an earlier,
+        // torn-down tree that happened to reuse this message instance.)
+        return tui.Cmd.none();
+      }
+      _handledBy[msg] = this;
       final helpId = widget.helpActionId;
       if (helpId != null && msg.id == helpId) {
         _toggleHelp();
@@ -201,6 +227,9 @@ class _KeymapHubScopeState extends State<KeymapHubScope> {
       }
       widget.onAction?.call(msg.id, msg.surfaceId);
       if (mounted) setState(() => _generation++);
+      // Consume: returning null here let the message bubble to an outer
+      // KeymapHubScope, which fired the same action a second time.
+      return tui.Cmd.none();
     } else if (msg is tui.KeymapSequencePrefixMsg) {
       if (mounted) setState(() => _generation++);
     } else if (msg is tui.KeymapSequenceCancelledMsg) {

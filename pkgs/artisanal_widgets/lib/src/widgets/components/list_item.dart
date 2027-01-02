@@ -125,7 +125,8 @@ class _ListTileState extends State<ListTile> {
     final key = msg.key;
     final isActivate =
         key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+    if (!isActivate || key.ctrl || key.alt || key.meta) return null;
     // Only the row itself (primary focus) activates the tile. When a
     // nested action (e.g. a trailing button) holds focus, this
     // handler also runs via ancestor focus, but Enter/Space belong to

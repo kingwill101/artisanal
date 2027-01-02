@@ -1117,7 +1117,24 @@ final class AnimationTimeline {
   /// motion is re-enabled, or null.
   Cmd? setMotionPolicy(bool disabled) {
     _disableAnimations = disabled;
-    return _activeStep?.setMotionPolicy(disabled);
+    final cmd = _activeStep?.setMotionPolicy(disabled);
+    // A step that completes synchronously under the new policy (a delay
+    // finishing early, a controller snapping to its target) has no tick
+    // left to drive handleMessage, so advance here or playback stalls.
+    if (!_isRunning || _activeStep == null || !_activeStep!.isComplete) {
+      return cmd;
+    }
+    return _advancePastCompletedStep(cmd);
+  }
+
+  Cmd? _advancePastCompletedStep(Cmd? leading) {
+    onStepComplete?.call(
+      _currentStepIndex,
+      _steps[_currentStepIndex],
+      _direction,
+    );
+    _currentStepIndex += 1;
+    return _mergeSequential(leading, _startCurrentStep());
   }
 
   TimelineDirection _direction = TimelineDirection.forward;
@@ -1185,15 +1202,7 @@ final class AnimationTimeline {
       return next;
     }
 
-    onStepComplete?.call(
-      _currentStepIndex,
-      _steps[_currentStepIndex],
-      _direction,
-    );
-
-    _currentStepIndex += 1;
-    final advance = _startCurrentStep();
-    return _mergeSequential(next, advance);
+    return _advancePastCompletedStep(next);
   }
 
   Cmd? _startCurrentStep() {
@@ -1512,12 +1521,14 @@ final class _ControllerRuntime implements _TimelineStepRuntime {
   final AnimationController controller;
   final Cmd Function() _start;
   bool _isComplete = false;
+  bool _started = false;
 
   @override
   bool get isComplete => _isComplete;
 
   @override
   Cmd? start() {
+    _started = true;
     final cmd = _start();
     // A controller under reduced motion completes synchronously inside
     // _start() (snapped, no tick will ever arrive), so completion must be
@@ -1529,7 +1540,16 @@ final class _ControllerRuntime implements _TimelineStepRuntime {
   }
 
   @override
-  Cmd? setMotionPolicy(bool disabled) => controller.setMotionPolicy(disabled);
+  Cmd? setMotionPolicy(bool disabled) {
+    final cmd = controller.setMotionPolicy(disabled);
+    // Disabling mid-flight snaps the controller to its target and
+    // invalidates its ticks; mirror that completion here (only once
+    // started — pre-start policy application must not skip the step).
+    if (_started && !controller.isAnimating) {
+      _isComplete = true;
+    }
+    return cmd;
+  }
 
   @override
   Cmd? handleMessage(Msg msg) {
@@ -1565,6 +1585,10 @@ final class _DelayRuntime implements _TimelineStepRuntime {
   @override
   Cmd? setMotionPolicy(bool disabled) {
     _disabled = disabled;
+    // Mid-delay toggle: complete now instead of waiting for the tick Cmd
+    // (whose TimelineDelayMsg is ignored once complete). The timeline
+    // advances in its own setMotionPolicy when it sees isComplete.
+    if (disabled) _isComplete = true;
     return null;
   }
 
@@ -1616,6 +1640,8 @@ final class _ParallelRuntime implements _TimelineStepRuntime {
       final cmd = child.setMotionPolicy(disabled);
       if (cmd != null) commands.add(cmd);
     }
+    // A child may have completed synchronously under the new policy.
+    _refreshCompletion();
     if (commands.isEmpty) return null;
     if (commands.length == 1) return commands.single;
     return Cmd.batch(commands);

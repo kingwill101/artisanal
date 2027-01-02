@@ -10,6 +10,10 @@ import '_component_foundation.dart';
 /// support OSC 8. When [showUrl] is false (the default), only the styled
 /// label text is shown.
 ///
+/// Display-only: the widget installs no tap or keyboard-focus handling of
+/// its own. Any link activation is the terminal's native OSC 8 handling,
+/// not widget behavior.
+///
 /// ```dart
 /// HyperlinkText(
 ///   url: 'https://example.com',

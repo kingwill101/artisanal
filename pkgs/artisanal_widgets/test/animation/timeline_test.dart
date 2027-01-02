@@ -129,6 +129,36 @@ void main() {
     });
 
     test(
+      'delay step completes immediately when motion is disabled mid-delay',
+      () {
+        var nextStepFired = false;
+        final completed = <int>[];
+        final timeline = AnimationTimeline(
+          steps: [
+            AnimationTimelineStep.delay(const Duration(seconds: 5)),
+            AnimationTimelineStep.callback((direction) {
+              nextStepFired = true;
+              return null;
+            }),
+          ],
+          onStepComplete: (index, step, direction) => completed.add(index),
+        );
+
+        final initial = timeline.start();
+        expect(initial, isA<Cmd>());
+        expect(timeline.currentStepIndex, 0);
+        expect(nextStepFired, isFalse);
+
+        // Toggling reduced motion mid-delay completes the delay step now
+        // (documented behavior) instead of waiting out the tick Cmd.
+        timeline.setMotionPolicy(true);
+        expect(completed, [0]);
+        expect(nextStepFired, isTrue);
+        expect(timeline.isRunning, isFalse);
+      },
+    );
+
+    test(
       'repeat with alternate flips playback direction on the next cycle',
       () {
         final start = DateTime(2026, 1, 1, 0, 0, 0);

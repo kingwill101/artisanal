@@ -155,6 +155,53 @@ void main() {
       expect(tester.find.text('Sticky'), isTrue);
     });
 
+    test(
+      'route pushed during reverse dismissal is not popped when it completes',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(() => tester.dispose());
+
+        // Forward snaps; the reverse dismissal takes real frames so a
+        // route can be pushed above the dialog mid-dismissal.
+        final style = w.AnimationStyle(
+          duration: Duration.zero,
+          reverseDuration: const Duration(milliseconds: 80),
+        );
+
+        await tester.pumpWidget(
+          w.Navigator(home: _PushAboveDialogPage(animationStyle: style)),
+        );
+
+        tester.sendKey('d');
+        expect(tester.find.text('Dialog'), isTrue);
+
+        // Escape starts the reverse animation; push a page above the
+        // dialog before the reverse completes.
+        tester.sendSpecialKey(KeyType.escape);
+        tester.sendKey('p');
+        expect(tester.find.text('PageAbove'), isTrue);
+
+        // Let the 80ms reverse run to completion in real time. (Not
+        // pumpAndSettle: the opaque page above hides the fading dialog,
+        // so the view looks stable and it would return early.)
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        tester.pump();
+
+        // The dismissal must remove the dialog route itself, leaving the
+        // page pushed above it on top of the stack. (Assert on the fresh
+        // view: find.text reads the last synced frame, and Home/dialog
+        // are painted under the opaque page.)
+        expect(tester.view, contains('PageAbove'));
+        expect(tester.view, isNot(contains('Dialog')));
+
+        // Popping the page above lands on Home, proving the dialog route
+        // is gone from underneath it rather than merely covered.
+        tester.sendSpecialKey(KeyType.escape);
+        expect(tester.view, contains('Home'));
+        expect(tester.view, isNot(contains('Dialog')));
+      },
+    );
+
     test('showDialog returns Future that completes with pop result', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
@@ -259,6 +306,58 @@ class _MemberShowDialogPageState extends w.State<_MemberShowDialogPage> {
         },
         animationStyle: widget.animationStyle,
       );
+      return tui.Cmd.none();
+    }
+    return null;
+  }
+}
+
+/// Home page whose dialog can push a page above itself with 'p'.
+class _PushAboveDialogPage extends w.StatefulWidget {
+  _PushAboveDialogPage({required this.animationStyle});
+
+  final w.AnimationStyle animationStyle;
+
+  @override
+  w.State<_PushAboveDialogPage> createState() => _PushAboveDialogPageState();
+}
+
+class _PushAboveDialogPageState extends w.State<_PushAboveDialogPage> {
+  @override
+  w.Widget build(w.BuildContext context) => w.Text('Home');
+
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg &&
+        msg.key.type == KeyType.runes &&
+        String.fromCharCodes(msg.key.runes) == 'd') {
+      w.showDialog<void>(
+        context: context,
+        builder: (_) => _PushAbovePage(),
+        animationStyle: widget.animationStyle,
+      );
+      return tui.Cmd.none();
+    }
+    return null;
+  }
+}
+
+class _PushAbovePage extends w.StatefulWidget {
+  @override
+  w.State<_PushAbovePage> createState() => _PushAbovePageState();
+}
+
+class _PushAbovePageState extends w.State<_PushAbovePage> {
+  @override
+  w.Widget build(w.BuildContext context) => w.Text('Dialog');
+
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg &&
+        msg.key.type == KeyType.runes &&
+        String.fromCharCodes(msg.key.runes) == 'p') {
+      w.Navigator.of(context)
+          .push(w.PageRoute<void>(builder: (_) => w.Text('PageAbove')));
       return tui.Cmd.none();
     }
     return null;
