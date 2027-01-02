@@ -1,5 +1,6 @@
 import 'package:artisanal/style.dart' show AdaptiveColor, BasicColor;
-import 'package:artisanal/tui.dart' show View;
+import 'package:artisanal/tui.dart'
+    show Cmd, InterruptMsg, Key, KeyMsg, KeyType, Msg, QuitMsg, View;
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
@@ -64,6 +65,42 @@ void main() {
       expect(darkView.backgroundColor, equals(const BasicColor('#0d1117')));
     });
 
+    test('unconsumed Ctrl+C and InterruptMsg quit by default', () async {
+      final app = w.WidgetApp(w.Text('hi'));
+      app.view();
+      const messages = [
+        // Parsed form: ctrl modifier + 'c' rune.
+        KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)),
+        // Raw form: single 0x03 rune, as delivered in raw terminal mode.
+        KeyMsg(Key(KeyType.runes, runes: [0x03])),
+        InterruptMsg(),
+      ];
+      for (final msg in messages) {
+        final (_, cmd) = app.update(msg);
+        expect(await cmd!.execute(), isA<QuitMsg>(), reason: '$msg');
+      }
+    });
+
+    test('consumed Ctrl+C does not quit', () async {
+      final app = w.WidgetApp(_CtrlCConsumer());
+      app.view();
+      final (_, cmd) = app.update(
+        const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)),
+      );
+      expect(cmd, isNotNull);
+      // Cmd.none(): the consumer handled the key without quitting.
+      expect(await cmd!.execute(), isNull);
+    });
+
+    test('quitOnCtrlC false opts out of the default', () async {
+      final app = w.WidgetApp(w.Text('hi'), quitOnCtrlC: false);
+      app.view();
+      final (_, cmd) = app.update(
+        const KeyMsg(Key(KeyType.runes, runes: [0x63], ctrl: true)),
+      );
+      expect(cmd, isNull);
+    });
+
     test('build exceptions render TUIErrorWidget fallback', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
@@ -74,6 +111,24 @@ void main() {
       expect(tester.find.text('boom from build'), isTrue);
     });
   });
+}
+
+class _CtrlCConsumer extends w.StatefulWidget {
+  @override
+  w.State<_CtrlCConsumer> createState() => _CtrlCConsumerState();
+}
+
+class _CtrlCConsumerState extends w.State<_CtrlCConsumer> {
+  @override
+  w.Widget build(w.BuildContext context) => w.Text('consumer');
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is KeyMsg && msg.key.ctrl && msg.key.char == 'c') {
+      return Cmd.none();
+    }
+    return null;
+  }
 }
 
 class _ThrowInBuild extends w.StatelessWidget {

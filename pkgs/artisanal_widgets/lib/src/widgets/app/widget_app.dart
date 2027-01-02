@@ -104,6 +104,14 @@ const int _widgetRenderTraceThresholdUs = 5000;
 
 enum _GlobalPressDecision { consumed, cleared, notHandled }
 
+/// Whether [msg] is Ctrl+C in either representation decoders produce:
+/// the raw 0x03 rune (raw-mode terminals) or ctrl+'c' (parsed keys).
+bool _isCtrlCKey(KeyMsg msg) {
+  final key = msg.key;
+  return (key.runes.length == 1 && key.runes.single == 0x03) ||
+      (key.ctrl && key.char == 'c');
+}
+
 /// Runs a widget tree using an element hierarchy.
 ///
 class WidgetApp
@@ -118,6 +126,7 @@ class WidgetApp
     int? initialImageCellPixelHeight,
     this.useHitTesting = true,
     this.handleFrameTick = false,
+    this.quitOnCtrlC = true,
     bool disableAnimations = false,
     bool initialHasDarkBackground = true,
     this.enableRenderMetrics = true,
@@ -195,6 +204,14 @@ class WidgetApp
   final bool useHitTesting;
 
   final bool handleFrameTick;
+
+  /// Whether an unconsumed Ctrl+C or [InterruptMsg] quits the app.
+  ///
+  /// Defaults to `true`: after dispatch, if no widget handled the
+  /// key/interrupt (handled means returning any command, including a
+  /// selection copy or `Cmd.none()`), the app quits. Set to `false`
+  /// to opt out. The fatal-error screen always allows Ctrl+C to quit.
+  final bool quitOnCtrlC;
 
   bool _disableAnimations;
 
@@ -574,11 +591,7 @@ class WidgetApp
     }
 
     if (_fatalRenderFailure) {
-      if (msg is InterruptMsg ||
-          (msg is KeyMsg &&
-              msg.key.type == KeyType.runes &&
-              msg.key.runes.length == 1 &&
-              msg.key.runes.single == 0x03)) {
+      if (msg is InterruptMsg || (msg is KeyMsg && _isCtrlCKey(msg))) {
         return (this, Cmd.quit());
       }
       return (this, null);
@@ -921,6 +934,14 @@ class WidgetApp
         if (selected.isNotEmpty) {
           cmd = Cmd.setClipboard(selected);
         }
+      }
+      // Default Ctrl+C quit: only when dispatch produced no command, so
+      // widgets that handle the key (selection copy, Cmd.none() consumers)
+      // keep precedence. The fatal-error screen above always allows it.
+      if (cmd == null &&
+          quitOnCtrlC &&
+          (msg is InterruptMsg || (msg is KeyMsg && _isCtrlCKey(msg)))) {
+        cmd = Cmd.quit();
       }
       if (cmd != null) cmds.add(cmd);
 

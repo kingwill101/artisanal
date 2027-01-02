@@ -2,6 +2,14 @@
 
 ## 1.0.0 - 2027-01-02
 
+- `WidgetApp` (and `ArtisanalApp`) now quit on Ctrl+C / `InterruptMsg`
+  by default when no widget consumes the key/interrupt during dispatch
+  (widgets that handle it — e.g. selection copy returning its own
+  command, or a state returning `Cmd.none()` — keep precedence).
+  Both Ctrl+C representations are recognized (raw `0x03` rune and
+  parsed ctrl+`c`). Opt out with `quitOnCtrlC: false`. The
+  fatal-error screen always allows Ctrl+C to quit.
+
 1.0.0 cleanup (breaking):
 
 - Removed theme globals (`currentTheme`, `setTheme`, `setHasDarkBackground`,

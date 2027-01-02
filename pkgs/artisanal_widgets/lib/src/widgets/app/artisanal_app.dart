@@ -70,6 +70,7 @@ final class ArtisanalApp extends WidgetApp {
     this.debugConsoleCaptureErrors = false,
     super.useHitTesting = true,
     super.handleFrameTick = false,
+    super.quitOnCtrlC = true,
     super.disableAnimations = false,
     super.initialHasDarkBackground = true,
     super.enableRenderMetrics = true,
