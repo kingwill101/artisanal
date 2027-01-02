@@ -83,6 +83,9 @@ final class _AgentBatchRun {
   final List<AgentChange> changes = <AgentChange>[];
   int index = 0;
   bool finished = false;
+
+  /// Set when the caller's timeout fired; no further steps may execute.
+  bool cancelled = false;
 }
 
 final class _StepOutcome {
@@ -198,32 +201,44 @@ final class AgentRuntime {
     final gate = Completer<void>();
     final previous = _actTail;
     _actTail = gate.future;
+    _AgentBatchRun? pendingRun;
+    var timedOutBeforeStart = false;
     unawaited(
-      previous.then<void>((_) {
-        if (_closed || !isRunning()) {
+      previous.then<void>(
+        (_) {
+          if (_closed || !isRunning()) {
+            if (!completer.isCompleted) {
+              completer.completeError(const AgentRuntimeUnavailableException());
+            }
+            if (!gate.isCompleted) gate.complete();
+            return;
+          }
+          final run = _AgentBatchRun(
+            request: request,
+            completer: completer,
+            gate: gate,
+          );
+          // The timeout may have fired while this batch waited for the gate.
+          if (timedOutBeforeStart) run.cancelled = true;
+          pendingRun = run;
+          _runs.add(run);
+          enqueueInternal(AgentActionMsg._(run));
+        },
+        onError: (Object _, StackTrace _) {
           if (!completer.isCompleted) {
             completer.completeError(const AgentRuntimeUnavailableException());
           }
           if (!gate.isCompleted) gate.complete();
-          return;
-        }
-        final run = _AgentBatchRun(
-          request: request,
-          completer: completer,
-          gate: gate,
-        );
-        _runs.add(run);
-        enqueueInternal(AgentActionMsg._(run));
-      }, onError: (Object _, StackTrace _) {
-        if (!completer.isCompleted) {
-          completer.completeError(const AgentRuntimeUnavailableException());
-        }
-        if (!gate.isCompleted) gate.complete();
-      }),
+        },
+      ),
     );
     return completer.future.timeout(
       actTimeout,
       onTimeout: () {
+        // Mark the batch cancelled so steps queued behind the timeout
+        // never execute when the Program queue later drains them.
+        timedOutBeforeStart = true;
+        pendingRun?.cancelled = true;
         throw const AgentUnknownOutcomeException();
       },
     );
@@ -289,16 +304,26 @@ final class AgentRuntime {
 
   void _handleActStep(_AgentBatchRun run) {
     if (run.finished) return;
+    if (run.cancelled) {
+      // Caller already timed out (outcome unknown): release the gate so
+      // later batches proceed, but execute no further steps.
+      _finishRun(
+        run,
+        AgentResult(
+          ok: false,
+          error: 'Agent act cancelled after timeout; outcome unknown',
+          changes: run.changes,
+          snapshot: _safeSnapshot(),
+        ),
+      );
+      return;
+    }
     try {
       final snapshot = adapter.snapshot();
       if (run.index >= run.request.steps.length) {
         _finishRun(
           run,
-          AgentResult(
-            ok: true,
-            changes: run.changes,
-            snapshot: snapshot,
-          ),
+          AgentResult(ok: true, changes: run.changes, snapshot: snapshot),
         );
         return;
       }
@@ -417,9 +442,7 @@ final class AgentRuntime {
       final rawText = step.args['text'];
       if (rawText is! String) {
         if (isTypeAction) {
-          return const _StepOutcome.failure(
-            'Agent action not supported: type',
-          );
+          return const _StepOutcome.failure('Agent action not supported: type');
         }
         return const _StepOutcome.failure(
           'Agent text fallback requires args.text string',
@@ -457,9 +480,7 @@ final class AgentRuntime {
       }
     }
     if (!allowed) {
-      return _StepOutcome.failure(
-        'Agent action refused by policy: $action',
-      );
+      return _StepOutcome.failure('Agent action refused by policy: $action');
     }
 
     switch (kind) {
@@ -500,9 +521,7 @@ final class AgentRuntime {
         if (!handled) {
           return _StepOutcome.failure('Agent action not supported: $action');
         }
-        return _StepOutcome.success(
-          AgentChange(ref: ref, action: action),
-        );
+        return _StepOutcome.success(AgentChange(ref: ref, action: action));
       case AgentRequestKind.keyFallback:
         dispatch(KeyMsg(fallbackKey!));
         return _StepOutcome.success(
@@ -534,7 +553,9 @@ final class AgentRuntime {
     if (run.finished) return;
     run.finished = true;
     _runs.remove(run);
-    if (!run.completer.isCompleted) run.completer.completeError(error, stackTrace);
+    if (!run.completer.isCompleted) {
+      run.completer.completeError(error, stackTrace);
+    }
     if (!run.gate.isCompleted) run.gate.complete();
   }
 

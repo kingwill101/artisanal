@@ -695,8 +695,14 @@ class Program<M extends Model> with HotReloadMixin {
   /// Active repeating commands.
   final List<EveryCmd> _everyCommands = [];
 
+  /// Delayed one-shot commands (tick/delayed) with a pending timer.
+  final List<DelayedCmd> _delayedCommands = [];
+
   /// Whether the program is running.
   bool _running = false;
+
+  /// Whether [run] has ever been called; a Program is single-use.
+  bool _hasRun = false;
   bool _cancelled = false;
 
   /// Message queue for sequential processing.
@@ -869,15 +875,25 @@ class Program<M extends Model> with HotReloadMixin {
   ///
   /// If [ProgramConfig.catchPanics] is true (default), exceptions are caught,
   /// the terminal is restored, and a formatted error is printed.
+  ///
+  /// A Program instance is single-use: calling [run] a second time throws a
+  /// [StateError] instead of reusing stale runtime state.
   Future<M> run() async {
     if (_running) {
       throw StateError('Program is already running');
     }
+    if (_hasRun) {
+      throw StateError(
+        'Program instances are single-use; create a new Program to run again',
+      );
+    }
+    _hasRun = true;
 
     TuiTrace.startSession();
     _running = true;
     _cancelled = false;
     _runFailed = false;
+    _killed = false;
     _cleanedUp = false;
     _cancelSourcesListening = false;
     _cancellationError = null;
@@ -1038,6 +1054,20 @@ class Program<M extends Model> with HotReloadMixin {
       _runFailed = true;
       _quit();
     }
+  }
+
+  /// Applies the [ProgramConfig.catchPanics] policy to a fault thrown by
+  /// model `update`/`view`, filters, or interceptors.
+  ///
+  /// Returns `true` when the fault was captured as a panic and the program
+  /// was asked to quit (terminal restoration happens in cleanup). Returns
+  /// `false` when panics are not caught, so the caller rethrows.
+  bool _capturePanic(Object error, StackTrace stackTrace) {
+    if (!_config.catchPanics) return false;
+    _panic ??= error;
+    _panicStackTrace ??= stackTrace;
+    _quit();
+    return true;
   }
 
   /// Prints a formatted panic message to stderr.
@@ -1450,7 +1480,10 @@ class Program<M extends Model> with HotReloadMixin {
     if (subscription == null) return;
     _replaySubscription = null;
     _replayDepth = 0;
-    await subscription.cancel();
+    // Do not await: cancelling an async* generator suspended in a delay
+    // only completes once the generator resumes, which must not block
+    // program exit.
+    subscription.cancel().ignore();
   }
 
   /// Starts a periodic timer to send render metrics to the model.
@@ -1643,12 +1676,11 @@ class Program<M extends Model> with HotReloadMixin {
     // watches — a leaked signal watch keeps the event loop (and thus
     // the process) alive forever after quit.
     if (!handleInterrupt) {
-      _sigtermSubscription = platform.watchSigterm(() {
-        quit();
-      });
-      _sighupSubscription = platform.watchSighup(() {
-        quit();
-      });
+      // Route through the backend-shutdown path (interrupt, then forced
+      // quit escalating to kill()) rather than a plain filterable quit():
+      // a prevent-quit MessageFilter must not swallow SIGTERM/SIGHUP.
+      _sigtermSubscription = platform.watchSigterm(_handleBackendShutdown);
+      _sighupSubscription = platform.watchSighup(_handleBackendShutdown);
     }
 
     if (handleResize) {
@@ -1728,6 +1760,9 @@ class Program<M extends Model> with HotReloadMixin {
         if (TuiTrace.enabled) {
           _trace('input stream closed');
         }
+        // EOF on the input stream (e.g. piped stdin closing) must end the
+        // program instead of leaving it running with no input source.
+        if (_running && !_cleanedUp) quit();
       },
     );
   }
@@ -2559,7 +2594,16 @@ class Program<M extends Model> with HotReloadMixin {
   void _processMessage(Msg msg, {bool deferRender = false}) {
     if (_model == null) return;
     final agentRuntime = _agentRuntime;
-    if (agentRuntime != null && agentRuntime.handleMessage(msg)) return;
+    if (agentRuntime != null) {
+      bool handled;
+      try {
+        handled = agentRuntime.handleMessage(msg);
+      } catch (e, st) {
+        if (_capturePanic(e, st)) return;
+        rethrow;
+      }
+      if (handled) return;
+    }
     if (msg is ProgramStatusSupportMsg) {
       _programStatusSupport = msg.support;
     }
@@ -2580,7 +2624,13 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
     final wasVisible = devTools?.visible;
-    final consumed = devTools?.handle(msg) ?? false;
+    bool consumed;
+    try {
+      consumed = devTools?.handle(msg) ?? false;
+    } catch (e, st) {
+      if (_capturePanic(e, st)) return;
+      rethrow;
+    }
     if (devTools != null && wasVisible != devTools.visible) {
       send(DevToolsStateMsg(available: true, visible: devTools.visible));
     }
@@ -2670,6 +2720,9 @@ class Program<M extends Model> with HotReloadMixin {
         // Use a queue to process messages iteratively instead of recursively
         final queue = <Msg>[...msg.messages];
         while (queue.isNotEmpty) {
+          // A QuitMsg earlier in the batch stops the program; never deliver
+          // the remaining messages to update() after quit.
+          if (!_running) break;
           final m = queue.removeAt(0);
           if (m is BatchMsg) {
             // Flatten nested batch by adding its messages to the front of the queue
@@ -2778,6 +2831,11 @@ class Program<M extends Model> with HotReloadMixin {
         _executeCommand(cmd);
         cmdSpan.end();
       }
+    } catch (e, st) {
+      // update()/view()/filter faults must not escape the message loop
+      // leaving the terminal unrestored: capture as a panic under the
+      // catchPanics policy, otherwise rethrow to the send() caller.
+      if (!_capturePanic(e, st)) rethrow;
     } finally {
       span.end();
       if (processSw != null) {
@@ -2785,7 +2843,11 @@ class Program<M extends Model> with HotReloadMixin {
         _diagnostics?.recordMessage(msg, processSw.elapsed);
         _programDevTools?.diagnosticsChanged();
         for (final interceptor in interceptors) {
-          interceptor.onProcessed(msg, processSw.elapsed);
+          try {
+            interceptor.onProcessed(msg, processSw.elapsed);
+          } catch (e, st) {
+            if (!_capturePanic(e, st)) rethrow;
+          }
         }
       }
     }
@@ -2964,20 +3026,33 @@ class Program<M extends Model> with HotReloadMixin {
 
     ExecResult result;
     try {
-      final r = await platform.runProcess(
-        executable,
-        arguments,
-        workingDirectory: workingDirectory,
-        environment: environment,
-      );
-      if (r != null) {
-        result = ExecResult(
-          exitCode: r.exitCode,
-          stdout: r.stdout,
-          stderr: r.stderr,
+      if (releaseTerminal) {
+        // Interactive child (editor, pager): inherit the real stdio so it
+        // can read stdin and write to the terminal. Output is not
+        // captured, so the result carries empty stdout/stderr.
+        final exitCode = await platform.runProcessInherited(
+          executable,
+          arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
         );
+        result = ExecResult(exitCode: exitCode, stdout: '', stderr: '');
       } else {
-        result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
+        final r = await platform.runProcess(
+          executable,
+          arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
+        );
+        if (r != null) {
+          result = ExecResult(
+            exitCode: r.exitCode,
+            stdout: r.stdout,
+            stderr: r.stderr,
+          );
+        } else {
+          result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
+        }
       }
     } catch (_) {
       result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
@@ -3472,6 +3547,17 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Renders the current view.
   void _render({bool metricsOnly = false}) {
+    try {
+      _renderBody(metricsOnly: metricsOnly);
+    } catch (e, st) {
+      // view() runs on microtasks/timers outside _runWithPanicRecovery's
+      // try; apply the catchPanics policy here so a view fault restores
+      // the terminal instead of escaping uncaught.
+      if (!_capturePanic(e, st)) rethrow;
+    }
+  }
+
+  void _renderBody({bool metricsOnly = false}) {
     if (_model == null || _renderer == null) return;
     if (_terminalReleased) return;
     // Skip rendering during initialization phase to avoid visual flash
@@ -3795,6 +3881,14 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Forces a re-render, bypassing the skip-if-unchanged optimization.
   void _forceRender() {
+    try {
+      _forceRenderBody();
+    } catch (e, st) {
+      if (!_capturePanic(e, st)) rethrow;
+    }
+  }
+
+  void _forceRenderBody() {
     if (_model == null || _renderer == null) return;
     if (_terminalReleased) return;
 
@@ -3895,11 +3989,11 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Executes a command.
   Future<void> _executeCommand(Cmd cmd) async {
-    // Handle parallel command - execute each command through proper dispatch
+    // Handle parallel command - execute each command through proper dispatch.
+    // Awaiting completion lets sequence steps that embed a batch wait for
+    // every sub-command (each still delivers its own message via send()).
     if (cmd is ParallelCmd) {
-      for (final c in cmd.commands) {
-        unawaited(_executeCommand(c));
-      }
+      await Future.wait(cmd.commands.map(_executeCommand));
       return;
     }
 
@@ -3914,6 +4008,11 @@ class Program<M extends Model> with HotReloadMixin {
       _everyCommands.add(cmd);
       cmd.start(send);
       return;
+    }
+
+    // Track delayed timers so cleanup can cancel them (see DelayedCmd).
+    if (cmd is DelayedCmd) {
+      _delayedCommands.add(cmd);
     }
 
     // Execute regular command
@@ -3939,13 +4038,33 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Executes a [SequenceMsg] by running each command one at a time and
   /// forwarding each result via [send] as it completes.
+  ///
+  /// Every step goes through [_executeCommand], so batch, stream, every,
+  /// tick, and exec steps get their normal dispatch and panic policy
+  /// instead of a raw `execute()` call. Long-lived steps semantics: a
+  /// [StreamCmd]/[EveryCmd] step is started and the sequence moves on
+  /// without awaiting its lifetime (it keeps delivering messages for the
+  /// rest of the program); a batch step starts all sub-commands together
+  /// and the sequence waits for every one to finish delivering. The first
+  /// failing step stops the sequence.
   void _executeSequence(SequenceMsg msg) {
     // Run asynchronously to avoid blocking the message loop.
     unawaited(
       Future<void>(() async {
         for (final cmd in msg.commands) {
-          final result = await cmd.execute();
-          if (result != null) send(result);
+          if (!_running) return;
+          try {
+            await _executeCommand(cmd);
+          } catch (e, st) {
+            // _executeCommand only rethrows when catchPanics is disabled.
+            // Route through the cancellation slot so run() still cleans
+            // up and rethrows instead of stranding the program.
+            _cancellationError ??= e;
+            _cancellationStackTrace ??= st;
+            _runFailed = true;
+            _quit();
+            return;
+          }
         }
       }),
     );
@@ -4213,9 +4332,14 @@ class Program<M extends Model> with HotReloadMixin {
       }
     }
 
+    // Every awaited cleanup step is bounded: a stuck flush, subscription
+    // cancel, or transport stop must record a timeout and let teardown
+    // proceed instead of blocking exit indefinitely.
+    const cleanupStepTimeout = Duration(seconds: 2);
+
     Future<void> tryAsync(Future<void> Function() operation) async {
       try {
-        await operation();
+        await operation().timeout(cleanupStepTimeout);
       } catch (e) {
         _cleanupErrors.add(e);
       }
@@ -4281,6 +4405,13 @@ class Program<M extends Model> with HotReloadMixin {
     }
     _everyCommands.clear();
 
+    // Cancel pending one-shot timers so they cannot keep the process
+    // alive after run() returns.
+    for (final cmd in _delayedCommands) {
+      trySync(cmd.cancel);
+    }
+    _delayedCommands.clear();
+
     // Clear key parser buffer
     trySync(() => _keyParser.clear());
     trySync(() => _uvInputParser.clear());
@@ -4295,6 +4426,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     trySync(() {
       _resetProgressBarIfOverridden();
+      _resetCursorStyleOverride();
       _resetTerminalColorOverrides();
     });
 
