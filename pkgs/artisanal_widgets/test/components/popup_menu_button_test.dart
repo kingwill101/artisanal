@@ -26,6 +26,53 @@ void main() {
       },
     );
 
+    test('autofocus focuses the trigger button', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final focus = FocusController();
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: PopupMenuButton<String>(
+            autofocus: true,
+            focusId: 'popup-trigger',
+            items: [
+              PopupMenuItem(value: 'open', child: Text('Open')),
+              PopupMenuItem(value: 'save', child: Text('Save')),
+            ],
+            onSelected: (_) => null,
+          ),
+        ),
+      );
+
+      expect(focus.focusedId, 'popup-trigger');
+    });
+
+    test('programmatic focus via passed controller focuses trigger', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final focus = FocusController();
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focus,
+          child: PopupMenuButton<String>(
+            focusId: 'popup-trigger-2',
+            focusController: focus,
+            items: [
+              PopupMenuItem(value: 'open', child: Text('Open')),
+              PopupMenuItem(value: 'save', child: Text('Save')),
+            ],
+            onSelected: (_) => null,
+          ),
+        ),
+      );
+
+      expect(focus.requestFocus('popup-trigger-2'), isTrue);
+      expect(focus.focusedId, 'popup-trigger-2');
+    });
+
     test('opens and selects item via mouse tap', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

@@ -77,13 +77,19 @@ class _DrawerState extends State<Drawer> with AnimationMixin {
     if (!oldWidget.open && widget.open) {
       final cmd = _slide.forward(from: 0.0);
       if (_slide.isAnimating) schedule(cmd);
+    } else if (oldWidget.open && !widget.open) {
+      // Keep the overlay mounted through the reverse segment (build
+      // unmounts at value 0); under reduced motion reverse() snaps to 0
+      // synchronously, so the close is immediate there.
+      final cmd = _slide.reverse();
+      if (_slide.isAnimating) schedule(cmd);
     }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.open) return widget.child;
+    if (!widget.open && _slide.value <= 0.0) return widget.child;
     final theme = ThemeScope.of(context);
     final slideProgress = _slide.value.clamp(0.0, 1.0);
     final dimmedChild = widget.backdropOpacity > 0.0
@@ -94,7 +100,7 @@ class _DrawerState extends State<Drawer> with AnimationMixin {
           )
         : widget.child;
 
-    final dismissLayer = widget.dismissible
+    final dismissLayer = widget.dismissible && widget.open
         ? GestureDetector(
             onTap: () => widget.onDismiss?.call(),
             child: Container(),
@@ -121,7 +127,8 @@ class _DrawerState extends State<Drawer> with AnimationMixin {
         // dismisses this drawer, and covered drawers in the
         // background branch are never reached.
         final panel = _DrawerEscapeGuard(
-          enabled: widget.dismissible && widget.onDismiss != null,
+          enabled:
+              widget.open && widget.dismissible && widget.onDismiss != null,
           onDismiss: widget.onDismiss,
           child: SizedBox(width: effectiveWidth, child: widget.drawer),
         );

@@ -98,7 +98,7 @@ class _DialogConfirmState extends State<DialogConfirm> {
         final onCancel = widget.onCancel;
         if (onCancel == null) return null;
         return onCancel.call() ?? Cmd.none();
-      case terminal_keys.KeyType.enter:
+      case terminal_keys.KeyType.enter || terminal_keys.KeyType.space:
         final callback = _selectedIndex == 1
             ? widget.onConfirm
             : widget.onCancel;

@@ -285,6 +285,107 @@ void main() {
       expect(cancels, 0);
     });
 
+    test('DialogConfirm Space fires the selected callback once, not the '
+        'focused child button', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      var confirms = 0;
+      var cancels = 0;
+
+      final controller = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: controller,
+          child: DialogConfirm(
+            title: 'Delete?',
+            onConfirm: () {
+              confirms++;
+              return null;
+            },
+            onCancel: () {
+              cancels++;
+              return null;
+            },
+          ),
+        ),
+      );
+
+      // Focus the first button (Cancel), as the navigator trap would.
+      controller.next();
+      expect(controller.focusedId, isNotNull);
+
+      // Default selection is Confirm; Space must take the same path as
+      // Enter instead of activating the focused Cancel button.
+      tester.sendSpecialKey(KeyType.space);
+      expect(confirms, 1);
+      expect(cancels, 0);
+    });
+
+    test('DialogConfirm Space after left arrow fires cancel once', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      var confirms = 0;
+      var cancels = 0;
+
+      final controller = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: controller,
+          child: DialogConfirm(
+            title: 'Delete?',
+            onConfirm: () {
+              confirms++;
+              return null;
+            },
+            onCancel: () {
+              cancels++;
+              return null;
+            },
+          ),
+        ),
+      );
+
+      // Focus through both buttons so the Confirm button holds focus;
+      // arrow-left then moves the visual selection to Cancel.
+      controller.next();
+      controller.next();
+      tester.sendSpecialKey(KeyType.left);
+
+      tester.sendSpecialKey(KeyType.space);
+      expect(confirms, 0);
+      expect(cancels, 1);
+    });
+
+    test('DialogConfirm Escape cancels', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      var confirms = 0;
+      var cancels = 0;
+
+      final controller = FocusController();
+      await tester.pumpWidget(
+        FocusScope(
+          controller: controller,
+          child: DialogConfirm(
+            title: 'Delete?',
+            onConfirm: () {
+              confirms++;
+              return null;
+            },
+            onCancel: () {
+              cancels++;
+              return null;
+            },
+          ),
+        ),
+      );
+
+      controller.next();
+      tester.sendSpecialKey(KeyType.escape);
+      expect(confirms, 0);
+      expect(cancels, 1);
+    });
+
     test('Chip Enter is the main action, Delete deletes', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

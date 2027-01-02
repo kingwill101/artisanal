@@ -70,6 +70,20 @@ class _AnimatedTintState extends State<AnimatedTint> with AnimationMixin {
   }
 
   @override
+  Cmd? didUpdateWidget(covariant AnimatedTint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    if (widget.begin != oldWidget.begin || widget.end != oldWidget.end) {
+      // Retarget from the current evaluated value toward the new end;
+      // build lerps begin->end at the controller value, so restarting
+      // forward from here animates the swapped endpoints smoothly.
+      final cmd = _controller.forward(from: _controller.value);
+      if (_controller.isAnimating) schedule(cmd);
+    }
+    return null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Interpolate between begin and end colors using controller value.
     final t = _controller.value;
@@ -141,6 +155,17 @@ class _FadeTintState extends State<FadeTint> with AnimationMixin {
   Cmd? handleInit() {
     if (widget.autoStart) {
       return widget.fadeIn ? _controller.forward() : _controller.reverse();
+    }
+    return null;
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant FadeTint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    if (widget.fadeIn != oldWidget.fadeIn) {
+      final cmd = widget.fadeIn ? _controller.forward() : _controller.reverse();
+      if (_controller.isAnimating) schedule(cmd);
     }
     return null;
   }

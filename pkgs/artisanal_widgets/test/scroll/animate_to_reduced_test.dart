@@ -91,6 +91,42 @@ void main() {
       expect(controller.offset, 20);
     });
 
+    test(
+      'reduced motion host snaps ListView animateTo with no tick Cmd',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(() => tester.dispose());
+
+        final controller = WidgetScrollController();
+        await tester.pumpWidget(
+          MotionScope(
+            enabled: false,
+            child: LooseLayoutHost(
+              child: Container(
+                width: 30,
+                height: 5,
+                child: ListView(
+                  controller: controller,
+                  children: List.generate(30, (i) => Text('Line $i')),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(controller.disableAnimations, isTrue);
+        expect(controller.maxOffset, greaterThan(20));
+
+        final cmd = controller.animateTo(
+          20,
+          duration: const Duration(milliseconds: 96),
+        );
+
+        expect(cmd, isNull);
+        expect(controller.offset, 20);
+      },
+    );
+
     test('enabled motion host animates animateTo to the target', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());

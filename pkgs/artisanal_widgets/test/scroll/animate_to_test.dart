@@ -61,6 +61,44 @@ class _AnimateTriggerState extends State<_AnimateTrigger> {
   }
 }
 
+/// Same trigger pattern as [_AnimateTrigger], hosting a [ListView] so its
+/// tick forwarding is exercised end to end.
+class _ListViewAnimateTrigger extends StatefulWidget {
+  _ListViewAnimateTrigger({required this.controller, required this.target});
+
+  final WidgetScrollController controller;
+  final int target;
+
+  @override
+  State<_ListViewAnimateTrigger> createState() =>
+      _ListViewAnimateTriggerState();
+}
+
+class _ListViewAnimateTriggerState extends State<_ListViewAnimateTrigger> {
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is _AnimateTriggerMsg) {
+      return widget.controller.animateTo(
+        widget.target,
+        duration: const Duration(milliseconds: 96),
+      );
+    }
+    return super.handleUpdate(msg);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 30,
+      height: 5,
+      child: ListView(
+        controller: widget.controller,
+        children: List.generate(30, (i) => Text('Line $i')),
+      ),
+    );
+  }
+}
+
 void main() {
   group('WidgetScrollController.animateTo', () {
     test('progresses monotonically and lands exactly on target', () async {
@@ -229,6 +267,27 @@ void main() {
       final cmd = controller.animateTo(60);
       expect(cmd, isNull);
       expect(controller.offset, 60);
+    });
+  });
+
+  group('ListView integration', () {
+    test('drives the offset to target through the tick chain', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      final controller = WidgetScrollController();
+      await tester.pumpWidget(
+        LooseLayoutHost(
+          child: _ListViewAnimateTrigger(controller: controller, target: 20),
+        ),
+      );
+      expect(controller.offset, 0);
+      expect(controller.maxOffset, greaterThan(20));
+
+      tester.sendMsg(const _AnimateTriggerMsg());
+      await tester.pumpAndSettle();
+
+      expect(controller.offset, 20);
     });
   });
 

@@ -119,6 +119,75 @@ void main() {
       expect(tester.locateText('MainArea'), isNotNull);
     });
 
+    test('closing animates out then settles closed', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      Widget drawer(bool open) => Container(
+        width: 60,
+        height: 10,
+        child: Drawer(
+          child: Text('MainArea'),
+          drawer: Text('DrawerContent'),
+          open: open,
+          width: 20,
+        ),
+      );
+
+      await tester.pumpWidget(drawer(true));
+      expect(tester.locateText('DrawerContent'), isNotNull);
+
+      await tester.pumpWidget(drawer(false));
+      tester.pump();
+      expect(
+        tester.locateText('DrawerContent'),
+        isNotNull,
+        reason: 'drawer stays mounted through the reverse animation',
+      );
+
+      // Let the 150ms reverse animation run to completion (the panel
+      // text clips out of the view before the animation ends, and
+      // pumpAndSettle can false-settle between ticks, so wait past the
+      // duration in real time while pumping).
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        tester.pump();
+      }
+      expect(tester.locateText('DrawerContent'), isNull);
+      expect(
+        tester.locateText('MainArea'),
+        isNotNull,
+        reason: 'view:\n${tester.view}',
+      );
+    });
+
+    test('closing snaps under reduced motion', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      Widget drawer(bool open) => MotionScope(
+        enabled: false,
+        child: Container(
+          width: 60,
+          height: 10,
+          child: Drawer(
+            child: Text('MainArea'),
+            drawer: Text('DrawerContent'),
+            open: open,
+            width: 20,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(drawer(true));
+      expect(tester.locateText('DrawerContent'), isNotNull);
+
+      await tester.pumpWidget(drawer(false));
+      tester.pump();
+      expect(tester.locateText('DrawerContent'), isNull);
+      expect(tester.locateText('MainArea'), isNotNull);
+    });
+
     test('default open is false', () {
       final drawer = Drawer(child: Text('main'), drawer: Text('dr'));
       expect(drawer.open, isFalse);

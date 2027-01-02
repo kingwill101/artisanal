@@ -104,6 +104,7 @@ class ListView extends StatefulWidget {
 class _ListViewState extends State<ListView> {
   final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
+  bool _disableAnimations = false;
 
   ScrollController get _effectiveController =>
       widget.controller ?? (_ownController ??= WidgetScrollController());
@@ -125,8 +126,23 @@ class _ListViewState extends State<ListView> {
         _ownController = null;
       }
       _effectiveController.addListener(_markNeedsPaintScrollOnly);
+      _applyDisableAnimations();
     }
     return null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _applyDisableAnimations();
+  }
+
+  void _applyDisableAnimations() {
+    final controller = _effectiveController;
+    if (controller is WidgetScrollController) {
+      controller.disableAnimations = _disableAnimations;
+    }
   }
 
   @override
@@ -180,6 +196,12 @@ class _ListViewState extends State<ListView> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    final controller = _effectiveController;
+    if (msg is ScrollAnimateTickMsg &&
+        identical(msg.controller, controller) &&
+        controller is WidgetScrollController) {
+      return controller.handleAnimateTick(msg);
+    }
     if (msg is HitTestMouseMsg) {
       final local = msg.event.copyWith(
         x: msg.localX.toInt(),

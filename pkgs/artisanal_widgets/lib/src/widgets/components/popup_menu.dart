@@ -101,6 +101,9 @@ class PopupMenuButton<T> extends StatefulWidget {
     this.menuForeground,
     this.itemPadding,
     this.menuMaxHeight,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -120,6 +123,15 @@ class PopupMenuButton<T> extends StatefulWidget {
   final Color? menuSelectedForeground;
   final Color? menuForeground;
   final EdgeInsets? itemPadding;
+
+  /// Whether to request keyboard focus for the trigger button on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller for the trigger.
+  final String? focusId;
+
+  /// Optional controller to manage focus for the trigger.
+  final FocusController? focusController;
 
   /// Maximum total menu height in terminal rows, including border.
   ///
@@ -519,6 +531,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       variant: widget.variant,
       size: widget.size,
       enabled: widget.enabled && _hasSelectableItems,
+      autofocus: widget.autofocus,
+      focusId: widget.focusId,
+      focusController: widget.focusController,
     );
 
     if (!_open) return trigger;

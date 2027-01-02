@@ -75,7 +75,22 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator>
     schedule(cmd);
   }
 
-  Cmd? _startSegment() => _controller.animateTo(1.0, duration: widget.interval);
+  Cmd _startSegment() => _controller.animateTo(1.0, duration: widget.interval);
+
+  /// Motion toggled off mid-segment snaps the controller to completion and
+  /// the value listener bails on `disableAnimations`, so nothing restarts
+  /// the chain when motion returns. Resume the next segment here (the
+  /// mixin's `super` call applies the motion policy first).
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_controller.disableAnimations &&
+        widget.active &&
+        widget.frames.isNotEmpty &&
+        !_controller.isAnimating) {
+      schedule(_startSegment());
+    }
+  }
 
   @override
   Cmd? handleInit() =>
