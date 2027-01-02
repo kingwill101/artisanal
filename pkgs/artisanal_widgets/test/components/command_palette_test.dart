@@ -1,6 +1,5 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal/tui.dart'
-    show CommandPaletteItem;
+import 'package:artisanal/tui.dart' show CommandPaletteItem;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -346,6 +345,133 @@ void main() {
       tester.sendSpecialKey(KeyType.enter);
       expect(selectedItem, isNotNull);
       expect(selectedItem!.label, equals('Last'));
+    });
+
+    test('page down moves selection by ten items', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      CommandPaletteItem? selectedItem;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              for (var i = 0; i < 25; i++) CommandPaletteItem(label: 'Item $i'),
+            ],
+            onSelect: (item) {
+              selectedItem = item;
+              return null;
+            },
+            child: Text('bg'),
+          ),
+        ),
+      );
+
+      tester.sendSpecialKey(KeyType.pageDown);
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selectedItem, isNotNull);
+      expect(selectedItem!.label, equals('Item 10'));
+    });
+
+    test('page up moves selection back by ten items', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      CommandPaletteItem? selectedItem;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              for (var i = 0; i < 25; i++) CommandPaletteItem(label: 'Item $i'),
+            ],
+            onSelect: (item) {
+              selectedItem = item;
+              return null;
+            },
+            child: Text('bg'),
+          ),
+        ),
+      );
+
+      tester.sendSpecialKey(KeyType.end);
+      tester.sendSpecialKey(KeyType.pageUp);
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selectedItem, isNotNull);
+      expect(selectedItem!.label, equals('Item 14'));
+    });
+
+    test('home and end jump to first and last items', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      CommandPaletteItem? selectedItem;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              for (var i = 0; i < 25; i++) CommandPaletteItem(label: 'Item $i'),
+            ],
+            onSelect: (item) {
+              selectedItem = item;
+              return null;
+            },
+            child: Text('bg'),
+          ),
+        ),
+      );
+
+      tester.sendSpecialKey(KeyType.end);
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selectedItem, isNotNull);
+      expect(selectedItem!.label, equals('Item 24'));
+
+      selectedItem = null;
+      tester.sendSpecialKey(KeyType.home);
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selectedItem, isNotNull);
+      expect(selectedItem!.label, equals('Item 0'));
+    });
+
+    test('search typing still filters while palette is open', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      CommandPaletteItem? selectedItem;
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: CommandPalette(
+            open: true,
+            items: [
+              CommandPaletteItem(label: 'Alpha'),
+              CommandPaletteItem(label: 'Beta'),
+              CommandPaletteItem(label: 'Gamma'),
+            ],
+            onSelect: (item) {
+              selectedItem = item;
+              return null;
+            },
+            child: Text('bg'),
+          ),
+        ),
+      );
+
+      // Printable keys must bubble past the navigation behavior (typeahead
+      // disabled) to the search field, which refilters and resets selection.
+      tester.typeText('bet');
+      expect(tester.find.text('Beta'), isTrue);
+      expect(tester.find.text('Alpha'), isFalse);
+      expect(tester.find.text('Gamma'), isFalse);
+
+      tester.sendSpecialKey(KeyType.enter);
+      expect(selectedItem, isNotNull);
+      expect(selectedItem!.label, equals('Beta'));
     });
 
     test('hover updates highlighted item without selecting it', () async {

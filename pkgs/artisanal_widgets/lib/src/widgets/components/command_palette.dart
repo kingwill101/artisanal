@@ -5,6 +5,7 @@ import 'package:artisanal/style.dart' show Layout, PanelBoxChars;
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
+import 'widget_behavior_context.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/tui.dart' as core;
@@ -133,6 +134,7 @@ class CommandPalette extends StatefulWidget {
 
 class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
   late final core.CommandPaletteController _paletteController;
+  late final ListNavigationBehavior<core.CommandPaletteItem> _navigation;
   late final AnimationController _fade;
   final _listController = PickerScrollController();
 
@@ -146,6 +148,15 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
   void initState() {
     super.initState();
     _paletteController = core.CommandPaletteController(items: widget.items);
+    // Wrap stays true: the core controller wraps selection at both ends
+    // (pinned by tests), unlike PickerEngine's clamped steppers.
+    // Typeahead stays disabled: the search TextField owns printable keys.
+    _navigation = ListNavigationBehavior<core.CommandPaletteItem>(
+      source: _CommandPaletteListSource(_paletteController),
+      wrap: true,
+      pageSize: 10,
+      typeaheadEnabled: false,
+    );
     _fade = createAnimationController(
       value: widget.open ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 120),
@@ -153,6 +164,12 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
     _fade.addListener(() {
       if (mounted) setState(() {});
     });
+  }
+
+  @override
+  void dispose() {
+    _navigation.dispose();
+    super.dispose();
   }
 
   @override
@@ -219,41 +236,104 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
 
   Cmd? _handleKey(KeyMsg msg) {
     final key = msg.key;
+    final type = key.type;
 
     // Escape dismisses
-    if (key.type == terminal_keys.KeyType.escape) {
+    if (type == terminal_keys.KeyType.escape) {
       return widget.onDismiss?.call() ?? Cmd.none();
     }
 
     // Enter selects
-    if (key.type == terminal_keys.KeyType.enter) {
+    if (type == terminal_keys.KeyType.enter) {
       return _selectCurrent();
     }
 
-    // Arrow navigation
-    if (key.type == terminal_keys.KeyType.up) {
-      setState(() {
-        if (_filteredItems.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex - 1);
-        }
-      });
+    // Keep focus trapped while open: consume modified and focus-nav keys
+    // before the navigation behavior sees them.
+    if (key.ctrl || key.alt || type == terminal_keys.KeyType.tab) {
       return Cmd.none();
     }
-    if (key.type == terminal_keys.KeyType.down) {
+
+    final items = _filteredItems;
+    final current = _selectedIndex >= 0 && _selectedIndex < items.length
+        ? items[_selectedIndex]
+        : null;
+
+    // The behavior highlight is always an enabled row, so it cannot park
+    // on a disabled selection. Keep the legacy steppers for that state.
+    // Core ranking already excludes disabled items, so this is defensive.
+    if (current != null && !current.enabled) {
+      if (!_isNavigationKey(type)) return null;
       setState(() {
-        if (_filteredItems.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex + 1);
+        switch (type) {
+          case terminal_keys.KeyType.up:
+            _selectNearestEnabled(_selectedIndex - 1, -1);
+          case terminal_keys.KeyType.down:
+            _selectNearestEnabled(_selectedIndex + 1, 1);
+          case terminal_keys.KeyType.pageUp:
+            _selectNearestEnabled(_selectedIndex - 10, -1);
+          case terminal_keys.KeyType.pageDown:
+            _selectNearestEnabled(_selectedIndex + 10, 1);
+          case terminal_keys.KeyType.home:
+            _selectNearestEnabled(0, 1);
+          case terminal_keys.KeyType.end:
+            _selectNearestEnabled(items.length - 1, -1);
+          default:
+            break;
         }
       });
       return Cmd.none();
     }
 
-    // Keep focus trapped while open: consume modified and focus-nav keys.
-    if (key.ctrl || key.alt || key.type == terminal_keys.KeyType.tab) {
-      return Cmd.none();
+    if (items.isEmpty) {
+      return _isNavigationKey(type) ? Cmd.none() : null;
     }
 
-    return null;
+    // Re-sync the behavior highlight from the controller selection so
+    // hover- and search-driven selection stays authoritative, then write
+    // the outcome back through the controller (which also reveals).
+    // Typeahead is disabled, so printable keys bubble to the search field.
+    _navigation.setHighlightIndex(_selectedIndex);
+    final context = WidgetBehaviorContext(
+      ownerId: 'command-palette',
+      isFocused: true,
+      onRebuild: () {},
+      onRepaint: () {},
+    );
+    final result = _navigation.onKey(msg, context);
+    if (result is Bubble) return null;
+    setState(() {
+      final highlight = _navigation.highlightIndex;
+      if (highlight >= 0 && highlight < items.length) {
+        _setSelectedIndex(highlight);
+      }
+    });
+    return Cmd.none();
+  }
+
+  bool _isNavigationKey(terminal_keys.KeyType type) => switch (type) {
+    terminal_keys.KeyType.up ||
+    terminal_keys.KeyType.down ||
+    terminal_keys.KeyType.pageUp ||
+    terminal_keys.KeyType.pageDown ||
+    terminal_keys.KeyType.home ||
+    terminal_keys.KeyType.end => true,
+    _ => false,
+  };
+
+  /// Steps from [target] in [direction] (wrapping like the controller)
+  /// to the nearest enabled row and selects it.
+  void _selectNearestEnabled(int target, int direction) {
+    final items = _filteredItems;
+    if (items.isEmpty) return;
+    var index = target % items.length;
+    for (var attempts = 0; attempts < items.length; attempts++) {
+      if (items[index].enabled) {
+        _setSelectedIndex(index);
+        return;
+      }
+      index = (index + direction) % items.length;
+    }
   }
 
   @override
@@ -604,4 +684,41 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
       ],
     );
   }
+}
+
+/// Live [ListSource] projection of the core controller's filtered items.
+///
+/// The behavior reads the current list on every dispatch, so refiltering
+/// needs no source replacement; the palette re-syncs the behavior
+/// highlight from the controller selection per key.
+final class _CommandPaletteListSource
+    implements ListSource<core.CommandPaletteItem> {
+  _CommandPaletteListSource(this._controller);
+
+  final core.CommandPaletteController _controller;
+
+  @override
+  int get length => _controller.filteredItems.length;
+
+  @override
+  Object keyAt(int index) => index;
+
+  @override
+  core.CommandPaletteItem itemAt(int index) => _controller.filteredItems[index];
+
+  // Typeahead is disabled, so labels are never scanned; keep them valid.
+  @override
+  String labelAt(int index) => _controller.filteredItems[index].label;
+
+  @override
+  bool isEnabled(int index) => _controller.filteredItems[index].enabled;
+
+  @override
+  List<String> keywordsAt(int index) => const <String>[];
+
+  @override
+  int indexOfKey(Object? key) =>
+      key is int && key >= 0 && key < _controller.filteredItems.length
+      ? key
+      : -1;
 }
