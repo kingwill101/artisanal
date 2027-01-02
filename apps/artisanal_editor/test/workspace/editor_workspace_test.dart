@@ -547,38 +547,292 @@ void main() {
       );
       expect(workspace.activeBuffer, same(b));
       expect(a.isShown, isFalse);
+      // The layer is retained while hidden (decorations are a pure
+      // function of the text and edits keep ranges shifted-aligned),
+      // so switching back never flashes plain text. The pending
+      // highlight was still cancelled: it must not land while hidden.
       expect(
         a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
-        isEmpty,
+        hasLength(1),
       );
       final callsAtSwitch = highlighter.calls;
       await Future<void>.delayed(const Duration(milliseconds: 500));
       expect(highlighter.calls, callsAtSwitch);
 
-      // Editing the inactive buffer schedules no highlight either.
+      // Editing the inactive buffer schedules no highlight either;
+      // the retained layer just shifts with the edit.
       a.controller.text = 'void aaaa() { changed(); }\n';
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(highlighter.calls, callsAtSwitch);
       expect(
         a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
-        isEmpty,
+        hasLength(1),
       );
 
       // Showing it again recomputes decorations for the new text.
       workspace.activate(a);
       expect(a.isShown, isTrue);
       final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (a.controller
-              .decorationsForLayer('artisanal-editor.tree-sitter')
-              .isEmpty &&
+      while (highlighter.calls <= callsAtSwitch &&
           DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
+      await Future<void>.delayed(Duration.zero);
       expect(
         a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
         hasLength(1),
       );
       expect(highlighter.calls, greaterThan(callsAtSwitch));
+    },
+  );
+
+  test(
+    'switching away and back without edits keeps the layer and '
+    'skips re-highlighting',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void a() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString(
+        'void b() {}\n',
+      );
+      final files = await repository.discover(sandbox.path);
+      final highlighter = _CountingSyntaxHighlighter();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: highlighter,
+      );
+      addTearDown(workspace.dispose);
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final settled = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(settled, hasLength(1));
+      expect(highlighter.calls, 1);
+
+      final b = await workspace.open(
+        files.firstWhere((f) => f.name == 'b.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 2);
+      expect(a.isShown, isFalse);
+      // Retained, same range instance, while hidden.
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter').single,
+        same(settled.single),
+      );
+
+      // Repeated round trips with no edits: the layer is present
+      // the moment the buffer is shown again (no flash window) and
+      // no highlight call is spent.
+      for (var i = 0; i < 3; i++) {
+        workspace.activate(a);
+        expect(
+          a.controller
+              .decorationsForLayer('artisanal-editor.tree-sitter')
+              .single,
+          same(settled.single),
+        );
+        workspace.activate(b);
+        expect(
+          a.controller
+              .decorationsForLayer('artisanal-editor.tree-sitter')
+              .single,
+          same(settled.single),
+        );
+      }
+      workspace.activate(a);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(highlighter.calls, 2);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter').single,
+        same(settled.single),
+      );
+    },
+  );
+
+  test(
+    'edits while hidden keep the shifted layer; showing re-highlights once',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void a() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString(
+        'void b() {}\n',
+      );
+      final files = await repository.discover(sandbox.path);
+      final highlighter = _CountingSyntaxHighlighter();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: highlighter,
+      );
+      addTearDown(workspace.dispose);
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 1);
+      await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 2);
+      expect(a.isShown, isFalse);
+
+      // Edit while hidden: ranges shift with the text, but no
+      // highlight runs until the buffer is shown again.
+      a.controller.setCursor(0, 0);
+      a.controller.dispatch(EditorCommandIds.insertText, argument: 'ab');
+      var layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(layer, hasLength(1));
+      expect((layer.single.startOffset, layer.single.endOffset), (2, 6));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(highlighter.calls, 2);
+      layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect((layer.single.startOffset, layer.single.endOffset), (2, 6));
+
+      // On return the shifted layer is already visible; exactly one
+      // re-highlight replaces it with ranges for the new text.
+      workspace.activate(a);
+      layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect((layer.single.startOffset, layer.single.endOffset), (2, 6));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (highlighter.calls < 3 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 3);
+      layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(layer, hasLength(1));
+      expect((layer.single.startOffset, layer.single.endOffset), (0, 4));
+    },
+  );
+
+  test(
+    'hiding with a debounce pending re-highlights on return',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void a() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString(
+        'void b() {}\n',
+      );
+      final files = await repository.discover(sandbox.path);
+      final highlighter = _CountingSyntaxHighlighter();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: highlighter,
+      );
+      addTearDown(workspace.dispose);
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 1);
+
+      // Edit, then hide before the 120ms debounce fires: the
+      // cancelled pending highlight must run on return instead.
+      a.controller.setCursor(0, 0);
+      a.controller.dispatch(EditorCommandIds.insertText, argument: 'ab');
+      var layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect((layer.single.startOffset, layer.single.endOffset), (2, 6));
+      await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 2);
+      expect(a.isShown, isFalse);
+      layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect((layer.single.startOffset, layer.single.endOffset), (2, 6));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(highlighter.calls, 2);
+
+      workspace.activate(a);
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (highlighter.calls < 3 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 3);
+      layer = a.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect((layer.single.startOffset, layer.single.endOffset), (0, 4));
+    },
+  );
+
+  test(
+    'highlight completing while hidden is dropped and redone on show',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void a() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString(
+        'void b() {}\n',
+      );
+      final files = await repository.discover(sandbox.path);
+      final highlighter = _GatedSyntaxHighlighter();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: highlighter,
+      );
+      addTearDown(workspace.dispose);
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(highlighter.calls, 1);
+
+      // Hide A while its highlight is still in flight, then let it
+      // complete: the generation bump drops the result.
+      await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+      expect(highlighter.calls, 2);
+      expect(a.isShown, isFalse);
+      highlighter.complete(0);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(highlighter.calls, 2);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        isEmpty,
+      );
+
+      // Showing A re-runs the dropped highlight exactly once.
+      workspace.activate(a);
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (highlighter.calls < 3 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(highlighter.calls, 3);
+      highlighter.complete(2);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        hasLength(1),
+      );
+      expect(highlighter.calls, 3);
     },
   );
 
@@ -628,9 +882,12 @@ void main() {
     final a = await workspace.open(files.firstWhere((f) => f.name == 'a.dart'));
     final b = await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
     expect(a.isShown, isFalse);
+    // Retained while hidden: visible-on-return beats dropping the
+    // ranges (bounded by document size), and unchanged text needs
+    // no reparse when shown again.
     expect(
       a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
-      isEmpty,
+      hasLength(1),
     );
 
     // A split leaf shows A: pushed visibility resumes its work even
@@ -649,13 +906,14 @@ void main() {
       hasLength(1),
     );
 
-    // Leaf closed: A hides again and its layer drops.
+    // Leaf closed: A hides again; its layer is retained (not
+    // dropped) so showing it later needs no reparse.
     workspace.setVisiblePaths({b.file.path});
     expect(a.isShown, isFalse);
     expect(b.isShown, isTrue);
     expect(
       a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
-      isEmpty,
+      hasLength(1),
     );
   });
 
@@ -973,6 +1231,37 @@ final class _CountingSyntaxHighlighter implements EditorSyntaxHighlighter {
         styleKey: 'syntax.keyword',
       ),
     ];
+  }
+}
+
+/// Highlighter whose completions the test drives manually, so a
+/// highlight can be in flight across a hide/show cycle.
+final class _GatedSyntaxHighlighter implements EditorSyntaxHighlighter {
+  final List<Completer<List<TextDecorationRange>>> _pending = [];
+
+  int get calls => _pending.length;
+
+  @override
+  bool supports(String languageId) => languageId == 'dart';
+
+  @override
+  Future<List<TextDecorationRange>> highlight({
+    required String languageId,
+    required TextDocument document,
+  }) {
+    final completer = Completer<List<TextDecorationRange>>();
+    _pending.add(completer);
+    return completer.future;
+  }
+
+  void complete(int index) {
+    _pending[index].complete(const [
+      TextDecorationRange(
+        startOffset: 0,
+        endOffset: 4,
+        styleKey: 'syntax.keyword',
+      ),
+    ]);
   }
 }
 

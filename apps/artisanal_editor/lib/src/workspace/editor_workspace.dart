@@ -383,6 +383,8 @@ final class EditorBuffer {
   TextDocumentChange? _appliedChange;
   int _syntaxGeneration = 0;
   Timer? _syntaxDebounce;
+  int _syntaxRunningGeneration = -1;
+  int _syntaxLandedGeneration = -1;
   bool _disposed = false;
 
   /// Whether this buffer is currently shown (active or in a split
@@ -396,32 +398,41 @@ final class EditorBuffer {
   bool get isShown => _isShown;
 
   /// Suspends or resumes background work for this buffer. Hiding
-  /// cancels the syntax debounce (and invalidates in-flight parses),
-  /// suspends pattern diagnostics, drops the external syntax layer
-  /// and the document's derived text caches. Showing reschedules
-  /// only the work that went stale while hidden. Fold/inlay timers
-  /// are workspace-owned and handled by the workspace effect.
+  /// cancels the syntax debounce (and invalidates in-flight parses)
+  /// and suspends pattern diagnostics, but retains the external
+  /// syntax layer: decorations are a pure function of the text and
+  /// edits while hidden keep their ranges offset-aligned (see
+  /// [_shiftSyntaxDecorations]), so a switch back shows colors
+  /// immediately instead of flashing plain text through a debounce
+  /// plus full reparse. The retained ranges are bounded by the
+  /// document size. Showing reschedules highlighting only when
+  /// work went stale while hidden. Fold/inlay timers are
+  /// workspace-owned and handled by the workspace effect.
   void _setShown(bool shown) {
     if (_disposed || _isShown == shown) return;
     _isShown = shown;
     if (!shown) {
       _syntaxGeneration++;
+      // Only outstanding work makes the retained layer stale: a
+      // pending debounce cancelled here (its edit never got
+      // highlighted), or a parse still in flight (the generation
+      // bump drops its completion, whose callback stamps stale).
+      // When the last highlight already landed for the current
+      // text there is nothing to redo on resume.
+      final hasOutstandingWork =
+          (_syntaxDebounce?.isActive ?? false) || _syntaxRunningGeneration >= 0;
       _syntaxDebounce?.cancel();
       _syntaxDebounce = null;
-      _syntaxStale = true;
+      if (hasOutstandingWork) _syntaxStale = true;
       _diagnostics.suspend();
       // Evict only the highlighter cache: its UTF-8 bytes copy is
-      // a second whole-text allocation no other owner retains,
-      // and resume re-highlights anyway. The navigator's parse
-      // cache stays: its text reference duplicates the string this
-      // (still open) buffer's controller already retains, the node
-      // list is the comparatively small pin, and resume folds/nav
-      // can still hit it.
+      // a second whole-text allocation no other owner retains.
+      // The navigator's parse cache stays: its text reference
+      // duplicates the string this (still open) buffer's controller
+      // already retains, the node list is the comparatively small
+      // pin, and resume folds/nav can still hit it.
       if (_syntaxHighlighter case TreeSitterSyntaxHighlighter ts) {
         ts.evictCache();
-      }
-      if (hasExternalSyntax) {
-        controller.clearDecorationLayer(_treeSitterDecorationLayer);
       }
       controller.document.evictDerivedCaches();
     } else {
@@ -573,14 +584,25 @@ final class EditorBuffer {
       return;
     }
     _syntaxStale = false;
+    _syntaxRunningGeneration = generation;
     unawaited(
       highlighter
           .highlight(languageId: file.language, document: document)
           .then((List<TextDecorationRange> decorations) {
+            if (_syntaxRunningGeneration == generation) {
+              _syntaxRunningGeneration = -1;
+            }
             if (_disposed || generation != _syntaxGeneration || !_isShown) {
-              if (!_disposed) _syntaxStale = true;
+              // A newer highlight that already landed supersedes
+              // this dropped completion; stamping stale for it
+              // would force a redundant reparse on the next show.
+              if (!_disposed && generation > _syntaxLandedGeneration) {
+                _syntaxStale = true;
+              }
               return;
             }
+            _syntaxLandedGeneration = generation;
+            _syntaxStale = false;
             controller.setDecorationLayer(
               _treeSitterDecorationLayer,
               decorations,
@@ -588,8 +610,13 @@ final class EditorBuffer {
             );
           })
           .catchError((Object _) {
+            if (_syntaxRunningGeneration == generation) {
+              _syntaxRunningGeneration = -1;
+            }
             if (_disposed || generation != _syntaxGeneration || !_isShown) {
-              if (!_disposed) _syntaxStale = true;
+              if (!_disposed && generation > _syntaxLandedGeneration) {
+                _syntaxStale = true;
+              }
               return;
             }
             controller.clearDecorationLayer(_treeSitterDecorationLayer);
