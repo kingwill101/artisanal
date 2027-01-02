@@ -1,80 +1,83 @@
 # Keybindings
 
+A binding gives one action several keys. In the Build runs table, **↓** and
+**j** both move the selection down one row.
 
-A key map turns keys into named actions. Declare the bindings once, match
-them in `update`, and draw the active ones with the help bubble instead of
-writing shortcut checks and footer text in every app.
+Click the preview and press **↓**, then **j**. The highlight moves from
+`lint` to `unit tests` to `native build`. Press **Enter**. The footer
+now reads `Opened native build`.
+
+<ExampleEmbed category="tui" slug="tui-table" />
+
+The parent forwards navigation keys to `TableModel`. It handles **Enter**
+itself, reading `table.selectedRow` to get the step name for the footer.
 
 ## Bindings
 
-`KeyBinding.withHelp(keys, label, description)` takes the accepted key
-strings, the short label shown in help, and the description. The label is
-display-only; changing it does not change the keys.
+`KeyBinding.withHelp` takes the accepted key strings, a display label and
+a description. Only the first argument affects which keys match.
 
-```dart run main id=keymap_demo
+Try **j** and **k** in this smaller example. At the first city, the
+**up** shortcut disappears. At the last city, **down** disappears instead.
+
+```dart run model=CityModel id=keymap_demo
+import 'package:artisanal/bubbles.dart' show HelpModel;
 import 'package:artisanal/tui.dart';
 
-void main() {
-  final save = KeyBinding.withHelp(['ctrl+s'], 'ctrl+s', 'save');
+class CityModel implements Model {
+  static const cities = ['Tokyo', 'Delhi', 'Shanghai'];
+  int index = 0;
+  final up = KeyBinding.withHelp(['up', 'k'], '↑/k', 'up')..enabled = false;
+  final down = KeyBinding.withHelp(['down', 'j'], '↓/j', 'down');
   final quit = KeyBinding.withHelp(['q'], 'q', 'quit');
-  final keyMap = KeyMap.simple([save, quit]);
+  late final keys = KeyMap.simple([up, down, quit]);
+  final help = HelpModel();
 
-  final msg = KeyMsg(Key(KeyType.runes, runes: [0x73], ctrl: true));
-  print('matched: ${keyMap.firstMatch(msg)?.help.desc}');
-  print(keyMap.shortHelp.map((b) => '${b.help.key} ${b.help.desc}').join(' · '));
+  @override
+  Cmd? init() => null;
+
+  @override
+  (Model, Cmd?) update(Msg msg) {
+    if (msg is! KeyMsg || msg.key.isRelease) return (this, null);
+    final action = keys.firstMatch(msg);
+    if (action == quit) return (this, Cmd.quit());
+    if (action == up) index--;
+    if (action == down) index++;
+    up.enabled = index > 0;
+    down.enabled = index < cities.length - 1;
+    return (this, null);
+  }
+
+  @override
+  String view() => '${cities[index]}\n${help.view(keys)}\n';
+}
+
+Future<void> main() async {
+  await runProgram(CityModel());
 }
 ```
 
-| Member              | What it does                                                                 |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `binding.matches(msg)` | Whether an enabled binding matches a `KeyMsg`                             |
-| `binding.enabled`   | Set `false` to stop matching without losing the assigned keys                |
-| `binding.keys`      | The accepted key strings (`'up'`, `'k'`, `'ctrl+s'`, `'shift+tab'`, …)       |
-| `keyMap.firstMatch(msg)` | The first enabled binding in `shortHelp` that matches, or `null`      |
-| `keyMap.intercept(msg)`  | Invoke widget-level `action` callbacks for the first match                   |
-| `binding.help`      | `Help(key: label, desc: description)` used by the help view                  |
-
-Key strings use the same names as the input patterns in
-[Input](input.md): `up`, `ctrl+k`, `alt+enter`, `shift+tab`, one letter for
-a typed rune.
+Use `binding.matches(msg)` to check a single binding. For a group,
+`keys.firstMatch(msg)` searches `shortHelp` in order and returns the first
+enabled match, or `null`. If two actions share a key, put the more specific
+one first. See [Input](input.md) for the events behind key names.
 
 ## Scopes are enabled flags and surfaces
 
-Upstream scopes (`handle(key, scope)` with `when` guards) map to two
-Artisanal mechanisms, depending on how much layering you need:
+Use `enabled` when an individual action depends on state, as in the city
+picker. Disable the binding instead of checking the boundary only after a
+match. That way the shortcut and its help text change together.
 
-- **Conditional bindings** — keep one `KeyBinding` per action and set
-  `binding.enabled = false` when its context is inactive. The same flag
-  filters the help line, so disabled shortcuts neither fire nor advertise
-  themselves. At zero, the counter in the [input behavior doc](../behaviors/input.md)
-  disables its subtract bindings exactly this way.
-- **Layered surfaces** — `KeymapHub` is a `ProgramInterceptor` holding a
-  stack of `ShortcutSurface`s. Each surface declares its bindings; the hub
-  routes keys top-down so an exclusive dialog surface claims keys before
-  the session surface below it. Leader chords (`ctrl+x` then `b`) become
-  `KeymapActionMsg`s with the binding id, and `hub.pending` feeds a
-  which-key panel. See the [TEA guide](../guides/tui.md#keymap-hub) for
-  the full surface.
-
-There is no `when` callback on a binding and no `handle(key, [scopes])`
-returning an action string: in a model you write the branch on
-`firstMatch` (comparing identity, as in the `KeyMap` docs), and in a hub
-surface the binding's `id` is the action string.
+For a dialog with its own set of shortcuts, put a `ShortcutSurface` above
+the main screen in `KeymapHub`. The hub checks the top surface first. An
+exclusive surface keeps keys from reaching the shortcuts underneath.
+The [Keymap Hub guide](../guides/tui.md#keymap-hub) also covers sequences
+such as **Ctrl+X** followed by **b**.
 
 ## Help
 
-`HelpModel.view(keyMap)` renders the short help line from `keyMap.shortHelp`
-— one line, `·`-separated, truncated with an ellipsis past `width` — or
-the grouped full help from `keyMap.fullHelp` when `showAll` is set (toggle
-it with `?`, the `CommonKeyBindings.help` binding). Disabled bindings are
-skipped, so the line always shows only shortcuts that work now:
-
-```dart
-String view() => '''${renderBody()}
-
-${help.view(keyMap)}''';
-```
-
-That pairing — the same binding objects driving both matching and help — is
-the whole contract: declare once, match in `update`, draw in `view`, and
-toggle `enabled` when the context changes.
+`HelpModel.view(keys)` renders enabled bindings from `shortHelp` on one
+line. Set `width` to limit the line to the available columns.
+For a longer reference, group bindings into columns in `KeyMap.fullHelp`
+and render with `HelpModel(showAll: true)`. To switch views with **?**,
+handle that binding in `update` and toggle `showAll` with `copyWith`.

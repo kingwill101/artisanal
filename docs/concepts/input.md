@@ -1,55 +1,61 @@
 # Input
 
+Artisanal delivers input to `update` as messages. Your model decides
+whether a key inserts text, runs a shortcut or leaves the screen unchanged.
 
-Input arrives in `update()` as messages. A `KeyMsg` is processed by the
-model (and, in a widget tree, forwarded to children first); the callback
-returns the next model and an optional `Cmd`. A terminal read can carry
-several keys: they arrive in order, and a run that only moves a cursor, a
-selection, or a viewport draws once.
+Click the preview and type `cat`. Press **←**: the log shows `left`, but
+the draft still reads `cat`. **Backspace** removes the `t`, and **Enter**
+clears the draft without clearing the log.
+
+<ExampleEmbed category="tui" slug="keys" />
 
 ## The Key value
 
-A `Key` says what happened:
+Read `msg.key` on a `KeyMsg`. Start with `key.type`:
 
-- `type` is the key kind: `KeyType.runes` for typed characters, `enter`,
-  `tab`, `backspace`, `escape`, `space`, `up`/`down`/`left`/`right`, `f1`,
-  and so on.
-- `runes` holds the typed code points for `runes` keys (`[0x71]` is `q`).
-- `ctrl`, `alt`, `shift`, `meta`, `hyper`, and `superKey` say which
-  modifiers were held. A shifted letter arrives with its own rune plus the
-  `shift` flag.
-- `isRepeat` marks a repeating key on terminals that report it.
-- `isRelease` marks a key-up event on terminals with the kitty keyboard
-  protocol; other terminals never send releases.
+- `KeyType.runes` carries Unicode code points in `key.runes`. Decode the
+  whole list with `String.fromCharCodes(key.runes)`.
+- Named keys have their own types, including `KeyType.space`,
+  `KeyType.enter`, `KeyType.backspace` and `KeyType.left`.
+- Check modifiers such as `ctrl`, `alt` and `shift` separately. Terminals
+  can send an uppercase letter without a separate Shift flag.
+
+This model shows the last input it recognized. Try **↑**, a letter and
+**Space**. Drag across the preview to watch the column and row change.
+In a terminal with bracketed paste, compare pasting `q` with typing it:
+only the typed shortcut quits.
 
 ```dart run model=InputModel id=input_keys
 import 'package:artisanal/tui.dart';
+
+List<ProgramOption> programOptions() => [.bracketedPaste(), .mouseCellMotion()];
 
 class InputModel implements Model {
   const InputModel({this.last = 'nothing yet'});
 
   final String last;
 
-  InputModel _seen(String what) => InputModel(last: what);
-
   @override
   Cmd? init() => null;
 
   @override
   (Model, Cmd?) update(Msg msg) {
-    return switch (msg) {
-      InterruptMsg() => (this, Cmd.quit()),
-      KeyMsg(key: Key(type: KeyType.up)) => (_seen('up'), null),
-      KeyMsg(key: Key(type: KeyType.runes, ctrl: true, runes: [0x63])) =>
-        (_seen('ctrl+c as a key'), null),
-      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) =>
-        (this, Cmd.quit()),
-      KeyMsg(key: Key(type: KeyType.runes, :final runes)) =>
-        (_seen('typed ${String.fromCharCodes(runes)}'), null),
-      PasteMsg() => (_seen('pasted text'), null),
-      MouseMsg() => (_seen('mouse'), null),
-      _ => (this, null),
-    };
+    if (msg is InterruptMsg) return (this, Cmd.quit());
+    if (msg is KeyMsg) {
+      final key = msg.key;
+      if (key.isRelease) return (this, null);
+      if (key.type == KeyType.runes) {
+        final text = String.fromCharCodes(key.runes);
+        if (!key.hasModifier && text == 'q') return (this, Cmd.quit());
+        return (InputModel(last: 'typed $text'), null);
+      }
+      return (InputModel(last: key.type.name), null);
+    }
+    if (msg is PasteMsg) return (const InputModel(last: 'paste'), null);
+    if (msg is MouseMsg) {
+      return (InputModel(last: 'mouse at ${msg.x}, ${msg.y}'), null);
+    }
+    return (this, null);
   }
 
   @override
@@ -57,80 +63,59 @@ class InputModel implements Model {
 }
 
 Future<void> main() async {
-  await runProgram(const InputModel(), options: [.bracketedPaste(), .mouseCellMotion()]);
+  await runProgram(const InputModel(), options: programOptions());
 }
 ```
 
-Two honest notes on that snippet. First, by default terminal Ctrl+C is
-delivered as `InterruptMsg`, not as a `KeyMsg` with `ctrl: true`; the
-`ctrl+c as a key` arm only fires with `.sendInterrupt(false)`. Second, text
-typed in a runes key is not split into one message per character by your
-pattern guard — the runtime delivers each read's keys in order, and
-bracketed paste arrives whole as `PasteMsg` when bracketed paste is on, so
-a pasted `y` never triggers a single-key shortcut in your model unless you
-look for it.
-
-There is no standalone key-reader object to drive yourself the way upstream
-exposes one; decoding (including escape sequences split across reads) is
-the runtime's job, via Ultraviolet's input decoder when enabled. If you
-need the raw stream, host the program on a `TerminalBridge` and forward
-host input with `addInputString`.
+By default, terminal **Ctrl+C** arrives as `InterruptMsg`. Use
+`.sendInterrupt(false)` if you need to handle it as a key instead.
+Browsers and terminals can reserve shortcuts before the app sees them.
 
 ## Focus
 
-In a widget tree, focus is a `FocusController` scoped by `FocusScope`:
-widgets with a `focusId` register with the controller, clicking requests
-focus by default, and Tab moves to the next focusable when the focused
-widget does not consume Tab itself (Shift+Tab moves back). A scroll view
-beside a field can take the focus as soon as it is drawn; keep keyboard
-input on the field by drawing the field first, or by wrapping the scroll
-view so it does not participate in focus (`BlockFocus`).
+In a model with multiple fields, forward printable keys to the focused
+field before checking app shortcuts. Otherwise typing `query` could quit
+the app on its first letter. Use [keybindings](keybindings.md) to group
+shortcuts by action.
 
-In a raw TEA model there is no focus registry — the model owns routing, and
-"the focused field" is whichever child you forward the `KeyMsg` to. Handle
-printable keys in the focused field before your own shortcuts, so typing a
-word containing `q` does not quit the app. Routing surfaces like
-`KeymapHub` (see [Keybindings](keybindings.md)) layer named actions on top
-of the same messages.
+In a widget tree, `FocusController` tracks focus within a `FocusScope`.
+**Tab** moves forward and **Shift+Tab** moves back unless the focused
+widget handles the key itself. Wrap a secondary pane in `BlockFocus` to
+keep it out of keyboard traversal.
 
 ## Mouse
 
-The app chooses how much mouse it wants with program options:
+Choose a reporting mode in `runProgram` options. The example uses
+`.mouseCellMotion()` so a click or drag updates the coordinates.
 
-| Option              | The app gets                          | Terminal selection on drag |
-| ------------------- | ------------------------------------- | -------------------------- |
-| `.mouseCellMotion()` | clicks, moves while pressed, drags, wheel | No — use the terminal's override key |
-| `.mouseAllMotion()`  | clicks, all motion (hover), drags, wheel  | No — use the terminal's override key |
-| `.noMouse()`         | nothing                               | Yes                        |
+| Option | Events |
+| --- | --- |
+| `.noMouse()` | No mouse reports; the terminal handles selection |
+| `.mouseCellMotion()` | Button presses and releases, drags and wheel events |
+| `.mouseAllMotion()` | All of the above plus movement with no button pressed |
 
-Mouse reporting is opt-in: ask for a mode when you want it, and do not ask
-when the terminal's own selection should keep working. With mouse
-on, a click focuses the widget under it in a widget tree, picks list items,
-toggles checkboxes, and places a text cursor where it lands; `MouseMsg`
-reports the action, button, and a column/row counted from 0 at the top
-left. The wheel is its own input, not arrow keys: scrollable widgets under
-the pointer consume it, and one already at an end lets the report bubble to
-an outer scrollable.
-
-While an app takes the mouse, use the terminal's override key to select
-text across widgets (Shift in xterm, Ghostty, kitty, and WezTerm; Option
-in iTerm2 and Terminal.app). With no mouse reporting, a plain drag selects
-text natively.
+`MouseMsg.x` and `y` count columns and rows from zero at the top left.
+Subtract the pane's origin to get local coordinates. Check `action` and
+`button` to distinguish a click from a wheel event. While reporting is
+active, use your terminal's selection modifier (often **Shift**) to copy text.
 
 ## Paste and resize
 
-Enable `.bracketedPaste()` so pasted text arrives as one `PasteMsg` instead
-of a stream of typed keys. Size changes arrive as `WindowSizeMsg(width,
-height)`; text fields and viewports built from bubbles already handle the
-messages you forward to them.
+Enable `.bracketedPaste()` on supporting terminals to receive a paste as
+one `PasteMsg`. Insert `msg.content` directly into the draft rather than
+running each character through your shortcuts.
+
+`WindowSizeMsg` carries the new `width` and `height` in cells. Recalculate
+the space available to fields and viewports when those dimensions change.
+For a `FrameView`, use the current [frame area](layout.md#frame-areas).
 
 ## Held keys
 
-Honest limit: there is no `frame.held("w")` query. Track held state in
-your model instead: on terminals with the kitty keyboard protocol a
-release arrives as a `KeyMsg` with `isRelease`, so set the key down on
-press/repeat and clear it on release; on other terminals no release ever
-arrives, so the game demos renew a short hold window (350 ms) on each
-press/repeat and expire it when frame ticks pass — see `game_model.dart`
-in the examples. Losing terminal focus clears held keys in that pattern,
-mirroring what kitty-protocol terminals report natively.
+For a one-shot action, ignore `isRelease` and, when reported, `isRepeat`.
+For continuous movement, track pressed keys in your model and remove
+them on release. Clear the set when the terminal loses focus.
+
+Some terminals only send presses. On those terminals, give each press or
+repeat a short expiry time, such as 350 ms. Check it on each
+[frame tick](rendering-model.md#when-frames-are-drawn) so movement stops
+even if a release never arrives.

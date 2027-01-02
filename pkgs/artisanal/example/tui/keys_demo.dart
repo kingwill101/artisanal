@@ -1,29 +1,29 @@
-// Divergence: upstream binds the terminal directly and draws raw cells;
-// here the same inspector is a TEA model over [KeyMsg]/[PasteMsg], so
-// `ctrl+c` arrives as [InterruptMsg] (or a ctrl `KeyMsg`) and quits.
+// A key inspector: every key is described in a scrolling list above
+// the line being typed, including bracketed paste.
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
+
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .bracketedPaste()];
 
 /// Every key you press, described, above a draft line you are typing.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/keys_demo.dart
+/// dart run pkgs/artisanal/example/tui/keys_demo.dart
 /// ```
 ///
-/// Printable keys append to the draft, bracketed paste appends its text
-/// with whitespace collapsed, backspace deletes a rune, and enter clears
-/// the draft. Every key (including paste) is logged by [describeKey].
+/// Controls: type to append to the draft · paste appends its text with
+/// whitespace collapsed · `backspace` deletes a rune · `enter` clears
+/// the draft · `ctrl+c` quits. There is no `q` shortcut — `q` is typed
+/// into the draft like any other character.
 Future<void> main() async {
-  await runProgram(
-    KeysDemoModel(),
-    options: [.fullScreen(), .bracketedPaste()],
-  );
+  await runProgram(KeysDemoModel(), options: programOptions());
 }
 
-/// Describes [key] the way upstream's `describe` did: modifiers prefixed
-/// to the character, or to the special key name.
+/// Describes [key] with its modifiers prefixed to the character, or
+/// to the special key name.
 String describeKey(Key key) {
   final modifiers =
       '${key.ctrl ? 'ctrl+' : ''}'
@@ -103,7 +103,7 @@ final class KeysDemoModel implements Model {
     final recent = keys.length > innerHeight - 3
         ? keys.sublist(keys.length - (innerHeight - 3))
         : keys;
-    // Last wrapped draft line, as upstream drew it on the bottom row.
+    // Last wrapped draft line, shown on the bottom row.
     final lastLine = _wrap(draft, innerWidth - 4).last;
 
     final lines = <String>[
@@ -113,7 +113,7 @@ final class KeysDemoModel implements Model {
       for (var i = recent.length; i < innerHeight - 3; i++) '',
       '${accent.render('❯')} ${_fit(lastLine, innerWidth - 4)}',
     ];
-    // Title row carries the quit hint at the right, like upstream.
+    // The title row also carries the quit hint at the right.
     final hint = 'ctrl+c quits';
     lines[0] =
         '${muted.render(_fit('Type anything. Every key shows below.', innerWidth - hint.length - 1).padRight(innerWidth - hint.length - 1))}'

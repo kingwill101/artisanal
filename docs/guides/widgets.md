@@ -3,6 +3,9 @@
 Compose a terminal screen from text, lists, forms and buttons. Each widget
 describes one part of the screen.
 
+Looking for a specific control? The [widget directory](../widgets/index.md)
+groups components by task and links to runnable examples.
+
 Start with a stateless widget for a fixed view. When the screen needs to
 remember a selection or a search query, use a stateful widget. If you prefer
 to handle messages in a single model, see the [TEA guide](tui.md).

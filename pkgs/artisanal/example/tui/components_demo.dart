@@ -1,12 +1,18 @@
-// Divergence: upstream composes Listbox/Tabs/Input/Table/Dialog
-// components with focus tracking and mouse activation, and a timed
-// script that presses keys when idle. Here the same five pieces are
-// one TEA model drawn as styled text rows: tab cycles focus, clicks
-// focus/select by region, and the idle script runs on frame ticks.
+// Five linked components on one screen — a project list, environment
+// tabs, a filter field, a deployments table, and an action dialog —
+// drawn as styled text rows in a single TEA model. Left idle for a
+// few seconds, it replays a short keyboard demo of itself.
 import 'dart:math' as math;
 
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
+
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .mouseCellMotion(),
+  .fps(30),
+];
 
 /// Five components on one screen, each changing what the others show:
 /// projects, environments, a filter, a deployments table, and a dialog.
@@ -14,18 +20,17 @@ import 'package:artisanal/tui.dart';
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/components_demo.dart
+/// dart run pkgs/artisanal/example/tui/components_demo.dart
 /// ```
 ///
-/// `tab` moves focus; arrows choose in the focused pane; typing in the
-/// filter narrows the table; `enter` on a deployment opens the actions
-/// dialog (enter runs an action, `esc` closes it). After 8 idle
-/// seconds a script presses keys again, as upstream's demo did.
+/// Controls: `tab`/`shift+tab` move focus · `↑`/`↓` (or `j`/`k`) choose
+/// in the projects or deployments pane · `←`/`→` (or `h`/`l`) choose the
+/// environment tab · type in the filter pane to narrow the table
+/// (`backspace` edits) · `enter` opens a deployment · in the dialog,
+/// `↑`/`↓` pick an action, `enter` runs it, `esc` closes it · click a
+/// pane to focus or select · `q` quits (outside the filter).
 Future<void> main() async {
-  await runProgram(
-    ComponentsDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion(), .fps(30)],
-  );
+  await runProgram(ComponentsDemoModel(), options: programOptions());
 }
 
 /// Focusable panes, in tab order (dialog actions trap focus while open).
@@ -62,7 +67,7 @@ final class ComponentsDeployment {
   final String age;
 }
 
-/// Projects and their own branches, upstream order.
+/// Projects and their own branches, in list order.
 const Map<String, List<String>> componentsBranches = <String, List<String>>{
   'storefront': [
     'fix/cart-total',
@@ -95,7 +100,7 @@ const List<String> _sharedBranches = <String>[
   'fix/timeouts',
 ];
 
-/// The same deployments every run (upstream's seeded generator).
+/// The same deployments on every run (seeded generator).
 List<ComponentsDeployment> buildComponentsDeployments() {
   const statuses = <String>['Ready', 'Ready', 'Ready', 'Error', 'Ready'];
   const ages = <String>['8s', '2m', '14m', '40m', '1h', '3h', '6h', '1d', '2d'];
@@ -407,8 +412,8 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
     }
     if (y == 0) {
       focus = ComponentsFocus.environments;
-      final mid = _leftWidth + _gap + _rightWidth ~/ 2;
-      environment = x < mid ? 'production' : 'preview';
+      final previewStart = _leftWidth + _gap + ' Production  '.length;
+      environment = x < previewStart ? 'production' : 'preview';
       rowId = null;
     } else if (y == 2) {
       focus = ComponentsFocus.filter;
@@ -495,7 +500,7 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
     lines[0] = row(
       0,
       ' ${focused(ComponentsFocus.projects) ? blue.render('Projects') : muted.render('Projects')}',
-      _tabs(focused(ComponentsFocus.environments)),
+      _tabs(),
     );
     lines[1] = height > 1
         ? muted.render('─' * _leftWidth + ' ' * _gap + '─' * _rightWidth)
@@ -579,18 +584,15 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
     return lines.join('\n');
   }
 
-  String _tabs(bool focusedPane) {
+  String _tabs() {
     final selected = Style()
         .foreground(const BasicColor('#ffffff'))
         .background(const BasicColor('#1f1f1f'))
         .bold();
     final idle = Style().foreground(Colors.muted);
     String label(String value, String text) =>
-        (value == environment ? selected : idle).render(
-          value == environment ? ' $text ' : ' $text  ',
-        );
-    final suffix = focusedPane ? '' : '';
-    return '${label('production', 'Production')} ${label('preview', 'Preview')}$suffix';
+        (value == environment ? selected : idle).render(' $text ');
+    return '${label('production', 'Production')} ${label('preview', 'Preview')}';
   }
 
   String _filterRow(bool focusedPane) {

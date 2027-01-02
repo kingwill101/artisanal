@@ -1,9 +1,6 @@
-// Divergence: upstream paints pixels through its own pixel canvas
-// (font-sized glyphs, soft alpha shadows) and hit-tests in pixel
-// space. Here everything is a UV [PixelCanvas] in half-block pixels
-// (1px per column, 2px per row): windows live in cell coordinates,
-// shadows are one solid offset rect (no alpha blending), and the
-// window/menu labels are written as cells after the pixel blit.
+// A tiny desktop: a menu bar and four overlapping windows — clock,
+// globe, paint canvas, and chart — each animated, painted on a
+// half-block pixel canvas (1px per column, 2px per row).
 import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
@@ -27,20 +24,26 @@ const UvRgb _idle = UvRgb(0x9a, 0xa0, 0xad);
 const UvRgb _yellow = UvRgb(0xff, 0xcc, 0x1a);
 const UvRgb _shadow = UvRgb(0x8f, 0x8a, 0x7d);
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .mouseCellMotion(),
+  .fps(30),
+];
+
 /// A small desktop in the terminal: a menu bar and four overlapping
-/// windows, each with something running in it, dragged by their title
-/// bars with the mouse; the last touched window is in front.
+/// windows, each with something running in it.
+///
+/// Controls: drag a window by its title bar to move it · click a
+/// window to bring it to the front · `q`/`ctrl+c` quit.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/desktop_demo.dart
+/// dart run pkgs/artisanal/example/tui/desktop_demo.dart
 /// ```
 Future<void> main() async {
-  await runProgram(
-    DesktopDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion(), .fps(30)],
-  );
+  await runProgram(DesktopDemoModel(), options: programOptions());
 }
 
 /// One desktop window, in cell coordinates.
@@ -66,7 +69,7 @@ final class DesktopPane {
 
 /// TEA model for the tiny desktop.
 final class DesktopDemoModel implements Model, FrameTickModel {
-  /// Creates the desktop with upstream's window heap.
+  /// Creates the desktop with its four windows in a heap.
   DesktopDemoModel() : panes = _initialPanes();
 
   /// Windows back-to-front; the last is on top.
@@ -157,7 +160,7 @@ final class DesktopDemoModel implements Model, FrameTickModel {
   }
 
   void _layoutHeap() {
-    // Upstream heap, as fractions of the terminal, clamped to fit.
+    // Initial heap, as fractions of the terminal, clamped to fit.
     final specs = <(double, double)>[
       (0.06, 0.62),
       (0.03, 0.14),
@@ -198,7 +201,7 @@ final class DesktopDemoModel implements Model, FrameTickModel {
     if (w <= 0 || h <= 0) return;
 
     final pixels = PixelCanvas(w, h * 2, background: _desk);
-    // Desktop dots, spaced like upstream's.
+    // Desktop dot pattern.
     for (var y = desktopMenuRows * 2 + 6; y < h * 2; y += 12) {
       for (var x = 3; x < w; x += 6) {
         pixels.setPixel(x, y, _deskDot);

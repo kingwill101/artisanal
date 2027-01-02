@@ -195,6 +195,7 @@ _NativeDemoEntry _snippetDemo(DocSnippet snippet, String srcDir, String widgetSr
     kind: kind,
     sourceAbsolute: p.join(kind == 'widgets' ? widgetSrcDir : srcDir, '${fence.id}.dart'),
     entrySymbol: symbol,
+    hasOptions: kind == 'tea' && parseDemo(source, snippet.docPath).functionNamed('programOptions') != null,
     widgetRootMode: 'app',
     height: kind == 'console' ? 320 : null,
     snippetSource: source,

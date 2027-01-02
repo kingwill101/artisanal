@@ -2,20 +2,24 @@ import 'package:artisanal/bubbles.dart' show Column, TableModel;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen()];
+
 /// A keyboard-navigable runs table with enter-to-open and `y`-to-copy.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/table_demo.dart
+/// dart run pkgs/artisanal/example/tui/table_demo.dart
 /// ```
 ///
-/// Upstream the table is a `Table.Root` over four runs; here it is the
-/// Bubbles [TableModel]. `↑`/`↓` (or `j`/`k`) move, `enter` opens the
-/// highlighted run, `y` copies its step name through OSC 52
-/// ([Cmd.setClipboard]), and `q`/`ctrl+c` quit.
+/// A Bubbles [TableModel] over four pipeline runs.
+///
+/// Controls: `↑`/`↓` (or `j`/`k`) move · `enter` opens the highlighted
+/// run · `y` copies its step name to the clipboard (OSC 52,
+/// [Cmd.setClipboard]) · `q`/`ctrl+c` quit.
 Future<void> main() async {
-  await runProgram(TableDemoModel(), options: [.fullScreen()]);
+  await runProgram(TableDemoModel(), options: programOptions());
 }
 
 /// One pipeline run shown in the table.
@@ -33,7 +37,7 @@ final class TableRun {
   final String took;
 }
 
-/// Runs in upstream order.
+/// Runs, in display order.
 const List<TableRun> tableRuns = <TableRun>[
   TableRun('lint', 'passed', '3s'),
   TableRun('unit tests', 'failed', '41s'),
@@ -43,7 +47,7 @@ const List<TableRun> tableRuns = <TableRun>[
 
 /// TEA model hosting the Bubbles [TableModel].
 final class TableDemoModel implements Model {
-  /// Creates the demo with the four upstream runs.
+  /// Creates the demo with the four runs.
   TableDemoModel({TableModel? table})
     : table =
           table ??
@@ -96,7 +100,7 @@ final class TableDemoModel implements Model {
           return (this, null);
         }
         if (row != null && _isPlainRune(key, 0x79)) {
-          // y: copy the step name, as upstream's `frame.copy` did.
+          // y: copy the step name to the clipboard.
           openedStep = row.first;
           statusMessage = 'Copied ${row.first}';
           return (this, Cmd.setClipboard(row.first));

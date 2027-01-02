@@ -1865,7 +1865,7 @@
       "order": 29
     },
     {
-      "slug": "tui-markdown",
+      "slug": "markdown",
       "title": "Markdown",
       "tagline": "The markdown example parses Markdown with package:markdown, renders ANSI with renderMarkdown, and displays it inside a viewport.",
       "category": "tui",
@@ -1874,7 +1874,7 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "tui_markdown",
+        "entryId": "markdown",
         "bundle": "markdown",
         "entrySymbol": "MarkdownExample",
         "modelFactory": "initial",
@@ -2150,7 +2150,7 @@
       }
     },
     {
-      "slug": "tui-table",
+      "slug": "table",
       "title": "Table",
       "tagline": "Browse data in a table with keyboard navigation.",
       "category": "tui",
@@ -2159,7 +2159,7 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "tui_table",
+        "entryId": "table",
         "entrySymbol": "createBrowserModel",
         "port": "table"
       }
@@ -3153,8 +3153,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "components",
-        "entrySymbol": "ComponentsDemoModel",
-        "port": "components"
+        "entrySymbol": "ComponentsDemoModel"
       }
     },
     {
@@ -3168,8 +3167,7 @@
         "supported": true,
         "kind": "tea",
         "entryId": "tui_desktop",
-        "entrySymbol": "DesktopDemoModel",
-        "port": "desktop"
+        "entrySymbol": "DesktopDemoModel"
       }
     },
     {
@@ -3197,13 +3195,12 @@
         "supported": true,
         "kind": "tea",
         "entryId": "keys",
-        "entrySymbol": "KeysDemoModel",
-        "port": "keys"
+        "entrySymbol": "KeysDemoModel"
       }
     },
     {
-      "slug": "markdown",
-      "title": "Markdown",
+      "slug": "tui-markdown",
+      "title": "Streaming Markdown",
       "tagline": "A Markdown answer streams in word by word; scroll the viewport.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/markdown_demo.dart",
@@ -3211,9 +3208,8 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "markdown",
-        "entrySymbol": "MarkdownDemoModel",
-        "port": "markdown"
+        "entryId": "tui_markdown",
+        "entrySymbol": "MarkdownDemoModel"
       }
     },
     {
@@ -3227,13 +3223,12 @@
         "supported": true,
         "kind": "tea",
         "entryId": "motion",
-        "entrySymbol": "MotionDemoModel",
-        "port": "motion"
+        "entrySymbol": "MotionDemoModel"
       }
     },
     {
-      "slug": "table",
-      "title": "Table",
+      "slug": "tui-table",
+      "title": "Build runs",
       "tagline": "Browse runs in a table; Enter opens one, y copies its name.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/table_demo.dart",
@@ -3241,7 +3236,7 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "table",
+        "entryId": "tui_table",
         "entrySymbol": "TableDemoModel"
       }
     }

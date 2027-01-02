@@ -1,10 +1,7 @@
-// Divergence: upstream draws a true Kitty-graphics image at the
-// terminal's real cell pixel size, rendering progressively into a
-// capped cache. Artisanal's UV renderer is not used for graphics
-// placeholders here, so the Mandelbrot is rendered instead onto a
-// half-block [PixelCanvas] (1px per column, 2px per row) — still
-// progressive across frame ticks, still cached per size (max 4),
-// still showing a small preview while the full size renders.
+// A Mandelbrot set rendered progressively onto a half-block canvas
+// (1px per column, 2px per row), at the largest square that fits the
+// window. A small preview shows while each size renders, and finished
+// sizes are cached (up to four).
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,13 +9,13 @@ import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode;
 
-/// Most finished images kept, one per window size (upstream `CACHED`).
+/// Most finished images kept, one per window size.
 const int imageCacheLimit = 4;
 
 /// Preview edge in pixels, shown while a full-size render runs.
 const int imagePreviewPixels = 96;
 
-/// Mandelbrot color for one pixel, upstream's escape-time palette.
+/// Mandelbrot color for one pixel, by escape time.
 UvRgb mandelbrotColor(double real, double imaginary) {
   var a = 0.0;
   var b = 0.0;
@@ -39,7 +36,7 @@ UvRgb mandelbrotColor(double real, double imaginary) {
 }
 
 /// Renders Mandelbrot rows `from..to` of a [width]×[height] image into
-/// ARGB pixels, centered on (-0.7, 0) at upstream's scale.
+/// ARGB pixels, centered on (-0.7, 0).
 void renderMandelbrotRows(
   Uint32List pixels,
   int width,
@@ -81,20 +78,23 @@ final class ImageJob {
   double get progress => height == 0 ? 1 : row / height;
 }
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [.fullScreen(), .fps(30)];
+
 /// The Mandelbrot, drawn progressively at the largest square fitting
 /// the window, on a half-block canvas.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/image_demo.dart
+/// dart run pkgs/artisanal/example/tui/image_demo.dart
 /// ```
 ///
 /// Resizing starts a render for the new size (pumped a few rows per
 /// frame tick, preview shown meanwhile) and keeps up to
 /// [imageCacheLimit] finished sizes. `q`/`ctrl+c` quit.
 Future<void> main() async {
-  await runProgram(ImageDemoModel(), options: [.fullScreen(), .fps(30)]);
+  await runProgram(ImageDemoModel(), options: programOptions());
 }
 
 /// TEA model for the progressive image demo.

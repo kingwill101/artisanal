@@ -4,12 +4,19 @@ import 'package:artisanal/bubbles.dart' show ViewportModel;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/tui.dart';
 
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .mouseCellMotion(),
+  .fps(30),
+];
+
 /// A Markdown message streaming in a few characters at a time.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/markdown_demo.dart
+/// dart run pkgs/artisanal/example/tui/markdown_demo.dart
 /// ```
 ///
 /// The message below is revealed at 70 characters a second (whole words,
@@ -17,13 +24,10 @@ import 'package:artisanal/tui.dart';
 /// into a stick-to-end [ViewportModel], rests five seconds, and starts
 /// again. `space` pauses, `r` restarts, `↑`/`↓` scroll, `q` quits.
 Future<void> main() async {
-  await runProgram(
-    MarkdownDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion(), .fps(30)],
-  );
+  await runProgram(MarkdownDemoModel(), options: programOptions());
 }
 
-/// The streamed message, verbatim from upstream.
+/// The streamed message.
 const String markdownMessage = r'''## Why deploys got slower
 
 The **image step** runs on every deploy now. It used to run only when `assets/` changed.

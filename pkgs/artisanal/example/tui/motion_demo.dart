@@ -1,18 +1,24 @@
-// Divergence: upstream polls held keys and draws a filled chart on its
-// own canvas; Artisanal has no held-key query, so arrow/WASD presses
-// (and terminal auto-repeat) move the player, and the chart is drawn
-// as braille line series on a UV [PixelCanvas].
+// Bouncing balls and a steerable player on a half-block stage (left),
+// sine/cosine waves drawn as braille line series (right), and an fps
+// meter with a frame-time sparkline in the footer.
 import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart';
 import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode;
+
+/// Runtime settings shared by terminal and browser sessions.
+List<ProgramOption> programOptions() => [
+  .fullScreen(),
+  .mouseCellMotion(),
+  .fps(60),
+];
 
 /// Bouncing balls, a steerable player, twin waves, and an fps meter.
 ///
 /// Run with:
 ///
 /// ```sh
-/// dart run example/tui/motion_demo.dart
+/// dart run pkgs/artisanal/example/tui/motion_demo.dart
 /// ```
 ///
 /// Balls bounce around the left stage on frame ticks; arrow keys or
@@ -21,13 +27,10 @@ import 'package:ultraviolet/ultraviolet.dart' hide Key, MouseMode;
 /// measured fps as a meter plus a sparkline of recent frame times.
 /// `q`/`ctrl+c` quit.
 Future<void> main() async {
-  await runProgram(
-    MotionDemoModel(),
-    options: [.fullScreen(), .mouseCellMotion(), .fps(60)],
-  );
+  await runProgram(MotionDemoModel(), options: programOptions());
 }
 
-/// Ball colors, upstream order.
+/// Ball colors, in cycle order.
 const List<UvRgb> motionBallColors = <UvRgb>[
   UvRgb(0xff, 0x5f, 0x5f),
   UvRgb(0xff, 0xaf, 0x00),
@@ -58,7 +61,7 @@ final class MotionBall {
 
 /// TEA model for the motion stage.
 final class MotionDemoModel implements Model, FrameTickModel {
-  /// Creates the demo with upstream's three balls.
+  /// Creates the demo with three balls.
   MotionDemoModel()
     : balls = <MotionBall>[
         MotionBall(0.2, 0.3, 31, 23),
@@ -156,8 +159,8 @@ final class MotionDemoModel implements Model, FrameTickModel {
   }
 
   void _movePlayer(Key key) {
-    // Held keys are approximated by key presses (terminal auto-repeat
-    // repeats them); each press steps like upstream's per-frame hold.
+    // Key presses move the player directly; terminal auto-repeat
+    // repeats them while a key is held.
     const step = 2.0;
     var dx = 0.0;
     var dy = 0.0;

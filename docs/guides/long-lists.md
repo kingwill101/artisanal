@@ -1,13 +1,41 @@
 # Long lists
 
+Scroll a list as long as memory allows, and filter a million lines as you
+type. Two rules make it work: generate rows from their index instead of
+storing them, and never format more than the rows on screen.
 
-A list can be as long as memory allows if you only ever format the rows in
-view. Artisanal has two pieces for this: a lazy row source that computes
-each row from its index on demand (the pattern in
-[million_demo.dart](../../pkgs/artisanal/example/tui/million_demo.dart),
-which explores a million generated rows without materializing any of them),
-and `IncrementalFilter`, which finds the lines that match a query without
-making typing wait.
+On the million-row explorer below:
+
+1. `j`/`k` (or the arrow keys) move one row; the footer follows the
+   selection and only the visible window redraws.
+2. Press `g`, type `999999`, press `Enter`. You land on that row
+   immediately — rows are generated from their index, so there is no list
+   to search.
+3. Roll the mouse wheel over the list; the selection steps with it.
+4. Type a non-numeric jump target and press `Enter`: the input reports an
+   error and stays open instead of jumping. `q` quits.
+
+<ExampleEmbed category="tui" slug="million" />
+
+The log explorer streams the same way, with filtering, starting instantly
+on a seeded backlog:
+
+1. Press `/`, type `error`, press `Enter`. Matches narrow as the scan
+   finalizes; typing never waits for the whole backlog.
+2. Press `Space` to pause ingestion; new lines stop arriving at the tail.
+3. Press `f` to toggle follow-the-end: while on, the view pins to the
+   newest line; scroll up (following off) to read history undisturbed.
+4. Arrow to a line, press `Enter` to inspect it in an overlay, `Esc` to
+   close. `q` quits.
+
+<ExampleEmbed category="tui" slug="logs" />
+
+## Filter incrementally
+
+`IncrementalFilter` tests lines in bounded budgets so typing never waits.
+`addAll` appends lines (capturing labels now, testing later), `setQuery`
+changes the query — extending the previous query reuses previous candidates
+instead of rescanning — and each `step(budget)` finalizes a slice of work:
 
 ```dart run main id=long_filter
 import 'package:artisanal/tui.dart';
@@ -23,58 +51,42 @@ void main() {
 }
 ```
 
-Each `step(budget)` tests a bounded number of lines and keeps the matches
-found so far; `count` and `at(index)` say what they are, and `findMatch`
-returns the highlight ranges inside a match's label so you can style the
-matched text. The filter reads the list as one that only grows, like a log:
-`addAll` appends new lines to test, and a query that extends the last one
-reuses previous candidates instead of rescanning everything. It is
-case-insensitive by default (`caseSensitive: false`); pass a custom
-`matcher` to change the rule. As a `FrameAware` behavior it can also spend a
-frame's budget for you (`itemsPerSecond`, 2000 by default) and request a
-rebuild when work ran.
+`count` is the matches finalized so far — it grows as steps run, which is
+what the logs embed shows — and `at(index)` maps a match position back to
+its original line number. `findMatch(index)` returns the highlight ranges
+inside a match's label so you can style the matched text in your own draw.
+Matching is case-insensitive by default; pass `caseSensitive: true` or a
+custom `matcher:` to change the rule. The filter also implements the frame
+behavior interface: forward each frame's delta and it spends a per-second
+budget on scanning and asks for a rebuild when work ran — that is how the
+logs demo filters while streaming.
 
-## Draw only the window
+## Generate by index, format the window
 
-The million demo generates each row from a deterministic formula over
-`(seed, index)` and formats only the visible window per frame. Navigation
-(arrows, paging, home, end) works directly on that lazy source through
-`ListNavigationBehavior`, and printable keys bubble up for commands instead
-of scanning or generating rows. Pressing `g`, typing a 1-based row number,
-and pressing Enter jumps anywhere in the million rows. The mouse wheel
-moves the selection when mouse reporting is enabled.
-
-Run it with:
-
-```sh
-dart run example/tui/million_demo.dart
-```
-
-For a finite list that fits in memory, `ListModel` from
-`package:artisanal/bubbles.dart` gives you arrows, paging, filtering, and a
-help line in one model — but it holds its items, so reach for the lazy
-pattern above when the row count is unbounded. `ViewportModel` is the
-scrolling counterpart for plain content: it keeps an offset over lines you
-supply and formats only the visible slice.
-
-## Filtering as you type
+The million demo stores nothing: each row's fields are computed from a
+deterministic formula over `(seed, index)`, and the frame formats only the
+visible slice. Navigation — arrows, paging, Home/End — runs directly on
+that lazy source, so jumping costs the same at row 9 as at row 999,999.
+For a finite list that fits in memory, `ListModel`
+(`package:artisanal/bubbles.dart`) gives you arrows, paging, and a filter
+input in one model, but it holds its items — reach for the lazy pattern
+when the count is unbounded or generated. `ViewportModel` is the scrolling
+counterpart for plain content: an offset over lines you supply, formatting
+only the visible slice.
 
 Wire the pieces together in `update`: a `TextInputModel` owns the query,
-each key that changes it calls `filter.setQuery(...)`, and each frame spends
-a small `step` budget (or forwards frames to the behavior) before drawing
-`filter.count` rows from `filter.at(offset + row)`. Typing never waits for
-the whole scan, and the count grows as matches finalize — exactly the
-million-lines behavior, with matches highlighted via `findMatch` ranges
-instead of a draw-matches helper.
+keys that change it call `filter.setQuery(...)`, each frame spends a small
+`step` budget, and the view draws `filter.at(offset + row)` for the rows on
+screen. Typing stays instant because the scan is the only thing that ever
+waits — and it waits in the background, a few hundred lines at a time.
 
 ## Anchoring while reading history
 
-`ViewportModel` can follow the tail: while the view is at the bottom, new
-rows stay in view, and scrolling up stops following until you return to the
-end. That is the `stickToEnd` behavior. For the opposite case — rows
-arriving *above* what you are reading, such as prepended history — there is
-no `anchor: 'end'` option on the scroll components; honest limit: keep the
-first visible row stable yourself by adjusting the offset when you prepend
-(`newOffset = oldOffset + prependedCount`), which is a few lines in the
-model that owns the list. Resizing keeps the current offset, so only
-content changes move the view.
+Follow-the-end (`stickToEnd` on `ViewportModel`, toggled by `f` in the logs
+demo) covers the tail case: while the view sits at the bottom, new rows
+stay in view; scrolling up stops following until you return to the end.
+For rows arriving *above* what you are reading — prepended history — there
+is no anchor option on the scroll components; adjust the offset yourself
+when you prepend (`newOffset = oldOffset + prependedCount`) in the model
+that owns the list. Resizing keeps the current offset, so only content
+changes move the view.

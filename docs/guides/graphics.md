@@ -1,16 +1,36 @@
 # Shaders and images
 
+Give every pixel a color with a shader callback, and draw images through
+the terminal's graphics protocols with a half-block fallback. Both paint
+into Ultraviolet screens (`Canvas`, `PixelCanvas`), so they compose with
+ordinary `FrameView` text and widgets in the same frame.
+
+On the shader showcase below:
+
+1. `1`–`4` switch the field pattern; `c` cycles the palette.
+   The whole screen repaints as a per-pixel field each frame.
+2. `+`/`=` and `-` zoom the field scale.
+3. `Space` freezes time — the field holds still; `Space` again resumes.
+   `q`, `Esc`, or `Ctrl+C` quits.
+
+<ExampleEmbed category="tui" slug="shader" />
+
+Then resize the Mandelbrot below narrower and wider. It starts as a small
+preview and sharpens row by row as frame ticks pump more rows; a new size
+starts a fresh render behind the preview, and returning to a rendered size
+shows the cache instantly (the demo keeps the last four). Only `q`/`Ctrl+C`
+quit here.
+
+<ExampleEmbed category="tui" slug="tui-image" />
+
+## Painting a shader
 
 `drawShader(screen, area, shade, time:)` from
-`package:ultraviolet/ultraviolet.dart` calls `shade(x, y, time)` for every
-pixel in `area`, two to a cell, and draws the `UvRgb` color it returns at
-that pixel. `x` and `y` are local to the rect (`0..width-1` and
-`0..height*2-1`), and `time` is in seconds, supplied by the caller — the
-painter never reads a clock.
-
-In a TEA model the painter works on an Ultraviolet `Screen` such as a
-`Canvas`; paint the shader into a reused canvas and write the rendered
-string into the `FrameView`:
+`package:ultraviolet/ultraviolet.dart` calls `shade(x, y, time)` twice per
+cell (top and bottom pixel, `0..height*2-1`) and draws the returned `UvRgb`
+as `▀` cells. The painter never reads a clock; your model supplies seconds.
+In a TEA model, paint into a reused `Canvas` and write the result into the
+`FrameView`:
 
 ```dart run model=ShaderFieldModel id=shader_field
 import 'dart:math' as math;
@@ -69,36 +89,28 @@ Future<void> main() async {
 }
 ```
 
-Run the fuller version with
-`dart run example/tui/shader_demo.dart`, which adds switchable fields and
-palettes and the keyboard controls.
+Shader colors don't allocate a fresh style per cell: half-block cells share
+templates for repeated color pairs, and passing `palette:` quantizes to
+your colors with 4×4 Bayer ordered dithering (`dither:`), so a full screen
+of new colors each frame stays cheap and unchanged cells are not rewritten.
 
-A shader's colors don't become new styles for the renderer to manage per
-cell: `drawShader` emits half-block cells (`▀` with foreground and
-background colors), quantizes to an optional palette with 4×4 Bayer ordered
-dithering when you pass `palette:` and `dither:`, and reuses cell templates
-for repeated color pairs, so a full screen of new colors every frame stays
-cheap and unchanged cells are not rewritten by the diffing renderer.
+More fields to study, each a single file under
+`pkgs/artisanal/example/tui/`, run from the repo root with
+`dart run pkgs/artisanal/example/tui/<name>_demo.dart`:
+`earth_demo.dart` (lit rotating globe) and `maze_demo.dart` (raycast hall)
+run on frame ticks. For `fluid_demo.dart`, move the pointer to stir the
+ink jets and press `Space` to clear the grid:
 
-## What a shader can draw
-
-Each of these is a single file under `pkgs/artisanal/example/tui/`, drawn at
-60 fps: a fluid simulation
-([fluid_demo.dart](../../pkgs/artisanal/example/tui/fluid_demo.dart)), a lit
-Earth ([earth_demo.dart](../../pkgs/artisanal/example/tui/earth_demo.dart)),
-a raycast hall ([maze_demo.dart](../../pkgs/artisanal/example/tui/maze_demo.dart)),
-and the shader showcase above.
+<ExampleEmbed category="tui" slug="fluid" />
 
 ## Images
 
-Ultraviolet draws images through its image protocols — kitty graphics,
-iTerm2, and Sixel where the terminal supports them — with half-block cells
-as the portable fallback (`HalfBlockImageDrawable`). In kitty and Ghostty
-the image itself is sent; in other terminals, and inside tmux, it is drawn
-in half blocks. Ultraviolet reads pixels rather than files, so it needs no
-image decoder: decode a PNG or JPEG with the library of your choice. In a
-widget app, the `Image` widget picks a render mode from the session's
-capabilities for you:
+Ultraviolet speaks the terminal graphics protocols — kitty graphics, iTerm2,
+Sixel — where the terminal supports them, and falls back to half-block
+cells (`HalfBlockImageDrawable`) everywhere else, including inside tmux. It
+works from pixels, not files: decode PNG/JPEG with your image library, then
+draw. In a widget app, the `Image` widget chooses a render mode from the
+session's capabilities:
 
 ```dart
 Image(
@@ -109,15 +121,15 @@ Image(
 )
 ```
 
-Honest limit: there is no per-frame cell/pixel-size report on the model's
-frame the way upstream exposes one, so building an image at one device
-pixel per terminal pixel is not a supported pattern here. The terminal
-still scales an image to the cells it fills; choose a render mode and an
-image size that look right at cell resolution.
+There is no per-frame cell pixel-size report to build against, so size
+images for cell resolution and let the terminal scale. For progressive
+rendering with caching per size, the Mandelbrot embed above is the pattern:
+render a few rows per tick into a `PixelCanvas`, keep finished sizes in a
+small cache, and show a preview while a new size renders.
 
-## Drawing at 60 fps
+## Frame pacing
 
-A shader or game that animates every frame asks for ticks with `.fps(60)`
-or by implementing `FrameTickModel` (see [Motion](motion.md)). The model
-supplies the time; `drawShader` itself never reads a clock, which keeps
-tests deterministic.
+Automatic ticks need both halves: the model implements `FrameTickModel`
+with `wantsFrameTicks` true, and `.fps(n)` sets the tick rate. `.fps`
+alone starts nothing. Ticks stop when the model stops asking, so a settled
+shader draws nothing — see [Motion](motion.md).

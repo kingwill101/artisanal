@@ -1,13 +1,35 @@
 # Motion and animation
 
+Move things with springs and transitions, draw a spinner or streaming text,
+update from timers and sockets, and pace it all with frame ticks that stop
+when the motion settles.
 
-`SpringMotion` and `TransitionMotion` move a number toward a target, for
-panels that slide, highlights that glide, and numbers that count up. Both
-are clock-free: set where they go with `to(target)`, and advance them with
-`update(Duration)` — typically from a `FrameTickMsg`. A spring keeps its
-velocity when its target changes on the way, so it never jumps; a transition
-takes a set time on a curve: `easeOut` by default, or `easeIn`, `easeInOut`,
-`linear`, or a function of your own.
+On the motion demo below:
+
+1. Balls bounce around the left stage on their own — no input needed.
+2. Arrow keys or `W`/`A`/`S`/`D` move the white player square; click a
+   spot on the stage to teleport it there.
+3. Watch the footer: a measured-fps meter plus a sparkline of recent frame
+   times. The model implements `FrameTickModel` and keeps requesting
+   ticks; `.fps(60)` sets the rate of those automatic ticks, and the meter
+   shows what the terminal actually delivered — at or below 60.
+4. `q` or `Ctrl+C` quits.
+
+<ExampleEmbed category="tui" slug="motion" />
+
+From the repo root: `dart run pkgs/artisanal/example/tui/motion_demo.dart`.
+While anything moves the model keeps requesting ticks; the rest of this
+page is how that contract works, and how to stop asking once it settles.
+
+## Springs and transitions
+
+`SpringMotion` (damped spring; keeps its velocity when retargeted, so it
+never jumps) and `TransitionMotion` (fixed duration on an easing curve —
+`easeOut` by default, or `easeIn`, `easeInOut`, `linear`, or your own
+function) both implement `Motion`: `to(target)` sets the destination,
+`update(Duration)` advances the simulation and reports whether it is still
+moving, `value` reads the current position. Neither reads a clock; you
+supply every delta, typically from `FrameTickMsg`.
 
 ```dart run model=PanelModel id=motion_panel
 import 'package:artisanal/tui.dart';
@@ -53,33 +75,28 @@ Future<void> main() async {
 }
 ```
 
-The model asks for frame ticks only while the spring is moving, so at rest
-the app goes completely idle and draws only when something changes — the
-same contract as upstream's `frame.animate()`, expressed through
-`FrameTickModel.wantsFrameTicks`. The runtime checks that demand again
-after each update.
+Run it and press any key — the bar slides with spring overshoot, settles,
+and the app goes idle: `wantsFrameTicks` returns `false` at rest, the
+runtime stops sending ticks, and nothing redraws until the next key. The
+runtime rechecks that demand after every update, so a motion that starts
+mid-frame begins ticking on the next frame. `MotionTicker` packages the
+same loop for a single motion (construct with the motion and an `fps`,
+forward its ticks; it stops itself at rest) — the glide demo composes one
+ticker per motion:
 
-[`frame_glide_demo.dart`](../../pkgs/artisanal/example/tui/frame_glide_demo.dart)
-has a highlight that glides between rows, a panel that slides in and out on
-a `TransitionMotion`, and both tickers stop scheduling frames as soon as
-their motion settles. The motion demo ported alongside this guide lives at
-`pkgs/artisanal/example/tui/motion_demo.dart`. For one-shot delays or
-animation chains that stop on their own, `Cmd.tick` is the lighter tool;
-see the [TEA guide](tui.md#command-system-cmd).
+```sh
+dart run pkgs/artisanal/example/tui/frame_glide_demo.dart   # arrows glide the highlight, Enter toggles the panel
+```
 
-## Ticking a motion for you
-
-`MotionTicker` connects a `Motion` to the frame loop: construct it with the
-motion and an `fps` (60 by default), forward the ticks it asks for, and it
-stops as soon as the motion settles. The glide demo composes one ticker per
-motion; a model with several motions can instead implement
-`FrameTickModel` once, as above, and advance each motion itself.
+For one-shot delays or animation chains that stop on their own, `Cmd.tick`
+is the lighter tool; see the [TEA guide](tui.md#command-system-cmd).
 
 ## A spinner
 
-A spinner in a view is a frame of characters chosen by time. Bubbles ships
-`SpinnerModel` with presets such as `Spinners.dot` — start its tick in
-`init()` and forward messages to it:
+A spinner is a frame of characters chosen by elapsed time. Bubbles ships
+`SpinnerModel` with presets such as `Spinners.dot`: start its tick in
+`init()`, forward messages to it, and stop forwarding ticks when the work
+finishes so it rests.
 
 ```dart
 var spinner = SpinnerModel(spinner: Spinners.dot);
@@ -95,26 +112,34 @@ Cmd? init() => spinner.tick();
 }
 ```
 
-While work runs, keep ticks coming (the spinner's own tick command does
-this); when the work finishes, stop forwarding ticks and the spinner rests.
-
 ## Stream text
 
-Store the whole reply and draw the part that elapsed time says is visible.
-Drive the reveal with `Cmd.tick` or a `FrameTickModel` that returns `true`
-while characters remain, and stop asking for frames when the last character
-shows. There is no `frame.time` on the model; elapsed time is state you
-accumulate from `FrameTickMsg.delta` (or from `Cmd.tick` timestamps), which
-keeps the reveal deterministic in tests. For Markdown replies, reveal by
-re-rendering the visible prefix with `markdownToAnsi` each frame.
+Store the whole reply and reveal only the prefix your elapsed time covers:
+advance a character count from tick deltas, stop requesting ticks when the
+last character shows, and keep a cursor glyph visible while more remains.
+Elapsed time is state you accumulate from `FrameTickMsg.delta` — there is
+no frame-time field on the view — which keeps the reveal deterministic in
+tests.
+
+Then watch a Markdown answer stream in, word by word (whole table rows at
+a time), into a stick-to-end viewport. It rests five seconds when finished,
+then loops. While it streams: `Space` pauses, `r` restarts, `↑`/`↓` scroll
+the viewport, `q` quits.
+
+<ExampleEmbed category="tui" slug="tui-markdown" />
+
+From the repo root: `dart run pkgs/artisanal/example/tui/markdown_demo.dart`.
+Swap the reveal source for a socket or process stream and the same loop
+becomes a live answer view — render the visible prefix with
+`markdownToAnsi` each frame so partial Markdown never breaks the layout.
 
 ## Update from a timer
 
 State that changes outside the message loop — a socket, a file watch — is
-announced by sending a message. A `Program` you construct yourself exposes
+announced by sending a message. A `Program` you construct exposes
 `send(...)`; inside a model, `Cmd.perform` runs async work and reports back
-with `onSuccess`/`onError` messages, and `StreamCmd` subscribes to a stream
-for continuous events:
+with success/error messages, and `StreamCmd` subscribes to a stream for
+continuous events:
 
 ```dart
 StreamCmd(
@@ -126,20 +151,23 @@ StreamCmd(
 ```
 
 Without frame demand, nothing redraws until a message arrives. That is the
-default; reach for a ticker only while something is actually moving.
+default; ask for ticks only while something is actually moving.
 
 ## Animation and games
 
-With `.fps(n)` the runtime caps frame production at `n` frames a second
-(1–120); each `FrameTickMsg` carries its `delta` since the previous tick.
-For a game that must simulate at a fixed rate regardless of frame rate, use
-`FixedStep` — see [Games](games.md#a-fixed-step). The glide and particle
-demos run at 60 fps through `FrameTickModel` demand rather than a global
-`fps`, so they idle at rest.
+Automatic ticks run only while the model implements `FrameTickModel` and
+`wantsFrameTicks` returns `true`; `.fps(n)` then sets their rate (1–120 per
+second), and each `FrameTickMsg` carries the `delta` since the previous
+tick. `.fps` alone never starts a timer — without tick demand, frames
+happen only on messages. For a game that must simulate at a fixed rate
+regardless of frame rate, use `FixedStep` — see
+[Games](games.md#a-fixed-step). Drop demand when the motion can rest: the
+motion demo above requests ticks continuously, so its meter climbs toward
+the 60/s tick rate while balls bounce, and the glide demo goes fully idle
+at rest.
 
-A game also needs to know which keys are down. There is no `heldKeys`
-query on the frame; honest limit: track it in the model. Terminals with the
-kitty keyboard protocol report key releases (`Key.isRelease`), and the game
-demos renew a short hold window on key repeat for terminals that never
-report a release — see `game_model.dart` in the examples and the
-[input concept](../concepts/input.md#held-keys).
+Held keys have no query on the view. Track them in the model: kitty-protocol
+terminals report releases (`Key.isRelease`) so you can set/clear held state
+directly; other terminals never report a release, so renew a short hold
+window on each press/repeat and expire it on ticks — the pattern in
+`game_model.dart` and the [input behavior doc](../behaviors/input.md).

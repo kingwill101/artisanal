@@ -1,124 +1,133 @@
-# Let an agent drive your app
+# Agents
 
+Let an AI agent inspect and operate your app while it runs. Registered
+components appear in a redacted snapshot; agent steps dispatch ordinary
+messages through your normal `update` loop, subject to an allow policy.
 
-Give `Program` an `agent` option and an AI agent can use the app while it
-runs in the terminal, through the same `snapshot` and `act` calls a script
-would make:
+Watch a script drive an app through that surface. It will:
 
-```dart run model=FilesModel id=files_agent
-import 'package:artisanal/tui.dart';
+1. Snapshot a counter-and-list app and print the registered components.
+2. Increment the counter, add a list item, then clear the list — each time
+   printing the new state.
+3. Send one step the allow policy refuses. That step reports an error and
+   changes nothing.
 
-class FilesModel implements Model {
-  const FilesModel();
+<ExampleEmbed category="tui" slug="driven" />
 
-  @override
-  Cmd? init() => null;
+Now drive the registered counter yourself: press `+` and `-` and watch
+`Counter:` change (each change also bumps `Commits:`, reported back through
+a `Cmd.message`). Press `q` to quit.
 
-  @override
-  (Model, Cmd?) update(Msg msg) {
-    return switch (msg) {
-      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => (this, Cmd.quit()),
-      _ => (this, null),
-    };
-  }
+<ExampleEmbed category="tui" slug="agent-counter" />
 
-  @override
-  String view() => 'Files\n';
-}
+The full source of both demos is in the embed's Source view. The steps
+below are everything the counter does to register itself; they are short
+because the registry does the plumbing.
 
-Future<void> main() async {
-  final program = Program(
-    const FilesModel(),
-    options: [
-      .agent(
-        AgentOptions(
-          name: 'files',
-          allow: (context) => context.componentRef != 'dialog',
-          transport: const AgentTransportOptions(enabled: false),
-        ),
-      ),
-    ],
-  );
-  await program.run();
-}
+## Register a component
+
+1. **Own an `AgentSemantics` and register the component with its state and
+   action handlers.** A handler only dispatches a message; state still
+   changes exclusively in `update`:
+
+```dart
+final registration = AgentComponentRegistration(
+  ref: 'counter',
+  kind: 'counter',
+  label: 'Counter',
+  state: <String, Object?>{'count': count},
+  actions: const <String>['increment', 'decrement'],
+  actionHandlers: <String, AgentActionHandler>{
+    'increment': (args) {
+      semantics.dispatch(IncrementCountMsg(_intArg(args, 'by', 1)));
+      return const AgentChange(ref: 'counter', action: 'increment');
+    },
+    'decrement': (args) {
+      semantics.dispatch(DecrementCountMsg(_intArg(args, 'by', 1)));
+      return const AgentChange(ref: 'counter', action: 'decrement');
+    },
+  },
+);
+semantics.registry.register(registration); // or .update(...) on later passes
+semantics.screenText = 'Counter: $count';
 ```
 
-That snippet compiles but does not register any components, so the snapshot
-is empty. A real app registers its components with an `AgentSemantics`
-adapter, as the [driven demo](../../pkgs/artisanal/example/tui/driven_demo.dart)
-does: the adapter decides which components appear in the snapshot, and which
-named actions each one accepts.
+2. **Re-register whenever the state the snapshot shows changes.** The demo
+   calls its sync method from the factory and from every count transition,
+   so `snapshot().components.single.state` always reads the current count.
+   It also wires the built-ins: `semantics.onFocus = (ref) => ref ==
+   'counter'` and an `onPress` that dispatches the same increment message
+   as the `+` key.
+
+3. **Hand the adapter and an allow policy to the program.** Snapshot reads
+   are allowed by default; every `act` step is denied unless `allow`
+   approves it. The callback receives an `AgentPolicyContext` (dispatch
+   kind, component ref/kind, action, args; secret values excluded):
+
+```dart
+await runProgram(
+  model,
+  options: [
+    .agent(
+      AgentOptions(
+        name: 'counter',
+        semantics: model.semantics,
+        allow: (context) =>
+            context.componentRef == 'counter' &&
+            (context.kind == AgentRequestKind.semantic ||
+                context.kind == AgentRequestKind.builtin),
+        transport: const AgentTransportOptions(enabled: false),
+      ),
+    ),
+  ],
+);
+```
 
 ## Snapshot and act
 
-Once the surface is configured, `program.agentRuntime` is the in-process
-handle. `snapshot()` lists every registered component with its state and
-actions, plus the screen as text. `act(...)` runs steps through those
-actions — or through explicit key/text fallback steps — and returns the
-result:
+A running `Program` exposes `program.agentRuntime`. `snapshot()` returns an
+`AgentSnapshot` (`revision`, `components`, `screenText`, `focusedRef`);
+each `AgentComponent` carries `ref`, `kind`, `label`, `state`, and
+`actions`. `act(AgentActRequest)` runs steps and returns an `AgentResult`
+(`ok`, `error`, `changes`):
 
 ```dart
 final runtime = program.agentRuntime!;
 final before = await runtime.snapshot();
+for (final c in before.components) {
+  print('${c.ref} (${c.kind}): ${c.state}, actions: ${c.actions}');
+}
+
 final result = await runtime.act(
   AgentActRequest(
-    steps: [AgentStep(ref: 'list', action: 'clear')],
+    steps: [
+      AgentStep(ref: 'counter', action: 'increment', args: {'by': 2}),
+    ],
   ),
 );
-print('${before.components.length} components, ${result.outcome}');
+print('ok: ${result.ok}, changes: ${result.changes.length}');
 ```
 
-Each step names a component `ref`, an `action`, and optional JSON-safe
-`args`. Execution stops at the first refusal or failure; steps that already
-ran are not rolled back, because TEA commands are irreversible.
+Each step names a `ref`, an `action`, and JSON-safe `args`. Execution stops
+at the first refusal or failure and reports it in `result.error`; steps
+that already ran are not rolled back, because commands are irreversible.
+Each applied step also appears in `result.changes` as an `AgentChange`
+(`ref`, `action`, `source`).
 
-## Decide what an agent may do
+## Connect an external agent
 
-Snapshot reads are allowed by default. Every `act` step is denied unless the
-`allow` callback in `AgentOptions` returns `true` for it. The callback
-receives an `AgentPolicyContext`: the dispatch kind (`semantic`, `builtin`,
-key fallback, or text fallback), the component ref and kind, the action
-name, and the step's arguments. Secret values are never included, and the
-context's `toString()` omits argument values so logs cannot leak them.
-
-```dart
-bool allowStep(AgentPolicyContext context) {
-  if (context.kind != AgentRequestKind.semantic) return false;
-  return switch (context.action) {
-    'increment' || 'decrement' => context.componentRef == 'counter',
-    'add' || 'clear' => context.componentRef == 'list',
-    _ => false,
-  };
-}
-```
-
-This is the same shape the driven demo uses: its script includes one step
-the policy refuses, and the refusal surfaces in the `act` result instead of
-the driver bypassing the policy.
-
-## Over the wire
-
-By default the agent surface also opens a native loopback transport: it
-binds `127.0.0.1` on an ephemeral port, writes a private rendezvous file,
-and requires a per-run bearer token. External MCP-style clients connect
-there and send the same `snapshot` and `act` requests as JSON lines. When
-the app is not running, a client call simply fails to connect — there is no
-separate server command to start, unlike the upstream `files mcp` subcommand
-pattern. Disable the socket with
+By default the surface also opens a native loopback transport: TCP on
+`127.0.0.1` with an ephemeral port, a private rendezvous file, and a per-run
+bearer token. External clients send the same `snapshot`/`act` requests as
+JSON lines; when the app is not running, connecting simply fails — there is
+no separate server command. Disable the socket with
 `AgentTransportOptions(enabled: false)` when you only drive the runtime
-in-process, for example in tests.
+in-process, for example in tests (as the excerpt above does).
 
-Snapshots are redacted by the registry: values a component marks sensitive
-never appear, so an agent sees the shape of the app without its secrets. The
-app's own screen is unchanged.
+From the repo root:
 
-## Try it
-
-- [driven_demo.dart](../../pkgs/artisanal/example/tui/driven_demo.dart) — a
-  deterministic script drives a counter and list through `snapshot`/`act`,
-  including one refused step.
-- [agent_demo.dart](../../pkgs/artisanal/example/tui/agent_demo.dart) — an
-  autonomous planner loop whose tool calls go through the same runtime and
-  policy.
-- [agent_chat_demo.dart](../../pkgs/artisanal/example/tui/agent_chat_demo.dart)
-  — the chat front-end for the same surface, with per-call approval prompts.
+```sh
+dart run pkgs/artisanal/example/tui/agent_counter_demo.dart  # press + / -, q quits
+dart run pkgs/artisanal/example/tui/driven_demo.dart         # scripted driver, prints each cycle
+dart run pkgs/artisanal/example/tui/agent_demo.dart          # planner loop over the same runtime
+```

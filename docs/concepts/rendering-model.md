@@ -1,9 +1,26 @@
 # Rendering model
 
+Your model describes the whole screen in `view()`. The renderer compares
+that screen with the previous frame and decides what to write to the
+terminal. A change to one number can take just a few bytes.
 
-An Artisanal app redraws its whole screen from model state. `Program` calls
-`view()` for each frame, routes messages to `update()`, and hands the result
-to the renderer. You do not keep a terminal cursor or patch a cell by hand.
+Click the preview and press **Space** to pause. Bright cells show recent
+changes in a 32 × 6 buffer. The byte count shows how much output the
+renderer produced for its latest update, and the chart shows recent
+counts. Press **Space** again to watch the trails advance.
+
+<ExampleEmbed category="tui" slug="rendering" />
+
+The demo sends the buffer to a second renderer that writes to a
+`StringBuffer`. It counts the UTF-8 bytes of that output, including
+terminal control sequences. The count excludes the chart and labels
+you see around the buffer.
+
+## From a key to a frame
+
+Press **↑** in this counter. `update` returns a new model with a larger
+count. `view()` builds both lines again, even though only the number
+changed. Press **q** to quit.
 
 ```dart run model=RenderModel id=render_loop
 import 'package:artisanal/tui.dart';
@@ -19,6 +36,7 @@ class RenderModel implements Model {
   @override
   (Model, Cmd?) update(Msg msg) {
     return switch (msg) {
+      KeyMsg(key: Key(isRelease: true)) => (this, null),
       KeyMsg(key: Key(type: KeyType.up)) =>
         (RenderModel(count: count + 1), null),
       KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) =>
@@ -36,51 +54,35 @@ Future<void> main() async {
 }
 ```
 
-`view()` may return three shapes, all rendered through the same diffing
-renderer:
+Choose the simplest return value that describes your screen:
 
-| Return value     | Choose it when                                                                 |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `String`         | The screen is one styled document, or vertically composed bubbles              |
-| `View`           | One string, plus cursor, title, progress, or terminal-mode metadata            |
-| `FrameView`      | Independently placed panes, clipping, or overlays — see [Layout](layout.md)   |
+| Return value | Use it for |
+| --- | --- |
+| `String` | Styled text or [bubbles](components.md#bubbles) arranged in lines |
+| `View` | Text with cursor position, window title or terminal modes |
+| `FrameView` | [Positioned panes](layout.md#frame-areas), clipping and overlays |
 
 ## When frames are drawn
 
-By default the app draws when something changes: a message processed by
-`update`, a resize, or a command such as `Cmd.repaint()`. A model that
-needs periodic frames implements `FrameTickModel` and returns `true` from
-`wantsFrameTicks` while it is animating; the runtime then sends
-`FrameTickMsg` (with its `delta`) and rechecks demand after each update, so
-an idle app stops drawing on its own. `.fps(n)` instead caps frame
-production at `n` per second whether or not anything changed — the right
-tool for a game or shader, the wrong one for a form. One-shot delays use
-`Cmd.tick`.
+The counter needs no timer. Input and resize messages drive updates.
+When several keys arrive together, the runtime can process them in order
+before drawing a single frame. Change state in `update` so every key
+counts even when the user sees only the final result.
 
-A burst of input arriving in one read is delivered as individual messages
-in order; the runtime may coalesce rendering between them when a run of
-messages only moves a cursor, selection, or viewport, so ten arrow keys
-scroll ten rows and draw once. There is no per-frame object carrying
-`time`, `delta`, or `fps` fields for a view to read: elapsed time is state
-the model accumulates from `FrameTickMsg.delta`, and delivered-FPS metrics
-arrive as `RenderMetricsMsg` for models that want them.
+For animation, implement `FrameTickModel` and return `true` from
+`wantsFrameTicks` while the animation runs. Use `FrameTickMsg.delta` to
+advance by elapsed time. The demo accumulates about 100 ms between
+buffer updates and returns `false` from `wantsFrameTicks` while paused.
+For a single delay, such as clearing a status message, use `Cmd.tick`.
 
 ## The renderer
 
-With the Ultraviolet renderer enabled (the default on real terminals),
-`Program` turns each view into a cell buffer, compares it with the previous
-frame, and writes only the changed cells inside synchronized output, so
-the terminal never shows half a frame. `FrameView` does not change that
-contract: each `frame.write` parses its styled string into cells, and the
-diff still runs on the completed buffer.
+Ultraviolet converts the view into cells and compares the completed
+buffer with the last frame. Each `frame.write` paints into that buffer,
+so you can draw a pane and then overlay a dialog before the renderer
+sends any output. On terminals that support synchronized output, the
+terminal can present the changes together.
 
-The lower-level path is Ultraviolet itself: build a `Buffer` or `Canvas`,
-paint cells with `setCell`, and present it with a `UvTerminalRenderer` when
-you are integrating your own loop. For embedding an Artisanal program in
-another host (browser terminal, GUI widget, socket), `ProgramHost.bridge`
-wraps a `TerminalBridge` the same way `ProgramHost.stdio` wraps a real
-terminal — see the [TEA guide](../guides/tui.md#program-hosts).
-
-Use `runProgram` unless you need to control the terminal loop yourself. It
-combines input decoding, focus-friendly widget hosting, rendering, and
-cleanup, and returns the final model when the program exits.
+Use `runProgram` for a terminal app. To embed the same model in a browser
+or GUI, connect a `TerminalBridge` through `ProgramHost.bridge`. See
+[Program Hosts](../guides/tui.md#program-hosts) for the host setup.
