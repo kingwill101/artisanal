@@ -106,8 +106,12 @@ class Slider extends StatefulWidget {
   State createState() => _SliderState();
 }
 
-class _SliderState extends State<Slider> {
+class _SliderState extends State<Slider> with AnimationMixin {
   late RangeBehavior _range;
+  late final AnimationController _anim;
+  double _displayValue = 0;
+  double _fromValue = 0;
+  double _toValue = 0;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
@@ -119,6 +123,22 @@ class _SliderState extends State<Slider> {
   void initState() {
     super.initState();
     _range = _createRange();
+    _displayValue = widget.value;
+    _fromValue = widget.value;
+    _toValue = widget.value;
+    _anim = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 100),
+    );
+    _anim.addListener(() {
+      if (!mounted) return;
+      final t = _anim.value.clamp(0.0, 1.0);
+      final next = _fromValue + (_toValue - _fromValue) * t;
+      if (next != _displayValue) {
+        _displayValue = next;
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -135,10 +155,26 @@ class _SliderState extends State<Slider> {
       final previous = _range;
       _range = _createRange();
       previous.dispose();
-    } else if (oldWidget.value != widget.value) {
+      _fromValue = widget.value;
+      _toValue = widget.value;
+      _displayValue = widget.value;
+      _anim.stop();
+      return null;
+    }
+    if (oldWidget.value != widget.value) {
       // Controlled host sync: widget.value owns the committed value and the
       // behavior syncs silently without proposing.
       _range.setValue(widget.value);
+      if (_dragging) {
+        _fromValue = widget.value;
+        _toValue = widget.value;
+        _displayValue = widget.value;
+        _anim.stop();
+        return null;
+      }
+      _fromValue = _displayValue;
+      _toValue = widget.value;
+      return _anim.forward(from: 0.0);
     }
     return null;
   }
@@ -230,7 +266,7 @@ class _SliderState extends State<Slider> {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final width = math.max(1, widget.width);
-    final thumbIndex = _range.indexForValue(widget.value, extent: width);
+    final thumbIndex = _range.indexForValue(_displayValue, extent: width);
 
     final activeStyle = copyStyle(Style())
       ..foreground(widget.activeColor ?? theme.primary);

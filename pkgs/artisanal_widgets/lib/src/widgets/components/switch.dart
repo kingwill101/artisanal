@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show blendColor;
 import 'package:artisanal/runtime.dart';
 
 import '_component_foundation.dart';
@@ -35,9 +36,31 @@ class Switch extends StatefulWidget {
   State createState() => _SwitchState();
 }
 
-class _SwitchState extends State<Switch> {
+class _SwitchState extends State<Switch> with AnimationMixin {
+  late final AnimationController _anim;
   bool _hovered = false;
   bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = createAnimationController(
+      value: widget.value ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _anim.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant Switch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      return _anim.animateTo(widget.value ? 1.0 : 0.0);
+    }
+    return null;
+  }
 
   bool get _enabled => widget.enabled && widget.onChanged != null;
 
@@ -74,9 +97,17 @@ class _SwitchState extends State<Switch> {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final text = widget.value ? '[ON]' : '[OFF]';
+    final progress = _anim.value.clamp(0.0, 1.0);
+    final text = progress >= 0.5 ? '[ON]' : '[OFF]';
     final toggleStyle = copyStyle(theme.labelMedium)
-      ..foreground(widget.value ? theme.success : theme.muted);
+      ..foreground(
+        blendColor(
+          theme.muted,
+          theme.success,
+          progress,
+          hasDarkBackground: hasDarkBackground,
+        ),
+      );
     if (_hovered || _focused) toggleStyle.bold();
     if (_focused) toggleStyle.underline();
     if (!_enabled) toggleStyle.dim();

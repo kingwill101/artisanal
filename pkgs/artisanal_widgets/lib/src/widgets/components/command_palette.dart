@@ -131,8 +131,9 @@ class CommandPalette extends StatefulWidget {
   ) => core.matchCommandPaletteItems(items, query);
 }
 
-class _CommandPaletteState extends State<CommandPalette> {
+class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
   late final core.CommandPaletteController _paletteController;
+  late final AnimationController _fade;
   final _listController = PickerScrollController();
 
   int get _selectedIndex => _paletteController.selectedIndex;
@@ -145,6 +146,13 @@ class _CommandPaletteState extends State<CommandPalette> {
   void initState() {
     super.initState();
     _paletteController = core.CommandPaletteController(items: widget.items);
+    _fade = createAnimationController(
+      value: widget.open ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _fade.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -152,6 +160,12 @@ class _CommandPaletteState extends State<CommandPalette> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.items, widget.items)) {
       _paletteController.updateItems(widget.items);
+    }
+    if (!oldWidget.open && widget.open) {
+      return _fade.forward(from: 0.0);
+    }
+    if (oldWidget.open && !widget.open) {
+      return _fade.reverse();
     }
     return null;
   }
@@ -531,9 +545,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       fit: StackFit.expand,
       children: [
         Opacity(
-          opacity: widget.open
-              ? (1.0 - widget.backdropOpacity).clamp(0.2, 1.0)
-              : 1.0,
+          opacity: (1.0 - widget.backdropOpacity * _fade.value).clamp(0.2, 1.0),
           child: IgnorePointer(ignoring: widget.open, child: widget.child),
         ),
         if (widget.open) ...[
@@ -552,7 +564,15 @@ class _CommandPaletteState extends State<CommandPalette> {
             right: 0,
             top: 0,
             bottom: 0,
-            child: Center(child: FocusScope(isTrapped: true, child: dialog)),
+            child: Center(
+              child: FocusScope(
+                isTrapped: true,
+                child: Opacity(
+                  opacity: _fade.value.clamp(0.01, 1.0),
+                  child: dialog,
+                ),
+              ),
+            ),
           ),
         ],
       ],

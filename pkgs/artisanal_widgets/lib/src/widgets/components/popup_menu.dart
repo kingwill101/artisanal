@@ -816,7 +816,13 @@ class _PopupMenuFloatingMenu<T> extends StatefulWidget {
 }
 
 class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
+    with AnimationMixin
     implements MouseInputClaimant {
+  late final AnimationController _fade;
+
+  @override
+  Cmd? handleInit() => _fade.forward(curve: Curves.easeOut);
+
   @override
   bool claimsMouseInput(HitTestMouseMsg msg) {
     final owner = widget.owner;
@@ -856,6 +862,12 @@ class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
   @override
   void initState() {
     super.initState();
+    _fade = createAnimationController(
+      duration: const Duration(milliseconds: 120),
+    );
+    _fade.addListener(() {
+      if (mounted) setState(() {});
+    });
     _attach(widget.owner);
   }
 
@@ -900,7 +912,12 @@ class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
 
   @override
   Widget build(BuildContext context) {
-    return widget.owner._buildMenuFrame(context);
+    return Opacity(
+      // Floor at 0.01 on the first frame so menu items stay hit-testable
+      // and findable while the fade runs.
+      opacity: _fade.value.clamp(0.01, 1.0),
+      child: widget.owner._buildMenuFrame(context),
+    );
   }
 
   @override

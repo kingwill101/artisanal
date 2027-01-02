@@ -1,3 +1,4 @@
+import 'package:artisanal/style.dart' show blendColor;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import '_component_foundation.dart';
@@ -38,9 +39,32 @@ class Radio<T> extends StatefulWidget {
   State createState() => _RadioState<T>();
 }
 
-class _RadioState<T> extends State<Radio<T>> {
+class _RadioState<T> extends State<Radio<T>> with AnimationMixin {
+  late final AnimationController _anim;
   bool _hovered = false;
   bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = createAnimationController(
+      value: widget.value == widget.groupValue ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _anim.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant Radio<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasSelected = oldWidget.value == oldWidget.groupValue;
+    if (wasSelected != _selected) {
+      return _anim.animateTo(_selected ? 1.0 : 0.0);
+    }
+    return null;
+  }
 
   bool get _selected => widget.value == widget.groupValue;
   bool get _enabled => widget.enabled && widget.onChanged != null;
@@ -78,11 +102,19 @@ class _RadioState<T> extends State<Radio<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final mark = _selected ? '*' : ' ';
+    final progress = _anim.value.clamp(0.0, 1.0);
+    final mark = progress >= 0.5 ? '*' : ' ';
     final radioText = '($mark)';
 
     final radioStyle = copyStyle(theme.labelMedium)
-      ..foreground(_selected ? theme.primary : theme.muted);
+      ..foreground(
+        blendColor(
+          theme.muted,
+          theme.primary,
+          progress,
+          hasDarkBackground: hasDarkBackground,
+        ),
+      );
     if (_hovered || _focused) radioStyle.bold();
     if (_focused) radioStyle.underline();
     if (!_enabled) radioStyle.dim();

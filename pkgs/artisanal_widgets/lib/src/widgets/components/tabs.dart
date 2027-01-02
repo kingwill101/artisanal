@@ -78,8 +78,10 @@ class Tabs extends StatefulWidget {
   State createState() => _TabsState();
 }
 
-class _TabsState extends State<Tabs> {
+class _TabsState extends State<Tabs> with AnimationMixin {
   late final ListNavigationBehavior<TabItem> _navigation;
+  late final AnimationController _anim;
+  int _fromIndex = 0;
   bool _focused = false;
 
   bool get _interactive =>
@@ -88,6 +90,14 @@ class _TabsState extends State<Tabs> {
   @override
   void initState() {
     super.initState();
+    _fromIndex = widget.index;
+    _anim = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _anim.addListener(() {
+      if (mounted) setState(() {});
+    });
     _navigation = ListNavigationBehavior<TabItem>(
       source: _buildSource(),
       axis: ListNavigationAxis.horizontal,
@@ -106,10 +116,15 @@ class _TabsState extends State<Tabs> {
       axis: ListNavigationAxis.horizontal,
       wrap: widget.wrap,
     );
+    Cmd? cmd;
     if (oldWidget.tabs != widget.tabs || oldWidget.index != widget.index) {
       _syncHighlight();
     }
-    return null;
+    if (oldWidget.index != widget.index) {
+      _fromIndex = oldWidget.index;
+      cmd = _anim.forward(from: 0.0);
+    }
+    return cmd;
   }
 
   @override
@@ -265,13 +280,27 @@ class _TabsState extends State<Tabs> {
             ..bold()
             ..underline())
         : null;
+    // Selection transition: the incoming tab bolds in, the outgoing tab
+    // bolds out, both flipping at the animation midpoint.
+    final animStyle = switch (tabIndex) {
+      final i when i == widget.index =>
+        _anim.value >= 0.5
+            ? (copyStyle(ThemeScope.of(context).labelMedium)..bold())
+            : null,
+      final i when i == _fromIndex =>
+        _anim.value < 0.5
+            ? (copyStyle(ThemeScope.of(context).labelMedium)..bold())
+            : null,
+      _ => null,
+    };
+    final effectiveStyle = focusStyle ?? animStyle;
     final label = item.icon == null
-        ? Text(text, style: focusStyle)
+        ? Text(text, style: effectiveStyle)
         : Row(
             gap: 1,
             children: [
               item.icon!,
-              Text(text, style: focusStyle),
+              Text(text, style: effectiveStyle),
             ],
           );
     return Button(

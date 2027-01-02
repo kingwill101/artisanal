@@ -3,6 +3,7 @@ import 'package:artisanal/terminal.dart'
     show ProgramStatusPresentation, ProgramStatusStore;
 
 import '_component_foundation.dart';
+import 'spinner_indicator.dart';
 
 /// A typed item that can be displayed in a [StatusLine].
 ///
@@ -33,6 +34,15 @@ sealed class StatusItem {
 
   /// A braille spinner that cycles through frames.
   const factory StatusItem.spinner(int frameIndex) = _SpinnerStatusItem;
+
+  /// A self-animating spinner (via [SpinnerIndicator]); it respects
+  /// reduced-motion policies and needs no host-driven frame index.
+  factory StatusItem.animatedSpinner() => _WidgetStatusItem(
+    SpinnerIndicator(
+      frames: Spinners.miniDot.frames,
+      interval: const Duration(milliseconds: 80),
+    ),
+  );
 
   /// A flexible spacer that expands to fill available space.
   const factory StatusItem.spacer() = _SpacerStatusItem;

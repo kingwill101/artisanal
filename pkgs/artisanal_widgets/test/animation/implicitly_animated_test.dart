@@ -2,6 +2,7 @@ import 'package:artisanal/runtime.dart'
     show Cmd, KeyMsg, Motion, Msg, SpringMotion;
 import 'package:artisanal_widgets/widgets.dart'
     show
+        AnimatedOpacity,
         AnimatedWidgetBaseState,
         BuildContext,
         Curve,
@@ -182,6 +183,76 @@ void main() {
         }
       },
     );
+    test(
+      'AnimatedOpacity animates toward its target and snaps reduced',
+      () async {
+        final tester = WidgetTester(screenWidth: 20, screenHeight: 5);
+        addTearDown(tester.dispose);
+        Widget opacityHost(double value) => AnimatedOpacity(
+          opacity: value,
+          duration: const Duration(milliseconds: 200),
+          child: Text('x'),
+        );
+        await tester.pumpWidget(opacityHost(0.0));
+        await tester.pumpWidget(opacityHost(1.0));
+
+        final element =
+            tester
+                    .elementsWhere(
+                      (element) =>
+                          element is StatefulElement &&
+                          element.state is AnimatedWidgetBaseState,
+                    )
+                    .single
+                as StatefulElement;
+        final state = element.state as AnimatedWidgetBaseState;
+        expect(state.controller.isAnimating, isTrue);
+
+        final clock = ManualClock();
+        tester.sendAnimationTick(state.controller.id, clock.now);
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        expect(state.controller.value, closeTo(0.5, 0.01));
+
+        tester.advanceAnimation(
+          state.controller.id,
+          clock,
+          delta: const Duration(milliseconds: 100),
+        );
+        expect(state.controller.value, 1.0);
+      },
+    );
+
+    test('AnimatedOpacity snaps under reduced motion', () async {
+      final tester = WidgetTester(screenWidth: 20, screenHeight: 5);
+      addTearDown(tester.dispose);
+      Widget host(double value) => MotionScope(
+        enabled: false,
+        child: AnimatedOpacity(
+          opacity: value,
+          duration: const Duration(seconds: 5),
+          child: Text('x'),
+        ),
+      );
+      await tester.pumpWidget(host(0.0));
+      await tester.pumpWidget(host(1.0));
+      final element =
+          tester
+                  .elementsWhere(
+                    (element) =>
+                        element is StatefulElement &&
+                        element.state is AnimatedWidgetBaseState,
+                  )
+                  .single
+              as StatefulElement;
+      final state = element.state as AnimatedWidgetBaseState;
+      expect(state.controller.disableAnimations, isTrue);
+      expect(state.controller.value, 1.0);
+      expect(state.controller.isAnimating, isFalse);
+    });
   });
 }
 

@@ -1,9 +1,15 @@
+import '../animation/animations.dart' show AnimationController, AnimationMixin;
+
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
+
 import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 /// An expandable/collapsible section with a header.
@@ -60,8 +66,30 @@ class Accordion extends StatefulWidget {
   State createState() => _AccordionState();
 }
 
-class _AccordionState extends State<Accordion> {
+class _AccordionState extends State<Accordion> with AnimationMixin {
+  late final AnimationController _anim;
   bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = createAnimationController(
+      value: widget.expanded ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _anim.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant Accordion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expanded != widget.expanded) {
+      return _anim.animateTo(widget.expanded ? 1.0 : 0.0);
+    }
+    return null;
+  }
 
   void _setFocused(bool value) {
     if (_focused == value) return;
@@ -90,7 +118,7 @@ class _AccordionState extends State<Accordion> {
     Widget header = Row(
       gap: 1,
       children: [
-        Text(widget.expanded ? '▾' : '▸', style: chevronStyle),
+        Text(_anim.value >= 0.5 ? '▾' : '▸', style: chevronStyle),
         ?widget.leading,
         Text(widget.title, style: titleStyle),
       ],

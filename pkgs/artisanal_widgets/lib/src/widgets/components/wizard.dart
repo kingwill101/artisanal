@@ -210,8 +210,10 @@ class Wizard extends StatefulWidget {
   State createState() => _WizardState();
 }
 
-class _WizardState extends State<Wizard> {
+class _WizardState extends State<Wizard> with AnimationMixin {
   static const _textFocusId = 'wizard-current-input';
+
+  late final AnimationController _fade;
 
   late List<WizardFormStep> _flattenedSteps;
   late Map<String, dynamic> _answers;
@@ -249,7 +251,19 @@ class _WizardState extends State<Wizard> {
   @override
   void initState() {
     super.initState();
+    _fade = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 150),
+    );
+    _fade.addListener(() {
+      if (mounted) setState(() {});
+    });
     _initializeWizard();
+  }
+
+  void _restartFade() {
+    if (!mounted) return;
+    schedule(_fade.forward(from: 0.0));
   }
 
   @override
@@ -298,6 +312,7 @@ class _WizardState extends State<Wizard> {
   }
 
   void _configureCurrentStepState() {
+    _restartFade();
     _validationError = null;
     final step = _currentStep;
     if (step == null) {
@@ -655,20 +670,23 @@ class _WizardState extends State<Wizard> {
                 .toList(growable: false),
           ),
         ),
-      Card(
-        padding: const EdgeInsets.all(1),
-        background: theme.surface,
-        child: Column(
-          gap: 1,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(step.prompt, style: titleStyle),
-            if (step.description != null)
-              Text(step.description!, style: subtleStyle),
-            _buildStepBody(context, step),
-            if (_validationError != null)
-              Text(_validationError!, style: errorStyle),
-          ],
+      Opacity(
+        opacity: _fade.value.clamp(0.01, 1.0),
+        child: Card(
+          padding: const EdgeInsets.all(1),
+          background: theme.surface,
+          child: Column(
+            gap: 1,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(step.prompt, style: titleStyle),
+              if (step.description != null)
+                Text(step.description!, style: subtleStyle),
+              _buildStepBody(context, step),
+              if (_validationError != null)
+                Text(_validationError!, style: errorStyle),
+            ],
+          ),
         ),
       ),
       _buildFooter(compactFooter),

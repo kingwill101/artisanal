@@ -275,6 +275,10 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
     // claim the caret instead of the field behind the modal (e.g. home prompt).
     dialog = FocusScope(isTrapped: true, child: dialog);
 
+    // Fade the panel in with the barrier (same controller): at reduced
+    // motion the controller snaps, so the panel appears at full opacity.
+    dialog = Opacity(opacity: effectiveOpacity, child: dialog);
+
     // -- Assemble stack --
     return Stack(
       fit: StackFit.loose,

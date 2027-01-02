@@ -1,9 +1,17 @@
+import '../animation/animations.dart' show AnimationController, AnimationMixin;
+import '../theme/theme.dart' show hasDarkBackground;
+
+import 'package:artisanal/style.dart' show blendColor;
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
+
 import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 class Checkbox extends StatefulWidget {
@@ -36,9 +44,31 @@ class Checkbox extends StatefulWidget {
   State createState() => _CheckboxState();
 }
 
-class _CheckboxState extends State<Checkbox> {
+class _CheckboxState extends State<Checkbox> with AnimationMixin {
+  late final AnimationController _anim;
   bool _hovered = false;
   bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = createAnimationController(
+      value: widget.value ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _anim.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant Checkbox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      return _anim.animateTo(widget.value ? 1.0 : 0.0);
+    }
+    return null;
+  }
 
   bool get _enabled => widget.enabled && widget.onChanged != null;
 
@@ -73,11 +103,19 @@ class _CheckboxState extends State<Checkbox> {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final mark = widget.value ? 'x' : ' ';
+    final progress = _anim.value.clamp(0.0, 1.0);
+    final mark = progress >= 0.5 ? 'x' : ' ';
     final boxText = '[$mark]';
 
     final boxStyle = copyStyle(theme.labelMedium)
-      ..foreground(widget.value ? theme.primary : theme.muted);
+      ..foreground(
+        blendColor(
+          theme.muted,
+          theme.primary,
+          progress,
+          hasDarkBackground: hasDarkBackground,
+        ),
+      );
     if (_hovered || _focused) boxStyle.bold();
     // Keyboard focus must read differently from mouse hover without
     // moving the label: underline the indicator only.
