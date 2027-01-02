@@ -220,22 +220,31 @@ class NativeWindowsInputStream {
     final receivePort = ReceivePort();
     port.send(_WorkerReady(receivePort.sendPort));
 
+    var stopRequested = false;
     receivePort.listen((message) {
       if (message is _StopReading) {
+        stopRequested = true;
         receivePort.close();
-        port.send(_WorkerStopped());
       }
     });
 
-    try {
-      _runReaderLoop(port);
-    } catch (err) {
-      port.send(_WorkerError(err.toString()));
-    }
-    port.send(_WorkerStopped());
+    _runReaderLoop(port, () => stopRequested).then(
+      (_) => port.send(_WorkerStopped()),
+      onError: (Object err) {
+        port.send(_WorkerError(err.toString()));
+        port.send(_WorkerStopped());
+      },
+    );
   }
 
-  static void _runReaderLoop(SendPort port) {
+  // Polls with PeekConsoleInputW instead of blocking in
+  // ReadConsoleInputW: a synchronous blocking loop would starve this
+  // isolate's event loop, so _StopReading (and kill) could never land
+  // and the worker pinned the process after Terminal.stop().
+  static Future<void> _runReaderLoop(
+    SendPort port,
+    bool Function() shouldStop,
+  ) async {
     final k32 = DynamicLibrary.open('kernel32.dll');
     final createFileW = k32.lookupFunction<_CreateFileWC, _CreateFileWD>(
       'CreateFileW',
@@ -243,6 +252,10 @@ class NativeWindowsInputStream {
     final readConsoleInputW = k32
         .lookupFunction<_ReadConsoleInputWC, _ReadConsoleInputWD>(
           'ReadConsoleInputW',
+        );
+    final peekConsoleInputW = k32
+        .lookupFunction<_ReadConsoleInputWC, _ReadConsoleInputWD>(
+          'PeekConsoleInputW',
         );
     final closeHandle = k32.lookupFunction<_CloseHandleC, _CloseHandleD>(
       'CloseHandle',
@@ -298,11 +311,26 @@ class NativeWindowsInputStream {
         buf + recordCount * recordSize,
       );
 
-      while (true) {
-        final ok = readConsoleInputW(
+      while (!shouldStop()) {
+        final peekOk = peekConsoleInputW(
           hConIn,
           recPtr.cast<Void>(),
           recordCount,
+          readPtr,
+        );
+        if (peekOk == 0) {
+          // Peek failed — likely the handle was closed by another path.
+          break;
+        }
+        final available = readPtr.value;
+        if (available == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          continue;
+        }
+        final ok = readConsoleInputW(
+          hConIn,
+          recPtr.cast<Void>(),
+          available < recordCount ? available : recordCount,
           readPtr,
         );
         if (ok == 0) {
