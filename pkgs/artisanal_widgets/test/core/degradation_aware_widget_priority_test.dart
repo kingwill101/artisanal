@@ -78,6 +78,22 @@ void main() {
       );
     });
 
+    test('stale decorative still renders at full fidelity', () {
+      final app = WidgetApp(
+        Budgeted(
+          priority: WidgetDegradationPriority.decorative,
+          stale: true,
+          child: Text('stale-decorative'),
+        ),
+      );
+
+      app.update(RenderBudgetMsg(_budgetState(DegradationLevel.full)));
+      expect(app.view(), contains('stale-decorative'));
+
+      app.update(RenderBudgetMsg(_budgetState(DegradationLevel.simpleBorders)));
+      expect(app.view(), isNot(contains('stale-decorative')));
+    });
+
     test('RenderBudgetMsg updates tree degradation level without restart', () {
       final app = WidgetApp(
         Column(

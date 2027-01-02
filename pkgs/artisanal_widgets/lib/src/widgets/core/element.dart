@@ -52,21 +52,47 @@ void _bindElement(Widget widget, Element element) {
   _elementForWidget[widget] = element;
 }
 
-/// Throws when [keys] repeats a non-null key. Duplicate sibling keys
+StateError _duplicateSiblingKeyError(Key key, String ownerDescription) =>
+    StateError(
+      'Duplicate key $key in $ownerDescription. '
+      'Keys must be unique among siblings.',
+    );
+
+/// Throws when [widgets] repeats a non-null key. Duplicate sibling keys
 /// corrupt reconciliation (the middle-section keyed map overwrites
 /// earlier entries, leaking the overwritten element without unmount),
 /// so this is a hard [StateError] in every mode, mirroring
 /// Navigator's page-key check.
-void _throwOnDuplicateKeys(Iterable<Key?> keys, String ownerDescription) {
+///
+/// Index loop with a lazily allocated set: keyless lists (the common
+/// case) allocate nothing.
+void _throwOnDuplicateWidgetKeys(
+  List<Widget> widgets,
+  String ownerDescription,
+) {
   Set<Key>? seen;
-  for (final key in keys) {
+  for (var i = 0; i < widgets.length; i++) {
+    final key = widgets[i].key;
     if (key == null) continue;
     seen ??= <Key>{};
     if (!seen.add(key)) {
-      throw StateError(
-        'Duplicate key $key in $ownerDescription. '
-        'Keys must be unique among siblings.',
-      );
+      throw _duplicateSiblingKeyError(key, ownerDescription);
+    }
+  }
+}
+
+/// [_throwOnDuplicateWidgetKeys] over the mounted [children] elements.
+void _throwOnDuplicateChildKeys(
+  List<Element> children,
+  String ownerDescription,
+) {
+  Set<Key>? seen;
+  for (var i = 0; i < children.length; i++) {
+    final key = children[i].widget.key;
+    if (key == null) continue;
+    seen ??= <Key>{};
+    if (!seen.add(key)) {
+      throw _duplicateSiblingKeyError(key, ownerDescription);
     }
   }
 }
@@ -320,6 +346,10 @@ abstract class Element {
   RenderObject? get renderObject => null;
 
   bool _shouldRender(DegradationLevel degradationLevel) {
+    // At index 0 every signal renders: shouldRenderAt's clamped
+    // maxVisibleLevel is always >= 0 regardless of priority, stale, or
+    // focus boost, so skip the signal read and the focus walk.
+    if (degradationLevel.index == 0) return true;
     final signal = widget.degradationSignal;
     if (!signal.focusBoost) {
       return widget.shouldRenderAt(
@@ -378,15 +408,10 @@ abstract class Element {
   void updateChildren(List<Widget> newWidgets) {
     // Guard before any mutation: a duplicate key in the incoming or
     // mounted sibling list would silently leak elements (see
-    // _throwOnDuplicateKeys).
-    _throwOnDuplicateKeys(
-      newWidgets.map((widget) => widget.key),
-      'children of ${widget.runtimeType}',
-    );
-    _throwOnDuplicateKeys(
-      _children.map((element) => element.widget.key),
-      'children of ${widget.runtimeType}',
-    );
+    // _throwOnDuplicateWidgetKeys).
+    final ownerDescription = 'children of ${widget.runtimeType}';
+    _throwOnDuplicateWidgetKeys(newWidgets, ownerDescription);
+    _throwOnDuplicateChildKeys(_children, ownerDescription);
     if (_children.isEmpty && newWidgets.isEmpty) return;
 
     var structureChanged = false;

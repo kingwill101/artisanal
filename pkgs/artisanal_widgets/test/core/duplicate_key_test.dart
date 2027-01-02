@@ -33,6 +33,64 @@ void main() {
       );
     });
 
+    test('keyless children (repeated null keys) update without throwing', () {
+      final owner = BuildOwner();
+      final tree = ElementTree(
+        Column(children: [Text('a'), Text('b'), Text('c')]),
+        owner: owner,
+      );
+      addTearDown(tree.unmount);
+
+      tree.root.updateChildren([
+        Text('a2'),
+        Text('b2'),
+        Text('c2'),
+        Text('d2'),
+      ]);
+      expect(tree.root.children.length, 4);
+
+      tree.root.updateChildren([Text('only')]);
+      expect(tree.root.children.length, 1);
+    });
+
+    test(
+      'duplicate error message, order, and pre-mutation guard unchanged',
+      () {
+        final owner = BuildOwner();
+        final tree = ElementTree(
+          Column(
+            children: [
+              Text('a', key: const ValueKey('k1')),
+              Text('b', key: const ValueKey('k2')),
+            ],
+          ),
+          owner: owner,
+        );
+        addTearDown(tree.unmount);
+        final before = List.of(tree.root.children);
+
+        // k1 repeats at index 2, before k2 repeats at index 3: k1 must win.
+        expect(
+          () => tree.root.updateChildren([
+            Text('a', key: const ValueKey('k1')),
+            Text('b', key: const ValueKey('k2')),
+            Text('a2', key: const ValueKey('k1')),
+            Text('b2', key: const ValueKey('k2')),
+          ]),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'Duplicate key ${const ValueKey('k1')} in children of Column. '
+                  'Keys must be unique among siblings.',
+            ),
+          ),
+        );
+        // Guard runs before any mutation: mounted children are untouched.
+        expect(tree.root.children, orderedEquals(before));
+      },
+    );
+
     test('unique sibling keys reconcile normally', () {
       final owner = BuildOwner();
       final tree = ElementTree(
