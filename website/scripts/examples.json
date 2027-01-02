@@ -6,7 +6,7 @@
     },
     "core": {
       "label": "artisanal demos",
-      "description": "Examples for the artisanal package: the core TEA runtime (Model / Update / View), console I/O, styling, markdown, and charting. No widget framework involved — this is the foundation everything else builds on."
+      "description": "Examples for the artisanal package: the core TEA runtime (Model / Update / View), console I/O, styling, markdown, and charting. No widget framework involved \u2014 this is the foundation everything else builds on."
     },
     "tui": {
       "label": "TEA runtime recipes",
@@ -722,7 +722,7 @@
     },
     {
       "slug": "git-diff",
-      "title": "Git Diff Viewer — Widget",
+      "title": "Git Diff Viewer \u2014 Widget",
       "tagline": "Demonstrates GitDiffViewer widget with a hardcoded sample diff. Scroll with j/k or pgup/pgdn. Press q to quit. Light-theme diff styles.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/git-diff/main.dart",
@@ -1014,7 +1014,7 @@
     },
     {
       "slug": "opencode",
-      "title": "OpenCode Chat UI — Widget",
+      "title": "OpenCode Chat UI \u2014 Widget",
       "tagline": "Demonstrates an OpenCode-style chat interface built with artisanal_widgets: session header, scrollable message body with text/tool/reasoning parts, prompt in...",
       "category": "widgets",
       "source": "apps/opencode/bin/opencode.dart",
@@ -1138,7 +1138,7 @@
     {
       "slug": "sparkline_enhancements",
       "title": "Sparkline Enhancements Showcase",
-      "tagline": "Demonstrates the new SparklineChart features: - Color gradient (low → high value coloring) - Configurable baseline (values at/below render as empty) - Explic...",
+      "tagline": "Demonstrates the new SparklineChart features: - Color gradient (low \u2192 high value coloring) - Configurable baseline (values at/below render as empty) - Explic...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
       "order": 78,
@@ -1580,7 +1580,7 @@
     {
       "slug": "composable-views",
       "title": "Composable Views",
-      "tagline": "Switch between a spinner and a timer while keeping each component’s state.",
+      "tagline": "Switch between a spinner and a timer while keeping each component\u2019s state.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
       "order": 7,
@@ -1706,7 +1706,7 @@
     {
       "slug": "glamour",
       "title": "Glamour",
-      "tagline": "Scroll through a Markdown menu with ↑ and ↓. Resize the preview to see the text reflow.",
+      "tagline": "Scroll through a Markdown menu with \u2191 and \u2193. Resize the preview to see the text reflow.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
       "order": 17,
@@ -1865,7 +1865,7 @@
       "order": 29
     },
     {
-      "slug": "markdown",
+      "slug": "tui-markdown",
       "title": "Markdown",
       "tagline": "The markdown example parses Markdown with package:markdown, renders ANSI with renderMarkdown, and displays it inside a viewport.",
       "category": "tui",
@@ -1874,7 +1874,7 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "markdown",
+        "entryId": "tui_markdown",
         "bundle": "markdown",
         "entrySymbol": "MarkdownExample",
         "modelFactory": "initial",
@@ -2150,7 +2150,7 @@
       }
     },
     {
-      "slug": "table",
+      "slug": "tui-table",
       "title": "Table",
       "tagline": "Browse data in a table with keyboard navigation.",
       "category": "tui",
@@ -2159,7 +2159,7 @@
       "browser": {
         "supported": true,
         "kind": "tea",
-        "entryId": "table",
+        "entryId": "tui_table",
         "entrySymbol": "createBrowserModel",
         "port": "table"
       }
@@ -2342,7 +2342,7 @@
     {
       "slug": "counter",
       "title": "Browser counter",
-      "tagline": "A TEA counter model running entirely in the browser — click to focus, then use arrows or +/-, r to reset, q to quit.",
+      "tagline": "A TEA counter model running entirely in the browser \u2014 click to focus, then use arrows or +/-, r to reset, q to quit.",
       "category": "core",
       "order": 19,
       "source": "pkgs/artisanal/example/web_demos/counter_model.dart",
@@ -2719,7 +2719,7 @@
     {
       "slug": "globe",
       "title": "Globe",
-      "tagline": "A rotating braille globe with 10° land bands, nine cities, and request arcs.",
+      "tagline": "A rotating braille globe with 10\u00b0 land bands, nine cities, and request arcs.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/globe_demo.dart",
       "order": 88,
@@ -3140,6 +3140,109 @@
         "entryId": "prompt",
         "entrySymbol": "main",
         "port": "prompt"
+      }
+    },
+    {
+      "slug": "components",
+      "title": "Components",
+      "tagline": "Lists, tabs, tables and a dialog in one interactive showcase.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/components_demo.dart",
+      "order": 114,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "components",
+        "entrySymbol": "ComponentsDemoModel",
+        "port": "components"
+      }
+    },
+    {
+      "slug": "tui-desktop",
+      "title": "Desktop",
+      "tagline": "Draggable windows, a clock, a globe, paint and charts on a pixel canvas.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/desktop_demo.dart",
+      "order": 115,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tui_desktop",
+        "entrySymbol": "DesktopDemoModel",
+        "port": "desktop"
+      }
+    },
+    {
+      "slug": "tui-image",
+      "title": "Image",
+      "tagline": "Progressive Mandelbrot rendered to a half-block canvas, row by row.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/image_demo.dart",
+      "order": 116,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "tui_image",
+        "entrySymbol": "ImageDemoModel"
+      }
+    },
+    {
+      "slug": "keys",
+      "title": "Keys",
+      "tagline": "Inspect every key press: descriptions, runes and paste handling.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/keys_demo.dart",
+      "order": 117,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "keys",
+        "entrySymbol": "KeysDemoModel",
+        "port": "keys"
+      }
+    },
+    {
+      "slug": "markdown",
+      "title": "Markdown",
+      "tagline": "A Markdown answer streams in word by word; scroll the viewport.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/markdown_demo.dart",
+      "order": 118,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "markdown",
+        "entrySymbol": "MarkdownDemoModel",
+        "port": "markdown"
+      }
+    },
+    {
+      "slug": "motion",
+      "title": "Motion",
+      "tagline": "Bouncing balls and motion meters driven by frame ticks.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/motion_demo.dart",
+      "order": 119,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "motion",
+        "entrySymbol": "MotionDemoModel",
+        "port": "motion"
+      }
+    },
+    {
+      "slug": "table",
+      "title": "Table",
+      "tagline": "Browse runs in a table; Enter opens one, y copies its name.",
+      "category": "tui",
+      "source": "pkgs/artisanal/example/tui/table_demo.dart",
+      "order": 120,
+      "browser": {
+        "supported": true,
+        "kind": "tea",
+        "entryId": "table",
+        "entrySymbol": "TableDemoModel"
       }
     }
   ]

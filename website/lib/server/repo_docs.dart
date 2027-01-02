@@ -16,6 +16,11 @@ const _sections = <String, Map<String, String?>>{
   'Core Concepts': {
     'concepts/architecture': null,
     'concepts/renderer': null,
+    'concepts/rendering-model': null,
+    'concepts/components': null,
+    'concepts/input': null,
+    'concepts/keybindings': null,
+    'concepts/layout': null,
   },
   'Behaviors': {
     'behaviors/input': null,
@@ -57,6 +62,15 @@ const _sections = <String, Map<String, String?>>{
     'guides/tui': null,
     'guides/testing': null,
     'guides/capture': null,
+    'guides/agents': null,
+    'guides/customizing': null,
+    'guides/design': null,
+    'guides/games': null,
+    'guides/graphics': null,
+    'guides/long-lists': null,
+    'guides/motion': null,
+    'guides/performance': null,
+    'guides/prompts': null,
   },
   'API Reference': {
     'reference/unicode': null,
