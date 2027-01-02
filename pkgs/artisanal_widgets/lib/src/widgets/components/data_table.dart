@@ -6,6 +6,10 @@ import '_component_foundation.dart';
 /// A simple data table widget that renders tabular data with column headers,
 /// row separators, and optional theming.
 ///
+/// Display-only: there are no row-selection, sorting, or per-cell
+/// interaction callbacks, and rows are not focusable. Layer gesture or
+/// focus handling around the table if interaction is needed.
+///
 /// ```dart
 /// DataTable(
 ///   columns: ['Name', 'Age', 'City'],
@@ -94,17 +98,11 @@ class DataTable extends StatelessWidget {
       hasDarkBackground: theme.hasDarkBackground,
     )..foreground(bColor);
 
-    // Calculate column widths.
+    // Calculate column widths. Each cell is measured once per build (the
+    // span-expansion pass reuses those measurements), and the result is
+    // memoized across builds of the same cell lists.
     final colCount = columns.length;
-    var widths = List<int>.filled(colCount, 0);
-    _measureCells(_headerCells, widths);
-    for (final row in _cellRows) {
-      _measureCells(row, widths);
-    }
-    _expandWidthsForSpans(_headerCells, widths);
-    for (final row in _cellRows) {
-      _expandWidthsForSpans(row, widths);
-    }
+    var widths = _naturalWidths(colCount);
     // Pristine measurements: each layout pass copies these before
     // fitting, so a constraints-only relayout at a wider size regains
     // the natural widths instead of keeping an earlier shrink.
@@ -292,32 +290,74 @@ class DataTable extends StatelessWidget {
     };
   }
 
-  static void _measureCells(List<DataTableCell> cells, List<int> widths) {
+  // Single-entry memo of the last natural column widths. The ctor builds
+  // unmodifiable cell lists, so identical lists always mean identical
+  // content; widths depend only on cell text and spans (styles and theme
+  // do not affect visible length), so no theme invalidation is needed.
+  static List<DataTableCell>? _memoHeaderCells;
+  static List<List<DataTableCell>>? _memoCellRows;
+  static List<int>? _memoWidths;
+
+  List<int> _naturalWidths(int colCount) {
+    final memo = _memoWidths;
+    if (memo != null &&
+        memo.length == colCount &&
+        identical(_memoHeaderCells, _headerCells) &&
+        identical(_memoCellRows, _cellRows)) {
+      return List<int>.from(memo);
+    }
+    var widths = List<int>.filled(colCount, 0);
+    final headerWidths = _measureCells(_headerCells, widths);
+    final rowWidths = <List<int>>[
+      for (final row in _cellRows) _measureCells(row, widths),
+    ];
+    _expandWidthsForSpans(_headerCells, widths, headerWidths);
+    for (var i = 0; i < _cellRows.length; i++) {
+      _expandWidthsForSpans(_cellRows[i], widths, rowWidths[i]);
+    }
+    _memoHeaderCells = _headerCells;
+    _memoCellRows = _cellRows;
+    _memoWidths = List<int>.from(widths);
+    return widths;
+  }
+
+  /// Measures each cell once and returns the per-cell widths in traversal
+  /// order so the span pass does not measure the same text again.
+  static List<int> _measureCells(List<DataTableCell> cells, List<int> widths) {
+    final cellWidths = <int>[];
     var column = 0;
     for (final cell in cells) {
       if (column >= widths.length) break;
       final cellWidth = Layout.visibleLength(cell.value);
+      cellWidths.add(cellWidth);
       if (cell.columnSpan == 1 && cellWidth > widths[column]) {
         widths[column] = cellWidth;
       }
       column += cell.columnSpan;
     }
+    return cellWidths;
   }
 
   static void _expandWidthsForSpans(
     List<DataTableCell> cells,
     List<int> widths,
+    List<int> cellWidths,
   ) {
     var column = 0;
+    var cellIndex = 0;
     for (final cell in cells) {
       if (column >= widths.length) break;
       final span = cell.columnSpan.clamp(1, widths.length - column);
       final available = _spannedWidth(widths, column, span);
-      final deficit = Layout.visibleLength(cell.value) - available;
+      final cellWidth = cellIndex < cellWidths.length
+          ? cellWidths[cellIndex]
+          : Layout.visibleLength(cell.value);
+      final deficit = cellWidth - available;
       if (deficit > 0) {
         widths[column + span - 1] += deficit;
       }
       column += span;
+      cellIndex++;
     }
   }
 

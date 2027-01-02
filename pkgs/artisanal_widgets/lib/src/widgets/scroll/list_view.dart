@@ -4,6 +4,10 @@ part of 'scroll_widgets.dart';
 ///
 /// Children remain in the element tree (unlike the old implementation that
 /// rendered children to strings). Stateful children are fully supported.
+/// Every child is built, mounted, and measured on every layout (variable
+/// heights and widget separators are exact), so a long list pays for all of
+/// its items up front. For large index-based lists that only need the
+/// visible window built, prefer [VirtualListView.builder].
 ///
 /// Provide a [ScrollController] to share scroll state with a [Scrollbar].
 ///
@@ -34,7 +38,15 @@ class ListView extends StatefulWidget {
        separatorBuilder = null,
        itemCount = children.length;
 
-  /// Creates a list view that lazily builds items by index.
+  /// Creates a list view that builds items by index.
+  ///
+  /// This is not lazy: [itemBuilder] is invoked for every
+  /// index in [itemCount] and every built child stays mounted so variable
+  /// heights are measured exactly. Results are cached while [itemBuilder],
+  /// [separatorBuilder], and [itemCount] compare equal to the previous
+  /// widget, so supply a new builder closure when data it captures changes
+  /// (an inline lambda gets a new identity on each parent build and rebuilds
+  /// as before). Use [VirtualListView.builder] for a truly windowed list.
   ListView.builder({
     required this.itemBuilder,
     required this.itemCount,
@@ -106,6 +118,16 @@ class _ListViewState extends State<ListView> {
   WidgetScrollController? _ownController;
   bool _disableAnimations = false;
 
+  // Last builder output, reused while the builder identity, separator
+  // builder, and item count are unchanged. Shortcut: a stored builder that
+  // reads mutated captured state serves stale items until the parent passes
+  // a new closure (or an inherited dependency changes); inline lambdas are
+  // new instances per parent build and miss the cache as before.
+  List<Widget>? _cachedBuiltChildren;
+  IndexedWidgetBuilder? _cachedItemBuilder;
+  IndexedSeparatorBuilder? _cachedSeparatorBuilder;
+  int _cachedItemCount = -1;
+
   ScrollController get _effectiveController =>
       widget.controller ?? (_ownController ??= WidgetScrollController());
 
@@ -134,6 +156,8 @@ class _ListViewState extends State<ListView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Inherited inputs the builder may have read can change here; rebuild.
+    _cachedBuiltChildren = null;
     _disableAnimations = MediaQuery.disableAnimationsOf(context);
     _applyDisableAnimations();
   }
@@ -260,20 +284,34 @@ class _ListViewState extends State<ListView> {
     }
 
     final separatorBuilder = widget.separatorBuilder;
+    final cached = _cachedBuiltChildren;
+    if (cached != null &&
+        _cachedItemBuilder == itemBuilder &&
+        _cachedSeparatorBuilder == separatorBuilder &&
+        _cachedItemCount == widget.itemCount) {
+      return cached;
+    }
+
+    final List<Widget> result;
     if (separatorBuilder == null) {
-      return List<Widget>.generate(
+      result = List<Widget>.generate(
         widget.itemCount,
         (index) => itemBuilder(context, index),
       );
-    }
-
-    final result = <Widget>[];
-    for (var i = 0; i < widget.itemCount; i++) {
-      result.add(itemBuilder(context, i));
-      if (i < widget.itemCount - 1) {
-        result.add(separatorBuilder(context, i));
+    } else {
+      final built = <Widget>[];
+      for (var i = 0; i < widget.itemCount; i++) {
+        built.add(itemBuilder(context, i));
+        if (i < widget.itemCount - 1) {
+          built.add(separatorBuilder(context, i));
+        }
       }
+      result = built;
     }
+    _cachedBuiltChildren = result;
+    _cachedItemBuilder = itemBuilder;
+    _cachedSeparatorBuilder = separatorBuilder;
+    _cachedItemCount = widget.itemCount;
     return result;
   }
 }
