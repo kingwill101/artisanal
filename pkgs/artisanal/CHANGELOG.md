@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed TUI programs hanging on exit: `_setupSignalHandlers` installed
+  SIGTERM/SIGHUP watches twice on the stdio path, overwriting the
+  subscription fields and leaking the first watches. A leaked signal
+  watch keeps the event loop alive after `Cmd.quit()`, so apps needed
+  `^C` to exit. Watches are now installed exactly once.
+
 - Added composed motion primitives to the core motion system:
   `DelayedMotion`, `SequenceMotion`, `ParallelMotion`, and `PingPongMotion`.
   Additive; the widget framework's timeline builds on them.

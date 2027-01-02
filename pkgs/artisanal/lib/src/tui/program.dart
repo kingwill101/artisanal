@@ -1635,17 +1635,21 @@ class Program<M extends Model> with HotReloadMixin {
     // the graceful quit path so teardown flushes mode-disable
     // sequences (mouse reporting, bracketed paste, alt screen)
     // instead of leaking them into the shell. Without a watcher the
-    // default action terminates the process instantly. These are
-    // installed independently of [handleInterrupt]: a backend
-    // shutdown stream only forwards its own SIGINT, never
-    // SIGTERM/SIGHUP, so gating on it left stdio-hosted programs
-    // (whose backend exposes a shutdown stream) unwatched.
-    _sigtermSubscription = platform.watchSigterm(() {
-      quit();
-    });
-    _sighupSubscription = platform.watchSighup(() {
-      quit();
-    });
+    // default action terminates the process instantly. When
+    // [handleInterrupt] is false a backend shutdown stream only forwards
+    // its own SIGINT, never SIGTERM/SIGHUP, so watch them here. When it
+    // is true the block above already installed both watches; installing
+    // again would overwrite the subscription fields and leak the first
+    // watches — a leaked signal watch keeps the event loop (and thus
+    // the process) alive forever after quit.
+    if (!handleInterrupt) {
+      _sigtermSubscription = platform.watchSigterm(() {
+        quit();
+      });
+      _sighupSubscription = platform.watchSighup(() {
+        quit();
+      });
+    }
 
     if (handleResize) {
       _sigwinchSubscription = platform.watchSigwinch(() {
