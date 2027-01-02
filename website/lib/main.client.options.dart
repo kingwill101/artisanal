@@ -14,14 +14,12 @@ import 'package:artisanal_docs/components/html_report_toggle.dart'
     deferred as _html_report_toggle;
 import 'package:artisanal_docs/components/live_demo.dart'
     deferred as _live_demo;
-import 'package:artisanal_docs/components/search_box.dart'
-    deferred as _search_box;
-import 'package:artisanal_docs/components/search_page.dart'
-    deferred as _search_page;
 import 'package:jaspr_content/components/sidebar_toggle_button.dart'
     deferred as _sidebar_toggle_button;
 import 'package:jaspr_content/components/theme_toggle.dart'
     deferred as _theme_toggle;
+import 'package:jaspr_docs_shell/search_box.dart' deferred as _search_box;
+import 'package:jaspr_docs_shell/search_page.dart' deferred as _search_page;
 
 /// Default [ClientOptions] for use with your Jaspr project.
 ///
@@ -77,20 +75,6 @@ Map<String, ClientLoader> _$clients() => {
         ? 'package:artisanal_docs/components/live_demo.dart'
         : null,
   ),
-  'search_box': ClientLoader(
-    (p) => _search_box.SearchBox(),
-    loader: _search_box.loadLibrary,
-    libraryId: kDebugMode
-        ? 'package:artisanal_docs/components/search_box.dart'
-        : null,
-  ),
-  'search_page': ClientLoader(
-    (p) => _search_page.SearchPage(),
-    loader: _search_page.loadLibrary,
-    libraryId: kDebugMode
-        ? 'package:artisanal_docs/components/search_page.dart'
-        : null,
-  ),
   'jaspr_content:sidebar_toggle_button': ClientLoader(
     (p) => _sidebar_toggle_button.SidebarToggleButton(),
     loader: _sidebar_toggle_button.loadLibrary,
@@ -104,5 +88,15 @@ Map<String, ClientLoader> _$clients() => {
     libraryId: kDebugMode
         ? 'package:jaspr_content/components/theme_toggle.dart'
         : null,
+  ),
+  'jaspr_docs_shell:search_box': ClientLoader(
+    (p) => _search_box.SearchBox(),
+    loader: _search_box.loadLibrary,
+    libraryId: kDebugMode ? 'package:jaspr_docs_shell/search_box.dart' : null,
+  ),
+  'jaspr_docs_shell:search_page': ClientLoader(
+    (p) => _search_page.SearchPage(title: p.get<String>('title')),
+    loader: _search_page.loadLibrary,
+    libraryId: kDebugMode ? 'package:jaspr_docs_shell/search_page.dart' : null,
   ),
 };

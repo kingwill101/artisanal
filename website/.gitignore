@@ -8,3 +8,4 @@ lib/components/native_demos.g.dart
 lib/native_demos_src
 lib/components/native_widgets.g.dart
 lib/native_widgets_src
+.docusaurus/

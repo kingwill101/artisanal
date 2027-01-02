@@ -1,66 +1,15 @@
+import 'package:jaspr_content/components/sidebar.dart' show SidebarGroup, SidebarLink;
+import 'package:jaspr_docs_shell/navigation.dart';
+
+import '../site.dart';
 import 'examples_registry.dart';
 import 'repo_docs.dart';
-
-/// One breadcrumb item on a docs or example page.
-class SiteBreadcrumb {
-  const SiteBreadcrumb(this.label, {this.href});
-
-  final String label;
-
-  /// `null` for the current page (rendered as plain text).
-  final String? href;
-}
-
-/// Previous/next sibling link within an ordered page group.
-class SitePageLink {
-  const SitePageLink(this.title, this.href);
-
-  final String title;
-  final String href;
-}
-
-/// A registry example related to a docs page, with the badge state already
-/// resolved so the component stays presentation-only.
-class SiteRelatedExample {
-  const SiteRelatedExample({
-    required this.title,
-    required this.tagline,
-    required this.href,
-    required this.categoryLabel,
-    required this.live,
-  });
-
-  final String title;
-  final String tagline;
-  final String href;
-  final String categoryLabel;
-  final bool live;
-}
-
-/// Server-computed page chrome: breadcrumbs, sibling navigation, and related
-/// examples. Pages with no matching record receive an empty chrome.
-class SitePageChrome {
-  const SitePageChrome({
-    this.breadcrumbs = const [],
-    this.previous,
-    this.next,
-    this.related = const [],
-  });
-
-  final List<SiteBreadcrumb> breadcrumbs;
-  final SitePageLink? previous;
-  final SitePageLink? next;
-  final List<SiteRelatedExample> related;
-
-  bool get hasSiblingNavigation => previous != null || next != null;
-}
 
 /// Resolves breadcrumb trails, prev/next links, and related examples from the
 /// real docs and example registry data. All lookups are precomputed once per
 /// build so every page template can ask by URL.
 class SiteNavigation {
-  SiteNavigation({required List<RepoDoc> docs, required ExamplesRegistry registry})
-      : _registry = registry {
+  SiteNavigation({required List<RepoDoc> docs, required ExamplesRegistry registry}) : _registry = registry {
     for (final doc in docs) {
       _docsByUrl[doc.url] = doc;
       _docsByCategory.putIfAbsent(doc.categoryLabel, () => []).add(doc);
@@ -80,7 +29,7 @@ class SiteNavigation {
     _knownRoutes
       ..addAll(_docsByUrl.keys)
       ..addAll(_exampleByRoute.keys)
-      ..add('/docs/examples');
+      ..add(galleryPath);
   }
 
   final ExamplesRegistry _registry;
@@ -90,16 +39,44 @@ class SiteNavigation {
   final Map<String, ExampleEntry> _exampleByRoute = {};
   final Set<String> _knownRoutes = {};
 
+  /// The sidebar and previous/next links share the same ordered sections.
+  List<SidebarGroup> get sidebarGroups => [
+    for (final MapEntry(key: group, value: items) in _docsByCategory.entries)
+      SidebarGroup(
+        title: group.isEmpty ? null : group,
+        links: [
+          for (final doc in items) SidebarLink(text: sidebarTitle(doc), href: doc.url),
+          if (group == 'Widgets')
+            for (final section in const {
+              'input-widgets': 'Inputs',
+              'scroll-widgets': 'Scrolling',
+              'navigation-widgets': 'Navigation',
+              'keyboard-shortcuts-and-chords': 'Keyboard shortcuts',
+              'widget-testing': 'Testing widgets',
+            }.entries)
+              SidebarLink(text: section.value, href: '/docs/guides/widgets#${section.key}'),
+        ],
+      ),
+    SidebarGroup(
+      title: 'Examples',
+      links: [
+        const SidebarLink(text: 'Example gallery', href: galleryPath),
+        for (final category in _registry.categories)
+          SidebarLink(text: category.label, href: '$galleryPath#${category.id}'),
+      ],
+    ),
+  ];
+
   /// Resolves page chrome for [url]. Trailing slashes are normalized.
   SitePageChrome forUrl(String url) {
-    final normalized = url.length > 1 && url.endsWith('/')
-        ? url.substring(0, url.length - 1)
-        : url;
-    if (normalized == '/docs/examples') {
-      return const SitePageChrome(breadcrumbs: [
-        SiteBreadcrumb('Docs', href: '/docs/docs_index'),
-        SiteBreadcrumb('Examples'),
-      ]);
+    final normalized = url.length > 1 && url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    if (normalized == galleryPath) {
+      return const SitePageChrome(
+        breadcrumbs: [
+          SiteBreadcrumb('Docs', href: docsPath),
+          SiteBreadcrumb('Examples'),
+        ],
+      );
     }
     final example = _exampleByRoute[normalized];
     if (example != null) return _exampleChrome(example);
@@ -110,20 +87,18 @@ class SiteNavigation {
 
   SitePageChrome _exampleChrome(ExampleEntry entry) {
     final categoryLabel = _registry.categoryLabel(entry.category);
-    final categoryRoute = '/docs/examples/${entry.category}';
+    final categoryRoute = '$galleryPath/${entry.category}';
     final categoryHref = _knownRoutes.contains(categoryRoute)
         ? categoryRoute
-        : (entry.category.isEmpty
-            ? '/docs/examples'
-            : '/docs/examples#${entry.category}');
+        : (entry.category.isEmpty ? galleryPath : '$galleryPath#${entry.category}');
     final group = _registry.inCategory(entry.category);
     final index = group.indexWhere((candidate) => candidate.slug == entry.slug);
     final previous = index > 0 ? _exampleLink(group[index - 1]) : null;
     final next = index >= 0 && index + 1 < group.length ? _exampleLink(group[index + 1]) : null;
     return SitePageChrome(
       breadcrumbs: [
-        const SiteBreadcrumb('Docs', href: '/docs/docs_index'),
-        const SiteBreadcrumb('Examples', href: '/docs/examples'),
+        const SiteBreadcrumb('Docs', href: docsPath),
+        const SiteBreadcrumb('Examples', href: galleryPath),
         SiteBreadcrumb(categoryLabel, href: categoryHref),
         SiteBreadcrumb(entry.title),
       ],
@@ -141,9 +116,8 @@ class SiteNavigation {
     return SitePageChrome(
       breadcrumbs: [
         const SiteBreadcrumb('Home', href: '/'),
-        const SiteBreadcrumb('Docs', href: '/docs/docs_index'),
-        if (category.isNotEmpty)
-          SiteBreadcrumb(category, href: _categoryLandings[category]),
+        const SiteBreadcrumb('Docs', href: docsPath),
+        if (category.isNotEmpty) SiteBreadcrumb(category, href: _categoryLandings[category]),
         SiteBreadcrumb(doc.title),
       ],
       previous: previous,
@@ -154,8 +128,7 @@ class SiteNavigation {
 
   SitePageLink _docLink(RepoDoc doc) => SitePageLink(doc.title, doc.url);
 
-  SitePageLink _exampleLink(ExampleEntry entry) =>
-      SitePageLink(entry.title, _registry.routeFor(entry));
+  SitePageLink _exampleLink(ExampleEntry entry) => SitePageLink(entry.title, _registry.routeFor(entry));
 
   /// Heuristic related-example matcher: token overlap between the doc's slug
   /// and leading H1 (`title`) and each registry entry's slug/title/tagline.

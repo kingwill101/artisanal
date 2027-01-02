@@ -6,7 +6,7 @@ ANSI sequences or terminal capabilities yourself.
 
 ## Quick start
 
-```dart full
+```dart run main id=quick_start answers=["Ada Lovelace","y"]
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -38,7 +38,7 @@ void main() {
 Use `Console()` for the current terminal. To preview a narrow terminal or
 disable interactive prompts in a script, set the width and input mode explicitly.
 
-```dart runner
+```dart run id=configure_a_console
 final console = Console(
   verbosity: Verbosity.verbose,
   interactive: false,
@@ -48,7 +48,7 @@ final console = Console(
 
 ### Testing Configuration
 
-```dart runner
+```dart run id=testing_configuration
 final output = <String>[];
 final console = Console(
   out: (line) => output.add(line),
@@ -64,7 +64,7 @@ final console = Console(
 
 ### Basic Output
 
-```dart runner
+```dart run id=basic_output
 console.write('Loading...');
 console.writeln(' done');
 console.newLine();
@@ -76,7 +76,7 @@ console.writelnErr('Missing configuration');
 Group a list under a section heading. Use `info`, `success` and `warn` for
 individual status lines.
 
-```dart full
+```dart run main id=release
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -90,7 +90,7 @@ void main() {
 
 ### Alert Boxes
 
-```dart runner
+```dart run id=alert_boxes
 console.alert('This is an important alert!');
 
 console.alert('''
@@ -111,7 +111,7 @@ with multiple paragraphs.
 
 Use Symfony/Laravel-style tags for inline styling:
 
-```dart full
+```dart run main id=tags
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -128,7 +128,7 @@ Tags automatically map to the active `OutputTheme` semantic colors.
 
 ### Custom Styles
 
-```dart runner
+```dart run id=custom_styles
 console.registerStyle('brand', Style().foreground(BasicColor('#ff5500')).bold());
 console.registerStyle('highlight', Style().foreground(Colors.yellow).background(Colors.black));
 
@@ -138,7 +138,7 @@ console.writeln('<highlight>Important content</highlight>');
 
 ### Direct Styling
 
-```dart runner
+```dart run id=direct_styling
 final style = Style()
     .bold()
     .foreground(Colors.blue)
@@ -153,21 +153,21 @@ console.writeln(style.render('Styled text'));
 
 ### Text Input
 
-```dart runner
+```dart run id=text_input answers=["Ada Lovelace","ada@example.com"]
 final name = console.ask('What is your name?');
 final email = console.ask('What is your email?', defaultValue: 'user@example.com');
 ```
 
 ### Confirm Dialogs
 
-```dart runner
+```dart run id=confirm_dialogs answers=["y"]
 final confirmed = console.confirm('Are you sure?');
 final proceed = console.confirm('Do you want to continue?', defaultValue: true);
 ```
 
 ### Selection Prompts
 
-```dart runner
+```dart run id=selection_prompts answers=["1",""]
 final choice = console.choice(
   'Choose an option:',
   choices: ['Option 1', 'Option 2', 'Option 3'],
@@ -185,13 +185,13 @@ console.info('Selected color: $selected');
 
 ### Password Input
 
-```dart runner
+```dart run id=password_input answers=["test","y","1"]
 final password = await console.secret('Enter your password:');
 ```
 
 ### Prompt Validators
 
-```dart full
+```dart run main id=prompt_validators answers=["ada@example.com","8080","Ada Lovelace"]
 import 'package:artisanal/artisanal.dart';
 import 'package:acanthis/acanthis.dart';
 
@@ -215,7 +215,7 @@ void main() {
 
 ### Simple Tasks
 
-```dart runner
+```dart run id=simple_tasks
 console.task('Processing files', run: () async {
   await Future.delayed(Duration(seconds: 1));
   return TaskResult.success;
@@ -224,7 +224,7 @@ console.task('Processing files', run: () async {
 
 ### Complex Tasks
 
-```dart runner
+```dart run id=complex_tasks
 final result = await console.task('Deploying application', run: () async {
   console.text('Step 1: Preparing');
   await Future.delayed(Duration(milliseconds: 500));
@@ -241,7 +241,7 @@ final result = await console.task('Deploying application', run: () async {
 
 ### Task Group
 
-```dart runner
+```dart run id=task_group
 final tasks = await console.taskGroup(
   title: 'Setup',
   tasks: [
@@ -270,7 +270,7 @@ if (tasks.success) {
 
 ### Tables
 
-```dart full
+```dart run main id=table
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -287,7 +287,7 @@ void main() {
 
 ### Trees
 
-```dart runner
+```dart run id=trees
 console.tree({
   'Folder 1': {
     'File 1.txt': null,
@@ -304,7 +304,7 @@ console.tree({
 
 ### Progress Bars
 
-```dart runner
+```dart run id=progress_bars
 await console.progress(
   'Downloading',
   run: (setProgress) async {
@@ -319,7 +319,7 @@ await console.progress(
 
 ### Listings
 
-```dart runner
+```dart run id=listings
 console.listing([
   'Item 1',
   'Item 2',
@@ -339,7 +339,7 @@ console.listing([
 
 ### Components Helper
 
-```dart runner
+```dart run id=components_helper
 final console = Console();
 
 console.components.alert('Heads up!');
@@ -357,7 +357,7 @@ console.components.horizontalTable({'Env': 'prod', 'Region': 'us-east'});
 
 ### Verbosity Control
 
-```dart runner
+```dart run id=verbosity_control
 console.verbose('This is only shown in verbose mode');
 console.debug('This is only shown in debug mode');
 
@@ -375,7 +375,7 @@ final verboseConsole = Console(verbosity: Verbosity.veryVerbose);
 
 ### Interactive Mode
 
-```dart runner
+```dart run id=interactive_mode answers=["test","y","1"]
 final console = Console(interactive: false);
 
 // Check if interactive
@@ -388,7 +388,7 @@ if (console.interactive) {
 
 ### Terminal Detection
 
-```dart runner
+```dart run id=terminal_detection
 final console = Console();
 
 // Check terminal capabilities
@@ -399,7 +399,7 @@ print(console.terminalWidth); // 80/120/etc.
 
 ### Desktop Notifications
 
-```dart runner
+```dart run id=desktop_notifications
 final accepted = await console.notify(
   'Build finished',
   body: 'All checks passed',
@@ -432,7 +432,7 @@ attention service and does not supply audio volume or cancellation controls.
 
 ### Inline Animations
 
-```dart full
+```dart run main id=inline_animations
 import 'package:artisanal/artisanal.dart';
 
 Future<void> main() async {
@@ -469,9 +469,7 @@ Diff comment anchors are source positions attached to diff lines. They enable di
 
 **Example: Rendering a unified diff with line number anchors**
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=git id=diff_comment_anchors
 final unifiedDiff = '''
 diff --git a/lib/example.dart b/lib/example.dart
 --- a/lib/example.dart
@@ -498,9 +496,7 @@ The rendered diff includes line numbers for changed lines, while `commentAnchors
 
 If you need to retrieve or work with the anchors programmatically (e.g., to build custom UI or generate external links), you can access them via the underlying model:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=programmatic_anchor_access
 final model = GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff);
 final anchors = model.commentAnchors;
 
@@ -518,9 +514,7 @@ Use `review.selectedAnchor` or `review.commentTarget` to retrieve the currently 
 
 **Example: Selecting a diff line and getting its content**
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_comment_selection
 var review = DiffReviewModel(
   documentId: 'example',
   revision: 'working-tree',
@@ -547,9 +541,7 @@ if (selected != null) {
 
 The selection updates as the review model handles navigation messages. You can also set the selection programmatically for custom navigation controls:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_set_selection
 var review = DiffReviewModel(
   documentId: 'example',
   revision: 'working-tree',
@@ -574,9 +566,7 @@ console.info('Selected line ${review.selected?.line}');
 
 For more control, the review model exposes the selection state through properties:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_selection_state
 var review = DiffReviewModel(
   documentId: 'example',
   revision: 'working-tree',
@@ -631,9 +621,7 @@ The diff viewer supports multiple display modes, configurable on `GitDiffModel` 
 - **Side-by-side** — Old version on left, new version on right, separated by `│`.
 - **Pretty** — Clean layout with single line-number column and minimal noise.
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_display_modes
 // Set globally
 final sideBySide = GitDiffModel(
   width: 80,
@@ -656,9 +644,7 @@ print(pretty.view());
 
 Diff styling can be customized via `DiffStyles`. `GitDiffModel` uses theme-aware defaults, but you can override specific elements:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_custom_styles
 final styles = DiffStyles(
   addedLine: Style().foreground(Colors.green).bold(),
   removedLine: Style().foreground(Colors.red),
@@ -676,9 +662,7 @@ print(model.view());
 
 The `DiffStyles.fromColors()` factory maps semantic colors from your theme:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_styles_from_colors
 final styles = DiffStyles.fromColors(
   success: Colors.green,        // added (+) lines
   error: Colors.red,            // removed (-) lines
@@ -702,9 +686,7 @@ console.info('Theme-aware diff styles applied: ${model.viewMode.name}');
 
 When working with diffs programmatically, you can access the underlying `GitDiffModel` directly:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_model_api
 final model = GitDiffModel(width: 80, height: 10).setDiff(unifiedDiff);
 
 // Parse diff without rendering
@@ -730,9 +712,7 @@ console.info(
 
 In non-interactive environments (CI/CD, logging), render the parsed diff directly without interactive prompts:
 
-```dart runner
-import 'package:artisanal/git_diff.dart';
-
+```dart run setup=diff id=diff_non_interactive_mode
 final model = GitDiffModel(width: 80, height: 10).setDiff(diffText);
 print(model.view());
 ```
@@ -745,13 +725,13 @@ The rendering remains fully styled with ANSI colors and contains no terminal-spe
 
 ### Renderer Options
 
-```dart runner
+```dart run id=renderer_options_string_renderer
 final console = Console(
   renderer: StringRenderer(colorProfile: ColorProfile.ansi256),
 );
 ```
 
-```dart runner
+```dart run id=renderer_options_terminal_renderer
 final console = Console(
   renderer: TerminalRenderer(forceProfile: ColorProfile.ascii),
 );
@@ -771,7 +751,7 @@ Capture each stream separately to test which messages a shell pipeline
 receives. Here the filename goes to standard output and the diagnostic goes
 to standard error.
 
-```dart full
+```dart run main id=stream_routing
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -787,7 +767,7 @@ void main() {
 
 ### Compare status messages
 
-```dart full
+```dart run main id=status_messages
 import 'package:artisanal/artisanal.dart';
 
 void main() {
@@ -803,7 +783,7 @@ void main() {
 
 Commands automatically get a Console instance:
 
-```dart runner
+```dart run main id=integration_with_args answers=["test","y","1"]
 import 'package:artisanal/args.dart';
 
 class MyCommand extends Command<void> {
@@ -823,8 +803,9 @@ class MyCommand extends Command<void> {
   }
 }
 
-final command = MyCommand();
-command.run();
+void main() {
+  MyCommand().run();
+}
 ```
 
 ---

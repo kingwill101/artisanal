@@ -6,7 +6,7 @@ events, ANSI helpers, or access to the underlying terminal dimensions.
 
 ## Quick Start
 
-```dart full
+```dart run terminal id=quick_start
 import 'package:artisanal/terminal.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
 
 Use the `Terminal` interface for cursor movement, screen control, and writing:
 
-```dart full
+```dart run terminal id=terminal_surface
 import 'package:artisanal/terminal.dart';
 
 void main() {
@@ -48,7 +48,7 @@ void main() {
 
 Raw mode is needed for interactive input (character-by-character, no local echo).
 
-```dart full
+```dart static id=raw_mode_and_input
 import 'package:artisanal/terminal.dart';
 
 void main() {
@@ -75,7 +75,7 @@ void main() {
 
 Use `Ansi` constants directly for simple styling:
 
-```dart full
+```dart static
 import 'package:artisanal/terminal.dart';
 import 'dart:io';
 
@@ -91,7 +91,7 @@ void main() {
 
 Some interactive workflows use the shared stdin stream. Remember to shut it down if you started it.
 
-```dart full
+```dart run main id=shared_stdin_stream
 import 'package:artisanal/terminal.dart';
 
 Future<void> main() async {
@@ -109,7 +109,7 @@ Future<void> main() async {
 
 Artisanal includes helpers for terminal image protocols.
 
-```dart full
+```dart static id=image_protocols_kitty_iterm2_sixel
 import 'package:artisanal/terminal.dart';
 import 'package:image/image.dart' as img;
 
@@ -130,7 +130,7 @@ void main() {
 
 Use `StringTerminal` to capture output and simulate input in tests.
 
-```dart full
+```dart run main
 import 'package:artisanal/terminal.dart';
 
 void main() {

@@ -21,13 +21,11 @@
       "category": "widgets",
       "order": 1,
       "source": "pkgs/artisanal_widgets/example/buttons/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/buttons.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/buttons/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "buttons",
-        "entrySource": "pkgs/artisanal_widgets/example/buttons/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ButtonShowcase"
       }
     },
@@ -38,13 +36,10 @@
       "category": "widgets",
       "order": 2,
       "source": "pkgs/artisanal_widgets/example/inputs/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/inputs.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/inputs/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "inputs",
-        "entrySource": "pkgs/artisanal_widgets/example/inputs/main.dart",
         "entrySymbol": "InputShowcase"
       }
     },
@@ -55,13 +50,10 @@
       "category": "widgets",
       "order": 3,
       "source": "pkgs/artisanal_widgets/example/text-field/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/text-field.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text-field/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "text_field",
-        "entrySource": "pkgs/artisanal_widgets/example/text-field/main.dart",
         "entrySymbol": "TextFieldDemo"
       }
     },
@@ -72,13 +64,10 @@
       "category": "widgets",
       "order": 4,
       "source": "pkgs/artisanal_widgets/example/text-area/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/text-area.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text-area/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "text_area",
-        "entrySource": "pkgs/artisanal_widgets/example/text-area/main.dart",
         "entrySymbol": "TextAreaDemoScreen"
       }
     },
@@ -89,13 +78,10 @@
       "category": "widgets",
       "order": 5,
       "source": "pkgs/artisanal_widgets/example/tree_view/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/tree_view.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tree_view/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "tree_view",
-        "entrySource": "pkgs/artisanal_widgets/example/tree_view/main.dart",
         "entrySymbol": "TreeViewShowcase"
       }
     },
@@ -106,13 +92,10 @@
       "category": "widgets",
       "order": 6,
       "source": "pkgs/artisanal_widgets/example/tabs_nav/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/tabs_nav.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tabs_nav/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "tabs_nav",
-        "entrySource": "pkgs/artisanal_widgets/example/tabs_nav/main.dart",
         "entrySymbol": "TabsNavShowcase"
       }
     },
@@ -123,13 +106,11 @@
       "category": "widgets",
       "order": 7,
       "source": "pkgs/artisanal_widgets/example/selection/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/selection.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/selection/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "selection_widgets",
-        "entrySource": "pkgs/artisanal_widgets/example/selection/main.dart",
+        "bundle": "editors",
         "entrySymbol": "SelectionShowcase"
       }
     },
@@ -140,13 +121,11 @@
       "category": "widgets",
       "order": 8,
       "source": "pkgs/artisanal_widgets/example/progress_spinner/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/progress_spinner.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/progress_spinner/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "progress_spinner",
-        "entrySource": "pkgs/artisanal_widgets/example/progress_spinner/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ProgressSpinnerShowcase"
       }
     },
@@ -157,13 +136,11 @@
       "category": "widgets",
       "order": 9,
       "source": "pkgs/artisanal_widgets/example/slider/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/slider.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/slider/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "slider",
-        "entrySource": "pkgs/artisanal_widgets/example/slider/main.dart",
+        "bundle": "controls",
         "entrySymbol": "SliderShowcase"
       }
     },
@@ -174,13 +151,10 @@
       "category": "widgets",
       "order": 10,
       "source": "pkgs/artisanal_widgets/example/scroll/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/scroll.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/scroll/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "scroll",
-        "entrySource": "pkgs/artisanal_widgets/example/scroll/main.dart",
         "entrySymbol": "ScrollDemo"
       }
     },
@@ -190,9 +164,7 @@
       "tagline": "Browse project files with extension filtering.",
       "category": "widgets",
       "order": 11,
-      "source": "pkgs/artisanal_widgets/example/file_picker/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/file_picker.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/file_picker/main.dart"
+      "source": "pkgs/artisanal_widgets/example/file_picker/main.dart"
     },
     {
       "slug": "help-view",
@@ -201,13 +173,10 @@
       "category": "widgets",
       "order": 12,
       "source": "pkgs/artisanal_widgets/example/help_view/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/help_view.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/help_view/main.dart",
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "help_view",
-        "entrySource": "pkgs/artisanal_widgets/example/help_view/main.dart",
         "entrySymbol": "HelpViewShowcase"
       }
     },
@@ -217,9 +186,7 @@
       "tagline": "Compare plain, bordered and themed tables.",
       "category": "core",
       "order": 1,
-      "source": "pkgs/artisanal/example/lipgloss_table.dart",
-      "gif": "pkgs/artisanal/assets/lipgloss_table.gif",
-      "run": "dart run pkgs/artisanal/example/lipgloss_table.dart"
+      "source": "pkgs/artisanal/example/lipgloss_table.dart"
     },
     {
       "slug": "lipgloss-list",
@@ -227,9 +194,7 @@
       "tagline": "Format nested lists with custom markers and numbering.",
       "category": "core",
       "order": 2,
-      "source": "pkgs/artisanal/example/lipgloss_list.dart",
-      "gif": "pkgs/artisanal/assets/lipgloss_list.gif",
-      "run": "dart run pkgs/artisanal/example/lipgloss_list.dart"
+      "source": "pkgs/artisanal/example/lipgloss_list.dart"
     },
     {
       "slug": "lipgloss-tree",
@@ -237,9 +202,7 @@
       "tagline": "Draw a directory tree with styled branches.",
       "category": "core",
       "order": 3,
-      "source": "pkgs/artisanal/example/lipgloss_tree.dart",
-      "gif": "pkgs/artisanal/assets/lipgloss_tree.gif",
-      "run": "dart run pkgs/artisanal/example/lipgloss_tree.dart"
+      "source": "pkgs/artisanal/example/lipgloss_tree.dart"
     },
     {
       "slug": "charting-demo",
@@ -247,9 +210,7 @@
       "tagline": "Sparklines, line charts, histograms, heatmaps, ribbons, and pies.",
       "category": "core",
       "order": 4,
-      "source": "pkgs/artisanal/example/charting_demo.dart",
-      "gif": "pkgs/artisanal/assets/charting_demo.gif",
-      "run": "dart run pkgs/artisanal/example/charting_demo.dart"
+      "source": "pkgs/artisanal/example/charting_demo.dart"
     },
     {
       "slug": "markdown-showcase",
@@ -257,9 +218,7 @@
       "tagline": "The full MarkdownRenderer surface next to its Glamour-themed twin.",
       "category": "core",
       "order": 5,
-      "source": "pkgs/artisanal/example/markdown_showcase.dart",
-      "gif": "pkgs/artisanal/assets/markdown_showcase.gif",
-      "run": "dart run pkgs/artisanal/example/markdown_showcase.dart"
+      "source": "pkgs/artisanal/example/markdown_showcase.dart"
     },
     {
       "slug": "theme-integration-demo",
@@ -267,9 +226,7 @@
       "tagline": "One custom OutputTheme driving titles, tasks, spinners, and progress.",
       "category": "core",
       "order": 6,
-      "source": "pkgs/artisanal/example/theme_integration_demo.dart",
-      "gif": "pkgs/artisanal/assets/theme_integration_demo.gif",
-      "run": "dart run pkgs/artisanal/example/theme_integration_demo.dart"
+      "source": "pkgs/artisanal/example/theme_integration_demo.dart"
     },
     {
       "slug": "action_chip",
@@ -277,14 +234,12 @@
       "tagline": "Demonstrates ActionChip interaction callbacks.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/action_chip/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/action_chip.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/action_chip/main.dart",
       "order": 13,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "action_chip",
-        "entrySource": "pkgs/artisanal_widgets/example/action_chip/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ActionChipShowcase"
       }
     },
@@ -294,14 +249,12 @@
       "tagline": "Demonstrates AnimatedTint (animates between two colors) and FadeTint (fades a single color in/out). Press 'a' to restart AnimatedTint, 'f' to toggle FadeTint...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/animated_tint/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/animated_tint.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/animated_tint/main.dart",
       "order": 14,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "animated_tint",
-        "entrySource": "pkgs/artisanal_widgets/example/animated_tint/main.dart",
+        "bundle": "controls",
         "entrySymbol": "AnimatedTintDemo"
       }
     },
@@ -311,14 +264,11 @@
       "tagline": "Demonstrates the high-level app shell with title publishing, adaptive theming, and built-in navigator wiring.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/artisanal_app/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/artisanal_app.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/artisanal_app/main.dart",
       "order": 15,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "artisanal_app",
-        "entrySource": "pkgs/artisanal_widgets/example/artisanal_app/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -328,14 +278,11 @@
       "tagline": "Demonstrates AsciiText, StyledAsciiText, and the four built-in AsciiFont styles. Press 'f' to cycle fonts, 's' to toggle styled mode.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/ascii_text/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/ascii_text.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/ascii_text/main.dart",
       "order": 16,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "ascii_text",
-        "entrySource": "pkgs/artisanal_widgets/example/ascii_text/main.dart",
         "entrySymbol": "AsciiTextDemo"
       }
     },
@@ -345,15 +292,12 @@
       "tagline": "Demonstrates the Badge widget with per-side padding, width calculation, and various color configurations.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/badge_showcase.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/badge_showcase/main.dart",
       "order": 17,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "badge_showcase",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/badge_showcase/main.dart",
         "entrySymbol": "BadgeShowcase"
       }
     },
@@ -363,14 +307,11 @@
       "tagline": "Demonstrates blocking keyboard events from reaching child widgets. Toggle blocking on/off with 'b' and observe key events being consumed or passed through to...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/block_focus/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/block_focus.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/block_focus/main.dart",
       "order": 18,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "block_focus",
-        "entrySource": "pkgs/artisanal_widgets/example/block_focus/main.dart",
         "entrySymbol": "BlockFocusDemo"
       }
     },
@@ -380,14 +321,11 @@
       "tagline": "Demonstrates using Builder to create widgets with inline callbacks that have access to BuildContext.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/builder/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/builder.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/builder/main.dart",
       "order": 19,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "builder",
-        "entrySource": "pkgs/artisanal_widgets/example/builder/main.dart",
         "entrySymbol": "BuilderExample"
       }
     },
@@ -397,14 +335,11 @@
       "tagline": "Demonstrates container-style component widgets: Card, PanelBox (with title and actions), Frame, AlertBox (info/success/warning/error), and Toast.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/card_panel_frame.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
       "order": 20,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "card_panel_frame",
-        "entrySource": "pkgs/artisanal_widgets/example/card_panel_frame/main.dart",
         "entrySymbol": "CardPanelShowcase"
       }
     },
@@ -414,15 +349,13 @@
       "tagline": "Demonstrates all chart types: Sparkline, Line, Bar, Heatmap, Pie, and Ribbon. Uses tabs to switch between charts. The Line chart tab also shows ChartBuilder ...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/charting/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/charting.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/charting/main.dart",
       "order": 21,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "charting",
+        "bundle": "visuals",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/charting/main.dart",
         "entrySymbol": "ChartShowcase"
       }
     },
@@ -432,14 +365,12 @@
       "tagline": "Demonstrates Chip with avatar and delete action.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/chip/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/chip.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/chip/main.dart",
       "order": 22,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "chip",
-        "entrySource": "pkgs/artisanal_widgets/example/chip/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ChipShowcase"
       }
     },
@@ -449,14 +380,12 @@
       "tagline": "Demonstrates single-selection behavior with ChoiceChip.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/choice_chip/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/choice_chip.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/choice_chip/main.dart",
       "order": 23,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "choice_chip",
-        "entrySource": "pkgs/artisanal_widgets/example/choice_chip/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ChoiceChipShowcase"
       }
     },
@@ -466,14 +395,12 @@
       "tagline": "Demonstrates determinate and indeterminate CircularProgressIndicator.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/circular_progress_indicator.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
       "order": 24,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "circular_progress_indicator",
-        "entrySource": "pkgs/artisanal_widgets/example/circular_progress_indicator/main.dart",
+        "bundle": "controls",
         "entrySymbol": "CircularProgressIndicatorShowcase"
       }
     },
@@ -483,14 +410,11 @@
       "tagline": "Demonstrates using ClipRect to clip child content to a specified width and/or height without ellipsis.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/clip_rect/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/clip_rect.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/clip_rect/main.dart",
       "order": 25,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "clip_rect",
-        "entrySource": "pkgs/artisanal_widgets/example/clip_rect/main.dart",
         "entrySymbol": "ClipRectExample"
       }
     },
@@ -500,15 +424,13 @@
       "tagline": "Full code editor with diagnostics, save (ctrl+s), and navigation.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/code-editor/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/code-editor.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/code-editor/main.dart",
       "order": 26,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "code_editor",
+        "bundle": "editors",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/code-editor/main.dart",
         "entrySymbol": "CodeEditorDemoScreen"
       }
     },
@@ -518,14 +440,11 @@
       "tagline": "Demonstrates using ColoredBox to apply background colors to child widgets.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/colored_box/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/colored_box.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/colored_box/main.dart",
       "order": 27,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "colored_box",
-        "entrySource": "pkgs/artisanal_widgets/example/colored_box/main.dart",
         "entrySymbol": "ColoredBoxExample"
       }
     },
@@ -535,14 +454,11 @@
       "tagline": "Demonstrates the CommandPalette widget with Bayesian scoring, tag matching, and incremental filtering. Open with Ctrl+P or 'p'. The palette uses Bayesian sco...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/command_palette/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/command_palette.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/command_palette/main.dart",
       "order": 28,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "command_palette",
-        "entrySource": "pkgs/artisanal_widgets/example/command_palette/main.dart",
         "entrySymbol": "CommandPaletteShowcase"
       }
     },
@@ -552,14 +468,11 @@
       "tagline": "Demonstrates Container, Align, Center, Padding, SizedBox, ConstrainedBox, and ShrinkWrap widgets.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/container_align/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/container_align.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/container_align/main.dart",
       "order": 29,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "container_align",
-        "entrySource": "pkgs/artisanal_widgets/example/container_align/main.dart",
         "entrySymbol": "ContainerAlignShowcase"
       }
     },
@@ -569,14 +482,11 @@
       "tagline": "Demonstrates DataTable with all border styles (normal, rounded, heavy, dashed, ascii), custom header/cell styling, and dynamic row management.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/data_table/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/data_table.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/data_table/main.dart",
       "order": 30,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "data_table",
-        "entrySource": "pkgs/artisanal_widgets/example/data_table/main.dart",
         "entrySymbol": "DataTableShowcase"
       }
     },
@@ -586,15 +496,13 @@
       "tagline": "Matches the Frankentui ftui-demo-showcase DataViz screen layout: Top: Sparklines | Bar Chart (Grouped) | Spectrum Bars (Stacked) Middle: Line Chart (Multi-se...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/dataviz/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/dataviz.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/dataviz/main.dart",
       "order": 31,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "dataviz",
+        "bundle": "visuals",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/dataviz/main.dart",
         "entrySymbol": "DataVizDemo"
       }
     },
@@ -604,15 +512,12 @@
       "tagline": "REPL-style debug console docked inside a widget app.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/debug_console/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/debug_console.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/debug_console/main.dart",
       "order": 32,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "debug_console",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/debug_console/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -622,14 +527,11 @@
       "tagline": "Demonstrates the built-in debug overlay via WidgetApp's debugOverlay parameter and the F12 toggle. Also shows manual PerformanceOverlay usage for the simpler...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/debug_overlay/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/debug_overlay.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/debug_overlay/main.dart",
       "order": 33,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "debug_overlay",
-        "entrySource": "pkgs/artisanal_widgets/example/debug_overlay/main.dart",
         "entrySymbol": "DebugOverlayDemo"
       }
     },
@@ -639,14 +541,11 @@
       "tagline": "Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/decision_card/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/decision_card.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/decision_card/main.dart",
       "order": 34,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "decision_card",
-        "entrySource": "pkgs/artisanal_widgets/example/decision_card/main.dart",
         "entrySymbol": "DecisionCardShowcase"
       }
     },
@@ -656,14 +555,11 @@
       "tagline": "Demonstrates using DecoratedBox to apply Decoration and BoxDecoration to child widgets, including borders, backgrounds, and foreground positioning.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/decorated_box/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/decorated_box.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/decorated_box/main.dart",
       "order": 35,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "decorated_box",
-        "entrySource": "pkgs/artisanal_widgets/example/decorated_box/main.dart",
         "entrySymbol": "DecoratedBoxExample"
       }
     },
@@ -673,14 +569,11 @@
       "tagline": "Demonstrates border presets, borderRadius, gradient, and combinations. Cards are laid out with Wrap so they reflow as the terminal is resized.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/decoration/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/decoration.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/decoration/main.dart",
       "order": 36,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "decoration",
-        "entrySource": "pkgs/artisanal_widgets/example/decoration/main.dart",
         "entrySymbol": "DecorationShowcase"
       }
     },
@@ -690,14 +583,11 @@
       "tagline": "Demonstrates drag gestures with the recognizer-based gesture system: - Draggable slider with live value feedback - Resizable split-pane with drag handle - Mo...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/drag/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/drag.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/drag/main.dart",
       "order": 37,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "drag",
-        "entrySource": "pkgs/artisanal_widgets/example/drag/main.dart",
         "entrySymbol": "DragDemo"
       }
     },
@@ -707,14 +597,11 @@
       "tagline": "Demonstrates DropdownButton and DropdownMenuItem selection behavior.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/dropdown_button/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/dropdown_button.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/dropdown_button/main.dart",
       "order": 38,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "dropdown_button",
-        "entrySource": "pkgs/artisanal_widgets/example/dropdown_button/main.dart",
         "entrySymbol": "DropdownButtonShowcase"
       }
     },
@@ -724,15 +611,13 @@
       "tagline": "Live surface for the shared editor-core work.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/editor-core-playground.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
       "order": 39,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "editor_core_playground",
+        "bundle": "editors",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/editor-core-playground/main.dart",
         "entrySymbol": "EditorCorePlaygroundScreen"
       }
     },
@@ -742,14 +627,11 @@
       "tagline": "Demonstrates the global error boundary in WidgetApp. Unhandled exceptions during update/build no longer crash the TUI. Instead, an error screen is shown with...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/error_recovery/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/error_recovery.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/error_recovery/main.dart",
       "order": 40,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "error_recovery",
-        "entrySource": "pkgs/artisanal_widgets/example/error_recovery/main.dart",
         "entrySymbol": "ErrorRecoveryDemo"
       }
     },
@@ -759,14 +641,11 @@
       "tagline": "Demonstrates the TUIErrorWidget for displaying error messages with optional details and icon. Press 'd' to toggle details, 'i' to toggle icon.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/error_widget/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/error_widget.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/error_widget/main.dart",
       "order": 41,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "error_widget",
-        "entrySource": "pkgs/artisanal_widgets/example/error_widget/main.dart",
         "entrySymbol": "ErrorWidgetDemo"
       }
     },
@@ -776,14 +655,11 @@
       "tagline": "Demonstrates the FadeModalBarrier widget that overlays a semi-transparent barrier over content. Press 'm' to toggle visibility, 'd' to toggle dismissible mode.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/fade_modal_barrier.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
       "order": 42,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "fade_modal_barrier",
-        "entrySource": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
         "entrySymbol": "FadeModalBarrierDemo"
       }
     },
@@ -793,14 +669,12 @@
       "tagline": "Demonstrates multi-selection behavior with FilterChip.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/filter_chip/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/filter_chip.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/filter_chip/main.dart",
       "order": 43,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "filter_chip",
-        "entrySource": "pkgs/artisanal_widgets/example/filter_chip/main.dart",
+        "bundle": "controls",
         "entrySymbol": "FilterChipShowcase"
       }
     },
@@ -810,14 +684,11 @@
       "tagline": "Demonstrates Flexible, Expanded, Flex, and Spacer widgets. Shows how flex distribution works in Row and Column.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/flex_layout/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/flex_layout.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/flex_layout/main.dart",
       "order": 44,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "flex_layout",
-        "entrySource": "pkgs/artisanal_widgets/example/flex_layout/main.dart",
         "entrySymbol": "FlexShowcase"
       }
     },
@@ -827,14 +698,11 @@
       "tagline": "Keyboard focus traversal across widgets and scopes.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/focus/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/focus.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/focus/main.dart",
       "order": 45,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "focus",
-        "entrySource": "pkgs/artisanal_widgets/example/focus/main.dart",
         "entrySymbol": "FocusDemo"
       }
     },
@@ -844,14 +712,11 @@
       "tagline": "Demonstrates GestureDetector (tap, drag, wheel), MouseRegion (hover enter/exit), and Zone widgets with interactive feedback.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/gesture/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/gesture.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/gesture/main.dart",
       "order": 46,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "gesture",
-        "entrySource": "pkgs/artisanal_widgets/example/gesture/main.dart",
         "entrySymbol": "GestureShowcase"
       }
     },
@@ -861,14 +726,12 @@
       "tagline": "Demonstrates GitDiffViewer widget with a hardcoded sample diff. Scroll with j/k or pgup/pgdn. Press q to quit. Light-theme diff styles.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/git-diff/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/git-diff.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/git-diff/main.dart",
       "order": 47,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "git_diff",
-        "entrySource": "pkgs/artisanal_widgets/example/git-diff/main.dart",
+        "bundle": "editors",
         "entrySymbol": "DiffShowcase"
       }
     },
@@ -878,14 +741,11 @@
       "tagline": "Demonstrates the HistoryPanel widget with undo/redo stacks, compact and full modes, custom icons, marker text, and styling.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/history_panel/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/history_panel.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/history_panel/main.dart",
       "order": 48,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "history_panel",
-        "entrySource": "pkgs/artisanal_widgets/example/history_panel/main.dart",
         "entrySymbol": "HistoryPanelShowcase"
       }
     },
@@ -895,8 +755,6 @@
       "tagline": "Minimal hot-reload harness (needs --enable-vm-service).",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/hot_reload_test/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/hot_reload_test.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/hot_reload_test/main.dart",
       "order": 49
     },
     {
@@ -905,14 +763,11 @@
       "tagline": "Text with clickable terminal hyperlinks.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/hyperlink_text.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
       "order": 50,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "hyperlink_text",
-        "entrySource": "pkgs/artisanal_widgets/example/hyperlink_text/main.dart",
         "entrySymbol": "HyperlinkTextShowcase"
       }
     },
@@ -922,14 +777,12 @@
       "tagline": "Demonstrates the Image widget with MemoryImage, UV-backed auto protocol selection, and various BoxFit modes. Uses package:image to generate a synthetic gradi...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/image/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/image.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/image/main.dart",
       "order": 51,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "image",
-        "entrySource": "pkgs/artisanal_widgets/example/image/main.dart",
+        "bundle": "editors",
         "entrySymbol": "ImageDemo",
         "port": "image"
       }
@@ -940,8 +793,6 @@
       "tagline": "Detects terminal image support: Kitty, Sixel, iTerm2, half-blocks.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/image_probe/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/image_probe.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/image_probe/main.dart",
       "order": 52
     },
     {
@@ -950,14 +801,12 @@
       "tagline": "Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete AnimatedBox that animates width changes. Press +/- to change width, 'c' to cycle col...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/implicitly_animated.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
       "order": 53,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "implicitly_animated",
-        "entrySource": "pkgs/artisanal_widgets/example/implicitly_animated/main.dart",
+        "bundle": "controls",
         "entrySymbol": "ImplicitlyAnimatedDemo"
       }
     },
@@ -967,14 +816,11 @@
       "tagline": "Theme and data propagation down the widget tree.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/inherited-widget/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/inherited-widget.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/inherited-widget/main.dart",
       "order": 54,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "inherited_widget",
-        "entrySource": "pkgs/artisanal_widgets/example/inherited-widget/main.dart",
         "entrySymbol": "ThemeHost"
       }
     },
@@ -984,14 +830,11 @@
       "tagline": "The dashboard stays pinned to the bottom of the primary screen while build output flows into native terminal scrollback through Cmd.println.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/inline_build_monitor.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
       "order": 55,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "inline_build_monitor",
-        "entrySource": "pkgs/artisanal_widgets/example/inline_build_monitor/main.dart",
         "entrySymbol": "InlineBuildMonitorApp"
       }
     },
@@ -1001,15 +844,12 @@
       "tagline": "Runs a widget-based dashboard in the primary screen's bottom rows while streaming log lines above it through Cmd.println.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/inline_status_dashboard.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
       "order": 56,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "inline_status_dashboard",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/inline_status_dashboard/main.dart",
         "entrySymbol": "InlineWidgetDashboardApp"
       }
     },
@@ -1019,14 +859,12 @@
       "tagline": "Demonstrates InputChip selection, press, and delete behavior.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/input_chip/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/input_chip.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/input_chip/main.dart",
       "order": 57,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "input_chip",
-        "entrySource": "pkgs/artisanal_widgets/example/input_chip/main.dart",
+        "bundle": "controls",
         "entrySymbol": "InputChipShowcase"
       }
     },
@@ -1036,14 +874,11 @@
       "tagline": "Core layout building blocks composed in one screen.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/layout/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/layout.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/layout/main.dart",
       "order": 58,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "layout_widgets",
-        "entrySource": "pkgs/artisanal_widgets/example/layout/main.dart",
         "entrySymbol": "LayoutShowcase"
       }
     },
@@ -1053,14 +888,11 @@
       "tagline": "Demonstrates using LayoutBuilder to build responsive layouts based on available constraints from MediaQuery.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/layout_builder/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/layout_builder.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/layout_builder/main.dart",
       "order": 59,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "layout_builder",
-        "entrySource": "pkgs/artisanal_widgets/example/layout_builder/main.dart",
         "entrySymbol": "LayoutBuilderExample"
       }
     },
@@ -1070,14 +902,11 @@
       "tagline": "Demonstrates the LimitedBox widget which limits its child's size only when the parent provides no constraints. Shows different maxWidth and maxHeight configu...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/limited_box/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/limited_box.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/limited_box/main.dart",
       "order": 60,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "limited_box",
-        "entrySource": "pkgs/artisanal_widgets/example/limited_box/main.dart",
         "entrySymbol": "LimitedBoxDemo"
       }
     },
@@ -1087,14 +916,12 @@
       "tagline": "Demonstrates determinate and indeterminate LinearProgressIndicator.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/linear_progress_indicator.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
       "order": 61,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "linear_progress_indicator",
-        "entrySource": "pkgs/artisanal_widgets/example/linear_progress_indicator/main.dart",
+        "bundle": "controls",
         "entrySymbol": "LinearProgressIndicatorShowcase"
       }
     },
@@ -1104,14 +931,11 @@
       "tagline": "Demonstrates ListTile variants, Accordion (controlled expand/collapse), ExpansionTile with CheckboxListTile/SwitchListTile/RadioListTile, and Tooltip (hover ...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/list_accordion/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/list_accordion.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/list_accordion/main.dart",
       "order": 62,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "list_accordion",
-        "entrySource": "pkgs/artisanal_widgets/example/list_accordion/main.dart",
         "entrySymbol": "ListAccordionShowcase"
       }
     },
@@ -1121,15 +945,13 @@
       "tagline": "Markdown editing with live preview.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/markdown-editor.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/markdown-editor/main.dart",
       "order": 63,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "markdown_editor",
+        "bundle": "editors",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/markdown-editor/main.dart",
         "entrySymbol": "MarkdownEditorDemo"
       }
     },
@@ -1139,14 +961,12 @@
       "tagline": "Demonstrates the MarkdownText widget rendering different Markdown content. Press 't' to cycle through content tabs showing headings, formatting, code blocks,...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/markdown_text/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/markdown_text.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/markdown_text/main.dart",
       "order": 64,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "markdown_text",
-        "entrySource": "pkgs/artisanal_widgets/example/markdown_text/main.dart",
+        "bundle": "editors",
         "entrySymbol": "MarkdownTextDemo"
       }
     },
@@ -1156,14 +976,11 @@
       "tagline": "Demonstrates MetricDisplay with various metric values, units, trend indicators, and dynamic value updates.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/metric_display/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/metric_display.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/metric_display/main.dart",
       "order": 65,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "metric_display",
-        "entrySource": "pkgs/artisanal_widgets/example/metric_display/main.dart",
         "entrySymbol": "MetricDisplayShowcase"
       }
     },
@@ -1173,14 +990,11 @@
       "tagline": "Demonstrates Modal dialog overlay and Drawer side panel, both with dismiss handling and interactive open/close.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/modal_drawer/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/modal_drawer.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/modal_drawer/main.dart",
       "order": 66,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "modal_drawer",
-        "entrySource": "pkgs/artisanal_widgets/example/modal_drawer/main.dart",
         "entrySymbol": "ModalDrawerShowcase"
       }
     },
@@ -1190,14 +1004,11 @@
       "tagline": "Demonstrates the Navigator widget for stack-based page navigation. Features push, pop, named routes, push result handling, and popUntil. Controls: Enter = pu...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/navigator/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/navigator.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/navigator/main.dart",
       "order": 67,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "navigator",
-        "entrySource": "pkgs/artisanal_widgets/example/navigator/main.dart",
         "entrySymbol": "NavigatorDemo"
       }
     },
@@ -1207,8 +1018,6 @@
       "tagline": "Demonstrates an OpenCode-style chat interface built with artisanal_widgets: session header, scrollable message body with text/tool/reasoning parts, prompt in...",
       "category": "widgets",
       "source": "apps/opencode/bin/opencode.dart",
-      "gif": "pkgs/artisanal_widgets/assets/opencode.gif",
-      "run": "dart run apps/opencode/bin/opencode.dart",
       "order": 68
     },
     {
@@ -1217,14 +1026,11 @@
       "tagline": "Demonstrates how OverflowBox overrides child constraints and how SizedOverflowBox provides a fixed size while allowing children to overflow.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/overflow_box/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/overflow_box.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/overflow_box/main.dart",
       "order": 69,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "overflow_box",
-        "entrySource": "pkgs/artisanal_widgets/example/overflow_box/main.dart",
         "entrySymbol": "OverflowBoxDemo"
       }
     },
@@ -1234,14 +1040,11 @@
       "tagline": "Demonstrates the Overlay and OverlayEntry widgets for managing layered content. Press 'a' to add an entry, 'r' to remove the last entry, 'c' to clear all ent...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/overlay/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/overlay.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/overlay/main.dart",
       "order": 70,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "overlay",
-        "entrySource": "pkgs/artisanal_widgets/example/overlay/main.dart",
         "entrySymbol": "OverlayDemo"
       }
     },
@@ -1251,8 +1054,6 @@
       "tagline": "Demonstrates PopupMenuButton, PopupMenuItem, CheckedPopupMenuItem, and PopupMenuDivider.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/popup_menu_button/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/popup_menu_button.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/popup_menu_button/main.dart",
       "order": 71
     },
     {
@@ -1261,14 +1062,11 @@
       "tagline": "Demonstrates all ProgressStyle variants, label positioning, custom borders, and labelFormat callbacks.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/progress_styles/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/progress_styles.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/progress_styles/main.dart",
       "order": 72,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "progress_styles",
-        "entrySource": "pkgs/artisanal_widgets/example/progress_styles/main.dart",
         "entrySymbol": "ProgressStylesExample"
       }
     },
@@ -1278,14 +1076,12 @@
       "tagline": "Demonstrates RangeSlider mouse and keyboard interactions.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/range_slider/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/range_slider.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/range_slider/main.dart",
       "order": 73,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "range_slider",
-        "entrySource": "pkgs/artisanal_widgets/example/range_slider/main.dart",
+        "bundle": "controls",
         "entrySymbol": "RangeSliderShowcase"
       }
     },
@@ -1295,8 +1091,6 @@
       "tagline": "Hot-reload host shell for widget apps.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/reload/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/reload.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/reload/main.dart",
       "order": 74
     },
     {
@@ -1305,14 +1099,11 @@
       "tagline": "Demonstrates nested styled text spans, text alignment (left/center/right), and overflow modes (clip/ellipsis).",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/rich_text/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/rich_text.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/rich_text/main.dart",
       "order": 75,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "rich_text",
-        "entrySource": "pkgs/artisanal_widgets/example/rich_text/main.dart",
         "entrySymbol": "RichTextDemo"
       }
     },
@@ -1322,14 +1113,11 @@
       "tagline": "Demonstrates Row, Column, HBox, VBox with gap, mainAxisAlignment, crossAxisAlignment, and mainAxisSize options.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/row_column/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/row_column.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/row_column/main.dart",
       "order": 76,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "row_column",
-        "entrySource": "pkgs/artisanal_widgets/example/row_column/main.dart",
         "entrySymbol": "RowColumnShowcase"
       }
     },
@@ -1339,14 +1127,11 @@
       "tagline": "Demonstrates ScrollArea (simple scrollable container with optional scrollbar), ScrollView, and SingleChildScrollView widgets.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/scroll_area/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/scroll_area.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/scroll_area/main.dart",
       "order": 77,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "scroll_area",
-        "entrySource": "pkgs/artisanal_widgets/example/scroll_area/main.dart",
         "entrySymbol": "ScrollAreaShowcase"
       }
     },
@@ -1356,14 +1141,11 @@
       "tagline": "Demonstrates the new SparklineChart features: - Color gradient (low → high value coloring) - Configurable baseline (values at/below render as empty) - Explic...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/sparkline_enhancements.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
       "order": 78,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "sparkline_enhancements",
-        "entrySource": "pkgs/artisanal_widgets/example/sparkline_enhancements/main.dart",
         "entrySymbol": "SparklineEnhancementsShowcase"
       }
     },
@@ -1373,14 +1155,11 @@
       "tagline": "Demonstrates SplitView (horizontal/vertical with flex ratios), Sidebar (left/right side panels with fixed width).",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/splitview_sidebar.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
       "order": 79,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "splitview_sidebar",
-        "entrySource": "pkgs/artisanal_widgets/example/splitview_sidebar/main.dart",
         "entrySymbol": "SplitViewShowcase"
       }
     },
@@ -1390,14 +1169,11 @@
       "tagline": "Demonstrates Stack, Positioned, Visibility, and Opacity widgets.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/stack/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/stack.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/stack/main.dart",
       "order": 80,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "stack",
-        "entrySource": "pkgs/artisanal_widgets/example/stack/main.dart",
         "entrySymbol": "StackShowcase"
       }
     },
@@ -1407,14 +1183,11 @@
       "tagline": "Demonstrates the Badge widget with per-side padding and width calculation, and the StatusLine widget with 3-region layout (left/center/right), typed StatusIt...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/status_line/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/status_line.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/status_line/main.dart",
       "order": 81,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "status_line",
-        "entrySource": "pkgs/artisanal_widgets/example/status_line/main.dart",
         "entrySymbol": "StatusLineShowcase"
       }
     },
@@ -1424,14 +1197,11 @@
       "tagline": "Demonstrates StepIndicator with all step statuses (pending, active, completed, error, skipped), descriptions, and dynamic step progression.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/step_indicator/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/step_indicator.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/step_indicator/main.dart",
       "order": 82,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "step_indicator",
-        "entrySource": "pkgs/artisanal_widgets/example/step_indicator/main.dart",
         "entrySymbol": "StepIndicatorShowcase"
       }
     },
@@ -1441,14 +1211,11 @@
       "tagline": "Demonstrates Text, Text.rich, TextSpan, Label, TextAlign, TextOverflow, and styled text with theme typography.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/text/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/text.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text/main.dart",
       "order": 83,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "text",
-        "entrySource": "pkgs/artisanal_widgets/example/text/main.dart",
         "entrySymbol": "TextShowcase"
       }
     },
@@ -1458,15 +1225,13 @@
       "tagline": "Multi-line text editor with selection and clipboard.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/text-editor/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/text-editor.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text-editor/main.dart",
       "order": 84,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "text_editor",
+        "bundle": "editors",
         "height": 800,
-        "entrySource": "pkgs/artisanal_widgets/example/text-editor/main.dart",
         "entrySymbol": "TextEditorDemoScreen"
       }
     },
@@ -1476,14 +1241,11 @@
       "tagline": "Demonstrates immutable text declarations, Style composition, nested span inheritance and resets, selectable text, decorations, and ASCII-art fonts.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/text_style/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/text_style.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/text_style/main.dart",
       "order": 85,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "text_style",
-        "entrySource": "pkgs/artisanal_widgets/example/text_style/main.dart",
         "entrySymbol": "TextStyleShowcase"
       }
     },
@@ -1493,14 +1255,11 @@
       "tagline": "Demonstrates Theme (dark/light/adaptive), ThemeScope for propagating themes down the widget tree, theme color palette, typography styles, and MediaQuery for ...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/theme/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/theme.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/theme/main.dart",
       "order": 86,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "theme",
-        "entrySource": "pkgs/artisanal_widgets/example/theme/main.dart",
         "entrySymbol": "ThemeShowcase"
       }
     },
@@ -1510,14 +1269,11 @@
       "tagline": "Demonstrates the Tint widget with different colors and opacity levels. Cycle through colors with 'c' and adjust opacity with +/-.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/tint/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/tint.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tint/main.dart",
       "order": 87,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "tint",
-        "entrySource": "pkgs/artisanal_widgets/example/tint/main.dart",
         "entrySymbol": "TintDemo"
       }
     },
@@ -1527,8 +1283,6 @@
       "tagline": "Tooltip demo with trace recording and replay.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/tooltip_trace/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/tooltip_trace.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/tooltip_trace/main.dart",
       "order": 88
     },
     {
@@ -1537,14 +1291,11 @@
       "tagline": "Demonstrates the Transform widget with translate, flipHorizontal, and flipVertical operations. Press 'h' to toggle horizontal flip, 'v' to toggle vertical fl...",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/transform/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/transform.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/transform/main.dart",
       "order": 89,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "transform",
-        "entrySource": "pkgs/artisanal_widgets/example/transform/main.dart",
         "entrySymbol": "TransformDemo"
       }
     },
@@ -1554,14 +1305,12 @@
       "tagline": "Ultraviolet effects applied to widget subtrees.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/uv_effects/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/uv_effects.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/uv_effects/main.dart",
       "order": 90,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "uv_effects",
-        "entrySource": "pkgs/artisanal_widgets/example/uv_effects/main.dart",
+        "bundle": "visuals",
         "entrySymbol": "UvEffectsDemo"
       }
     },
@@ -1571,14 +1320,11 @@
       "tagline": "Demonstrates using VerticalDivider to separate content horizontally with various characters, heights, and styles.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/vertical_divider/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/vertical_divider.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/vertical_divider/main.dart",
       "order": 91,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "vertical_divider",
-        "entrySource": "pkgs/artisanal_widgets/example/vertical_divider/main.dart",
         "entrySymbol": "VerticalDividerExample"
       }
     },
@@ -1588,14 +1334,11 @@
       "tagline": "The classic counter app running on the WidgetApp shell.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/widget-app/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/widget-app.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/widget-app/main.dart",
       "order": 92,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "widget_app",
-        "entrySource": "pkgs/artisanal_widgets/example/widget-app/main.dart",
         "entrySymbol": "CounterApp"
       }
     },
@@ -1605,14 +1348,11 @@
       "tagline": "Demonstrates a fixed terminal viewport, cell shadows, UV buffer filters, structured table cells, and the monthly calendar.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/widget_features/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/widget_features.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/widget_features/main.dart",
       "order": 93,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "widget_features",
-        "entrySource": "pkgs/artisanal_widgets/example/widget_features/main.dart",
         "entrySymbol": "FeatureShowcase"
       }
     },
@@ -1622,14 +1362,11 @@
       "tagline": "Multi-step project-creation wizard with validation.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/wizard/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/wizard.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/wizard/main.dart",
       "order": 94,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "wizard",
-        "entrySource": "pkgs/artisanal_widgets/example/wizard/main.dart",
         "entrySymbol": "WizardShowcaseScreen"
       }
     },
@@ -1639,14 +1376,11 @@
       "tagline": "Demonstrates Wrap with spacing/runSpacing, Divider, Icon with built-in Icons constants, Spacer, and ShrinkWrap widgets.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/wrap_divider/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/wrap_divider.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/wrap_divider/main.dart",
       "order": 95,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "wrap_divider",
-        "entrySource": "pkgs/artisanal_widgets/example/wrap_divider/main.dart",
         "entrySymbol": "WrapDividerShowcase"
       }
     },
@@ -1656,8 +1390,6 @@
       "tagline": "Composited terminal images with capability-based protocol detection.",
       "category": "core",
       "source": "pkgs/artisanal/example/compositor_image_demo.dart",
-      "gif": "pkgs/artisanal/assets/compositor_image_demo.gif",
-      "run": "dart run pkgs/artisanal/example/compositor_image_demo.dart",
       "order": 7
     },
     {
@@ -1666,8 +1398,6 @@
       "tagline": "Text-buffer primitives: cursor, selection, undo/redo, and journals.",
       "category": "core",
       "source": "pkgs/artisanal/example/editor_core_demo.dart",
-      "gif": "pkgs/artisanal/assets/editor_core_demo.gif",
-      "run": "dart run pkgs/artisanal/example/editor_core_demo.dart",
       "order": 8
     },
     {
@@ -1676,8 +1406,6 @@
       "tagline": "The fluent Style builder: basic styling and semantic colors.",
       "category": "core",
       "source": "pkgs/artisanal/example/fluent_style_example.dart",
-      "gif": "pkgs/artisanal/assets/fluent_style_example.gif",
-      "run": "dart run pkgs/artisanal/example/fluent_style_example.dart",
       "order": 9
     },
     {
@@ -1686,8 +1414,6 @@
       "tagline": "Kitty graphics-protocol image demo.",
       "category": "core",
       "source": "pkgs/artisanal/example/kitty_image_demo.dart",
-      "gif": "pkgs/artisanal/assets/kitty_image_demo.gif",
-      "run": "dart run pkgs/artisanal/example/kitty_image_demo.dart",
       "order": 10
     },
     {
@@ -1696,8 +1422,6 @@
       "tagline": "Angle-bracket console tags (`<info>` etc.) with Console integration.",
       "category": "core",
       "source": "pkgs/artisanal/example/lipgloss_console_tags.dart",
-      "gif": "pkgs/artisanal/assets/lipgloss_console_tags.gif",
-      "run": "dart run pkgs/artisanal/example/lipgloss_console_tags.dart",
       "order": 11
     },
     {
@@ -1706,8 +1430,6 @@
       "tagline": "Arrange tabs, a dialog and status messages in a responsive layout.",
       "category": "core",
       "source": "pkgs/artisanal/example/lipgloss_layout.dart",
-      "gif": "pkgs/artisanal/assets/lipgloss_layout.gif",
-      "run": "dart run pkgs/artisanal/example/lipgloss_layout.dart",
       "order": 12
     },
     {
@@ -1716,8 +1438,6 @@
       "tagline": "Render capture: generations, parsed lines, structured reports.",
       "category": "core",
       "source": "pkgs/artisanal/example/render_recorder_demo.dart",
-      "gif": "pkgs/artisanal/assets/render_recorder_demo.gif",
-      "run": "dart run pkgs/artisanal/example/render_recorder_demo.dart",
       "order": 13
     },
     {
@@ -1726,8 +1446,6 @@
       "tagline": "Knight Rider scanner spinner in styles and colors.",
       "category": "core",
       "source": "pkgs/artisanal/example/scanner_demo.dart",
-      "gif": "pkgs/artisanal/assets/scanner_demo.gif",
-      "run": "dart run pkgs/artisanal/example/scanner_demo.dart",
       "order": 14
     },
     {
@@ -1736,8 +1454,6 @@
       "tagline": "Inline spinners that stay visible or vanish on completion.",
       "category": "core",
       "source": "pkgs/artisanal/example/inline_animation_demo.dart",
-      "gif": "pkgs/artisanal/assets/inline_animation_demo.gif",
-      "run": "dart run pkgs/artisanal/example/inline_animation_demo.dart",
       "order": 15
     },
     {
@@ -1746,14 +1462,11 @@
       "tagline": "Counter with the debug overlay; press m to cycle modes.",
       "category": "core",
       "source": "pkgs/artisanal/example/devtools_demo.dart",
-      "gif": "pkgs/artisanal/assets/devtools_demo.gif",
-      "run": "dart run pkgs/artisanal/example/devtools_demo.dart",
       "order": 16,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "devtools_demo",
-        "entrySource": "pkgs/artisanal/example/devtools_demo.dart",
         "entrySymbol": "DemoModel",
         "modelFactory": "initial"
       }
@@ -1764,8 +1477,6 @@
       "tagline": "Fuzzy multi-select prompt over a fruit list.",
       "category": "core",
       "source": "pkgs/artisanal/example/multi_search_demo.dart",
-      "gif": "pkgs/artisanal/assets/multi_search_demo.gif",
-      "run": "dart run pkgs/artisanal/example/multi_search_demo.dart",
       "order": 17
     },
     {
@@ -1774,13 +1485,12 @@
       "tagline": "UV metrics dashboard with live telemetry pages.",
       "category": "core",
       "source": "pkgs/artisanal/example/uv_tui_demo.dart",
-      "gif": "pkgs/artisanal/assets/uv_tui_demo.gif",
-      "run": "dart run pkgs/artisanal/example/uv_tui_demo.dart",
       "order": 18,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "uv_tui_demo",
+        "bundle": "dashboard",
         "entrySource": "pkgs/artisanal/example/uv_tui_demo/model.dart",
         "entrySymbol": "NexusModel",
         "modelFactory": "initial",
@@ -1793,14 +1503,11 @@
       "tagline": "Switch between the normal terminal and the alternate screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/altscreen-toggle/altscreen-toggle.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
       "order": 1,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "altscreen_toggle",
-        "entrySource": "pkgs/artisanal/example/tui/examples/altscreen-toggle/main.dart",
         "entrySymbol": "AltScreenModel"
       }
     },
@@ -1810,8 +1517,6 @@
       "tagline": "The autocomplete example shows tab-completion in a text input.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/autocomplete/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/autocomplete/autocomplete.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/autocomplete/main.dart",
       "order": 2
     },
     {
@@ -1820,14 +1525,11 @@
       "tagline": "The border_showcase example shows border styles, titles, and colors.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/border_showcase/border_showcase.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
       "order": 3,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_border_showcase",
-        "entrySource": "pkgs/artisanal/example/tui/examples/border_showcase/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -1837,14 +1539,11 @@
       "tagline": "The cellbuffer example demonstrates low-level cell-buffer rendering.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/cellbuffer/cellbuffer.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
       "order": 4,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "cellbuffer",
-        "entrySource": "pkgs/artisanal/example/tui/examples/cellbuffer/main.dart",
         "entrySymbol": "CellbufferModel"
       }
     },
@@ -1854,14 +1553,11 @@
       "tagline": "Compose messages in a multiline text area and send them to the chat.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/chat/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/chat/chat.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/chat/main.dart",
       "order": 5,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "chat",
-        "entrySource": "pkgs/artisanal/example/tui/examples/chat/main.dart",
         "entrySymbol": "createBrowserModel",
         "port": "chat"
       }
@@ -1872,14 +1568,11 @@
       "tagline": "The components-host example hosts view components in a demo shell.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/components-host/components-host.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/components-host/main.dart",
       "order": 6,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "components_host",
-        "entrySource": "pkgs/artisanal/example/tui/examples/components-host/main.dart",
         "entrySymbol": "createBrowserModel",
         "port": "components"
       }
@@ -1890,14 +1583,11 @@
       "tagline": "Switch between a spinner and a timer while keeping each component’s state.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/composable-views/composable-views.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/composable-views/main.dart",
       "order": 7,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "composable_views",
-        "entrySource": "pkgs/artisanal/example/tui/examples/composable-views/main.dart",
         "entrySymbol": "ComposableViewsModel",
         "modelFactory": "initial"
       }
@@ -1908,14 +1598,11 @@
       "tagline": "Validate card details as you move through a multi-step form.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/credit-card-form/credit-card-form.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
       "order": 8,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "credit_card_form",
-        "entrySource": "pkgs/artisanal/example/tui/examples/credit-card-form/main.dart",
         "entrySymbol": "CreditCardModel",
         "modelFactory": "initial"
       }
@@ -1926,14 +1613,11 @@
       "tagline": "Wait for typing to pause before processing the latest input.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/debounce/debounce.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/debounce/main.dart",
       "order": 9,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "debounce",
-        "entrySource": "pkgs/artisanal/example/tui/examples/debounce/main.dart",
         "entrySymbol": "DebounceModel"
       }
     },
@@ -1943,8 +1627,6 @@
       "tagline": "The evidence-logging examples show how to emit runtime TuiEvidence records to JSONL and how to parse them with TuiEvidence.tryParseLine.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/evidence-logging/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/evidence-logging/evidence-logging.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/evidence-logging/main.dart",
       "order": 10
     },
     {
@@ -1953,8 +1635,6 @@
       "tagline": "Launch an external editor and resume the terminal app when it closes.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/exec/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/exec/exec.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/exec/main.dart",
       "order": 11
     },
     {
@@ -1963,14 +1643,11 @@
       "tagline": "Watch a pair of eyes blink.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/eyes/eyes.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/eyes/main.dart",
       "order": 12,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "eyes",
-        "entrySource": "pkgs/artisanal/example/tui/examples/eyes/main.dart",
         "entrySymbol": "EyesModel",
         "modelFactory": "initial"
       }
@@ -1981,8 +1658,6 @@
       "tagline": "Browse directories and select a file.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/file-picker/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/file-picker/file-picker.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/file-picker/main.dart",
       "order": 13
     },
     {
@@ -1991,14 +1666,11 @@
       "tagline": "The focus-blur example reports terminal focus and blur events.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/focus-blur/focus-blur.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
       "order": 14,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "focus_blur",
-        "entrySource": "pkgs/artisanal/example/tui/examples/focus-blur/main.dart",
         "entrySymbol": "FocusBlurModel",
         "modelFactory": "initial"
       }
@@ -2009,14 +1681,11 @@
       "tagline": "Open an app in full-screen mode.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/fullscreen/fullscreen.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
       "order": 15,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_fullscreen",
-        "entrySource": "pkgs/artisanal/example/tui/examples/fullscreen/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2026,14 +1695,11 @@
       "tagline": "Review added and removed lines in a Git patch.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/git-diff/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/git-diff/git-diff.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/git-diff/main.dart",
       "order": 16,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_git_diff",
-        "entrySource": "pkgs/artisanal/example/tui/examples/git-diff/main.dart",
         "entrySymbol": "DiffViewerModel"
       }
     },
@@ -2043,14 +1709,12 @@
       "tagline": "Scroll through a Markdown menu with ↑ and ↓. Resize the preview to see the text reflow.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/glamour/glamour.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/glamour/main.dart",
       "order": 17,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "glamour",
-        "entrySource": "pkgs/artisanal/example/tui/examples/glamour/main.dart",
+        "bundle": "markdown",
         "entrySymbol": "GlamourExample",
         "modelFactory": "initial"
       }
@@ -2061,14 +1725,11 @@
       "tagline": "The harness_demo example demonstrates the program test harness with a counter model.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/harness_demo/harness_demo.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
       "order": 18,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "harness_demo",
-        "entrySource": "pkgs/artisanal/example/tui/examples/harness_demo/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2078,14 +1739,11 @@
       "tagline": "Show keyboard shortcuts for the current screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/help/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/help/help.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/help/main.dart",
       "order": 19,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "help",
-        "entrySource": "pkgs/artisanal/example/tui/examples/help/main.dart",
         "entrySymbol": "HelpModel"
       }
     },
@@ -2095,14 +1753,11 @@
       "tagline": "The hot_reload_test example is a minimal hot-reload test app.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/hot_reload_test/hot_reload_test.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
       "order": 20,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "hot_reload_test",
-        "entrySource": "pkgs/artisanal/example/tui/examples/hot_reload_test/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2112,8 +1767,6 @@
       "tagline": "Send an HTTP request and display its response.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/http/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/http/http.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/http/main.dart",
       "order": 21
     },
     {
@@ -2122,8 +1775,6 @@
       "tagline": "The keymap-hub example demonstrates the keymap-hub surface.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/keymap-hub/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/keymap-hub/keymap-hub.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/keymap-hub/main.dart",
       "order": 22
     },
     {
@@ -2132,8 +1783,6 @@
       "tagline": "Try several interactive controls in one screen.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/kitchen-sink/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/kitchen-sink/kitchen-sink.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/kitchen-sink/main.dart",
       "order": 23
     },
     {
@@ -2142,15 +1791,12 @@
       "tagline": "The layout example shows how to use Layout.joinVertical and Layout.joinHorizontal to build a responsive, width-aware card layout.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/layout/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/layout/layout.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/layout/main.dart",
       "order": 24,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "layout",
         "height": 800,
-        "entrySource": "pkgs/artisanal/example/tui/examples/layout/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2160,14 +1806,11 @@
       "tagline": "The layout-breakpoints example demonstrates threshold-based layout decisions using ResponsiveBreakpoints with isAtLeast, isBelow, and resolve.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/layout-breakpoints/layout-breakpoints.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
       "order": 25,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "layout_breakpoints",
-        "entrySource": "pkgs/artisanal/example/tui/examples/layout-breakpoints/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2177,14 +1820,11 @@
       "tagline": "Navigate a list with the keyboard.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/list-default/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/list-default/list-default.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/list-default/main.dart",
       "order": 26,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "list_default",
-        "entrySource": "pkgs/artisanal/example/tui/examples/list-default/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2194,14 +1834,11 @@
       "tagline": "Customize the appearance and behavior of a list.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/list-fancy/list-fancy.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
       "order": 27,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_list_fancy",
-        "entrySource": "pkgs/artisanal/example/tui/examples/list-fancy/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2211,14 +1848,11 @@
       "tagline": "The list-simple example shows how to use the list and customize it to have a simpler, more compact, appearance.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/list-simple/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/list-simple/list-simple.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/list-simple/main.dart",
       "order": 28,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "list_simple",
-        "entrySource": "pkgs/artisanal/example/tui/examples/list-simple/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2228,8 +1862,6 @@
       "tagline": "The macro-recorder example records runtime key traffic into a ProgramMacro, replays it, and demonstrates stopping looped playback.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/macro-recorder/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/macro-recorder/macro-recorder.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/macro-recorder/main.dart",
       "order": 29
     },
     {
@@ -2238,14 +1870,12 @@
       "tagline": "The markdown example parses Markdown with package:markdown, renders ANSI with renderMarkdown, and displays it inside a viewport.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/markdown/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/markdown/markdown.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/markdown/main.dart",
       "order": 30,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "markdown",
-        "entrySource": "pkgs/artisanal/example/tui/examples/markdown/main.dart",
+        "bundle": "markdown",
         "entrySymbol": "MarkdownExample",
         "modelFactory": "initial",
         "port": "markdown"
@@ -2257,14 +1887,11 @@
       "tagline": "Inspect mouse clicks and pointer movements.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/mouse/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/mouse/mouse.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/mouse/main.dart",
       "order": 31,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "mouse",
-        "entrySource": "pkgs/artisanal/example/tui/examples/mouse/main.dart",
         "entrySymbol": "MouseModel"
       }
     },
@@ -2274,14 +1901,11 @@
       "tagline": "The package-manager example shows how to build an interface for a package manager using output commands such as tui.Cmd.println / tui.Cmd.printf.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/package-manager/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/package-manager/package-manager.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/package-manager/main.dart",
       "order": 32,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "package_manager",
-        "entrySource": "pkgs/artisanal/example/tui/examples/package-manager/main.dart",
         "entrySymbol": "PackageManagerModel",
         "modelFactory": "initial"
       }
@@ -2292,8 +1916,6 @@
       "tagline": "The pager example shows how to build a simple pager application similar to less.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/pager/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/pager/pager.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/pager/main.dart",
       "order": 33
     },
     {
@@ -2302,14 +1924,11 @@
       "tagline": "The paginator example shows how to build a simple paginated list.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/paginator/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/paginator/paginator.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/paginator/main.dart",
       "order": 34,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_paginator",
-        "entrySource": "pkgs/artisanal/example/tui/examples/paginator/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2319,8 +1938,6 @@
       "tagline": "Read piped input from the shell.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/pipe/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/pipe/pipe.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/pipe/main.dart",
       "order": 35
     },
     {
@@ -2329,14 +1946,11 @@
       "tagline": "The prevent-quit example intercepts quit and asks for confirmation first.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/prevent-quit/prevent-quit.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
       "order": 36,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "prevent_quit",
-        "entrySource": "pkgs/artisanal/example/tui/examples/prevent-quit/main.dart",
         "entrySymbol": "PreventQuitModel"
       }
     },
@@ -2346,14 +1960,11 @@
       "tagline": "The progress-animated example shows how to build a progress bar with an animated progression.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/progress-animated/progress-animated.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
       "order": 37,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "progress_animated",
-        "entrySource": "pkgs/artisanal/example/tui/examples/progress-animated/main.dart",
         "entrySymbol": "ProgressAnimatedModel"
       }
     },
@@ -2363,14 +1974,11 @@
       "tagline": "Track download progress as bytes arrive.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/progress-download/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/progress-download/progress-download.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/progress-download/main.dart",
       "order": 38,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_progress_download",
-        "entrySource": "pkgs/artisanal/example/tui/examples/progress-download/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2380,14 +1988,11 @@
       "tagline": "The progress-static example shows a progress bar with static incrementation of progress.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/progress-static/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/progress-static/progress-static.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/progress-static/main.dart",
       "order": 39,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "progress_static",
-        "entrySource": "pkgs/artisanal/example/tui/examples/progress-static/main.dart",
         "entrySymbol": "ProgressStaticModel"
       }
     },
@@ -2397,8 +2002,6 @@
       "tagline": "Stream updates into the app as new data arrives.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/realtime/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/realtime/realtime.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/realtime/main.dart",
       "order": 40
     },
     {
@@ -2407,14 +2010,11 @@
       "tagline": "The result example shows a choice menu with the ability to select an option.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/result/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/result/result.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/result/main.dart",
       "order": 41,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "result",
-        "entrySource": "pkgs/artisanal/example/tui/examples/result/main.dart",
         "entrySymbol": "ResultModel"
       }
     },
@@ -2424,14 +2024,11 @@
       "tagline": "The send-msg example demonstrates the usage of custom tui.Msgs.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/send-msg/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/send-msg/send-msg.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/send-msg/main.dart",
       "order": 42,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "send_msg",
-        "entrySource": "pkgs/artisanal/example/tui/examples/send-msg/main.dart",
         "entrySymbol": "SendMsgModel",
         "modelFactory": "initial"
       }
@@ -2442,14 +2039,11 @@
       "tagline": "The sequence example demonstrates the tui.Cmd.sequence command.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/sequence/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/sequence/sequence.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/sequence/main.dart",
       "order": 43,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_sequence",
-        "entrySource": "pkgs/artisanal/example/tui/examples/sequence/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2459,14 +2053,11 @@
       "tagline": "The set-window-title example sets the terminal window title.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/set-window-title/set-window-title.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
       "order": 44,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "set_window_title",
-        "entrySource": "pkgs/artisanal/example/tui/examples/set-window-title/main.dart",
         "entrySymbol": "SetTitleModel"
       }
     },
@@ -2476,14 +2067,11 @@
       "tagline": "Count down to zero or quit early.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/simple/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/simple/simple.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/simple/main.dart",
       "order": 45,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_simple",
-        "entrySource": "pkgs/artisanal/example/tui/examples/simple/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2493,14 +2081,11 @@
       "tagline": "Show a spinner while a task runs.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/spinner/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/spinner/spinner.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/spinner/main.dart",
       "order": 46,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "spinner",
-        "entrySource": "pkgs/artisanal/example/tui/examples/spinner/main.dart",
         "entrySymbol": "SpinnerExampleModel"
       }
     },
@@ -2510,14 +2095,11 @@
       "tagline": "The spinner example shows various spinner types that are available.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/spinners/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/spinners/spinners.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/spinners/main.dart",
       "order": 47,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "spinners",
-        "entrySource": "pkgs/artisanal/example/tui/examples/spinners/main.dart",
         "entrySymbol": "SpinnersModel",
         "modelFactory": "initial"
       }
@@ -2528,15 +2110,12 @@
       "tagline": "The split-editors example shows multiple textareas being used in a single application and being able to switch focus between them.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/split-editors/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/split-editors/split-editors.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/split-editors/main.dart",
       "order": 48,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "split_editors",
         "height": 800,
-        "entrySource": "pkgs/artisanal/example/tui/examples/split-editors/main.dart",
         "entrySymbol": "SplitEditorsModel",
         "modelFactory": "initial"
       }
@@ -2547,14 +2126,11 @@
       "tagline": "Start, pause and reset a stopwatch.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/stopwatch/stopwatch.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
       "order": 49,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "stopwatch",
-        "entrySource": "pkgs/artisanal/example/tui/examples/stopwatch/main.dart",
         "entrySymbol": "StopwatchExampleModel",
         "modelFactory": "initial"
       }
@@ -2565,14 +2141,11 @@
       "tagline": "Suspend a terminal session and resume it from the shell.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/suspend/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/suspend/suspend.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/suspend/main.dart",
       "order": 50,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "suspend",
-        "entrySource": "pkgs/artisanal/example/tui/examples/suspend/main.dart",
         "entrySymbol": "SuspendModel"
       }
     },
@@ -2582,14 +2155,11 @@
       "tagline": "Browse data in a table with keyboard navigation.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/table/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/table/table.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/table/main.dart",
       "order": 51,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "table",
-        "entrySource": "pkgs/artisanal/example/tui/examples/table/main.dart",
         "entrySymbol": "createBrowserModel",
         "port": "table"
       }
@@ -2600,14 +2170,11 @@
       "tagline": "The table-resize example shows a resizable data table.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/table-resize/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/table-resize/table-resize.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/table-resize/main.dart",
       "order": 52,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_table_resize",
-        "entrySource": "pkgs/artisanal/example/tui/examples/table-resize/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2617,14 +2184,11 @@
       "tagline": "Switch between tabs and highlight the active tab.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/tabs/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/tabs/tabs.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/tabs/main.dart",
       "order": 53,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "tea_tabs",
-        "entrySource": "pkgs/artisanal/example/tui/examples/tabs/main.dart",
         "entrySymbol": "buildDemo"
       }
     },
@@ -2634,14 +2198,11 @@
       "tagline": "Edit multiple lines of text.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/textarea/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/textarea/textarea.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/textarea/main.dart",
       "order": 54,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "textarea",
-        "entrySource": "pkgs/artisanal/example/tui/examples/textarea/main.dart",
         "entrySymbol": "TextareaModel",
         "modelFactory": "initial"
       }
@@ -2652,14 +2213,11 @@
       "tagline": "Type and edit a single line of text.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/textinput/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/textinput/textinput.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/textinput/main.dart",
       "order": 55,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "textinput",
-        "entrySource": "pkgs/artisanal/example/tui/examples/textinput/main.dart",
         "entrySymbol": "TextInputExampleModel"
       }
     },
@@ -2669,14 +2227,11 @@
       "tagline": "The textinputs example shows multiple textinputs and being able to switch focus between them as well as changing the cursor mode.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/textinputs/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/textinputs/textinputs.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/textinputs/main.dart",
       "order": 56,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "textinputs",
-        "entrySource": "pkgs/artisanal/example/tui/examples/textinputs/main.dart",
         "entrySymbol": "TextInputsModel",
         "modelFactory": "initial"
       }
@@ -2687,14 +2242,11 @@
       "tagline": "Display the time remaining on a countdown.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/timer/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/timer/timer.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/timer/main.dart",
       "order": 57,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "timer",
-        "entrySource": "pkgs/artisanal/example/tui/examples/timer/main.dart",
         "entrySymbol": "TimerExampleModel",
         "modelFactory": "initial"
       }
@@ -2705,8 +2257,6 @@
       "tagline": "Run a terminal interface and a background service from the same command.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/tui-daemon-combo/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/tui-daemon-combo/tui-daemon-combo.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/tui-daemon-combo/main.dart",
       "order": 58
     },
     {
@@ -2715,8 +2265,6 @@
       "tagline": "The uv-effects example shows Ultraviolet terminal effects.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/uv-effects/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/uv-effects/uv-effects.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/uv-effects/main.dart",
       "order": 59
     },
     {
@@ -2725,14 +2273,11 @@
       "tagline": "The uv-input example demonstrates the UV input decoder.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/uv-input/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/uv-input/uv-input.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/uv-input/main.dart",
       "order": 60,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "uv_input",
-        "entrySource": "pkgs/artisanal/example/tui/examples/uv-input/main.dart",
         "entrySymbol": "createBrowserModel",
         "port": "keys"
       }
@@ -2743,14 +2288,11 @@
       "tagline": "Switch between screens in one app.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/views/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/views/views.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/views/main.dart",
       "order": 61,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "views",
-        "entrySource": "pkgs/artisanal/example/tui/examples/views/main.dart",
         "entrySymbol": "ViewsModel",
         "modelFactory": "initial"
       }
@@ -2761,14 +2303,11 @@
       "tagline": "The window-size example shows live terminal dimensions and resize handling.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/window-size/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/window-size/window-size.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/window-size/main.dart",
       "order": 62,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "window_size",
-        "entrySource": "pkgs/artisanal/example/tui/examples/window-size/main.dart",
         "entrySymbol": "WindowSizeModel"
       }
     },
@@ -2778,14 +2317,11 @@
       "tagline": "Make regions of the terminal respond to clicks.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/examples/zone/main.dart",
-      "gif": "pkgs/artisanal/example/tui/examples/zone/zone.gif",
-      "run": "dart run pkgs/artisanal/example/tui/examples/zone/main.dart",
       "order": 63,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "zone",
-        "entrySource": "pkgs/artisanal/example/tui/examples/zone/main.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2795,14 +2331,11 @@
       "tagline": "Draggable standalone scrollbar over a long signal list.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/scrollbar/main.dart",
-      "gif": "pkgs/artisanal_widgets/assets/scrollbar.gif",
-      "run": "dart run pkgs/artisanal_widgets/example/scrollbar/main.dart",
       "order": 96,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "scrollbar",
-        "entrySource": "pkgs/artisanal_widgets/example/scrollbar/main.dart",
         "entrySymbol": "ScrollbarDemo"
       }
     },
@@ -2828,13 +2361,11 @@
       "tagline": "Autonomous agent-loop demo on the Artisanal TEA runtime and agent surface.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/agent_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/agent_demo.dart",
       "order": 64,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "agent",
-        "entrySource": "pkgs/artisanal/example/tui/agent_demo.dart",
         "entrySymbol": "AgentDemoModel",
         "port": "agent"
       }
@@ -2845,13 +2376,12 @@
       "tagline": "A scripted agent-chat demo built on the Artisanal TEA runtime and agent semantic surface.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/agent_chat_demo.dart",
       "order": 65,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "agent_chat",
-        "entrySource": "pkgs/artisanal/example/tui/agent_chat_demo.dart",
+        "bundle": "interactive",
         "entrySymbol": "AgentChatDemoModel",
         "port": "agent-chat"
       }
@@ -2862,13 +2392,11 @@
       "tagline": "Minimal counter app that registers itself as an agent component.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/agent_counter_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/agent_counter_demo.dart",
       "order": 66,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "agent_counter",
-        "entrySource": "pkgs/artisanal/example/tui/agent_counter_demo.dart",
         "entrySymbol": "AgentCounterModel"
       }
     },
@@ -2878,13 +2406,11 @@
       "tagline": "Docs assistant chat demo built on the Artisanal TEA runtime.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/assistant_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/assistant_demo.dart",
       "order": 67,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "assistant",
-        "entrySource": "pkgs/artisanal/example/tui/assistant_demo.dart",
         "entrySymbol": "AssistantDemoModel",
         "port": "assistant"
       }
@@ -2895,7 +2421,6 @@
       "tagline": "Demonstrates driving a TUI through TerminalBridge instead of stdio.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/bridge_host_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/bridge_host_demo.dart",
       "order": 68
     },
     {
@@ -2904,7 +2429,6 @@
       "tagline": "Demonstrates the JSON bridge protocol used by remote or browser hosts.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/bridge_json_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/bridge_json_demo.dart",
       "order": 69
     },
     {
@@ -2913,7 +2437,6 @@
       "tagline": "Serves a TUI to a browser over a WebSocket host server.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/browser_websocket_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/browser_websocket_demo.dart",
       "order": 70
     },
     {
@@ -2922,7 +2445,6 @@
       "tagline": "One-shot terminal capability report covering environment, terminal replies, and derived graphics support.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/capability_probe.dart",
-      "run": "dart run pkgs/artisanal/example/tui/capability_probe.dart",
       "order": 71
     },
     {
@@ -2931,13 +2453,11 @@
       "tagline": "Hosts Bubbles text input and spinner child components through ComponentHost.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/component_host_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/component_host_demo.dart",
       "order": 72,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "component_host",
-        "entrySource": "pkgs/artisanal/example/tui/component_host_demo.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -2947,14 +2467,13 @@
       "tagline": "A multi-panel ticking dashboard built on FrameView and UV draw painters.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/dashboard_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/dashboard_demo.dart",
       "order": 73,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "dashboard",
+        "bundle": "dashboard",
         "height": 800,
-        "entrySource": "pkgs/artisanal/example/tui/dashboard_demo.dart",
         "entrySymbol": "DashboardModel",
         "port": "dashboard"
       }
@@ -2965,13 +2484,11 @@
       "tagline": "An inline deploy command demo built on ScreenMode.inline.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/deploy_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/deploy_demo.dart",
       "order": 74,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "deploy",
-        "entrySource": "pkgs/artisanal/example/tui/deploy_demo.dart",
         "entrySymbol": "DeployDemoModel",
         "port": "deploy"
       }
@@ -2982,13 +2499,11 @@
       "tagline": "A disk-usage explorer over a synthetic seeded filesystem tree.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/disk_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/disk_demo.dart",
       "order": 75,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "disk",
-        "entrySource": "pkgs/artisanal/example/tui/disk_demo.dart",
         "entrySymbol": "DiskDemoModel",
         "port": "disk"
       }
@@ -2999,13 +2514,11 @@
       "tagline": "Watch a script inspect and operate a running app through the agent API.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/driven_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/driven_demo.dart",
       "order": 76,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "driven",
-        "entrySource": "pkgs/artisanal/example/tui/driven_demo.dart",
         "entrySymbol": "main",
         "answers": [],
         "port": "driven"
@@ -3017,13 +2530,12 @@
       "tagline": "A rotating terminal globe built from a deterministic sphere point set.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/earth_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/earth_demo.dart",
       "order": 77,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "earth",
-        "entrySource": "pkgs/artisanal/example/tui/earth_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "EarthDemoModel",
         "port": "earth"
       }
@@ -3034,13 +2546,12 @@
       "tagline": "Use the arrows to move through the arena and Space to fire.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ember_lite_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/ember_lite_demo.dart",
       "order": 78,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "ember_lite",
-        "entrySource": "pkgs/artisanal/example/tui/ember_lite_demo.dart",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "ember"
       }
@@ -3051,13 +2562,11 @@
       "tagline": "An input/event inspector: every decoded TEA message appears in a scrolling log with a type badge.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/events_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/events_demo.dart",
       "order": 79,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "events",
-        "entrySource": "pkgs/artisanal/example/tui/events_demo.dart",
         "entrySymbol": "EventsModel",
         "port": "events"
       }
@@ -3068,13 +2577,12 @@
       "tagline": "A fuzzy command finder demo built on IncrementalFilter and ListNavigationBehavior.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/finder_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/finder_demo.dart",
       "order": 80,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "finder",
-        "entrySource": "pkgs/artisanal/example/tui/finder_demo.dart",
+        "bundle": "interactive",
         "entrySymbol": "FinderDemoModel",
         "port": "finder"
       }
@@ -3085,13 +2593,12 @@
       "tagline": "Click the sky or press Space to launch fireworks. Press C to clear the sky.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/fireworks_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/fireworks_demo.dart",
       "order": 81,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "fireworks",
-        "entrySource": "pkgs/artisanal/example/tui/fireworks_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "FireworksDemoModel",
         "port": "fireworks"
       }
@@ -3102,14 +2609,12 @@
       "tagline": "Use arrow keys or j and k to change a counter.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/bindings_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/bindings_demo.dart",
       "order": 82,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "bindings",
         "height": 136,
-        "entrySource": "pkgs/artisanal/example/tui/bindings_demo.dart",
         "entrySymbol": "Counter"
       }
     },
@@ -3119,13 +2624,11 @@
       "tagline": "Drag to stir the trails and press f to switch fields.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/particle_flow_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/particle_flow_demo.dart",
       "order": 82,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "particle_flow",
-        "entrySource": "pkgs/artisanal/example/tui/particle_flow_demo.dart",
         "entrySymbol": "FluidDemoModel"
       }
     },
@@ -3135,13 +2638,12 @@
       "tagline": "Move the pointer to stir four jets of ink. Press Space to clear the grid.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/fluid_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/fluid_demo.dart",
       "order": 82,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "fluid",
-        "entrySource": "pkgs/artisanal/example/tui/fluid_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "FluidDemoModel",
         "port": "fluid"
       }
@@ -3152,7 +2654,6 @@
       "tagline": "Cycle Ultraviolet buffer filters and color effects over a live plasma with the arrow keys.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/uv_effects_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/uv_effects_demo.dart",
       "order": 83,
       "browser": {
         "supported": true,
@@ -3169,14 +2670,12 @@
       "tagline": "A responsive, core-only TEA dashboard using positioned styled strings.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
       "order": 84,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "frame_dashboard",
         "height": 800,
-        "entrySource": "pkgs/artisanal/example/tui/frame_dashboard_demo.dart",
         "entrySymbol": "DashboardModel"
       }
     },
@@ -3186,13 +2685,11 @@
       "tagline": "Gliding highlight and sliding panel in immediate-mode FrameView.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/frame_glide_demo.dart",
       "order": 85,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "frame_glide",
-        "entrySource": "pkgs/artisanal/example/tui/frame_glide_demo.dart",
         "entrySymbol": "GlideModel",
         "port": "glide"
       }
@@ -3203,13 +2700,11 @@
       "tagline": "Immediate-mode TEA rendering without artisanal_widgets.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/frame_view_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/frame_view_demo.dart",
       "order": 86,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "frame_view",
-        "entrySource": "pkgs/artisanal/example/tui/frame_view_demo.dart",
         "entrySymbol": "CounterModel"
       }
     },
@@ -3219,7 +2714,6 @@
       "tagline": "A tiny tilemap room walked with the J1 game helpers.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/game_room_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/game_room_demo.dart",
       "order": 86
     },
     {
@@ -3228,13 +2722,12 @@
       "tagline": "A rotating braille globe with 10° land bands, nine cities, and request arcs.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/globe_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/globe_demo.dart",
       "order": 88,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "globe",
-        "entrySource": "pkgs/artisanal/example/tui/globe_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "GlobeDemoModel",
         "port": "globe"
       }
@@ -3245,13 +2738,11 @@
       "tagline": "Renderer and input-decoder parity demo with progress, hyperlinks, and log output.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/golden_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/golden_demo.dart",
       "order": 89,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "golden_demo",
-        "entrySource": "pkgs/artisanal/example/tui/golden_demo.dart",
         "entrySymbol": "createBrowserModel"
       }
     },
@@ -3261,13 +2752,11 @@
       "tagline": "A force-directed monorepo dependency graph on a braille canvas.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/graph_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/graph_demo.dart",
       "order": 90,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "graph",
-        "entrySource": "pkgs/artisanal/example/tui/graph_demo.dart",
         "entrySymbol": "GraphDemoModel",
         "port": "graph"
       }
@@ -3278,13 +2767,11 @@
       "tagline": "An ink-on-paper drawing surface rendered through a braille PixelCanvas.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ink_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/ink_demo.dart",
       "order": 91,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "ink",
-        "entrySource": "pkgs/artisanal/example/tui/ink_demo.dart",
         "entrySymbol": "InkDemoModel",
         "port": "ink"
       }
@@ -3295,13 +2782,12 @@
       "tagline": "A deterministic koi pond rendered through a half-block PixelCanvas.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/koi_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/koi_demo.dart",
       "order": 92,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "koi",
-        "entrySource": "pkgs/artisanal/example/tui/koi_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "KoiDemoModel",
         "port": "koi"
       }
@@ -3312,13 +2798,11 @@
       "tagline": "An interactive FrameLayout split, nesting, and resize demo.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/layout_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/layout_demo.dart",
       "order": 93,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "layout_splits",
-        "entrySource": "pkgs/artisanal/example/tui/layout_demo.dart",
         "entrySymbol": "LayoutDemoModel",
         "port": "layout"
       }
@@ -3329,13 +2813,12 @@
       "tagline": "A streaming log explorer demo built on IncrementalFilter and ListNavigationBehavior.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/logs_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/logs_demo.dart",
       "order": 94,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "logs",
-        "entrySource": "pkgs/artisanal/example/tui/logs_demo.dart",
+        "bundle": "interactive",
         "entrySymbol": "LogDemoModel",
         "port": "logs"
       }
@@ -3346,13 +2829,11 @@
       "tagline": "Demonstrates using the View object to control terminal metadata like window title and progress bars, and compressAnsi output optimization.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/metadata_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/metadata_demo.dart",
       "order": 95,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "metadata",
-        "entrySource": "pkgs/artisanal/example/tui/metadata_demo.dart",
         "entrySymbol": "MetadataModel"
       }
     },
@@ -3362,13 +2843,11 @@
       "tagline": "A one-million-row explorer whose rows are generated on demand by index.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/million_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/million_demo.dart",
       "order": 96,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "million",
-        "entrySource": "pkgs/artisanal/example/tui/million_demo.dart",
         "entrySymbol": "MillionDemoModel",
         "port": "million"
       }
@@ -3379,13 +2858,11 @@
       "tagline": "Watch a scripted sequence of project setup questions and answers.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/prompts_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/prompts_demo.dart",
       "order": 97,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "prompts",
-        "entrySource": "pkgs/artisanal/example/tui/prompts_demo.dart",
         "entrySymbol": "main",
         "answers": [
           "demo",
@@ -3404,13 +2881,11 @@
       "tagline": "A rotating radar sweep display with phosphor trail and fading blips.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/radar_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/radar_demo.dart",
       "order": 98,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "radar",
-        "entrySource": "pkgs/artisanal/example/tui/radar_demo.dart",
         "entrySymbol": "RadarDemoModel",
         "port": "radar"
       }
@@ -3421,13 +2896,11 @@
       "tagline": "A choropleth-style region map over a coarse seeded Voronoi grid.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/regions_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/regions_demo.dart",
       "order": 99,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "regions",
-        "entrySource": "pkgs/artisanal/example/tui/regions_demo.dart",
         "entrySymbol": "RegionsDemoModel",
         "port": "regions"
       }
@@ -3438,13 +2911,11 @@
       "tagline": "Latency histogram ridgelines scrolling back in braille with live stats.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/ridgeline_demo.dart",
       "order": 100,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "ridgeline",
-        "entrySource": "pkgs/artisanal/example/tui/ridgeline_demo.dart",
         "entrySymbol": "RidgelineDemoModel",
         "port": "ridgeline"
       }
@@ -3455,13 +2926,11 @@
       "tagline": "A staged percentage-rollout and feature-flag simulator.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/rollout_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/rollout_demo.dart",
       "order": 101,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "rollout",
-        "entrySource": "pkgs/artisanal/example/tui/rollout_demo.dart",
         "entrySymbol": "RolloutDemoModel",
         "port": "rollout"
       }
@@ -3472,13 +2941,12 @@
       "tagline": "Press Space to jump and Down to duck. Press R to restart.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/runner_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/runner_demo.dart",
       "order": 102,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "runner",
-        "entrySource": "pkgs/artisanal/example/tui/runner_demo.dart",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "runner"
       }
@@ -3489,13 +2957,11 @@
       "tagline": "A selection demo built on CollectionBehavior, ListNavigationBehavior, and a controlled SelectionBehavior host.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/selection_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/selection_demo.dart",
       "order": 103,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "selection",
-        "entrySource": "pkgs/artisanal/example/tui/selection_demo.dart",
         "entrySymbol": "SelectionDemoModel",
         "port": "selection"
       }
@@ -3506,13 +2972,12 @@
       "tagline": "A frame-rate TUI shader showcase built on Ultraviolet's drawShader.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/shader_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/shader_demo.dart",
       "order": 104,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "shader",
-        "entrySource": "pkgs/artisanal/example/tui/shader_demo.dart",
+        "bundle": "animation",
         "entrySymbol": "ShaderDemoModel",
         "port": "shader"
       }
@@ -3523,13 +2988,12 @@
       "tagline": "Move with WASD, fire with Space and restart with R.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/shooter_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/shooter_demo.dart",
       "order": 105,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "shooter",
-        "entrySource": "pkgs/artisanal/example/tui/shooter_demo.dart",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "shooter"
       }
@@ -3540,7 +3004,6 @@
       "tagline": "Serves an interactive TUI over a raw TCP socket host.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/socket_host_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/socket_host_demo.dart",
       "order": 105
     },
     {
@@ -3549,13 +3012,11 @@
       "tagline": "Explore a checkout request by service. Use the arrows to select a span and Space to pause.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/trace_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/trace_demo.dart",
       "order": 107,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "trace",
-        "entrySource": "pkgs/artisanal/example/tui/trace_demo.dart",
         "entrySymbol": "TraceDemoModel",
         "port": "trace"
       }
@@ -3566,13 +3027,11 @@
       "tagline": "An interactive terminal text width inspector.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/unicode_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/unicode_demo.dart",
       "order": 108,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "unicode",
-        "entrySource": "pkgs/artisanal/example/tui/unicode_demo.dart",
         "entrySymbol": "UnicodeDemoModel",
         "port": "unicode"
       }
@@ -3583,13 +3042,11 @@
       "tagline": "Drag windows by their title bars. Click a taskbar item to bring it forward.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/desktop/main.dart",
-      "run": "dart run pkgs/artisanal_widgets/example/desktop/main.dart",
       "order": 97,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "desktop",
-        "entrySource": "pkgs/artisanal_widgets/example/desktop/main.dart",
         "entrySymbol": "DesktopDemo",
         "port": "desktop"
       }
@@ -3600,13 +3057,11 @@
       "tagline": "Move between rows to see springs, transitions and animated charts.",
       "category": "widgets",
       "source": "pkgs/artisanal_widgets/example/motion_glide/main.dart",
-      "run": "dart run pkgs/artisanal_widgets/example/motion_glide/main.dart",
       "order": 98,
       "browser": {
         "supported": true,
         "kind": "widgets",
         "entryId": "motion_glide",
-        "entrySource": "pkgs/artisanal_widgets/example/motion_glide/main.dart",
         "entrySymbol": "MotionGlideDemo",
         "port": "motion"
       }
@@ -3617,13 +3072,12 @@
       "tagline": "Walk with W and S, turn with A and D, and press M for the map.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/maze_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/maze_demo.dart",
       "order": 109,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "maze",
-        "entrySource": "pkgs/artisanal/example/tui/maze_demo.dart",
+        "bundle": "games",
         "entrySymbol": "createBrowserModel",
         "port": "maze"
       }
@@ -3634,13 +3088,11 @@
       "tagline": "Type a message, press Enter and scroll through the conversation.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/hello_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/hello_demo.dart",
       "order": 110,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "hello",
-        "entrySource": "pkgs/artisanal/example/tui/hello_demo.dart",
         "entrySymbol": "HelloModel",
         "port": "hello"
       }
@@ -3651,13 +3103,11 @@
       "tagline": "Type to filter, use the arrows to move, Enter to pick and Tab to add fruit.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/picker_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/picker_demo.dart",
       "order": 111,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "picker",
-        "entrySource": "pkgs/artisanal/example/tui/picker_demo.dart",
         "entrySymbol": "PickerModel",
         "port": "picker"
       }
@@ -3668,13 +3118,11 @@
       "tagline": "Follow the cells changed by each frame and the bytes emitted by the renderer.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/rendering_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/rendering_demo.dart",
       "order": 112,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "rendering",
-        "entrySource": "pkgs/artisanal/example/tui/rendering_demo.dart",
         "entrySymbol": "RenderingModel",
         "port": "rendering"
       }
@@ -3685,13 +3133,11 @@
       "tagline": "Enter a project, choose an environment and select features with Space.",
       "category": "tui",
       "source": "pkgs/artisanal/example/tui/prompt_demo.dart",
-      "run": "dart run pkgs/artisanal/example/tui/prompt_demo.dart",
       "order": 113,
       "browser": {
         "supported": true,
         "kind": "tea",
         "entryId": "prompt",
-        "entrySource": "pkgs/artisanal/example/tui/prompt_demo.dart",
         "entrySymbol": "main",
         "port": "prompt"
       }

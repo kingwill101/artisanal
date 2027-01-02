@@ -9,7 +9,7 @@ the terminal's color capabilities. The API is inspired by Go's
 
 The Style system is designed around a fluent API where each method returns the Style instance, allowing method chaining:
 
-```dart full
+```dart run main id=quick_start
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
 
 ### Basic Text Styling
 
-```dart full
+```dart run main id=basic_text_styling
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1119,7 +1119,7 @@ final myTheme = ThemePalette(
 
 ## Ranges and ANSI Slicing
 
-```dart full
+```dart run main
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1137,7 +1137,7 @@ void main() {
 
 ## Color Blending Utilities
 
-```dart full
+```dart run main
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1169,7 +1169,7 @@ void main() {
 
 ## Print Helpers
 
-```dart full
+```dart run main
 import 'package:artisanal/style.dart';
 
 void main() {
@@ -1186,7 +1186,7 @@ void main() {
 
 ## Console Tag Parser
 
-```dart full
+```dart run main
 import 'package:artisanal/style.dart';
 
 void main() {

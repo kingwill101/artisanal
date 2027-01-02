@@ -153,7 +153,7 @@ Both boxes are 24 cells wide. The first centers the two letters in `OK`.
 The second centers an eight-cell box containing the same letters. The first
 label starts in column 12 and the second in column 9. Use the ruler to check.
 
-```dart full
+```dart run widget=buildDemo id=align_a_label_inside_a_box
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 
@@ -192,7 +192,7 @@ Read the first and last rows of this 20-cell stack. The label starts two
 cells outside the left edge, so only `CDE` is visible. The bottom row leaves
 two cells on each side, giving the bar 16 cells.
 
-```dart full
+```dart run widget=buildDemo id=position_and_clip_a_layer
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 

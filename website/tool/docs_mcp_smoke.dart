@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
+import 'package:artisanal_docs/server/repo_docs.dart' show loadRepoDocs;
 import 'package:path/path.dart' as p;
 
 /// Smoke test for `website/tool/docs_mcp_server.dart`.
@@ -112,7 +112,7 @@ const List<Map<String, Object?>> _requests = [
 
 /// Number of published markdown docs under `docs/` (excludes
 /// `workspace_architecture.md` and the generated `examples/` subtree).
-final int _publishedDocCount = sidebarDocOrder.length;
+final int _publishedDocCount = loadRepoDocs().length;
 
 Future<void> _runSmoke() async {
   final website = _findWebsiteDir();

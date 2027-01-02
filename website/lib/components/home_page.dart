@@ -3,7 +3,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../server/examples_registry.dart';
-import '../server/repo_files.dart';
+import '../site.dart';
 import 'hero_demo_browser.dart';
 
 /// The homepage, modeled on vercel-labs/tui's homepage: hero with a large
@@ -11,12 +11,13 @@ import 'hero_demo_browser.dart';
 /// cards, and a final command CTA. Numbers are read from the real repo instead
 /// of invented.
 class HomePage extends StatelessComponent {
-  const HomePage({super.key});
+  const HomePage({required this.registry, required this.docCount, super.key});
+
+  final ExamplesRegistry registry;
+  final int docCount;
 
   @override
   Component build(BuildContext context) {
-    final registry = ExamplesRegistry.load();
-    final docs = countRepoDocs();
     return Component.fragment([
       section(classes: 'home-hero', [
         div(classes: 'home-wrap', [
@@ -99,7 +100,7 @@ class HomePage extends StatelessComponent {
             ]),
             statCard('${registry.entries.length}', 'example pages', 'to explore', 1),
             statCard('${registry.browserSupportedCount}', 'browser demos', 'with live output', registry.browserSupportedCount / registry.entries.length),
-            statCard('$docs', 'hand-written docs', 'with practical guides', 1),
+            statCard('$docCount', 'hand-written docs', 'with practical guides', 1),
           ]),
         ]),
       ]),
@@ -118,7 +119,7 @@ class HomePage extends StatelessComponent {
                   ' You do not need the whole toolkit for every script. Start with Console, add the TEA runtime or widgets when the app grows.',
                 ),
               ]),
-              a(classes: 'home-link', href: '/docs/docs_index', [
+              a(classes: 'home-link', href: docsPath, [
                 Component.text(
                   'Start reading the docs ${Arrows.right}',
                 ),

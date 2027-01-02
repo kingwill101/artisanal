@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../site.dart';
 import 'repo_files.dart';
 
 /// One entry of the real `website/scripts/examples.json` registry.
@@ -10,12 +11,12 @@ class ExampleEntry {
     required this.tagline,
     required this.category,
     required this.source,
-    this.gif,
     this.run,
     this.order = 0,
     this.browserSupported = false,
     this.browserKind,
     this.entryId,
+    this.bundle,
     this.entrySource,
     this.entrySymbol,
     this.modelFactory,
@@ -26,18 +27,19 @@ class ExampleEntry {
 
   factory ExampleEntry.fromJson(Map<String, Object?> json) {
     final browser = (json['browser'] as Map<String, Object?>?) ?? const {};
+    final source = json['source'] as String? ?? '';
     return ExampleEntry(
       slug: json['slug']! as String,
       title: json['title']! as String,
       tagline: json['tagline'] as String? ?? '',
       category: json['category'] as String? ?? '',
-      source: json['source'] as String? ?? '',
-      gif: json['gif'] as String?,
-      run: json['run'] as String?,
+      source: source,
+      run: json['run'] as String? ?? (source.isEmpty ? null : 'dart run $source'),
       order: (json['order'] as num?)?.toInt() ?? 0,
       browserSupported: browser['supported'] == true,
       browserKind: browser['kind'] as String?,
       entryId: browser['entryId'] as String?,
+      bundle: browser['bundle'] as String?,
       entrySource: browser['entrySource'] as String?,
       entrySymbol: browser['entrySymbol'] as String?,
       modelFactory: browser['modelFactory'] as String?,
@@ -52,12 +54,14 @@ class ExampleEntry {
   final String tagline;
   final String category;
   final String source;
-  final String? gif;
   final String? run;
   final int order;
   final bool browserSupported;
   final String? browserKind;
   final String? entryId;
+
+  /// Optional deferred library group shared by related examples.
+  final String? bundle;
   final String? entrySource;
   final String? entrySymbol;
 
@@ -96,7 +100,8 @@ class ExamplesRegistry {
 
   static ExamplesRegistry? _cache;
 
-  static ExamplesRegistry load() {
+  static ExamplesRegistry load({bool refresh=false}) {
+    if(refresh) _cache=null;
     return _cache ??= _parse();
   }
 
@@ -124,8 +129,6 @@ class ExamplesRegistry {
 
   int get browserSupportedCount => entries.where((e) => e.browserSupported).length;
 
-  int get gifCount => entries.where((e) => e.gif != null).length;
-
   ExampleEntry? bySlug(String slug) {
     for (final entry in entries) {
       if (entry.slug == slug) return entry;
@@ -143,7 +146,7 @@ class ExamplesRegistry {
   /// The route used for an entry, matching the existing Docusaurus site:
   /// `/docs/examples/<category>/<slug>` (category-qualified because 5 slugs
   /// repeat across categories in the registry).
-  String routeFor(ExampleEntry entry) => '/docs/examples/${entry.category}/${entry.slug}';
+  String routeFor(ExampleEntry entry) => '$galleryPath/${entry.category}/${entry.slug}';
 
   List<ExampleEntry> inCategory(String category) => entries.where((e) => e.category == category).toList();
 

@@ -70,7 +70,7 @@ decorations, folds, paste scheduling, and named commands.
 
 ## Minimal TEA editor
 
-```dart full
+```dart run model=EditorApp.initial
 import 'package:artisanal/bubbles.dart';
 import 'package:artisanal/tui.dart';
 

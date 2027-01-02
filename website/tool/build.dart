@@ -2,17 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:artisanal/style.dart' show EllipsisChars;
-import 'package:artisanal_docs/server/repo_docs.dart' show sidebarDocOrder;
+import 'package:artisanal_docs/server/repo_docs.dart' show loadRepoDocs;
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/redirects.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
+import 'package:artisanal_docs/site.dart';
+
+import 'src/generate_native_demos.dart' as demos;
 
 /// Complete website build for the Jaspr static site:
-/// 1. `dart run tool/generate_native_demos.dart` — generate the native TEA and
+/// 1. Generate the native TEA and
 ///    widgets client registries (`lib/components/native_demos.g.dart`,
 ///    `lib/components/native_widgets.g.dart` + grouped libraries under `lib/`),
-///    the excluded-id records, and `.native-demos/live_demo_meta.json`.
+///    and `.native-demos/live_demo_meta.json`.
 /// 2. Run `jaspr build` — compile client assets (including deferred native
 ///    demo JS parts) and statically render all routes (home, docs,
 ///    examples + gallery, search, 404, llms.txt, search-index.json,
@@ -27,47 +30,16 @@ Future<void> main(List<String> args) async {
   final started = DateTime.now();
   stdout.writeln('[build] website: ${website.path}');
 
-  await _generateNativeDemos(website);
+  stdout.writeln(
+    '[build] 1/4 generating demos${EllipsisChars.horizontal}',
+  );
+  demos.generate();
   await _jasprBuild(website);
   _finalizeOutput(website);
   _verifyOutput(website);
 
   final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
   stdout.writeln('[build] done in ${seconds}s');
-}
-
-Future<void> _generateNativeDemos(Directory website) async {
-  stdout.writeln(
-    '[build] 1/4 generating native TEA and widgets demos '
-    '(dart run tool/generate_native_demos.dart)${EllipsisChars.horizontal}',
-  );
-  final started = DateTime.now();
-  final result = await Process.run(
-    'dart',
-    ['run', 'tool/generate_native_demos.dart'],
-    workingDirectory: website.path,
-  );
-  final stdoutText = '${result.stdout ?? ''}';
-  final stderrText = '${result.stderr ?? ''}';
-  if (result.exitCode != 0) {
-    stdout.writeln(stdoutText);
-    stderr.writeln(stderrText);
-    throw ProcessException('dart', [
-      'run',
-      'tool/generate_native_demos.dart',
-    ], 'native demos generation failed (${result.exitCode})');
-  }
-  for (final name in ['native_ids.json', 'native_widget_ids.json', 'live_demo_meta.json']) {
-    final generatedFile = File(p.join(website.path, '.native-demos', name));
-    if (!generatedFile.existsSync()) {
-      stdout.writeln(stdoutText);
-      stderr.writeln(stderrText);
-      throw StateError('generate_native_demos.dart did not produce .native-demos/$name');
-    }
-  }
-  final summary = stdoutText.trim().split('\n').lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
-  final seconds = (DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1);
-  stdout.writeln('[build]   ${summary.trim()} (${seconds}s)');
 }
 
 Future<void> _jasprBuild(Directory website) async {
@@ -79,7 +51,7 @@ Future<void> _jasprBuild(Directory website) async {
     'build',
     '--verbose',
     '--sitemap-domain',
-    'https://artisanal.dev',
+    siteOrigin,
     '--sitemap-exclude',
     r'^/(?:llms\.txt|_redirects|search-index\.json|404)(?:/|$)',
   ];
@@ -118,9 +90,9 @@ void _finalizeOutput(Directory website) {
 
   // Plain static servers do not process Cloudflare's redirect rules.
   File(p.join(out.path, 'docs', 'index.html')).writeAsStringSync(
-    '<!doctype html><title>Artisanal docs</title>'
-    '<meta http-equiv="refresh" content="0;url=/docs/docs_index">'
-    '<a href="/docs/docs_index">Introduction</a>',
+    '<!doctype html><title>$siteName docs</title>'
+    '<meta http-equiv="refresh" content="0;url=$docsPath">'
+    '<a href="$docsPath">Introduction</a>',
   );
 
   // `_redirects` is emitted from the Dart rule data into the output root.
@@ -175,7 +147,7 @@ void _verifyOutput(Directory website) {
   if (!out.listSync().whereType<File>().any((file) => file.path.endsWith('.part.js'))) {
     throw StateError('Missing deferred client bundles');
   }
-  requireFile('docs/examples/index.html');
+  requireFile('$galleryDirectory/index.html');
   requireFile('llms.txt');
   requireFile('_redirects');
   requireFile('_headers');
@@ -215,8 +187,8 @@ void _verifyOutput(Directory website) {
       docsCount++;
     }
   }
-  if (docsCount != sidebarDocOrder.length) {
-    throw StateError('Expected ${sidebarDocOrder.length} published doc pages, found $docsCount');
+  if (docsCount != loadRepoDocs().length) {
+    throw StateError('Expected ${loadRepoDocs().length} published doc pages, found $docsCount');
   }
 
   for (final removed in [

@@ -2,8 +2,9 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_content/components/sidebar_toggle_button.dart';
 import 'package:jaspr_content/components/theme_toggle.dart';
+import 'package:jaspr_docs_shell/search_box.dart';
 
-import 'search_box.dart';
+import '../site.dart';
 import 'site_styles.dart';
 
 /// Site navbar modeled on the geistdocs header (64px high, 1448px frame).
@@ -20,16 +21,16 @@ class SiteHeader extends StatelessComponent {
         div(classes: 'site-header-inner', [
           if (showSidebarToggle) const SidebarToggleButton(),
           a(classes: 'site-brand', href: '/', [
-            span([Component.text('artisanal')]),
+            span([Component.text(siteName.toLowerCase())]),
             span(classes: 'site-brand-slash', []),
             span(classes: 'site-brand-product', [Component.text('docs')]),
           ]),
           nav(classes: 'site-nav', [
-            a(classes: 'site-nav-link', href: '/docs/docs_index', [Component.text('Docs')]),
-            a(classes: 'site-nav-link', href: '/docs/examples', [Component.text('Examples')]),
+            a(classes: 'site-nav-link', href: docsPath, [Component.text('Docs')]),
+            a(classes: 'site-nav-link', href: galleryPath, [Component.text('Examples')]),
             a(
               classes: 'site-nav-link',
-              href: 'https://github.com/kingwill101/artisanal',
+              href: repositoryUrl,
               attributes: {'target': '_blank', 'rel': 'noreferrer'},
               [Component.text('GitHub')],
             ),

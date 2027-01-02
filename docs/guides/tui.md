@@ -65,7 +65,7 @@ TEA model entrypoints:
 
 > **Widget system?** Use `package:artisanal_widgets/widgets.dart` and `package:artisanal_widgets/app.dart`. See [widgets.md](widgets.md).
 
-```dart full
+```dart run model=CounterModel id=quick_start
 import 'package:artisanal/tui.dart';
 
 class CounterModel implements Model {
@@ -1660,7 +1660,7 @@ void main() async {
 }
 ```
 
-```dart full
+```dart static
 import 'dart:io';
 
 import 'package:artisanal/tui.dart';

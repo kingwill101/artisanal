@@ -21,28 +21,11 @@ File resolveRepoFile(String relativePath) {
   );
 }
 
-String readRepoText(String relativePath) =>
-    resolveRepoFile(relativePath).readAsStringSync();
+String readRepoText(String relativePath) => resolveRepoFile(relativePath).readAsStringSync();
 
-/// The repository's `docs/` directory.
-Directory repoDocsDir() => resolveRepoFile('docs/docs_index.md').parent;
+bool publishedDoc(String rel) =>
+    rel.endsWith('.md') && rel != 'workspace_architecture.md' && !rel.startsWith('examples/');
 
-/// The repository root (parent of `website/` and `docs/`).
-Directory repoRootDir() => repoDocsDir().parent;
-
-/// The `website/` project directory.
-Directory websiteDir() => Directory(p.join(repoRootDir().path, 'website'));
-
-/// Counts the hand-written markdown docs under the repo's `docs/` directory.
-int countRepoDocs() {
-  final root = repoDocsDir();
-  var count = 0;
-  for (final entity in root.listSync(recursive: true)) {
-    if (entity is File &&
-        entity.path.endsWith('.md') &&
-        !entity.path.endsWith('workspace_architecture.md')) {
-      count++;
-    }
-  }
-  return count;
-}
+Directory websiteDir() => resolveRepoFile('website/pubspec.yaml').parent;
+Directory repoRootDir() => websiteDir().parent;
+Directory repoDocsDir() => Directory(p.join(repoRootDir().path, 'docs'));
