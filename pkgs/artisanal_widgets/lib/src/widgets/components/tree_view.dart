@@ -257,12 +257,21 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scrollController.disableAnimations =
+        MediaQuery.disableAnimationsOf(context);
+  }
+
+  @override
   runtime.Cmd? didUpdateWidget(covariant TreeView<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(widget.model, _model)) {
+      final disableAnimations = _scrollController.disableAnimations;
       _scrollController.dispose();
       _model = widget.model;
-      _scrollController = _TreeModelScrollController(_model);
+      _scrollController = _TreeModelScrollController(_model)
+        ..disableAnimations = disableAnimations;
     }
     return null;
   }
@@ -278,6 +287,15 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  runtime.Cmd? handleUpdate(runtime.Msg msg) {
+    if (msg is _TreeScrollAnimateTickMsg<T> &&
+        identical(msg.controller, _scrollController)) {
+      return _scrollController.handleAnimateTick(msg);
+    }
+    return super.handleUpdate(msg);
   }
 
   runtime.Cmd? _handleKey(runtime.KeyMsg message) {
@@ -311,6 +329,9 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
     if (isActivation && selectedAfter != null && widget.onActivated != null) {
       callbackCommands.add(widget.onActivated!(selectedAfter));
     }
+    // Keyboard navigation scrolls inside the model, bypassing the
+    // controller; stop any programmatic animation so ticks cannot fight it.
+    _scrollController._cancelAnimation();
     setState(() {});
     _scrollController.notify();
     return _batch(callbackCommands);
@@ -434,11 +455,73 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
   }
 }
 
+/// Tick delivered on each frame of a [_TreeModelScrollController.animateTo]
+/// animation.
+///
+/// Mirrors `ScrollAnimateTickMsg` for widget scroll hosts: carries the
+/// controller identity and a generation tag so stale ticks from a cancelled
+/// or replaced animation are ignored. [_TreeViewState] forwards matching
+/// ticks to [_TreeModelScrollController.handleAnimateTick] from
+/// `handleUpdate`.
+final class _TreeScrollAnimateTickMsg<T> extends runtime.Msg {
+  const _TreeScrollAnimateTickMsg(
+    this.controller,
+    this.time, {
+    required this.generation,
+  });
+
+  /// The controller whose animation this tick belongs to.
+  final _TreeModelScrollController<T> controller;
+
+  /// Wall-clock time of the tick, used to compute animation progress.
+  final DateTime time;
+
+  /// Identifies the animation run that scheduled this tick.
+  final int generation;
+}
+
+/// In-flight [_TreeModelScrollController.animateTo] animation state.
+final class _TreeScrollAnimation {
+  _TreeScrollAnimation({
+    required this.from,
+    required this.to,
+    required this.generation,
+    required this.duration,
+    required this.curve,
+  });
+
+  /// Offset the animation started from.
+  final int from;
+
+  /// Clamped target offset.
+  final int to;
+
+  /// Generation tag carried by this animation's ticks.
+  final int generation;
+
+  /// Total animation duration.
+  final Duration duration;
+
+  /// Easing curve applied to elapsed progress.
+  final Curve curve;
+
+  /// Time of the first tick; null until that tick arrives.
+  DateTime? start;
+}
+
 final class _TreeModelScrollController<T> extends ScrollController {
   _TreeModelScrollController(this.model);
 
   final bubbles.TreeModel<T> model;
   final Set<void Function()> _listeners = {};
+
+  /// When true, [animateTo] snaps instantly instead of animating.
+  ///
+  /// [_TreeViewState] sets this from the ambient reduced-motion policy.
+  bool disableAnimations = false;
+
+  _TreeScrollAnimation? _animation;
+  int _animationGeneration = 0;
 
   @override
   int get offset => model.offset;
@@ -457,6 +540,11 @@ final class _TreeModelScrollController<T> extends ScrollController {
 
   @override
   bool jumpTo(int offset) {
+    _cancelAnimation();
+    return _jumpToInternal(offset);
+  }
+
+  bool _jumpToInternal(int offset) {
     final changed = model.setOffset(offset);
     if (changed) notify();
     return changed;
@@ -464,9 +552,85 @@ final class _TreeModelScrollController<T> extends ScrollController {
 
   @override
   bool scrollBy(int delta) {
+    _cancelAnimation();
+    return _scrollByInternal(delta);
+  }
+
+  bool _scrollByInternal(int delta) {
     final changed = model.scrollBy(delta);
     if (changed) notify();
     return changed;
+  }
+
+  /// Animates the offset to [target], clamped to the scroll range.
+  ///
+  /// Returns the first tick [runtime.Cmd] to schedule, or null when the
+  /// offset snaps immediately: [disableAnimations] is set, [duration] is
+  /// not positive, or the controller is already at [target]. A host must
+  /// forward [_TreeScrollAnimateTickMsg]s to [handleAnimateTick] for the
+  /// animation to advance.
+  @override
+  runtime.Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    Curve curve = Curves.easeOut,
+  }) {
+    final clamped = target.clamp(0, maxOffset);
+    if (disableAnimations || duration <= Duration.zero || clamped == offset) {
+      jumpTo(clamped);
+      return null;
+    }
+    final generation = ++_animationGeneration;
+    _animation = _TreeScrollAnimation(
+      from: offset,
+      to: clamped,
+      generation: generation,
+      duration: duration,
+      curve: curve,
+    );
+    return _scheduleAnimateTick(generation);
+  }
+
+  /// Advances an in-flight [animateTo] animation for [msg].
+  ///
+  /// Returns the next tick [runtime.Cmd] while the animation is running, or
+  /// null when it settles or [msg] is stale (wrong controller or an obsolete
+  /// generation after cancellation or replacement).
+  runtime.Cmd? handleAnimateTick(_TreeScrollAnimateTickMsg<T> msg) {
+    final animation = _animation;
+    if (animation == null ||
+        !identical(msg.controller, this) ||
+        msg.generation != animation.generation) {
+      return null;
+    }
+    final start = animation.start ??= msg.time;
+    final progress = animation.duration == Duration.zero
+        ? 1.0
+        : (msg.time.difference(start).inMicroseconds /
+                  animation.duration.inMicroseconds)
+              .clamp(0.0, 1.0);
+    final value = progress >= 1.0
+        ? animation.to
+        : (animation.from +
+                  (animation.to - animation.from) *
+                      animation.curve.transform(progress))
+              .round();
+    _jumpToInternal(value);
+    if (progress < 1.0) return _scheduleAnimateTick(animation.generation);
+    _animation = null;
+    return null;
+  }
+
+  runtime.Cmd _scheduleAnimateTick(int generation) {
+    return runtime.Cmd.tick(
+      const Duration(milliseconds: 16),
+      (time) => _TreeScrollAnimateTickMsg<T>(this, time, generation: generation),
+    );
+  }
+
+  void _cancelAnimation() {
+    _animation = null;
+    _animationGeneration++;
   }
 
   @override
@@ -486,6 +650,7 @@ final class _TreeModelScrollController<T> extends ScrollController {
   }
 
   void dispose() {
+    _cancelAnimation();
     _listeners.clear();
   }
 }

@@ -624,7 +624,102 @@ void main() {
 
       expect(model.offset, greaterThan(0));
     });
+
+    test('model tree scroll controller animates through the tick chain', () async {
+      final tester = WidgetTester(screenHeight: 8);
+      addTearDown(() => tester.dispose());
+      final model = bubbles.TreeModel<int>(
+        items: [
+          for (var index = 0; index < 12; index++)
+            bubbles.TreeItem(id: '$index', label: 'item $index', value: index),
+        ],
+      );
+
+      await tester.pumpWidget(TreeView<int>.model(model: model, height: 4));
+      final controller = _treeScrollController(tester);
+      expect(controller.maxOffset, 8);
+
+      final cmd = controller.animateTo(
+        6,
+        duration: const Duration(milliseconds: 96),
+      );
+      expect(cmd, isNotNull);
+      // Animated, not snapped: the offset moves only as ticks arrive.
+      expect(model.offset, 0);
+
+      final firstTick = await cmd!.execute();
+      expect(firstTick, isNotNull);
+      tester.sendMsg(firstTick!);
+      await tester.pumpAndSettle();
+
+      expect(model.offset, 6);
+    });
+
+    test('model tree scroll controller snaps when motion is disabled', () async {
+      final tester = WidgetTester(screenHeight: 8);
+      addTearDown(() => tester.dispose());
+      final model = bubbles.TreeModel<int>(
+        items: [
+          for (var index = 0; index < 12; index++)
+            bubbles.TreeItem(id: '$index', label: 'item $index', value: index),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MotionScope(
+          enabled: false,
+          child: TreeView<int>.model(model: model, height: 4),
+        ),
+      );
+      final controller = _treeScrollController(tester);
+
+      final cmd = controller.animateTo(
+        6,
+        duration: const Duration(milliseconds: 96),
+      );
+
+      expect(cmd, isNull);
+      expect(model.offset, 6);
+    });
+
+    test('model tree user scroll cancels an in-flight animation', () async {
+      final tester = WidgetTester(screenHeight: 8);
+      addTearDown(() => tester.dispose());
+      final model = bubbles.TreeModel<int>(
+        items: [
+          for (var index = 0; index < 12; index++)
+            bubbles.TreeItem(id: '$index', label: 'item $index', value: index),
+        ],
+      );
+
+      await tester.pumpWidget(TreeView<int>.model(model: model, height: 4));
+      final controller = _treeScrollController(tester);
+
+      final jumpTick = await controller
+          .animateTo(6, duration: const Duration(milliseconds: 200))!
+          .execute();
+      controller.jumpTo(3);
+      tester.sendMsg(jumpTick!);
+      expect(model.offset, 3);
+
+      final scrollTick = await controller
+          .animateTo(6, duration: const Duration(milliseconds: 200))!
+          .execute();
+      controller.scrollBy(1);
+      tester.sendMsg(scrollTick!);
+      expect(model.offset, 4);
+    });
   });
+}
+
+/// The controller [TreeView] hands to its internal [ScrollArea], reached
+/// through the public `ScrollArea.controller` field.
+ScrollController _treeScrollController(WidgetTester tester) {
+  final area = tester
+      .elementsWhere((element) => element.widget is ScrollArea)
+      .map((element) => element.widget as ScrollArea)
+      .single;
+  return area.controller!;
 }
 
 final class _TreeActivationHost extends StatefulWidget {
