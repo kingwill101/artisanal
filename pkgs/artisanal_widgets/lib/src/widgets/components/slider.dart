@@ -270,12 +270,18 @@ class _SliderState extends State<Slider> with AnimationMixin {
     final width = math.max(1, widget.width);
     final thumbIndex = _range.indexForValue(_displayValue, extent: width);
 
-    final activeStyle = copyStyle(Style())
-      ..foreground(widget.activeColor ?? theme.primary);
-    final inactiveStyle = copyStyle(Style())
-      ..foreground(widget.inactiveColor ?? theme.border);
-    final thumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final activeStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.activeColor ?? theme.primary);
+    final inactiveStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.inactiveColor ?? theme.border);
+    final thumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
 
     if (_hovered || _focused || _dragging) {
       thumbStyle.bold();
@@ -303,7 +309,10 @@ class _SliderState extends State<Slider> with AnimationMixin {
         ? widget.label
         : _range.formatValue(widget.value);
     if (displayLabel != null && displayLabel.isNotEmpty) {
-      final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
+      final labelStyle = copyStyle(
+        theme.labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(theme.muted);
       result = Row(
         gap: 1,
         children: [
@@ -631,14 +640,22 @@ class _RangeSliderState extends State<RangeSlider> with AnimationMixin {
     final startIndex = _range.indexForValue(_displayStart, extent: width);
     final endIndex = _range.indexForValue(_displayEnd, extent: width);
 
-    final activeStyle = copyStyle(Style())
-      ..foreground(widget.activeColor ?? theme.primary);
-    final inactiveStyle = copyStyle(Style())
-      ..foreground(widget.inactiveColor ?? theme.border);
-    final startThumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
-    final endThumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final activeStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.activeColor ?? theme.primary);
+    final inactiveStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.inactiveColor ?? theme.border);
+    final startThumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final endThumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
 
     if ((_hovered || _focused || _dragging) && activeStart) {
       startThumbStyle.bold();
@@ -671,7 +688,10 @@ class _RangeSliderState extends State<RangeSlider> with AnimationMixin {
 
     Widget result = Text(buffer.toString());
     if (widget.label != null && widget.label!.isNotEmpty) {
-      final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
+      final labelStyle = copyStyle(
+        theme.labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(theme.muted);
       result = Row(
         gap: 1,
         children: [

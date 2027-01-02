@@ -80,7 +80,7 @@ class _NavigationListCustomShowcaseState
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final hint = theme.labelSmall.copy()..foreground(theme.muted);
 
     return w.Container(

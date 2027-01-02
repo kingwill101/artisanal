@@ -40,7 +40,6 @@ import '../layout/geometry.dart'
     show BoxConstraints, Size, HitTestResult, Offset;
 import '../rendering/render_object.dart';
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground;
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../layout/_layout_core.dart' show EdgeInsets, Padding;
 import '../selection/selection.dart' show textSelectionDisabledFor;

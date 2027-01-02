@@ -28,7 +28,7 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
     final percent = (_controller.scrollPercent * 100).round();
     return w.Container(
       padding: const w.EdgeInsets.all(1),
-      color: widget.theme.background,
+      color: w.ThemeScope.of(context).background,
       child: w.Scrollbar(
         controller: _outerScrollController,
         thickness: 1,
@@ -39,26 +39,26 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
@@ -72,16 +72,16 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
             children: [
               w.Text(
                 'Scroll + Viewport + ListView',
-                style: widget.theme.titleLarge,
+                style: w.ThemeScope.of(context).titleLarge,
               ),
               w.Text(
                 'Use j/k, pgup/pgdn, or mouse wheel',
-                style: widget.theme.labelSmall,
+                style: w.ThemeScope.of(context).labelSmall,
               ),
               w.Container(
                 width: 36,
                 height: 12,
-                color: widget.theme.surface,
+                color: w.ThemeScope.of(context).surface,
                 child: w.Scrollbar(
                   controller: _controller,
                   thickness: 1,
@@ -92,26 +92,26 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
                   trackUsesBackground: true,
                   thumbUsesBackground: true,
                   trackGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#2f363d')
                         : const BasicColor('#e3e7eb'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#1f252a')
                         : const BasicColor('#d3d9e0'),
                   ),
                   thumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#3fb2ff')
                         : const BasicColor('#2f7df6'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#7c5cff')
                         : const BasicColor('#6e55f5'),
                   ),
                   hoverThumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#79ddff')
                         : const BasicColor('#4f93ff'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#b18bff')
                         : const BasicColor('#836bff'),
                   ),
@@ -133,8 +133,14 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
                   ),
                 ),
               ),
-              w.Text('Scroll: $percent%', style: widget.theme.labelSmall),
-              w.Text('Press q to quit', style: widget.theme.labelSmall),
+              w.Text(
+                'Scroll: $percent%',
+                style: w.ThemeScope.of(context).labelSmall,
+              ),
+              w.Text(
+                'Press q to quit',
+                style: w.ThemeScope.of(context).labelSmall,
+              ),
             ],
           ),
         ),

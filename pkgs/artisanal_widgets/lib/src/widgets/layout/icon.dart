@@ -1,8 +1,8 @@
 import 'package:artisanal/style.dart' hide Padding, Align;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/render_layout.dart';
 import '../rendering/render_object.dart';
-import '../theme/theme.dart' show hasDarkBackground;
 import '_layout_utils.dart';
 
 class IconData {
@@ -35,21 +35,27 @@ class Icon extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject() {
-    return RenderText(text: _render());
+    return RenderText(
+      text: _render(hasDarkBackground: brightnessOfElement(elementOf(this))),
+      textBuilder: (dark) => _render(hasDarkBackground: dark),
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    (renderObject as RenderText).text = _render();
+    final rt = renderObject as RenderText;
+    rt
+      ..text = _render(hasDarkBackground: brightnessOfElement(elementOf(this)))
+      ..textBuilder = (dark) => _render(hasDarkBackground: dark);
   }
 
   @override
   Object view() => _render();
 
-  String _render() {
+  String _render({bool hasDarkBackground = true}) {
     final glyph = icon.glyph;
     final resolvedSize = resolveDimension(size);
-    final resolvedStyle = _resolveIconStyle();
+    final resolvedStyle = _resolveIconStyle(hasDarkBackground);
     final content = resolvedStyle == null ? glyph : resolvedStyle.render(glyph);
 
     if (resolvedSize == null) return content;
@@ -57,7 +63,7 @@ class Icon extends LeafRenderObjectWidget {
     return constrainContent(content, width: resolvedSize, height: resolvedSize);
   }
 
-  Style? _resolveIconStyle() {
+  Style? _resolveIconStyle(bool hasDarkBackground) {
     if (style == null && color == null) return null;
     final resolved = (style ?? Style()).copy();
     if (color != null) {

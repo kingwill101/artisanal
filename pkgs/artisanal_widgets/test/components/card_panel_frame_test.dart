@@ -180,22 +180,23 @@ void main() {
     test('styled title line keeps card surface background', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
-      final previousTheme = currentTheme;
-      addTearDown(() => setTheme(previousTheme));
-      setTheme(Theme.dark());
+      final darkTheme = Theme.dark();
 
       await tester.pumpWidget(
-        Card(
-          padding: const EdgeInsets.all(1),
-          child: Column(
-            gap: 1,
-            children: [
-              Text('Card Title', style: currentTheme.titleSmall),
-              Text(
-                'A longer detail line that widens the card body.',
-                style: currentTheme.bodySmall,
-              ),
-            ],
+        ThemeScope(
+          theme: darkTheme,
+          child: Card(
+            padding: const EdgeInsets.all(1),
+            child: Column(
+              gap: 1,
+              children: [
+                Text('Card Title', style: darkTheme.titleSmall),
+                Text(
+                  'A longer detail line that widens the card body.',
+                  style: darkTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
         ),
       );

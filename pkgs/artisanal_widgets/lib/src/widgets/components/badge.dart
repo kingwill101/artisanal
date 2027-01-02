@@ -1,9 +1,13 @@
 import 'package:artisanal/style.dart' show Color, Style;
 import 'package:artisanal_widgets/src/widgets/components/frame.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
+
 import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 /// A compact label with colored background, used for status, priority, or tags.
@@ -75,7 +79,10 @@ class Badge extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final bg = background ?? theme.secondary;
     final fg = foreground ?? theme.onSecondary;
-    final style = copyStyle(textStyle ?? theme.labelSmall)..foreground(fg);
+    final style = copyStyle(
+      textStyle ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
     return Frame(
       padding: _resolvedPadding,
       background: bg,

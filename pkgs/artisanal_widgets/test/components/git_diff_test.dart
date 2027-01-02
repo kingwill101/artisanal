@@ -278,12 +278,9 @@ void main() {
     });
 
     test('renders with light theme', () async {
-      final tester = WidgetTester();
+      final tester = WidgetTester(initialHasDarkBackground: false);
       addTearDown(() => tester.dispose());
       final controller = GitDiffController();
-      final originalDarkBackground = hasDarkBackground;
-      addTearDown(() => setHasDarkBackground(originalDarkBackground));
-      setHasDarkBackground(false);
 
       await tester.pumpWidget(
         ThemeScope(
@@ -356,7 +353,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      // No ThemeScope wrapping — should fall back to currentTheme
+      // No ThemeScope wrapping — should fall back to adaptive theme
       await tester.pumpWidget(
         GitDiffViewer(diff: _sampleDiff, width: 80, height: 40),
       );
@@ -401,12 +398,9 @@ void main() {
     });
 
     test('comment range accepts custom theme styling', () async {
-      final tester = WidgetTester();
+      final tester = WidgetTester(initialHasDarkBackground: false);
       addTearDown(() => tester.dispose());
       final controller = GitDiffController();
-      final originalDarkBackground = hasDarkBackground;
-      addTearDown(() => setHasDarkBackground(originalDarkBackground));
-      setHasDarkBackground(false);
 
       const rangeBg = BasicColor('#cfe8ff');
       const rangeGutterBg = BasicColor('#9bc7ff');

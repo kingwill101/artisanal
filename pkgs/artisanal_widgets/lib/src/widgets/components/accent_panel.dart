@@ -126,7 +126,10 @@ class _AccentPanelState extends State<AccentPanel> {
         widget.padding ?? apTheme?.padding ?? const EdgeInsets.only(left: 1);
 
     // Build the accent stripe
-    final accentStyle = copyStyle(null)..foreground(color);
+    final accentStyle = copyStyle(
+      null,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(color);
     final accentText = List.filled(width, char).join();
     final accent = Text(accentText, style: accentStyle);
 
@@ -135,14 +138,20 @@ class _AccentPanelState extends State<AccentPanel> {
     final isCollapsible = widget.expanded != null;
 
     if (widget.title != null) {
-      final tStyle = copyStyle(widget.titleStyle ?? theme.titleSmall)
-        ..foreground(fg)
-        ..bold();
+      final tStyle =
+          copyStyle(
+              widget.titleStyle ?? theme.titleSmall,
+              hasDarkBackground: theme.hasDarkBackground,
+            )
+            ..foreground(fg)
+            ..bold();
 
       Widget header;
       if (isCollapsible) {
-        final chevronStyle = copyStyle(theme.labelMedium)
-          ..foreground(theme.muted);
+        final chevronStyle = copyStyle(
+          theme.labelMedium,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(theme.muted);
         header = DisclosureHeader(
           glyph: widget.expanded! ? 'v' : '>',
           title: widget.title!,

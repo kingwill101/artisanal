@@ -5,10 +5,14 @@ import 'package:artisanal_widgets/src/widgets/components/button.dart';
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
+
 import '../focus/focus.dart';
 import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 import '../theme/theme.dart' show Theme;
@@ -139,7 +143,10 @@ class _ChipState extends State<Chip> {
       final text = widget.label as Text;
       final data = text.data;
       if (data != null) {
-        final style = copyStyle(text.style ?? theme.labelMedium);
+        final style = copyStyle(
+          text.style ?? theme.labelMedium,
+          hasDarkBackground: theme.hasDarkBackground,
+        );
         if (_focused) {
           style.underline();
         }
@@ -395,7 +402,10 @@ class _InputChipState extends State<InputChip> {
         ? theme.resolvedOnHighlight
         : theme.onSurface;
 
-    final labelStyle = copyStyle(theme.labelMedium)..foreground(foreground);
+    final labelStyle = copyStyle(
+      theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground);
     if (_hovered || _focused) {
       labelStyle.bold();
     }
@@ -409,7 +419,13 @@ class _InputChipState extends State<InputChip> {
     final children = <Widget>[
       if (widget.avatar != null) widget.avatar!,
       if (widget.showCheckmark && widget.selected)
-        Text('+', style: copyStyle(theme.labelSmall)..foreground(foreground)),
+        Text(
+          '+',
+          style: copyStyle(
+            theme.labelSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(foreground),
+        ),
       _styledLabel(widget.label, labelStyle),
       if (widget.onDeleted != null)
         GestureDetector(
@@ -473,8 +489,10 @@ class _InputChipState extends State<InputChip> {
     if (icon is! Text) return icon;
     final data = icon.data;
     if (data == null) return icon;
-    final style = copyStyle(icon.style ?? theme.labelSmall)
-      ..foreground(foreground);
+    final style = copyStyle(
+      icon.style ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground);
     if (!widget.enabled) style.dim();
     return Text(data, style: style);
   }

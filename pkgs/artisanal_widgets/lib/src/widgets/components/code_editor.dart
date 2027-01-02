@@ -625,10 +625,12 @@ class _CodeEditorState extends State<CodeEditor> {
 
   Widget _buildPreviewPane(Theme theme, String previewTitle) {
     final editorTheme = theme.editorTheme;
-    final titleStyle = copyStyle(theme.titleSmall)
-      ..foreground(
-        editorTheme?.inactiveTitleForeground ?? theme.resolvedOnSurfaceVariant,
-      );
+    final titleStyle =
+        copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            editorTheme?.inactiveTitleForeground ??
+                theme.resolvedOnSurfaceVariant,
+          );
 
     return Frame(
       background: editorTheme?.inactiveShellBackground ?? theme.surface,

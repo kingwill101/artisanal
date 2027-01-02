@@ -27,7 +27,7 @@ class _InputChipShowcaseState extends w.State<InputChipShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(

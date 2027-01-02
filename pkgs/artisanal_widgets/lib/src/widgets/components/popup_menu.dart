@@ -614,7 +614,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
           i,
           width,
           theme.border,
-          hasDarkBackground,
+          theme.hasDarkBackground,
         );
         final cachedDivider = _menuRowWidgetCache[dividerKey];
         if (cachedDivider != null) {
@@ -624,7 +624,10 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
             padding: EdgeInsets.symmetric(horizontal: 1),
             child: Text(
               '-' * width,
-              style: copyStyle(bodySmall)..foreground(theme.border),
+              style: copyStyle(
+                bodySmall,
+                hasDarkBackground: theme.hasDarkBackground,
+              )..foreground(theme.border),
             ),
           );
           _menuRowWidgetCache[dividerKey] = divider;
@@ -644,12 +647,18 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
           widget.menuSelectedForeground ?? theme.listRowSelectedForeground;
       final normalFg = widget.menuForeground ?? theme.listRowForeground;
       final foreground = selected ? selectedFg : normalFg;
-      final textStyle = copyStyle(bodyMedium)..foreground(foreground);
+      final textStyle = copyStyle(
+        bodyMedium,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(foreground);
       if (!entry.enabled) {
         textStyle.dim();
       }
 
-      final markerStyle = copyStyle(labelSmall)..foreground(foreground);
+      final markerStyle = copyStyle(
+        labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(foreground);
       if (selected) markerStyle.bold();
       if (!entry.enabled) markerStyle.dim();
 
@@ -672,7 +681,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
         entry.enabled,
         checkmark,
         lineLabel,
-        hasDarkBackground,
+        theme.hasDarkBackground,
       );
       final cachedRow = _menuRowWidgetCache[rowKey];
       if (cachedRow != null) {
@@ -692,7 +701,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
                   foreground,
                   selected,
                   entry.enabled,
-                  hasDarkBackground,
+                  theme.hasDarkBackground,
                 ),
                 textStyle: textStyle,
                 markerStyle: markerStyle,

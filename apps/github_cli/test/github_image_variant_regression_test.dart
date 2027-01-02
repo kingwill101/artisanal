@@ -32,13 +32,12 @@ void main() {
     test(
       'CodeRabbit linked image keeps the ${variant.name} variant only',
       () async {
-        w.setHasDarkBackground(variant.name == 'dark');
-        addTearDown(() => w.setHasDarkBackground(true));
         final tester = WidgetTester(
           screenWidth: 120,
           screenHeight: 12,
           enableRenderer: true,
           enableNativeFrameCapture: true,
+          initialHasDarkBackground: variant.name == 'dark',
         );
         addTearDown(tester.dispose);
 

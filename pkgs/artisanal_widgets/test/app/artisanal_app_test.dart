@@ -40,13 +40,10 @@ void main() {
   });
 
   test('ArtisanalApp themeMode.light forces the light theme', () {
-    final initialDarkBackground = w.hasDarkBackground;
-    addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-    w.setHasDarkBackground(true);
     final lightTheme = w.Theme.light();
     final darkTheme = w.Theme.dark();
     final app = w.ArtisanalApp(
+      initialHasDarkBackground: true,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: w.ThemeMode.light,
@@ -61,13 +58,10 @@ void main() {
   });
 
   test('ArtisanalApp themeMode.dark forces the dark theme', () {
-    final initialDarkBackground = w.hasDarkBackground;
-    addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-    w.setHasDarkBackground(false);
     final lightTheme = w.Theme.light();
     final darkTheme = w.Theme.dark();
     final app = w.ArtisanalApp(
+      initialHasDarkBackground: false,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: w.ThemeMode.dark,
@@ -84,13 +78,10 @@ void main() {
   test(
     'ArtisanalApp themeMode.system switches between light and dark themes',
     () {
-      final initialDarkBackground = w.hasDarkBackground;
-      addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-      w.setHasDarkBackground(true);
       final lightTheme = w.Theme.light();
       final darkTheme = w.Theme.dark();
       final app = w.ArtisanalApp(
+        initialHasDarkBackground: true,
         theme: lightTheme,
         darkTheme: darkTheme,
         themeMode: w.ThemeMode.system,
@@ -115,11 +106,8 @@ void main() {
   test(
     'ArtisanalApp rebuilds immediately when terminal background changes',
     () {
-      final initialDarkBackground = w.hasDarkBackground;
-      addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-      w.setHasDarkBackground(true);
       final app = w.ArtisanalApp(
+        initialHasDarkBackground: true,
         theme: w.Theme.adaptive(),
         home: _BackgroundModeProbe(),
       );
@@ -286,7 +274,11 @@ final class _DisposeProbeState extends w.State<_DisposeProbe> {
 final class _BackgroundModeProbe extends w.StatelessWidget {
   @override
   w.Widget build(w.BuildContext context) {
-    return w.Text(w.hasDarkBackground ? 'dark background' : 'light background');
+    return w.Text(
+      w.ThemeScope.of(context).hasDarkBackground
+          ? 'dark background'
+          : 'light background',
+    );
   }
 }
 

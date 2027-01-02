@@ -184,6 +184,7 @@ class WidgetTester {
     this.enableNativeFrameCapture = false,
     this.altScreen = false,
     this.disableAnimations = false,
+    this.initialHasDarkBackground = true,
   });
 
   /// Screen width used for [WindowSizeMsg] and MediaQueryData.
@@ -220,12 +221,18 @@ class WidgetTester {
   /// deterministic golden/view tests: animations settle on the first frame.
   final bool disableAnimations;
 
+  /// Whether mounted apps start with a dark terminal background.
+  ///
+  /// [pumpWidget] can override this per mount.
+  final bool initialHasDarkBackground;
+
   TestTerminal? _terminal;
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
   bool _mountUseHitTesting = true;
   bool _mountDisableAnimations = false;
+  bool _mountInitialHasDarkBackground = true;
   bool _mountDebugOverlay = false;
   DebugOverlayPosition? _mountDebugOverlayPosition;
   ImageAutoMode _mountImageAutoMode = ImageAutoMode.portableFallback;
@@ -348,11 +355,14 @@ class WidgetTester {
     TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
     bool copySelectionOnRelease = false,
     bool? disableAnimations,
+    bool? initialHasDarkBackground,
     int? width,
     int? height,
   }) async {
     final effectiveDisableAnimations =
         disableAnimations ?? this.disableAnimations;
+    final effectiveInitialHasDarkBackground =
+        initialHasDarkBackground ?? this.initialHasDarkBackground;
     // Flutter semantics: when a Program is already mounted with the
     // same mount configuration, update the root widget in place so
     // element subtree and State identity are preserved across calls.
@@ -360,6 +370,7 @@ class WidgetTester {
       final sameMount =
           useHitTesting == _mountUseHitTesting &&
           effectiveDisableAnimations == _mountDisableAnimations &&
+          effectiveInitialHasDarkBackground == _mountInitialHasDarkBackground &&
           debugOverlay == _mountDebugOverlay &&
           debugOverlayPosition == _mountDebugOverlayPosition &&
           imageAutoMode == _mountImageAutoMode &&
@@ -379,6 +390,7 @@ class WidgetTester {
     }
     _mountUseHitTesting = useHitTesting;
     _mountDisableAnimations = effectiveDisableAnimations;
+    _mountInitialHasDarkBackground = effectiveInitialHasDarkBackground;
     _mountDebugOverlay = debugOverlay;
     _mountDebugOverlayPosition = debugOverlayPosition;
     _mountImageAutoMode = imageAutoMode;
@@ -394,6 +406,7 @@ class WidgetTester {
       widget,
       useHitTesting: useHitTesting,
       disableAnimations: effectiveDisableAnimations,
+      initialHasDarkBackground: effectiveInitialHasDarkBackground,
       imageAutoMode: imageAutoMode,
       textSelectionMode: textSelectionMode,
       copySelectionOnRelease: copySelectionOnRelease,

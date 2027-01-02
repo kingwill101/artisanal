@@ -127,9 +127,18 @@ class _DialogPromptState extends State<DialogPrompt> {
         theme.commandPaletteTheme?.searchBackground ?? theme.background;
     final w = dTheme?.width ?? 60;
 
-    final titleStyle = copyStyle(theme.titleMedium)..foreground(fg);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
-    final hintStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final titleStyle = copyStyle(
+      theme.titleMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final escStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
+    final hintStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
 
     return SizedBox(
       width: w,

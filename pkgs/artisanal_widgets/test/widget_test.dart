@@ -1,5 +1,6 @@
 import 'package:artisanal/tui.dart' show Cmd, Msg;
 import 'package:artisanal/style.dart';
+import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
@@ -11,10 +12,15 @@ void main() {
       expect(w1.id, isNot(equals(w2.id)));
     });
 
-    test('provides theme access', () {
-      final widget = Label('test');
-      expect(widget.theme, isNotNull);
-      expect(widget.theme.primary, isNotNull);
+    test('provides theme access via ThemeScope', () async {
+      final captured = <Theme>[];
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        ThemeScope(theme: Theme.dark(), child: _ThemeCapture(captured)),
+      );
+      expect(captured, isNotEmpty);
+      expect(captured.first.primary, isNotNull);
     });
 
     test('children defaults to empty list', () {
@@ -251,13 +257,12 @@ void main() {
       expect(modified.error, equals(theme.error));
     });
 
-    test('setTheme changes current theme', () {
-      final original = currentTheme;
-      final newTheme = Theme.light();
-      setTheme(newTheme);
-      expect(currentTheme, equals(newTheme));
-      // Restore
-      setTheme(original);
+    test('copyWith changes brightness resolution', () {
+      final dark = Theme.adaptive();
+      final light = dark.copyWith(hasDarkBackground: false);
+      expect(light.hasDarkBackground, isFalse);
+      expect(light.primary, equals(const AnsiColor(33)));
+      expect(dark.primary, equals(const AnsiColor(39)));
     });
   });
 
@@ -354,4 +359,16 @@ class _ParentWidget extends Widget {
 
   @override
   Object view() => children.map((c) => c.view()).join();
+}
+
+class _ThemeCapture extends StatelessWidget {
+  _ThemeCapture(this.captured);
+
+  final List<Theme> captured;
+
+  @override
+  Widget build(BuildContext context) {
+    captured.add(ThemeScope.of(context));
+    return Text('capture');
+  }
 }

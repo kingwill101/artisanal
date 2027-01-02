@@ -78,12 +78,21 @@ class DataTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final bColor = borderColor ?? theme.border;
-    final hStyle = copyStyle(headerStyle ?? theme.titleSmall)
-      ..foreground(theme.onSurface)
-      ..bold();
-    final cStyle = copyStyle(cellStyle ?? theme.bodyMedium)
-      ..foreground(theme.onSurface);
-    final bStyle = copyStyle(Style())..foreground(bColor);
+    final hStyle =
+        copyStyle(
+            headerStyle ?? theme.titleSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(theme.onSurface)
+          ..bold();
+    final cStyle = copyStyle(
+      cellStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
+    final bStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(bColor);
 
     // Calculate column widths.
     final colCount = columns.length;

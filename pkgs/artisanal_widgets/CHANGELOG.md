@@ -4,6 +4,18 @@
 
 1.0.0 cleanup (breaking):
 
+- Removed theme globals (`currentTheme`, `setTheme`, `setHasDarkBackground`,
+  `hasDarkBackground`, `updateThemeFromBackground`). Brightness now lives on
+  `Theme.hasDarkBackground` and `MediaQueryData.hasDarkBackground`;
+  `WidgetApp(initialHasDarkBackground:)` (mirrored by `ArtisanalApp` and
+  `WidgetTester`) owns it and is the only writer, via terminal background /
+  color-scheme reports. `Widget.theme` was removed — read
+  `ThemeScope.of(context)` in `build()`. `backgroundColorBuilder` now takes
+  the current brightness (`Color? Function(bool)`), and the internal
+  `copyStyle` helper requires an explicit `hasDarkBackground:` argument.
+  Plain (non-`WidgetApp`) `Widget` models no longer auto-detect terminal
+  background. New pure helper: `isDarkBackgroundFromHex`.
+
 - Removed the legacy `package:artisanal_widgets/artisanal_widgets.dart`
   entrypoint, the internal `src/widgets/widgets.dart` umbrella, the one-line
   `src/widgets/*.dart` shim files, and the stale `components/components.dart`

@@ -124,9 +124,18 @@ class _DialogConfirmState extends State<DialogConfirm> {
     final hintFg = dTheme?.hintForeground ?? theme.muted;
     final w = dTheme?.width ?? 60;
 
-    final titleStyle = copyStyle(theme.titleMedium)..foreground(fg);
-    final msgStyle = copyStyle(theme.bodyMedium)..foreground(hintFg);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final titleStyle = copyStyle(
+      theme.titleMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final msgStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
+    final escStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
 
     return SizedBox(
       width: w,

@@ -13,17 +13,18 @@
 /// deriving values from the core semantic colors when they are not set.
 ///
 /// ```dart
-/// // Use the global theme
+/// // Read the ambient theme in build():
+/// final theme = ThemeScope.of(context);
 /// final color = theme.primary;
 /// final style = theme.titleLarge;
 ///
-/// // Set a custom theme
-/// setTheme(Theme.dark());
+/// // Provide a custom theme at the app root:
+/// ThemeScope(theme: Theme.dark(), child: MyApp());
 ///
-/// // Customize component themes
-/// setTheme(Theme.dark().copyWith(
+/// // Customize component themes:
+/// Theme.dark().copyWith(
 ///   statusBarTheme: StatusBarThemeData(background: myColor),
-/// ));
+/// );
 /// ```
 library;
 
@@ -824,7 +825,14 @@ class Theme {
     this.dialogTheme,
     this.gitDiffTheme,
     this.editorTheme,
+    this.hasDarkBackground = true,
   });
+
+  /// Whether [AdaptiveColor] slots resolve as on a dark terminal background.
+  final bool hasDarkBackground;
+
+  Theme? _cachedDarkVariant;
+  Theme? _cachedLightVariant;
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Core Semantic Colors
@@ -966,7 +974,7 @@ class Theme {
 
   /// Resolves [AdaptiveColor] to a concrete [Color] based on the current
   /// terminal background, or passes through other color types unchanged.
-  static Color _resolve(Color c) {
+  Color _resolve(Color c) {
     if (c is AdaptiveColor) {
       return hasDarkBackground ? c.dark : c.light;
     }
@@ -974,7 +982,7 @@ class Theme {
   }
 
   /// Like [_resolve] but preserves null.
-  static Color? _resolveOrNull(Color? c) {
+  Color? _resolveOrNull(Color? c) {
     if (c == null) return null;
     return _resolve(c);
   }
@@ -1160,8 +1168,10 @@ class Theme {
     required Color editorInactiveMeta,
     required Color editorBlurredLineNumber,
     required Color editorBlurredCursorLine,
+    bool hasDarkBackground = true,
   }) {
     return Theme(
+      hasDarkBackground: hasDarkBackground,
       primary: primary,
       secondary: secondary,
       surface: surface,
@@ -1306,6 +1316,7 @@ class Theme {
       editorInactiveMeta: const AnsiColor(245),
       editorBlurredLineNumber: const AnsiColor(248),
       editorBlurredCursorLine: const AnsiColor(254),
+      hasDarkBackground: false,
     );
   }
 
@@ -1355,32 +1366,33 @@ class Theme {
     DialogThemeData? dialogTheme,
     GitDiffThemeData? gitDiffTheme,
     EditorThemeData? editorTheme,
+    bool? hasDarkBackground,
   }) {
     return Theme(
-      primary: primary ?? this.primary,
-      secondary: secondary ?? this.secondary,
-      surface: surface ?? this.surface,
-      background: background ?? this.background,
-      error: error ?? this.error,
-      success: success ?? this.success,
-      warning: warning ?? this.warning,
-      onPrimary: onPrimary ?? this.onPrimary,
-      onSecondary: onSecondary ?? this.onSecondary,
-      onSurface: onSurface ?? this.onSurface,
-      onBackground: onBackground ?? this.onBackground,
-      onError: onError ?? this.onError,
-      muted: muted ?? this.muted,
-      border: border ?? this.border,
-      surfaceVariant: surfaceVariant ?? this.surfaceVariant,
-      onSurfaceVariant: onSurfaceVariant ?? this.onSurfaceVariant,
-      outline: outline ?? this.outline,
-      info: info ?? this.info,
-      onSuccess: onSuccess ?? this.onSuccess,
-      onWarning: onWarning ?? this.onWarning,
-      onInfo: onInfo ?? this.onInfo,
-      highlight: highlight ?? this.highlight,
-      onHighlight: onHighlight ?? this.onHighlight,
-      shadow: shadow ?? this.shadow,
+      primary: primary ?? _primary,
+      secondary: secondary ?? _secondary,
+      surface: surface ?? _surface,
+      background: background ?? _background,
+      error: error ?? _error,
+      success: success ?? _success,
+      warning: warning ?? _warning,
+      onPrimary: onPrimary ?? _onPrimary,
+      onSecondary: onSecondary ?? _onSecondary,
+      onSurface: onSurface ?? _onSurface,
+      onBackground: onBackground ?? _onBackground,
+      onError: onError ?? _onError,
+      muted: muted ?? _muted,
+      border: border ?? _border,
+      surfaceVariant: surfaceVariant ?? _surfaceVariant,
+      onSurfaceVariant: onSurfaceVariant ?? _onSurfaceVariant,
+      outline: outline ?? _outline,
+      info: info ?? _info,
+      onSuccess: onSuccess ?? _onSuccess,
+      onWarning: onWarning ?? _onWarning,
+      onInfo: onInfo ?? _onInfo,
+      highlight: highlight ?? _highlight,
+      onHighlight: onHighlight ?? _onHighlight,
+      shadow: shadow ?? _shadow,
       titleLarge: titleLarge ?? this.titleLarge,
       titleMedium: titleMedium ?? this.titleMedium,
       titleSmall: titleSmall ?? this.titleSmall,
@@ -1397,7 +1409,21 @@ class Theme {
       dialogTheme: dialogTheme ?? this.dialogTheme,
       gitDiffTheme: gitDiffTheme ?? this.gitDiffTheme,
       editorTheme: editorTheme ?? this.editorTheme,
+      hasDarkBackground: hasDarkBackground ?? this.hasDarkBackground,
     );
+  }
+
+  /// Returns this theme resolved for the given background brightness.
+  ///
+  /// Returns `this` when the brightness is unchanged. The two variants are
+  /// memoized on this instance so repeated calls keep `identical()` caches
+  /// stable.
+  Theme withHasDarkBackground(bool value) {
+    if (value == hasDarkBackground) return this;
+    if (value) {
+      return _cachedDarkVariant ??= copyWith(hasDarkBackground: true);
+    }
+    return _cachedLightVariant ??= copyWith(hasDarkBackground: false);
   }
 
   /// Adaptive theme that auto-switches based on terminal background.
@@ -1407,8 +1433,9 @@ class Theme {
   ///
   /// Uses [AdaptiveColor] for all color slots, which resolve based on
   /// [hasDarkBackground] at render time.
-  static Theme adaptive() {
+  static Theme adaptive({bool hasDarkBackground = true}) {
     return _build(
+      hasDarkBackground: hasDarkBackground,
       primary: const AdaptiveColor(light: AnsiColor(33), dark: AnsiColor(39)),
       secondary: const AdaptiveColor(light: AnsiColor(90), dark: AnsiColor(99)),
       surface: const AdaptiveColor(light: AnsiColor(254), dark: AnsiColor(236)),
@@ -1486,46 +1513,22 @@ class Theme {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Global Theme State
+// Background Brightness
 // ─────────────────────────────────────────────────────────────────────────────
 
-Theme _currentTheme = Theme.adaptive();
-bool _hasDarkBackground = true;
-
-/// Returns the current global theme.
-Theme get currentTheme => _currentTheme;
-
-/// Whether the terminal has a dark background.
+/// Whether the background hex color (e.g., '#1a1a1a') is dark, by luminance.
 ///
-/// This affects how [AdaptiveColor] values resolve when rendering.
-bool get hasDarkBackground => _hasDarkBackground;
-
-/// Sets the global theme.
-void setTheme(Theme theme) {
-  _currentTheme = theme;
-}
-
-/// Updates the dark background state.
-///
-/// Call this when the terminal reports its background color.
-/// This is typically done automatically by [Widget.update] when it
-/// receives a terminal background color update.
-void setHasDarkBackground(bool value) {
-  _hasDarkBackground = value;
-}
-
-/// Updates theme based on background hex color (e.g., '#1a1a1a').
-///
-/// Automatically determines if the background is dark based on luminance.
-void updateThemeFromBackground(String? hex) {
-  if (hex == null || hex.isEmpty) return;
+/// Returns `null` for null, empty, or malformed input so callers can ignore
+/// unparseable reports.
+bool? isDarkBackgroundFromHex(String? hex) {
+  if (hex == null || hex.isEmpty) return null;
   final h = hex.startsWith('#') ? hex.substring(1) : hex;
-  if (h.length != 6) return;
+  if (h.length != 6) return null;
 
   final r = int.tryParse(h.substring(0, 2), radix: 16);
   final g = int.tryParse(h.substring(2, 4), radix: 16);
   final b = int.tryParse(h.substring(4, 6), radix: 16);
-  if (r == null || g == null || b == null) return;
+  if (r == null || g == null || b == null) return null;
 
-  _hasDarkBackground = isDarkColorRgb(red: r, green: g, blue: b);
+  return isDarkColorRgb(red: r, green: g, blue: b);
 }

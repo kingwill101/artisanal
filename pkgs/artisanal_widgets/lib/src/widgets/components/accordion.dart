@@ -96,11 +96,15 @@ class _AccordionState extends State<Accordion> with AnimationMixin {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final titleStyle = copyStyle(theme.bodyMedium)
-      ..foreground(theme.onSurface)
-      ..bold();
+    final titleStyle =
+        copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.onSurface)
+          ..bold();
     if (!widget.enabled) titleStyle.dim();
-    final chevronStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
+    final chevronStyle = copyStyle(
+      theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.muted);
     if (!widget.enabled) chevronStyle.dim();
 
     final interactive = widget.enabled && widget.onChanged != null;

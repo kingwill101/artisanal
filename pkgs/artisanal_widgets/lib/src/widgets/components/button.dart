@@ -167,8 +167,10 @@ class _ButtonState extends State<Button> {
     final fgOverride = widget.isSelected
         ? (widget.selectedForeground ?? widget.foreground)
         : widget.foreground;
-    final labelStyle = copyStyle(widget.textStyle ?? theme.labelMedium)
-      ..foreground(fgOverride ?? colors.foreground);
+    final labelStyle = copyStyle(
+      widget.textStyle ?? theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fgOverride ?? colors.foreground);
 
     if (!_enabled) {
       labelStyle.dim();
@@ -207,7 +209,7 @@ class _ButtonState extends State<Button> {
         background ?? theme.background,
         colors.foreground,
         _pressed ? 0.25 : 0.12,
-        hasDarkBackground: hasDarkBackground,
+        hasDarkBackground: theme.hasDarkBackground,
       );
     }
 

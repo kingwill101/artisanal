@@ -47,7 +47,7 @@ class _TextAreaDemoScreenState extends w.State<TextAreaDemoScreen> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     return w.FocusScope(
       controller: _focus,
       child: w.Container(

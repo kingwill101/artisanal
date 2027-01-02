@@ -12,18 +12,22 @@ import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap;
 
-app.WidgetApp createHelpViewApp() => app.WidgetApp(
-  HelpViewShowcase(),
-  backgroundColorBuilder: _resolvedHelpViewTerminalBackground,
-);
+app.WidgetApp createHelpViewApp({bool initialHasDarkBackground = true}) =>
+    app.WidgetApp(
+      HelpViewShowcase(),
+      initialHasDarkBackground: initialHasDarkBackground,
+      backgroundColorBuilder: (dark) =>
+          _resolvedHelpViewTerminalBackground(dark),
+    );
 
-Color _resolvedHelpViewTerminalBackground() {
-  final background = w.currentTheme.background;
+Color _resolvedHelpViewTerminalBackground(bool hasDarkBackground) {
+  final background = w.Theme.adaptive(hasDarkBackground: hasDarkBackground)
+      .background;
   final resolved = switch (background) {
     AdaptiveColor(:final light, :final dark) =>
-      w.hasDarkBackground ? dark : light,
+      hasDarkBackground ? dark : light,
     CompleteAdaptiveColor(:final light, :final dark) =>
-      w.hasDarkBackground ? dark : light,
+      hasDarkBackground ? dark : light,
     _ => background,
   };
   final hex = resolved.toHex();
@@ -51,7 +55,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
   @override
   w.Widget build(w.BuildContext context) {
     final media = w.MediaQuery.of(context);
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final accentKeyStyle = theme.titleSmall.copy()..foreground(theme.primary);
     final accentDescriptionStyle = theme.labelSmall.copy()

@@ -926,6 +926,7 @@ class RenderScrollbar extends RenderBox {
       thumbCapTopChar: capTop,
       thumbCapBottomChar: capBottom,
       zoneId: zoneId,
+      hasDarkBackground: brightnessOf(this),
     );
     if (bar.isEmpty) return content;
 

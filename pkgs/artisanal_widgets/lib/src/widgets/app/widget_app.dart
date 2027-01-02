@@ -94,7 +94,7 @@ import '../core/widget.dart';
 import '../components/button.dart' show Button;
 import '../components/component_style.dart' show CmdCallback;
 import '../components/debug_overlay.dart' show DebugOverlay, PerformanceOverlay;
-import '../theme/theme.dart' show hasDarkBackground, setHasDarkBackground;
+import '../theme/theme.dart' show isDarkBackgroundFromHex;
 import 'performance.dart';
 import 'render_metrics_provider.dart';
 
@@ -117,6 +117,7 @@ class WidgetApp
     this.useHitTesting = true,
     this.handleFrameTick = false,
     bool disableAnimations = false,
+    bool initialHasDarkBackground = true,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
     TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
@@ -125,6 +126,7 @@ class WidgetApp
     bool debugRebuilds = false,
   }) : _textSelectionMode = textSelectionMode,
        _disableAnimations = disableAnimations,
+       _hasDarkBackground = initialHasDarkBackground,
        _globalSelectionController =
            textSelectionMode == TextSelectionMode.global
            ? SelectionController(nowProvider: nowProvider)
@@ -132,6 +134,7 @@ class WidgetApp
        _mediaQueryData = MediaQueryData(
          size: Size.zero,
          disableAnimations: disableAnimations,
+         hasDarkBackground: initialHasDarkBackground,
        ),
        _sessionImageCapabilities =
            initialImageCapabilities ?? TerminalCapabilities(),
@@ -167,10 +170,11 @@ class WidgetApp
 
   /// Optional callback to resolve terminal background color at render time.
   ///
-  /// This is useful when the app theme can change dynamically (for example
-  /// via an in-app theme picker). If provided, this value takes precedence
-  /// over [backgroundColor] and is applied to the returned [View] each frame.
-  final Color? Function()? backgroundColorBuilder;
+  /// Receives the app's current dark-background state. This is useful when
+  /// the app theme can change dynamically (for example via an in-app theme
+  /// picker). If provided, this value takes precedence over
+  /// [backgroundColor] and is applied to the returned [View] each frame.
+  final Color? Function(bool hasDarkBackground)? backgroundColorBuilder;
 
   ImageAutoMode get imageAutoMode => _imageAutoMode;
   ImageAutoMode _imageAutoMode;
@@ -206,6 +210,26 @@ class WidgetApp
     if (_disableAnimations == value) return;
     _disableAnimations = value;
     _mediaQueryData = _mediaQueryData.copyWith(disableAnimations: value);
+    _updateHostTree();
+    _dirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
+
+  bool _hasDarkBackground;
+
+  /// Whether the terminal background is dark.
+  ///
+  /// Brightness is app-instance state: it starts from
+  /// `initialHasDarkBackground` and is updated by terminal background and
+  /// color-scheme reports. It flows to widgets through [MediaQueryData]
+  /// and [ThemeScope]; changing it rebuilds the media scope.
+  bool get hasDarkBackground => _hasDarkBackground;
+
+  set hasDarkBackground(bool value) {
+    if (_hasDarkBackground == value) return;
+    _hasDarkBackground = value;
+    _mediaQueryData = _mediaQueryData.copyWith(hasDarkBackground: value);
     _updateHostTree();
     _dirty = true;
     _cachedView = null;
@@ -632,10 +656,9 @@ class WidgetApp
       }
 
       if (msg is ColorSchemeMsg) {
-        if (msg.dark != hasDarkBackground) {
-          setHasDarkBackground(msg.dark);
+        if (msg.dark != _hasDarkBackground) {
+          hasDarkBackground = msg.dark;
           _markElementTreeDirty(_tree.root);
-          _dirty = true;
         }
         return (this, _coalesceCommands(cmds));
       }
@@ -906,10 +929,14 @@ class WidgetApp
 
       root = _currentRoot();
       if (msg is BackgroundColorMsg) {
-        // Adaptive theme state lives outside the element tree. When the terminal
-        // reports a new background color, rebuild the full tree so widgets that
-        // read ThemeScope/current theme in build() update immediately without
+        // WidgetApp is the only writer of brightness state. Applying it here
+        // flows through MediaQueryData/ThemeScope and rebuilds the full tree
+        // so widgets that read theme in build() update immediately without
         // waiting for an unrelated resize or input event.
+        final dark = isDarkBackgroundFromHex(msg.hex);
+        if (dark != null && dark != _hasDarkBackground) {
+          hasDarkBackground = dark;
+        }
         _markElementTreeDirty(_tree.root);
         _dirty = true;
       } else if (msg is WindowSizeMsg) {
@@ -1041,7 +1068,7 @@ class WidgetApp
       _syncGlobalSelectionParticipants(globalSelection);
     }
     final preRenderBackgroundColor = _resolveTerminalBackgroundColor(
-      backgroundColorBuilder?.call() ?? backgroundColor,
+      backgroundColorBuilder?.call(_hasDarkBackground) ?? backgroundColor,
     );
     final backgroundChanged =
         preRenderBackgroundColor != _cachedBackgroundColor;
@@ -1107,7 +1134,7 @@ class WidgetApp
     _selectionOverlayDirty = false;
 
     final resolvedBackgroundColor = _resolveTerminalBackgroundColor(
-      backgroundColorBuilder?.call() ?? backgroundColor,
+      backgroundColorBuilder?.call(_hasDarkBackground) ?? backgroundColor,
     );
     _cachedBackgroundColor = resolvedBackgroundColor;
     if (resolvedBackgroundColor != null) {
@@ -1316,10 +1343,10 @@ class WidgetApp
   Color? _resolveTerminalBackgroundColor(Color? color) {
     if (color == null) return null;
     if (color is AdaptiveColor) {
-      return hasDarkBackground ? color.dark : color.light;
+      return _hasDarkBackground ? color.dark : color.light;
     }
     if (color is CompleteAdaptiveColor) {
-      return hasDarkBackground ? color.dark : color.light;
+      return _hasDarkBackground ? color.dark : color.light;
     }
     return color;
   }

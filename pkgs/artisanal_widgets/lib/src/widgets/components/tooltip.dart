@@ -218,8 +218,10 @@ class _TooltipState extends State<Tooltip> with AnimationMixin {
 
   Widget _buildBubble(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final labelStyle = copyStyle(widget.textStyle ?? theme.bodySmall)
-      ..foreground(widget.foreground ?? theme.onSurface);
+    final labelStyle = copyStyle(
+      widget.textStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.foreground ?? theme.onSurface);
     // Wrap long messages to the viewport instead of truncating them
     // mid-sentence: reserve the border (2) and the effective horizontal
     // padding (custom padding included) from the viewport width.

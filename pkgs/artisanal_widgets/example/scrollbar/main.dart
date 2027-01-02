@@ -23,8 +23,10 @@ class _ScrollbarDemoState extends w.State<ScrollbarDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
-    final palette = _scrollbarPalette(w.hasDarkBackground);
+    final theme = w.ThemeScope.of(context);
+    final palette = _scrollbarPalette(
+      w.ThemeScope.of(context).hasDarkBackground,
+    );
     return w.Container(
       padding: const w.EdgeInsets.all(1),
       color: theme.background,

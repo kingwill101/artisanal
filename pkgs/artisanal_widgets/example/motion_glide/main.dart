@@ -174,7 +174,7 @@ class MotionGlideDemoState extends w.State<MotionGlideDemo>
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final dim = theme.bodySmall.copy()..foreground(theme.muted);
     final panelValue = _panelController.value;
@@ -449,7 +449,7 @@ class GlideSelectionHighlightState
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final position = animatedRow;
     final highlightRow = position.round();
     final rows = <w.Widget>[];

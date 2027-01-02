@@ -159,7 +159,8 @@ style.Color openCodeThemeColor(String key, {required style.Color fallback}) {
   return _activeThemeColors[key] ?? fallback;
 }
 
-style.Color currentOpenCodeRouteBackground() => _activeRouteBackground;
+style.Color currentOpenCodeRouteBackground(bool hasDarkBackground) =>
+    _activeRouteBackground;
 
 void setOpenCodeRouteBackground(style.Color color) {
   _activeRouteBackground = color;

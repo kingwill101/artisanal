@@ -3,7 +3,9 @@ import 'package:artisanal/uv.dart'
 
 import '../rendering/render_object.dart';
 import '../theme/theme.dart';
+
 import 'package:artisanal/style.dart';
+
 import '_layout_utils.dart' show renderWidget, colorToUvColor;
 import 'geometry.dart';
 
@@ -50,7 +52,8 @@ class Tint extends SingleChildRenderObjectWidget {
   @override
   Object view() {
     final content = child != null ? renderWidget(child!) : '';
-    return _applyTint(content, color, opacity);
+    // Detached view(): no context, fall back to dark.
+    return _applyTint(content, color, opacity, hasDarkBackground: true);
   }
 }
 
@@ -68,7 +71,12 @@ class _RenderTint extends RenderBox {
     super.layout(constraints);
     _child?.layout(constraints);
     final content = _child?.paint() ?? '';
-    _lastPaint = _applyTint(content, color, opacity);
+    _lastPaint = _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: brightnessOf(this),
+    );
     size = constraints.constrain(
       Size(
         Layout.getWidth(_lastPaint!).toDouble(),
@@ -82,7 +90,12 @@ class _RenderTint extends RenderBox {
     final cached = _lastPaint;
     if (cached != null) return cached;
     final content = _child?.paint() ?? '';
-    return _applyTint(content, color, opacity);
+    return _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: brightnessOf(this),
+    );
   }
 }
 
@@ -91,10 +104,15 @@ class _RenderTint extends RenderBox {
 /// Since terminals don't support true alpha blending, this applies the
 /// tint by replacing the foreground color of each cell. When [opacity]
 /// is 0.0 the content is returned unchanged.
-String _applyTint(String content, Color color, double opacity) {
+String _applyTint(
+  String content,
+  Color color,
+  double opacity, {
+  required bool hasDarkBackground,
+}) {
   if (content.isEmpty || opacity <= 0.0) return content;
 
-  final tintFg = colorToUvColor(color);
+  final tintFg = colorToUvColor(color, hasDarkBackground: hasDarkBackground);
   if (tintFg == null) return content;
 
   final w = Layout.getWidth(content);
@@ -103,8 +121,15 @@ String _applyTint(String content, Color color, double opacity) {
 
   final canvas = Canvas(w, h);
   StyledString(content).draw(canvas, canvas.bounds());
-  final defaultFg = colorToUvColor(currentTheme.onBackground);
-  final defaultBg = colorToUvColor(currentTheme.background);
+  final defaults = Theme.adaptive(hasDarkBackground: hasDarkBackground);
+  final defaultFg = colorToUvColor(
+    defaults.onBackground,
+    hasDarkBackground: hasDarkBackground,
+  );
+  final defaultBg = colorToUvColor(
+    defaults.background,
+    hasDarkBackground: hasDarkBackground,
+  );
   final styleCache = <({int styleKey, bool visibleContent}), UvStyle>{};
   final colorCache = <({UvColor? source, UvColor? fallback}), UvColor?>{};
 
@@ -128,6 +153,7 @@ String _applyTint(String content, Color color, double opacity) {
           opacity,
           fallback: visibleContent ? defaultFg : null,
           cache: colorCache,
+          hasDarkBackground: hasDarkBackground,
         ),
         bg: _blendTintColor(
           srcCell.style.bg,
@@ -135,6 +161,7 @@ String _applyTint(String content, Color color, double opacity) {
           opacity,
           fallback: defaultBg,
           cache: colorCache,
+          hasDarkBackground: hasDarkBackground,
         ),
       );
       if (tintedStyle != srcCell.style) {
@@ -152,6 +179,7 @@ UvColor? _blendTintColor(
   double opacity, {
   UvColor? fallback,
   Map<({UvColor? source, UvColor? fallback}), UvColor?>? cache,
+  required bool hasDarkBackground,
 }) {
   final cacheKey = (source: source, fallback: fallback);
   if (cache != null && cache.containsKey(cacheKey)) {
@@ -173,6 +201,7 @@ UvColor? _blendTintColor(
       opacity,
       hasDarkBackground: hasDarkBackground,
     ),
+    hasDarkBackground: hasDarkBackground,
   );
   if (cache != null) {
     cache[cacheKey] = blended;

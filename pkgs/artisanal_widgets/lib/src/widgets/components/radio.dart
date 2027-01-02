@@ -107,20 +107,24 @@ class _RadioState<T> extends State<Radio<T>> with AnimationMixin {
     final mark = progress >= 0.5 ? '*' : ' ';
     final radioText = '($mark)';
 
-    final radioStyle = copyStyle(theme.labelMedium)
-      ..foreground(
-        blendColor(
-          theme.muted,
-          theme.primary,
-          progress,
-          hasDarkBackground: hasDarkBackground,
-        ),
-      );
+    final radioStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            blendColor(
+              theme.muted,
+              theme.primary,
+              progress,
+              hasDarkBackground: theme.hasDarkBackground,
+            ),
+          );
     if (_hovered || _focused) radioStyle.bold();
     if (_focused) radioStyle.underline();
     if (!_enabled) radioStyle.dim();
 
-    final labelStyle = copyStyle(theme.bodyMedium)..foreground(theme.onSurface);
+    final labelStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
     if (!_enabled) labelStyle.dim();
 
     final row = Row(

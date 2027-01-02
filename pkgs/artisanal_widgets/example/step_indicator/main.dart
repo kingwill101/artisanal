@@ -30,7 +30,7 @@ class _StepIndicatorShowcaseState extends w.State<StepIndicatorShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(

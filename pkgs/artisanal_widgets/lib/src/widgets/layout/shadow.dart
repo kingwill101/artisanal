@@ -176,7 +176,10 @@ final class _RenderShadow extends RenderBox {
     final childY = child.offset.dy.toInt();
     final shadowX = childX + offsetX;
     final shadowY = childY + offsetY;
-    final uvColor = colorToUvColor(color);
+    final uvColor = colorToUvColor(
+      color,
+      hasDarkBackground: brightnessOf(this),
+    );
     final glyph = shadowStyle.glyph;
     final shadowCell = Cell(
       content: glyph,

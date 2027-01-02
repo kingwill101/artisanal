@@ -49,7 +49,7 @@ final class _HomeScreenState extends w.State<_HomeScreen> {
           w.Text('Enter = push route | Escape = pop | q = quit', style: label),
           w.Divider(width: 60),
           w.Text(
-            'Theme mode: ${w.hasDarkBackground ? "dark background" : "light background"}',
+            'Theme mode: ${w.ThemeScope.of(context).hasDarkBackground ? "dark background" : "light background"}',
             style: theme.bodyMedium,
           ),
           w.Text(

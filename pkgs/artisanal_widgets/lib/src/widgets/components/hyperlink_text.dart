@@ -50,17 +50,24 @@ class HyperlinkText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final color = linkColor ?? theme.resolvedInfo;
-    final resolvedStyle = copyStyle(style ?? theme.bodyMedium)
-      ..foreground(color)
-      ..underline()
-      ..hyperlink(url);
+    final resolvedStyle =
+        copyStyle(
+            style ?? theme.bodyMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(color)
+          ..underline()
+          ..hyperlink(url);
 
     final displayText = label ?? url;
     final styledLink = resolvedStyle.render(displayText);
 
     // Show URL in parens when label is different and showUrl is enabled.
     if (showUrl && label != null && label != url) {
-      final urlStyle = copyStyle(Style())..foreground(theme.muted);
+      final urlStyle = copyStyle(
+        Style(),
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(theme.muted);
       return Row(
         gap: 1,
         children: [Text(styledLink), Text('(${urlStyle.render(url)})')],

@@ -276,7 +276,10 @@ class _TabsState extends State<Tabs> with AnimationMixin {
         ? item.label
         : Layout.truncate(item.label, labelCap);
     final focusStyle = _focused && selected
-        ? (copyStyle(ThemeScope.of(context).labelMedium)
+        ? (copyStyle(
+              ThemeScope.of(context).labelMedium,
+              hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+            )
             ..bold()
             ..underline())
         : null;
@@ -285,11 +288,17 @@ class _TabsState extends State<Tabs> with AnimationMixin {
     final animStyle = switch (tabIndex) {
       final i when i == widget.index =>
         _anim.value >= 0.5
-            ? (copyStyle(ThemeScope.of(context).labelMedium)..bold())
+            ? (copyStyle(
+                ThemeScope.of(context).labelMedium,
+                hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+              )..bold())
             : null,
       final i when i == _fromIndex =>
         _anim.value < 0.5
-            ? (copyStyle(ThemeScope.of(context).labelMedium)..bold())
+            ? (copyStyle(
+                ThemeScope.of(context).labelMedium,
+                hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+              )..bold())
             : null,
       _ => null,
     };

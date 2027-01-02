@@ -9,6 +9,8 @@ import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
+import '../theme/theme_scope.dart' show ThemeScope;
+
 /// Shared disclosure header used by `Accordion` and `AccentPanel`:
 /// a chevron glyph, optional leading widget and a title, wrapped in a
 /// tap gesture and/or a focusable region (Enter/Space toggles, title is
@@ -85,7 +87,10 @@ class _DisclosureHeaderState extends State<DisclosureHeader> {
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = copyStyle(widget.titleStyle);
+    final titleStyle = copyStyle(
+      widget.titleStyle,
+      hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+    );
     if (_focused) titleStyle.underline();
 
     Widget header = Row(

@@ -64,11 +64,17 @@ class MetricDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final lStyle = copyStyle(labelStyle ?? theme.labelMedium)
-      ..foreground(theme.muted);
-    final vStyle = copyStyle(valueStyle ?? theme.titleMedium)
-      ..foreground(theme.onSurface)
-      ..bold();
+    final lStyle = copyStyle(
+      labelStyle ?? theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.muted);
+    final vStyle =
+        copyStyle(
+            valueStyle ?? theme.titleMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(theme.onSurface)
+          ..bold();
 
     final valueText = unit != null ? '$value$unit' : value;
 
@@ -79,7 +85,10 @@ class MetricDisplay extends StatelessWidget {
         MetricTrend.down => (Triangles.down, theme.error),
         MetricTrend.flat => (PanelBoxChars.single.horizontal, theme.muted),
       };
-      final tStyle = copyStyle(Style())..foreground(trendColor ?? defaultColor);
+      final tStyle = copyStyle(
+        Style(),
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(trendColor ?? defaultColor);
       trendWidget = Text(trendChar, style: tStyle);
     }
 

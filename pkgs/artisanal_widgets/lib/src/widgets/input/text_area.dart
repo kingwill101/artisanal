@@ -18,7 +18,7 @@ import '../rendering/render_object.dart'
     show LeafRenderObjectWidget, RenderBox, RenderObject;
 import '../layout/geometry.dart' show BoxConstraints, Size;
 import '../selection/selection.dart' show SelectableView, SelectionController;
-import '../theme/theme.dart' show Theme, currentTheme;
+import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../core/widget.dart';
 
@@ -374,8 +374,7 @@ class TextAreaState extends State<TextArea> {
 
   void _applyThemeFromContext(BuildContext context) {
     if (widget.styles != null) return;
-    final scoped = ThemeScope.maybeOf(context);
-    final theme = scoped ?? currentTheme;
+    final theme = ThemeScope.of(context);
     if (_themeResolved && identical(theme, _themeFromContext)) return;
     _themeResolved = true;
     _themeFromContext = theme;

@@ -1,5 +1,4 @@
 import '../animation/animations.dart' show AnimationController, AnimationMixin;
-import '../theme/theme.dart' show hasDarkBackground;
 
 import 'package:artisanal/style.dart' show blendColor;
 import 'package:artisanal/runtime.dart';
@@ -108,22 +107,26 @@ class _CheckboxState extends State<Checkbox> with AnimationMixin {
     final mark = progress >= 0.5 ? 'x' : ' ';
     final boxText = '[$mark]';
 
-    final boxStyle = copyStyle(theme.labelMedium)
-      ..foreground(
-        blendColor(
-          theme.muted,
-          theme.primary,
-          progress,
-          hasDarkBackground: hasDarkBackground,
-        ),
-      );
+    final boxStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            blendColor(
+              theme.muted,
+              theme.primary,
+              progress,
+              hasDarkBackground: theme.hasDarkBackground,
+            ),
+          );
     if (_hovered || _focused) boxStyle.bold();
     // Keyboard focus must read differently from mouse hover without
     // moving the label: underline the indicator only.
     if (_focused) boxStyle.underline();
     if (!_enabled) boxStyle.dim();
 
-    final labelStyle = copyStyle(theme.bodyMedium)..foreground(theme.onSurface);
+    final labelStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
     if (!_enabled) labelStyle.dim();
 
     final row = Row(

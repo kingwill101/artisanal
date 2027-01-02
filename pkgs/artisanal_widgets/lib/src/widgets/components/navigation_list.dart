@@ -972,8 +972,10 @@ class _NavigationListState<T> extends State<NavigationList<T>> {
 }
 
 Widget _buildDefaultRow<T>(NavigationListItemSpec<T> spec, Theme theme) {
-  final style = copyStyle(theme.bodyMedium)
-    ..foreground(spec.enabled ? theme.onSurface : theme.muted);
+  final style = copyStyle(
+    theme.bodyMedium,
+    hasDarkBackground: theme.hasDarkBackground,
+  )..foreground(spec.enabled ? theme.onSurface : theme.muted);
   if (spec.highlighted) {
     style
       ..foreground(theme.primary)
@@ -985,11 +987,20 @@ Widget _buildDefaultRow<T>(NavigationListItemSpec<T> spec, Theme theme) {
 }
 
 Widget _buildDefaultHeader(NavigationListRowSpec spec, Theme theme) {
-  return Text(spec.label, style: copyStyle(theme.titleSmall));
+  return Text(
+    spec.label,
+    style: copyStyle(
+      theme.titleSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    ),
+  );
 }
 
 Widget _buildDefaultSeparator(NavigationListRowSpec spec, Theme theme) {
-  final style = copyStyle(theme.bodySmall)..foreground(theme.border);
+  final style = copyStyle(
+    theme.bodySmall,
+    hasDarkBackground: theme.hasDarkBackground,
+  )..foreground(theme.border);
   if (spec.label.isEmpty) return Divider(style: style);
   return Text(spec.label, style: style);
 }

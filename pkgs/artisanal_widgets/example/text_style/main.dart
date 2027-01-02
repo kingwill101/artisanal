@@ -33,7 +33,7 @@ class _TextStyleShowcaseState extends w.State<TextStyleShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
     final sectionStyle = theme.titleMedium.copy()
       ..foreground(theme.onBackground);

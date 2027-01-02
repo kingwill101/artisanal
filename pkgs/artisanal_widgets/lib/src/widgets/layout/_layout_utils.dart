@@ -23,7 +23,6 @@ export 'package:artisanal/uv.dart' show drawStyledString;
 import '../core/element.dart' show elementOf;
 import '../rendering/render_object.dart' show viewToString;
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground;
 import 'container.dart';
 import 'spacing.dart';
 
@@ -31,7 +30,7 @@ final Expando<_UvColorCacheEntry> _uvColorCache = Expando<_UvColorCacheEntry>(
   'artisanal_widgets.uvColor',
 );
 
-UvColor? colorToUvColor(Color? color) {
+UvColor? colorToUvColor(Color? color, {bool hasDarkBackground = true}) {
   if (color == null || color is NoColor) return null;
 
   final cached = _uvColorCache[color];
@@ -306,6 +305,7 @@ String renderContainerContent({
   Alignment? alignment,
   HorizontalAlign align = HorizontalAlign.left,
   VerticalAlign verticalAlign = VerticalAlign.top,
+  bool hasDarkBackground = true,
 }) {
   final span = TuiTrace.begin(
     'renderContainerContent',
@@ -366,8 +366,14 @@ String renderContainerContent({
     return '';
   }
 
-  final bgColor = colorToUvColor(color ?? decoration?.color ?? background);
-  final fgColor = colorToUvColor(foregroundDecoration?.color ?? foreground);
+  final bgColor = colorToUvColor(
+    color ?? decoration?.color ?? background,
+    hasDarkBackground: hasDarkBackground,
+  );
+  final fgColor = colorToUvColor(
+    foregroundDecoration?.color ?? foreground,
+    hasDarkBackground: hasDarkBackground,
+  );
   final bgStyle = UvStyle(bg: bgColor, fg: fgColor);
   final hasVisualStyle =
       bgColor != null || fgColor != null || hasBorder || hasGradient;
@@ -462,7 +468,10 @@ String renderContainerContent({
           hasDarkBackground: hasDarkBackground,
         );
         for (var row = 0; row < gradientAreaHeight; row++) {
-          final rowColor = colorToUvColor(gradientColors[row]);
+          final rowColor = colorToUvColor(
+            gradientColors[row],
+            hasDarkBackground: hasDarkBackground,
+          );
           final rowStyle = UvStyle(bg: rowColor, fg: fgColor);
           final rowCell = Cell(content: ' ', width: 1, style: rowStyle);
           try {

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/terminal.dart' show Ansi;
 
-import '../theme/theme.dart' show Theme, currentTheme;
+import '../theme/theme.dart' show Theme;
 
 typedef SelectionPoint = ({int x, int y});
 
@@ -17,9 +17,13 @@ Style selectionHighlightStyleForTheme(Theme theme) {
       .foreground(theme.resolvedOnHighlight);
 }
 
-/// Default selection highlight style using the current global theme.
+/// Default selection highlight style using an adaptive theme.
+///
+/// Used when no explicit highlight style or theme is available (for
+/// example by the free `applySelectionHighlighting` helpers); prefers
+/// passing an explicit style from the caller's theme.
 Style get selectionHighlightStyle =>
-    selectionHighlightStyleForTheme(currentTheme);
+    selectionHighlightStyleForTheme(Theme.adaptive());
 
 /// Returns `(startX, endX)` for the word at the given position.
 (int, int) findWordAt(List<String> lines, int x, int y) {

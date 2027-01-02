@@ -70,18 +70,12 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator>
     _index = (_index + 1) % widget.frames.length;
     setState(() {});
     _controller.reset();
-    final cmd = _controller.animateTo(
-      1.0,
-      duration: widget.interval,
-    );
+    final cmd = _controller.animateTo(1.0, duration: widget.interval);
     _restarting = false;
     schedule(cmd);
   }
 
-  Cmd? _startSegment() => _controller.animateTo(
-    1.0,
-    duration: widget.interval,
-  );
+  Cmd? _startSegment() => _controller.animateTo(1.0, duration: widget.interval);
 
   @override
   Cmd? handleInit() =>
@@ -119,8 +113,10 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator>
   Widget build(BuildContext context) {
     if (widget.frames.isEmpty) return SizedBox.shrink();
     final theme = ThemeScope.of(context);
-    final style = copyStyle(widget.textStyle ?? theme.bodyMedium)
-      ..foreground(widget.color ?? theme.primary);
+    final style = copyStyle(
+      widget.textStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.color ?? theme.primary);
     return Text(widget.frames[_index % widget.frames.length], style: style);
   }
 }

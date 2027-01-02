@@ -151,15 +151,21 @@ class _StepIndicatorState extends State<StepIndicator> with AnimationMixin {
       final effectiveStatus = _resolveStatus(step, i);
       final (icon, iconColor) = _iconForStatus(effectiveStatus, theme);
 
-      final iconStyle = copyStyle(Style())..foreground(iconColor);
-      final labelStyle = copyStyle(theme.bodyMedium)
-        ..foreground(
-          effectiveStatus == StepStatus.active
-              ? theme.onSurface
-              : (effectiveStatus == StepStatus.completed
-                    ? theme.success
-                    : theme.muted),
-        );
+      final iconStyle = copyStyle(
+        Style(),
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(iconColor);
+      final labelStyle =
+          copyStyle(
+            theme.bodyMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(
+            effectiveStatus == StepStatus.active
+                ? theme.onSurface
+                : (effectiveStatus == StepStatus.completed
+                      ? theme.success
+                      : theme.muted),
+          );
 
       if (effectiveStatus == StepStatus.active) {
         if (_pulseBold) labelStyle.bold();
@@ -178,7 +184,10 @@ class _StepIndicatorState extends State<StepIndicator> with AnimationMixin {
       children.add(stepRow);
 
       if (step.description != null && step.description!.isNotEmpty) {
-        final descStyle = copyStyle(theme.bodySmall)..foreground(theme.muted);
+        final descStyle = copyStyle(
+          theme.bodySmall,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(theme.muted);
         children.add(
           Row(
             gap: 0,
@@ -195,7 +204,10 @@ class _StepIndicatorState extends State<StepIndicator> with AnimationMixin {
         final connectorColor = effectiveStatus == StepStatus.completed
             ? theme.success
             : theme.border;
-        final connectorStyle = copyStyle(Style())..foreground(connectorColor);
+        final connectorStyle = copyStyle(
+          Style(),
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(connectorColor);
         children.add(
           Text(PanelBoxChars.single.vertical, style: connectorStyle),
         );

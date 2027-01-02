@@ -64,15 +64,17 @@ class MonthlyCalendar extends StatelessWidget {
 
     final normal = dayStyle ?? theme.bodyMedium;
     final outside =
-        outsideStyle ?? (copyStyle(normal)..foreground(theme.muted));
+        outsideStyle ??
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.muted));
     final todayCell =
         todayStyle ??
-        (copyStyle(normal)
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(theme.primary)
           ..bold());
     final selectedCell =
         selectedStyle ??
-        (copyStyle(normal)
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(theme.onPrimary)
           ..background(theme.primary)
           ..bold());
@@ -142,7 +144,8 @@ class MonthlyCalendar extends StatelessWidget {
     if (isToday) style = todayCell;
     if (isSelected) style = selectedCell;
     if (marker != null && markerColor != null && !isSelected) {
-      style = copyStyle(style)..foreground(markerColor!);
+      style = copyStyle(style, hasDarkBackground: style.hasDarkBackground)
+        ..foreground(markerColor!);
     }
     return Text(value, style: style);
   }

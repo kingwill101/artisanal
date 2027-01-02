@@ -8,7 +8,6 @@ import 'package:meta/meta.dart' show experimental;
 
 import 'package:artisanal/runtime.dart'
     show
-        BackgroundColorMsg,
         Cmd,
         EveryCmd,
         DegradationLevel,
@@ -34,7 +33,6 @@ import '../layout/flexible.dart' show Flexible;
 import '../layout/positioned.dart' show Positioned;
 import '../layout/spacer.dart' show Spacer;
 import '../layout/stack.dart' show RenderStack, StackParentData;
-import '../theme/theme.dart' show updateThemeFromBackground;
 import 'widget.dart';
 import '../app/performance.dart';
 
@@ -461,10 +459,6 @@ abstract class Element {
   /// Dispatches a message through interception, children, then self handlers.
   Cmd? dispatch(Msg msg) {
     rebuild();
-
-    if (msg is BackgroundColorMsg) {
-      updateThemeFromBackground(msg.hex);
-    }
 
     // --- 1. Interception Phase (Top-down) ---
     // Widgets can override handleIntercept to catch messages before children.

@@ -30,7 +30,7 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(
@@ -46,26 +46,26 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
@@ -106,7 +106,10 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
               w.Divider(width: 60),
 
               // -- SingleChildScrollView with controller --
-              w.Text('SingleChildScrollView (with controller)', style: theme.titleMedium),
+              w.Text(
+                'SingleChildScrollView (with controller)',
+                style: theme.titleMedium,
+              ),
               w.Container(
                 width: 40,
                 height: 6,
@@ -121,26 +124,26 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
                   trackUsesBackground: true,
                   thumbUsesBackground: true,
                   trackGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#2f363d')
                         : const BasicColor('#e3e7eb'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#1f252a')
                         : const BasicColor('#d3d9e0'),
                   ),
                   thumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#3fb2ff')
                         : const BasicColor('#2f7df6'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#7c5cff')
                         : const BasicColor('#6e55f5'),
                   ),
                   hoverThumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#79ddff')
                         : const BasicColor('#4f93ff'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#b18bff')
                         : const BasicColor('#836bff'),
                   ),
@@ -182,26 +185,26 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
                   trackUsesBackground: true,
                   thumbUsesBackground: true,
                   trackGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#2f363d')
                         : const BasicColor('#e3e7eb'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#1f252a')
                         : const BasicColor('#d3d9e0'),
                   ),
                   thumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#3fb2ff')
                         : const BasicColor('#2f7df6'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#7c5cff')
                         : const BasicColor('#6e55f5'),
                   ),
                   hoverThumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#79ddff')
                         : const BasicColor('#4f93ff'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#b18bff')
                         : const BasicColor('#836bff'),
                   ),

@@ -15,7 +15,8 @@ import '../navigation/navigation.dart'
         PopBehavior,
         RouteFactory,
         RouteWidgetBuilder;
-import '../theme/theme.dart' show Theme, hasDarkBackground;
+import '../media/media_query.dart' show MediaQuery;
+import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'widget_app.dart';
 
@@ -70,6 +71,7 @@ final class ArtisanalApp extends WidgetApp {
     super.useHitTesting = true,
     super.handleFrameTick = false,
     super.disableAnimations = false,
+    super.initialHasDarkBackground = true,
     super.enableRenderMetrics = true,
     super.enableRenderMetricsInjection = true,
     super.textSelectionMode = TextSelectionMode.scopedOnly,
@@ -108,11 +110,12 @@ final class ArtisanalApp extends WidgetApp {
            debugConsoleController: debugConsoleController,
            debugConsoleHeight: debugConsoleHeight,
          ),
-         backgroundColorBuilder: () => _resolveArtisanalTheme(
+         backgroundColorBuilder: (dark) => _resolveArtisanalTheme(
            theme: theme,
            darkTheme: darkTheme,
            themeMode: themeMode,
            themeBuilder: themeBuilder,
+           hasDarkBackground: dark,
          ).background,
        );
 
@@ -249,6 +252,7 @@ final class _ArtisanalAppRoot extends StatelessWidget {
       darkTheme: darkTheme,
       themeMode: themeMode,
       themeBuilder: themeBuilder,
+      hasDarkBackground: MediaQuery.maybeOf(context)?.hasDarkBackground ?? true,
     );
     var root =
         child ??
@@ -280,6 +284,7 @@ Theme _resolveArtisanalTheme({
   Theme? darkTheme,
   required ThemeMode themeMode,
   Theme Function()? themeBuilder,
+  required bool hasDarkBackground,
 }) {
   final builtTheme = themeBuilder?.call();
   if (builtTheme != null) return builtTheme;
@@ -288,7 +293,7 @@ Theme _resolveArtisanalTheme({
     ThemeMode.light => theme ?? darkTheme ?? Theme.light(),
     ThemeMode.dark => darkTheme ?? theme ?? Theme.dark(),
     ThemeMode.system => switch ((theme, darkTheme)) {
-      (null, null) => Theme.adaptive(),
+      (null, null) => Theme.adaptive(hasDarkBackground: hasDarkBackground),
       _ =>
         hasDarkBackground
             ? darkTheme ?? theme ?? Theme.dark()

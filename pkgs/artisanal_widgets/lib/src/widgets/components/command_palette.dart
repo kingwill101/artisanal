@@ -301,16 +301,26 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
         widget.maxHeight ?? cpTheme?.maxHeight ?? media.size.height.toInt() - 6;
 
     final items = _filteredItems;
-    final headerStyle = copyStyle(theme.labelSmall)
-      ..foreground(headerFg)
-      ..bold();
-    final normalStyle = copyStyle(theme.bodyMedium)..foreground(fg);
-    final selectedStyle = copyStyle(theme.bodyMedium)
-      ..foreground(selFg)
-      ..bold();
-    final shortcutStyle = copyStyle(theme.labelSmall)..foreground(shortcutFg);
-    final selectedShortcutStyle = copyStyle(theme.labelSmall)
-      ..foreground(theme.listRowSelectedMutedForeground);
+    final headerStyle =
+        copyStyle(theme.labelSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(headerFg)
+          ..bold();
+    final normalStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final selectedStyle =
+        copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(selFg)
+          ..bold();
+    final shortcutStyle = copyStyle(
+      theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(shortcutFg);
+    final selectedShortcutStyle = copyStyle(
+      theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.listRowSelectedMutedForeground);
 
     // Build grouped item list
     final rows = <Widget>[];
@@ -437,14 +447,21 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
               Expanded(
                 child: Text(
                   widget.title!,
-                  style: copyStyle(theme.titleSmall)
-                    ..foreground(fg)
-                    ..bold(),
+                  style:
+                      copyStyle(
+                          theme.titleSmall,
+                          hasDarkBackground: theme.hasDarkBackground,
+                        )
+                        ..foreground(fg)
+                        ..bold(),
                 ),
               ),
               Text(
                 'esc',
-                style: copyStyle(theme.labelSmall)..foreground(theme.muted),
+                style: copyStyle(
+                  theme.labelSmall,
+                  hasDarkBackground: theme.hasDarkBackground,
+                )..foreground(theme.muted),
               ),
             ],
           )
@@ -462,7 +479,10 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
             padding: const EdgeInsets.only(left: 3, right: 3),
             child: Text(
               'No results found',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(
+                theme.bodySmall,
+                hasDarkBackground: theme.hasDarkBackground,
+              )..foreground(theme.muted),
             ),
           )
         : SingleChildScrollView(

@@ -3,7 +3,7 @@ import 'package:artisanal/runtime.dart' show Cmd;
 
 import '../core/framework.dart' show BuildContext, StatefulWidget, State;
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground;
+import '../theme/theme_scope.dart' show ThemeScope;
 import '../animation/animation_controller.dart';
 import '../animation/animation_mixin.dart';
 
@@ -73,7 +73,12 @@ class _AnimatedTintState extends State<AnimatedTint> with AnimationMixin {
   Widget build(BuildContext context) {
     // Interpolate between begin and end colors using controller value.
     final t = _controller.value;
-    final color = _lerpColor(widget.begin, widget.end, t);
+    final color = _lerpColor(
+      widget.begin,
+      widget.end,
+      t,
+      hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+    );
     return Tint(color: color, opacity: t, child: widget.child);
   }
 }
@@ -154,6 +159,11 @@ class _FadeTintState extends State<FadeTint> with AnimationMixin {
 ///
 /// Returns a hex Color for the interpolated value. For terminal use,
 /// we convert to hex components and blend.
-Color _lerpColor(Color a, Color b, double t) {
+Color _lerpColor(
+  Color a,
+  Color b,
+  double t, {
+  required bool hasDarkBackground,
+}) {
   return blendColor(a, b, t, hasDarkBackground: hasDarkBackground);
 }

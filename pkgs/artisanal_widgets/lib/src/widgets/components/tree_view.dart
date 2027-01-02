@@ -387,11 +387,15 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
 
   Widget _buildDefaultRow(BuildContext context, bubbles.TreeRow<T> row) {
     final theme = ThemeScope.of(context);
-    final labelStyle = copyStyle(widget.labelStyle ?? theme.bodyMedium)
-      ..foreground(theme.onSurface);
+    final labelStyle = copyStyle(
+      widget.labelStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
     if (widget.showSelection && row.isSelected) labelStyle.bold();
-    final connectorStyle = copyStyle(widget.connectorStyle ?? theme.bodySmall)
-      ..foreground(theme.border);
+    final connectorStyle = copyStyle(
+      widget.connectorStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.border);
     var effectiveExpanded = row.isExpanded;
     if (row.item.id == _animRowId &&
         _chevron.isAnimating &&

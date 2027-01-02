@@ -284,6 +284,7 @@ class RenderContainer extends RenderBox {
       alignment,
       align,
       verticalAlign,
+      brightnessOf(this),
     );
 
     final cached = _lastPaint;
@@ -303,6 +304,7 @@ class RenderContainer extends RenderBox {
       alignment: alignment,
       align: align,
       verticalAlign: verticalAlign,
+      hasDarkBackground: brightnessOf(this),
     );
     _lastPaint = rendered;
     _lastPaintKey = key;

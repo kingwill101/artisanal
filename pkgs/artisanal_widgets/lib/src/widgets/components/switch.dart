@@ -100,15 +100,16 @@ class _SwitchState extends State<Switch> with AnimationMixin {
     final theme = ThemeScope.of(context);
     final progress = _anim.value.clamp(0.0, 1.0);
     final text = progress >= 0.5 ? '[ON]' : '[OFF]';
-    final toggleStyle = copyStyle(theme.labelMedium)
-      ..foreground(
-        blendColor(
-          theme.muted,
-          theme.success,
-          progress,
-          hasDarkBackground: hasDarkBackground,
-        ),
-      );
+    final toggleStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            blendColor(
+              theme.muted,
+              theme.success,
+              progress,
+              hasDarkBackground: theme.hasDarkBackground,
+            ),
+          );
     if (_hovered || _focused) toggleStyle.bold();
     if (_focused) toggleStyle.underline();
     if (!_enabled) toggleStyle.dim();

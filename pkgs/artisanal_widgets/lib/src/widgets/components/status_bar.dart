@@ -167,7 +167,10 @@ class StatusBar extends StatelessWidget {
     final bg = background ?? sbTheme?.background ?? theme.surface;
     final fg = foreground ?? sbTheme?.foreground ?? theme.onSurface;
     final sep = separator ?? sbTheme?.separator;
-    final fgStyle = copyStyle(theme.bodySmall)..foreground(fg);
+    final fgStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
 
     // Ellipsize plain-text items to a fair share of the available width
     // (the bar's own constraints, not the whole screen) instead of

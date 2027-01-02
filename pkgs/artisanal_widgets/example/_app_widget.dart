@@ -5,7 +5,9 @@ import 'package:artisanal/style.dart';
 import 'package:artisanal_widgets/widgets.dart' as tui;
 
 import '_editor_demo_theme.dart' as demo_theme;
-import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap, ZoneInBoundsMsg;
+
+import 'package:artisanal/runtime.dart'
+    show KeyBinding, KeyMap, ZoneInBoundsMsg;
 
 const List<b.TextPatternDiagnosticRule> _showcaseDiagnosticRules =
     <b.TextPatternDiagnosticRule>[
@@ -1170,8 +1172,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
                 ],
               ),
               tui.TreeViewNode(label: 'README.md', value: 'README.md'),
-            ],
-            ),
+            ]),
             onSelected: (item) {
               setState(() => _lastAction = item.label);
               return null;
@@ -1558,7 +1559,7 @@ class ClickCounter extends tui.StatefulWidget {
 class _ClickCounterState extends tui.State<ClickCounter> {
   int _clicks = 0;
 
-  tui.Theme get theme => widget.theme;
+  tui.Theme get theme => tui.ThemeScope.of(context);
 
   @override
   tui.Widget build(tui.BuildContext context) {

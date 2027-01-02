@@ -173,7 +173,7 @@ class _ChartShowcaseState extends w.State<ChartShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = aw.ThemeScope.of(context);
     final titleStyle = theme.titleLarge.copy()..foreground(theme.primary);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 

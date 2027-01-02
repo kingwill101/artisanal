@@ -372,7 +372,7 @@ class _ImageProbeAppState extends w.State<ImageProbeApp> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final muted = theme.bodyMedium.copy()..foreground(theme.muted);
     final accent = theme.bodyMedium.copy()..foreground(theme.primary);
 

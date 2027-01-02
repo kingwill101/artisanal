@@ -12,8 +12,12 @@ import 'package:artisanal/style.dart'
     show Layout, Style, HorizontalAlign, VerticalAlign;
 import 'package:artisanal/runtime.dart' show TuiTrace, TraceTag;
 
-/// Produces text after accounting for the width available during layout.
-typedef ConstrainedTextBuilder = String Function(int maxWidth);
+/// Produces text after accounting for the width available during layout
+/// and the ambient background brightness at layout time.
+typedef ConstrainedTextBuilder = String Function(
+  int maxWidth,
+  bool hasDarkBackground,
+);
 
 class _RenderChildPaintCache {
   const _RenderChildPaintCache({required this.text, required this.size});
@@ -28,11 +32,19 @@ class RenderText extends RenderBox {
     required this.text,
     this.softWrap = true,
     this.constrainedTextBuilder,
+    this.textBuilder,
     this.ellipsizeToConstraint = false,
   });
 
   String text;
   bool softWrap;
+
+  /// Rebuilds [text] for the ambient brightness at layout time.
+  ///
+  /// Widgets whose styles contain adaptive colors set this so the first
+  /// paint resolves brightness from the mounted element chain instead of
+  /// the value captured at create/update time.
+  String Function(bool hasDarkBackground)? textBuilder;
 
   /// When true, lines wider than the allocated width are truncated
   /// with an ellipsis at paint time instead of hard-clipped. Set
@@ -55,6 +67,12 @@ class RenderText extends RenderBox {
   void layout(BoxConstraints constraints) {
     super.layout(constraints);
 
+    final builder = textBuilder;
+    if (builder != null) {
+      final built = builder(brightnessOf(this));
+      if (built != text) text = built;
+    }
+
     // Wrap text to the constraint width when softWrap is enabled and the
     // width is bounded.  Without this, long text would be silently clipped
     // during paint() instead of reflowing to multiple lines.
@@ -68,7 +86,7 @@ class RenderText extends RenderBox {
         _lastConstrainedTextBuilder != constrainedTextBuilder) {
       if (wrapWidth != null && wrapWidth > 0) {
         _wrappedText =
-            constrainedTextBuilder?.call(wrapWidth) ??
+            constrainedTextBuilder?.call(wrapWidth, brightnessOf(this)) ??
             Layout.wrapLines(text, wrapWidth);
       } else {
         _wrappedText = text;
@@ -240,13 +258,15 @@ class RenderFlex extends RenderBox {
     final layoutChildren = children.toList();
     final flexData = layoutChildren.map(_flexDataFor).toList();
     final totalFlex = flexData.fold<int>(0, (sum, f) => sum + f.flex);
-    // Generalized from the former RenderColumn-only assert: tight flex
-    // needs a bounded main axis on either axis, so Row asserts too.
+    // Column-only assert (former RenderColumn behavior, preserved):
+    // tight flex under unbounded height is a programming error. Row
+    // deliberately tolerates it (StatusBar's measuring pass lays out
+    // tight-flex children under unbounded width) — do not generalize.
     assert(() {
       final hasTightFlex = flexData.any(
         (f) => f.flex > 0 && f.fit == FlexFit.tight,
       );
-      if (hasTightFlex && !mainBounded) {
+      if (!_isHorizontal && hasTightFlex && !mainBounded) {
         throw AssertionError(
           '$_traceName has non-zero flex children with unbounded '
           '${_isHorizontal ? 'width' : 'height'} constraints. '

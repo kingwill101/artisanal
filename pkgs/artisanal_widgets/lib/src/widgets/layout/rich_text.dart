@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/rendering.dart';
-import '../theme/theme.dart';
+
 import 'package:artisanal/style.dart';
+
 import 'enums.dart';
 import 'text.dart';
 
@@ -55,20 +57,30 @@ class RichText extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject() {
-    return RenderText(text: _render());
+    return RenderText(
+      text: _render(hasDarkBackground: brightnessOfElement(elementOf(this))),
+      textBuilder: (dark) => _render(hasDarkBackground: dark),
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    (renderObject as RenderText).text = _render();
+    final rt = renderObject as RenderText;
+    rt
+      ..text = _render(hasDarkBackground: brightnessOfElement(elementOf(this)))
+      ..textBuilder = (dark) => _render(hasDarkBackground: dark);
   }
 
   @override
   Object view() => _render();
 
-  String _render() {
+  String _render({bool hasDarkBackground = true}) {
     return buildCachedView<String>(() {
-      var content = renderSpan(text, null);
+      var content = renderSpan(
+        text,
+        null,
+        hasDarkBackground: hasDarkBackground,
+      );
 
       if (softWrap) {
         final wrapWidth = Layout.getWidth(content);
@@ -100,9 +112,9 @@ class RichText extends LeafRenderObjectWidget {
       };
 
       return aligned.join('\n');
-    }, _cacheKey());
+    }, _cacheKey(hasDarkBackground));
   }
 
-  Object _cacheKey() =>
+  Object _cacheKey(bool hasDarkBackground) =>
       (text, textAlign, softWrap, overflow, maxWidth, hasDarkBackground);
 }

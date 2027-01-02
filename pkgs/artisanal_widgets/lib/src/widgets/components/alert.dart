@@ -64,13 +64,18 @@ class AlertBox extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final accent = _accentFor(theme);
 
-    final markerStyle = copyStyle(theme.labelMedium)
-      ..foreground(accent)
-      ..bold();
-    final titleStyle = copyStyle(theme.titleSmall)
-      ..foreground(theme.onSurface)
-      ..bold();
-    final bodyStyle = copyStyle(theme.bodyMedium)..foreground(theme.onSurface);
+    final markerStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(accent)
+          ..bold();
+    final titleStyle =
+        copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.onSurface)
+          ..bold();
+    final bodyStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
 
     final header = title == null ? null : Text(title!, style: titleStyle);
     final content = child ?? Text(message ?? '', style: bodyStyle);

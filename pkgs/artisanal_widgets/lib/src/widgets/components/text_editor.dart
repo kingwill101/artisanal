@@ -1235,33 +1235,40 @@ class _TextEditorState extends State<TextEditor> {
         ...widget.extraHelpBindings,
       ],
     );
-    final statsStyle = copyStyle(theme.labelSmall)
-      ..foreground(
-        isEditorActive
-            ? (editorTheme?.metaForeground ?? theme.resolvedOnSurfaceVariant)
-            : (editorTheme?.inactiveMetaForeground ?? theme.muted),
-      );
-    final statusStyle = copyStyle(theme.labelSmall)
-      ..foreground(
-        _isDirty
-            ? theme.warning
-            : (isEditorActive
-                  ? (editorTheme?.metaForeground ??
-                        theme.resolvedOnSurfaceVariant)
-                  : (editorTheme?.inactiveMetaForeground ?? theme.muted)),
-      );
+    final statsStyle =
+        copyStyle(
+          theme.labelSmall,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(
+          isEditorActive
+              ? (editorTheme?.metaForeground ?? theme.resolvedOnSurfaceVariant)
+              : (editorTheme?.inactiveMetaForeground ?? theme.muted),
+        );
+    final statusStyle =
+        copyStyle(theme.labelSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            _isDirty
+                ? theme.warning
+                : (isEditorActive
+                      ? (editorTheme?.metaForeground ??
+                            theme.resolvedOnSurfaceVariant)
+                      : (editorTheme?.inactiveMetaForeground ?? theme.muted)),
+          );
     final activeDiagnostic = bodyController.activeDiagnostic;
     final diagnosticStyle = activeDiagnostic == null
         ? null
-        : (copyStyle(theme.labelSmall)
-            ..foreground(_diagnosticColor(theme, activeDiagnostic.severity)));
-    final titleStyle = copyStyle(theme.titleMedium)
-      ..foreground(
-        isEditorActive
-            ? (editorTheme?.titleForeground ?? theme.onSurface)
-            : (editorTheme?.inactiveTitleForeground ??
-                  theme.resolvedOnSurfaceVariant),
-      );
+        : (copyStyle(
+            theme.labelSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(_diagnosticColor(theme, activeDiagnostic.severity)));
+    final titleStyle =
+        copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            isEditorActive
+                ? (editorTheme?.titleForeground ?? theme.onSurface)
+                : (editorTheme?.inactiveTitleForeground ??
+                      theme.resolvedOnSurfaceVariant),
+          );
     final shellBorderColor = isEditorActive
         ? (editorTheme?.activeShellBorderColor ?? theme.primary)
         : (editorTheme?.inactiveShellBorderColor ?? theme.resolvedOutline);

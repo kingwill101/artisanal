@@ -181,7 +181,7 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
     final mode = s.GlobalSelectionScope.modeOf(context);
     _syncGlobalController(s.GlobalSelectionScope.maybeOf(context));
     final selectedText = _selectedTextFor(mode);
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final titleStyle = theme.titleLarge.copy()..foreground(theme.onBackground);
     final sectionTitleStyle = theme.titleSmall.copy()
       ..foreground(theme.onSurface);

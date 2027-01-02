@@ -297,7 +297,7 @@ class _GitDiffViewerState extends State<GitDiffViewer> {
 
   void _updateThemeStyles() {
     final theme = ThemeScope.of(context);
-    final terminalHasDarkBackground = hasDarkBackground;
+    final terminalHasDarkBackground = theme.hasDarkBackground;
     final needsThemeStylesUpdate = widget.styles == null
         ? !identical(theme, _cachedTheme) ||
               _cachedHasDarkBackground != terminalHasDarkBackground
@@ -627,7 +627,7 @@ class _GitDiffViewerState extends State<GitDiffViewer> {
         fields: <String, Object?>{
           'hasCustomStyles': widget.styles != null,
           'hasController': widget.controller != null,
-          'hasDarkBackground': hasDarkBackground,
+          'hasDarkBackground': ThemeScope.of(context).hasDarkBackground,
           'width': widget.width,
           'height': widget.height,
         },

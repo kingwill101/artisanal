@@ -19,7 +19,7 @@ class HyperlinkTextShowcase extends StatefulWidget {
 class _HyperlinkTextShowcaseState extends State<HyperlinkTextShowcase> {
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return Container(

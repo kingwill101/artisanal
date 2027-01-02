@@ -10,7 +10,7 @@ void main() {
       var active = const BasicColor('#111111');
       final app = w.WidgetApp(
         w.Text('hello'),
-        backgroundColorBuilder: () => active,
+        backgroundColorBuilder: (_) => active,
       );
 
       final first = app.view();
@@ -35,7 +35,7 @@ void main() {
         _SetBackgroundInBuild(() {
           active = const BasicColor('#eeeeee');
         }),
-        backgroundColorBuilder: () => active,
+        backgroundColorBuilder: (_) => active,
       );
 
       final first = app.view();
@@ -47,10 +47,10 @@ void main() {
     });
 
     test('AdaptiveColor background resolves with terminal dark-mode state', () {
-      w.setHasDarkBackground(false);
       final app = w.WidgetApp(
         w.Text('hello'),
-        backgroundColorBuilder: () => const AdaptiveColor(
+        initialHasDarkBackground: false,
+        backgroundColorBuilder: (_) => const AdaptiveColor(
           light: BasicColor('#f6f8fa'),
           dark: BasicColor('#0d1117'),
         ),
@@ -59,7 +59,7 @@ void main() {
       final lightView = app.view() as View;
       expect(lightView.backgroundColor, equals(const BasicColor('#f6f8fa')));
 
-      w.setHasDarkBackground(true);
+      app.hasDarkBackground = true;
       final darkView = app.view() as View;
       expect(darkView.backgroundColor, equals(const BasicColor('#0d1117')));
     });

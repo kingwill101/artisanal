@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/rendering.dart';
-import '../theme/theme.dart';
+
 import 'package:artisanal/style.dart';
+
 import 'enums.dart';
 
 class TextSpan {
@@ -78,7 +80,8 @@ class Text extends LeafRenderObjectWidget {
   @override
   RenderObject createRenderObject() {
     return RenderText(
-      text: _render(),
+      text: _render(hasDarkBackground: brightnessOfElement(elementOf(this))),
+      textBuilder: (dark) => _render(hasDarkBackground: dark),
       softWrap: softWrap,
       constrainedTextBuilder: _usesConstraintAwareBoxStyle
           ? _renderWithin
@@ -91,8 +94,9 @@ class Text extends LeafRenderObjectWidget {
   @override
   void updateRenderObject(RenderObject renderObject) {
     final rt = renderObject as RenderText;
+    rt.textBuilder = (dark) => _render(hasDarkBackground: dark);
     rt
-      ..text = _render()
+      ..text = _render(hasDarkBackground: brightnessOfElement(elementOf(this)))
       ..softWrap = softWrap
       ..constrainedTextBuilder = _usesConstraintAwareBoxStyle
           ? _renderWithin
@@ -104,7 +108,7 @@ class Text extends LeafRenderObjectWidget {
   @override
   Object view() => _render();
 
-  String _render() {
+  String _render({bool hasDarkBackground = true}) {
     return buildCachedView<String>(() {
       final resolvedStyle = _resolveTextPresentation(
         style: style,
@@ -116,11 +120,16 @@ class Text extends LeafRenderObjectWidget {
           final richContent = renderSpan(
             textSpan!,
             _withoutBoxLayout(resolvedStyle!),
+            hasDarkBackground: hasDarkBackground,
           );
           resolvedStyle.hasDarkBackground = hasDarkBackground;
           content = resolvedStyle.render(richContent);
         } else {
-          content = renderSpan(textSpan!, resolvedStyle);
+          content = renderSpan(
+            textSpan!,
+            resolvedStyle,
+            hasDarkBackground: hasDarkBackground,
+          );
         }
       } else {
         content = data ?? '';
@@ -165,10 +174,10 @@ class Text extends LeafRenderObjectWidget {
       };
 
       return aligned.join('\n');
-    }, _cacheKey());
+    }, _cacheKey(hasDarkBackground));
   }
 
-  Object _cacheKey() => (
+  Object _cacheKey(bool hasDarkBackground) => (
     data,
     textSpan,
     style,
@@ -189,8 +198,8 @@ class Text extends LeafRenderObjectWidget {
     return _hasBoxLayout(resolved);
   }
 
-  String _renderWithin(int maxWidth) {
-    final unconstrained = _render();
+  String _renderWithin(int maxWidth, bool hasDarkBackground) {
+    final unconstrained = _render(hasDarkBackground: hasDarkBackground);
     if (maxWidth <= 0 || Layout.getWidth(unconstrained) <= maxWidth) {
       return unconstrained;
     }
@@ -210,7 +219,11 @@ class Text extends LeafRenderObjectWidget {
     constrained.hasDarkBackground = hasDarkBackground;
     final content = textSpan == null
         ? data ?? ''
-        : renderSpan(textSpan!, _withoutBoxLayout(resolved));
+        : renderSpan(
+            textSpan!,
+            _withoutBoxLayout(resolved),
+            hasDarkBackground: hasDarkBackground,
+          );
     return constrained.render(content);
   }
 }
@@ -238,7 +251,11 @@ Style _withoutBoxLayout(Style style) => style.copy()
   ..unsetAlignHorizontal()
   ..unsetAlignVertical();
 
-String renderSpan(TextSpan span, Style? baseStyle) {
+String renderSpan(
+  TextSpan span,
+  Style? baseStyle, {
+  required bool hasDarkBackground,
+}) {
   final buffer = StringBuffer();
   final resolvedStyle = _resolveTextPresentation(
     inheritedStyle: baseStyle,
@@ -260,7 +277,13 @@ String renderSpan(TextSpan span, Style? baseStyle) {
 
   if (span.children.isNotEmpty) {
     for (final child in span.children) {
-      buffer.write(renderSpan(child, resolvedStyle ?? baseStyle));
+      buffer.write(
+        renderSpan(
+          child,
+          resolvedStyle ?? baseStyle,
+          hasDarkBackground: hasDarkBackground,
+        ),
+      );
     }
   }
 

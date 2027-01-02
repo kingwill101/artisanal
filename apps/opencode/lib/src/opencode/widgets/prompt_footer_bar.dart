@@ -148,8 +148,14 @@ class _FooterHint extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final fg = foreground ?? theme.muted;
 
-    final keyStyle = copyStyle(theme.labelSmall)..foreground(fg);
-    final descStyle = copyStyle(theme.bodySmall)..foreground(fg);
+    final keyStyle = copyStyle(
+      theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final descStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
 
     return Row(
       gap: 1,

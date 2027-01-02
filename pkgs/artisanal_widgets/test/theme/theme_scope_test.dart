@@ -1,5 +1,6 @@
 library;
 
+import 'package:artisanal/runtime.dart' show BackgroundColorMsg, ColorSchemeMsg;
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
@@ -37,7 +38,7 @@ void main() {
     });
 
     test('Theme.adaptive() resolves AdaptiveColor on access', () {
-      // Colors are resolved at access time against the global hasDarkBackground
+      // Colors are resolved at access time against the theme's brightness
       final theme = Theme.adaptive();
       expect(theme.primary, isA<AnsiColor>());
       expect(theme.secondary, isA<AnsiColor>());
@@ -96,16 +97,6 @@ void main() {
   // Theme — factory palette pins (exact resolved values for every field)
   // ---------------------------------------------------------------------------
   group('factory palette pins', () {
-    late bool originalDarkBg;
-
-    setUp(() {
-      originalDarkBg = hasDarkBackground;
-    });
-
-    tearDown(() {
-      setHasDarkBackground(originalDarkBg);
-    });
-
     test('dark() core, extended and text style pins', () {
       final theme = Theme.dark();
       _expectPins(_coreColors(theme), const {
@@ -270,8 +261,7 @@ void main() {
           },
         };
         for (final dark in [true, false]) {
-          setHasDarkBackground(dark);
-          final theme = Theme.adaptive();
+          final theme = Theme.adaptive(hasDarkBackground: dark);
           _expectPins(_coreColors(theme), expectedByDark[dark]!, dark: dark);
           _expectStylePins(theme, styleExpectedByDark[dark]!, dark: dark);
         }
@@ -694,113 +684,126 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // Global theme state
+  // Theme brightness (instance state)
   // ---------------------------------------------------------------------------
-  group('Global theme state', () {
-    late Theme originalTheme;
-    late bool originalDarkBg;
-
-    setUp(() {
-      originalTheme = currentTheme;
-      originalDarkBg = hasDarkBackground;
+  group('Theme brightness', () {
+    test('dark() is dark, light() is light, adaptive() defaults dark', () {
+      expect(Theme.dark().hasDarkBackground, isTrue);
+      expect(Theme.light().hasDarkBackground, isFalse);
+      expect(Theme.adaptive().hasDarkBackground, isTrue);
+      expect(
+        Theme.adaptive(hasDarkBackground: false).hasDarkBackground,
+        isFalse,
+      );
     });
 
-    tearDown(() {
-      setTheme(originalTheme);
-      setHasDarkBackground(originalDarkBg);
+    test('adaptive() resolves colors from its own brightness', () {
+      expect(Theme.adaptive().primary, equals(const AnsiColor(39)));
+      expect(
+        Theme.adaptive(hasDarkBackground: false).primary,
+        equals(const AnsiColor(33)),
+      );
     });
 
-    test('currentTheme defaults to Theme.adaptive()', () {
-      // The default is Theme.adaptive() — colors are resolved on access
-      expect(currentTheme.primary, isA<AnsiColor>());
+    test('withHasDarkBackground returns this when unchanged', () {
+      final theme = Theme.adaptive();
+      expect(theme.withHasDarkBackground(true), same(theme));
+      expect(theme.withHasDarkBackground(false).hasDarkBackground, isFalse);
     });
 
-    test('setTheme replaces global theme', () {
-      final custom = Theme.light();
-      setTheme(custom);
-      expect(currentTheme, same(custom));
+    test('withHasDarkBackground memoizes variants', () {
+      final theme = Theme.adaptive();
+      final light = theme.withHasDarkBackground(false);
+      expect(theme.withHasDarkBackground(false), same(light));
+      expect(light.primary, equals(const AnsiColor(33)));
     });
 
-    test('hasDarkBackground defaults to true', () {
-      // Reset to default state
-      setHasDarkBackground(true);
-      expect(hasDarkBackground, isTrue);
-    });
-
-    test('setHasDarkBackground changes the flag', () {
-      setHasDarkBackground(false);
-      expect(hasDarkBackground, isFalse);
-      setHasDarkBackground(true);
-      expect(hasDarkBackground, isTrue);
+    test('copyWith preserves raw adaptive colors', () {
+      final copied = Theme.adaptive().copyWith(primary: const AnsiColor(99));
+      expect(copied.primary, equals(const AnsiColor(99)));
+      // Flipping brightness after copyWith still resolves adaptive slots.
+      final flipped = copied.withHasDarkBackground(false);
+      expect(flipped.surface, equals(const AnsiColor(254)));
+      expect(copied.surface, equals(const AnsiColor(236)));
     });
   });
 
   // ---------------------------------------------------------------------------
-  // updateThemeFromBackground
+  // isDarkBackgroundFromHex
   // ---------------------------------------------------------------------------
-  group('updateThemeFromBackground', () {
-    late bool originalDarkBg;
-
-    setUp(() {
-      originalDarkBg = hasDarkBackground;
+  group('isDarkBackgroundFromHex', () {
+    test('dark hex is dark', () {
+      expect(isDarkBackgroundFromHex('#0a0a0a'), isTrue);
     });
 
-    tearDown(() {
-      setHasDarkBackground(originalDarkBg);
-    });
-
-    test('dark background hex sets hasDarkBackground to true', () {
-      // Very dark color: #0a0a0a → luminance ~0.04 < 0.5 → dark
-      updateThemeFromBackground('#0a0a0a');
-      expect(hasDarkBackground, isTrue);
-    });
-
-    test('light background hex sets hasDarkBackground to false', () {
-      // Very light color: #fafafa → luminance ~0.98 > 0.5 → not dark
-      updateThemeFromBackground('#fafafa');
-      expect(hasDarkBackground, isFalse);
+    test('light hex is not dark', () {
+      expect(isDarkBackgroundFromHex('#fafafa'), isFalse);
     });
 
     test('works without hash prefix', () {
-      updateThemeFromBackground('ffffff');
-      expect(hasDarkBackground, isFalse);
+      expect(isDarkBackgroundFromHex('ffffff'), isFalse);
     });
 
-    test('null input is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground(null);
-      expect(hasDarkBackground, isTrue);
+    test('null input returns null', () {
+      expect(isDarkBackgroundFromHex(null), isNull);
     });
 
-    test('empty string is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('');
-      expect(hasDarkBackground, isTrue);
+    test('empty string returns null', () {
+      expect(isDarkBackgroundFromHex(''), isNull);
     });
 
-    test('invalid hex length is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('#abc'); // 3 chars, not 6
-      expect(hasDarkBackground, isTrue);
+    test('invalid hex length returns null', () {
+      expect(isDarkBackgroundFromHex('#abc'), isNull);
     });
 
-    test('invalid hex chars are ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('#zzzzzz');
-      // parseInt returns null for invalid hex; function returns early
-      expect(hasDarkBackground, isTrue);
+    test('invalid hex chars return null', () {
+      expect(isDarkBackgroundFromHex('#zzzzzz'), isNull);
     });
 
     test('mid-gray is classified as light (luminance >= 0.5)', () {
-      // Pure 128 gray: luminance = 128/255 ≈ 0.502 → not dark
-      updateThemeFromBackground('#808080');
-      expect(hasDarkBackground, isFalse);
+      expect(isDarkBackgroundFromHex('#808080'), isFalse);
     });
 
     test('slightly below mid-gray is classified as dark', () {
-      // #707070: luminance ≈ 0.44 < 0.5 → dark
-      updateThemeFromBackground('#707070');
-      expect(hasDarkBackground, isTrue);
+      expect(isDarkBackgroundFromHex('#707070'), isTrue);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // WidgetApp brightness state
+  // ---------------------------------------------------------------------------
+  group('WidgetApp brightness', () {
+    test('initialHasDarkBackground reaches ThemeScope readers', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 5,
+        initialHasDarkBackground: false,
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+      expect(sink.last, isFalse);
+    });
+
+    test('BackgroundColorMsg flips scope brightness', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+      expect(sink.last, isTrue);
+
+      tester.sendMsg(const BackgroundColorMsg(hex: '#ffffff'));
+      expect(sink.last, isFalse);
+    });
+
+    test('ColorSchemeMsg flips scope brightness', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+
+      tester.sendMsg(const ColorSchemeMsg(dark: false));
+      expect(sink.last, isFalse);
     });
   });
 
@@ -825,10 +828,10 @@ void main() {
       }
     });
 
-    test('ThemeScope.of falls back to currentTheme without ancestor', () async {
+    test('ThemeScope.of falls back to adaptive without ancestor', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        // No ThemeScope wrapper — ThemeScope.of falls back to currentTheme
+        // No ThemeScope wrapper — ThemeScope.of falls back to adaptive
         await tester.pumpWidget(_ThemeReaderWidget(label: 'fallback-test'));
         expect(tester.find.text('fallback-test'), isTrue);
       } finally {
@@ -966,6 +969,18 @@ void main() {
 }
 
 /// A test widget that reads the theme via ThemeScope.of and renders a label.
+class _BrightnessReader extends StatelessWidget {
+  _BrightnessReader(this.sink);
+
+  final List<bool> sink;
+
+  @override
+  Widget build(BuildContext context) {
+    sink.add(ThemeScope.of(context).hasDarkBackground);
+    return Text('reader');
+  }
+}
+
 class _ThemeReaderWidget extends StatelessWidget {
   _ThemeReaderWidget({required this.label});
   final String label;

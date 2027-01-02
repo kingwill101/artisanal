@@ -10,6 +10,8 @@ import 'package:artisanal/style.dart' show Layout;
 
 import '../layout/geometry.dart'
     show BoxConstraints, Size, Offset, HitTestResult, HitTestEntry;
+import '../media/media_query.dart' show MediaQuery;
+import '../theme/theme_scope.dart' show ThemeScope;
 
 /// A render object represents a layout/paintable node.
 abstract class RenderObject {
@@ -253,6 +255,35 @@ abstract class MultiChildRenderObjectWidget extends RenderObjectWidget {
 
   @override
   final List<Widget> children;
+}
+
+/// Ambient background brightness for a render object at layout/paint time.
+///
+/// Walks the element parent chain (assigned when the render object was
+/// created by its element): the nearest [MediaQuery] brightness wins,
+/// matching `ThemeScope.of`; otherwise the nearest [ThemeScope] theme's
+/// brightness; otherwise `true`. Detached render objects (no element)
+/// fall back to `true`.
+bool brightnessOf(RenderObject renderObject) {
+  final element = renderObject.element;
+  return element is Element ? brightnessOfElement(element) : true;
+}
+
+/// Ambient background brightness for an element's subtree.
+///
+/// See [brightnessOf].
+bool brightnessOfElement(Element? element) {
+  bool? themeDark;
+  Element? current = element;
+  while (current != null) {
+    final widget = current.widget;
+    if (widget is MediaQuery) {
+      return widget.data.hasDarkBackground;
+    }
+    themeDark ??= widget is ThemeScope ? widget.theme.hasDarkBackground : null;
+    current = current.parent;
+  }
+  return themeDark ?? true;
 }
 
 /// Returns the global offset of a [RenderObject].

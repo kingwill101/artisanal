@@ -68,10 +68,13 @@ class KeyHint extends StatelessWidget {
     final kFg = keyForeground ?? sbTheme?.keyForeground ?? theme.onSurface;
     final dFg = descriptionForeground ?? theme.muted;
 
-    final kStyle = copyStyle(keyStyle ?? sbTheme?.keyStyle ?? theme.labelSmall)
-      ..foreground(kFg);
+    final kStyle = copyStyle(
+      keyStyle ?? sbTheme?.keyStyle ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(kFg);
     final dStyle = copyStyle(
       descriptionStyle ?? sbTheme?.labelStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
     )..foreground(dFg);
 
     final content = LayoutBuilder(

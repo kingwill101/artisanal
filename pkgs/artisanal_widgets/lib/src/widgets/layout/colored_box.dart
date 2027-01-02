@@ -52,7 +52,11 @@ class _RenderColoredBox extends RenderBox {
     super.layout(constraints);
     _child?.layout(constraints);
     final content = _child?.paint() ?? '';
-    _lastPaint = renderColoredContent(content, color);
+    _lastPaint = renderColoredContent(
+      content,
+      color,
+      hasDarkBackground: brightnessOf(this),
+    );
     size = constraints.constrain(
       Size(
         Layout.getWidth(_lastPaint!).toDouble(),
@@ -66,13 +70,21 @@ class _RenderColoredBox extends RenderBox {
     final cached = _lastPaint;
     if (cached != null) return cached;
     final content = _child?.paint() ?? '';
-    return renderColoredContent(content, color);
+    return renderColoredContent(
+      content,
+      color,
+      hasDarkBackground: brightnessOf(this),
+    );
   }
 }
 
-String renderColoredContent(String content, Color color) {
+String renderColoredContent(
+  String content,
+  Color color, {
+  bool hasDarkBackground = true,
+}) {
   if (content.isEmpty) return '';
-  final bgColor = colorToUvColor(color);
+  final bgColor = colorToUvColor(color, hasDarkBackground: hasDarkBackground);
   if (bgColor == null) return content;
 
   final w = Layout.getWidth(content);

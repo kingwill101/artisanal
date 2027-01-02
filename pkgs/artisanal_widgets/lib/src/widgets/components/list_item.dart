@@ -155,13 +155,21 @@ class _ListTileState extends State<ListTile> {
     // tiles tint the row background (selected tiles with string titles
     // already show focus via the underline below).
     final bg = _focused && (!widget.selected || widget.title is Widget)
-        ? blendColor(baseBg, fg, 0.15, hasDarkBackground: hasDarkBackground)
+        ? blendColor(
+            baseBg,
+            fg,
+            0.15,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
         : baseBg;
 
-    final resolvedTitleStyle = copyStyle(widget.titleStyle ?? theme.bodyMedium)
-      ..foreground(fg);
+    final resolvedTitleStyle = copyStyle(
+      widget.titleStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
     final resolvedSubtitleStyle = copyStyle(
       widget.subtitleStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
     )..foreground(secondaryFg);
     if (_focused) resolvedTitleStyle.underline();
     if (!widget.enabled) {
@@ -496,7 +504,10 @@ class _ExpansionTileState extends State<ExpansionTile> {
         widget.trailing ??
         Text(
           _isExpanded ? 'v' : '>',
-          style: copyStyle(theme.labelMedium)..foreground(theme.muted),
+          style: copyStyle(
+            theme.labelMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(theme.muted),
         );
 
     return Column(

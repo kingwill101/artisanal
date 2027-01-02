@@ -189,18 +189,27 @@ class DecisionCard extends StatelessWidget {
     final bg = background ?? theme.surface;
     final accent = _accentColor(theme);
 
-    final badgeStyle = copyStyle(theme.labelMedium)
-      ..foreground(_badgeFgColor(theme))
-      ..background(_badgeBgColor(theme))
-      ..bold();
-    final titleStyle = copyStyle(theme.titleSmall)
-      ..foreground(theme.onSurface)
-      ..bold();
-    final dimStyle = copyStyle(theme.bodySmall)..foreground(theme.muted);
-    final headerStyle = copyStyle(theme.labelSmall)
-      ..foreground(theme.border)
-      ..bold();
-    final detailStyle = copyStyle(theme.bodySmall)..foreground(theme.border);
+    final badgeStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(_badgeFgColor(theme))
+          ..background(_badgeBgColor(theme))
+          ..bold();
+    final titleStyle =
+        copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.onSurface)
+          ..bold();
+    final dimStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.muted);
+    final headerStyle =
+        copyStyle(theme.labelSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.border)
+          ..bold();
+    final detailStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.border);
 
     final children = <Widget>[];
 
@@ -232,8 +241,10 @@ class DecisionCard extends StatelessWidget {
           EvidenceDirection.opposing => '-',
           EvidenceDirection.neutral => '~',
         };
-        final dirStyle = copyStyle(theme.bodySmall)
-          ..foreground(_evidenceFgColor(theme, term.direction));
+        final dirStyle = copyStyle(
+          theme.bodySmall,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(_evidenceFgColor(theme, term.direction));
         children.add(
           Text(
             '  $dirChar ${term.label}: BF=${term.factor.toStringAsFixed(2)}',

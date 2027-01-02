@@ -2,8 +2,11 @@
 ///
 /// Widget extends the Model pattern with:
 /// - Automatic message forwarding to children
-/// - Built-in theme access
 /// - Unique ID for identification
+///
+/// Widgets that need theme or brightness in `build()` read them from the
+/// build context (`ThemeScope.of(context)`, `MediaQuery.of(context)`);
+/// brightness is owned by `WidgetApp`, not by individual widgets.
 ///
 /// ```dart
 /// class MyWidget extends Widget {
@@ -15,7 +18,7 @@
 ///   @override
 ///   Object view() {
 ///     return Column(children: [
-///       Text('Enter name:', style: theme.labelStyle),
+///       Text('Enter name:'),
 ///       input,
 ///     ]);
 ///   }
@@ -25,15 +28,13 @@ library;
 
 import 'package:meta/meta.dart' show protected;
 
-import 'package:artisanal/runtime.dart'
-    show BackgroundColorMsg, Cmd, DegradationLevel, Msg, Model;
+import 'package:artisanal/runtime.dart' show Cmd, DegradationLevel, Msg, Model;
 
 import 'key.dart';
-import '../theme/theme.dart';
 
 /// Base class for composable TUI widgets.
 ///
-/// Widgets are Models with automatic child message forwarding and theme access.
+/// Widgets are Models with automatic child message forwarding.
 abstract class Widget implements Model {
   Widget({this.key});
 
@@ -127,11 +128,6 @@ abstract class Widget implements Model {
     return degradationLevel.index <= clamped;
   }
 
-  /// Access the current theme.
-  ///
-  /// Returns the global theme instance.
-  Theme get theme => currentTheme;
-
   /// Called once when the widget is first mounted.
   ///
   /// Default implementation queries terminal background color and collects
@@ -164,10 +160,8 @@ abstract class Widget implements Model {
   /// override this method. Override [handleUpdate] instead.
   @override
   (Model, Cmd?) update(Msg msg) {
-    // Auto-detect terminal background and update theme state
-    if (msg is BackgroundColorMsg) {
-      updateThemeFromBackground(msg.hex);
-    }
+    // Plain (non-WidgetApp) models do not auto-detect terminal background;
+    // brightness is owned by WidgetApp. See WidgetApp.hasDarkBackground.
     return (this, handleUpdate(msg));
   }
 

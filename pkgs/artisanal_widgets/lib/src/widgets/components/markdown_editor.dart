@@ -151,7 +151,7 @@ class _MarkdownEditorState extends State<MarkdownEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final previewTitle = widget.previewTitle.isEmpty
         ? 'markdown'
         : '${widget.previewTitle} ${DotChars.middle} markdown';

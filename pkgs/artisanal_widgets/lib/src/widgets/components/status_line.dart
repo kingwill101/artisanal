@@ -172,7 +172,10 @@ class StatusLine extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final bg = background ?? theme.surface;
     final fg = foreground ?? theme.onSurface;
-    final fgStyle = copyStyle(theme.bodySmall)..foreground(fg);
+    final fgStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
 
     return Container(
       padding:

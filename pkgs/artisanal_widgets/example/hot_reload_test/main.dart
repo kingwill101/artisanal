@@ -23,12 +23,12 @@ class _HotReloadRoot extends tui.StatelessWidget {
   _HotReloadRoot();
 
   @override
-  (tui.Widget, runtime.Cmd?) handleUpdate(runtime.Msg msg) {
+  runtime.Cmd? handleUpdate(runtime.Msg msg) {
     if (msg is runtime.KeyMsg && msg.key.char == 'q') {
-      return (this, runtime.Cmd.quit());
+      return runtime.Cmd.quit();
     }
 
-    return (this, null);
+    return null;
   }
 
   @override

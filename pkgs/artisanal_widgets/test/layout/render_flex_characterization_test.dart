@@ -212,22 +212,29 @@ void main() {
       expect(Layout.getHeight(row.paint()), 3);
     });
 
-    test('tight flex child asserts on unbounded main axis', () {
-      // Pins the generalized assert: formerly RenderColumn-only
-      // (unbounded height), now applies to Row unbounded width too.
+    test('tight flex under unbounded width lays out (Row tolerates it), Column asserts', () {
+      // Pins the historical asymmetry: RenderColumn asserted on tight
+      // flex under unbounded height; RenderRow never did (StatusBar's
+      // measuring pass depends on laying out tight-flex children under
+      // unbounded width).
       final a = RenderText(text: 'A')
         ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
       final row = RenderRow()..attach(a);
+      row.layout(BoxConstraints(maxHeight: 1));
+      expect(row.size, Size(1, 1));
 
+      final b = RenderText(text: 'B')
+        ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
+      final column = RenderColumn()..attach(b);
       expect(
-        () => row.layout(BoxConstraints(maxHeight: 1)),
+        () => column.layout(BoxConstraints(maxWidth: 1)),
         throwsA(
           isA<AssertionError>().having(
             (error) => error.message,
             'message',
             contains(
-              'RenderRow has non-zero flex children with unbounded '
-              'width constraints',
+              'RenderColumn has non-zero flex children with unbounded '
+              'height constraints',
             ),
           ),
         ),

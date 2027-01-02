@@ -61,7 +61,7 @@ final class _GithubMarkdownBodyState extends w.State<GithubMarkdownBody> {
   @override
   w.Widget build(w.BuildContext context) {
     final theme = w.ThemeScope.of(context);
-    final hasDarkBackground = w.hasDarkBackground;
+    final hasDarkBackground = theme.hasDarkBackground;
     final content = _segments.isEmpty
         ? _markdownText(theme, _fallbackMarkdown, hasDarkBackground)
         : w.Column(

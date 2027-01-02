@@ -189,6 +189,7 @@ String _renderScrollbar({
   required String? thumbCapTopChar,
   required String? thumbCapBottomChar,
   required String zoneId,
+  required bool hasDarkBackground,
 }) {
   if (height <= 0 || trackWidth <= 0 || thumbWidth <= 0) return '';
   final viewport = controller.viewportExtent;
@@ -229,6 +230,7 @@ String _renderScrollbar({
           height: effectiveViewport,
           gradient: trackGradient,
           useBackground: trackUsesBg,
+          hasDarkBackground: hasDarkBackground,
         ),
       );
       continue;
@@ -250,6 +252,7 @@ String _renderScrollbar({
       height: effectiveViewport,
       gradient: thumbGradient,
       useBackground: thumbUsesBg,
+      hasDarkBackground: hasDarkBackground,
     );
     if (trackWidth == thumbWidth) {
       lines.add(thumbLine);
@@ -266,6 +269,7 @@ String _renderScrollbar({
             height: effectiveViewport,
             gradient: trackGradient,
             useBackground: trackUsesBg,
+            hasDarkBackground: hasDarkBackground,
           );
     final right = padRight <= 0
         ? ''
@@ -277,6 +281,7 @@ String _renderScrollbar({
             height: effectiveViewport,
             gradient: trackGradient,
             useBackground: trackUsesBg,
+            hasDarkBackground: hasDarkBackground,
           );
     lines.add('$left$thumbLine$right');
   }
@@ -293,6 +298,7 @@ String _styleLine(
   required int height,
   required ScrollbarGradient? gradient,
   required bool useBackground,
+  required bool hasDarkBackground,
 }) {
   final resolved = _resolveScrollbarStyle(
     base: style,
@@ -300,6 +306,7 @@ String _styleLine(
     height: height,
     gradient: gradient,
     useBackground: useBackground,
+    hasDarkBackground: hasDarkBackground,
   );
   final text = _repeatChar(char, width);
   return resolved.render(text);
@@ -325,6 +332,7 @@ Style _resolveScrollbarStyle({
   required int height,
   required ScrollbarGradient? gradient,
   required bool useBackground,
+  required bool hasDarkBackground,
 }) {
   if (gradient == null && base.hasDarkBackground == hasDarkBackground) {
     return base;
@@ -334,7 +342,7 @@ Style _resolveScrollbarStyle({
   style.hasDarkBackground = hasDarkBackground;
 
   if (gradient != null) {
-    final color = _gradientColor(gradient, line, height);
+    final color = _gradientColor(gradient, line, height, hasDarkBackground);
     if (color != null) {
       if (gradient.useBackground || useBackground) {
         style.background(color);
@@ -347,11 +355,18 @@ Style _resolveScrollbarStyle({
   return style;
 }
 
-Color? _gradientColor(ScrollbarGradient gradient, int line, int height) {
-  if (height <= 1) return _resolveGradientStop(gradient.start);
+Color? _gradientColor(
+  ScrollbarGradient gradient,
+  int line,
+  int height,
+  bool hasDarkBackground,
+) {
+  if (height <= 1) {
+    return _resolveGradientStop(gradient.start, hasDarkBackground);
+  }
   final t = (line / (height - 1)).clamp(0, 1.0);
-  final start = _resolveGradientStop(gradient.start);
-  final end = _resolveGradientStop(gradient.end);
+  final start = _resolveGradientStop(gradient.start, hasDarkBackground);
+  final end = _resolveGradientStop(gradient.end, hasDarkBackground);
   final startRgb = _colorToRgb(start);
   final endRgb = _colorToRgb(end);
   if (startRgb == null || endRgb == null) return start;
@@ -361,7 +376,7 @@ Color? _gradientColor(ScrollbarGradient gradient, int line, int height) {
   return BasicColor(_hexFromRgb(r, g, b));
 }
 
-Color _resolveGradientStop(Color color) {
+Color _resolveGradientStop(Color color, bool hasDarkBackground) {
   if (color is AdaptiveColor) {
     return hasDarkBackground ? color.dark : color.light;
   }

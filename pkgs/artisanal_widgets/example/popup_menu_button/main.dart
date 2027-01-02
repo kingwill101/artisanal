@@ -92,7 +92,7 @@ class _PopupMenuButtonHostState extends w.State<_PopupMenuButtonHost> {
   }
 
   w.Widget _buildContent() {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(
