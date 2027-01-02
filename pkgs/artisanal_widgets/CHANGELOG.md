@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+1.0.0 cleanup (breaking):
+
+- Removed the legacy `package:artisanal_widgets/artisanal_widgets.dart`
+  entrypoint, the internal `src/widgets/widgets.dart` umbrella, the one-line
+  `src/widgets/*.dart` shim files, and the stale `components/components.dart`
+  barrel. Import `widgets.dart`, `app.dart`, `editors.dart`, `charting.dart`,
+  `selection.dart`, or `testing.dart` instead. Internal `Element` types are
+  no longer exported from `widgets.dart`.
+- Removed deprecated dialog surfaces: `Modal`, `DialogStack`,
+  `FadeModalBarrier`, and `ModalRoute`. Use `Dialog`/`DialogRoute` via
+  `Navigator.of(context).showDialog()` or `Dialog.show(...)`.
+- Removed zone compatibility APIs: `Zone` widget, `WidgetApp.scanZones`,
+  `WidgetTester(enableZones:)`, `pumpWidget(scanZones:)`,
+  `WidgetTester.tapZone`, `gestureZoneIds`, `getZone`, and the
+  `Finder.zone`/`gesture`/`hasZone`/`gestureZones` helpers.
+- Removed `TextFieldController` typedef (use `TextEditingController`),
+  `CommandPaletteItem`/`CommandPaletteMatch`/`CommandPaletteController`
+  typedefs (use the types from `package:artisanal/tui.dart`), `HBox`/`VBox`
+  (use `Row`/`Column`), `ScrollView` (use `SingleChildScrollView`, which now
+  also accepts the auto-copy selection parameters), `LoggingNavigatorObserver`,
+  `KeyBindingMixin`, and `StateSetter` (now callback-based `State.attach`).
+- The rendering, render-metrics, and charting libraries exported by the
+  stable entrypoints are no longer marked `@experimental`.
+- Added framework-wide animation disabling: `WidgetApp.disableAnimations`
+  (and `ArtisanalApp` passthrough, `ARTISANAL_NO_ANIMATION`/`NO_ANIMATION`
+  environment detection on native, `prefers-reduced-motion` on web,
+  `WidgetTester(disableAnimations:)`/`pumpWidget(disableAnimations:)`, and
+  `WidgetTester.pumpAndSettle`). Resize no longer resets the preference.
+- Fixed `AnimatedWidgetBaseState` ignoring `curve` and freezing `duration`
+  at init.
+- CI now runs this package with `dart test` instead of `flutter test`
+  (the package has no Flutter SDK dependency).
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - Replaced remaining hardcoded escape literals in scroll and selection ANSI

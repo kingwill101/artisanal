@@ -60,6 +60,6 @@ palettes.
 | Format and arrange text | `package:artisanal/style.dart` |
 | Run a model and handle messages | `package:artisanal/tui.dart` |
 | Add reusable TEA components | `package:artisanal/bubbles.dart` |
-| Build a widget app | `package:artisanal_widgets/artisanal_widgets.dart` |
+| Build a widget app | `package:artisanal_widgets/widgets.dart` |
 | Work directly with terminal input and output | `package:artisanal/terminal.dart` |
 | Paint cell buffers | `package:ultraviolet/ultraviolet.dart` |

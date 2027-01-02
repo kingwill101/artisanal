@@ -650,20 +650,6 @@
       }
     },
     {
-      "slug": "fade_modal_barrier",
-      "title": "FadeModalBarrier",
-      "tagline": "Demonstrates the FadeModalBarrier widget that overlays a semi-transparent barrier over content. Press 'm' to toggle visibility, 'd' to toggle dismissible mode.",
-      "category": "widgets",
-      "source": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
-      "order": 42,
-      "browser": {
-        "supported": true,
-        "kind": "widgets",
-        "entryId": "fade_modal_barrier",
-        "entrySymbol": "FadeModalBarrierDemo"
-      }
-    },
-    {
       "slug": "filter_chip",
       "title": "FilterChip Showcase",
       "tagline": "Demonstrates multi-selection behavior with FilterChip.",

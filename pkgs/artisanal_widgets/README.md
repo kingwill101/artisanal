@@ -20,7 +20,7 @@ helpers are owned here; the core `artisanal` package does not re-export them.
 
 ```yaml
 dependencies:
-  artisanal_widgets: ^0.5.0
+  artisanal_widgets: ^1.0.0-dev.1
 ```
 
 ## Import
@@ -61,9 +61,6 @@ The main `package:artisanal_widgets/widgets.dart` barrel also re-exports
 `KeyMap` and `KeyBinding`, so component-level shortcut UIs such as `HelpView`
 and zone-hit messages such as `ZoneInBoundsMsg`, so shortcut and pointer-aware
 widgets do not need an extra `package:artisanal/tui.dart` import.
-
-Keep `package:artisanal_widgets/artisanal_widgets.dart` only when you
-explicitly want the broader experimental compatibility surface.
 
 `WidgetTester` remains view-only by default. For an opt-in final production
 cell frame, pass `enableRenderer: true` and

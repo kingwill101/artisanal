@@ -2172,9 +2172,7 @@ continuation key. The hub tracks pending sequences and exposes them via
 ## Components Widgets
 
 Higher-level widgets built from layout primitives. These are exported from
-the stable `package:artisanal_widgets/widgets.dart` entrypoint. The older
-`package:artisanal_widgets/artisanal_widgets.dart` import remains available as
-the broader experimental compatibility surface.
+the stable `package:artisanal_widgets/widgets.dart` entrypoint.
 
 **Naming note:** `AlertBox`, `PanelBox`, and `ListTile` are used to avoid
 collisions with bubbles components that expose `Alert`, `Panel`, and `ListItem`.
@@ -2684,43 +2682,6 @@ class _PulseLabelState extends State<PulseLabel> with AnimationMixin {
   }
 }
 ```
-
----
-
-## Widget Testing
-
-Artisanal Widgets ships dedicated testing infrastructure. Import
-`package:artisanal_widgets/testing.dart` to access the harness.
-
-```dart
-import 'package:artisanal_widgets/testing.dart';
-import 'package:test/test.dart';
-
-void main() {
-  test('counter increments', () async {
-    final tester = WidgetTester(CounterWidget());
-    await tester.pump();
-    tester.expect(find.text('0'), findsOneWidget);
-
-    await tester.sendKey(Key(type: KeyType.up));
-    tester.expect(find.text('1'), findsOneWidget);
-  });
-}
-```
-
-Key testing types:
-
-| Type | File | Purpose |
-|------|------|---------|
-| `WidgetTester` | `widget_testing.dart` | Drive widget builds, dispatch msgs, assert on output |
-| `WidgetGauntlet` | `widget_gauntlet.dart` | Stress-test a widget under varied sizes and inputs |
-| `WidgetStorm` | `widget_storm.dart` | Fuzz builds with random message sequences |
-| `FlickerAnalyzer` | `flicker_analyzer.dart` | Detect render-frame visual instability |
-| `HarnessArtifactManifest` | `harness_artifacts.dart` | Record / replay widget render artifacts in CI |
-| `ManualClock` | `harness_artifacts.dart` | Override `DateTime.now()` for deterministic timing |
-
-For full harness configuration, `HarnessArtifactManifest` CI integration, and
-all `WidgetGauntlet`/`WidgetStorm` options see **[testing.md](testing.md)**.
 
 ---
 

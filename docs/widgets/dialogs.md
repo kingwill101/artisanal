@@ -159,23 +159,3 @@ Press **a** a few times to add layers, **r** to remove the last one and
 **c** to clear the added entries.
 
 <ExampleEmbed category="widgets" slug="overlay" />
-
-## Legacy DialogStack, Modal and FadeModalBarrier
-
-These three widgets are deprecated. Prefer dialog routes for new code.
-When maintaining an existing screen, check which widget owns visibility:
-
-- `DialogStack.of(context)` returns `DialogStackState`. `push` adds a
-  dialog, `pop` removes the top one, `replace` replaces the **entire**
-  stack with one dialog, and `clear` closes them all. Only the top dialog
-  is shown.
-- `Modal` places `dialog` over `child` while `open` is true. The parent
-  must change `open` in `onDismiss` to close it.
-- `FadeModalBarrier` animates the dimming of `child` when `visible` changes.
-  It supplies the backdrop, not the dialog content. Set `duration` and
-  `opacity` to control the fade.
-
-Press **m** to toggle the barrier. Toggle `dismissible` with **d** and
-compare what happens when you click the visible backdrop.
-
-<ExampleEmbed category="widgets" slug="fade_modal_barrier" />
