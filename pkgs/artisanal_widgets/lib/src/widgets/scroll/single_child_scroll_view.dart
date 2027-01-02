@@ -250,7 +250,13 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         if (cmd != null) return cmd;
       }
       if (widget.handleKeys && _handleKey(msg.key)) {
-        return Cmd.none();
+        // Consume only when focus is inside this scroll view; unfocused
+        // scroll views scroll but let ancestors handle the key too
+        // (e.g. dashboard selection movement on arrow keys).
+        final el = elementOf(widget);
+        if (el != null && hasFocusWithin(el, FocusScope.of(context))) {
+          return Cmd.none();
+        }
       }
     }
 

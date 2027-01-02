@@ -160,7 +160,16 @@ void main() {
                   height: 2,
                   child: w.ListView(
                     controller: innerCtrl,
-                    children: List.generate(10, (i) => w.Text('In $i')),
+                    children: [
+                      // Focus inside the inner list: consumption is
+                      // focus-gated (unfocused scroll views bubble).
+                      w.Focusable(
+                        focusId: 'inner-focus',
+                        autofocus: true,
+                        child: w.Text('In 0'),
+                      ),
+                      ...List.generate(9, (i) => w.Text('In ${i + 1}')),
+                    ],
                   ),
                 ),
                 ...List.generate(10, (i) => w.Text('Out $i')),
@@ -216,7 +225,14 @@ void main() {
                   child: w.SingleChildScrollView(
                     controller: innerCtrl,
                     child: w.Column(
-                      children: List.generate(10, (i) => w.Text('In $i')),
+                      children: [
+                        w.Focusable(
+                          focusId: 'inner-focus',
+                          autofocus: true,
+                          child: w.Text('In 0'),
+                        ),
+                        ...List.generate(9, (i) => w.Text('In ${i + 1}')),
+                      ],
                     ),
                   ),
                 ),
@@ -253,7 +269,14 @@ void main() {
                   width: 30,
                   height: 2,
                   controller: innerCtrl,
-                  children: List.generate(20, (i) => w.Text('In $i')),
+                  children: [
+                    w.Focusable(
+                      focusId: 'inner-focus',
+                      autofocus: true,
+                      child: w.Text('In 0'),
+                    ),
+                    ...List.generate(19, (i) => w.Text('In ${i + 1}')),
+                  ],
                 ),
                 ...List.generate(10, (i) => w.Text('Out $i')),
               ],

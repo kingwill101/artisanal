@@ -3,6 +3,7 @@ library;
 import 'package:artisanal/runtime.dart' show Cmd, Msg, KeyMsg, TuiTrace;
 import 'package:artisanal/terminal.dart' show KeyType;
 
+import '../core/element.dart' show Element, StatefulElement;
 import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
 
@@ -329,6 +330,30 @@ class FocusController {
       listener();
     }
   }
+}
+
+/// Whether [controller]'s current focus lies within [element]'s subtree
+/// (including [element] itself when it is a [Focusable]).
+///
+/// Scroll views use this to consume keyboard scrolling only when focus
+/// is inside them; unfocused scroll views still scroll but let the key
+/// bubble to ancestors (e.g. dashboard selection movement on arrows).
+bool hasFocusWithin(Element element, FocusController? controller) {
+  final focusedId = controller?.focusedId;
+  if (focusedId == null) return false;
+  bool visit(Element current) {
+    if (current is StatefulElement &&
+        current.state is _FocusableState &&
+        (current.state as _FocusableState)._focusId == focusedId) {
+      return true;
+    }
+    for (final child in current.children) {
+      if (visit(child)) return true;
+    }
+    return false;
+  }
+
+  return visit(element);
 }
 
 /// Provides a [FocusController] to descendants.

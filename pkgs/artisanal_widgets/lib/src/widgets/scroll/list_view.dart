@@ -198,7 +198,12 @@ class _ListViewState extends State<ListView> {
       }
     }
     if (widget.handleKeys && msg is KeyMsg) {
-      if (_handleKey(msg.key)) return Cmd.none();
+      if (_handleKey(msg.key)) {
+        final el = elementOf(widget);
+        if (el != null && hasFocusWithin(el, FocusScope.of(context))) {
+          return Cmd.none();
+        }
+      }
     }
     return null;
   }

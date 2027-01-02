@@ -42,6 +42,7 @@ import '../rendering/render_object.dart';
 import '../core/widget.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
 import '../layout/_layout_core.dart' show EdgeInsets, Padding;
+import '../focus/focus.dart' show FocusScope, hasFocusWithin;
 import '../selection/selection.dart' show textSelectionDisabledFor;
 import '../selection/selection_text_utils.dart';
 

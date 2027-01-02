@@ -356,7 +356,10 @@ class _VirtualListViewState extends State<VirtualListView> {
         if (selectionCmd != null) return selectionCmd;
       }
       if (widget.handleKeys && _handleKey(msg.key)) {
-        return Cmd.none();
+        final el = elementOf(widget);
+        if (el != null && hasFocusWithin(el, FocusScope.of(context))) {
+          return Cmd.none();
+        }
       }
     }
 
