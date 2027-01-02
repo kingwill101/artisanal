@@ -601,6 +601,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                 Text(marker, style: markerStyle),
                 SizedBox(width: 1),
                 Expanded(child: Text(item.label, style: labelStyle)),
+                if (item.footer != null) SizedBox(width: 1),
                 if (item.footer != null) Text(item.footer!, style: descStyle),
               ],
             ),

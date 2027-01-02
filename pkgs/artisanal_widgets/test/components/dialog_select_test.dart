@@ -349,4 +349,25 @@ void main() {
     expect(deleted?.value, 'a');
   });
 
+  test('long label keeps a gap before the footer', () async {
+    final tester = WidgetTester(
+      screenWidth: 40,
+      screenHeight: 12,
+      enableRenderer: true,
+      enableNativeFrameCapture: true,
+      altScreen: true,
+    );
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      DialogSelect<String>(
+        items: [
+          DialogSelectItem(label: 'A' * 50, value: 'a', footer: 'PROV'),
+        ],
+      ),
+    );
+    final text = tester.latestNativeFrame!.plainText;
+    expect(text, contains(' PROV'));
+    expect(text, isNot(contains('APROV')));
+  });
+
 }
