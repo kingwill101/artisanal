@@ -37,6 +37,64 @@ void main() {
       }
     });
 
+    // Decorations from the prefix cache (text before the first
+    // differing byte) must be identical to a cache-free walk, for
+    // benign and nasty edits alike.
+    group('prefix cache reuse', () {
+      const base =
+          'int add(int a, int b) {\n'
+          '  return a + b; // sum\n'
+          '}\n'
+          'void main() {\n'
+          '  print(add(1, 2));\n'
+          '}\n';
+
+      List<String> sig(List<dynamic> decorations) => [
+        for (final d in decorations) '${d.startOffset}:${d.endOffset}:${d.styleKey}',
+      ];
+
+      Future<List<String>> fresh(String source) async {
+        final freshHighlighter =
+            await TreeSitterSyntaxHighlighter.initialize();
+        return sig(
+          await freshHighlighter.highlight(
+            languageId: 'dart',
+            document: TextDocument(text: source),
+          ),
+        );
+      }
+
+      final edits = <String, String>{
+        'insert inside identifier': base.replaceFirst('return', 'retxurn'),
+        'insert block comment opener': base.replaceFirst(
+          'print',
+          '/* print',
+        ),
+        'delete closing brace': base.substring(0, base.length - 2),
+        'append at end': '${base}int extra = 3;\n',
+        'edit first line': base.replaceFirst('int add', 'int sub'),
+        'unchanged': base,
+      };
+
+      for (final entry in edits.entries) {
+        test(entry.key, () async {
+          // Prime the cache, then highlight the edited text with the
+          // same instance; compare against a cache-free instance.
+          await highlighter.highlight(
+            languageId: 'dart',
+            document: TextDocument(text: base),
+          );
+          final reused = sig(
+            await highlighter.highlight(
+              languageId: 'dart',
+              document: TextDocument(text: entry.value),
+            ),
+          );
+          expect(reused, await fresh(entry.value));
+        });
+      }
+    });
+
     test('empty document produces no decorations', () async {
       expect(
         await highlighter.highlight(
