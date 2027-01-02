@@ -49,33 +49,43 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator>
     with AnimationMixin {
   late final AnimationController _controller;
   int _index = 0;
-
-  Duration get _cycle =>
-      widget.interval * (widget.frames.isEmpty ? 1 : widget.frames.length);
+  bool _restarting = false;
 
   @override
   void initState() {
     super.initState();
     _index = _initialIndex(widget);
-    _controller = createAnimationController(duration: _cycle);
-    _controller.addListener(_onTick);
+    _controller = createAnimationController(duration: widget.interval);
+    _controller.addListener(_onSegmentComplete);
   }
 
-  void _onTick() {
-    if (!mounted || widget.frames.isEmpty) return;
-    final next =
-        (widget.startIndex +
-            (_controller.value * widget.frames.length).floor()) %
-        widget.frames.length;
-    if (next != _index) {
-      _index = next;
-      setState(() {});
-    }
+  /// Advances one frame per completed [AnimationController.animateTo]
+  /// segment of length [SpinnerIndicator.interval]. Segmented cycling
+  /// (rather than a sawtooth repeat) keeps the frame cadence exact.
+  void _onSegmentComplete() {
+    if (!mounted || _restarting || widget.frames.isEmpty) return;
+    if (_controller.disableAnimations) return;
+    if (_controller.status != AnimationStatus.completed) return;
+    _restarting = true;
+    _index = (_index + 1) % widget.frames.length;
+    setState(() {});
+    _controller.reset();
+    final cmd = _controller.animateTo(
+      1.0,
+      duration: widget.interval,
+    );
+    _restarting = false;
+    schedule(cmd);
   }
+
+  Cmd? _startSegment() => _controller.animateTo(
+    1.0,
+    duration: widget.interval,
+  );
 
   @override
   Cmd? handleInit() =>
-      widget.active && widget.frames.isNotEmpty ? _controller.repeat() : null;
+      widget.active && widget.frames.isNotEmpty ? _startSegment() : null;
 
   @override
   Cmd? didUpdateWidget(covariant SpinnerIndicator oldWidget) {
@@ -92,14 +102,12 @@ class _SpinnerIndicatorState extends State<SpinnerIndicator>
         widget.frames.length != oldWidget.frames.length;
     if (restarted) {
       _index = _initialIndex(widget);
-      _controller
-        ..duration = _cycle
-        ..reset();
+      _controller.reset();
     }
     if (!widget.active) {
       _controller.stop();
     } else if (restarted || !oldWidget.active) {
-      cmd = _controller.repeat();
+      cmd = _startSegment();
     }
     return cmd;
   }

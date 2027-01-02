@@ -277,7 +277,12 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
 
     // Fade the panel in with the barrier (same controller): at reduced
     // motion the controller snaps, so the panel appears at full opacity.
-    dialog = Opacity(opacity: effectiveOpacity, child: dialog);
+    // Floored at 0.01 on the first frame so panel content stays in the
+    // render tree (and findable) while the fade runs.
+    dialog = Opacity(
+      opacity: effectiveOpacity.clamp(0.01, 1.0),
+      child: dialog,
+    );
 
     // -- Assemble stack --
     return Stack(

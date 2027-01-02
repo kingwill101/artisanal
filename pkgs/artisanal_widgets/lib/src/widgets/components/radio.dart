@@ -61,7 +61,8 @@ class _RadioState<T> extends State<Radio<T>> with AnimationMixin {
     super.didUpdateWidget(oldWidget);
     final wasSelected = oldWidget.value == oldWidget.groupValue;
     if (wasSelected != _selected) {
-      return _anim.animateTo(_selected ? 1.0 : 0.0);
+      final cmd = _anim.animateTo(_selected ? 1.0 : 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
     return null;
   }

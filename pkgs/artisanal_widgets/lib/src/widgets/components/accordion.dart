@@ -86,7 +86,8 @@ class _AccordionState extends State<Accordion> with AnimationMixin {
   Cmd? didUpdateWidget(covariant Accordion oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expanded != widget.expanded) {
-      return _anim.animateTo(widget.expanded ? 1.0 : 0.0);
+      final cmd = _anim.animateTo(widget.expanded ? 1.0 : 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
     return null;
   }

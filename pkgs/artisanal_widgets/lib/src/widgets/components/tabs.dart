@@ -116,15 +116,15 @@ class _TabsState extends State<Tabs> with AnimationMixin {
       axis: ListNavigationAxis.horizontal,
       wrap: widget.wrap,
     );
-    Cmd? cmd;
     if (oldWidget.tabs != widget.tabs || oldWidget.index != widget.index) {
       _syncHighlight();
     }
     if (oldWidget.index != widget.index) {
       _fromIndex = oldWidget.index;
-      cmd = _anim.forward(from: 0.0);
+      final cmd = _anim.forward(from: 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
-    return cmd;
+    return null;
   }
 
   @override

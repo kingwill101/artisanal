@@ -75,7 +75,8 @@ class _DrawerState extends State<Drawer> with AnimationMixin {
   Cmd? didUpdateWidget(covariant Drawer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.open && widget.open) {
-      return _slide.forward(from: 0.0);
+      final cmd = _slide.forward(from: 0.0);
+      if (_slide.isAnimating) schedule(cmd);
     }
     return null;
   }

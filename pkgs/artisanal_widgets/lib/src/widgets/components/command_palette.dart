@@ -162,10 +162,16 @@ class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
       _paletteController.updateItems(widget.items);
     }
     if (!oldWidget.open && widget.open) {
-      return _fade.forward(from: 0.0);
+      final cmd = _fade.forward(from: 0.0);
+      if (_fade.isAnimating) schedule(cmd);
+      return null;
     }
+    // No reverse on close: the dialog unmounts immediately when open
+    // flips false, so a reverse would only leave in-flight tick state
+    // behind (which also delays focus restoration after the trap pops).
     if (oldWidget.open && !widget.open) {
-      return _fade.reverse();
+      _fade.stop();
+      return null;
     }
     return null;
   }

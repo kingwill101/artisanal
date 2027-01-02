@@ -65,7 +65,8 @@ class _CheckboxState extends State<Checkbox> with AnimationMixin {
   Cmd? didUpdateWidget(covariant Checkbox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) {
-      return _anim.animateTo(widget.value ? 1.0 : 0.0);
+      final cmd = _anim.animateTo(widget.value ? 1.0 : 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
     return null;
   }

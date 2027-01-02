@@ -174,7 +174,9 @@ class _SliderState extends State<Slider> with AnimationMixin {
       }
       _fromValue = _displayValue;
       _toValue = widget.value;
-      return _anim.forward(from: 0.0);
+      final cmd = _anim.forward(from: 0.0);
+      if (_anim.isAnimating) schedule(cmd);
+      return null;
     }
     return null;
   }
