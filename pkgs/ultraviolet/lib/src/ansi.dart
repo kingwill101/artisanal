@@ -760,11 +760,11 @@ abstract final class Ansi {
     // 8-bit OSC: OSC ... (BEL | ST) (0x9D ... 0x9C)
     r'\x9d.*?(?:\x07|\x9c)'
     r'|'
-    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... ST
-    r'\x1b(?:P|X|\^|_).*?\x1b\\'
+    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... (BEL | ST)
+    r'\x1b(?:P|X|\^|_).*?(?:\x07|\x1b\\)'
     r'|'
-    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... ST (0x9C)
-    r'[\x90\x98\x9e\x9f].*?\x9c'
+    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... (BEL | ST) (0x9C)
+    r'[\x90\x98\x9e\x9f].*?(?:\x07|\x9c)'
     r'|'
     // Character set selection (ESC ( or ESC ) ...)
     r'\x1b[()][AB012]'
@@ -834,7 +834,13 @@ abstract final class Ansi {
     if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x1b\\')) {
       start = 3;
       end = sequence.length - 2;
+    } else if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x07')) {
+      start = 3;
+      end = sequence.length - 1;
     } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x9c')) {
+      start = 2;
+      end = sequence.length - 1;
+    } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x07')) {
       start = 2;
       end = sequence.length - 1;
     } else {
@@ -848,10 +854,12 @@ abstract final class Ansi {
   }
 
   static int _sixelDisplayWidth(String sequence) {
-    if (sequence.startsWith('\x1bPq') && sequence.endsWith('\x1b\\')) {
+    if (sequence.startsWith('\x1bPq') &&
+        (sequence.endsWith('\x1b\\') || sequence.endsWith('\x07'))) {
       return 1;
     }
-    if (sequence.startsWith('\x90q') && sequence.endsWith('\x9c')) {
+    if (sequence.startsWith('\x90q') &&
+        (sequence.endsWith('\x9c') || sequence.endsWith('\x07'))) {
       return 1;
     }
     return 0;

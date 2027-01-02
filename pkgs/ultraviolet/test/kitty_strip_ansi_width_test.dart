@@ -63,4 +63,78 @@ void main() {
       expect(Ansi.visibleLength(csi), equals(5));
     });
   });
+
+  group('Ansi.visibleLength: BEL-terminated control strings', () {
+    // BEL must terminate DCS/SOS/PM/APC spans exactly like ST: the
+    // BEL form measures the same as the ST form of the same span.
+    for (final (name, introducer, st) in [
+      ('DCS 7-bit', '\x1bP', '\x1b\\'),
+      ('SOS 7-bit', '\x1bX', '\x1b\\'),
+      ('PM 7-bit', '\x1b^', '\x1b\\'),
+      ('APC 7-bit', '\x1b_', '\x1b\\'),
+      ('DCS 8-bit', '\x90', '\x9c'),
+      ('SOS 8-bit', '\x98', '\x9c'),
+      ('PM 8-bit', '\x9e', '\x9c'),
+      ('APC 8-bit', '\x9f', '\x9c'),
+    ]) {
+      test('$name BEL-terminated span measures like ST form', () {
+        final bel =
+            '$introducer'
+            'pay\x07X';
+        final stForm =
+            '$introducer'
+            'pay$st'
+            'X';
+        expect(Ansi.visibleLength(stForm), equals(1));
+        expect(Ansi.visibleLength(bel), equals(Ansi.visibleLength(stForm)));
+        expect(Ansi.stripAnsi(bel), equals('X'));
+      });
+    }
+
+    test('BEL-terminated span does not swallow following text', () {
+      expect(Ansi.visibleLength('\x1b_pay\x07ab'), equals(2));
+    });
+
+    test('OSC BEL termination unchanged (7-bit and 8-bit)', () {
+      expect(Ansi.visibleLength('\x1b]8;;u\x07X'), equals(1));
+      expect(Ansi.visibleLength('\x1b]8;;u\x1b\\X'), equals(1));
+      expect(Ansi.visibleLength('\x9d8;;u\x07X'), equals(1));
+      expect(Ansi.visibleLength('\x9d8;;u\x9cX'), equals(1));
+    });
+
+    test('unterminated control strings still count as text', () {
+      // No terminator: the span never matches, payload stays visible.
+      expect(Ansi.visibleLength('\x1bPpay'), equals(4));
+      expect(Ansi.visibleLength('\x1b_pay'), equals(4));
+      expect(Ansi.visibleLength('\x90pay'), equals(3));
+    });
+
+    test('bare BEL outside a control string is unchanged', () {
+      expect(Ansi.visibleLength('a\x07b'), equals(2));
+    });
+
+    test('Kitty APC keeps c= width under BEL terminator', () {
+      const stForm = '\x1b_Ga=T,c=2;DATA\x1b\\';
+      const bel = '\x1b_Ga=T,c=2;DATA\x07';
+      const st8 = '\x9fGa=T,c=2;DATA\x9c';
+      const bel8 = '\x9fGa=T,c=2;DATA\x07';
+      expect(Ansi.visibleLength(stForm), equals(2));
+      expect(Ansi.visibleLength(bel), equals(2));
+      expect(Ansi.visibleLength(st8), equals(2));
+      expect(Ansi.visibleLength(bel8), equals(2));
+      expect(Ansi.visibleLength('${bel}HELLO'), equals(7));
+      expect(Ansi.stripAnsi(bel), isEmpty);
+    });
+
+    test('Sixel DCS keeps 1-cell width under BEL terminator', () {
+      const stForm = '\x1bPq#1;2x\x1b\\';
+      const bel = '\x1bPq#1;2x\x07';
+      const st8 = '\x90q#1;2x\x9c';
+      const bel8 = '\x90q#1;2x\x07';
+      expect(Ansi.visibleLength(stForm), equals(1));
+      expect(Ansi.visibleLength(bel), equals(1));
+      expect(Ansi.visibleLength(st8), equals(1));
+      expect(Ansi.visibleLength(bel8), equals(1));
+    });
+  });
 }

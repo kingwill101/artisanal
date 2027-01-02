@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `Ansi.visibleLength` (and `Ansi.stripAnsi`/`Ansi.cut`, which share
+  `ansiPattern`) now terminates DCS/SOS/PM/APC spans at BEL as well as ST,
+  for both 7-bit (`ESC P/X/^/_`) and 8-bit (`0x90/0x98/0x9E/0x9F`)
+  introducers. BEL-terminated spans measure exactly like their
+  ST-terminated forms, including Kitty graphics (`c=` columns) and Sixel
+  (1 cell) display widths. Previously such spans counted as visible text.
+  Unterminated spans and bare BEL outside a control string are unchanged.
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - Added canonical ANSI builders for OSC 8 ST hyperlinks, OSC 4/10/11/12 color
