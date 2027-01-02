@@ -324,4 +324,29 @@ void main() {
 
     expect(selected, 'exact');
   });
+  test('onDelete fires with the selected item on Delete key', () async {
+    final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+    addTearDown(tester.dispose);
+    late BuildContext home;
+    await tester.pumpWidget(
+      Navigator(home: Builder(builder: (context) {
+        home = context;
+        return Text('Home');
+      })),
+    );
+
+    DialogSelectItem<String>? deleted;
+    DialogSelect.show<String>(
+      home,
+      items: [
+        DialogSelectItem(label: 'Alpha', value: 'a', isCurrent: true),
+        DialogSelectItem(label: 'Beta', value: 'b'),
+      ],
+      onDelete: (item) => deleted = item,
+    );
+    tester.pump();
+    tester.sendSpecialKey(KeyType.delete);
+    expect(deleted?.value, 'a');
+  });
+
 }

@@ -88,7 +88,8 @@ class DialogSelectItem<T> {
 /// - Title bar with `esc` dismiss hint
 /// - Search input with optional threshold-based fuzzy ranking
 /// - Grouped items with section headers
-/// - Keyboard nav: up/down, pgup/pgdn, home/end, enter, esc
+/// - Keyboard nav: up/down, pgup/pgdn, home/end, enter, esc, and delete
+///   (when [DialogSelect.onDelete] is set)
 /// - Mouse hover + click
 /// - Current item marker (`●`)
 /// - Fully themeable via [DialogThemeData] + [CommandPaletteThemeData]
@@ -130,6 +131,7 @@ class DialogSelect<T> extends StatefulWidget {
     String? title,
     String? searchHint,
     void Function(DialogSelectItem<R> item)? onSelect,
+    void Function(DialogSelectItem<R> item)? onDelete,
     int? width,
     int? height,
     double? filterThreshold,
@@ -154,6 +156,7 @@ class DialogSelect<T> extends StatefulWidget {
           Navigator.of(ctx).pop(item);
           onSelect?.call(item);
         },
+        onDelete: onDelete,
         onDismiss: barrierDismissible
             ? () {
                 Navigator.of(ctx).pop();
@@ -177,6 +180,7 @@ class DialogSelect<T> extends StatefulWidget {
     this.title,
     this.searchHint,
     this.onSelect,
+    this.onDelete,
     this.onDismiss,
     this.width,
     this.height,
@@ -204,6 +208,11 @@ class DialogSelect<T> extends StatefulWidget {
 
   /// Called when an item is selected (enter or click).
   final void Function(DialogSelectItem<T> item)? onSelect;
+
+  /// Called with the highlighted item when the delete key is pressed.
+  ///
+  /// When null, the delete key bubbles through to the search field.
+  final void Function(DialogSelectItem<T> item)? onDelete;
 
   /// Called when the dialog should be dismissed.
   final CmdCallback? onDismiss;
@@ -337,6 +346,14 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     if (msg is! KeyMsg) return null;
     if (msg.key.type == terminal_keys.KeyType.escape) {
       return widget.onDismiss?.call();
+    }
+    if (msg.key.type == terminal_keys.KeyType.delete &&
+        widget.onDelete != null) {
+      final item = _selectedItem;
+      if (item != null && !item.isDisabled) {
+        widget.onDelete!.call(item);
+        return Cmd.none();
+      }
     }
     // Typeahead is disabled in the engine behavior, so printable keys
     // bubble through to the search field below.
