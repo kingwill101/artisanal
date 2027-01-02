@@ -64,6 +64,64 @@ void main() {
       );
     });
 
+    test('counts control strings as zero width for either terminator', () {
+      const cases = <String, String>{
+        'DCS BEL': '\x1bPpayload\x07',
+        'DCS ST': '\x1bPpayload\x1b\\',
+        'APC BEL': '\x1b_payload\x07',
+        'APC ST': '\x1b_payload\x1b\\',
+        'OSC BEL': '\x1b]0;title\x07',
+        'OSC ST': '\x1b]0;title\x1b\\',
+        'SOS BEL': '\x1bXpayload\x07',
+        'SOS ST': '\x1bXpayload\x1b\\',
+        'PM BEL': '\x1b^payload\x07',
+        'PM ST': '\x1b^payload\x1b\\',
+        '8-bit DCS BEL': '\x90payload\x07',
+        '8-bit DCS ST': '\x90payload\x9c',
+        '8-bit OSC BEL': '\x9d0;title\x07',
+        '8-bit OSC ST': '\x9d0;title\x9c',
+        '8-bit SOS BEL': '\x98payload\x07',
+        '8-bit SOS ST': '\x98payload\x9c',
+        '8-bit PM BEL': '\x9epayload\x07',
+        '8-bit PM ST': '\x9epayload\x9c',
+        '8-bit APC BEL': '\x9fpayload\x07',
+        '8-bit APC ST': '\x9fpayload\x9c',
+      };
+      for (final entry in cases.entries) {
+        expect(
+          padToSize('${entry.value}AB', 4, 1),
+          '${entry.value}AB  ',
+          reason: entry.key,
+        );
+        expect(
+          padToSize('A${entry.value}B', 4, 1),
+          'A${entry.value}B  ',
+          reason: '${entry.key} mid-text',
+        );
+      }
+    });
+
+    test('display control strings keep their width for either terminator', () {
+      // Kitty a=T,c=2 and Sixel occupy cells; BEL must match ST, as the
+      // ansi_slice tokenizer already treats them.
+      expect(
+        padToSize('\x1b_Ga=T,c=2;AAAA\x07AB', 6, 1),
+        '\x1b_Ga=T,c=2;AAAA\x07AB  ',
+      );
+      expect(
+        padToSize('\x1b_Ga=T,c=2;AAAA\x1b\\AB', 6, 1),
+        '\x1b_Ga=T,c=2;AAAA\x1b\\AB  ',
+      );
+      expect(
+        padToSize('\x1bPqpayload\x07AB', 5, 1),
+        '\x1bPqpayload\x07AB  ',
+      );
+      expect(
+        padToSize('\x1bPqpayload\x1b\\AB', 5, 1),
+        '\x1bPqpayload\x1b\\AB  ',
+      );
+    });
+
     test('counts bare controls as one cell in ESC-free ASCII lines', () {
       expect(padToSize('A\tB', 4, 1), 'A\tB ');
       expect(padToSize('A\x07B', 4, 1), 'A\x07B ');
