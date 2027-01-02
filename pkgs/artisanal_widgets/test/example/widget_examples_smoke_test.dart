@@ -29,6 +29,7 @@ import '../../example/desktop/main.dart' as desktop;
 import '../../example/drag/main.dart' as drag;
 import '../../example/dropdown_button/main.dart' as dropdown;
 import '../../example/error_recovery/main.dart' as error_recovery;
+import '../../example/emojis/main.dart' as emojis;
 import '../../example/filter_chip/main.dart' as filter_chip;
 import '../../example/flex_layout/main.dart' as flex;
 import '../../example/focus/main.dart' as focus;
@@ -110,6 +111,7 @@ final _examples = <({String name, w.Widget Function() create})>[
   (name: 'drag', create: drag.DragDemo.new),
   (name: 'dropdown_button', create: dropdown.DropdownButtonShowcase.new),
   (name: 'error_recovery', create: error_recovery.ErrorRecoveryDemo.new),
+  (name: 'emojis', create: emojis.EmojiShowcase.new),
   (name: 'filter_chip', create: filter_chip.FilterChipShowcase.new),
   (name: 'flex_layout', create: flex.FlexShowcase.new),
   (name: 'focus', create: focus.FocusDemo.new),
