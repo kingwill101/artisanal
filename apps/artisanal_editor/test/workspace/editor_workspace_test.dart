@@ -507,6 +507,296 @@ void main() {
     );
     expect(await workspace.requestHoverAt(dartBuffer, 1), isNull);
   });
+
+  test(
+    'switching away cancels pending highlight; inactive edits stay '
+    'deferred until shown again',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void aaa() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString(
+        'void bbb() {}\n',
+      );
+      final files = await repository.discover(sandbox.path);
+      final highlighter = _CountingSyntaxHighlighter();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: highlighter,
+      );
+      addTearDown(workspace.dispose);
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        hasLength(1),
+      );
+      expect(highlighter.calls, 1);
+
+      // Edit while active (debounce pending), then switch away
+      // before it fires: the pending highlight must never land.
+      a.controller.text = 'void aaaa() {}\n';
+      final b = await workspace.open(
+        files.firstWhere((f) => f.name == 'b.dart'),
+      );
+      expect(workspace.activeBuffer, same(b));
+      expect(a.isShown, isFalse);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        isEmpty,
+      );
+      final callsAtSwitch = highlighter.calls;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(highlighter.calls, callsAtSwitch);
+
+      // Editing the inactive buffer schedules no highlight either.
+      a.controller.text = 'void aaaa() { changed(); }\n';
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(highlighter.calls, callsAtSwitch);
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        isEmpty,
+      );
+
+      // Showing it again recomputes decorations for the new text.
+      workspace.activate(a);
+      expect(a.isShown, isTrue);
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (a.controller
+              .decorationsForLayer('artisanal-editor.tree-sitter')
+              .isEmpty &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+        hasLength(1),
+      );
+      expect(highlighter.calls, greaterThan(callsAtSwitch));
+    },
+  );
+
+  test('pattern diagnostics defer while inactive and settle on show', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('clean\n');
+    await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+
+    final a = await workspace.open(files.firstWhere((f) => f.name == 'a.dart'));
+    await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+    expect(a.isShown, isFalse);
+
+    a.controller.text = 'clean\n// TODO hidden\n';
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(a.controller.diagnostics, isEmpty);
+
+    workspace.activate(a);
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (a.controller.diagnostics.isEmpty &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(
+      a.controller.diagnostics.map((d) => d.code),
+      contains('TODO'),
+    );
+  });
+
+  test('visiblePaths keep split buffers shown while inactive', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('void a() {}\n');
+    await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+      syntaxHighlighter: const _FakeSyntaxHighlighter(),
+    );
+    addTearDown(workspace.dispose);
+
+    final a = await workspace.open(files.firstWhere((f) => f.name == 'a.dart'));
+    final b = await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+    expect(a.isShown, isFalse);
+    expect(
+      a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+      isEmpty,
+    );
+
+    // A split leaf shows A: pushed visibility resumes its work even
+    // though B stays active.
+    workspace.setVisiblePaths({a.file.path, b.file.path});
+    expect(a.isShown, isTrue);
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (a.controller
+            .decorationsForLayer('artisanal-editor.tree-sitter')
+            .isEmpty &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(
+      a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+      hasLength(1),
+    );
+
+    // Leaf closed: A hides again and its layer drops.
+    workspace.setVisiblePaths({b.file.path});
+    expect(a.isShown, isFalse);
+    expect(b.isShown, isTrue);
+    expect(
+      a.controller.decorationsForLayer('artisanal-editor.tree-sitter'),
+      isEmpty,
+    );
+  });
+
+  test(
+    'language diagnostics store without emitting for hidden buffers; '
+    'URI index tracks rename and close',
+    () async {
+      await File(p.join(sandbox.path, 'a.dart')).writeAsString(
+        'void main() {}\n',
+      );
+      await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
+      final files = await repository.discover(sandbox.path);
+      final language = _UriFakeLanguageService();
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        languageService: language,
+      );
+      addTearDown(workspace.dispose);
+      final seen = <EditorWorkspaceEvent>[];
+      final subscription = workspace.events.listen(seen.add);
+      addTearDown(subscription.cancel);
+
+      EditorLanguageDiagnostics diagnosticsFor(String path, String message) =>
+          EditorLanguageDiagnostics(
+            uri: Uri.file(path).toString(),
+            diagnostics: [
+              EditorLanguageDiagnostic(
+                startLine: 0,
+                startCharacter: 0,
+                endLine: 0,
+                endCharacter: 4,
+                severity: TextDiagnosticSeverity.error,
+                message: message,
+                source: 'fake',
+              ),
+            ],
+          );
+
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      expect(workspace.isOpenPath(a.file.path), isTrue);
+      expect(workspace.isOpenPath(p.join(sandbox.path, 'nope.dart')), isFalse);
+
+      // Active buffer diagnostics store and emit.
+      seen.clear();
+      language.emit(diagnosticsFor(a.file.path, 'active'));
+      expect(
+        a.controller.diagnostics.map((d) => d.message),
+        contains('active'),
+      );
+      expect(seen, hasLength(1));
+
+      final b = await workspace.open(
+        files.firstWhere((f) => f.name == 'b.dart'),
+      );
+      expect(workspace.isOpenPath(b.file.path), isTrue);
+
+      // B is active now; A hidden: diagnostics still store, but no
+      // workspace event fires for the hidden buffer.
+      seen.clear();
+      language.emit(diagnosticsFor(a.file.path, 'hidden'));
+      expect(
+        a.controller.diagnostics.map((d) => d.message),
+        contains('hidden'),
+      );
+      expect(seen, isEmpty);
+
+      // Rename reindexes the URI lookup: the old URI no longer
+      // resolves, the new one does.
+      final entry = await workspace.renameFile(a, 'renamed.dart');
+      expect(workspace.isOpenPath(entry.path), isTrue);
+      expect(workspace.isOpenPath(p.join(sandbox.path, 'a.dart')), isFalse);
+      language.emit(diagnosticsFor(p.join(sandbox.path, 'a.dart'), 'stale'));
+      expect(
+        a.controller.diagnostics.map((d) => d.message),
+        isNot(contains('stale')),
+      );
+      language.emit(diagnosticsFor(entry.path, 'renamed'));
+      expect(
+        a.controller.diagnostics.map((d) => d.message),
+        contains('renamed'),
+      );
+
+      // Close removes the index entry; late diagnostics are ignored.
+      workspace.close(a);
+      expect(workspace.isOpenPath(entry.path), isFalse);
+      language.emit(diagnosticsFor(entry.path, 'ghost'));
+    },
+  );
+
+  test('suspend evicts derived document caches; text recomputes', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('void a() {}\n');
+    await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+
+    final a = await workspace.open(files.firstWhere((f) => f.name == 'a.dart'));
+    // Materialize the derived caches, then hide the buffer.
+    expect(a.controller.document.text, contains('void a'));
+    expect(a.controller.document.debugHasTextCache, isTrue);
+
+    await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+    expect(a.isShown, isFalse);
+    expect(a.controller.document.debugHasTextCache, isFalse);
+    expect(
+      a.controller.document.debugHasMaterializedLineTextCache,
+      isFalse,
+    );
+
+    // Cached values recompute lazily from retained lines.
+    expect(a.controller.document.text, contains('void a'));
+    expect(a.controller.document.debugHasTextCache, isTrue);
+  });
+
+  test('dispose with pending suspended work fires no late callbacks', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('void a() {}\n');
+    await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+      syntaxHighlighter: const _FakeSyntaxHighlighter(),
+    );
+
+    final a = await workspace.open(files.firstWhere((f) => f.name == 'a.dart'));
+    await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+    a.controller.text = 'void a() { changed(); }\n';
+
+    workspace.dispose();
+    // Past every debounce: any late timer/effect callback would throw
+    // or mutate disposed state and fail this test.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  });
 }
 
 
@@ -555,6 +845,50 @@ final class _TwoRangeSyntaxHighlighter implements EditorSyntaxHighlighter {
       ),
     ];
   }
+}
+
+final class _CountingSyntaxHighlighter implements EditorSyntaxHighlighter {
+  int calls = 0;
+
+  @override
+  bool supports(String languageId) => languageId == 'dart';
+
+  @override
+  Future<List<TextDecorationRange>> highlight({
+    required String languageId,
+    required TextDocument document,
+  }) async {
+    calls++;
+    return const [
+      TextDecorationRange(
+        startOffset: 0,
+        endOffset: 4,
+        styleKey: 'syntax.keyword',
+      ),
+    ];
+  }
+}
+
+/// Minimal language service for URI-diagnostics tests: only the event
+/// stream and [supports] are real; document lifecycle calls land in
+/// [noSuchMethod].
+final class _UriFakeLanguageService implements EditorLanguageService {
+  final StreamController<EditorLanguageEvent> _events =
+      StreamController<EditorLanguageEvent>.broadcast(sync: true);
+
+  @override
+  Stream<EditorLanguageEvent> get events => _events.stream;
+
+  @override
+  bool supports(String languageId) => false;
+
+  @override
+  Future<void> dispose() => _events.close();
+
+  void emit(EditorLanguageEvent event) => _events.add(event);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
 
 final class _DelayedWriteRepository extends EditorFileRepository {

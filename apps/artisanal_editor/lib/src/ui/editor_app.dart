@@ -800,6 +800,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   bool _gitLoading = false;
   _SplitNode _splitRoot = _SplitLeaf('leaf-0');
   String _focusedSplitId = 'leaf-0';
+  Set<String>? _pushedVisiblePaths;
   int _splitSequence = 1; // 0 is taken by the initial leaf-0
   final Map<String, int> _splitAvailable = {};
   final editors.TextEditingController _exPromptController =
@@ -6951,7 +6952,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
       hint: 'Type a command or file name',
       width: 64,
       maxHeight: 18,
-      items: _paletteItems(),
+      // Lazy: closed palette gets a constant empty list so edits do
+      // not rebuild (and re-scan diagnostics for) up to 500 items.
+      items: _paletteOpen ? _paletteItems() : const [],
       onDismiss: _dismissPalette,
       onSelect: _selectPaletteItem,
       previewBuilder: _palettePreview,
@@ -7054,6 +7057,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final file = item.value;
     final isDirectory = file == null;
     final isActive = file != null && activePath == file.path;
+    final isOpen = file != null && _workspace.isOpenPath(file.path);
     final leading = isDirectory
         ? row.isExpanded
               ? '▾ '
@@ -7063,7 +7067,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         : '  ';
     final trailing = isDirectory
         ? ' ${item.children.length}'
-        : _isOpen(file)
+        : isOpen
         ? '  ${Circles.filled}'
         : '';
     final line = '${row.prefix}${row.connector}$leading${item.label}$trailing';
@@ -7081,7 +7085,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       selectedBackground: theme.listRowSelectedBackground,
       foreground: isDirectory
           ? theme.primary
-          : _isOpen(file)
+          : isOpen
           ? theme.onSurface
           : theme.resolvedOnSurfaceVariant,
       selectedForeground: theme.listRowSelectedForeground,
@@ -7157,6 +7161,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             if (focusedLeaf != null && _buffer != null) {
               focusedLeaf.bufferPath = _buffer!.file.path;
             }
+            _syncVisiblePaths();
             return _buildSplitTree(context, _splitRoot);
           },
         ),
@@ -7234,6 +7239,29 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   String _nextSplitId(String prefix) => '$prefix-${_splitSequence++}';
+
+  /// Pushes the leaf-visible buffer paths to the workspace so
+  /// background work is gated on shown, not just active. The
+  /// framework has no post-frame hook, so a guarded microtask keeps
+  /// signal-effect side effects (timer cancels, layer clears) out
+  /// of build while still landing before any debounce timer fires.
+  void _syncVisiblePaths() {
+    final activePath = _buffer?.file.path;
+    final visible = <String>{
+      for (final leaf in _splitLeaves(_splitRoot))
+        ?(leaf.bufferPath ?? activePath),
+    };
+    final pushed = _pushedVisiblePaths;
+    if (pushed != null &&
+        pushed.length == visible.length &&
+        pushed.containsAll(visible)) {
+      return;
+    }
+    _pushedVisiblePaths = visible;
+    scheduleMicrotask(() {
+      if (mounted) _workspace.setVisiblePaths(visible);
+    });
+  }
 
   List<_SplitLeaf> _splitLeaves(_SplitNode node) => switch (node) {
     _SplitLeaf leaf => [leaf],
@@ -9183,9 +9211,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
     _statusLineCacheWidget = built;
     return built;
   }
-
-  bool _isOpen(EditorFileEntry file) =>
-      _workspace.openBuffers.any((buffer) => buffer.file.path == file.path);
 }
 
 final class _EditorPanelPage extends w.StatelessWidget {

@@ -20,6 +20,7 @@ import 'package:artisanal/editor_core.dart'
         TextPositionDiagnosticRange,
         InlineHint;
 import 'package:artisanal/runtime.dart' show Cmd;
+import 'package:artisanal_signals/artisanal_signals.dart';
 import 'package:artisanal_widgets/editors.dart'
     show TextAreaController, TextPositionDiagnosticsSource;
 import 'package:artisanal_widgets/widgets.dart' show ValueNotifier;
@@ -219,6 +220,25 @@ final class _EditorDiagnostics {
   Timer? _patternDebounce;
   Object? _patternIdentity;
   int _patternRevision = -1;
+  bool _suspended = false;
+
+  /// Stops pattern work while the buffer is not shown: cancels the
+  /// pending debounce and drops the source's pinned text. The last
+  /// settled snapshot text is kept, but staleness still derives from
+  /// document revision, so edits while suspended stay pending.
+  void suspend() {
+    _suspended = true;
+    _patternDebounce?.cancel();
+    _patternDebounce = null;
+    _patterns.dropCachedText();
+  }
+
+  /// Resumes pattern work, rescheduling only when the document moved
+  /// past the settled snapshot while suspended.
+  void resume() {
+    _suspended = false;
+    if (_patternStale) _schedulePatternSync();
+  }
 
   /// Whether the document changed since the last settled pattern
   /// snapshot. Cursor/selection notifications do not change the
@@ -230,13 +250,14 @@ final class _EditorDiagnostics {
   }
 
   void _schedulePatternSync() {
-    if (!_patternStale) return;
+    if (_suspended || !_patternStale) return;
     _patternDebounce?.cancel();
     _patternDebounce = Timer(_patternDiagnosticsDebounce, _runPatternSync);
   }
 
   void _runPatternSync() {
     _patternDebounce = null;
+    if (_suspended) return;
     final patternText = _patternText;
     if (patternText == null) return;
     // Record the snapshot revision first: publishing diagnostics
@@ -363,6 +384,41 @@ final class EditorBuffer {
   Timer? _syntaxDebounce;
   bool _disposed = false;
 
+  /// Whether this buffer is currently shown (active or in a split
+  /// leaf). Driven by the workspace shown-effect; new buffers start
+  /// shown because `open` activates them immediately after creation.
+  bool _isShown = true;
+  bool _syntaxStale = false;
+  bool _foldsStale = false;
+  bool _inlayStale = false;
+
+  bool get isShown => _isShown;
+
+  /// Suspends or resumes background work for this buffer. Hiding
+  /// cancels the syntax debounce (and invalidates in-flight parses),
+  /// suspends pattern diagnostics, drops the external syntax layer
+  /// and the document's derived text caches. Showing reschedules
+  /// only the work that went stale while hidden. Fold/inlay timers
+  /// are workspace-owned and handled by the workspace effect.
+  void _setShown(bool shown) {
+    if (_disposed || _isShown == shown) return;
+    _isShown = shown;
+    if (!shown) {
+      _syntaxGeneration++;
+      _syntaxDebounce?.cancel();
+      _syntaxDebounce = null;
+      _syntaxStale = true;
+      _diagnostics.suspend();
+      if (hasExternalSyntax) {
+        controller.clearDecorationLayer(_treeSitterDecorationLayer);
+      }
+      controller.document.evictDerivedCaches();
+    } else {
+      _diagnostics.resume();
+      if (_syntaxStale) _refreshSyntax();
+    }
+  }
+
   bool get isDirty => controller.model.isDirty;
 
   /// Whether an external syntax highlighter (Tree-sitter) owns
@@ -477,6 +533,10 @@ final class EditorBuffer {
   }
 
   void _refreshSyntax({bool immediately = false}) {
+    if (!_isShown) {
+      _syntaxStale = true;
+      return;
+    }
     final highlighter = _syntaxHighlighter;
     if (highlighter == null || !highlighter.supports(file.language)) return;
     final generation = ++_syntaxGeneration;
@@ -497,11 +557,19 @@ final class EditorBuffer {
     TextDocument document,
     int generation,
   ) {
+    if (!_isShown) {
+      _syntaxStale = true;
+      return;
+    }
+    _syntaxStale = false;
     unawaited(
       highlighter
           .highlight(languageId: file.language, document: document)
           .then((List<TextDecorationRange> decorations) {
-            if (_disposed || generation != _syntaxGeneration) return;
+            if (_disposed || generation != _syntaxGeneration || !_isShown) {
+              if (!_disposed) _syntaxStale = true;
+              return;
+            }
             controller.setDecorationLayer(
               _treeSitterDecorationLayer,
               decorations,
@@ -509,7 +577,10 @@ final class EditorBuffer {
             );
           })
           .catchError((Object _) {
-            if (_disposed || generation != _syntaxGeneration) return;
+            if (_disposed || generation != _syntaxGeneration || !_isShown) {
+              if (!_disposed) _syntaxStale = true;
+              return;
+            }
             controller.clearDecorationLayer(_treeSitterDecorationLayer);
           }),
     );
@@ -578,6 +649,7 @@ final class EditorWorkspace {
         service.events.listen(_handleLanguageEvent),
       );
     }
+    _shownEffect = effect(_syncShownBuffers);
   }
 
   /// Per-language services (preferred over the single fallback
@@ -614,9 +686,116 @@ final class EditorWorkspace {
   final List<String> _output = [];
   final List<StreamSubscription<EditorLanguageEvent>>
   _languageSubscriptions = [];
-  String? _activePath;
+
+  /// Path of the active (focused) buffer; all writes go through
+  /// [_setActivePath] so the shown-effect below stays the single
+  /// suspend/resume driver.
+  final Signal<String?> _activePathSignal = Signal<String?>(null);
+
+  /// Paths shown in split leaves, pushed by the editor screen.
+  /// Defaults to tracking [_activePathSignal] until the screen
+  /// pushes an explicit set (see [setVisiblePaths]).
+  final Signal<Set<String>> _visiblePathsSignal =
+      Signal<Set<String>>(const <String>{});
+  bool _visiblePushed = false;
+  late final EffectCleanup _shownEffect;
+
+  final Map<String, EditorBuffer> _buffersByUri = {};
+  final Map<String, EditorBuffer> _buffersByCanonicalPath = {};
   bool _disposed = false;
   bool _languageReady = false;
+
+  ReadonlySignal<String?> get activePathSignal => _activePathSignal;
+
+  ReadonlySignal<Set<String>> get visiblePathsSignal => _visiblePathsSignal;
+
+  String? get activePath => _activePathSignal.value;
+
+  /// O(1) exact-path membership (buffers are keyed by file path).
+  bool isOpenPath(String path) => _buffers.containsKey(path);
+
+  void _setActivePath(String? path) {
+    if (_activePathSignal.peek() == path) return;
+    batch(() {
+      _activePathSignal.value = path;
+      if (!_visiblePushed) {
+        _visiblePathsSignal.value = path == null
+            ? const <String>{}
+            : Set<String>.unmodifiable({path});
+      }
+    });
+  }
+
+  /// Records the leaf-visible path set pushed by the screen. The
+  /// write is skipped when the set is unchanged so the shown-effect
+  /// only fires on real visibility changes.
+  void setVisiblePaths(Set<String> paths) {
+    _visiblePushed = true;
+    final next = Set<String>.unmodifiable(paths);
+    final current = _visiblePathsSignal.peek();
+    if (current.length == next.length && current.containsAll(next)) return;
+    _visiblePathsSignal.value = next;
+  }
+
+  void _replaceVisiblePath(String oldPath, String newPath) {
+    if (!_visiblePushed || !_visiblePathsSignal.peek().contains(oldPath)) {
+      return;
+    }
+    setVisiblePaths(
+      _visiblePathsSignal.peek().toSet()
+        ..remove(oldPath)
+        ..add(newPath),
+    );
+  }
+
+  /// The one suspend/resume driver: a buffer is shown when it is
+  /// active or in a pushed leaf-visible set. Each buffer's own flag
+  /// is the previous-state record, so only buffers whose shown-ness
+  /// flipped are touched.
+  void _syncShownBuffers() {
+    if (_disposed) return;
+    final active = _activePathSignal.value;
+    final visible = _visiblePathsSignal.value;
+    for (final buffer in _buffers.values) {
+      final path = buffer.file.path;
+      final shown = path == active || visible.contains(path);
+      if (buffer._isShown == shown) continue;
+      if (shown) {
+        buffer._setShown(true);
+        if (buffer._foldsStale) {
+          buffer._foldsStale = false;
+          _scheduleSyntaxFolds(buffer);
+        }
+        if (buffer._inlayStale) {
+          buffer._inlayStale = false;
+          _scheduleInlayRefresh(buffer);
+        }
+      } else {
+        _foldTimers.remove(path)?.cancel();
+        _inlayTimers.remove(path)?.cancel();
+        buffer._foldsStale = true;
+        buffer._inlayStale = true;
+        buffer._setShown(false);
+      }
+    }
+  }
+
+  void _indexBuffer(EditorBuffer buffer) {
+    _buffersByUri[Uri.file(buffer.file.path).toString()] = buffer;
+    _buffersByCanonicalPath[p.canonicalize(buffer.file.path)] = buffer;
+  }
+
+  void _unindexBuffer(EditorBuffer buffer) {
+    _buffersByUri.remove(Uri.file(buffer.file.path).toString());
+    _buffersByCanonicalPath.remove(p.canonicalize(buffer.file.path));
+  }
+
+  void _movePathTimers(String oldPath, String newPath) {
+    final foldTimer = _foldTimers.remove(oldPath);
+    if (foldTimer != null) _foldTimers[newPath] = foldTimer;
+    final inlayTimer = _inlayTimers.remove(oldPath);
+    if (inlayTimer != null) _inlayTimers[newPath] = inlayTimer;
+  }
 
   List<EditorBuffer> get openBuffers => List.unmodifiable(_buffers.values);
 
@@ -629,8 +808,10 @@ final class EditorWorkspace {
   /// Whether the configured language server completed its handshake.
   bool get languageReady => _languageReady;
 
-  EditorBuffer? get activeBuffer =>
-      _activePath == null ? null : _buffers[_activePath];
+  EditorBuffer? get activeBuffer {
+    final path = _activePathSignal.value;
+    return path == null ? null : _buffers[path];
+  }
 
   /// Opens the file at [path] (absolute or workspace-relative),
   /// reusing its discovered entry when present.
@@ -647,7 +828,7 @@ final class EditorWorkspace {
   Future<EditorBuffer> open(EditorFileEntry file) async {
     final existing = _buffers[file.path];
     if (existing != null) {
-      _activePath = file.path;
+      _setActivePath(file.path);
       return existing;
     }
 
@@ -668,7 +849,8 @@ final class EditorWorkspace {
       onTextChanged: _handleBufferTextChanged,
     );
     _buffers[file.path] = buffer;
-    _activePath = file.path;
+    _indexBuffer(buffer);
+    _setActivePath(file.path);
     _scheduleInlayRefresh(buffer);
     _scheduleSyntaxFolds(buffer);
     // Full-text LSP sync is skipped above the large-document
@@ -711,6 +893,11 @@ final class EditorWorkspace {
   /// folds merge over the indent folds refreshed synchronously.
   void _scheduleSyntaxFolds(EditorBuffer buffer) {
     final path = buffer.file.path;
+    if (!buffer._isShown) {
+      buffer._foldsStale = true;
+      _foldTimers.remove(path)?.cancel();
+      return;
+    }
     _foldTimers[path]?.cancel();
     _foldTimers[path] = Timer(
       const Duration(milliseconds: 300),
@@ -720,6 +907,10 @@ final class EditorWorkspace {
 
   Future<void> _applySyntaxFolds(EditorBuffer buffer) async {
     if (_disposed) return;
+    if (!buffer._isShown) {
+      buffer._foldsStale = true;
+      return;
+    }
     // Tree-sitter parses the whole document; skip syntax folds on
     // very large files rather than stalling edits for seconds.
     // (Check grapheme length before materializing the text.)
@@ -736,6 +927,10 @@ final class EditorWorkspace {
       return; // Decorative: keep indent folds when parsing fails.
     }
     if (_disposed || syntaxFolds.isEmpty || buffer.controller.text != text) {
+      return;
+    }
+    if (!buffer._isShown) {
+      buffer._foldsStale = true;
       return;
     }
     final model = buffer.controller.model;
@@ -762,6 +957,11 @@ final class EditorWorkspace {
     if (!inlayHintsEnabled || service is! EditorInlayHintProvider) return;
     if (!buffer.canSyncLanguageDocument) return;
     final path = buffer.file.path;
+    if (!buffer._isShown) {
+      buffer._inlayStale = true;
+      _inlayTimers.remove(path)?.cancel();
+      return;
+    }
     _inlayTimers[path]?.cancel();
     _inlayTimers[path] = Timer(
       const Duration(milliseconds: 400),
@@ -773,6 +973,10 @@ final class EditorWorkspace {
   /// inline virtual layer. Failures clear hints silently (they
   /// are decorative).
   Future<void> refreshInlayHints(EditorBuffer buffer) async {
+    if (!buffer._isShown) {
+      buffer._inlayStale = true;
+      return;
+    }
     final service = _serviceFor(buffer.file.language);
     if (service == null ||
         service is! EditorInlayHintProvider ||
@@ -829,10 +1033,16 @@ final class EditorWorkspace {
         buffer.setLanguageDiagnostics(
           toEditorDiagnostics(buffer.controller.document, diagnostics),
         );
-        _emit();
+        // Diagnostics are stored either way, but only a shown buffer
+        // should trigger a whole-screen rebuild.
+        if (buffer._isShown) _emit();
       case EditorLanguageInlayHintRefresh():
         for (final buffer in openBuffers) {
-          unawaited(refreshInlayHints(buffer));
+          if (buffer._isShown) {
+            unawaited(refreshInlayHints(buffer));
+          } else {
+            buffer._inlayStale = true;
+          }
         }
       case EditorLanguageStatus(:final message, :final ready):
         if (ready != null) _languageReady = ready;
@@ -844,12 +1054,7 @@ final class EditorWorkspace {
     }
   }
 
-  EditorBuffer? _bufferForUri(String uri) {
-    for (final buffer in _buffers.values) {
-      if (Uri.file(buffer.file.path).toString() == uri) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForUri(String uri) => _buffersByUri[uri];
 
   void _emit([String? message]) {
     if (!_disposed) {
@@ -859,7 +1064,7 @@ final class EditorWorkspace {
 
   void activate(EditorBuffer buffer) {
     if (_buffers.containsKey(buffer.file.path)) {
-      _activePath = buffer.file.path;
+      _setActivePath(buffer.file.path);
     }
   }
 
@@ -869,7 +1074,7 @@ final class EditorWorkspace {
     final current = buffers.indexOf(activeBuffer!);
     final delta = backwards ? -1 : 1;
     final next = (current + delta) % buffers.length;
-    _activePath = buffers[next].file.path;
+    _setActivePath(buffers[next].file.path);
   }
 
   /// Requests hover documentation for [buffer]'s current cursor.
@@ -1415,13 +1620,8 @@ final class EditorWorkspace {
     return (buffer, match.offset.clamp(0, length));
   }
 
-  EditorBuffer? _bufferForPath(String path) {
-    final canonical = p.canonicalize(path);
-    for (final buffer in _buffers.values) {
-      if (p.canonicalize(buffer.file.path) == canonical) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForPath(String path) =>
+      _buffersByCanonicalPath[p.canonicalize(path)];
 
   Future<void> saveActive() async {
     final buffer = activeBuffer;
@@ -1477,13 +1677,22 @@ final class EditorWorkspace {
     final index = openBuffers.indexOf(buffer);
     final removed = _buffers.remove(buffer.file.path);
     if (removed == null) return;
+    _unindexBuffer(buffer);
+    if (_visiblePushed &&
+        _visiblePathsSignal.peek().contains(buffer.file.path)) {
+      setVisiblePaths(
+        _visiblePathsSignal.peek().toSet()..remove(buffer.file.path),
+      );
+    }
     _serviceFor(buffer.file.language)?.closeDocument(buffer.file.path);
     removed.dispose();
-    if (_activePath == buffer.file.path) {
+    if (_activePathSignal.peek() == buffer.file.path) {
       final remaining = openBuffers;
-      _activePath = remaining.isEmpty
-          ? null
-          : remaining[index.clamp(0, remaining.length - 1)].file.path;
+      _setActivePath(
+        remaining.isEmpty
+            ? null
+            : remaining[index.clamp(0, remaining.length - 1)].file.path,
+      );
     }
   }
 
@@ -1548,9 +1757,13 @@ final class EditorWorkspace {
     await File(oldPath).rename(target);
     final entry = _repository.entryForPath(target, root: root);
     _buffers.remove(oldPath);
+    _unindexBuffer(buffer);
     buffer.file = entry;
     _buffers[entry.path] = buffer;
-    if (_activePath == oldPath) _activePath = entry.path;
+    _indexBuffer(buffer);
+    _movePathTimers(oldPath, entry.path);
+    _replaceVisiblePath(oldPath, entry.path);
+    if (_activePathSignal.peek() == oldPath) _setActivePath(entry.path);
     _serviceFor(oldLanguage)?.closeDocument(oldPath);
     if (buffer.canSyncLanguageDocument) {
       _serviceFor(entry.language)?.openDocument(
@@ -1587,9 +1800,13 @@ final class EditorWorkspace {
       buffer.controller.document.copy(),
     );
     _buffers.remove(oldPath);
+    _unindexBuffer(buffer);
     buffer.file = entry;
     _buffers[entry.path] = buffer;
-    if (_activePath == oldPath) _activePath = entry.path;
+    _indexBuffer(buffer);
+    _movePathTimers(oldPath, entry.path);
+    _replaceVisiblePath(oldPath, entry.path);
+    if (_activePathSignal.peek() == oldPath) _setActivePath(entry.path);
     buffer.markSaved();
     _serviceFor(oldLanguage)?.closeDocument(oldPath);
     if (buffer.canSyncLanguageDocument) {
@@ -1623,6 +1840,11 @@ final class EditorWorkspace {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _shownEffect();
+    _activePathSignal.dispose();
+    _visiblePathsSignal.dispose();
+    _buffersByUri.clear();
+    _buffersByCanonicalPath.clear();
     for (final timer in _inlayTimers.values) {
       timer.cancel();
     }

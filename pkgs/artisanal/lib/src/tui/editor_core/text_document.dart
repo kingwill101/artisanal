@@ -135,6 +135,13 @@ final class TextDocument {
     return next;
   }
 
+  /// Drops every derived text cache held by the current storage so a
+  /// suspended document stops pinning joined/parsed text. Each cache
+  /// is recomputed lazily from the retained backing on next access,
+  /// and snapshots sharing this storage only lose the same caches
+  /// (never document state).
+  void evictDerivedCaches() => _storage.evictDerivedCaches();
+
   String lineAt(int index) {
     return _storage.lineAt(index);
   }
@@ -2764,6 +2771,26 @@ final class _TextDocumentStorage {
         <_TextDocumentStorage>{},
         <_TextDocumentSource>{},
       );
+
+  /// Clears only the pure derived caches (joined text, line texts,
+  /// offsets, grapheme views); the leaf/composite backing stays
+  /// authoritative, so every cleared value recomputes lazily.
+  /// Composite segments recurse because they hold their own caches.
+  void evictDerivedCaches() {
+    _cachedLineTexts = null;
+    _cachedLineLengths = null;
+    _cachedLineStartOffsets = null;
+    _cachedText = null;
+    _cachedFlattenedGraphemes = null;
+    _cachedLineViews = null;
+    _lineGraphemeCaches.clear();
+    final segments = _compositeBacking?.segments;
+    if (segments != null) {
+      for (final segment in segments) {
+        segment.storage.evictDerivedCaches();
+      }
+    }
+  }
 
   bool get debugHasMaterializedLineTextCache => _cachedLineTexts != null;
 

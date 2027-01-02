@@ -1970,6 +1970,54 @@ void main() {
     expect(await file.readAsString(), 'void main() {}\n');
   });
 
+  test(
+    'palette opened after editing an inactive buffer lists current items',
+    () async {
+      final sandbox = await Directory.systemTemp.createTemp('editor-palette-');
+      addTearDown(() async => sandbox.delete(recursive: true));
+      await File(
+        p.join(sandbox.path, 'a.dart'),
+      ).writeAsString('void a() {}\n');
+      await File(
+        p.join(sandbox.path, 'b.dart'),
+      ).writeAsString('void b() {}\n');
+      const repository = EditorFileRepository();
+      final files = await repository.discover(sandbox.path);
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+      );
+      addTearDown(workspace.dispose);
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+
+      // Edit the inactive buffer while the palette stays closed:
+      // its marker must not appear anywhere yet.
+      a.controller.text = '// gamma-marker\nvoid a() {}\n';
+
+      final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(EditorScreen(workspace: workspace));
+      expect(tester.view, isNot(contains('gamma-marker')));
+
+      // Items are built when the palette opens, so the dirty-buffer
+      // entry for a.dart is filtered by its current description.
+      tester.sendMsg(
+        const runtime.KeyMsg(Key(KeyType.runes, runes: [0x70], ctrl: true)),
+      );
+      expect(tester.view, contains('COMMAND PALETTE'));
+      tester.typeText('modified');
+      tester.sendSpecialKey(KeyType.enter);
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
+      expect(tester.view, isNot(contains('COMMAND PALETTE')));
+      expect(tester.view, contains('gamma-marker'));
+    },
+  );
+
   test('palette New File creates and opens the file', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-new-');
     addTearDown(() async => sandbox.delete(recursive: true));
