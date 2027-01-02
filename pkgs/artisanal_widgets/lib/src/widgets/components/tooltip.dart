@@ -243,7 +243,12 @@ class _TooltipState extends State<Tooltip> with AnimationMixin {
         borderColor: theme.border,
         child: SizedBox(
           width: math.max(1, textWidth),
-          child: Text(widget.message, style: labelStyle, softWrap: true),
+          child: Text(
+            widget.message,
+            style: labelStyle,
+            softWrap: true,
+            hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+          ),
         ),
       ),
     );

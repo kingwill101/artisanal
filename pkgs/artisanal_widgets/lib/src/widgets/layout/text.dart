@@ -42,6 +42,7 @@ class Text extends LeafRenderObjectWidget {
     this.softWrap = true,
     this.overflow = TextOverflow.clip,
     this.maxWidth,
+    this.hasDarkBackground,
   }) : textSpan = null;
 
   Text.rich(
@@ -53,6 +54,7 @@ class Text extends LeafRenderObjectWidget {
     this.softWrap = true,
     this.overflow = TextOverflow.clip,
     this.maxWidth,
+    this.hasDarkBackground,
   }) : data = null;
 
   final String? data;
@@ -77,14 +79,28 @@ class Text extends LeafRenderObjectWidget {
   /// applies at the allocated constraint.
   final int? maxWidth;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
+  bool get _resolvedHasDarkBackground => resolveHasDarkBackground(
+    override: hasDarkBackground,
+    element: elementOf(this),
+  );
+
   @override
   RenderObject createRenderObject() {
     return RenderText(
-      text: _render(hasDarkBackground: brightnessOfElement(elementOf(this))),
-      textBuilder: (dark) => _render(hasDarkBackground: dark),
+      text: _render(hasDarkBackground: _resolvedHasDarkBackground),
+      textBuilder: (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark),
       softWrap: softWrap,
       constrainedTextBuilder: _usesConstraintAwareBoxStyle
-          ? _renderWithin
+          ? (width, dark) => _renderWithin(width, hasDarkBackground ?? dark)
           : null,
       ellipsizeToConstraint:
           overflow == TextOverflow.ellipsis && maxWidth == null,
@@ -94,19 +110,20 @@ class Text extends LeafRenderObjectWidget {
   @override
   void updateRenderObject(RenderObject renderObject) {
     final rt = renderObject as RenderText;
-    rt.textBuilder = (dark) => _render(hasDarkBackground: dark);
+    rt.textBuilder = (dark) =>
+        _render(hasDarkBackground: hasDarkBackground ?? dark);
     rt
-      ..text = _render(hasDarkBackground: brightnessOfElement(elementOf(this)))
+      ..text = _render(hasDarkBackground: _resolvedHasDarkBackground)
       ..softWrap = softWrap
       ..constrainedTextBuilder = _usesConstraintAwareBoxStyle
-          ? _renderWithin
+          ? (width, dark) => _renderWithin(width, hasDarkBackground ?? dark)
           : null
       ..ellipsizeToConstraint =
           overflow == TextOverflow.ellipsis && maxWidth == null;
   }
 
   @override
-  Object view() => _render();
+  Object view() => _render(hasDarkBackground: _resolvedHasDarkBackground);
 
   String _render({bool hasDarkBackground = true}) {
     return buildCachedView<String>(() {

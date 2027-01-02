@@ -1,6 +1,7 @@
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/uv.dart' show Canvas, Cell, UvStyle;
 
+import '../core/element.dart' show elementOf;
 import '_layout_utils.dart';
 import 'geometry.dart';
 import '../rendering/render_object.dart';
@@ -17,33 +18,62 @@ import '../rendering/render_object.dart';
 /// )
 /// ```
 class ColoredBox extends SingleChildRenderObjectWidget {
-  ColoredBox({required this.color, super.child, super.key});
+  ColoredBox({
+    required this.color,
+    this.hasDarkBackground,
+    super.child,
+    super.key,
+  });
 
   /// The background color to fill.
   final Color color;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   RenderObject createRenderObject() {
-    return _RenderColoredBox(color: color);
+    return _RenderColoredBox(
+      color: color,
+      hasDarkBackground: hasDarkBackground,
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    (renderObject as _RenderColoredBox).color = color;
+    (renderObject as _RenderColoredBox)
+      ..color = color
+      ..hasDarkBackground = hasDarkBackground;
   }
 
   @override
   Object view() {
     final content = child != null ? renderWidget(child!) : '';
-    return renderColoredContent(content, color);
+    return renderColoredContent(
+      content,
+      color,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
+    );
   }
 }
 
 class _RenderColoredBox extends RenderBox {
-  _RenderColoredBox({required this.color});
+  _RenderColoredBox({required this.color, this.hasDarkBackground});
 
   Color color;
+  bool? hasDarkBackground;
   String? _lastPaint;
+
+  bool get _resolvedHasDarkBackground =>
+      resolveHasDarkBackground(override: hasDarkBackground, renderObject: this);
 
   RenderObject? get _child => children.isEmpty ? null : children.first;
 
@@ -55,7 +85,7 @@ class _RenderColoredBox extends RenderBox {
     _lastPaint = renderColoredContent(
       content,
       color,
-      hasDarkBackground: brightnessOf(this),
+      hasDarkBackground: _resolvedHasDarkBackground,
     );
     size = constraints.constrain(
       Size(
@@ -73,7 +103,7 @@ class _RenderColoredBox extends RenderBox {
     return renderColoredContent(
       content,
       color,
-      hasDarkBackground: brightnessOf(this),
+      hasDarkBackground: _resolvedHasDarkBackground,
     );
   }
 }

@@ -48,6 +48,7 @@ class MarkdownText extends StatefulWidget {
     this.maxWidth,
     this.onLinkTap,
     this.openLinksOnTap = true,
+    this.hasDarkBackground,
     super.key,
   });
 
@@ -92,6 +93,16 @@ class MarkdownText extends StatefulWidget {
   /// Whether links should open in the system browser when clicked.
   final bool openLinksOnTap;
 
+  /// Explicit ambient brightness override for the markdown palette.
+  ///
+  /// When null (the default), brightness resolves from the build
+  /// context in [State.build] (or the element chain for detached
+  /// [view]), falling back to dark when neither is available. Set
+  /// this when rendering detached via [view] (no element tree, for
+  /// example from a parent `build` that calls `.view()` on a fresh
+  /// [MarkdownText]) under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   State createState() => _MarkdownTextState();
 
@@ -105,8 +116,10 @@ class MarkdownText extends StatefulWidget {
       textStyle: textStyle,
       softWrap: softWrap,
       maxWidth: maxWidth,
-      // Detached view(): no context, fall back to dark.
-      hasDarkBackground: true,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
       width: width,
     );
   }
@@ -358,7 +371,8 @@ class _MarkdownTextState extends State<MarkdownText>
       textStyle: widget.textStyle,
       softWrap: widget.softWrap,
       maxWidth: widget.maxWidth,
-      hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+      hasDarkBackground:
+          widget.hasDarkBackground ?? ThemeScope.of(context).hasDarkBackground,
     );
   }
 }

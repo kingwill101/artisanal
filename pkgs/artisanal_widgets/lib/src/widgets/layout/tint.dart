@@ -1,6 +1,7 @@
 import 'package:artisanal/uv.dart'
     show UvColor, StyledString, UvStyle, UvRgb, UvIndexed256, UvBasic16, Canvas;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/render_object.dart';
 import '../theme/theme.dart';
 
@@ -28,7 +29,13 @@ final Map<UvColor, Color> _uvToStyleColorCache = <UvColor, Color>{};
 /// )
 /// ```
 class Tint extends SingleChildRenderObjectWidget {
-  Tint({required this.color, this.opacity = 1.0, super.child, super.key});
+  Tint({
+    required this.color,
+    this.opacity = 1.0,
+    this.hasDarkBackground,
+    super.child,
+    super.key,
+  });
 
   /// The tint color to apply over the child content.
   final Color color;
@@ -36,9 +43,21 @@ class Tint extends SingleChildRenderObjectWidget {
   /// How strongly to apply the tint (0.0 = none, 1.0 = full).
   final double opacity;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   RenderObject createRenderObject() {
-    return _RenderTint(color: color, opacity: opacity);
+    return _RenderTint(
+      color: color,
+      opacity: opacity,
+      hasDarkBackground: hasDarkBackground,
+    );
   }
 
   @override
@@ -46,23 +65,39 @@ class Tint extends SingleChildRenderObjectWidget {
     final tint = renderObject as _RenderTint;
     tint
       ..color = color
-      ..opacity = opacity;
+      ..opacity = opacity
+      ..hasDarkBackground = hasDarkBackground;
   }
 
   @override
   Object view() {
     final content = child != null ? renderWidget(child!) : '';
-    // Detached view(): no context, fall back to dark.
-    return _applyTint(content, color, opacity, hasDarkBackground: true);
+    return _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
+    );
   }
 }
 
 class _RenderTint extends RenderBox {
-  _RenderTint({required this.color, required this.opacity});
+  _RenderTint({
+    required this.color,
+    required this.opacity,
+    this.hasDarkBackground,
+  });
 
   Color color;
   double opacity;
+  bool? hasDarkBackground;
   String? _lastPaint;
+
+  bool get _resolvedHasDarkBackground =>
+      resolveHasDarkBackground(override: hasDarkBackground, renderObject: this);
 
   RenderObject? get _child => children.isEmpty ? null : children.first;
 
@@ -75,7 +110,7 @@ class _RenderTint extends RenderBox {
       content,
       color,
       opacity,
-      hasDarkBackground: brightnessOf(this),
+      hasDarkBackground: _resolvedHasDarkBackground,
     );
     size = constraints.constrain(
       Size(
@@ -94,7 +129,7 @@ class _RenderTint extends RenderBox {
       content,
       color,
       opacity,
-      hasDarkBackground: brightnessOf(this),
+      hasDarkBackground: _resolvedHasDarkBackground,
     );
   }
 }

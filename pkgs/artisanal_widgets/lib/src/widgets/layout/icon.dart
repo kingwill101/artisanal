@@ -26,18 +26,39 @@ class Icons {
 }
 
 class Icon extends LeafRenderObjectWidget {
-  Icon(this.icon, {this.size, this.color, this.style, super.key});
+  Icon(
+    this.icon, {
+    this.size,
+    this.color,
+    this.style,
+    this.hasDarkBackground,
+    super.key,
+  });
 
   final IconData icon;
   final num? size;
   final Color? color;
   final Style? style;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
+  bool get _resolvedHasDarkBackground => resolveHasDarkBackground(
+    override: hasDarkBackground,
+    element: elementOf(this),
+  );
+
   @override
   RenderObject createRenderObject() {
     return RenderText(
-      text: _render(hasDarkBackground: brightnessOfElement(elementOf(this))),
-      textBuilder: (dark) => _render(hasDarkBackground: dark),
+      text: _render(hasDarkBackground: _resolvedHasDarkBackground),
+      textBuilder: (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark),
     );
   }
 
@@ -45,12 +66,13 @@ class Icon extends LeafRenderObjectWidget {
   void updateRenderObject(RenderObject renderObject) {
     final rt = renderObject as RenderText;
     rt
-      ..text = _render(hasDarkBackground: brightnessOfElement(elementOf(this)))
-      ..textBuilder = (dark) => _render(hasDarkBackground: dark);
+      ..text = _render(hasDarkBackground: _resolvedHasDarkBackground)
+      ..textBuilder = (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark);
   }
 
   @override
-  Object view() => _render();
+  Object view() => _render(hasDarkBackground: _resolvedHasDarkBackground);
 
   String _render({bool hasDarkBackground = true}) {
     final glyph = icon.glyph;

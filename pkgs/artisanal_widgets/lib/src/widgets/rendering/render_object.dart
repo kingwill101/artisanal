@@ -286,6 +286,25 @@ bool brightnessOfElement(Element? element) {
   return themeDark ?? true;
 }
 
+/// Resolves ambient brightness with an explicit [override] taking
+/// precedence over the element chain.
+///
+/// Widgets that expose an optional `hasDarkBackground` parameter use
+/// this so detached rendering (`view()` with no element tree, render
+/// objects with no element) can pin brightness explicitly instead of
+/// falling back to dark. When [override] is null, the result is the
+/// chain lookup of [element] (or [renderObject], when given), which
+/// itself falls back to `true` when detached.
+bool resolveHasDarkBackground({
+  bool? override,
+  Element? element,
+  RenderObject? renderObject,
+}) {
+  if (override != null) return override;
+  if (renderObject != null) return brightnessOf(renderObject);
+  return brightnessOfElement(element);
+}
+
 /// Returns the global offset of a [RenderObject].
 ({double x, double y}) globalOffset(RenderObject renderObject) {
   var x = 0.0;

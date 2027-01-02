@@ -43,6 +43,7 @@ class SelectableMarkdownText extends StatelessWidget {
       builder: (context, constraints) {
         final width = _selectionLayoutWidth(constraints, maxWidth);
         final rendered = MarkdownText(
+          hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
           data: data,
           options: options,
           textStyle: textStyle,
