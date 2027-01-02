@@ -697,14 +697,14 @@ void main() {
       expect(toggledTo, isTrue);
     });
 
-    test('ActionButton activates from the keyboard when focused', () async {
+    test('Button activates from the keyboard when focused', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
       var taps = 0;
       await tester.pumpWidget(
-        ActionButton(
+        Button(
           label: 'Allow once',
-          onTap: () {
+          onPressed: () {
             taps++;
             return null;
           },
@@ -712,10 +712,10 @@ void main() {
       );
       final idle = tester.view;
       await tester.pumpWidget(
-        ActionButton(
+        Button(
           label: 'Allow once',
           autofocus: true,
-          onTap: () {
+          onPressed: () {
             taps++;
             return null;
           },

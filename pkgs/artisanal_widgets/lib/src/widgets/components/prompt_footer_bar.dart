@@ -5,7 +5,7 @@ import 'frame.dart';
 
 /// A footer bar for inline prompt panels and dialog bottoms.
 ///
-/// Displays a row of [ActionButton]s on the left and [KeyHint] shortcut
+/// Displays a row of [Button]s on the left and [KeyHint] shortcut
 /// labels on the right, with a distinct background color to visually
 /// separate it from the content area above.
 ///
@@ -15,8 +15,8 @@ import 'frame.dart';
 /// ```dart
 /// PromptFooterBar(
 ///   actions: [
-///     ActionButton(label: 'Allow once', isSelected: true, onTap: ...),
-///     ActionButton(label: 'Reject', onTap: ...),
+///     Button(label: 'Allow once', isSelected: true, onPressed: ...),
+///     Button(label: 'Reject', onPressed: ...),
 ///   ],
 ///   hints: [
 ///     (key: '⇆', description: 'select'),

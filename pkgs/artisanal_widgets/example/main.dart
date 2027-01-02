@@ -1364,16 +1364,16 @@ class _AppWidgetState extends tui.State<AppWidget> {
         tui.Row(
           gap: 1,
           children: [
-            tui.ActionButton(
+            tui.Button(
               label: 'Allow once',
-              onTap: () {
+              onPressed: () {
                 setState(() => _lastAction = 'Allow once');
                 return null;
               },
             ),
-            tui.ActionButton(
+            tui.Button(
               label: 'Deny',
-              onTap: () {
+              onPressed: () {
                 setState(() => _lastAction = 'Deny');
                 return null;
               },

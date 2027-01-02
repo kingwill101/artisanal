@@ -84,7 +84,6 @@ export 'step_indicator.dart';
 export 'wizard.dart';
 export 'file_picker.dart';
 export 'hyperlink_text.dart';
-export 'action_button.dart';
 export 'prompt_footer_bar.dart';
 export 'dialog.dart';
 export 'dialog_select.dart';

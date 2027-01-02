@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '_component_foundation.dart';
 import '../navigation/navigator.dart';
-import 'action_button.dart';
+import 'button.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -131,10 +131,10 @@ class _DialogAlertState extends State<DialogAlert> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                ActionButton(
+                Button(
                   label: widget.buttonLabel,
                   isSelected: true,
-                  onTap: widget.onDismiss,
+                  onPressed: widget.onDismiss,
                 ),
               ],
             ),

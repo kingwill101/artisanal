@@ -4,10 +4,14 @@ import 'package:artisanal/style.dart'
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
+
 import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
@@ -50,6 +54,11 @@ class Button extends StatefulWidget {
     this.focusController,
     this.onKey,
     this.registerFocus = true,
+    this.isSelected = false,
+    this.background,
+    this.selectedBackground,
+    this.foreground,
+    this.selectedForeground,
     super.key,
   });
 
@@ -73,6 +82,22 @@ class Button extends StatefulWidget {
   /// Whether to register a keyboard focus stop. Set false when an enclosing
   /// group (for example `Tabs`) owns focus and arrow/activation keys.
   final bool registerFocus;
+
+  /// Whether this button is the currently selected choice in a group
+  /// (absorbs the former `ActionButton.isSelected`).
+  final bool isSelected;
+
+  /// Background color override for the unselected state.
+  final Color? background;
+
+  /// Background color override for the selected state.
+  final Color? selectedBackground;
+
+  /// Foreground (label) color override for the unselected state.
+  final Color? foreground;
+
+  /// Foreground (label) color override for the selected state.
+  final Color? selectedForeground;
 
   @override
   State createState() => _ButtonState();
@@ -139,8 +164,11 @@ class _ButtonState extends State<Button> {
     );
 
     var padding = widget.padding ?? _defaultPadding(widget.size);
+    final fgOverride = widget.isSelected
+        ? (widget.selectedForeground ?? widget.foreground)
+        : widget.foreground;
     final labelStyle = copyStyle(widget.textStyle ?? theme.labelMedium)
-      ..foreground(colors.foreground);
+      ..foreground(fgOverride ?? colors.foreground);
 
     if (!_enabled) {
       labelStyle.dim();
@@ -153,7 +181,11 @@ class _ButtonState extends State<Button> {
     final label = widget.child ?? Text(widget.label ?? '', style: labelStyle);
     var frameBorder = colors.border;
     var frameBorderColor = colors.borderColor;
-    var background = colors.background;
+    var background =
+        (widget.isSelected
+            ? (widget.selectedBackground ?? widget.background)
+            : widget.background) ??
+        colors.background;
 
     // Child widgets own their styling. Draw focus on the frame, reusing
     // existing border or padding cells so focus never moves the content.

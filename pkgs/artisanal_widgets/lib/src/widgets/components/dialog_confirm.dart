@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '_component_foundation.dart';
 import '../navigation/navigator.dart';
-import 'action_button.dart';
+import 'button.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -159,15 +159,15 @@ class _DialogConfirmState extends State<DialogConfirm> {
               mainAxisAlignment: MainAxisAlignment.end,
               gap: 1,
               children: [
-                ActionButton(
+                Button(
                   label: widget.cancelLabel,
                   isSelected: _selectedIndex == 0,
-                  onTap: widget.onCancel,
+                  onPressed: widget.onCancel,
                 ),
-                ActionButton(
+                Button(
                   label: widget.confirmLabel,
                   isSelected: _selectedIndex == 1,
-                  onTap: widget.onConfirm,
+                  onPressed: widget.onConfirm,
                 ),
               ],
             ),
