@@ -46,72 +46,16 @@ The `tester.find` helper provides several ways to locate elements:
 - `find.byType<MyWidget>()`: Find by widget class.
 - `find.byKey(MyKey)`: Find by explicit widget key.
 
-## Stress Testing (Widget Storms)
+## Internal stress tooling
 
-To ensure robustness, Artisanal includes "Storm" testing—the ability to flood a widget with high-frequency, deterministic events.
-
-### Storm Patterns
-
-- **`keyboardStorm`**: Rapid-fire character input.
-- **`mouseFlood`**: High-frequency mouse motion.
-- **`mixedBurst`**: Interleaved keys, mouse events, resizes, and pumps.
-- **`pathologicalResize`**: Rapidly oscillating between extreme viewport sizes (e.g., 1x1 to 200x80).
-
-```dart
-testWidgets('handles pathological resizes', (tester) async {
-  await tester.pumpWidget(MyComplexLayout());
-
-  final result = tester.runStorm(
-    WidgetStormProfile.pathologicalResize(count: 50),
-  );
-
-  expect(result.passed, isTrue);
-});
-```
-
-## Flicker Analysis
-
-Visual quality is critical in TUI apps. The `FlickerAnalyzer` scans the raw terminal output emitted during tests to detect patterns that cause visual artifacts or "tearing."
-
-### Detected Issues
-
-- **Partial Clears**: Using `EL` (Erase Line) or `ED` (Erase Display) in the middle of a frame, which might briefly expose blank cells before text is written over them.
-- **Unsynchronized Output**: Writing visible characters outside of "synchronized update" (`DECSET 2026`) brackets.
-- **Interleaved Writes**: Starting a new frame before the previous one has finished its sync bracket.
-
-```dart
-testWidgets('renders without flicker', (tester) async {
-  await tester.pumpWidget(MyWidget());
-
-  // Run some interactions...
-  tester.sendKey('a');
-
-  // Analyze the raw terminal output
-  final analysis = tester.analyzeFlicker(requireSynchronizedOutput: true);
-  analysis.assertFlickerFree();
-});
-```
-
-## The Widget Gauntlet
-
-The `WidgetGauntlet` is a high-level composite check that runs multiple storm profiles and a flicker analysis in a single pass, producing a structured "evidence bundle."
-
-```dart
-final gauntlet = WidgetGauntlet(
-  config: WidgetGauntletConfig(
-    analyzeFlicker: true,
-    stormProfiles: [
-      WidgetStormProfile.mixedBurst(),
-      WidgetStormProfile.pathologicalResize(),
-    ],
-  ),
-);
-
-final result = await gauntlet.run(tester: tester, widget: MyWidget());
-expect(result.passed, isTrue);
-```
+Fuzz/storm/gauntlet/flicker/harness-artifact helpers exist in this
+repository under `pkgs/artisanal_widgets/lib/src/widgets/testing/` for
+internal robustness checks (see `test/harness_test.dart`). They are **not**
+exported by `package:artisanal_widgets/testing.dart` in 1.0.0 and carry no
+API stability promise; import them via `src/...` paths only if you are
+working inside this repository.
 
 ## Deterministic Testing Helpers
 
 - **`ManualClock`**: Control time for animation tests. Use `tester.advanceAnimation(controllerId, clock, delta: Duration(...))` to precisely step through frames.
-- **`HarnessArtifactManifest`**: Structured metadata about a test run, including logs, frame snapshots, and replay scripts.
+- **`pumpAndSettle`**: Pump until the rendered view stops changing (throws on timeout, e.g. for indefinitely repeating animations unless animations are disabled via `WidgetTester(disableAnimations: true)`).

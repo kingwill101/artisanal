@@ -34,6 +34,10 @@
   at init.
 - CI now runs this package with `dart test` instead of `flutter test`
   (the package has no Flutter SDK dependency).
+- `testing.dart` no longer exports the internal fuzz/storm/gauntlet/flicker/
+  harness-artifact tooling (kept in `src/widgets/testing/` for this repo's
+  own tests). The public testing surface is `WidgetTester`, `Finder`,
+  `testWidgets`, and `ManualClock`.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

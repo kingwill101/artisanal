@@ -121,8 +121,9 @@ tool/              # ANSI dump helpers for debugging output
   `sendSpecialKey`, `typeText`, `pasteText`) and mouse (`tap`, `tapAt`,
   `mouseDown/Up/Move`, `drag`), resizes, asserts via `find` (`text`,
   `textMatching`, `textLocation`, `byType`, `byKey`), drives deterministic
-  animations with `ManualClock`/`advanceAnimation`, and can fuzz
-  (`WidgetFuzzOptions`), record frames, and run gauntlets.
+  animations with `ManualClock`/`advanceAnimation` or `pumpAndSettle`, and
+  record frames. (Fuzz/storm/gauntlet/flicker tooling is internal-only:
+  not exported by `testing.dart` since 1.0.0.)
 
 ## Conventions
 
