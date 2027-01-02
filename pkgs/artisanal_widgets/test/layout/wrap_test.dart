@@ -629,4 +629,86 @@ void main() {
       expect(botPos!.y, greaterThan(topPos!.y));
     });
   });
+
+  group('Wrap layout caching', () {
+    test('clean children are not re-laid out at unchanged width', () async {
+      final tester = WidgetTester(screenWidth: 10, screenHeight: 6);
+      addTearDown(() => tester.dispose());
+      final a = _LayoutCountingLeaf('AAA', 3);
+      final b = _LayoutCountingLeaf('BBB', 3);
+
+      await tester.pumpWidget(Wrap(spacing: 1, children: [a, b]));
+      expect(a.box.layouts, greaterThan(0));
+      final aLayouts = a.box.layouts;
+      final bLayouts = b.box.layouts;
+
+      // Same-size rebuild with identical child widgets: Wrap relayouts
+      // but clean children under equal constraints keep measured sizes.
+      await tester.pumpWidget(Wrap(spacing: 1, children: [a, b]));
+      expect(a.box.layouts, aLayouts);
+      expect(b.box.layouts, bLayouts);
+
+      // Width change invalidates the cached measurements and rewraps.
+      tester.resize(6, 6);
+      tester.pump();
+      expect(a.box.layouts, greaterThan(aLayouts));
+      expect(b.box.layouts, greaterThan(bLayouts));
+      expect(tester.locateText('AAA')!.y, equals(0));
+      expect(tester.locateText('BBB')!.y, equals(1));
+
+      // A changed child (new widget instance) is paint-dirty and must
+      // be re-measured at the same width; the untouched sibling is not.
+      tester.resize(10, 6);
+      tester.pump();
+      final aBeforeChange = a.box.layouts;
+      final bBeforeChange = b.box.layouts;
+      await tester.pumpWidget(
+        Wrap(spacing: 1, children: [_LayoutCountingLeaf('AAAA', 4), b]),
+      );
+      expect(a.box.layouts, greaterThan(aBeforeChange));
+      expect(b.box.layouts, bBeforeChange);
+      expect(tester.find.text('AAAA'), isTrue);
+      expect(tester.locateText('AAAA')!.x, equals(0));
+      expect(tester.locateText('BBB')!.x, equals(5));
+    });
+  });
+}
+
+class _LayoutCountingLeaf extends LeafRenderObjectWidget {
+  _LayoutCountingLeaf(this.label, this.width);
+
+  final String label;
+  final int width;
+  late final _LayoutCountingBox box;
+
+  @override
+  RenderObject createRenderObject() => box = _LayoutCountingBox(label, width);
+
+  @override
+  void updateRenderObject(RenderObject renderObject) {
+    (renderObject as _LayoutCountingBox)
+      ..label = label
+      ..width = width;
+  }
+
+  @override
+  Object view() => label;
+}
+
+class _LayoutCountingBox extends RenderBox {
+  _LayoutCountingBox(this.label, this.width);
+
+  String label;
+  int width;
+  int layouts = 0;
+
+  @override
+  void layout(BoxConstraints constraints) {
+    layouts++;
+    super.layout(constraints);
+    size = constraints.constrain(Size(width.toDouble(), 1));
+  }
+
+  @override
+  String paint() => label;
 }

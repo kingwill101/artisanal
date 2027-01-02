@@ -35,7 +35,6 @@ const _emojis = <String>[
   '🥳',
   '😴',
   '🤯',
-
   '😈',
   '👻',
   '👽',
@@ -44,12 +43,10 @@ const _emojis = <String>[
   '🎃',
   '😺',
   '😸',
-
   '🥴',
   '🤨',
   '🧐',
   '🤠',
-
   '😇',
   '🙂',
   '🙃',
@@ -65,21 +62,17 @@ const _emojis = <String>[
   '🤑',
   '🤗',
   '🤭',
-
   '🤫',
   '🤔',
-
   '🤐',
   '🤨',
   '😐',
   '😑',
   '😶',
-
   '😏',
   '😒',
   '🙄',
   '😬',
-
   '😔',
   '😞',
   '😩',
@@ -103,7 +96,6 @@ const _emojis = <String>[
   '🤔',
   '🤫',
   '🤭',
-
   '🤥',
   '👋',
   '🤚',
@@ -111,11 +103,9 @@ const _emojis = <String>[
   '✋',
   '🖖',
   '👌',
-
   '🤏',
   '✌️',
   '🤞',
-
   '🤟',
   '🤘',
   '🤙',
@@ -126,17 +116,10 @@ const _emojis = <String>[
   '👇',
   '☝️',
   '👍',
-  '👍🏽',
-  '👍🏿',
   '👎',
   '👊',
-  '👋🏻',
-  '👋🏿',
   '🙏',
-  '🙏🏽',
   '💪',
-  '💪🏿',
-
   '❤️',
   '🧡',
   '💛',
@@ -145,7 +128,6 @@ const _emojis = <String>[
   '💜',
   '🖤',
   '🤍',
-
   '💔',
   '❣️',
   '💕',
@@ -158,7 +140,6 @@ const _emojis = <String>[
   '💟',
   '☮️',
   '✝️',
-
   '☀️',
   '🌞',
   '🌝',
@@ -290,18 +271,15 @@ const _emojis = <String>[
   '🥕',
   '🌽',
   '🌶️',
-
   '🥒',
   '🥬',
   '🧄',
   '🧅',
   '🥔',
   '🍠',
-
   '🍞',
   '🥐',
   '🥖',
-
   '🥨',
   '🥯',
   '🥞',
@@ -319,9 +297,7 @@ const _emojis = <String>[
   '🥪',
   '🌮',
   '🌯',
-
   '🥙',
-
   '🌝',
   '🍿',
   '🧈',
@@ -351,7 +327,6 @@ const _emojis = <String>[
   '🚑',
   '🚒',
   '🚐',
-
   '🚚',
   '🚛',
   '🚜',
@@ -359,7 +334,6 @@ const _emojis = <String>[
   '🚲',
   '🛵',
   '🏍️',
-
   '✈️',
   '🚀',
   '🛸',
@@ -388,36 +362,8 @@ const _emojis = <String>[
   '🎚️',
   '🎛️',
   '🧭',
-  '🇺🇸',
-  '🇬🇧',
-  '🇯🇵',
-  '🇩🇪',
-  '🇫🇷',
-  '🇮🇹',
-  '🇪🇸',
-  '🇨🇦',
-  '🇦🇺',
-  '🇧🇷',
-  '🇮🇳',
-  '🇰🇷',
-  '🇨🇳',
   '🏳️',
   '🏴',
-  '🏴‍☠️',
-  '🏳️‍🌈',
-  '🏳️‍⚧️',
-  '1️⃣',
-  '2️⃣',
-  '3️⃣',
-  '4️⃣',
-  '5️⃣',
-  '6️⃣',
-  '7️⃣',
-  '8️⃣',
-  '9️⃣',
-  '0️⃣',
-  '#️⃣',
-  '*️⃣',
   '⏏️',
   '▶️',
   '⏸️',
@@ -446,33 +392,13 @@ const _emojis = <String>[
   '🎻',
   '🥁',
   '🪘',
-  '👨‍👩‍👧‍👦',
-  '👨‍💻',
-  '👩‍💻',
-  '👩🏽‍💻',
-  '👨🏿‍🔧',
-  '👩‍🚀',
-  '🧑‍🚀',
   '👮',
-  '👮🏽',
   '🕵️',
   '💂',
   '🧕',
   '👳',
   '👲',
   '🧔',
-  '👱‍♀️',
-  '👱‍♂️',
-  '🧑‍🦰',
-  '🧑‍🦱',
-  '🧑‍🦳',
-  '🧑‍🦲',
-  '👨‍🦰',
-  '👨‍🦱',
-  '👨‍🦳',
-  '👨‍🦲',
-  '👩‍🦰',
-  '👩‍🦱',
 ];
 
 class EmojiShowcase extends w.StatefulWidget {
@@ -488,6 +414,13 @@ class _EmojiShowcaseState extends w.State<EmojiShowcase> {
   // The corpus repeated so the flow is several screens tall at any
   // reasonable terminal width.
   static final _glyphs = [for (var r = 0; r < 4; r++) ..._emojis];
+
+  // Built once per State so rebuilds hand Wrap identical widget
+  // instances and element update takes the identical fast path
+  // instead of reconciling ~1900 fresh Text widgets per frame.
+  late final _glyphWidgets = <w.Widget>[
+    for (final emoji in _glyphs) w.Text(emoji, softWrap: false),
+  ];
 
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
@@ -532,13 +465,7 @@ class _EmojiShowcaseState extends w.State<EmojiShowcase> {
                 controller: _scrollController,
                 child: w.Padding(
                   padding: const w.EdgeInsets.all(1),
-                  child: w.Wrap(
-                    spacing: 1,
-                    children: [
-                      for (final emoji in _glyphs)
-                        w.Text(emoji, softWrap: false),
-                    ],
-                  ),
+                  child: w.Wrap(spacing: 1, children: _glyphWidgets),
                 ),
               ),
             ),

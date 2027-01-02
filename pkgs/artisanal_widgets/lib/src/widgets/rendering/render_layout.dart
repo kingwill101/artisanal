@@ -62,6 +62,8 @@ class RenderText extends RenderBox {
   bool? _lastSoftWrap;
   int? _lastWrapWidth;
   ConstrainedTextBuilder? _lastConstrainedTextBuilder;
+  int? _cachedTextWidth;
+  int? _cachedTextHeight;
 
   @override
   void layout(BoxConstraints constraints) {
@@ -95,10 +97,14 @@ class RenderText extends RenderBox {
       _lastSoftWrap = softWrap;
       _lastWrapWidth = wrapWidth;
       _lastConstrainedTextBuilder = constrainedTextBuilder;
+      _cachedTextWidth = Layout.getWidth(_wrappedText!);
+      _cachedTextHeight = Layout.getHeight(_wrappedText!);
     }
 
-    final width = Layout.getWidth(_wrappedText!).toDouble();
-    final height = Layout.getHeight(_wrappedText!).toDouble();
+    final width = (_cachedTextWidth ?? Layout.getWidth(_wrappedText!))
+        .toDouble();
+    final height = (_cachedTextHeight ?? Layout.getHeight(_wrappedText!))
+        .toDouble();
     size = constraints.constrain(Size(width, height));
   }
 
@@ -106,7 +112,9 @@ class RenderText extends RenderBox {
   String paint() {
     final wrapped = _wrappedText ?? text;
     final maxW = size.width.toInt();
-    final textW = Layout.getWidth(wrapped);
+    final textW = identical(wrapped, _wrappedText)
+        ? (_cachedTextWidth ?? Layout.getWidth(wrapped))
+        : Layout.getWidth(wrapped);
     if (textW <= maxW) return wrapped;
     // Clip lines that exceed the constrained width. With
     // ellipsizeToConstraint the clip appends an ellipsis (the
