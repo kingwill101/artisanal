@@ -10,7 +10,7 @@ import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal/style.dart' show Border, Color, Style;
 import 'package:artisanal/terminal.dart' as terminal;
 import 'package:artisanal_widgets/widgets.dart' as w;
-import '../_opencode_themes.dart';
+import 'package:artisanal_widgets/themes.dart';
 
 const String _playgroundSearchLayerKey = 'playground.search';
 const String _playgroundReviewLineLayerKey = 'playground.review';

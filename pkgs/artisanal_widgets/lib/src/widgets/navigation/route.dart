@@ -18,7 +18,7 @@ import '../animation/animation_mixin.dart' show AnimationMixin;
 import '../animation/animations.dart' show Animation;
 import '../animation/curves.dart' show Curves;
 import 'animation_style.dart' show AnimationStyle;
-import '../components/overlay.dart';
+import 'overlay.dart';
 import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
 import '../core/widget.dart';

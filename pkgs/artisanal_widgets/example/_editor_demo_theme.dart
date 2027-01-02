@@ -1,6 +1,6 @@
 import 'package:artisanal_widgets/widgets.dart' as w;
 
-import '_opencode_themes.dart';
+import 'package:artisanal_widgets/themes.dart';
 
 final List<String> editorDemoThemePresetNames = <String>[
   'adaptive',

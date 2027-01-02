@@ -6,12 +6,7 @@ library;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/bubbles.dart' show TextInputModel;
-import 'package:artisanal/tui.dart'
-    show
-        Cmd,
-        CommandPaletteItem,
-        Key,
-        KeyMsg;
+import 'package:artisanal/tui.dart' show Cmd, CommandPaletteItem, Key, KeyMsg;
 import 'package:artisanal_widgets/widgets.dart' hide Key;
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -1302,18 +1297,32 @@ void main() {
       addTearDown(tester.dispose);
       String? submitted;
       await tester.pumpWidget(
-        DialogPrompt(
-          title: 'Rename file',
-          placeholder: 'new name',
-          onSubmit: (value) {
-            submitted = value;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => Focusable(
+              autofocus: true,
+              onKey: (msg) {
+                if (msg.key.type == KeyType.enter) {
+                  Dialog.showPrompt(
+                    context,
+                    title: 'Rename file',
+                    placeholder: 'new name',
+                  ).then((value) => submitted = value);
+                  return Cmd.none();
+                }
+                return null;
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.sendSpecialKey(KeyType.enter);
       tester.typeText('hello');
       tester.sendSpecialKey(KeyType.enter);
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
       expect(submitted, 'hello');
-      expect(plain(tester.view), contains('Rename file'));
     });
 
     test('deletable Chip deletes from the keyboard', () async {

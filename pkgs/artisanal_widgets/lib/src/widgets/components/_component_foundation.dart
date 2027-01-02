@@ -26,4 +26,4 @@ export '../scroll/scroll_widgets.dart';
 export '../theme/theme.dart';
 export '../theme/theme_scope.dart';
 export 'component_style.dart';
-export 'overlay.dart';
+export '../navigation/overlay.dart';

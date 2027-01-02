@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:artisanal_widgets/widgets.dart' show OpenCodeThemes;
+import 'package:artisanal_widgets/themes.dart' show OpenCodeThemes;
 import 'package:path/path.dart' as p;
 
 /// Per-language tool overrides (`languages.<id>` in JSON).

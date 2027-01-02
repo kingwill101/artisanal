@@ -1,4 +1,5 @@
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/tui.dart' show Cmd;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -11,44 +12,70 @@ void main() {
     test('DialogConfirm esc label click cancels', () async {
       final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
       addTearDown(() => tester.dispose());
-      var cancelled = 0;
+      bool? result;
+      var completed = false;
       await tester.pumpWidget(
-        DialogConfirm(
-          title: 'Delete item?',
-          message: 'This cannot be undone',
-          onConfirm: () => null,
-          onCancel: () {
-            cancelled++;
-            return null;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => GestureDetector(
+              onTap: () {
+                Dialog.showConfirm(
+                  context,
+                  title: 'Delete item?',
+                  message: 'This cannot be undone',
+                ).then((value) {
+                  result = value;
+                  completed = true;
+                });
+                return Cmd.none();
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.tap(tester.find.textLocation('open'));
+      await tester.pumpAndSettle();
+      expect(tester.find.text('Delete item?'), isTrue, reason: tester.view);
       final at = tester.locateText('esc');
       expect(at, isNotNull);
       tester.mouseDown(at!.x, at.y);
       tester.mouseUp(at.x, at.y);
-      expect(cancelled, 1);
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
+      expect(result, isFalse);
     });
 
     test('DialogAlert esc label click dismisses', () async {
       final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
       addTearDown(() => tester.dispose());
-      var dismissed = 0;
+      var completed = false;
       await tester.pumpWidget(
-        DialogAlert(
-          title: 'Notice',
-          message: 'Something happened',
-          onDismiss: () {
-            dismissed++;
-            return null;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => GestureDetector(
+              onTap: () {
+                Dialog.showAlert(
+                  context,
+                  title: 'Notice',
+                  message: 'Something happened',
+                ).then((_) => completed = true);
+                return Cmd.none();
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.tap(tester.find.textLocation('open'));
+      await tester.pumpAndSettle();
+      expect(tester.find.text('Notice'), isTrue, reason: tester.view);
       final at = tester.locateText('esc');
       expect(at, isNotNull);
       tester.mouseDown(at!.x, at.y);
       tester.mouseUp(at.x, at.y);
-      expect(dismissed, 1);
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
     });
   });
 
@@ -236,7 +263,5 @@ void main() {
       );
       expect(tester.locateText('Nav1'), isNotNull);
     });
-
   });
 }
-

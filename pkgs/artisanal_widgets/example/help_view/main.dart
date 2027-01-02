@@ -10,6 +10,7 @@ import 'package:artisanal/style.dart'
     show AdaptiveColor, BasicColor, Color, CompleteAdaptiveColor;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal_widgets/widgets.dart' as w;
+import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap;
 
 app.WidgetApp createHelpViewApp() => app.WidgetApp(
   HelpViewShowcase(),
@@ -149,7 +150,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
   }
 }
 
-class _HelpExampleKeyMap extends w.KeyMap {
+class _HelpExampleKeyMap extends KeyMap {
   _HelpExampleKeyMap() {
     shortHelp = [palette, search, help, quit];
     fullHelp = [
@@ -159,12 +160,12 @@ class _HelpExampleKeyMap extends w.KeyMap {
     ];
   }
 
-  final next = w.KeyBinding.withHelp(['down', 'j'], '↓/j', 'next item');
-  final previous = w.KeyBinding.withHelp(['up', 'k'], '↑/k', 'previous item');
-  final open = w.KeyBinding.withHelp(['enter'], '↵', 'open item');
-  final palette = w.KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
-  final search = w.KeyBinding.withHelp(['/'], '/', 'search');
-  final filter = w.KeyBinding.withHelp(['f'], 'f', 'filter');
-  final help = w.KeyBinding.withHelp(['?'], '?', 'toggle help');
-  final quit = w.KeyBinding.withHelp(['q'], 'q', 'quit');
+  final next = KeyBinding.withHelp(['down', 'j'], '↓/j', 'next item');
+  final previous = KeyBinding.withHelp(['up', 'k'], '↑/k', 'previous item');
+  final open = KeyBinding.withHelp(['enter'], '↵', 'open item');
+  final palette = KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
+  final search = KeyBinding.withHelp(['/'], '/', 'search');
+  final filter = KeyBinding.withHelp(['f'], 'f', 'filter');
+  final help = KeyBinding.withHelp(['?'], '?', 'toggle help');
+  final quit = KeyBinding.withHelp(['q'], 'q', 'quit');
 }

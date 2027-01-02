@@ -153,7 +153,7 @@ class _CardPanelShowcaseState extends w.State<CardPanelShowcase> {
 
               // -- Toast --
               w.Text('Toast', style: theme.titleMedium),
-              w.Toast(
+              w.AlertBox.toast(
                 title: 'Saved',
                 message: 'Your changes have been saved.',
                 variant: w.AlertVariant.success,

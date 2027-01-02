@@ -17,10 +17,11 @@ import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show Key, KeyType;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart'
-    show Navigator, OpenCodeThemes, ThemeScope, ValueKey;
+    show Navigator, ThemeScope, ValueKey;
 import 'package:path/path.dart' as p;
 import 'package:pty2/pty2.dart' show PseudoTerminal;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/themes.dart' show OpenCodeThemes;
 
 bool _dartDebugAdapterAvailable() {
   try {

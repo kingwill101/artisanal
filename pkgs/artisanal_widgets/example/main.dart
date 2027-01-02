@@ -10,6 +10,7 @@ import 'package:artisanal/style.dart';
 import 'package:artisanal_widgets/widgets.dart' as tui;
 
 import '_editor_demo_theme.dart' as demo_theme;
+import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap, ZoneInBoundsMsg;
 
 const List<b.TextPatternDiagnosticRule> _showcaseDiagnosticRules =
     <b.TextPatternDiagnosticRule>[
@@ -1557,7 +1558,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
       if (tab != null && tab >= 1 && tab <= _tabs.length) _selectTab(tab - 1);
     }
 
-    if (msg is tui.ZoneInBoundsMsg) {
+    if (msg is ZoneInBoundsMsg) {
       _trace('handleUpdate ZoneInBoundsMsg zone=${msg.zone.id}');
     }
 
@@ -1613,7 +1614,7 @@ class _ClickCounterState extends tui.State<ClickCounter> {
   }
 }
 
-class _ComponentHelpKeyMap extends tui.KeyMap {
+class _ComponentHelpKeyMap extends KeyMap {
   _ComponentHelpKeyMap() {
     shortHelp = [palette, search, help, quit];
     fullHelp = [
@@ -1623,11 +1624,11 @@ class _ComponentHelpKeyMap extends tui.KeyMap {
     ];
   }
 
-  final up = tui.KeyBinding.withHelp(['up', 'k'], '↑/k', 'move up');
-  final down = tui.KeyBinding.withHelp(['down', 'j'], '↓/j', 'move down');
-  final open = tui.KeyBinding.withHelp(['enter'], '↵', 'open');
-  final palette = tui.KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
-  final search = tui.KeyBinding.withHelp(['/'], '/', 'search');
-  final help = tui.KeyBinding.withHelp(['?'], '?', 'toggle help');
-  final quit = tui.KeyBinding.withHelp(['q'], 'q', 'quit');
+  final up = KeyBinding.withHelp(['up', 'k'], '↑/k', 'move up');
+  final down = KeyBinding.withHelp(['down', 'j'], '↓/j', 'move down');
+  final open = KeyBinding.withHelp(['enter'], '↵', 'open');
+  final palette = KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
+  final search = KeyBinding.withHelp(['/'], '/', 'search');
+  final help = KeyBinding.withHelp(['?'], '?', 'toggle help');
+  final quit = KeyBinding.withHelp(['q'], 'q', 'quit');
 }

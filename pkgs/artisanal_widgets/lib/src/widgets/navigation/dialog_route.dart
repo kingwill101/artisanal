@@ -13,7 +13,7 @@ import '../animation/animation_controller.dart' show AnimationController;
 import '../animation/animation_mixin.dart' show AnimationMixin;
 import '../animation/animations.dart' show AnimationStatus;
 import '../animation/curves.dart' show Curves;
-import '../components/overlay.dart' show OverlayEntry;
+import 'overlay.dart' show OverlayEntry;
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/widget.dart';
 import '../focus/focus.dart' show FocusScope;

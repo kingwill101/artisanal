@@ -9,7 +9,7 @@ import 'dart:async' show Completer;
 import 'package:artisanal/runtime.dart' show Cmd, Msg, KeyMsg;
 import 'package:artisanal/style.dart' hide Padding, Align;
 
-import '../components/overlay.dart';
+import 'overlay.dart';
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/key.dart' show Key, UniqueKey;
 import '../core/widget.dart';
