@@ -51,9 +51,9 @@ void main() {
         expect(answers.registryToken, 's3cr3t');
         expect(answers.replicas, 5);
         expect(answers.features, <String>['metrics', 'backups']);
-        expect(errors.toString(), isEmpty);
 
-        final text = output.toString();
+        // Plain prompts go to stderr; stdout stays machine-readable.
+        final text = errors.toString();
         expect(text, contains('Project name [artisanal]:'));
         expect(text, contains('Target environment'));
         expect(text, contains('[0] staging'));
@@ -67,6 +67,7 @@ void main() {
         expect(text, contains('[2] backups'));
         expect(text, contains('Select options (comma separated) [0]:'));
         expect(text, isNot(contains('\x1b[')));
+        expect(output.toString(), isNot(contains('Project name')));
 
         expect(answers.toJson()['registryTokenLength'], 6);
         final summary = answers.summaryLines().join('\n');
@@ -117,9 +118,9 @@ void main() {
           contains('Error: Project name cannot contain spaces'),
         );
         expect(errorText, contains('Error: Must be at most 20.'));
-        expect(output.toString(), contains('Project name [artisanal]:'));
+        expect(errors.toString(), contains('Project name [artisanal]:'));
         expect(
-          output.toString().split('Project name [artisanal]:').length - 1,
+          errors.toString().split('Project name [artisanal]:').length - 1,
           3,
           reason: 'invalid answers re-prompt',
         );
@@ -148,9 +149,8 @@ void main() {
           ),
         ),
       );
-      expect(output.toString(), contains('Project name [artisanal]:'));
-      expect(output.toString(), contains('Deploy to staging? [Y/n]'));
-      expect(errors.toString(), isEmpty);
+      expect(errors.toString(), contains('Project name [artisanal]:'));
+      expect(errors.toString(), contains('Deploy to staging? [Y/n]'));
       console.dispose();
     });
   });
