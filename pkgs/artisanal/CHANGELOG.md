@@ -2,6 +2,11 @@
 
 ## 1.0.0 - 2027-01-02
 
+- Startup emoji probe now also measures multi-codepoint cluster shaping
+  (ZWJ sequence advance) and sets ultraviolet's `emojiClusterShaping`;
+  `VTE_VERSION` in the environment fast-paths GNOME/VTE terminals to
+  non-shaping, and `UV_EMOJI_CLUSTER_SHAPING` overrides. VS16/ZWJ/modifier
+  emoji now stay aligned in both GNOME Terminal and shaping terminals.
 - Breaking: `TerminalBackend` gained a required `isDisposed` getter —
   external implementers must add it. `ProgramHost.backend`/`bridge`
   bindings are single-use (only `stdio` is reusable): binding a

@@ -2,6 +2,16 @@
 
 ## 1.0.0 - 2027-01-02
 
+- Fixed VS16 emoji corruption in the cell-diff renderer: wide cells
+  containing U+FE0F were re-emitted with a backspace + space into their
+  trailing cell, erasing the glyph on shaping terminals and overwriting
+  its origin on non-shaping ones. VS16 cells now diff like any wide cell.
+  Added `emojiClusterShaping` (default true): shaping terminals
+  (Kitty/Ghostty/foot) advance emoji clusters by `emojiPresentationWidth`;
+  non-shaping terminals (VTE/GNOME Terminal, measured advances ❤️=1,
+  👍🏽=4, ZWJ family=6, keycap=1, flag=2) advance per codepoint. Set it
+  (or let the startup probe measure it) to match the terminal.
+
 - Unified the shared stdin wrapper into this package (artisanal's copy
   now delegates; `defaultInput` uses the shared stream on POSIX).
   `Terminal.stop()` now shuts input down (`shutdownInput`), the
