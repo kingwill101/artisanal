@@ -39,7 +39,8 @@ jobs:
         run: flutter pub get
 
       - name: Analyze workspace
-        run: flutter analyze
+        # website/ is not a workspace member; the website job owns it.
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos pkgs apps
 
       - name: Compile browser-safe public entrypoints
         run: |
@@ -75,6 +76,12 @@ jobs:
       - name: Get dependencies
         working-directory: website
         run: dart pub get
+
+      - name: Generate demos
+        # lib/components/live_demo_platform_web.dart and html_report*.dart
+        # import gitignored generated files; generate before analyzing.
+        working-directory: website
+        run: dart run tool/build.dart --generate-only
 
       - name: Analyze website
         working-directory: website

@@ -145,7 +145,7 @@ void main() {
       );
 
       expect(result.exitCode, 3);
-      final packageDirectory = p.join(workspace.path, 'pkgs/artisanal');
+      final packageDirectory = p.join(workspace.path, 'pkgs', 'artisanal');
       expect(
         calls
             .map(

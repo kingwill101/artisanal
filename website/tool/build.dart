@@ -34,6 +34,10 @@ Future<void> main(List<String> args) async {
     '[build] 1/4 generating demos${EllipsisChars.horizontal}',
   );
   demos.generate();
+  if (args.contains('--generate-only')) {
+    stdout.writeln('[build] generation only (--generate-only)');
+    return;
+  }
   await _jasprBuild(website);
   _finalizeOutput(website);
   _verifyOutput(website);
