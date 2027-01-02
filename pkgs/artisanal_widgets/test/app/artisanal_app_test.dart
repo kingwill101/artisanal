@@ -26,6 +26,36 @@ void main() {
     expect(Layout.stripAnsi(view.content), contains('Home screen'));
   });
 
+  test('titled ArtisanalApp returns identical wrapper View until base changes', () {
+    final lightTheme = w.Theme.light();
+    final darkTheme = w.Theme.dark();
+    final app = w.ArtisanalApp(
+      title: 'Docs',
+      initialHasDarkBackground: true,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: w.ThemeMode.system,
+      child: _ThemeModeProbe(
+        lightBackground: lightTheme.background,
+        darkBackground: darkTheme.background,
+      ),
+    );
+
+    app.update(const WindowSizeMsg(30, 8));
+    final first = app.view();
+    final second = app.view();
+    expect(identical(first, second), isTrue);
+    expect((first as View).windowTitle, 'Docs');
+    expect(Layout.stripAnsi(first.content), contains('dark theme'));
+
+    app.update(const BackgroundColorMsg(hex: '#ffffff'));
+    final changed = app.view() as View;
+    expect(identical(first, changed), isFalse);
+    expect(changed.windowTitle, 'Docs');
+    expect(Layout.stripAnsi(changed.content), contains('light theme'));
+    expect(identical(changed, app.view()), isTrue);
+  });
+
   test('ArtisanalApp scopes the provided theme for child trees', () {
     final theme = w.Theme.dark();
     final app = w.ArtisanalApp(

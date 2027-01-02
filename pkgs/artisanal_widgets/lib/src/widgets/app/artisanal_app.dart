@@ -183,13 +183,25 @@ final class ArtisanalApp extends WidgetApp {
   /// attached [debugConsoleController].
   final bool debugConsoleCaptureErrors;
 
+  // Wrapper View cache keyed on the base view identity. [title] is final,
+  // so a base identity hit never needs a title re-check. Returning the same
+  // wrapper instance lets Program's identity-based render skip fire.
+  Object? _cachedBaseView;
+  View? _cachedWrapperView;
+
   @override
   Object view() {
     final base = super.view();
     if (title == null || title!.isEmpty) return base;
 
+    final cachedWrapper = _cachedWrapperView;
+    if (cachedWrapper != null && identical(base, _cachedBaseView)) {
+      return cachedWrapper;
+    }
+
+    View? wrapper;
     if (base is View) {
-      return View(
+      wrapper = View(
         content: base.content,
         onMouse: base.onMouse,
         cursor: base.cursor,
@@ -203,13 +215,14 @@ final class ArtisanalApp extends WidgetApp {
         mouseMode: base.mouseMode,
         keyboardEnhancements: base.keyboardEnhancements,
       );
+    } else if (base is String) {
+      wrapper = View(content: base, windowTitle: title);
     }
 
-    if (base is String) {
-      return View(content: base, windowTitle: title);
-    }
-
-    return base;
+    if (wrapper == null) return base;
+    _cachedBaseView = base;
+    _cachedWrapperView = wrapper;
+    return wrapper;
   }
 }
 
