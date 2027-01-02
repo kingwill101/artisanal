@@ -1,5 +1,5 @@
 // Focused OpenCode diff-scroll repro.
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Minimal chat layout that isolates diff-heavy messages inside a single
 // variable-height scroll area.

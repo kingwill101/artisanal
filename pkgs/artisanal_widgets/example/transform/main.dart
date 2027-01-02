@@ -1,5 +1,5 @@
 // Transform Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Transform widget with translate, flipHorizontal,
 // and flipVertical operations. Press 'h' to toggle horizontal flip,
@@ -113,7 +113,7 @@ class _TransformDemoState extends w.State<TransformDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

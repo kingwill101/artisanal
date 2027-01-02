@@ -1,5 +1,5 @@
 // Navigator Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Navigator widget for stack-based page navigation.
 // Features push, pop, named routes, push result handling, and popUntil.

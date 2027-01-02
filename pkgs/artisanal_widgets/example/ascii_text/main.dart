@@ -1,5 +1,5 @@
 // AsciiText & AsciiFont Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates AsciiText, StyledAsciiText, and the four built-in AsciiFont
 // styles. Press 'f' to cycle fonts, 's' to toggle styled mode.
@@ -97,7 +97,7 @@ class _AsciiTextDemoState extends w.State<AsciiTextDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

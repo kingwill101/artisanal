@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/uv.dart' as uv;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';

@@ -1,5 +1,5 @@
 // LimitedBox Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the LimitedBox widget which limits its child's size only
 // when the parent provides no constraints. Shows different maxWidth and
@@ -75,7 +75,7 @@ class _LimitedBoxDemoState extends w.State<LimitedBoxDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

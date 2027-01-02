@@ -1,5 +1,5 @@
 // Drag Interaction Demo
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates drag gestures with the recognizer-based gesture system:
 //   - Draggable slider with live value feedback
@@ -104,7 +104,7 @@ class _DragDemoState extends w.State<DragDemo> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

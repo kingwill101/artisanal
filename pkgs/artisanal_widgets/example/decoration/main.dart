@@ -1,5 +1,5 @@
 // BoxDecoration Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates border presets, borderRadius, gradient, and combinations.
 // Cards are laid out with Wrap so they reflow as the terminal is resized.
@@ -68,7 +68,7 @@ class _DecorationShowcaseState extends w.State<DecorationShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

@@ -1,8 +1,9 @@
 import 'package:artisanal/bubbles.dart' show TextInputModel;
 import 'package:artisanal/artisanal.dart' hide TextSelection;
 import 'package:artisanal/tui.dart' show KeyMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart' hide Key;
+import 'package:artisanal_widgets/widgets.dart' hide Key;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------

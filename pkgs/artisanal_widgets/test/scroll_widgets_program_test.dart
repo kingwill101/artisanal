@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'mock_terminal.dart' show MockTerminal;

@@ -186,7 +186,7 @@ class _AnimatedTintDemoState extends State<AnimatedTintDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: ScrollView(
+        child: SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: Container(

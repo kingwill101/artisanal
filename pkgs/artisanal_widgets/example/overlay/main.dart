@@ -1,5 +1,5 @@
 // Overlay Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Overlay and OverlayEntry widgets for managing layered
 // content. Press 'a' to add an entry, 'r' to remove the last entry,
@@ -168,7 +168,7 @@ class _OverlayDemoHostState extends w.State<_OverlayDemoHost> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

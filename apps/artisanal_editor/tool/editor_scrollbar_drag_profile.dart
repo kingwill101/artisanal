@@ -7,11 +7,12 @@ import 'package:artisanal/runtime.dart' as runtime;
 import 'package:artisanal_editor/src/ui/editor_app.dart' show EditorScreen;
 import 'package:artisanal_editor/src/workspace/editor_file_repository.dart';
 import 'package:artisanal_editor/src/workspace/editor_workspace.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart' show Element;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:devtools_region_profiler/devtools_region_profiler.dart'
     as profiler;
+// ignore: experimental_member_use
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 /// Profiles real scrollbar-thumb drags in the Markdown preview and editor.
 Future<void> main(List<String> arguments) async {

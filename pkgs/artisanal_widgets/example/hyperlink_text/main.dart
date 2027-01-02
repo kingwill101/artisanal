@@ -2,7 +2,7 @@
 
 import 'package:artisanal/style.dart' show Border;
 import 'package:artisanal/tui.dart' hide Frame;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 
 void main() async {
   final app = WidgetApp(HyperlinkTextShowcase());

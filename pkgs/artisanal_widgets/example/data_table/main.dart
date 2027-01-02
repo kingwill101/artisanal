@@ -1,5 +1,5 @@
 // DataTable Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates DataTable with all border styles (normal, rounded, heavy,
 // dashed, ascii), custom header/cell styling, and dynamic row management.
@@ -47,7 +47,7 @@ class _DataTableShowcaseState extends w.State<DataTableShowcase> {
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

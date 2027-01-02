@@ -8,7 +8,6 @@ import 'package:artisanal_widgets/charting.dart' as w;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/style.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
 import 'package:flutter/widgets.dart' as ui;
 import 'package:artisanal_widgets/widgets.dart' as aw;
 import 'package:flutter_artisanal/flutter_artisanal.dart';

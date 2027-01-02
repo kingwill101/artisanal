@@ -4,10 +4,10 @@ import 'package:artisanal/style.dart'
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+import '../core/framework.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+import '../theme/theme_scope.dart';
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 

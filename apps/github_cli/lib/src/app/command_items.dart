@@ -1,5 +1,4 @@
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../models/action_prompt.dart';
 import '../models/display_item.dart';
@@ -92,7 +91,7 @@ final class GithubDashboardCommandItems {
   final tui.Cmd Function() toggleSelectedPullRequestDraft;
   final tui.Cmd Function() openSearch;
 
-  List<w.CommandPaletteItem> build() {
+  List<tui.CommandPaletteItem> build() {
     final item = queue.selectedItem;
     final hasSelection = item != null;
     final supportsIssueActions = item?.supportsIssueActions ?? false;
@@ -110,7 +109,7 @@ final class GithubDashboardCommandItems {
         (data.dashboard?.repositories ?? const []).isNotEmpty;
 
     return [
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Switch target',
         description: 'Open @me, owner/org, repo, or URL.',
         shortcut: 'ctrl+o',
@@ -118,7 +117,7 @@ final class GithubDashboardCommandItems {
         tags: const ['me', 'owner', 'org', 'repo', 'project', 'remote'],
         onSelect: () => paletteAction(openRepositoryPrompt),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Browse repos',
         description: 'Choose from loaded owner/org repos.',
         group: 'Target',
@@ -126,7 +125,7 @@ final class GithubDashboardCommandItems {
         enabled: hasRepositories,
         onSelect: () => paletteAction(openRepositoryList),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Refresh dashboard',
         description: 'Reload the active target.',
         shortcut: 'r',
@@ -134,7 +133,7 @@ final class GithubDashboardCommandItems {
         tags: const ['reload', 'sync', 'gh'],
         onSelect: () => paletteAction(() => loadDashboard()),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Load next page',
         description: 'Fetch more for the active list.',
         shortcut: 'n',
@@ -146,7 +145,7 @@ final class GithubDashboardCommandItems {
             !pageStatus.loading,
         onSelect: () => paletteAction(() => loadCurrentPage(replace: false)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Open in browser',
         description: 'Open selected item or target URL.',
         shortcut: 'o',
@@ -155,7 +154,7 @@ final class GithubDashboardCommandItems {
         enabled: canOpen,
         onSelect: () => paletteAction(openSelectedUrl),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: uiState.layoutMode.isFocused
             ? 'Return to split view'
             : 'Focus item',
@@ -168,7 +167,7 @@ final class GithubDashboardCommandItems {
         enabled: hasSelection,
         onSelect: () => paletteAction(toggleFocusedView),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Cycle theme',
         description: 'Switch between GitHub dashboard color themes.',
         shortcut: 't',
@@ -176,42 +175,42 @@ final class GithubDashboardCommandItems {
         tags: const ['theme', 'color', 'skin'],
         onSelect: () => paletteAction(cycleTheme),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Overview tab',
         shortcut: '1',
         group: 'Navigation',
         tags: const ['home', 'summary'],
         onSelect: () => paletteAction(() => switchTab(0)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Issues tab',
         shortcut: '2',
         group: 'Navigation',
         tags: const ['bugs', 'tickets'],
         onSelect: () => paletteAction(() => switchTab(1)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Pull requests tab',
         shortcut: '3',
         group: 'Navigation',
         tags: const ['prs', 'reviews', 'diff'],
         onSelect: () => paletteAction(() => switchTab(2)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Actions tab',
         shortcut: '4',
         group: 'Navigation',
         tags: const ['runs', 'workflows', 'ci'],
         onSelect: () => paletteAction(() => switchTab(3)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Inbox tab',
         shortcut: '5',
         group: 'Navigation',
         tags: const ['notifications', 'unread', 'inbox'],
         onSelect: () => paletteAction(() => switchTab(4)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Search PRs & Issues',
         description:
             'Search across open PRs and issues with a free-text query.',
@@ -220,7 +219,7 @@ final class GithubDashboardCommandItems {
         tags: const ['search', 'find', 'query', 'filter'],
         onSelect: () => paletteAction(openSearch),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'View details',
         description: 'Focus the selected issue or PR in the full viewport.',
         shortcut: 'enter',
@@ -229,7 +228,7 @@ final class GithubDashboardCommandItems {
         enabled: hasSelection && !isRun,
         onSelect: () => paletteAction(openSelectedDetail),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show comments',
         description: 'Load all comments into the right conversation pane.',
         shortcut: 'c',
@@ -238,7 +237,7 @@ final class GithubDashboardCommandItems {
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedComments),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show commits',
         description: 'Load pull request commits into the detail pane.',
         group: 'Selection',
@@ -246,7 +245,7 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSelectedCommits),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show review comments',
         description: 'Load PR file review comments from the GitHub API.',
         shortcut: 'v',
@@ -255,7 +254,7 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSelectedReviewComments),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show pull request diff',
         description: 'Load the PR diff into the right diff pane.',
         shortcut: 'd',
@@ -264,7 +263,7 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSelectedDiff),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show merge readiness',
         description: 'Open mergeability, methods, and checks in a modal.',
         shortcut: 'm',
@@ -273,7 +272,7 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSelectedMergeInfo),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Show run info',
         description: 'Load workflow jobs and steps into the right pane.',
         shortcut: 'i',
@@ -282,7 +281,7 @@ final class GithubDashboardCommandItems {
         enabled: isRun,
         onSelect: () => paletteAction(() => openSelectedRunDetail()),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Manage labels',
         description: 'Filter repository labels and toggle them on this item.',
         shortcut: 'l',
@@ -291,7 +290,7 @@ final class GithubDashboardCommandItems {
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Create issue',
         shortcut: 'C',
         group: 'Mutate',
@@ -299,7 +298,7 @@ final class GithubDashboardCommandItems {
         enabled: data.effectiveRepository != null,
         onSelect: () => paletteAction(openCreateIssue),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Create pull request',
         shortcut: 'P',
         group: 'Mutate',
@@ -307,14 +306,14 @@ final class GithubDashboardCommandItems {
         enabled: supportsCreatePullRequest && data.effectiveRepository != null,
         onSelect: () => paletteAction(openCreatePullRequest),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Edit assignees',
         group: 'Mutate',
         tags: const ['assign', 'assignee', 'users'],
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openAssignees),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Browse repository files',
         shortcut: 'B',
         group: 'Navigation',
@@ -322,14 +321,14 @@ final class GithubDashboardCommandItems {
         enabled: data.effectiveRepository != null,
         onSelect: () => paletteAction(openRepoBrowser),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Search code',
         shortcut: 'S',
         group: 'Navigation',
         tags: const ['code', 'grep', 'find in files'],
         onSelect: () => paletteAction(openCodeSearch),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Edit title',
         shortcut: 'E',
         group: 'Mutate',
@@ -337,21 +336,21 @@ final class GithubDashboardCommandItems {
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openEditTitle),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Edit body',
         group: 'Mutate',
         tags: const ['description', 'markdown', 'body'],
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openEditBody),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Open dashboard',
         shortcut: 'D',
         group: 'Navigation',
         tags: const ['home', 'queue', 'back'],
         onSelect: () => paletteAction(openDashboard),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Dispatch workflow',
         shortcut: 'W',
         group: 'Actions',
@@ -359,21 +358,21 @@ final class GithubDashboardCommandItems {
         enabled: data.effectiveRepository != null,
         onSelect: () => paletteAction(openDispatchWorkflow),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'View releases',
         group: 'Navigation',
         tags: const ['releases', 'tags', 'versions'],
         enabled: data.effectiveRepository != null,
         onSelect: () => paletteAction(openReleases),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'View latest commit',
         group: 'Selection',
         tags: const ['commit', 'sha', 'patch'],
         enabled: item?.target == GithubDisplayTarget.pullRequest,
         onSelect: () => paletteAction(openLatestCommit),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Back',
         description: 'Return to the previous repository/target.',
         shortcut: 'esc',
@@ -382,7 +381,7 @@ final class GithubDashboardCommandItems {
         enabled: uiState.navigationHistory.isNotEmpty,
         onSelect: () => paletteAction(goBack),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Add comment',
         shortcut: 'a',
         group: 'Mutate',
@@ -392,7 +391,7 @@ final class GithubDashboardCommandItems {
           () => openActionPrompt(GithubActionPromptKind.addComment),
         ),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Toggle labels',
         shortcut: 'l',
         group: 'Mutate',
@@ -400,7 +399,7 @@ final class GithubDashboardCommandItems {
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Remove labels',
         shortcut: 'x',
         group: 'Mutate',
@@ -408,7 +407,7 @@ final class GithubDashboardCommandItems {
         enabled: supportsIssueActions,
         onSelect: () => paletteAction(openSelectedRepositoryLabels),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Submit review',
         shortcut: 'V',
         group: 'Mutate',
@@ -416,7 +415,7 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSubmitReview),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Rerun failed jobs',
         shortcut: 'R',
         group: 'Actions',
@@ -424,7 +423,7 @@ final class GithubDashboardCommandItems {
         enabled: isRun,
         onSelect: () => paletteAction(() => rerunWorkflowRun(failedOnly: true)),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'View job logs',
         shortcut: 'l',
         group: 'Actions',
@@ -432,7 +431,7 @@ final class GithubDashboardCommandItems {
         enabled: isRun,
         onSelect: () => paletteAction(openRunLogs),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Merge pull request',
         shortcut: 'm',
         group: 'Mutate',
@@ -440,14 +439,14 @@ final class GithubDashboardCommandItems {
         enabled: isPullRequest,
         onSelect: () => paletteAction(openSelectedMergeInfo),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Toggle ready/draft',
         group: 'Mutate',
         tags: const ['draft', 'ready'],
         enabled: isPullRequest,
         onSelect: () => paletteAction(toggleSelectedPullRequestDraft),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Close pull request',
         group: 'Mutate',
         tags: const ['close', 'danger'],
@@ -456,7 +455,7 @@ final class GithubDashboardCommandItems {
           () => openActionPrompt(GithubActionPromptKind.closePullRequest),
         ),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Close issue',
         group: 'Mutate',
         tags: const ['close', 'danger'],
@@ -465,7 +464,7 @@ final class GithubDashboardCommandItems {
           () => openActionPrompt(GithubActionPromptKind.closeIssue),
         ),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Reopen issue',
         group: 'Mutate',
         tags: const ['reopen'],
@@ -474,7 +473,7 @@ final class GithubDashboardCommandItems {
           () => openActionPrompt(GithubActionPromptKind.reopenIssue),
         ),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Reopen pull request',
         group: 'Mutate',
         tags: const ['reopen'],
@@ -483,7 +482,7 @@ final class GithubDashboardCommandItems {
           () => openActionPrompt(GithubActionPromptKind.reopenPullRequest),
         ),
       ),
-      w.CommandPaletteItem(
+      tui.CommandPaletteItem(
         label: 'Quit',
         shortcut: 'q',
         group: 'Application',

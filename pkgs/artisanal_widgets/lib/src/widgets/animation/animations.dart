@@ -63,7 +63,13 @@ export 'animation_mixin.dart';
 export 'animation_tick.dart';
 export 'animated_builder.dart';
 export 'curves.dart';
-export 'listenable.dart';
+export 'package:listen/listen.dart'
+    show
+        ChangeNotifier,
+        Listenable,
+        ValueListenable,
+        ValueNotifier,
+        VoidCallback;
 export 'tween.dart';
 export 'implicitly_animated.dart';
 export 'timeline.dart';

@@ -106,7 +106,7 @@ class _DashboardView extends w.StatelessWidget {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = context.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final phase = phaseFor(tick);
     final status = running ? 'RUNNING' : 'PAUSED';

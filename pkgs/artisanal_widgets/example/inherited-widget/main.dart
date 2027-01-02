@@ -1,5 +1,5 @@
 // InheritedWidget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Run with: dart run example/inherited-widget/main.dart
 
@@ -8,7 +8,7 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 void main() async {
-  final app = WidgetApp(ThemeHost(), scanZones: false);
+  final app = WidgetApp(ThemeHost());
   await tui.runProgram(
     app,
     options: [.fullScreen(), .ultravioletRenderer(false), .mouseAllMotion()],
@@ -77,7 +77,7 @@ class _ThemeHostState extends w.State<ThemeHost> {
                   : const BasicColor('#836bff'),
             ),
             hoverThumbChar: ' ',
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: _scrollController,
               handleKeys: true,
               child: w.Column(

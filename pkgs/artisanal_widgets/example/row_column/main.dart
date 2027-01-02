@@ -1,7 +1,7 @@
 // Row & Column Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
-// Demonstrates Row, Column, HBox, VBox with gap, mainAxisAlignment,
+// Demonstrates Row, Column, Row, Column with gap, mainAxisAlignment,
 // crossAxisAlignment, and mainAxisSize options.
 //
 // Run with: dart run example/row_column/main.dart
@@ -69,7 +69,7 @@ class _RowColumnShowcaseState extends w.State<RowColumnShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(
@@ -128,19 +128,19 @@ class _RowColumnShowcaseState extends w.State<RowColumnShowcase> {
               ),
               w.Divider(width: 60),
 
-              // -- HBox and VBox --
-              w.Text('HBox (gap: 1, default) & VBox', style: theme.titleMedium),
+              // -- Row and Column --
+              w.Text('Row (gap: 1, default) & Column', style: theme.titleMedium),
               w.Row(
                 gap: 4,
                 children: [
-                  w.HBox(
+                  w.Row(gap: 1, 
                     children: [
                       w.Text('H1', style: label),
                       w.Text('H2', style: label),
                       w.Text('H3', style: label),
                     ],
                   ),
-                  w.VBox(
+                  w.Column(
                     children: [
                       w.Text('V1', style: label),
                       w.Text('V2', style: label),

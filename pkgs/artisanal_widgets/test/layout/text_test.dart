@@ -2,10 +2,11 @@ import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/style.dart' as style;
 import 'package:artisanal/uv.dart' as uv;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
   Future<void> pumpLoose(Widget widget, {int? width, int? height}) {

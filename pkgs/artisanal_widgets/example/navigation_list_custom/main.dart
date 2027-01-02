@@ -1,5 +1,5 @@
 // NavigationList Custom Row Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates replacing the row body of NavigationList with itemBuilder
 // while keeping the behavior-owned keyboard navigation, typeahead, focus,
@@ -90,7 +90,7 @@ class _NavigationListCustomShowcaseState
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           child: w.Column(
             gap: 1,

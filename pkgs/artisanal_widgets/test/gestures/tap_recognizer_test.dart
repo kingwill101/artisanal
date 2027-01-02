@@ -7,8 +7,8 @@ library;
 
 import 'package:artisanal/tui.dart'
     show Cmd, MouseMsg, MouseAction, MouseButton;
-import 'package:artisanal_widgets/artisanal_widgets.dart' show Offset;
-import 'package:artisanal_widgets/artisanal_widgets.dart'
+import 'package:artisanal_widgets/widgets.dart' show Offset;
+import 'package:artisanal_widgets/widgets.dart'
     show
         TapGestureRecognizer,
         TapDownDetails,

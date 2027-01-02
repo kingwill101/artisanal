@@ -1,5 +1,5 @@
 // MarkdownText Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the MarkdownText widget rendering different Markdown content.
 // Press 't' to cycle through content tabs showing headings, formatting,
@@ -633,7 +633,7 @@ void main() => print('\u{1F44B} Thanks for exploring!');
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

@@ -1,7 +1,8 @@
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('Slider', () {

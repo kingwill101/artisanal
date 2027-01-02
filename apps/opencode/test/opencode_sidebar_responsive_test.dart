@@ -1,12 +1,13 @@
 /// OpenCode-style responsive sidebar visibility.
 library;
 
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/models/chat_model.dart';
 import 'package:opencode/src/opencode/screens/session.dart';
 import 'package:opencode/src/opencode/theme.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('ChatModel sidebar visibility (OpenCode parity)', () {
@@ -76,7 +77,7 @@ void main() {
                 mcpServers: const [McpServer('filesystem')],
               ),
               scrollController: WidgetScrollController(),
-              promptController: TextFieldController(),
+              promptController: TextEditingController(),
               statusHint: '/status',
               replayEvents: const [],
               replayHistory: const ReplayEventHistoryState(
@@ -111,7 +112,7 @@ void main() {
                 mcpServers: const [McpServer('filesystem')],
               ),
               scrollController: WidgetScrollController(),
-              promptController: TextFieldController(),
+              promptController: TextEditingController(),
               statusHint: '/status',
               replayEvents: const [],
               replayHistory: const ReplayEventHistoryState(

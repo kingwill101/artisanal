@@ -2,8 +2,9 @@ import 'package:artisanal/bubbles.dart' as bubbles;
 import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/tui.dart'
     show Cmd, Msg, MouseAction, MouseButton, MouseMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('TreeViewNode', () {

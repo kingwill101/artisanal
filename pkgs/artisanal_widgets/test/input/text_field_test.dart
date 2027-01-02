@@ -1,8 +1,9 @@
 import 'package:artisanal/bubbles.dart' show EchoMode, TextInputModel;
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -58,24 +59,24 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // TextFieldController
+  // TextEditingController
   // ---------------------------------------------------------------------------
-  group('TextFieldController', () {
+  group('TextEditingController', () {
     test('creates with default model', () {
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       expect(ctrl.model, isA<TextInputModel>());
       expect(ctrl.model.value, isEmpty);
     });
 
     test('creates with provided model', () {
       final model = TextInputModel(prompt: 'Q: ');
-      final ctrl = TextFieldController(model: model);
+      final ctrl = TextEditingController(model: model);
       expect(ctrl.model, same(model));
       expect(ctrl.model.prompt, equals('Q: '));
     });
 
     test('model value can be read and written', () {
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       expect(ctrl.model.value, isEmpty);
       ctrl.model.value = 'hello';
       expect(ctrl.model.value, equals('hello'));
@@ -120,7 +121,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       ctrl.model.value = 'preset';
 
       await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
@@ -147,7 +148,7 @@ void main() {
           theme: Theme.light(),
           child: FocusScope(
             child: TextField(
-              controller: (TextFieldController()..model.value = 'hello'),
+              controller: (TextEditingController()..model.value = 'hello'),
               prompt: '> ',
               autofocus: true,
             ),
@@ -217,7 +218,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
 
       tester.sendKey('h');
@@ -232,7 +233,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
 
       tester.sendKey('h');
@@ -250,7 +251,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
 
       ctrl.model.setText('hello world');
@@ -555,7 +556,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(TextField(controller: ctrl, autofocus: true));
 
       tester.sendKey('a');
@@ -573,7 +574,7 @@ void main() {
       addTearDown(() => tester.dispose());
 
       final fc = FocusController();
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(
         FocusScope(
           controller: fc,

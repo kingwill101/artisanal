@@ -1,6 +1,9 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal/tui.dart'
+    show CommandPaletteItem;
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('CommandPaletteItem', () {

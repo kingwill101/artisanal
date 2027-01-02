@@ -1,5 +1,5 @@
 // Sparkline Enhancements Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the new SparklineChart features:
 // - Color gradient (low → high value coloring)
@@ -73,7 +73,7 @@ class _SparklineEnhancementsShowcaseState
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

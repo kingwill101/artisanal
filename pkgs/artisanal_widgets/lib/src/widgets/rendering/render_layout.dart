@@ -1,8 +1,6 @@
 /// Minimal render objects for layout/pipeline experimentation.
-@experimental
 library;
 
-import 'package:meta/meta.dart' show experimental;
 
 import 'dart:math' as math;
 

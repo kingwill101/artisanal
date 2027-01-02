@@ -63,7 +63,7 @@ class _TextStyleShowcaseState extends w.State<TextStyleShowcase> {
         thickness: 1,
         gap: 1,
         enableHover: true,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

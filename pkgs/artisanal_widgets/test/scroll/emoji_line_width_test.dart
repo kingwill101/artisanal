@@ -1,7 +1,8 @@
 import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/uv.dart' show stringWidth;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 /// Compute visible width accounting for wide characters (CJK, emoji).
 /// Strips ANSI escapes first, then delegates to the canonical [stringWidth].

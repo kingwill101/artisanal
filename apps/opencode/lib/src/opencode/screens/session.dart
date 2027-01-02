@@ -33,7 +33,7 @@ class SessionShell extends w.StatefulWidget {
 
   final ChatModel model;
   final w.WidgetScrollController scrollController;
-  final w.TextFieldController promptController;
+  final w.TextEditingController promptController;
   final String statusHint;
 
   /// Inline agent chrome above the prompt (OpenCode session dock slot).
@@ -111,7 +111,7 @@ class SessionContentPane extends w.StatefulWidget {
 
   final ChatModel model;
   final w.WidgetScrollController scrollController;
-  final w.TextFieldController promptController;
+  final w.TextEditingController promptController;
   final String statusHint;
   final SessionAgentDock agentDock;
   final void Function()? onAgentDockDismiss;

@@ -1,5 +1,5 @@
 // Badge & StatusLine Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Badge widget with per-side padding and width calculation,
 // and the StatusLine widget with 3-region layout (left/center/right),
@@ -70,7 +70,7 @@ class _StatusLineShowcaseState extends w.State<StatusLineShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

@@ -12,7 +12,7 @@
 ///     tester.pumpWidget(MyCounterWidget());
 ///     expect(tester.find.text('count: 0'), isTrue);
 ///
-///     tester.tap(tester.find.zone('my-button'));
+///     tester.tap(tester.find.textLocation('my-button'));
 ///     tester.pump();
 ///     expect(tester.find.text('count: 1'), isTrue);
 ///   });

@@ -1,4 +1,4 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 /// Exposes protected `ChangeNotifier` members (`hasListeners`,

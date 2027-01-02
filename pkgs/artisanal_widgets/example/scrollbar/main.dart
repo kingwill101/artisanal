@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/scrollbar/main.dart
 
 import 'package:artisanal/style.dart';
@@ -71,7 +71,7 @@ class _ScrollbarDemoState extends w.State<ScrollbarDemo> {
                 end: palette.hoverThumbEnd,
               ),
               hoverThumbChar: ' ',
-              child: w.ScrollView(
+              child: w.SingleChildScrollView(
                 controller: _controller,
                 handleKeys: true,
                 child: w.Column(gap: 1, children: _buildItems(theme)),

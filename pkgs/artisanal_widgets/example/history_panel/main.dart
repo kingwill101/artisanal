@@ -7,7 +7,7 @@
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 
 void main() async {
   final app = WidgetApp(HistoryPanelShowcase());
@@ -82,7 +82,7 @@ class _HistoryPanelShowcaseState extends State<HistoryPanelShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: ScrollView(
+        child: SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: Column(

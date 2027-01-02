@@ -1,5 +1,5 @@
 // StepIndicator Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates StepIndicator with all step statuses (pending, active,
 // completed, error, skipped), descriptions, and dynamic step progression.
@@ -40,7 +40,7 @@ class _StepIndicatorShowcaseState extends w.State<StepIndicatorShowcase> {
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

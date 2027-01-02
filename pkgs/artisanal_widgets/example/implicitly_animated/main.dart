@@ -1,5 +1,5 @@
 // ImplicitlyAnimatedWidget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete
 // AnimatedBox that animates width changes. Press +/- to change width,
@@ -91,7 +91,7 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

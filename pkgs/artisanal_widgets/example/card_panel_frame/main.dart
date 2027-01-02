@@ -1,5 +1,5 @@
 // Card, PanelBox, Frame, AlertBox & Toast Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates container-style component widgets: Card, PanelBox
 // (with title and actions), Frame, AlertBox (info/success/warning/error),
@@ -68,7 +68,7 @@ class _CardPanelShowcaseState extends w.State<CardPanelShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

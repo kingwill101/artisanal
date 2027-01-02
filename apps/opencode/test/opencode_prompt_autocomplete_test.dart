@@ -1,11 +1,12 @@
 /// Regression: slash/@ autocomplete must open from TextField onChanged.
 library;
 
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/theme.dart';
 import 'package:opencode/src/opencode/widgets/prompt_input.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('typing / opens slash autocomplete overlay', () async {

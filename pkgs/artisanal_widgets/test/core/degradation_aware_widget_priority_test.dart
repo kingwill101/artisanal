@@ -1,6 +1,7 @@
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 void main() {
   group('Widget degradation policies', () {

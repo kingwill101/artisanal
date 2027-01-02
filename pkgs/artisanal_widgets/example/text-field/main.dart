@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/text-field/main.dart
 
 import 'package:artisanal/style.dart';
@@ -21,8 +21,8 @@ class TextFieldDemo extends w.StatefulWidget {
 class _TextFieldDemoState extends w.State<TextFieldDemo> {
   final w.FocusController _focus = w.FocusController();
   final w.WidgetScrollController _scrollController = w.WidgetScrollController();
-  final w.TextFieldController _nameController = w.TextFieldController();
-  final w.TextFieldController _roleController = w.TextFieldController();
+  final w.TextEditingController _nameController = w.TextEditingController();
+  final w.TextEditingController _roleController = w.TextEditingController();
   String _name = '';
   String _role = '';
 
@@ -70,7 +70,7 @@ class _TextFieldDemoState extends w.State<TextFieldDemo> {
                   : const BasicColor('#836bff'),
             ),
             hoverThumbChar: ' ',
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: _scrollController,
               handleKeys: true,
               child: w.Column(

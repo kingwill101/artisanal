@@ -1,5 +1,5 @@
 // Gesture & Mouse Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates GestureDetector (tap, drag, wheel), MouseRegion
 // (hover enter/exit), and Zone widgets with interactive feedback.
@@ -73,7 +73,7 @@ class _GestureShowcaseState extends w.State<GestureShowcase> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

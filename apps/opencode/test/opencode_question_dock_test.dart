@@ -1,11 +1,12 @@
 /// Widget tests for example-local [QuestionDock].
 library;
 
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/theme.dart';
 import 'package:opencode/src/opencode/widgets/agent/question_dock.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('QuestionDock', () {

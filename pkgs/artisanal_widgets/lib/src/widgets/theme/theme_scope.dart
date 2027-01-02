@@ -25,12 +25,3 @@ class ThemeScope extends InheritedWidget {
     return theme != oldWidget.theme;
   }
 }
-
-/// Convenience accessors for theme lookup on BuildContext.
-extension ThemeContext on BuildContext {
-  /// Returns the nearest theme from context, or the global theme.
-  Theme get theme => ThemeScope.of(this);
-
-  /// Returns the nearest theme from context, if any.
-  Theme? get maybeTheme => ThemeScope.maybeOf(this);
-}

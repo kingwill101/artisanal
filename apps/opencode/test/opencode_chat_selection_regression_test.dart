@@ -1,11 +1,12 @@
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/models/message.dart';
 import 'package:opencode/src/opencode/widgets/chat_body.dart';
 
 import 'testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
     tester.pumpWidget(LooseLayoutHost(child: child));

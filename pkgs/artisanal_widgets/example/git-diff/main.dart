@@ -1,5 +1,5 @@
 // Git Diff Viewer — Widget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates GitDiffViewer widget with a hardcoded sample diff.
 // Scroll with j/k or pgup/pgdn. Press q to quit.

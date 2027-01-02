@@ -1,5 +1,5 @@
 // TreeView Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the compatibility TreeView node API with interactive
 // expansion, keyboard navigation, icons, and a file-system-like structure.

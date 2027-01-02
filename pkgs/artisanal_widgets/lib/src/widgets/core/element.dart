@@ -981,11 +981,16 @@ class InheritedElement extends Element {
 }
 
 /// Element implementation for [StatefulWidget] nodes.
-class StatefulElement extends Element implements StateSetter {
+class StatefulElement extends Element {
   StatefulElement(StatefulWidget widget)
     : state = widget.createState(),
       super(widget) {
-    state.attach(this, context, widget);
+    state.attach(
+      markNeedsBuild: markNeedsBuild,
+      enqueueCommand: enqueueCommand,
+      context: context,
+      widget: widget,
+    );
   }
 
   @override
@@ -1000,7 +1005,6 @@ class StatefulElement extends Element implements StateSetter {
 
   final State state;
 
-  @override
   void enqueueCommand(Cmd command) {
     _owner?.queueDeferredCommand(command);
   }
@@ -1019,7 +1023,12 @@ class StatefulElement extends Element implements StateSetter {
     if (identical(widget, newWidget)) return;
     final oldWidget = widget as StatefulWidget;
     super.update(newWidget);
-    state.attach(this, context, newWidget as StatefulWidget);
+    state.attach(
+      markNeedsBuild: markNeedsBuild,
+      enqueueCommand: enqueueCommand,
+      context: context,
+      widget: newWidget as StatefulWidget,
+    );
     final cmd = state.didUpdateWidget(oldWidget);
     if (cmd != null) {
       final owner = _owner;

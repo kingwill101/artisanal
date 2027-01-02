@@ -51,7 +51,7 @@ class _OpenCodeAppState extends w.State<OpenCodeApp> {
   w.NavigatorState? _navigator;
   late ChatModel _model;
   final _scrollController = w.WidgetScrollController();
-  final _promptController = w.TextFieldController();
+  final _promptController = w.TextEditingController();
   bool _commandPaletteOpen = false;
   String _currentThemeName = openCodeDefaultThemeName;
   List<String> _themeOptions = const [openCodeDefaultThemeName];

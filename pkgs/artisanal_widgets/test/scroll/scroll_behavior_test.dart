@@ -102,7 +102,7 @@ void main() {
             controller: controller,
             child: w.Text(content),
           ),
-          'scroll' => w.ScrollView(
+          'scroll' => w.SingleChildScrollView(
             controller: controller,
             child: w.Text(content),
           ),

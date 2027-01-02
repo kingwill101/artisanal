@@ -1,5 +1,5 @@
 // BlockFocus Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates blocking keyboard events from reaching child widgets.
 // Toggle blocking on/off with 'b' and observe key events being consumed
@@ -93,7 +93,7 @@ class _BlockFocusDemoState extends w.State<BlockFocusDemo> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

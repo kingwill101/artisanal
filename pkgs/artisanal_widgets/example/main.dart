@@ -70,7 +70,9 @@ void _trace(String msg) {
 // Wrap the showcase in an Overlay so floating widgets like Tooltip and
 // PopupMenuButton can paint above the gallery without reflowing its layout.
 tui.Widget _galleryRoot() => tui.Overlay(
-  initialEntries: [tui.OverlayEntry(builder: (_) => AppWidget())],
+  initialEntries: [
+    tui.OverlayEntry(builder: (_) => tui.Navigator(home: AppWidget())),
+  ],
 );
 
 void main() async {
@@ -111,8 +113,8 @@ class _AppWidgetState extends tui.State<AppWidget> {
   int _demoTabIndex = 0;
   String _popupRegion = 'None';
   final tui.FocusController _editorFocus = tui.FocusController();
-  final tui.TextFieldController _editorTitleController =
-      tui.TextFieldController();
+  final tui.TextEditingController _editorTitleController =
+      tui.TextEditingController();
   final tui.TextAreaController _editorBodyController = tui.TextAreaController(
     text: _initialEditorBodyText,
   );
@@ -133,7 +135,6 @@ class _AppWidgetState extends tui.State<AppWidget> {
   bool _accordionExpanded = true;
   bool _accentExpanded = true;
   bool _paletteOpen = false;
-  bool _modalOpen = false;
   bool _drawerOpen = false;
   double _progressValue = 0.35;
   String _lastAction = 'None';
@@ -153,64 +154,64 @@ class _AppWidgetState extends tui.State<AppWidget> {
     tui.SelectOption(label: 'Gamma', value: 'Gamma'),
   ];
 
-  static const List<tui.CommandPaletteItem> _paletteItems = [
-    tui.CommandPaletteItem(
+  static const List<runtime.CommandPaletteItem> _paletteItems = [
+    runtime.CommandPaletteItem(
       id: 'nav.layout',
       label: 'Go to Layout tab',
       shortcut: '1',
       group: 'Navigate',
       tags: ['tab', 'layout', 'row', 'column'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'nav.theme',
       label: 'Go to Theme tab',
       shortcut: '2',
       group: 'Navigate',
       tags: ['tab', 'theme', 'colors'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'nav.stack',
       label: 'Go to Stack tab',
       shortcut: '3',
       group: 'Navigate',
       tags: ['tab', 'stack', 'positioned'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'nav.components',
       label: 'Go to Components tab',
       shortcut: '4',
       group: 'Navigate',
       tags: ['tab', 'components', 'widgets'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'theme.next',
       label: 'Next theme palette',
       shortcut: ']',
       group: 'Theme',
       tags: ['palette', 'preset', 'color', 'dark', 'light'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'theme.prev',
       label: 'Previous theme palette',
       shortcut: '[',
       group: 'Theme',
       tags: ['palette', 'preset', 'color', 'dark', 'light'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'counter.increment',
       label: 'Increment counter',
       shortcut: '+',
       group: 'Demo',
       tags: ['counter', 'plus', 'add'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'counter.decrement',
       label: 'Decrement counter',
       shortcut: '-',
       group: 'Demo',
       tags: ['counter', 'minus', 'subtract'],
     ),
-    tui.CommandPaletteItem(
+    runtime.CommandPaletteItem(
       id: 'app.quit',
       label: 'Quit',
       shortcut: 'q',
@@ -1271,7 +1272,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
   }
 
   tui.Widget _panelOverlays() {
-    final modalDialog = tui.Card(
+    tui.Widget modalDialog(tui.BuildContext dialogContext) => tui.Card(
       padding: const tui.EdgeInsets.all(1),
       child: tui.Column(
         gap: 1,
@@ -1282,7 +1283,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
             label: 'Close',
             size: tui.ButtonSize.small,
             onPressed: () {
-              setState(() => _modalOpen = false);
+              tui.Navigator.of(dialogContext).pop();
               return null;
             },
           ),
@@ -1335,7 +1336,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
                 label: 'Open',
                 size: tui.ButtonSize.small,
                 onPressed: () {
-                  setState(() => _modalOpen = true);
+                  tui.Dialog.show<void>(context, contentBuilder: modalDialog);
                   return null;
                 },
               ),
@@ -1423,15 +1424,6 @@ class _AppWidgetState extends tui.State<AppWidget> {
       drawer: drawerPanel,
       child: layeredPreview,
     );
-    layeredPreview = tui.Modal(
-      open: _modalOpen,
-      onDismiss: () {
-        setState(() => _modalOpen = false);
-        return null;
-      },
-      dialog: modalDialog,
-      child: layeredPreview,
-    );
 
     return tui.PanelBox(title: 'Overlays + Tooltip', child: layeredPreview);
   }
@@ -1488,7 +1480,7 @@ class _AppWidgetState extends tui.State<AppWidget> {
     );
   }
 
-  runtime.Cmd? _runPaletteCommand(tui.CommandPaletteItem item) {
+  runtime.Cmd? _runPaletteCommand(runtime.CommandPaletteItem item) {
     setState(() => _paletteOpen = false);
     switch (item.id) {
       case 'nav.layout':

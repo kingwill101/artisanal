@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import '../rendering/rendering.dart';
-import '../theme.dart';
-import '../style.dart';
+import '../theme/theme.dart';
+import 'package:artisanal/style.dart';
 import 'enums.dart';
 
 class TextSpan {

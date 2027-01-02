@@ -1,5 +1,5 @@
 // Tint Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Tint widget with different colors and opacity levels.
 // Cycle through colors with 'c' and adjust opacity with +/-.
@@ -103,7 +103,7 @@ class _TintDemoState extends w.State<TintDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

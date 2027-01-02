@@ -1,5 +1,5 @@
 // SplitView & Sidebar Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates SplitView (horizontal/vertical with flex ratios),
 // Sidebar (left/right side panels with fixed width).
@@ -68,7 +68,7 @@ class _SplitViewShowcaseState extends w.State<SplitViewShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

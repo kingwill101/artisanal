@@ -10,16 +10,13 @@
 /// - `package:artisanal_widgets/selection.dart`
 /// - `package:artisanal_widgets/testing.dart`
 ///
-/// The legacy `package:artisanal_widgets/artisanal_widgets.dart` entrypoint
-/// remains available for backward compatibility and still exposes additional
-/// experimental internals and modules.
 ///
 /// {@category TUI}
 library;
 
 export 'src/widgets/core/key.dart';
 export 'src/widgets/core/widget.dart';
-export 'src/widgets/core/framework.dart' hide StateSetter;
+export 'src/widgets/core/framework.dart';
 export 'src/widgets/focus/focus.dart';
 export 'src/widgets/app/widget_app.dart';
 export 'src/widgets/app/artisanal_app.dart';
@@ -37,7 +34,6 @@ export 'src/widgets/layout/block_focus.dart';
 export 'src/widgets/components/components_widgets.dart';
 export 'src/widgets/components/overlay.dart';
 export 'src/widgets/chords/chords.dart';
-export 'src/widgets/render_object.dart';
 export 'src/widgets/rendering/rendering.dart';
 
 export 'package:artisanal/runtime.dart' show ZoneInBoundsMsg;

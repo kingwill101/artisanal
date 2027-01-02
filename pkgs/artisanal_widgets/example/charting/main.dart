@@ -1,5 +1,5 @@
 // Charting Widgets Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates all chart types: Sparkline, Line, Bar, Heatmap, Pie, and
 // Ribbon. Uses tabs to switch between charts. The Line chart tab also

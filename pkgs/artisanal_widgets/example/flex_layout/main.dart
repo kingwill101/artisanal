@@ -1,5 +1,5 @@
 // Flex Layout Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Flexible, Expanded, Flex, and Spacer widgets.
 // Shows how flex distribution works in Row and Column.
@@ -69,7 +69,7 @@ class _FlexShowcaseState extends w.State<FlexShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

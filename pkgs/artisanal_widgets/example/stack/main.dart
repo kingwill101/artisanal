@@ -1,5 +1,5 @@
 // Stack & Overlay Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Stack, Positioned, Visibility, and Opacity widgets.
 //
@@ -70,7 +70,7 @@ class _StackShowcaseState extends w.State<StackShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

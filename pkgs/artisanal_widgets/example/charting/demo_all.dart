@@ -9,7 +9,7 @@ import 'dart:math' as math;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/charting.dart';
 
 void main() async {
   await tui.runProgram(WidgetApp(_DemoAllApp()), options: [.fullScreen()]);

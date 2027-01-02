@@ -9,8 +9,11 @@
 library;
 
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/src/widgets/app/performance.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('WidgetFrameTiming', () {

@@ -13,10 +13,10 @@ import 'package:artisanal/runtime.dart' hide ScrollBehavior;
 import 'package:artisanal/style.dart' show Color, Style;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/core/element.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+import '../core/framework.dart';
 import 'package:artisanal_widgets/src/widgets/rendering/render_object.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/scroll_widgets.dart'
+import '../scroll/scroll_widgets.dart'
     show
         ScrollController,
         WidgetScrollController,
@@ -24,7 +24,7 @@ import 'package:artisanal_widgets/src/widgets/scroll_widgets.dart'
         ScrollBehavior,
         ScrollBehaviorScope,
         ScrollWheelAccumulator;
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+import '../theme/theme_scope.dart';
 import 'package:artisanal_widgets/src/widgets/gestures/events.dart';
 import 'package:artisanal_widgets/src/widgets/gestures/hit_testing.dart';
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';

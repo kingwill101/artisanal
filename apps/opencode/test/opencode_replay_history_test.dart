@@ -1,5 +1,5 @@
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
@@ -29,7 +29,7 @@ void main() {
         child: SessionContentPane(
           model: model,
           scrollController: w.WidgetScrollController(),
-          promptController: w.TextFieldController(),
+          promptController: w.TextEditingController(),
           statusHint: '/status',
           replayHistory: const w.ReplayEventHistoryState(
             mode: w.ReplayEventHistoryMode.grouped,

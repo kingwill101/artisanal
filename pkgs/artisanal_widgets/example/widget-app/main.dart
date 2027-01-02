@@ -1,5 +1,5 @@
 // WidgetApp Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Run with: dart run example/widget-app/main.dart
 
@@ -63,7 +63,7 @@ class _CounterAppState extends w.State<CounterApp> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

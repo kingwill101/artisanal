@@ -382,7 +382,7 @@ class _ImageProbeAppState extends w.State<ImageProbeApp> {
       child: w.Scrollbar(
         controller: _scrollController,
         thickness: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

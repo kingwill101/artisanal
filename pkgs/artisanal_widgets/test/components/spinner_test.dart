@@ -2,8 +2,9 @@ library;
 
 import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 class _DelayedSpinnerMountHost extends StatefulWidget {
   _DelayedSpinnerMountHost();

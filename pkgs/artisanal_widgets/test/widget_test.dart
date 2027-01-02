@@ -1,6 +1,6 @@
 import 'package:artisanal/tui.dart' show Cmd, Msg;
 import 'package:artisanal/style.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -80,9 +80,9 @@ void main() {
     });
   });
 
-  group('HBox', () {
+  group('Row', () {
     test('joins children horizontally', () {
-      final row = HBox(children: [Label('A'), Label('B'), Label('C')]);
+      final row = Row(gap: 1, children: [Label('A'), Label('B'), Label('C')]);
 
       final output = row.view() as String;
       expect(output, contains('A'));
@@ -91,7 +91,7 @@ void main() {
     });
 
     test('respects gap', () {
-      final row = HBox(gap: 3, children: [Label('A'), Label('B')]);
+      final row = Row(gap: 3, children: [Label('A'), Label('B')]);
 
       final output = row.view() as String;
       // Gap of 3 spaces between A and B
@@ -99,21 +99,21 @@ void main() {
     });
 
     test('empty children returns empty string', () {
-      final row = HBox(children: []);
+      final row = Row(gap: 1, children: []);
       expect(row.view(), equals(''));
     });
 
     test('children are accessible', () {
       final a = Label('A');
       final b = Label('B');
-      final row = HBox(children: [a, b]);
+      final row = Row(gap: 1, children: [a, b]);
       expect(row.children, equals([a, b]));
     });
   });
 
-  group('VBox', () {
+  group('Column', () {
     test('joins children vertically', () {
-      final col = VBox(children: [Label('Line 1'), Label('Line 2')]);
+      final col = Column(children: [Label('Line 1'), Label('Line 2')]);
 
       final output = col.view() as String;
       final lines = output.split('\n');
@@ -121,7 +121,7 @@ void main() {
     });
 
     test('respects gap', () {
-      final col = VBox(gap: 1, children: [Label('A'), Label('B')]);
+      final col = Column(gap: 1, children: [Label('A'), Label('B')]);
 
       final output = col.view() as String;
       final lines = output.split('\n');
@@ -130,7 +130,7 @@ void main() {
     });
 
     test('empty children returns empty string', () {
-      final col = VBox(children: []);
+      final col = Column(children: []);
       expect(col.view(), equals(''));
     });
   });
@@ -277,11 +277,11 @@ void main() {
   });
 
   group('Composition', () {
-    test('nested HBox and VBox', () {
-      final layout = VBox(
+    test('nested Row and Column', () {
+      final layout = Column(
         children: [
           Label('Header'),
-          HBox(children: [Label('Left'), Label('Right')]),
+          Row(gap: 1, children: [Label('Left'), Label('Right')]),
           Label('Footer'),
         ],
       );
@@ -293,10 +293,10 @@ void main() {
       expect(output, contains('Footer'));
     });
 
-    test('Container with HBox child', () {
+    test('Container with Row child', () {
       final layout = Container(
         padding: const EdgeInsets.symmetric(horizontal: 1),
-        child: HBox(children: [Label('A'), Label('B')]),
+        child: Row(gap: 1, children: [Label('A'), Label('B')]),
       );
 
       final output = layout.view() as String;

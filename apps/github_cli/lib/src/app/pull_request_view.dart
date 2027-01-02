@@ -860,7 +860,7 @@ final class _GithubPullRequestViewState extends w.State<GithubPullRequestView> {
                 maxHeight: 24,
                 items: _uiState.commandPaletteOpen
                     ? _commandItems.build()
-                    : const <w.CommandPaletteItem>[],
+                    : const <tui.CommandPaletteItem>[],
                 onDismiss: _closeCommandPalette,
                 child: w.Builder(
                   builder: (context) {

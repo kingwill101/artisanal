@@ -1,5 +1,5 @@
 // ProgressIndicator & SpinnerIndicator Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates ProgressIndicator with value, custom chars, labels,
 // colors, and SpinnerIndicator with different frame sets.
@@ -68,7 +68,7 @@ class _ProgressSpinnerShowcaseState extends w.State<ProgressSpinnerShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

@@ -1,9 +1,9 @@
 library;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -599,10 +599,10 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // ThemeScope — context extensions
+  // ThemeScope — scope lookup from build
   // ---------------------------------------------------------------------------
-  group('ThemeScope context extension', () {
-    test('context.theme works inside ThemeScope', () async {
+  group('ThemeScope.of from build', () {
+    test('ThemeScope.of works inside ThemeScope', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
         await tester.pumpWidget(
@@ -704,11 +704,11 @@ class _ThemeReaderWidget extends StatelessWidget {
   }
 }
 
-/// A test widget that uses the context.theme extension.
+/// A test widget that reads the theme via ThemeScope.of(context).
 class _ContextThemeWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
+    final theme = ThemeScope.of(context);
     // Prove it works by rendering with theme
     return Text('has-theme', style: theme.bodyMedium);
   }

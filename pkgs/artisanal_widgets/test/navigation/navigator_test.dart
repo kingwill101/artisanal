@@ -1,6 +1,6 @@
 import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
@@ -283,17 +283,15 @@ void main() {
       expect(route.overlayEntries.first.maintainState, isTrue);
     });
 
-    test('ModalRoute creates two overlay entries (barrier + content)', () {
-      final route = w.ModalRoute(
+    test('DialogRoute creates one overlay entry (barrier + content frame)', () {
+      final route = w.DialogRoute(
         builder: (_) => w.Text('modal'),
         settings: w.RouteSettings(name: '/modal'),
       );
       route.install();
-      expect(route.overlayEntries.length, 2);
-      // Barrier is non-opaque.
+      expect(route.overlayEntries.length, 1);
+      // The dialog frame is non-opaque (it's a positioned overlay).
       expect(route.overlayEntries.first.opaque, isFalse);
-      // Content is non-opaque (it's a positioned overlay).
-      expect(route.overlayEntries.last.opaque, isFalse);
     });
 
     test('Route.canPop defaults to true', () {

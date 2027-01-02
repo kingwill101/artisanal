@@ -1,5 +1,5 @@
 // Theme & MediaQuery Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Theme (dark/light/adaptive), ThemeScope for propagating
 // themes down the widget tree, theme color palette, typography styles,
@@ -77,7 +77,7 @@ class _ThemeShowcaseState extends w.State<ThemeShowcase> {
                   : const BasicColor('#836bff'),
             ),
             hoverThumbChar: ' ',
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: _scrollController,
               handleKeys: true,
               child: w.Column(

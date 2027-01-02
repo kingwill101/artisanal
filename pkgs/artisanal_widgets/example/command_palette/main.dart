@@ -1,5 +1,5 @@
 // Command Palette Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the CommandPalette widget with Bayesian scoring, tag
 // matching, and incremental filtering. Open with Ctrl+P or 'p'.
@@ -34,101 +34,101 @@ class _CommandPaletteShowcaseState extends w.State<CommandPaletteShowcase> {
 
   static const _commands = [
     // Session
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'New Session',
       shortcut: 'ctrl+n',
       group: 'Session',
       tags: ['create', 'start', 'begin'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Session List',
       shortcut: 'ctrl+l',
       group: 'Session',
       tags: ['browse', 'history'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Clear Messages',
       group: 'Session',
       tags: ['reset', 'empty', 'wipe'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Exit',
       shortcut: 'ctrl+c',
       group: 'Session',
       tags: ['quit', 'close', 'end'],
     ),
     // View
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Toggle Sidebar',
       shortcut: 'ctrl+b',
       group: 'View',
       tags: ['panel', 'hide', 'show'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Toggle Theme',
       group: 'View',
       tags: ['dark', 'light', 'color', 'appearance'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Zoom In',
       shortcut: 'ctrl++',
       group: 'View',
       tags: ['increase', 'bigger', 'font'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Zoom Out',
       shortcut: 'ctrl+-',
       group: 'View',
       tags: ['decrease', 'smaller', 'font'],
     ),
     // File
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Open File',
       shortcut: 'ctrl+o',
       group: 'File',
       tags: ['load', 'read', 'browse'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Save File',
       shortcut: 'ctrl+s',
       group: 'File',
       tags: ['write', 'persist', 'disk'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Save All',
       shortcut: 'ctrl+shift+s',
       group: 'File',
       tags: ['write', 'persist', 'batch'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Go Dashboard',
       group: 'Navigate',
       tags: ['home', 'overview', 'stats'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Go to Line',
       shortcut: 'ctrl+g',
       group: 'Navigate',
       tags: ['jump', 'goto', 'number'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Git Diff',
       group: 'Git',
       tags: ['version', 'changes', 'vcs'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Git Commit',
       shortcut: 'ctrl+enter',
       group: 'Git',
       tags: ['version', 'save', 'vcs'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Settings',
       shortcut: 'ctrl+,',
       group: 'Preferences',
       tags: ['config', 'options', 'customize'],
     ),
-    w.CommandPaletteItem(
+    tui.CommandPaletteItem(
       label: 'Keyboard Shortcuts',
       shortcut: 'ctrl+k ctrl+s',
       group: 'Preferences',
@@ -197,7 +197,7 @@ class _CommandPaletteShowcaseState extends w.State<CommandPaletteShowcase> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

@@ -1,5 +1,5 @@
 // TUIErrorWidget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the TUIErrorWidget for displaying error messages with
 // optional details and icon. Press 'd' to toggle details, 'i' to toggle icon.
@@ -89,7 +89,7 @@ class _ErrorWidgetDemoState extends w.State<ErrorWidgetDemo> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

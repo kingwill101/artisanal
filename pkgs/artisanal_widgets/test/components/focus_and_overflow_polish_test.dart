@@ -6,9 +6,15 @@ library;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/bubbles.dart' show TextInputModel;
-import 'package:artisanal/tui.dart' show Cmd, Key, KeyMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart' hide Key;
+import 'package:artisanal/tui.dart'
+    show
+        Cmd,
+        CommandPaletteItem,
+        Key,
+        KeyMsg;
+import 'package:artisanal_widgets/widgets.dart' hide Key;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 /// Hover, then keyboard-focus [id]; focus must differ from hover, keep
 /// [label] in place, and clearing focus must restore the hover frame.
@@ -801,7 +807,7 @@ void main() {
       addTearDown(tester.dispose);
       await tester.pumpWidget(
         TextField(
-          controller: TextFieldController()..text = 'a',
+          controller: TextEditingController()..text = 'a',
           autofocus: true,
           suggestions: const ['alpha', 'alpine'],
         ),
@@ -1812,62 +1818,6 @@ void main() {
       }
     });
 
-    test('FadeModalBarrier dismisses with unconsumed Escape', () async {
-      final tester = WidgetTester(screenWidth: 30, screenHeight: 10);
-      addTearDown(tester.dispose);
-      var dismissed = 0;
-      await tester.pumpWidget(
-        FadeModalBarrier(
-          visible: true,
-          onDismiss: () {
-            dismissed++;
-            return null;
-          },
-          child: Center(child: Text('DialogBody')),
-        ),
-      );
-      tester.sendSpecialKey(KeyType.escape);
-      expect(dismissed, 1);
-    });
-
-    test('DialogStack Escape reaches the dialog before popping', () async {
-      final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
-      addTearDown(tester.dispose);
-      var cancelled = 0;
-      await tester.pumpWidget(
-        DialogStack(
-          child: Builder(
-            builder: (context) => Focusable(
-              focusId: 'pusher',
-              autofocus: true,
-              onKey: (msg) {
-                if (msg.key.type == KeyType.enter) {
-                  DialogStack.of(context).push(
-                    DialogConfirm(
-                      title: 'Delete item?',
-                      onConfirm: () => null,
-                      onCancel: () {
-                        cancelled++;
-                        return null;
-                      },
-                    ),
-                  );
-                  return Cmd.none();
-                }
-                return null;
-              },
-              child: Text('PressEnter'),
-            ),
-          ),
-        ),
-      );
-      tester.sendSpecialKey(KeyType.enter);
-      expect(plain(tester.view), contains('Delete item?'));
-      tester.sendSpecialKey(KeyType.escape);
-      expect(cancelled, 1, reason: 'dialog’s own Escape handler runs first');
-      expect(plain(tester.view), isNot(contains('Delete item?')));
-    });
-
     test('TreeView without node values fails with guidance', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
@@ -1932,77 +1882,6 @@ void main() {
       isFalse,
       reason: 'teardown must not strand a dirty registration',
     );
-  });
-
-  test('DialogStack callback pop is not doubled by the fallback', () async {
-    final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
-    addTearDown(tester.dispose);
-    var cancelled = 0;
-    await tester.pumpWidget(
-      DialogStack(
-        child: Builder(
-          builder: (context) => Focusable(
-            focusId: 'pusher',
-            autofocus: true,
-            onKey: (msg) {
-              if (msg.key.type == KeyType.enter) {
-                final stack = DialogStack.of(context);
-                stack.push(Text('DialogA'));
-                stack.push(
-                  Builder(
-                    builder: (ctx) => DialogConfirm(
-                      title: 'DialogB',
-                      onConfirm: () => null,
-                      onCancel: () {
-                        cancelled++;
-                        DialogStack.of(ctx).pop();
-                        return null;
-                      },
-                    ),
-                  ),
-                );
-                return Cmd.none();
-              }
-              return null;
-            },
-            child: Text('PressEnter'),
-          ),
-        ),
-      ),
-    );
-    tester.sendSpecialKey(KeyType.enter);
-    expect(plain(tester.view), contains('DialogB'));
-    tester.sendSpecialKey(KeyType.escape);
-    expect(cancelled, 1);
-    expect(plain(tester.view), isNot(contains('DialogB')));
-    expect(
-      plain(tester.view),
-      contains('DialogA'),
-      reason: 'one Escape removes only the top dialog',
-    );
-  });
-
-  test('Modal Escape never reaches the frozen background', () async {
-    final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
-    addTearDown(tester.dispose);
-    var bgKeys = 0;
-    await tester.pumpWidget(
-      Modal(
-        open: true,
-        dialog: Text('DLG'),
-        onDismiss: () => null,
-        child: KeyboardListener(
-          onKey: (msg) {
-            bgKeys++;
-            return Cmd.none();
-          },
-          child: Text('BG'),
-        ),
-      ),
-    );
-    tester.sendSpecialKey(KeyType.escape);
-    expect(bgKeys, 0, reason: 'background is shielded while modal open');
-    expect(plain(tester.view), contains('DLG'));
   });
 
   test('nested Drawers: Escape dismisses only the visible drawer', () async {

@@ -33,15 +33,6 @@ abstract class BuildContext {
   void dispatchToSubtree(Msg msg) {}
 }
 
-@internal
-abstract class StateSetter {
-  /// Marks the owning element as needing rebuild.
-  void markNeedsBuild();
-
-  /// Queues a runtime command to be executed outside tree reconciliation.
-  void enqueueCommand(Cmd command);
-}
-
 /// A widget with a build method and no mutable state.
 abstract class StatelessWidget extends Widget {
   /// Creates a stateless widget.
@@ -78,10 +69,11 @@ abstract class State<T extends StatefulWidget> {
 
   /// The build context for this state.
   late BuildContext context;
-  StateSetter? _element;
+  void Function()? _onMarkNeedsBuild;
+  void Function(Cmd)? _onEnqueueCommand;
 
   /// Whether this state is currently mounted in the element tree.
-  bool get mounted => _element != null;
+  bool get mounted => _onMarkNeedsBuild != null;
 
   /// Called when the state is inserted into the tree.
   @mustCallSuper
@@ -129,26 +121,33 @@ abstract class State<T extends StatefulWidget> {
   /// asynchronous completions and listenable callbacks.
   void setState(void Function() fn) {
     fn();
-    _element?.markNeedsBuild();
+    _onMarkNeedsBuild?.call();
   }
 
   /// Schedules a runtime effect from a lifecycle callback that cannot return a
   /// [Cmd], such as [didChangeDependencies]. The widget app executes the
   /// command through its normal event loop after reconciliation finishes.
   void schedule(Cmd command) {
-    _element?.enqueueCommand(command);
+    _onEnqueueCommand?.call(command);
   }
 
   @internal
-  void attach(StateSetter element, BuildContext context, T widget) {
-    _element = element;
+  void attach({
+    required void Function() markNeedsBuild,
+    void Function(Cmd)? enqueueCommand,
+    required BuildContext context,
+    required T widget,
+  }) {
+    _onMarkNeedsBuild = markNeedsBuild;
+    _onEnqueueCommand = enqueueCommand;
     this.context = context;
     this.widget = widget;
   }
 
   @internal
   void detach() {
-    _element = null;
+    _onMarkNeedsBuild = null;
+    _onEnqueueCommand = null;
   }
 }
 

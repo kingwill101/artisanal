@@ -1,5 +1,5 @@
 // DecisionCard Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the DecisionCard widget with all 4 progressive-disclosure
 // levels: traffic-light badge, plain-English explanation, evidence terms,
@@ -68,7 +68,7 @@ class _DecisionCardShowcaseState extends w.State<DecisionCardShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

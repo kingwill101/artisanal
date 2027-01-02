@@ -1,5 +1,5 @@
 // ColoredBox Widget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates using ColoredBox to apply background colors to child widgets.
 //
@@ -64,7 +64,7 @@ class _ColoredBoxExampleState extends w.State<ColoredBoxExample> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

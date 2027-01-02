@@ -216,7 +216,7 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
         thumbChar: ' ',
         trackUsesBackground: true,
         thumbUsesBackground: true,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(
@@ -242,7 +242,7 @@ class _SelectionShowcaseState extends w.State<SelectionShowcase> {
                     thumbChar: ' ',
                     trackUsesBackground: true,
                     thumbUsesBackground: true,
-                    child: w.ScrollView(
+                    child: w.SingleChildScrollView(
                       controller: _snapshotScrollController,
                       handleKeys: true,
                       child: w.Text(previewText, style: bodyStyle),

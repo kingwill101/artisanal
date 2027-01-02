@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/scroll/main.dart
 
 import 'package:artisanal/tui.dart' as tui;
@@ -63,7 +63,7 @@ class _ScrollDemoState extends w.State<ScrollDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _outerScrollController,
           handleKeys: true,
           enableSelection: true,

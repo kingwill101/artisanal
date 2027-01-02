@@ -1,5 +1,5 @@
 // FilterChip Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates multi-selection behavior with FilterChip.
 //

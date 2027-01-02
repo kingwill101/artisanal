@@ -1,5 +1,5 @@
 // Tabs, Breadcrumbs & Pagination Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Tabs with TabItem, Breadcrumbs with BreadcrumbItem,
 // and Pagination with interactive page switching.
@@ -77,7 +77,7 @@ class _TabsNavShowcaseState extends w.State<TabsNavShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

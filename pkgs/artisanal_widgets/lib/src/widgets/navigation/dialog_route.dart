@@ -27,9 +27,8 @@ import 'route_settings.dart' show RouteSettings;
 
 /// A route that displays a modal dialog with an animated barrier.
 ///
-/// Unlike [ModalRoute] which uses a separate [FadeModalBarrier] with its own
-/// [AnimationController], [DialogRoute] owns the animation and renders both
-/// the barrier and the dialog in a single overlay entry.
+/// [DialogRoute] owns the animation and renders both the barrier and the
+/// dialog in a single overlay entry.
 ///
 /// This provides a more Flutter-like dialog experience with coordinated
 /// barrier and content animation, theme capture, and safe area support.

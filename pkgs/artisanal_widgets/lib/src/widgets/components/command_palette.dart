@@ -12,20 +12,11 @@ import 'package:artisanal/tui.dart' as core;
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Border;
 
-/// Compatibility alias for the shared Artisanal palette item.
-typedef CommandPaletteItem = core.CommandPaletteItem;
-
-/// Compatibility alias for the shared Artisanal scored match.
-typedef CommandPaletteMatch = core.CommandPaletteMatch;
-
-/// Compatibility alias for the shared Artisanal palette controller.
-typedef CommandPaletteController = core.CommandPaletteController;
-
 /// A searchable, grouped list displayed in a modal overlay.
 ///
 /// Modeled after VS Code's command palette / Ctrl+P picker. Matching,
 /// selection, and the visible window are owned by Artisanal's
-/// [CommandPaletteController] so TEA and widget hosts rank items identically.
+/// [core.CommandPaletteController] so TEA and widget hosts rank items identically.
 ///
 /// This widget keeps mouse hit-testing, focus trapping, and theme chrome.
 /// Keyboard-only hosts can instead paint [core.renderCommandPaletteBody]
@@ -45,9 +36,9 @@ typedef CommandPaletteController = core.CommandPaletteController;
 ///   open: _showPalette,
 ///   title: 'Commands',
 ///   items: [
-///     CommandPaletteItem(label: 'Open File', shortcut: 'ctrl+o', group: 'File', tags: ['open', 'load']),
-///     CommandPaletteItem(label: 'Save', shortcut: 'ctrl+s', group: 'File', tags: ['write', 'persist']),
-///     CommandPaletteItem(label: 'Find', shortcut: 'ctrl+f', group: 'Edit', tags: ['search']),
+///     core.CommandPaletteItem(label: 'Open File', shortcut: 'ctrl+o', group: 'File', tags: ['open', 'load']),
+///     core.CommandPaletteItem(label: 'Save', shortcut: 'ctrl+s', group: 'File', tags: ['write', 'persist']),
+///     core.CommandPaletteItem(label: 'Find', shortcut: 'ctrl+f', group: 'Edit', tags: ['search']),
 ///   ],
 ///   onDismiss: () { setState(() => _showPalette = false); return null; },
 ///   child: myAppContent,
@@ -79,7 +70,7 @@ class CommandPalette extends StatefulWidget {
   final Widget child;
 
   /// Available items to display and filter.
-  final List<CommandPaletteItem> items;
+  final List<core.CommandPaletteItem> items;
 
   /// Whether the palette is visible.
   final bool open;
@@ -94,7 +85,7 @@ class CommandPalette extends StatefulWidget {
   final CmdCallback? onDismiss;
 
   /// Called when an item is selected. Receives the selected item.
-  final ValueCmdCallback<CommandPaletteItem>? onSelect;
+  final ValueCmdCallback<core.CommandPaletteItem>? onSelect;
 
   /// Background color override.
   final Color? background;
@@ -122,7 +113,7 @@ class CommandPalette extends StatefulWidget {
 
   /// Optional preview pane rendered beside the list for the
   /// selected item. Returning null hides the preview for that item.
-  final Widget? Function(CommandPaletteItem item)? previewBuilder;
+  final Widget? Function(core.CommandPaletteItem item)? previewBuilder;
 
   /// Width of the preview pane when [previewBuilder] is provided.
   final int previewWidth;
@@ -134,8 +125,8 @@ class CommandPalette extends StatefulWidget {
   /// explainable evidence.
   ///
   /// Public for testing and parity-validation workflows.
-  static List<CommandPaletteMatch> matchItems(
-    List<CommandPaletteItem> items,
+  static List<core.CommandPaletteMatch> matchItems(
+    List<core.CommandPaletteItem> items,
     String query,
   ) => core.matchCommandPaletteItems(items, query);
 }
@@ -147,7 +138,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   int get _selectedIndex => _paletteController.selectedIndex;
   set _selectedIndex(int value) => _paletteController.selectedIndex = value;
 
-  List<CommandPaletteItem> get _filteredItems =>
+  List<core.CommandPaletteItem> get _filteredItems =>
       _paletteController.filteredItems;
 
   @override
@@ -466,7 +457,9 @@ class _CommandPaletteState extends State<CommandPalette> {
     // FocusScope trap (via Modal) + autofocus so search steals from prompt.
     final dialog = ClipRect(
       child: SizedBox(
-        width: paletteWidth + (previewWidget == null ? 0 : widget.previewWidth + 1),
+        width:
+            paletteWidth +
+            (previewWidget == null ? 0 : widget.previewWidth + 1),
         child: Container(
           color: bg,
           child: widget_frame.Frame(

@@ -1,5 +1,5 @@
 // Form Inputs Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Checkbox, Radio, Switch, and Select widgets
 // with interactive state management, plus a scrollable log
@@ -86,7 +86,7 @@ class _InputShowcaseState extends w.State<InputShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

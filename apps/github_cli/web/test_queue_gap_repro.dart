@@ -1,6 +1,6 @@
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/app.dart' show runWidgetApp;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:github_cli/src/app/theme.dart';
 import 'package:github_cli/src/models/display_item.dart';
 import 'package:github_cli/src/models/overview.dart';

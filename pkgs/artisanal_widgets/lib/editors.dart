@@ -21,7 +21,6 @@ export 'src/widgets/input/input_widgets.dart'
         TextSelection,
         TextEditingValue,
         TextEditingController,
-        TextFieldController,
         TextAreaController,
         SelectableTextFieldView,
         SelectableTextAreaView,

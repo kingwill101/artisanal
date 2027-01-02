@@ -1,6 +1,6 @@
 import 'package:artisanal/style.dart' show AdaptiveColor, BasicColor;
 import 'package:artisanal/tui.dart' show View;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 

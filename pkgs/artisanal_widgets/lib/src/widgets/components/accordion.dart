@@ -1,9 +1,9 @@
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+import '../core/framework.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+import '../theme/theme_scope.dart';
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 /// An expandable/collapsible section with a header.

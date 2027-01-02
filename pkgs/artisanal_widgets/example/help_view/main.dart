@@ -68,7 +68,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

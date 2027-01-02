@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:artisanal/style.dart' show Layout;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal/tui.dart'
     show BackgroundColorMsg, KeyMsg, View, WindowSizeMsg;

@@ -35,7 +35,7 @@ import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart';
 import 'selection_text_utils.dart';
-import '../style.dart';
+import 'package:artisanal/style.dart';
 import '../theme/theme.dart' show Theme, currentTheme;
 import '../theme/theme_scope.dart';
 part 'selectable_markdown_text.dart';

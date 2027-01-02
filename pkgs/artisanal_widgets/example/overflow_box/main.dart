@@ -1,5 +1,5 @@
 // OverflowBox & SizedOverflowBox Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates how OverflowBox overrides child constraints and how
 // SizedOverflowBox provides a fixed size while allowing children to overflow.
@@ -77,7 +77,7 @@ class _OverflowBoxDemoState extends w.State<OverflowBoxDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

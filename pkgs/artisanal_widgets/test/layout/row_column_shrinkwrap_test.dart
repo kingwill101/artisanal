@@ -1,18 +1,19 @@
 library;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
-  // HBox
+  // Row
   // ---------------------------------------------------------------------------
-  group('HBox', () {
+  group('Row', () {
     test('lays out children horizontally', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        await tester.pumpWidget(HBox(children: [Text('A'), Text('B')]));
+        await tester.pumpWidget(Row(gap: 1, children: [Text('A'), Text('B')]));
         final posA = tester.locateText('A');
         final posB = tester.locateText('B');
         expect(posA, isNotNull);
@@ -29,7 +30,7 @@ void main() {
     test('default gap is 1', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        await tester.pumpWidget(HBox(children: [Text('X'), Text('Y')]));
+        await tester.pumpWidget(Row(gap: 1, children: [Text('X'), Text('Y')]));
         final posX = tester.locateText('X');
         final posY = tester.locateText('Y');
         expect(posX, isNotNull);
@@ -44,7 +45,7 @@ void main() {
     test('custom gap works', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        await tester.pumpWidget(HBox(gap: 3, children: [Text('X'), Text('Y')]));
+        await tester.pumpWidget(Row(gap: 3, children: [Text('X'), Text('Y')]));
         final posX = tester.locateText('X');
         final posY = tester.locateText('Y');
         expect(posX, isNotNull);
@@ -59,7 +60,7 @@ void main() {
     test('gap 0 places children adjacent', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        await tester.pumpWidget(HBox(gap: 0, children: [Text('A'), Text('B')]));
+        await tester.pumpWidget(Row(gap: 0, children: [Text('A'), Text('B')]));
         final posA = tester.locateText('A');
         final posB = tester.locateText('B');
         expect(posB!.x, equals(posA!.x + 1));
@@ -72,7 +73,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
         await tester.pumpWidget(
-          HBox(children: [Text('Short'), Text('Line1\nLine2\nLine3')]),
+          Row(gap: 1, children: [Text('Short'), Text('Line1\nLine2\nLine3')]),
         );
         final posShort = tester.locateText('Short');
         final posLine1 = tester.locateText('Line1');
@@ -87,12 +88,13 @@ void main() {
     test('VerticalAlign.center centers shorter child', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        // Wrap in Container with alignment so the HBox receives loose constraints.
+        // Wrap in Container with alignment so the Row receives loose constraints.
         await tester.pumpWidget(
           Container(
             alignment: Alignment.topLeft,
-            child: HBox(
-              align: VerticalAlign.center,
+            child: Row(
+              gap: 1,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [Text('Mid'), Text('L1\nL2\nL3')],
             ),
           ),
@@ -110,12 +112,13 @@ void main() {
     test('VerticalAlign.bottom bottom-aligns shorter child', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        // Wrap in Container with alignment so the HBox receives loose constraints.
+        // Wrap in Container with alignment so the Row receives loose constraints.
         await tester.pumpWidget(
           Container(
             alignment: Alignment.topLeft,
-            child: HBox(
-              align: VerticalAlign.bottom,
+            child: Row(
+              gap: 1,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [Text('Bot'), Text('L1\nL2\nL3')],
             ),
           ),
@@ -134,7 +137,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
         await tester.pumpWidget(
-          HBox(children: [Text('A'), Text('B'), Text('C'), Text('D')]),
+          Row(gap: 1, children: [Text('A'), Text('B'), Text('C'), Text('D')]),
         );
         expect(tester.find.text('A'), isTrue);
         expect(tester.find.text('B'), isTrue);
@@ -147,13 +150,15 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // VBox
+  // Column
   // ---------------------------------------------------------------------------
-  group('VBox', () {
+  group('Column', () {
     test('lays out children vertically', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        await tester.pumpWidget(VBox(children: [Text('Top'), Text('Bottom')]));
+        await tester.pumpWidget(
+          Column(children: [Text('Top'), Text('Bottom')]),
+        );
         final posTop = tester.locateText('Top');
         final posBot = tester.locateText('Bottom');
         expect(posTop, isNotNull);
@@ -170,7 +175,7 @@ void main() {
     test('default gap is 0', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        await tester.pumpWidget(VBox(children: [Text('R1'), Text('R2')]));
+        await tester.pumpWidget(Column(children: [Text('R1'), Text('R2')]));
         final posR1 = tester.locateText('R1');
         final posR2 = tester.locateText('R2');
         expect(posR1, isNotNull);
@@ -186,7 +191,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
         await tester.pumpWidget(
-          VBox(gap: 2, children: [Text('R1'), Text('R2')]),
+          Column(gap: 2, children: [Text('R1'), Text('R2')]),
         );
         final posR1 = tester.locateText('R1');
         final posR2 = tester.locateText('R2');
@@ -200,7 +205,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
         await tester.pumpWidget(
-          VBox(children: [Text('Short'), Text('LongWord')]),
+          Column(children: [Text('Short'), Text('LongWord')]),
         );
         final posShort = tester.locateText('Short');
         final posLong = tester.locateText('LongWord');
@@ -215,12 +220,12 @@ void main() {
     test('HorizontalAlign.center centers shorter child', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        // Wrap in Container with alignment so the VBox receives loose constraints.
+        // Wrap in Container with alignment so the Column receives loose constraints.
         await tester.pumpWidget(
           Container(
             alignment: Alignment.topLeft,
-            child: VBox(
-              align: HorizontalAlign.center,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [Text('AB'), Text('ABCDEF')],
             ),
           ),
@@ -238,12 +243,12 @@ void main() {
     test('HorizontalAlign.right right-aligns shorter child', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
-        // Wrap in Container with alignment so the VBox receives loose constraints.
+        // Wrap in Container with alignment so the Column receives loose constraints.
         await tester.pumpWidget(
           Container(
             alignment: Alignment.topLeft,
-            child: VBox(
-              align: HorizontalAlign.right,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [Text('AB'), Text('ABCDEF')],
             ),
           ),
@@ -262,7 +267,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       try {
         await tester.pumpWidget(
-          VBox(children: [Text('V1'), Text('V2'), Text('V3')]),
+          Column(children: [Text('V1'), Text('V2'), Text('V3')]),
         );
         expect(tester.find.text('V1'), isTrue);
         expect(tester.find.text('V2'), isTrue);
@@ -325,11 +330,11 @@ void main() {
       }
     });
 
-    test('Label inside HBox renders correctly', () async {
+    test('Label inside Row renders correctly', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
         await tester.pumpWidget(
-          HBox(children: [Label('Left'), Label('Right')]),
+          Row(gap: 1, children: [Label('Left'), Label('Right')]),
         );
         expect(tester.find.text('Left'), isTrue);
         final posR = tester.locateText('Right');
@@ -340,11 +345,11 @@ void main() {
       }
     });
 
-    test('Label inside VBox renders correctly', () async {
+    test('Label inside Column renders correctly', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
         await tester.pumpWidget(
-          VBox(children: [Label('Line1'), Label('Line2')]),
+          Column(children: [Label('Line1'), Label('Line2')]),
         );
         final pos1 = tester.locateText('Line1');
         final pos2 = tester.locateText('Line2');

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../style.dart';
+import 'package:artisanal/style.dart';
 import '../rendering/rendering.dart';
 import '_layout_utils.dart';
 import 'geometry.dart';

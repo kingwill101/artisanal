@@ -1,5 +1,5 @@
 // VerticalDivider Widget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates using VerticalDivider to separate content horizontally
 // with various characters, heights, and styles.
@@ -65,7 +65,7 @@ class _VerticalDividerExampleState extends w.State<VerticalDividerExample> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

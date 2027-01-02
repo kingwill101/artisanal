@@ -1,5 +1,5 @@
 // Image Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Image widget with MemoryImage, UV-backed auto protocol
 // selection, and various BoxFit modes.
@@ -116,7 +116,7 @@ class _ImageDemoState extends w.State<ImageDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

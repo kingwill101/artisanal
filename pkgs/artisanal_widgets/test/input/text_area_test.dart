@@ -1,10 +1,11 @@
 import 'package:artisanal/bubbles.dart' show TextAreaModel, TextCommandResult;
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
   Future<void> pumpLoose(Widget widget, {int? width, int? height}) {

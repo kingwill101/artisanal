@@ -1,7 +1,7 @@
-// Modal & Drawer Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+// Dialog & Drawer Showcase
+import 'package:artisanal_widgets/widgets.dart';
 //
-// Demonstrates Modal dialog overlay and Drawer side panel,
+// Demonstrates Dialog dialog overlay and Drawer side panel,
 // both with dismiss handling and interactive open/close.
 //
 // Run with: dart run example/modal_drawer/main.dart
@@ -11,7 +11,7 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 void main() async {
-  final app = WidgetApp(ModalDrawerShowcase());
+  final app = WidgetApp(w.Navigator(home: ModalDrawerShowcase()));
   await tui.runProgram(app, options: [.fullScreen(), .mouseAllMotion()]);
 }
 
@@ -24,48 +24,52 @@ class ModalDrawerShowcase extends w.StatefulWidget {
 
 class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
   final w.WidgetScrollController _scrollController = w.WidgetScrollController();
-  bool _modalOpen = false;
   bool _drawerLeftOpen = false;
   bool _drawerRightOpen = false;
+
+  void _openDialog() {
+    final theme = widget.theme;
+    w.Dialog.show<void>(
+      context,
+      contentBuilder: (dialogContext) => w.Card(
+        padding: const w.EdgeInsets.all(1),
+        child: w.Column(
+          gap: 1,
+          children: [
+            w.Text('Confirm Action', style: theme.titleSmall),
+            w.Text('Are you sure you want to proceed?', style: theme.bodySmall),
+            w.Row(
+              gap: 1,
+              children: [
+                w.Button(
+                  label: 'Cancel',
+                  variant: w.ButtonVariant.outline,
+                  size: w.ButtonSize.small,
+                  onPressed: () {
+                    w.Navigator.of(dialogContext).pop();
+                    return null;
+                  },
+                ),
+                w.Button(
+                  label: 'Confirm',
+                  size: w.ButtonSize.small,
+                  onPressed: () {
+                    w.Navigator.of(dialogContext).pop();
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   w.Widget build(w.BuildContext context) {
     final theme = widget.theme;
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
-
-    // Modal dialog content
-    final dialog = w.Card(
-      padding: const w.EdgeInsets.all(1),
-      child: w.Column(
-        gap: 1,
-        children: [
-          w.Text('Confirm Action', style: theme.titleSmall),
-          w.Text('Are you sure you want to proceed?', style: theme.bodySmall),
-          w.Row(
-            gap: 1,
-            children: [
-              w.Button(
-                label: 'Cancel',
-                variant: w.ButtonVariant.outline,
-                size: w.ButtonSize.small,
-                onPressed: () {
-                  setState(() => _modalOpen = false);
-                  return null;
-                },
-              ),
-              w.Button(
-                label: 'Confirm',
-                size: w.ButtonSize.small,
-                onPressed: () {
-                  setState(() => _modalOpen = false);
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
 
     // Drawer content
     final drawerContent = w.Container(
@@ -96,7 +100,7 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
       ),
     );
 
-    // Main content area wrapped by Modal
+    // Main content area
     final mainContent = w.Container(
       padding: const w.EdgeInsets.all(1),
       color: theme.background,
@@ -134,7 +138,7 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(
@@ -152,7 +156,7 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
                   w.Button(
                     label: 'Open Modal',
                     onPressed: () {
-                      setState(() => _modalOpen = true);
+                      _openDialog();
                       return null;
                     },
                   ),
@@ -176,7 +180,6 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
               ),
               w.Divider(width: 55),
               w.Text(
-                'Modal: ${_modalOpen ? "open" : "closed"} | '
                 'Drawer L: ${_drawerLeftOpen ? "open" : "closed"} | '
                 'Drawer R: ${_drawerRightOpen ? "open" : "closed"}',
                 style: label,
@@ -187,16 +190,7 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
       ),
     );
 
-    // Wrap with Modal
-    w.Widget result = w.Modal(
-      open: _modalOpen,
-      dialog: dialog,
-      onDismiss: () {
-        setState(() => _modalOpen = false);
-        return null;
-      },
-      child: mainContent,
-    );
+    w.Widget result = mainContent;
 
     // Wrap with left Drawer
     result = w.Drawer(
@@ -232,7 +226,7 @@ class _ModalDrawerShowcaseState extends w.State<ModalDrawerShowcase> {
     if (msg is tui.KeyMsg) {
       final key = msg.key;
       if (key.char == 'q') return tui.Cmd.quit();
-      if (key.char == 'm') setState(() => _modalOpen = !_modalOpen);
+      if (key.char == 'm') _openDialog();
       if (key.char == 'd') setState(() => _drawerLeftOpen = !_drawerLeftOpen);
       if (key.char == 'r') setState(() => _drawerRightOpen = !_drawerRightOpen);
     }

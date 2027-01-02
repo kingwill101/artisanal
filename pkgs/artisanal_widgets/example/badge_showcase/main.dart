@@ -1,5 +1,5 @@
 // Badge Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Badge widget with per-side padding, width calculation,
 // and various color configurations.
@@ -68,7 +68,7 @@ class _BadgeShowcaseState extends w.State<BadgeShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

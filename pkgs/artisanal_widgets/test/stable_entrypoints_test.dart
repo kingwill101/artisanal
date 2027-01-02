@@ -1,8 +1,11 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:artisanal_widgets/editors.dart'
     show TextInputKeyMap, TextAreaKeyMap;
 import 'package:test/test.dart';
 import 'package:artisanal/tui.dart';
+import 'package:artisanal_widgets/app.dart';
+import 'package:artisanal_widgets/charting.dart';
+import 'package:artisanal_widgets/selection.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 class _DemoKeyMap extends KeyMap {
   _DemoKeyMap() {

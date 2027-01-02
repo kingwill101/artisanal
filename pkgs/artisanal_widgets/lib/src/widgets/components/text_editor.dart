@@ -393,8 +393,8 @@ class _TextEditorState extends State<TextEditor> {
   );
 
   TextAreaController? _internalController;
-  TextFieldController? _internalSearchController;
-  TextFieldController? _internalGotoController;
+  TextEditingController? _internalSearchController;
+  TextEditingController? _internalGotoController;
   FocusController? _internalFocusController;
   late final TextDecorationLayerBinding _searchDecorationBinding;
 
@@ -407,10 +407,10 @@ class _TextEditorState extends State<TextEditor> {
   TextAreaController get _controller =>
       widget.controller ??
       (_internalController ??= TextAreaController(model: widget.model));
-  TextFieldController get _searchController =>
-      _internalSearchController ??= TextFieldController();
-  TextFieldController get _gotoController =>
-      _internalGotoController ??= TextFieldController();
+  TextEditingController get _searchController =>
+      _internalSearchController ??= TextEditingController();
+  TextEditingController get _gotoController =>
+      _internalGotoController ??= TextEditingController();
   FocusController get _focusController =>
       widget.focusController ??
       (_internalFocusController ??= FocusController());

@@ -1,7 +1,7 @@
 /// Route classes for the navigation system.
 ///
-/// Provides the route hierarchy: [Route] (abstract base), [PageRoute] (full-screen),
-/// and [ModalRoute] (dialog/modal overlay with barrier).
+/// Provides the route hierarchy: [Route] (abstract base) and [PageRoute]
+/// (full-screen). Dialog routes live in `dialog_route.dart`.
 library;
 
 // ignore_for_file: prefer_initializing_formals
@@ -13,15 +13,11 @@ import 'dart:async' show Completer;
 
 import 'package:artisanal/runtime.dart' show Cmd;
 
-import 'package:artisanal/style.dart' hide Padding, Align;
-
 import '../animation/animation_controller.dart' show AnimationController;
 import '../animation/animation_mixin.dart' show AnimationMixin;
 import '../animation/animations.dart' show Animation;
 import '../animation/curves.dart' show Curves;
 import 'animation_style.dart' show AnimationStyle;
-import '../components/component_style.dart' show CmdCallback;
-import '../components/fade_modal_barrier.dart' show FadeModalBarrier;
 import '../components/overlay.dart';
 import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
@@ -332,152 +328,5 @@ class _AnimatedPageFrameState extends State<_AnimatedPageFrame>
       return transitionBuilder(context, _controller, child);
     }
     return Opacity(opacity: _controller.value.clamp(0.0, 1.0), child: child);
-  }
-}
-
-/// A modal overlay route with an optional barrier.
-///
-/// Creates two [OverlayEntry] objects: a barrier entry (which can be
-/// dismissible and/or animated) and a content entry positioned according
-/// to the specified [alignment].
-///
-/// ```dart
-/// navigator.push(ModalRoute(
-///   builder: (context) => DialogContent(),
-///   barrierDismissible: true,
-///   barrierColor: Color.fromHex('#000000'),
-///   alignment: Alignment.center,
-/// ));
-/// ```
-@Deprecated(
-  'Use DialogRoute via Navigator.of(context).showDialog() instead. '
-  'Will be removed in a future release.',
-)
-class ModalRoute<T> extends Route<T> {
-  /// Creates a modal route with the given [builder] and barrier options.
-  ModalRoute({
-    required this.builder,
-    this.barrierDismissible = true,
-    this.barrierColor,
-    this.animateBarrier = true,
-    this.barrierAnimationDuration = const Duration(milliseconds: 200),
-    this.alignment = Alignment.center,
-    this.width,
-    this.height,
-    super.settings,
-  });
-
-  /// Builds the modal content.
-  final RouteWidgetBuilder builder;
-
-  /// Whether tapping the barrier dismisses the modal.
-  final bool barrierDismissible;
-
-  /// The color of the barrier behind the modal.
-  ///
-  /// If `null`, no visible barrier color is rendered (but the barrier
-  /// still intercepts taps when [barrierDismissible] is true).
-  final Color? barrierColor;
-
-  /// Whether to animate the barrier fade-in.
-  final bool animateBarrier;
-
-  /// Duration of the barrier fade animation.
-  final Duration barrierAnimationDuration;
-
-  /// Alignment of the modal content within the overlay.
-  final Alignment alignment;
-
-  /// Optional width constraint for the modal content.
-  final num? width;
-
-  /// Optional height constraint for the modal content.
-  final num? height;
-
-  /// Pops this modal route, completing it with the given [result].
-  void _pop([T? result]) {
-    final nav = navigator;
-    if (nav != null) {
-      nav.pop(result);
-    }
-  }
-
-  @override
-  Iterable<OverlayEntry> createOverlayEntries() {
-    return [
-      // Barrier entry
-      _createBarrierEntry(),
-      // Content entry
-      OverlayEntry(
-        opaque: false,
-        maintainState: true,
-        builder: (context) {
-          Widget content = builder(context);
-
-          // Apply size constraints if specified.
-          if (width != null || height != null) {
-            content = SizedBox(width: width, height: height, child: content);
-          }
-
-          return Align(alignment: alignment, child: content);
-        },
-      ),
-    ];
-  }
-
-  OverlayEntry _createBarrierEntry() {
-    return OverlayEntry(
-      opaque: false,
-      maintainState: false,
-      builder: (context) {
-        final CmdCallback? dismissCallback = barrierDismissible
-            ? () {
-                _pop();
-                return null;
-              }
-            : null;
-
-        if (barrierColor != null && animateBarrier) {
-          // Animated colored barrier.
-          return FadeModalBarrier(
-            visible: true,
-            color: barrierColor,
-            duration: barrierAnimationDuration,
-            dismissible: barrierDismissible,
-            onDismiss: dismissCallback,
-            child: SizedBox.shrink(),
-          );
-        } else if (barrierColor != null) {
-          // Static colored barrier.
-          Widget barrier = Container(
-            color: barrierColor,
-            width: double.infinity,
-            height: double.infinity,
-          );
-          if (barrierDismissible) {
-            barrier = GestureDetector(
-              onTap: () {
-                _pop();
-                return null;
-              },
-              child: barrier,
-            );
-          }
-          return barrier;
-        } else if (barrierDismissible) {
-          // Transparent dismissible barrier.
-          return GestureDetector(
-            onTap: () {
-              _pop();
-              return null;
-            },
-            child: SizedBox(width: double.infinity, height: double.infinity),
-          );
-        } else {
-          // Transparent non-dismissible barrier.
-          return SizedBox(width: double.infinity, height: double.infinity);
-        }
-      },
-    );
   }
 }

@@ -134,7 +134,7 @@ abstract class ScrollController {
 }
 
 /// A simple [ScrollController] for use with [SingleChildScrollView],
-/// [ScrollView], and [ListView].
+/// [SingleChildScrollView], and [ListView].
 ///
 /// Tracks viewport dimension, content extent, and scroll offset. The viewport
 /// render object calls [updateMetrics] after layout; the widget state calls
@@ -862,6 +862,9 @@ class SingleChildScrollView extends StatefulWidget {
     this.mouseWheelDelta = 3,
     this.scrollBehavior,
     this.enableSelection = false,
+    this.autoCopySelectionOnMouseUp = false,
+    this.autoCopySelectionOnExit = false,
+    this.clearSelectionAfterAutoCopy = true,
     DateTime Function()? nowProvider,
     super.key,
   }) : nowProvider = nowProvider ?? _defaultNowProvider;
@@ -892,6 +895,16 @@ class SingleChildScrollView extends StatefulWidget {
   /// Double-click selects a word. Ctrl+C copies the selection to clipboard.
   final bool enableSelection;
 
+  /// Whether to auto-copy selected text when mouse button is released.
+  final bool autoCopySelectionOnMouseUp;
+
+  /// Whether to auto-copy selected text immediately when drag leaves the
+  /// scroll view's hit-test area.
+  final bool autoCopySelectionOnExit;
+
+  /// Whether to clear selection after auto-copy.
+  final bool clearSelectionAfterAutoCopy;
+
   /// Logical clock used for click sequencing.
   final DateTime Function() nowProvider;
 
@@ -902,6 +915,7 @@ class SingleChildScrollView extends StatefulWidget {
 class _SingleChildScrollViewState extends State<SingleChildScrollView> {
   final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
+  MouseMsg? _lastSelectionHitMouse;
 
   ScrollController get _effectiveController =>
       widget.controller ?? (_ownController ??= WidgetScrollController());
@@ -995,6 +1009,9 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         widget.enableSelection && !textSelectionDisabledFor(context);
     // Render-tree hit-test dispatch (mouse wheel + selection).
     if (msg is HitTestMouseMsg) {
+      if (selectionEnabled) {
+        _lastSelectionHitMouse = msg.event;
+      }
       final local = msg.event.copyWith(
         x: msg.localX.toInt(),
         y: msg.localY.toInt(),
@@ -1021,6 +1038,21 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
       if (selectionEnabled) {
         final cmd = _handleSelectionMouse(msg);
         if (cmd != null) return cmd;
+      }
+    }
+    if (msg is MouseMsg && selectionEnabled && widget.autoCopySelectionOnExit) {
+      final ctrl = _effectiveController;
+      if (ctrl is WidgetScrollController && ctrl._selecting) {
+        final sameAsHit =
+            _lastSelectionHitMouse != null && msg == _lastSelectionHitMouse;
+        if (!sameAsHit &&
+            (msg.action == MouseAction.motion ||
+                msg.action == MouseAction.release)) {
+          ctrl._selecting = false;
+          return _copyCurrentSelection(
+            clearAfterCopy: widget.clearSelectionAfterAutoCopy,
+          );
+        }
       }
     }
 
@@ -1079,6 +1111,11 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
     }
     if (event.action == MouseAction.release && ctrl._selecting) {
       ctrl._selecting = false;
+      if (widget.autoCopySelectionOnMouseUp) {
+        return _copyCurrentSelection(
+          clearAfterCopy: widget.clearSelectionAfterAutoCopy,
+        );
+      }
       return null;
     }
 
@@ -1141,17 +1178,38 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
 
     if (msg.key.char == 'c' && msg.key.ctrl) {
       if (ctrl.hasSelection) {
-        final ro = _findRenderViewport();
-        if (ro != null) {
-          final lines = _getPaintedContentLines(ro);
-          final text = ctrl.getSelectedText(lines);
-          if (text.isNotEmpty) {
-            return Cmd.setClipboard(text);
-          }
-        }
+        return _copyCurrentSelection(clearAfterCopy: false);
       }
     }
     return null;
+  }
+
+  Cmd? _copyCurrentSelection({required bool clearAfterCopy}) {
+    final ctrl = _effectiveController;
+    if (ctrl is! WidgetScrollController) return null;
+    if (!ctrl.hasSelection) return null;
+
+    final ro = _findRenderViewport();
+    if (ro == null) {
+      if (clearAfterCopy) {
+        ctrl.clearSelection();
+      }
+      return null;
+    }
+
+    final lines = _getPaintedContentLines(ro);
+    final text = ctrl.getSelectedText(lines);
+    if (text.isEmpty) {
+      if (clearAfterCopy) {
+        ctrl.clearSelection();
+      }
+      return null;
+    }
+
+    if (clearAfterCopy) {
+      ctrl.clearSelection();
+    }
+    return Cmd.setClipboard(text);
   }
 
   /// Finds the [RenderSingleChildViewport] owned by this widget.
@@ -1426,395 +1484,6 @@ class RenderSingleChildViewport extends RenderBox {
     }
 
     return true;
-  }
-}
-
-/// A scrollable container for a single child widget.
-///
-/// This is a convenience alias for [SingleChildScrollView]. The two
-/// widgets are interchangeable; [ScrollView] is kept for backward
-/// compatibility.
-class ScrollView extends StatefulWidget {
-  /// Creates a scroll view.
-  ScrollView({
-    required this.child,
-    this.controller,
-    this.handleKeys = true,
-    this.mouseWheelDelta = 3,
-    this.scrollBehavior,
-    this.enableSelection = false,
-    this.autoCopySelectionOnMouseUp = false,
-    this.autoCopySelectionOnExit = false,
-    this.clearSelectionAfterAutoCopy = true,
-    DateTime Function()? nowProvider,
-    super.key,
-  }) : nowProvider = nowProvider ?? _defaultNowProvider;
-
-  /// Child widget rendered inside the viewport.
-  final Widget child;
-
-  /// Optional external controller for reading/updating offset.
-  final ScrollController? controller;
-
-  /// Whether keyboard keys trigger scrolling.
-  final bool handleKeys;
-
-  /// Number of rows scrolled per mouse wheel tick.
-  final int mouseWheelDelta;
-
-  /// Explicit wheel policy, taking precedence over the inherited scope.
-  final ScrollBehavior? scrollBehavior;
-
-  /// Whether in-app text selection is enabled.
-  ///
-  /// When true, click+drag inside the content area selects text.
-  /// Double-click selects a word. Ctrl+C copies the selection to clipboard.
-  final bool enableSelection;
-
-  /// Whether to auto-copy selected text when mouse button is released.
-  final bool autoCopySelectionOnMouseUp;
-
-  /// Whether to auto-copy selected text immediately when drag leaves the
-  /// scroll view's hit-test area.
-  final bool autoCopySelectionOnExit;
-
-  /// Whether to clear selection after auto-copy.
-  final bool clearSelectionAfterAutoCopy;
-
-  /// Logical clock used for click sequencing.
-  final DateTime Function() nowProvider;
-
-  @override
-  State createState() => _ScrollViewState();
-}
-
-class _ScrollViewState extends State<ScrollView> {
-  final _wheel = _ScrollWheelHandler();
-  WidgetScrollController? _ownController;
-  MouseMsg? _lastSelectionHitMouse;
-
-  ScrollController get _effectiveController =>
-      widget.controller ?? (_ownController ??= WidgetScrollController());
-
-  @override
-  void initState() {
-    super.initState();
-    _effectiveController.addListener(_markNeedsPaintScrollOnly);
-  }
-
-  @override
-  Cmd? didUpdateWidget(covariant ScrollView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.controller != oldWidget.controller) {
-      (oldWidget.controller ?? _ownController)?.removeListener(
-        _markNeedsPaintScrollOnly,
-      );
-      if (widget.controller != null) {
-        _ownController = null;
-      }
-      _effectiveController.addListener(_markNeedsPaintScrollOnly);
-    }
-    return null;
-  }
-
-  @override
-  void dispose() {
-    _effectiveController.removeListener(_markNeedsPaintScrollOnly);
-    super.dispose();
-  }
-
-  /// Schedules a repaint for scroll-offset changes only. Does NOT invalidate
-  /// the viewport's child paint cache because the child content hasn't changed.
-  void _markNeedsPaintScrollOnly() {
-    final element = elementOf(widget);
-    element?.markNeedsPaintScrollOnly();
-  }
-
-  void _markNeedsPaint() {
-    final element = elementOf(widget);
-    element?.markNeedsPaint();
-  }
-
-  bool _scrollBy(int delta) {
-    final before = _effectiveController.offset;
-    final changed = _effectiveController.scrollBy(delta);
-    final after = _effectiveController.offset;
-    if (changed) _markNeedsPaintScrollOnly();
-    _traceScroll(
-      'scroll_view.scrollBy '
-      'id=${widget.id} delta=$delta from=$before to=$after '
-      'max=${_effectiveController.maxOffset} changed=$changed',
-    );
-    return changed;
-  }
-
-  bool _handleKey(terminal_keys.Key key) {
-    final viewportHeight = _effectiveController.viewportExtent;
-    switch (key.type) {
-      case terminal_keys.KeyType.up:
-        return _scrollBy(-1);
-      case terminal_keys.KeyType.down:
-        return _scrollBy(1);
-      case terminal_keys.KeyType.pageUp:
-        if (viewportHeight <= 0) return false;
-        return _scrollBy(-viewportHeight);
-      case terminal_keys.KeyType.pageDown:
-        if (viewportHeight <= 0) return false;
-        return _scrollBy(viewportHeight);
-      case terminal_keys.KeyType.home:
-        if (_effectiveController.jumpTo(0)) {
-          _markNeedsPaintScrollOnly();
-          return true;
-        }
-        return false;
-      case terminal_keys.KeyType.end:
-        if (_effectiveController.jumpTo(_effectiveController.maxOffset)) {
-          _markNeedsPaintScrollOnly();
-          return true;
-        }
-        return false;
-      default:
-        return false;
-    }
-  }
-
-  @override
-  Cmd? handleUpdate(Msg msg) {
-    final selectionEnabled =
-        widget.enableSelection && !textSelectionDisabledFor(context);
-    if (msg is HitTestMouseMsg) {
-      if (selectionEnabled) {
-        _lastSelectionHitMouse = msg.event;
-      }
-      final local = msg.event.copyWith(
-        x: msg.localX.toInt(),
-        y: msg.localY.toInt(),
-      );
-      if (_isWheelEvent(local)) {
-        final delta = _wheel.delta(
-          context,
-          local.button,
-          _effectiveController,
-          fallback: widget.mouseWheelDelta,
-          behavior: widget.scrollBehavior,
-        );
-        _traceScroll(
-          'scroll_view.wheel '
-          'id=${widget.id} local=(${local.x},${local.y}) '
-          'button=${local.button} delta=$delta '
-          'offset=${_effectiveController.offset} '
-          'max=${_effectiveController.maxOffset}',
-        );
-        if (delta != 0) _scrollBy(delta);
-        return Cmd.none();
-      }
-      // Handle selection via mouse press/drag/release.
-      if (selectionEnabled) {
-        final cmd = _handleSelectionMouse(msg);
-        if (cmd != null) return cmd;
-      }
-    }
-    if (msg is MouseMsg && selectionEnabled && widget.autoCopySelectionOnExit) {
-      final ctrl = _effectiveController;
-      if (ctrl is WidgetScrollController && ctrl._selecting) {
-        final sameAsHit =
-            _lastSelectionHitMouse != null && msg == _lastSelectionHitMouse;
-        if (!sameAsHit &&
-            (msg.action == MouseAction.motion ||
-                msg.action == MouseAction.release)) {
-          ctrl._selecting = false;
-          return _copyCurrentSelection(
-            clearAfterCopy: widget.clearSelectionAfterAutoCopy,
-          );
-        }
-      }
-    }
-    if (msg is KeyMsg) {
-      if (selectionEnabled) {
-        final cmd = _handleSelectionKey(msg);
-        if (cmd != null) return cmd;
-      }
-      if (widget.handleKeys) {
-        _handleKey(msg.key);
-      }
-    }
-    return null;
-  }
-
-  /// Handles mouse events for text selection.
-  Cmd? _handleSelectionMouse(HitTestMouseMsg msg) {
-    final ctrl = _effectiveController;
-    if (ctrl is! WidgetScrollController) return null;
-
-    final event = msg.event;
-    // Use screen-space coordinates and subtract the viewport's global offset
-    // to get viewport-local Y. localY from HitTestMouseMsg is relative to
-    // the deepest-hit render object (e.g. a Text), not the viewport.
-    final ro = _findRenderViewport();
-    final vpGlobalY = ro != null ? _roGlobalY(ro) : 0.0;
-    final vpGlobalX = ro != null ? _roGlobalX(ro) : 0.0;
-    final contentX = (event.x - vpGlobalX).toInt();
-    final viewportLocalY = (event.y - vpGlobalY).toInt();
-    final contentY = viewportLocalY + ctrl.offset;
-
-    // Motion and release events may have button == none (terminal motion
-    // packets don't always re-report the held button). Handle them based on
-    // the _selecting flag rather than requiring button == left.
-    if (event.action == MouseAction.motion && ctrl._selecting) {
-      final viewportHeight = ctrl.viewportExtent;
-      final scrollDelta = _selectionAutoScrollDelta(
-        localY: viewportLocalY,
-        viewportHeight: viewportHeight,
-      );
-      if (scrollDelta != 0) {
-        _scrollBy(scrollDelta);
-      }
-      final clampedLocalY = _clampSelectionViewportY(
-        viewportLocalY,
-        viewportHeight,
-      );
-      ctrl._selectionEnd = (x: contentX, y: clampedLocalY + ctrl.offset);
-      _markNeedsPaint();
-      return null;
-    }
-    if (event.action == MouseAction.release && ctrl._selecting) {
-      ctrl._selecting = false;
-      if (widget.autoCopySelectionOnMouseUp) {
-        return _copyCurrentSelection(
-          clearAfterCopy: widget.clearSelectionAfterAutoCopy,
-        );
-      }
-      return null;
-    }
-
-    if (event.button == MouseButton.left && event.action == MouseAction.press) {
-      final now = widget.nowProvider();
-      final pos = (x: contentX, y: contentY);
-      final isSequential =
-          ctrl._lastClickTime != null &&
-          now.difference(ctrl._lastClickTime!) <
-              const Duration(milliseconds: 500) &&
-          ctrl._lastClickPos == pos;
-      final clickCount = isSequential
-          ? math.min(ctrl._lastClickCount + 1, 3)
-          : 1;
-      ctrl
-        .._lastClickTime = now
-        .._lastClickPos = pos
-        .._lastClickCount = clickCount;
-
-      if (clickCount == 2) {
-        final ro = _findRenderViewport();
-        if (ro != null) {
-          final lines = _getPaintedContentLines(ro);
-          final (wordStart, wordEnd) = findWordAt(lines, contentX, contentY);
-          ctrl._selectionStart = (x: wordStart, y: contentY);
-          ctrl._selectionEnd = (x: wordEnd, y: contentY);
-          ctrl._selecting = false;
-          _markNeedsPaint();
-        }
-        return null;
-      }
-      if (clickCount >= 3) {
-        final ro = _findRenderViewport();
-        if (ro != null) {
-          final lines = _getPaintedContentLines(ro);
-          final (lineStart, lineEnd) = findLineAt(lines, contentY);
-          ctrl._selectionStart = (x: lineStart, y: contentY);
-          ctrl._selectionEnd = (x: lineEnd, y: contentY);
-          ctrl._selecting = false;
-          _markNeedsPaint();
-        }
-        return null;
-      }
-
-      ctrl._selectionStart = pos;
-      ctrl._selectionEnd = pos;
-      ctrl._selecting = true;
-      _markNeedsPaint();
-      return null;
-    }
-
-    return null;
-  }
-
-  /// Handles Ctrl+C for copying selection to clipboard.
-  Cmd? _handleSelectionKey(KeyMsg msg) {
-    final ctrl = _effectiveController;
-    if (ctrl is! WidgetScrollController) return null;
-
-    if (msg.key.char == 'c' && msg.key.ctrl) {
-      if (ctrl.hasSelection) {
-        return _copyCurrentSelection(clearAfterCopy: false);
-      }
-    }
-    return null;
-  }
-
-  Cmd? _copyCurrentSelection({required bool clearAfterCopy}) {
-    final ctrl = _effectiveController;
-    if (ctrl is! WidgetScrollController) return null;
-    if (!ctrl.hasSelection) return null;
-
-    final ro = _findRenderViewport();
-    if (ro == null) {
-      if (clearAfterCopy) {
-        ctrl.clearSelection();
-      }
-      return null;
-    }
-
-    final lines = _getPaintedContentLines(ro);
-    final text = ctrl.getSelectedText(lines);
-    if (text.isEmpty) {
-      if (clearAfterCopy) {
-        ctrl.clearSelection();
-      }
-      return null;
-    }
-
-    if (clearAfterCopy) {
-      ctrl.clearSelection();
-    }
-    return Cmd.setClipboard(text);
-  }
-
-  /// Finds the [RenderSingleChildViewport] owned by this widget.
-  RenderSingleChildViewport? _findRenderViewport() {
-    final el = elementOf(widget);
-    if (el == null) return null;
-    RenderSingleChildViewport? result;
-    void visit(Element e) {
-      if (result != null) return;
-      if (e is RenderObjectElement &&
-          e.renderObject is RenderSingleChildViewport) {
-        result = e.renderObject as RenderSingleChildViewport;
-        return;
-      }
-      for (final child in e.children) {
-        visit(child);
-        if (result != null) return;
-      }
-    }
-
-    visit(el);
-    return result;
-  }
-
-  /// Extracts ALL content lines from the child's paint output.
-  List<String> _getPaintedContentLines(RenderSingleChildViewport ro) {
-    return ro.cachedContentLines;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _SingleChildViewport(
-      controller: _effectiveController,
-      selectionHighlightStyle: selectionHighlightStyleForTheme(
-        ThemeScope.of(context),
-      ),
-      child: widget.child,
-    );
   }
 }
 

@@ -80,7 +80,7 @@ final class GithubDashboardContent extends w.StatelessWidget {
       maxHeight: 24,
       items: uiState.commandPaletteOpen
           ? commandItems.build()
-          : const <w.CommandPaletteItem>[],
+          : const <tui.CommandPaletteItem>[],
       onDismiss: onCloseCommandPalette,
       child: w.Container(
         padding: const w.EdgeInsets.all(1),

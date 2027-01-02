@@ -1,5 +1,5 @@
 // Text Widget Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Text, Text.rich, TextSpan, Label, TextAlign, TextOverflow,
 // and styled text with theme typography.
@@ -68,7 +68,7 @@ class _TextShowcaseState extends w.State<TextShowcase> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

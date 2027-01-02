@@ -1,5 +1,5 @@
 // Wrap, Divider, Icon & Spacer Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Wrap with spacing/runSpacing, Divider, Icon with
 // built-in Icons constants, Spacer, and ShrinkWrap widgets.
@@ -68,7 +68,7 @@ class _WrapDividerShowcaseState extends w.State<WrapDividerShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

@@ -1,5 +1,5 @@
 // RangeSlider Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates RangeSlider mouse and keyboard interactions.
 //

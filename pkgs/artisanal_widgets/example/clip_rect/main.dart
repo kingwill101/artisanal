@@ -1,5 +1,5 @@
 // ClipRect Widget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates using ClipRect to clip child content to a specified
 // width and/or height without ellipsis.
@@ -65,7 +65,7 @@ class _ClipRectExampleState extends w.State<ClipRectExample> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

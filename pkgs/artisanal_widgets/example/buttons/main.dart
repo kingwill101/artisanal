@@ -1,5 +1,5 @@
 // Buttons & Badge Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates Button with all variants (primary, secondary, outline,
 // ghost, danger), Flutter-style wrappers (ElevatedButton, FilledButton,
@@ -81,7 +81,7 @@ class _ButtonShowcaseState extends w.State<ButtonShowcase> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

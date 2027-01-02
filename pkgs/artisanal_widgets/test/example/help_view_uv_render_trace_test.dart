@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/help_view/main.dart';

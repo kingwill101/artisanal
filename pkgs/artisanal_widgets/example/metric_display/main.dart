@@ -1,5 +1,5 @@
 // MetricDisplay Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates MetricDisplay with various metric values, units, trend
 // indicators, and dynamic value updates.

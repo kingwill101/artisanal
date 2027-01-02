@@ -1,5 +1,5 @@
 // DebugOverlay Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the built-in debug overlay via WidgetApp's debugOverlay
 // parameter and the F12 toggle.  Also shows manual PerformanceOverlay
@@ -104,7 +104,7 @@ class _DebugOverlayDemoState extends w.State<DebugOverlayDemo> {
                 : const BasicColor('#836bff'),
           ),
           hoverThumbChar: ' ',
-          child: w.ScrollView(
+          child: w.SingleChildScrollView(
             controller: _scrollController,
             handleKeys: true,
             child: w.Column(

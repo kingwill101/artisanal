@@ -448,9 +448,6 @@ class TextEditingController extends ChangeNotifier
   }
 }
 
-/// Alias for [TextEditingController] for backward compatibility.
-typedef TextFieldController = TextEditingController;
-
 String _modelViewString(Object view) {
   if (view is String) return view;
   if (view is View) return view.content;
@@ -1490,7 +1487,7 @@ class TextField extends StatefulWidget {
   final TextInputModel? model;
 
   /// Optional controller to hold input state.
-  final TextFieldController? controller;
+  final TextEditingController? controller;
 
   /// Prompt displayed before input.
   final String? prompt;

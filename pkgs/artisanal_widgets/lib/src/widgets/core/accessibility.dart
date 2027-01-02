@@ -90,9 +90,6 @@ final class A11yTree {
 
   A11yNode? get root => nodes[rootId];
 
-  Iterable<A11yNode> get nodesInOrder =>
-      List<A11yNode>.unmodifiable(nodes.values.toList());
-
   A11yNode? nodeForWidget(Widget widget) {
     final id = _widgetToNodeId[widget];
     if (id == null) return null;

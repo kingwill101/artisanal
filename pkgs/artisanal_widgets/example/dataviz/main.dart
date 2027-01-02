@@ -1,5 +1,5 @@
 // Data Visualization Demo
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Matches the Frankentui ftui-demo-showcase DataViz screen layout:
 //   Top:    Sparklines | Bar Chart (Grouped) | Spectrum Bars (Stacked)

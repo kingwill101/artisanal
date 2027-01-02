@@ -1,5 +1,5 @@
 // RichText & TextSpan Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates nested styled text spans, text alignment (left/center/right),
 // and overflow modes (clip/ellipsis).
@@ -94,7 +94,7 @@ class _RichTextDemoState extends w.State<RichTextDemo> {
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Container(

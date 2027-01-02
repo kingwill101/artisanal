@@ -1,6 +1,7 @@
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
+import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 /// Sample unified diff for widget tests.
@@ -11,6 +12,7 @@ index abc1234..def5678 100644
 +++ b/lib/main.dart
 @@ -1,5 +1,6 @@
  import 'dart:io';
+import 'package:artisanal_widgets/testing.dart';
  
 -void main() {
 +void main(List<String> args) {

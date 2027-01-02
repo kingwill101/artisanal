@@ -521,7 +521,7 @@ class _SelectableRenderedTextState extends State<_SelectableRenderedText> {
     while (ancestor != null) {
       final configuration = switch (ancestor.widget) {
         SingleChildScrollView(:final scrollBehavior, :final mouseWheelDelta) ||
-        ScrollView(:final scrollBehavior, :final mouseWheelDelta) ||
+        SingleChildScrollView(:final scrollBehavior, :final mouseWheelDelta) ||
         ListView(:final scrollBehavior, :final mouseWheelDelta) ||
         VirtualListView(:final scrollBehavior, :final mouseWheelDelta) ||
         Viewport(

@@ -1,5 +1,5 @@
 // ChoiceChip Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates single-selection behavior with ChoiceChip.
 //

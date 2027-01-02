@@ -1,10 +1,11 @@
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/app.dart';
 import 'package:opencode/src/opencode/chords.dart';
 import 'package:opencode/src/opencode/theme.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test(

@@ -1,6 +1,6 @@
 import 'package:artisanal/style.dart' show Border, Color, Style;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+import '../core/framework.dart';
 import 'package:artisanal_widgets/src/widgets/layout/container.dart'
     show BoxDecoration, Container;
 import 'package:artisanal_widgets/src/widgets/layout/spacing.dart'

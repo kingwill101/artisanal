@@ -33,7 +33,7 @@ class HomeView extends w.StatefulWidget {
 
   final ChatModel model;
   final String statusHint;
-  final w.TextFieldController? promptController;
+  final w.TextEditingController? promptController;
   final w.TextChangedCallback? onInputChanged;
 
   /// Called when the user submits text from the prompt.

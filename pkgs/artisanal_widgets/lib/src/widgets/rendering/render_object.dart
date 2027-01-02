@@ -1,9 +1,7 @@
 /// Render object layer for widget layout and paint.
-@experimental
 library;
 
-import 'package:artisanal_widgets/src/widgets/element.dart';
-import 'package:meta/meta.dart' show experimental;
+import '../core/element.dart';
 
 import '../core/widget.dart';
 

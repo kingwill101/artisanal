@@ -3,8 +3,9 @@ import 'dart:typed_data';
 
 import 'package:artisanal/runtime.dart' show Msg;
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -643,70 +644,6 @@ void main() {
         duration: Duration(milliseconds: 100),
       );
       expect(f1.id, isNot(equals(f2.id)));
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // FadeModalBarrier
-  // ---------------------------------------------------------------------------
-  group('FadeModalBarrier', () {
-    test('renders child when not visible', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        FadeModalBarrier(visible: false, child: Text('Behind barrier')),
-      );
-      expect(tester.find.text('Behind barrier'), isTrue);
-    });
-
-    test('renders child when visible', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        FadeModalBarrier(visible: true, child: Text('Content')),
-      );
-      expect(tester.find.text('Content'), isTrue);
-    });
-
-    test('paints a standalone overlay for empty children', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        FadeModalBarrier(visible: true, child: SizedBox.shrink()),
-      );
-      expect(tester.view.isNotEmpty, isTrue);
-    });
-
-    test('visible defaults to false', () {
-      final b = FadeModalBarrier(child: Text('test'));
-      expect(b.visible, isFalse);
-    });
-
-    test('dismissible defaults to true', () {
-      final b = FadeModalBarrier(child: Text('test'));
-      expect(b.dismissible, isTrue);
-    });
-
-    test('stores opacity', () {
-      final b = FadeModalBarrier(opacity: 0.8, child: Text('test'));
-      expect(b.opacity, 0.8);
-    });
-
-    test('stores duration', () {
-      final b = FadeModalBarrier(
-        duration: Duration(milliseconds: 500),
-        child: Text('test'),
-      );
-      expect(b.duration, Duration(milliseconds: 500));
-    });
-
-    test('has unique id', () {
-      final b1 = FadeModalBarrier(child: Text('a'));
-      final b2 = FadeModalBarrier(child: Text('b'));
-      expect(b1.id, isNot(equals(b2.id)));
     });
   });
 

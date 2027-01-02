@@ -227,13 +227,6 @@ abstract class Widget implements Model {
     return result;
   }
 
-  /// Clears any cached view for this widget.
-  @protected
-  void invalidateCachedView() {
-    _cachedView = null;
-    _cachedViewKey = null;
-  }
-
   /// Transfers any cached view payload from [from] to [to].
   ///
   /// This lets reconciled widget replacements preserve expensive cached view
@@ -289,14 +282,6 @@ String _keyToId(Key key) {
     return value?.toString() ?? 'null';
   }
   return key.toString();
-}
-
-/// Returns a stable string ID for a possibly-null key.
-///
-/// When [key] is null, returns a hash-based fallback using [fallback].
-String keyToIdOrFallback(Key? key, Object fallback) {
-  if (key != null) return _keyToId(key);
-  return '[#${shortHash(fallback)}]';
 }
 
 /// A simple widget that wraps a static string or View.

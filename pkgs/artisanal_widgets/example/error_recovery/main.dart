@@ -1,5 +1,5 @@
 // Error Recovery Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the global error boundary in WidgetApp. Unhandled exceptions
 // during update/build no longer crash the TUI. Instead, an error screen is

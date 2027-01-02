@@ -2,10 +2,12 @@ import 'package:artisanal/style.dart' show Colors, Style;
 import 'package:artisanal/terminal.dart' show KeyType;
 import 'package:artisanal/tui.dart'
     show Cmd, KeyMsg, Msg, MouseMsg, MouseAction, MouseButton;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
     tester.pumpWidget(LooseLayoutHost(child: child));
@@ -508,9 +510,9 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // ScrollView
+  // SingleChildScrollView
   // ---------------------------------------------------------------------------
-  group('ScrollView', () {
+  group('SingleChildScrollView', () {
     test('renders child widget', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
@@ -520,7 +522,7 @@ void main() {
         Container(
           width: 30,
           height: 5,
-          child: ScrollView(child: Text('ScrollContent')),
+          child: SingleChildScrollView(child: Text('ScrollContent')),
         ),
       );
       expect(tester.locateText('ScrollContent'), isNotNull);
@@ -535,7 +537,7 @@ void main() {
         Container(
           width: 30,
           height: 3,
-          child: ScrollView(
+          child: SingleChildScrollView(
             child: Column(
               children: [
                 Text('Line A'),
@@ -557,7 +559,7 @@ void main() {
     });
 
     test('properties are set correctly', () {
-      final sv = ScrollView(
+      final sv = SingleChildScrollView(
         handleKeys: false,
         mouseWheelDelta: 5,
         child: Text('x'),
@@ -2304,7 +2306,7 @@ void main() {
       expect(tester.locateText('LV-1'), isNotNull);
     });
 
-    test('ScrollView scrolls with arrow keys', () async {
+    test('SingleChildScrollView scrolls with arrow keys', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
@@ -2313,7 +2315,7 @@ void main() {
         Container(
           width: 30,
           height: 3,
-          child: ScrollView(
+          child: SingleChildScrollView(
             child: Column(children: List.generate(10, (i) => Text('SV-$i'))),
           ),
         ),

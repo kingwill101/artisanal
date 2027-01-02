@@ -21,7 +21,7 @@ import 'dart:async' show Future, FutureOr, scheduleMicrotask;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/terminal.dart' show KeyType;
 
-import '../animation/listenable.dart' show Listenable;
+import 'package:listen/listen.dart' show Listenable;
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/widget.dart' show Widget;
 import '../layout/_layout_core.dart' show SizedBox;

@@ -1,4 +1,3 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:artisanal/artisanal.dart'
     show AnsiRendererOptions, markdownToAnsi;
 import 'package:artisanal/style.dart';
@@ -6,6 +5,8 @@ import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/terminal.dart' as terminal show Key;
 import 'package:artisanal_widgets/src/widgets/selection/selection_text_utils.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/selection.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 RegExp _highlightedTextPattern({
   required int foreground,
@@ -1088,10 +1089,10 @@ void main() {
   });
 
   // -------------------------------------------------------
-  // SelectableText inside ScrollView — selection-after-scroll
+  // SelectableText inside SingleChildScrollView — selection-after-scroll
   // regression tests (Bug Fix 3)
   // -------------------------------------------------------
-  group('SelectableText inside ScrollView', () {
+  group('SelectableText inside SingleChildScrollView', () {
     /// Builds a scrollable viewport containing numbered SelectableText lines.
     Widget buildScrollableSelectable({
       required WidgetScrollController scrollCtrl,
