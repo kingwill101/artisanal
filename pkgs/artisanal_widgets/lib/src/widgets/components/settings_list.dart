@@ -300,6 +300,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   @override
   void dispose() {
     _searchController.dispose();
+    _engine.dispose();
     super.dispose();
   }
 
@@ -319,8 +320,6 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     setState(() => _error = null);
     _scroll.revealSelection();
   }
-
-  void _moveSelection(int delta) => _applyMove(_engine.move(delta));
 
   SettingsListItem<T>? get _selectedItem => _engine.selectedItem;
 
@@ -382,30 +381,11 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   @override
   Cmd? handleIntercept(Msg msg) {
     if (msg is! KeyMsg) return null;
+    // Left/right adjust and tab focus switching stay intercepted before
+    // the navigation behavior; they own the search-caret contract.
     switch (msg.key.type) {
       case terminal_keys.KeyType.escape:
         return widget.onDismiss?.call();
-      case terminal_keys.KeyType.enter:
-        _activateCurrent();
-        return Cmd.none();
-      case terminal_keys.KeyType.up:
-        _moveSelection(-1);
-        return Cmd.none();
-      case terminal_keys.KeyType.down:
-        _moveSelection(1);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageUp:
-        _applyMove(_engine.page(-1));
-        return Cmd.none();
-      case terminal_keys.KeyType.pageDown:
-        _applyMove(_engine.page(1));
-        return Cmd.none();
-      case terminal_keys.KeyType.home:
-        _applyMove(_engine.home());
-        return Cmd.none();
-      case terminal_keys.KeyType.end:
-        _applyMove(_engine.end());
-        return Cmd.none();
       case terminal_keys.KeyType.left:
         if (!_arrowsAdjust) return null;
         _adjust(-1);
@@ -422,7 +402,22 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
         );
         return Cmd.none();
       default:
-        return null;
+        // Typeahead is disabled in the engine behavior, so printable
+        // keys bubble through to the search field below.
+        final outcome = _engine.handleKey(
+          msg,
+          skipDisabled: false,
+          onActivate: _activateCurrent,
+        );
+        switch (outcome) {
+          case PickerKeyOutcome.bubble:
+            return null;
+          case PickerKeyOutcome.handled:
+            return Cmd.none();
+          case PickerKeyOutcome.moved:
+            _applyMove(true);
+            return Cmd.none();
+        }
     }
   }
 
@@ -505,9 +500,9 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   }
 
   Widget _buildTitle(Theme theme, Color hintForeground) {
-    final titleStyle = copyStyle(theme.titleMedium)
+    final titleStyle = copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
       ..foreground(theme.onSurface);
-    final hintStyle = copyStyle(theme.bodySmall)..foreground(hintForeground);
+    final hintStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintForeground);
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, top: 1),
       child: Row(
@@ -533,7 +528,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
           children: [
             Text(
               '/',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
             ),
             SizedBox(width: 1),
             Expanded(
@@ -577,7 +572,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
           _engine.query.isEmpty
               ? 'No settings'
               : 'No matches for "${_engine.query}"',
-          style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+          style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
         ),
       );
     }
@@ -592,7 +587,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
             padding: const EdgeInsets.only(top: 1),
             child: Text(
               item.category!,
-              style: copyStyle(theme.titleSmall)
+              style: copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
                 ..foreground(headerForeground)
                 ..bold(),
             ),
@@ -617,7 +612,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
               children: [
                 Text(
                   selected ? '›' : ' ',
-                  style: copyStyle(theme.bodySmall)
+                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                     ..foreground(
                       selected
                           ? theme.listRowSelectedMarkerForeground
@@ -628,19 +623,19 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 Expanded(
                   child: Text(
                     item.label,
-                    style: copyStyle(theme.bodyMedium)
+                    style: copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)
                       ..foreground(rowForeground),
                   ),
                 ),
                 if ((_busy && item.id == _pendingId) || item.isBusy)
                   Text(
                     'Saving${EllipsisChars.horizontal}',
-                    style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+                    style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
                   )
                 else if (item.value != null)
                   Text(
                     item.value!,
-                    style: copyStyle(theme.bodySmall)
+                    style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                       ..foreground(
                         selected
                             ? theme.listRowSelectedMutedForeground
@@ -654,7 +649,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 padding: const EdgeInsets.only(left: 3),
                 child: Text(
                   description,
-                  style: copyStyle(theme.bodySmall)
+                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                     ..foreground(
                       selected
                           ? theme.listRowSelectedMutedForeground
@@ -728,7 +723,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),
       child: Text(
         message,
-        style: copyStyle(theme.bodySmall)
+        style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(_error == null ? hintForeground : theme.error),
       ),
     );

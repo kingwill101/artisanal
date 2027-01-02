@@ -283,6 +283,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   @override
   void dispose() {
     _searchController.dispose();
+    _engine.dispose();
     super.dispose();
   }
 
@@ -323,9 +324,6 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     if (item != null) widget.onHighlightChanged?.call(item);
   }
 
-  void _moveSelection(int delta) =>
-      _applyMove(_engine.move(delta, skipDisabled: true));
-
   void _selectCurrent() {
     final item = _selectedItem;
     if (item == null || item.isDisabled) return;
@@ -337,34 +335,24 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   @override
   Cmd? handleIntercept(Msg msg) {
     if (msg is! KeyMsg) return null;
-    final key = msg.key;
-
-    switch (key.type) {
-      case terminal_keys.KeyType.escape:
-        return widget.onDismiss?.call();
-      case terminal_keys.KeyType.enter:
-        _selectCurrent();
-        return Cmd.none();
-      case terminal_keys.KeyType.up:
-        _moveSelection(-1);
-        return Cmd.none();
-      case terminal_keys.KeyType.down:
-        _moveSelection(1);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageUp:
-        _applyMove(_engine.page(-1, skipDisabled: true));
-        return Cmd.none();
-      case terminal_keys.KeyType.pageDown:
-        _applyMove(_engine.page(1, skipDisabled: true));
-        return Cmd.none();
-      case terminal_keys.KeyType.home:
-        _applyMove(_engine.home(skipDisabled: true));
-        return Cmd.none();
-      case terminal_keys.KeyType.end:
-        _applyMove(_engine.end(skipDisabled: true));
-        return Cmd.none();
-      default:
+    if (msg.key.type == terminal_keys.KeyType.escape) {
+      return widget.onDismiss?.call();
+    }
+    // Typeahead is disabled in the engine behavior, so printable keys
+    // bubble through to the search field below.
+    final outcome = _engine.handleKey(
+      msg,
+      skipDisabled: true,
+      onActivate: _selectCurrent,
+    );
+    switch (outcome) {
+      case PickerKeyOutcome.bubble:
         return null;
+      case PickerKeyOutcome.handled:
+        return Cmd.none();
+      case PickerKeyOutcome.moved:
+        _applyMove(true);
+        return Cmd.none();
     }
   }
 
@@ -443,7 +431,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                                   _engine.query.isEmpty
                                       ? 'No items'
                                       : 'No matches for "${_engine.query}"',
-                                  style: copyStyle(theme.bodySmall)
+                                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                                     ..foreground(hintFg),
                                 ),
                               ),
@@ -469,9 +457,9 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   }
 
   Widget _buildTitleBar(Theme theme, Color hintFg) {
-    final titleStyle = copyStyle(theme.titleMedium)
+    final titleStyle = copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
       ..foreground(theme.onSurface);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final escStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintFg);
 
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, top: 1),
@@ -498,7 +486,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           children: [
             Text(
               '/',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
             ),
             SizedBox(width: 1),
             Expanded(
@@ -544,7 +532,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
       // Category header
       if (item.category != null && item.category != lastCategory) {
         lastCategory = item.category;
-        final headerStyle = copyStyle(theme.titleSmall)
+        final headerStyle = copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(headerFg)
           ..bold();
         rows.add(
@@ -563,8 +551,8 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           : defaultFg;
       final bg = isSelected ? selectedBg : item.background;
 
-      final labelStyle = copyStyle(theme.bodyMedium)..foreground(fg);
-      final descStyle = copyStyle(theme.bodySmall)
+      final labelStyle = copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)..foreground(fg);
+      final descStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
         ..foreground(
           isSelected
               ? theme.listRowSelectedMutedForeground
@@ -577,7 +565,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           : isSelected
           ? '›'
           : ' ';
-      final markerStyle = copyStyle(theme.bodySmall)
+      final markerStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
         ..foreground(
           isSelected
               ? theme.listRowSelectedMarkerForeground
@@ -643,7 +631,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     Color hintFg,
     int dialogWidth,
   ) {
-    final hintStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final hintStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintFg);
 
     final defaultHints = [
       (key: '${Arrows.up}${Arrows.down}', description: 'navigate'),

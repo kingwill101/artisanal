@@ -4,9 +4,34 @@
 /// index behind `DialogSelect` and `SettingsList`. Each widget supplies the
 /// predicates that differ between them (matching, scoring, disabled and
 /// identity) and keeps its own chrome, scrolling and activation logic.
+/// Keyboard navigation routes through core `ListNavigationBehavior` via
+/// [PickerEngine.handleKey].
 ///
 /// This file is internal: it is imported directly by the two widgets and is
 /// not exported from the components barrel.
+library;
+
+import 'package:artisanal/behaviors.dart';
+import 'package:artisanal/runtime.dart' show KeyMsg;
+import 'package:artisanal/terminal.dart' as terminal_keys;
+
+import 'widget_behavior_context.dart';
+
+/// Outcome of [PickerEngine.handleKey] for a widget keyboard intercept.
+enum PickerKeyOutcome {
+  /// Not a navigation or activation key; let it bubble to children (for
+  /// example printable text to the search field).
+  bubble,
+
+  /// Consumed without a selection move: activation ran, a move was
+  /// rejected, or a navigation key arrived with nothing to highlight.
+  handled,
+
+  /// Consumed and a selection move was applied, possibly clamped in place;
+  /// mirrors a `true` return from the engine steppers.
+  moved,
+}
+
 final class PickerEngine<T> {
   /// Creates an engine over items classified by the given predicates.
   ///
@@ -36,6 +61,20 @@ final class PickerEngine<T> {
 
   /// Called when filtering removes every result and clears the highlight.
   void Function()? onHighlightCleared;
+
+  // Typeahead stays disabled: the widgets' search TextFields own printable
+  // keys, so the behavior must bubble them untouched without a source scan.
+  ListNavigationBehavior<T>? _navigation;
+  bool _navSkipDisabled = false;
+  bool _disposed = false;
+
+  ListNavigationBehavior<T> get _behavior =>
+      _navigation ??= ListNavigationBehavior<T>(
+        source: _PickerListSource<T>(this),
+        wrap: false,
+        pageSize: 10,
+        typeaheadEnabled: false,
+      );
 
   List<T> _items = <T>[];
 
@@ -205,4 +244,132 @@ final class PickerEngine<T> {
       onHighlightChanged?.call(current);
     }
   }
+
+  /// Routes one key through the shared navigation behavior: vertical
+  /// arrows step by one row, page keys by 10 rows, home/end jump to the
+  /// boundary, all clamped with no wrap.
+  ///
+  /// The engine selection is re-synced into the behavior before dispatch
+  /// and read back afterwards, so mouse and search-driven selection stay
+  /// authoritative. Activation proposals run [onActivate] with the
+  /// selection already synced, keeping the host's activation guard in
+  /// charge. Navigation keys stay consumed even when there is nothing
+  /// enabled to highlight; all other keys bubble.
+  PickerKeyOutcome handleKey(
+    KeyMsg msg, {
+    required bool skipDisabled,
+    void Function()? onActivate,
+  }) {
+    if (_disposed) return PickerKeyOutcome.bubble;
+    _navSkipDisabled = skipDisabled;
+    final type = msg.key.type;
+    final current = selectedItem;
+    // The behavior highlight is always an enabled row, so it cannot park
+    // on a disabled selection (reachable via a disabled current or
+    // preserved item). Keep the legacy steppers for that state; enter
+    // stays a no-op here, as the host activation guard would reject it.
+    if (skipDisabled && current != null && isDisabled(current)) {
+      final applied = switch (type) {
+        terminal_keys.KeyType.up => move(-1, skipDisabled: true),
+        terminal_keys.KeyType.down => move(1, skipDisabled: true),
+        terminal_keys.KeyType.pageUp => page(-1, skipDisabled: true),
+        terminal_keys.KeyType.pageDown => page(1, skipDisabled: true),
+        terminal_keys.KeyType.home => home(skipDisabled: true),
+        terminal_keys.KeyType.end => end(skipDisabled: true),
+        terminal_keys.KeyType.enter => false,
+        _ => null,
+      };
+      if (applied == null) return PickerKeyOutcome.bubble;
+      return applied ? PickerKeyOutcome.moved : PickerKeyOutcome.handled;
+    }
+    if (filteredItems.isEmpty) {
+      return _isNavigationKey(type)
+          ? PickerKeyOutcome.handled
+          : PickerKeyOutcome.bubble;
+    }
+    final behavior = _behavior;
+    behavior.setHighlightIndex(selectedIndex);
+    final context = WidgetBehaviorContext(
+      ownerId: 'picker-engine',
+      isFocused: true,
+      onRebuild: () {},
+      onRepaint: () {},
+    );
+    final result = behavior.onKey(msg, context);
+    if (result is Bubble) {
+      return _isNavigationKey(type)
+          ? PickerKeyOutcome.handled
+          : PickerKeyOutcome.bubble;
+    }
+    final handled = result as Handled;
+    final highlight = behavior.highlightIndex;
+    if (highlight >= 0 && highlight < filteredItems.length) {
+      selectedIndex = highlight;
+    }
+    var activated = false;
+    for (final effect in <BehaviorEffect>[
+      ...context.effects,
+      ...handled.effects,
+    ]) {
+      if (effect is Emit && effect.message is ListActivatedMsg<T>) {
+        activated = true;
+      }
+    }
+    if (activated) onActivate?.call();
+    return activated ? PickerKeyOutcome.handled : PickerKeyOutcome.moved;
+  }
+
+  bool _isNavigationKey(terminal_keys.KeyType type) => switch (type) {
+    terminal_keys.KeyType.up ||
+    terminal_keys.KeyType.down ||
+    terminal_keys.KeyType.pageUp ||
+    terminal_keys.KeyType.pageDown ||
+    terminal_keys.KeyType.home ||
+    terminal_keys.KeyType.end ||
+    terminal_keys.KeyType.enter => true,
+    _ => false,
+  };
+
+  /// Disposes the shared navigation behavior, if it was created.
+  void dispose() {
+    _disposed = true;
+    _navigation?.dispose();
+    _navigation = null;
+  }
+}
+
+/// Live [ListSource] projection of a [PickerEngine]'s filtered items.
+///
+/// The behavior reads the current list on every dispatch, so refiltering
+/// needs no source replacement; the engine re-syncs the behavior highlight
+/// from its own selection per key.
+final class _PickerListSource<T> implements ListSource<T> {
+  _PickerListSource(this._engine);
+
+  final PickerEngine<T> _engine;
+
+  @override
+  int get length => _engine.filteredItems.length;
+
+  @override
+  Object keyAt(int index) => index;
+
+  @override
+  T itemAt(int index) => _engine.filteredItems[index];
+
+  // Typeahead is disabled, so labels are never scanned; keep them valid.
+  @override
+  String labelAt(int index) => _engine.filteredItems[index].toString();
+
+  @override
+  bool isEnabled(int index) =>
+      !_engine._navSkipDisabled ||
+      !_engine.isDisabled(_engine.filteredItems[index]);
+
+  @override
+  List<String> keywordsAt(int index) => const <String>[];
+
+  @override
+  int indexOfKey(Object? key) =>
+      key is int && key >= 0 && key < _engine.filteredItems.length ? key : -1;
 }
