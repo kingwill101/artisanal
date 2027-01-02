@@ -55,6 +55,36 @@ void main() {
       expect(padToSize('a\n', 2, 2), 'a \n  ');
     });
 
+    test('counts private-mode CSI sequences as zero width', () {
+      expect(padToSize('\x1b[?25hAB', 4, 1), '\x1b[?25hAB  ');
+      expect(padToSize('\x1b[?25lAB', 3, 1), '\x1b[?25lAB ');
+      expect(
+        padToSize('\x1b[31m\x1b[?25hAB\x1b[0m', 4, 1),
+        '\x1b[31m\x1b[?25hAB\x1b[0m  ',
+      );
+    });
+
+    test('counts bare controls as one cell in ESC-free ASCII lines', () {
+      expect(padToSize('A\tB', 4, 1), 'A\tB ');
+      expect(padToSize('A\x07B', 4, 1), 'A\x07B ');
+      expect(padToSize('A\x7fB', 4, 1), 'A\x7fB ');
+      expect(padToSize('A\rB', 4, 1), 'A\rB ');
+    });
+
+    test('matches the old scanner on mixed lines', () {
+      // 8-bit CSI is consumed whole, as before.
+      expect(padToSize('\x9b31mred\x9b0m', 5, 1), '\x9b31mred\x9b0m  ');
+      // Controls in ANSI-bearing lines measured zero under the old
+      // scanner (stringWidth path), unlike the ESC-free fast path.
+      expect(
+        padToSize('\x1b[31mA\tB\x1b[0m', 4, 1),
+        '\x1b[31mA\tB\x1b[0m  ',
+      );
+      expect(padToSize('界\t', 3, 1), '界\t ');
+      // Unterminated CSI stays text: ESC is 0, the rest counts.
+      expect(padToSize('\x1b[31', 5, 1), '\x1b[31  ');
+    });
+
     test('non-positive height yields an empty string', () {
       expect(padToSize('abc', 3, 0), '');
       expect(padToSize('abc', 3, -1), '');

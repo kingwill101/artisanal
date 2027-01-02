@@ -20,8 +20,11 @@ import '../ansi.dart' show Ansi;
 /// [height] lines, only the first [height] are kept. Each kept line is
 /// right-padded with spaces until its visible width reaches [width];
 /// a line already wider than [width] is left untouched, never truncated.
-/// Visible width ignores ANSI escape sequences and counts wide glyphs
-/// (CJK, emoji) as the cells they occupy, via [Ansi.visibleLength].
+/// Visible width ignores ANSI escape sequences, including private-mode
+/// CSI (`ESC[?25h`), and counts wide glyphs (CJK, emoji) as the cells
+/// they occupy, via [Ansi.visibleLength]. Bare control characters in an
+/// ESC-free ASCII line count one cell each, matching the old layout
+/// ASCII fast path.
 ///
 /// Missing lines are appended as blank lines of [width] spaces. A
 /// non-positive [height] yields an empty string; a non-positive [width]
@@ -37,7 +40,7 @@ String padToSize(String content, int width, int height) {
   final count = math.min(lines.length, height);
   for (var i = 0; i < count; i++) {
     final line = lines[i];
-    final gap = width - Ansi.visibleLength(line);
+    final gap = width - _visibleWidth(line);
     if (gap > 0) {
       lines[i] = '$line${' ' * gap}';
       changed = true;
@@ -48,4 +51,62 @@ String padToSize(String content, int width, int height) {
   if (height == lines.length) return lines.join('\n');
   final blank = ' ' * math.max(0, width);
   return lines.join('\n') + '\n$blank' * (height - lines.length);
+}
+
+int _visibleWidth(String line) {
+  // Old Layout.visibleLength ASCII fast path: an ESC-free ASCII line
+  // counts every code unit, controls included, as one cell.
+  var ascii = true;
+  for (var i = 0; i < line.length; i++) {
+    final cu = line.codeUnitAt(i);
+    if (cu == 0x1B || cu > 0x7F) {
+      ascii = false;
+      break;
+    }
+  }
+  if (ascii) return line.length;
+  return Ansi.visibleLength(_withoutCsi(line));
+}
+
+String _withoutCsi(String line) {
+  // Ansi.ansiPattern's CSI parameter class excludes private bytes
+  // (0x3C-0x3F), so ESC[?25h measures as text. Drop every CSI span
+  // (consumed to the first final byte 0x40-0x7E, as the old hand
+  // scanner did) before measuring; spans the regex already matched
+  // are zero-width either way, and an unterminated CSI stays text.
+  final out = StringBuffer();
+  var segmentStart = 0;
+  var i = 0;
+  var dropped = false;
+  while (i < line.length) {
+    final cu = line.codeUnitAt(i);
+    final int paramStart;
+    if (cu == 0x1B &&
+        i + 1 < line.length &&
+        line.codeUnitAt(i + 1) == 0x5B) {
+      paramStart = i + 2;
+    } else if (cu == 0x9B) {
+      paramStart = i + 1;
+    } else {
+      i++;
+      continue;
+    }
+    var end = paramStart;
+    while (end < line.length) {
+      final p = line.codeUnitAt(end);
+      if (p >= 0x40 && p <= 0x7E) break;
+      end++;
+    }
+    if (end >= line.length) {
+      i++;
+      continue;
+    }
+    out.write(line.substring(segmentStart, i));
+    segmentStart = end + 1;
+    i = segmentStart;
+    dropped = true;
+  }
+  if (!dropped) return line;
+  out.write(line.substring(segmentStart));
+  return out.toString();
 }
