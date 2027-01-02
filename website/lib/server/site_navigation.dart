@@ -1,9 +1,9 @@
 import 'package:jaspr_content/components/sidebar.dart' show SidebarGroup, SidebarLink;
+import 'package:jaspr_docs_shell/navigation.dart';
 
+import '../site.dart';
 import 'examples_registry.dart';
 import 'repo_docs.dart';
-
-import 'package:jaspr_docs_shell/navigation.dart';
 
 /// Resolves breadcrumb trails, prev/next links, and related examples from the
 /// real docs and example registry data. All lookups are precomputed once per
@@ -29,7 +29,7 @@ class SiteNavigation {
     _knownRoutes
       ..addAll(_docsByUrl.keys)
       ..addAll(_exampleByRoute.keys)
-      ..add('/docs/examples');
+      ..add(galleryPath);
   }
 
   final ExamplesRegistry _registry;
@@ -60,9 +60,9 @@ class SiteNavigation {
     SidebarGroup(
       title: 'Examples',
       links: [
-        const SidebarLink(text: 'Example gallery', href: '/docs/examples'),
+        const SidebarLink(text: 'Example gallery', href: galleryPath),
         for (final category in _registry.categories)
-          SidebarLink(text: category.label, href: '/docs/examples#${category.id}'),
+          SidebarLink(text: category.label, href: '$galleryPath#${category.id}'),
       ],
     ),
   ];
@@ -70,10 +70,10 @@ class SiteNavigation {
   /// Resolves page chrome for [url]. Trailing slashes are normalized.
   SitePageChrome forUrl(String url) {
     final normalized = url.length > 1 && url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-    if (normalized == '/docs/examples') {
+    if (normalized == galleryPath) {
       return const SitePageChrome(
         breadcrumbs: [
-          SiteBreadcrumb('Docs', href: '/docs/docs_index'),
+          SiteBreadcrumb('Docs', href: docsPath),
           SiteBreadcrumb('Examples'),
         ],
       );
@@ -87,18 +87,18 @@ class SiteNavigation {
 
   SitePageChrome _exampleChrome(ExampleEntry entry) {
     final categoryLabel = _registry.categoryLabel(entry.category);
-    final categoryRoute = '/docs/examples/${entry.category}';
+    final categoryRoute = '$galleryPath/${entry.category}';
     final categoryHref = _knownRoutes.contains(categoryRoute)
         ? categoryRoute
-        : (entry.category.isEmpty ? '/docs/examples' : '/docs/examples#${entry.category}');
+        : (entry.category.isEmpty ? galleryPath : '$galleryPath#${entry.category}');
     final group = _registry.inCategory(entry.category);
     final index = group.indexWhere((candidate) => candidate.slug == entry.slug);
     final previous = index > 0 ? _exampleLink(group[index - 1]) : null;
     final next = index >= 0 && index + 1 < group.length ? _exampleLink(group[index + 1]) : null;
     return SitePageChrome(
       breadcrumbs: [
-        const SiteBreadcrumb('Docs', href: '/docs/docs_index'),
-        const SiteBreadcrumb('Examples', href: '/docs/examples'),
+        const SiteBreadcrumb('Docs', href: docsPath),
+        const SiteBreadcrumb('Examples', href: galleryPath),
         SiteBreadcrumb(categoryLabel, href: categoryHref),
         SiteBreadcrumb(entry.title),
       ],
@@ -116,7 +116,7 @@ class SiteNavigation {
     return SitePageChrome(
       breadcrumbs: [
         const SiteBreadcrumb('Home', href: '/'),
-        const SiteBreadcrumb('Docs', href: '/docs/docs_index'),
+        const SiteBreadcrumb('Docs', href: docsPath),
         if (category.isNotEmpty) SiteBreadcrumb(category, href: _categoryLandings[category]),
         SiteBreadcrumb(doc.title),
       ],

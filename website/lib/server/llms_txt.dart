@@ -1,3 +1,4 @@
+import '../site.dart';
 import 'examples_registry.dart';
 import 'repo_docs.dart';
 
@@ -10,7 +11,7 @@ import 'repo_docs.dart';
 /// slug, using the llmstxt.org layout (H1, blockquote, H2 sections).
 String buildLlmsTxt(List<RepoDoc> docs, ExamplesRegistry registry) {
   final buffer = StringBuffer()
-    ..writeln('# Artisanal')
+    ..writeln('# $siteName')
     ..writeln()
     ..writeln('> Build polished command-line tools and terminal apps in Dart')
     ..writeln()

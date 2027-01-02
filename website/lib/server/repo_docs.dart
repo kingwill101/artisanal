@@ -1,15 +1,15 @@
 import 'package:jaspr_docs_shell/pages.dart';
-export 'package:jaspr_docs_shell/pages.dart';
 
+import '../site.dart';
 import 'repo_files.dart';
 
-const siteOrigin = 'https://artisanal.dev';
+export 'package:jaspr_docs_shell/pages.dart';
 
 /// Section order, page order and optional short titles. The empty section
 /// contains the landing links. Null keeps the page's Markdown heading.
 const _sections = <String, Map<String, String?>>{
   '': {
-    'docs_index': null,
+    introductionId: null,
     'installation': null,
     'quick-start': null,
   },

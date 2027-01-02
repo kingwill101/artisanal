@@ -1,3 +1,5 @@
+import '../site.dart';
+
 /// Cloudflare redirects for old documentation routes.
 class RedirectRule {
   const RedirectRule(this.from, this.to);
@@ -13,11 +15,11 @@ const List<RedirectRule> legacyUppercaseRedirects = [
   RedirectRule('/docs/CHARTING', '/docs/charting'),
   RedirectRule('/docs/COLORPROFILE', '/docs/colorprofile'),
   RedirectRule('/docs/CONSOLE', '/docs/console'),
-  RedirectRule('/docs/DOCS_INDEX', '/docs/docs_index'),
+  RedirectRule('/docs/DOCS_INDEX', docsPath),
   RedirectRule('/docs/INLINE_TUI', '/docs/inline_tui'),
   RedirectRule('/docs/IO_COMPONENTS', '/docs/io_components'),
   RedirectRule('/docs/LAYOUT', '/docs/layout'),
-  RedirectRule('/docs/LIQUID', '/docs/docs_index'),
+  RedirectRule('/docs/LIQUID', docsPath),
   RedirectRule('/docs/MARKDOWN', '/docs/markdown'),
   RedirectRule('/docs/RENDERER', '/docs/renderer'),
   RedirectRule('/docs/REPLAY', '/docs/replay'),
@@ -33,7 +35,7 @@ const List<RedirectRule> legacyUppercaseRedirects = [
 ];
 
 const List<RedirectRule> iaCategoryRedirects = [
-  RedirectRule('/docs', '/docs/docs_index'),
+  RedirectRule('/docs', docsPath),
   RedirectRule('/docs/animation', '/docs/behaviors/animation'),
   RedirectRule('/docs/architecture', '/docs/concepts/architecture'),
   RedirectRule('/docs/args', '/docs/components/args'),
@@ -52,13 +54,13 @@ const List<RedirectRule> iaCategoryRedirects = [
   RedirectRule('/docs/inline_tui', '/docs/behaviors/inline_tui'),
   RedirectRule('/docs/io_components', '/docs/components/io_components'),
   RedirectRule('/docs/layout', '/docs/components/layout'),
-  RedirectRule('/docs/liquid', '/docs/docs_index'),
-  RedirectRule('/docs/guides/experimental/liquid', '/docs/docs_index'),
+  RedirectRule('/docs/liquid', docsPath),
+  RedirectRule('/docs/guides/experimental/liquid', docsPath),
   RedirectRule('/docs/markdown', '/docs/components/markdown'),
   RedirectRule('/docs/math_rendering_design', '/docs/components/markdown'),
   RedirectRule('/docs/reference/math_rendering_design', '/docs/components/markdown'),
   RedirectRule('/docs/concepts', '/docs/concepts/architecture'),
-  RedirectRule('/docs/behaviors', '/docs/docs_index'),
+  RedirectRule('/docs/behaviors', docsPath),
   RedirectRule('/docs/program_status', '/docs/reference/program_status'),
   RedirectRule('/docs/renderer', '/docs/concepts/renderer'),
   RedirectRule('/docs/replay', '/docs/behaviors/replay'),

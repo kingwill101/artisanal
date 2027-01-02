@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:artisanal_docs/server/repo_docs.dart' show loadRepoDocs, siteOrigin;
+import 'package:artisanal_docs/server/repo_docs.dart' show loadRepoDocs;
 import 'package:path/path.dart' as p;
 
 import 'package:artisanal_docs/server/redirects.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
+import 'package:artisanal_docs/site.dart';
 
 import 'src/generate_native_demos.dart' as demos;
 
@@ -84,9 +85,9 @@ void _finalizeOutput(Directory website) {
 
   // Plain static servers do not process Cloudflare's redirect rules.
   File(p.join(out.path, 'docs', 'index.html')).writeAsStringSync(
-    '<!doctype html><title>Artisanal docs</title>'
-    '<meta http-equiv="refresh" content="0;url=/docs/docs_index">'
-    '<a href="/docs/docs_index">Introduction</a>',
+    '<!doctype html><title>$siteName docs</title>'
+    '<meta http-equiv="refresh" content="0;url=$docsPath">'
+    '<a href="$docsPath">Introduction</a>',
   );
 
   // `_redirects` is emitted from the Dart rule data into the output root.
@@ -141,7 +142,7 @@ void _verifyOutput(Directory website) {
   if (!out.listSync().whereType<File>().any((file) => file.path.endsWith('.part.js'))) {
     throw StateError('Missing deferred client bundles');
   }
-  requireFile('docs/examples/index.html');
+  requireFile('$galleryDirectory/index.html');
   requireFile('llms.txt');
   requireFile('_redirects');
   requireFile('_headers');

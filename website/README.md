@@ -6,6 +6,8 @@ The [migration plan](reuse-plan.md) records the original design.
 
 ## Where to make changes
 
+- Change [site metadata and shared links](lib/site.dart) once for the header,
+  footer, page titles, redirects, search and build tools.
 - Edit [the section map](lib/server/repo_docs.dart) to order pages or shorten
   sidebar labels. New pages appear under API Reference until assigned.
 - Register Artisanal Markdown syntax and embeds in [site components](lib/server/site_components.dart).

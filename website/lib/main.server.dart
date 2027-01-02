@@ -17,6 +17,7 @@ import 'server/redirects.dart';
 import 'server/repo_docs.dart';
 import 'server/site_components.dart';
 import 'server/site_navigation.dart';
+import 'site.dart';
 import 'theme/site_theme.dart';
 import 'main.server.options.dart';
 
@@ -34,8 +35,8 @@ void main() {
   );
 
   final configResolver = docsConfig(
-    searchTitle: 'Search Artisanal docs',
-    dataLoaders: [FilesystemDataLoader('content/_data')],
+    searchTitle: 'Search $siteName docs',
+    dataLoaders: [const MemoryDataLoader(siteData)],
     parser: artisanalMarkdown(),
     rawPaths: ['llms.txt'],
     components: siteComponents(registry, repoDocs.length),

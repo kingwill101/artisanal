@@ -1,6 +1,8 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../site.dart';
+
 /// Branded 404 page. `tool/build.dart` also copies the rendered `/404/`
 /// document to `404.html` for Wrangler's `not_found_handling: 404-page`.
 class NotFoundPage extends StatelessComponent {
@@ -17,8 +19,8 @@ class NotFoundPage extends StatelessComponent {
         ),
       ]),
       div(classes: 'home-cta-actions', [
-        a(classes: 'home-pill', href: '/docs/docs_index', [Component.text('Read the docs')]),
-        a(classes: 'home-pill', href: '/docs/examples', [Component.text('Browse examples')]),
+        a(classes: 'home-pill', href: docsPath, [Component.text('Read the docs')]),
+        a(classes: 'home-pill', href: galleryPath, [Component.text('Browse examples')]),
         a(classes: 'home-pill', href: '/search', [Component.text('Search')]),
       ]),
     ]);

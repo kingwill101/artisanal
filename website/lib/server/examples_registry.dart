@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../site.dart';
 import 'repo_files.dart';
 
 /// One entry of the real `website/scripts/examples.json` registry.
@@ -145,7 +146,7 @@ class ExamplesRegistry {
   /// The route used for an entry, matching the existing Docusaurus site:
   /// `/docs/examples/<category>/<slug>` (category-qualified because 5 slugs
   /// repeat across categories in the registry).
-  String routeFor(ExampleEntry entry) => '/docs/examples/${entry.category}/${entry.slug}';
+  String routeFor(ExampleEntry entry) => '$galleryPath/${entry.category}/${entry.slug}';
 
   List<ExampleEntry> inCategory(String category) => entries.where((e) => e.category == category).toList();
 

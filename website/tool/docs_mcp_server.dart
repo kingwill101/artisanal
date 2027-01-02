@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:artisanal_docs/server/examples_registry.dart';
 import 'package:artisanal_docs/server/repo_docs.dart';
 import 'package:artisanal_docs/server/repo_files.dart';
+import 'package:artisanal_docs/site.dart';
 
 /// Local documentation MCP server (stdio) for the Artisanal docs.
 ///
@@ -49,7 +50,7 @@ const List<Map<String, Object?>> _tools = [
   {
     'name': 'search_docs',
     'description':
-        'Search Artisanal documentation pages and example metadata using the shared llms.txt catalog. Returns ranked results with ids for read_doc.',
+        'Search $siteName documentation pages and example metadata using the shared llms.txt catalog. Returns ranked results with ids for read_doc.',
     'inputSchema': {
       'type': 'object',
       'properties': {
@@ -416,7 +417,7 @@ class _DocsMcpServer {
           },
           'serverInfo': {'name': _serverName, 'version': _serverVersion},
           'instructions':
-              'Local Artisanal docs search over the shared llms.txt catalog (stdio prototype; hosted HTTP endpoint on Cloudflare deferred).',
+              'Local $siteName docs search over the shared llms.txt catalog (stdio prototype; hosted HTTP endpoint on Cloudflare deferred).',
         };
       case 'ping':
         return <String, Object?>{};

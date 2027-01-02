@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../server/examples_registry.dart';
+import '../site.dart';
 import 'hero_demo_browser.dart';
 
 /// The homepage, modeled on vercel-labs/tui's homepage: hero with a large
@@ -110,7 +111,7 @@ class HomePage extends StatelessComponent {
                   ' You do not need the whole toolkit for every script. Start with Console, add the TEA runtime or widgets when the app grows.',
                 ),
               ]),
-              a(classes: 'home-link', href: '/docs/docs_index', [
+              a(classes: 'home-link', href: docsPath, [
                 Component.text('Start reading the docs →'),
               ]),
             ]),

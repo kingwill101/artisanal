@@ -1,13 +1,14 @@
 import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_docs_shell/search_core.dart';
 
+import '../site.dart';
 import 'examples_registry.dart';
 
 /// Gallery landing page and one route per example.
 List<MemoryPage> buildExamplePages(ExamplesRegistry registry) {
   return [
     MemoryPage(
-      path: 'docs/examples/index.md',
+      path: '$galleryDirectory/index.md',
       content: '''
 ---
 title: Examples
@@ -20,7 +21,7 @@ layout: docs
     ),
     for (final entry in registry.entries)
       MemoryPage(
-        path: 'docs/examples/${entry.category}/${entry.slug}.md',
+        path: '${registry.routeFor(entry).substring(1)}.md',
         content:
             '''
 ---
