@@ -2,6 +2,9 @@ part of 'scroll_widgets.dart';
 
 /// Scroll controller interface for scrollable widgets.
 abstract class ScrollController {
+  /// Creates a scroll controller.
+  const ScrollController();
+
   /// Current scroll offset in rows.
   int get offset;
 
@@ -28,20 +31,13 @@ abstract class ScrollController {
 
   /// Removes a previously added listener.
   void removeListener(void Function() listener);
-}
 
-/// Default [ScrollController.animateTo] behavior: instant.
-///
-/// This is an extension rather than a concrete method on [ScrollController]
-/// because [ScrollController] implementers outside this library must keep
-/// compiling unchanged. [WidgetScrollController] declares an instance
-/// `animateTo` with the same signature, which shadows this extension for
-/// receivers statically typed as [WidgetScrollController]; callers holding
-/// the controller as [ScrollController] get the instant fallback.
-extension ScrollControllerAnimateTo on ScrollController {
-  /// Jumps instantly to [target], clamped to the scroll range.
+  /// Animates the offset to [target], clamped to the scroll range.
   ///
-  /// Returns null: no animation is scheduled.
+  /// The default implementation snaps instantly by calling [jumpTo] and
+  /// returns null: no animation is scheduled. [WidgetScrollController]
+  /// overrides this to animate over [duration] with [curve], returning the
+  /// first tick [Cmd] for the caller to schedule.
   Cmd? animateTo(
     int target, {
     Duration duration = const Duration(milliseconds: 200),
@@ -385,9 +381,7 @@ class WidgetScrollController implements ScrollController {
   /// their update handler; a host must forward [ScrollAnimateTickMsg]s to
   /// [handleAnimateTick] for the animation to advance.
   ///
-  /// This instance method shadows the instant
-  /// [ScrollControllerAnimateTo.animateTo] extension for receivers statically
-  /// typed as [WidgetScrollController].
+  @override
   Cmd? animateTo(
     int target, {
     Duration duration = const Duration(milliseconds: 200),
@@ -469,7 +463,7 @@ class WidgetScrollController implements ScrollController {
 }
 
 /// Controller for [Viewport].
-class ViewportController implements ScrollController {
+class ViewportController extends ScrollController {
   /// Creates a viewport controller.
   ViewportController({ViewportModel? initial})
     : _model = initial ?? ViewportModel(width: 80, height: 24);
@@ -631,7 +625,7 @@ class ViewportController implements ScrollController {
 /// Controller for scroll position in [VirtualListView].
 ///
 /// Tracks the viewport height, content height, and current offset in rows.
-class ListViewController implements ScrollController {
+class ListViewController extends ScrollController {
   int _offset = 0;
   int _viewportHeight = 0;
   int _contentHeight = 0;

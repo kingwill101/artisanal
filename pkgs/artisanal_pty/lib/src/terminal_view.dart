@@ -114,7 +114,7 @@ class _TerminalViewState extends State<TerminalView> {
   }
 }
 
-final class _TerminalScrollController implements ScrollController {
+final class _TerminalScrollController extends ScrollController {
   const _TerminalScrollController(this.terminal);
 
   final VirtualTerminal terminal;

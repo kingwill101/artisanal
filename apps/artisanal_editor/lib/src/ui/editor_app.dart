@@ -9544,7 +9544,7 @@ List<String> _wrapSignatureDoc(String text, int width) {
   return lines;
 }
 
-final class _EditorScrollController implements w.ScrollController {
+final class _EditorScrollController extends w.ScrollController {
   _EditorScrollController(this.buffer);
 
   final EditorBuffer buffer;

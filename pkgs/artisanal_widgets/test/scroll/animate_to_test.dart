@@ -181,8 +181,48 @@ void main() {
     });
   });
 
-  group('ScrollController extension fallback', () {
-    test('animates instantly through the ScrollController type', () {
+  group('ScrollController.animateTo through the abstract type', () {
+    test(
+      'animates a WidgetScrollController held as ScrollController',
+      () async {
+        final widgetController = _controllerWithRange();
+        final ScrollController controller = widgetController;
+
+        final cmd = controller.animateTo(
+          100,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+        expect(cmd, isNotNull);
+        expect(controller.offset, 0);
+
+        final first = await _firstTick(cmd);
+        expect(first.controller, same(widgetController));
+
+        expect(widgetController.handleAnimateTick(first), isNotNull);
+        expect(controller.offset, 0);
+
+        final result = widgetController.handleAnimateTick(
+          ScrollAnimateTickMsg(
+            widgetController,
+            first.time.add(const Duration(milliseconds: 200)),
+            generation: first.generation,
+          ),
+        );
+        expect(result, isNull);
+        expect(controller.offset, 100);
+      },
+    );
+
+    test('snaps instantly when animations are disabled', () {
+      final ScrollController controller = _controllerWithRange()
+        ..disableAnimations = true;
+      final cmd = controller.animateTo(50);
+      expect(cmd, isNull);
+      expect(controller.offset, 50);
+    });
+
+    test('snaps instantly for a controller using the default member', () {
       final ScrollController controller = ListViewController()
         ..setViewportHeight(10)
         ..setContentHeight(210);

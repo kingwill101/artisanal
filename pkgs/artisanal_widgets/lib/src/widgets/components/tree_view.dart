@@ -434,7 +434,7 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
   }
 }
 
-final class _TreeModelScrollController<T> implements ScrollController {
+final class _TreeModelScrollController<T> extends ScrollController {
   _TreeModelScrollController(this.model);
 
   final bubbles.TreeModel<T> model;
