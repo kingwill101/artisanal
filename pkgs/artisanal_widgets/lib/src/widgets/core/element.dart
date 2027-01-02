@@ -128,6 +128,15 @@ abstract class Element {
   // unmounted subtrees remain strongly reachable from every inherited
   // provider they read (ThemeScope, FocusScope, etc.).
   final Set<InheritedElement> _inheritedDependencies = <InheritedElement>{};
+  // Registrations made outside initState/didChangeDependencies (build
+  // reads and transient handler reads) are pruned at the next build
+  // start; build then re-registers what it still reads. Registrations
+  // made in initState/didChangeDependencies persist until unmount —
+  // widgets subscribe there precisely so later changes reach them
+  // without a build-phase read (Router, AnimationMixin, scroll views).
+  final Set<InheritedElement> _buildDependencies = <InheritedElement>{};
+  final Set<InheritedElement> _persistentDependencies = <InheritedElement>{};
+  bool _inLifecyclePhase = false;
   int _subtreeFocusCacheEpoch = -1;
   bool _subtreeFocusCacheValue = false;
 
@@ -172,6 +181,7 @@ abstract class Element {
       // Without this, the dirty queue grows unbounded and render time
       // increases with each frame.
       _owner?.didRebuild(this);
+      _pruneBuildDependencies();
       try {
         updateChildren(buildChildren());
       } catch (error, stackTrace) {
@@ -277,6 +287,18 @@ abstract class Element {
     }
   }
 
+  /// Drops build/handler-phase inherited registrations (both sides).
+  /// Persistent (lifecycle-phase) registrations are kept.
+  void _pruneBuildDependencies() {
+    if (_buildDependencies.isEmpty) return;
+    for (final inherited in _buildDependencies) {
+      if (_persistentDependencies.contains(inherited)) continue;
+      inherited.unregisterDependent(this);
+      _inheritedDependencies.remove(inherited);
+    }
+    _buildDependencies.clear();
+  }
+
   void _markDirty() {
     if (_dirty) return;
     _dirty = true;
@@ -348,6 +370,11 @@ abstract class Element {
   ///   explicit keys. Unkeyed old children in the middle are unmounted.
   /// - Walk the middle of the new list, looking up matches by key.
   /// - Unmount any remaining unmatched keyed old children.
+  ///
+  /// WARNING: unkeyed children that land in the middle section are always
+  /// unmounted, even when a same-type subsequence exists in the new list.
+  /// Key unkeyed siblings in dynamic lists (any list that can gain, lose,
+  /// or reorder entries in the middle) or their state is lost on insertion.
   void updateChildren(List<Widget> newWidgets) {
     // Guard before any mutation: a duplicate key in the incoming or
     // mounted sibling list would silently leak elements (see
@@ -543,6 +570,8 @@ abstract class Element {
       inherited.unregisterDependent(this);
     }
     _inheritedDependencies.clear();
+    _buildDependencies.clear();
+    _persistentDependencies.clear();
     for (final child in _children) {
       child.unmount();
     }

@@ -10,6 +10,14 @@
   parsed ctrl+`c`). Opt out with `quitOnCtrlC: false`. The
   fatal-error screen always allows Ctrl+C to quit.
 
+- Inherited-widget dependencies registered during `build` (or event
+  handlers) are now pruned at the next build start and re-registered
+  only if read again, so conditionally-reading widgets no longer stay
+  subscribed forever. Subscriptions made in `initState` /
+  `didChangeDependencies` persist. Unkeyed children in the
+  middle of a dynamic list are unmounted on insertion/removal — key
+  them to preserve state (see `updateChildren`).
+
 1.0.0 cleanup (breaking):
 
 - Removed theme globals (`currentTheme`, `setTheme`, `setHasDarkBackground`,

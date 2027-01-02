@@ -61,6 +61,12 @@ class InheritedElement extends Element {
   void registerDependent(Element element) {
     _dependents.add(element);
     element._inheritedDependencies.add(this);
+    if (element._inLifecyclePhase) {
+      element._persistentDependencies.add(this);
+      element._buildDependencies.remove(this);
+    } else {
+      element._buildDependencies.add(this);
+    }
   }
 
   /// Removes [element] when it leaves the tree.
@@ -75,6 +81,8 @@ class InheritedElement extends Element {
     // a stale reverse edge (for example after an interrupted reconciliation).
     for (final dependent in _dependents) {
       dependent._inheritedDependencies.remove(this);
+      dependent._buildDependencies.remove(this);
+      dependent._persistentDependencies.remove(this);
     }
     _dependents.clear();
     super.unmount();
@@ -107,7 +115,7 @@ class InheritedElement extends Element {
       for (final dependent in _dependents) {
         dependent.markNeedsBuild();
         if (dependent is StatefulElement) {
-          dependent.state.didChangeDependencies();
+          dependent._fireDidChangeDependencies();
         }
       }
     }
@@ -127,12 +135,26 @@ class StatefulElement extends Element {
     );
   }
 
+  void _fireDidChangeDependencies() {
+    _inLifecyclePhase = true;
+    try {
+      state.didChangeDependencies();
+    } finally {
+      _inLifecyclePhase = false;
+    }
+  }
+
   @override
   void mount(Element? parent) {
     this.parent = parent;
-    state.initState();
+    _inLifecyclePhase = true;
+    try {
+      state.initState();
+    } finally {
+      _inLifecyclePhase = false;
+    }
     // Flutter order: initState -> didChangeDependencies -> first build.
-    state.didChangeDependencies();
+    _fireDidChangeDependencies();
     _owner?.queueMountInitCmd(widget.handleInit());
     _owner?.queueMountInitCmd(state.handleInit());
     markNeedsBuild();
