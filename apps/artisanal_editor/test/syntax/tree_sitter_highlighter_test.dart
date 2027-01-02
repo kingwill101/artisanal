@@ -37,6 +37,29 @@ void main() {
       }
     });
 
+    test('evictCache drops the cached entry; re-highlight matches', () async {
+      const text = 'int f() { return 42; } // hi\n';
+      Future<List<String>> highlightSig() async {
+        final decorations = await highlighter.highlight(
+          languageId: 'dart',
+          document: TextDocument(text: text),
+        );
+        return [
+          for (final d in decorations)
+            '${d.startOffset}:${d.endOffset}:${d.styleKey}',
+        ];
+      }
+
+      final before = await highlightSig();
+      expect(before, isNotEmpty);
+      highlighter.evictCache();
+      // Eviction only loses the hit: results are unchanged.
+      expect(await highlightSig(), before);
+      // Evicting an already-empty cache is a no-op.
+      highlighter.evictCache();
+      expect(await highlightSig(), before);
+    });
+
     // Decorations from the prefix cache (text before the first
     // differing byte) must be identical to a cache-free walk, for
     // benign and nasty edits alike.

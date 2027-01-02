@@ -10,6 +10,7 @@ import 'package:artisanal/editor_core.dart'
         TextPositionDiagnosticRange;
 import 'package:artisanal_editor/artisanal_editor.dart';
 import 'package:artisanal_editor/src/lsp/generic_language_service.dart';
+import 'package:artisanal_editor/src/syntax/tree_sitter_navigation.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -796,6 +797,79 @@ void main() {
     // Past every debounce: any late timer/effect callback would throw
     // or mutate disposed state and fail this test.
     await Future<void>.delayed(const Duration(milliseconds: 500));
+  });
+
+  test('close evicts the Tree-sitter singleton caches', () async {
+    const text = 'void main() {\nhelper();\n}\n';
+    final navigator = await TreeSitterNavigator.initialize();
+    final highlighter = await TreeSitterSyntaxHighlighter.initialize();
+
+    // Prime both singleton caches with this buffer's text.
+    final primed = await navigator.computeFolds(
+      languageId: 'dart',
+      document: TextDocument(text: text),
+    );
+    expect(primed.map((f) => (f.startLine, f.endLine)).toList(), [(0, 2)]);
+    final warm = await navigator.computeFolds(
+      languageId: 'dart',
+      document: TextDocument(text: text),
+    );
+    expect(identical(warm, primed), isTrue);
+    List<String> sig(List<TextDecorationRange> decorations) => [
+      for (final d in decorations)
+        '${d.startOffset}:${d.endOffset}:${d.styleKey}',
+    ];
+    final decorationsBefore = sig(
+      await highlighter.highlight(
+        languageId: 'dart',
+        document: TextDocument(text: text),
+      ),
+    );
+    expect(decorationsBefore, isNotEmpty);
+
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString(text);
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+      syntaxHighlighter: highlighter,
+    );
+    addTearDown(workspace.dispose);
+
+    final buffer = await workspace.open(files.single);
+    workspace.close(buffer);
+
+    // The folds memo (observable cache seam) was evicted: an equal
+    // copy recomputes a fresh list with the same spans, and a
+    // same-length different text gets no stale folds.
+    final copy = String.fromCharCodes(text.codeUnits);
+    final after = await navigator.computeFolds(
+      languageId: 'dart',
+      document: TextDocument(text: copy),
+    );
+    expect(identical(after, primed), isFalse);
+    expect(after.map((f) => (f.startLine, f.endLine)).toList(), [(0, 2)]);
+    const singleLine = 'void main() { helper(); }\n';
+    final padded = singleLine + ' ' * (text.length - singleLine.length);
+    expect(
+      await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: padded),
+      ),
+      isEmpty,
+    );
+    // Highlighting is likewise unaffected by the eviction.
+    expect(
+      sig(
+        await highlighter.highlight(
+          languageId: 'dart',
+          document: TextDocument(text: text),
+        ),
+      ),
+      decorationsBefore,
+    );
   });
 }
 

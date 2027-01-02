@@ -29,6 +29,7 @@ import 'package:path/path.dart' as p;
 import '../lsp/editor_language_service.dart';
 import '../modal/modal_editing.dart';
 import '../syntax/editor_syntax_highlighter.dart';
+import '../syntax/tree_sitter_highlighter.dart';
 import '../syntax/tree_sitter_navigation.dart';
 import 'editor_file_repository.dart';
 
@@ -409,6 +410,16 @@ final class EditorBuffer {
       _syntaxDebounce = null;
       _syntaxStale = true;
       _diagnostics.suspend();
+      // Evict only the highlighter cache: its UTF-8 bytes copy is
+      // a second whole-text allocation no other owner retains,
+      // and resume re-highlights anyway. The navigator's parse
+      // cache stays: its text reference duplicates the string this
+      // (still open) buffer's controller already retains, the node
+      // list is the comparatively small pin, and resume folds/nav
+      // can still hit it.
+      if (_syntaxHighlighter case TreeSitterSyntaxHighlighter ts) {
+        ts.evictCache();
+      }
       if (hasExternalSyntax) {
         controller.clearDecorationLayer(_treeSitterDecorationLayer);
       }
@@ -1685,6 +1696,14 @@ final class EditorWorkspace {
       );
     }
     _serviceFor(buffer.file.language)?.closeDocument(buffer.file.path);
+    // Release the Tree-sitter single-entry caches: with this
+    // buffer gone they may pin its text/bytes/nodes globally
+    // until another buffer overwrites them. Unconditional (each
+    // cache holds one entry); other buffers just re-parse once.
+    if (_syntaxHighlighter case TreeSitterSyntaxHighlighter ts) {
+      ts.evictCache();
+    }
+    TreeSitterNavigator.evictSharedCaches();
     removed.dispose();
     if (_activePathSignal.peek() == buffer.file.path) {
       final remaining = openBuffers;

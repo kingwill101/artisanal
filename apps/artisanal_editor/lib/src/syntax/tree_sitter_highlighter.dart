@@ -40,6 +40,17 @@ final class TreeSitterSyntaxHighlighter implements EditorSyntaxHighlighter {
     return TreeSitterSyntaxHighlighter._();
   }
 
+  /// Drops the single-entry cache, releasing the last buffer's
+  /// text, UTF-8 bytes, and decorations. Unconditional and O(1):
+  /// the cache holds one entry, so a keyed compare would only add
+  /// an O(text) check to save at most one re-highlight.
+  void evictCache() {
+    _cachedLanguageId = null;
+    _cachedText = null;
+    _cachedBytes = null;
+    _cachedDecorations = const [];
+  }
+
   /// Releases the native bridge after the editor event loop exits.
   static void disposeRuntime() {
     if (!_initialized) return;

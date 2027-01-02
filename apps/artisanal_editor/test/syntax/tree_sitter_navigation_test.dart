@@ -591,7 +591,7 @@ void main() {
       expect(folds.any((f) => f.startLine == 3), isFalse);
     });
 
-    test('computeFolds memoizes on the text string instance', () async {
+    test('computeFolds memoizes on identical or equal text', () async {
       final memoText = 'void main() {\nhelper();\n}\nvoid after() {}\n';
       final first = await navigator.computeFolds(
         languageId: 'dart',
@@ -608,13 +608,16 @@ void main() {
         for (final f in first) (f.startLine, f.endLine),
       ]);
 
-      // Equal content in a different string instance misses the memo.
+      // Equal content in a different string instance hits the memo
+      // too (the parse cache's equality fallback, shared key): a
+      // fresh TextDocument wrapper materializes a new joined
+      // string per call in the workspace flow.
       final copy = String.fromCharCodes(memoText.codeUnits);
       final copied = await navigator.computeFolds(
         languageId: 'dart',
         document: TextDocument(text: copy),
       );
-      expect(identical(copied, first), isFalse);
+      expect(identical(copied, first), isTrue);
       expect(copied.map((f) => (f.startLine, f.endLine)).toList(), [
         for (final f in first) (f.startLine, f.endLine),
       ]);
@@ -629,6 +632,46 @@ void main() {
       expect(identical(changed, first), isFalse);
       expect(changed.any((f) => f.startLine == 5 && f.endLine == 7), isTrue);
       expect(changed.any((f) => f.startLine == 0 && f.endLine == 2), isTrue);
+    });
+
+    test('evictCaches clears parse and folds caches; results unchanged',
+        () async {
+      final evictText = 'void main() {\n  var x = 1 + 2;\n}\n';
+      final offset = evictText.indexOf('1');
+      final folds = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: evictText),
+      );
+      expect(folds.map((f) => (f.startLine, f.endLine)).toList(), [(0, 2)]);
+      // Memo warm: same text instance returns the cached list.
+      final warm = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: evictText),
+      );
+      expect(identical(warm, folds), isTrue);
+
+      navigator.evictCaches();
+
+      // Folds memo cleared: a fresh list, same spans.
+      final after = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: evictText),
+      );
+      expect(identical(after, folds), isFalse);
+      expect(after.map((f) => (f.startLine, f.endLine)).toList(), [(0, 2)]);
+      // Parse cache cleared: navigation still parses correctly.
+      final nav = await navigator.navigate(
+        languageId: 'dart',
+        document: TextDocument(text: evictText),
+        selectionStart: offset,
+        selectionEnd: offset,
+        operation: TreeSitterNav.expand,
+      );
+      expect(nav, isNotNull);
+      expect(evictText.substring(nav!.startOffset, nav.endOffset), '1');
+      // Evicting empty caches is a no-op.
+      navigator.evictCaches();
+      TreeSitterNavigator.evictSharedCaches();
     });
 
     test('parsed tree is reused across calls for the same text '

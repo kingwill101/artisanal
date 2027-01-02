@@ -713,10 +713,11 @@ final class TreeSitterNavigator {
   static TreeSitterNavigator? _instance;
   static bool _initialized = false;
 
-  // Single-entry folds memo keyed by the text string instance:
-  // the workspace recreates its TextDocument per call but reuses
-  // the unchanged controller text string, so identical()+length
-  // hits skip a full re-parse. Only successful parses are stored.
+  // Single-entry folds memo, keyed like the parsed-tree cache
+  // below (see [_cacheKeyMatches]). Kept beside that cache: a memo
+  // hit skips the coordinate-index rebuild and the whole fold-query
+  // matcher walk a parse-cache hit still pays. Only successful
+  // parses are stored.
   String? _foldsMemoLanguageId;
   String? _foldsMemoText;
   int _foldsMemoTextLength = -1;
@@ -731,6 +732,41 @@ final class TreeSitterNavigator {
   String? _treeCacheText;
   int _treeCacheTextLength = -1;
   List<_NodeInfo>? _treeCacheNodes;
+
+  /// Whether a single-entry text cache matches [languageId]+[text].
+  /// Identical instance is the fast path. Content equality is the
+  /// fallback: a fresh TextDocument wrapper around a large
+  /// (>8192 char) string materializes a new joined string on
+  /// every call (measured: identical(wrapper.text, source) is
+  /// false), so identity alone would never hit in the workspace
+  /// flow. Equal content folds/parses identically, and the length
+  /// check rejects most misses before the compare.
+  static bool _cacheKeyMatches(
+    String? cachedLanguageId,
+    String? cachedText,
+    int cachedLength,
+    String languageId,
+    String text,
+  ) =>
+      cachedText != null &&
+      cachedLanguageId == languageId &&
+      cachedLength == text.length &&
+      (identical(cachedText, text) || cachedText == text);
+
+  /// Drops both single-entry caches (parsed tree and folds memo),
+  /// releasing the last buffer's text and node/fold lists.
+  /// Unconditional and O(1); see the highlighter's `evictCache`.
+  void evictCaches() {
+    _foldsMemoLanguageId = null;
+    _foldsMemoText = null;
+    _foldsMemoTextLength = -1;
+    _foldsMemoFolds = null;
+    _clearTreeCache();
+  }
+
+  /// Evicts the shared instance's caches, if one was initialized.
+  /// Lets workspace close drop the pins without holding a navigator.
+  static void evictSharedCaches() => _instance?.evictCaches();
 
   /// Returns a navigator, initializing the native bridge once.
   static Future<TreeSitterNavigator> initialize() async {
@@ -1371,9 +1407,13 @@ final class TreeSitterNavigator {
     final text = document.text;
     final cached = _foldsMemoFolds;
     if (cached != null &&
-        _foldsMemoLanguageId == languageId &&
-        identical(_foldsMemoText, text) &&
-        _foldsMemoTextLength == text.length) {
+        _cacheKeyMatches(
+          _foldsMemoLanguageId,
+          _foldsMemoText,
+          _foldsMemoTextLength,
+          languageId,
+          text,
+        )) {
       // Every compute path returns an unmodifiable list and the
       // workspace only reads it, so the cached instance is safe
       // to hand out again.
@@ -1533,17 +1573,14 @@ final class TreeSitterNavigator {
     final cachedText = _treeCacheText;
     final cachedTextLength = _treeCacheTextLength;
     final cachedNodes = _treeCacheNodes;
-    // Identical instance is the fast path. Content equality is
-    // the fallback: a fresh TextDocument wrapper around a large
-    // (>8192 char) string materializes a new joined string on
-    // every call (measured: identical(wrapper.text, source) is
-    // false), so identity alone would never hit in the workspace
-    // flow. Equal content parses to identical nodes, and the
-    // length check rejects most misses before the compare.
     if (cachedNodes != null &&
-        cachedLanguageId == languageId &&
-        cachedTextLength == text.length &&
-        (identical(cachedText, text) || cachedText == text)) {
+        _cacheKeyMatches(
+          cachedLanguageId,
+          cachedText,
+          cachedTextLength,
+          languageId,
+          text,
+        )) {
       return (
         nodes: cachedNodes,
         coordinates: TextUtf8CoordinateIndex(document),
