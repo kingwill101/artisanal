@@ -749,11 +749,15 @@ abstract final class Ansi {
   /// Supports CSI, OSC, DCS, and common control sequences.
   static final ansiPattern = RegExp(
     r'(?:'
-    // 7-bit CSI: ESC [ ... <final>
-    r'\x1b\[[0-9;:]*[ -/]*[@-~]'
+    // 7-bit CSI: ESC [ ... <final>. The span ends at the first final
+    // byte (0x40-0x7E), matching consumeEscapeSequence, so private-mode
+    // prefixes (? < = >) and every other parameter/intermediate byte are
+    // consumed; an unterminated CSI (no final byte) never matches and
+    // stays text.
+    r'\x1b\[.*?[@-~]'
     r'|'
-    // 8-bit CSI: CSI ... <final> (0x9B)
-    r'\x9b[0-9;:]*[ -/]*[@-~]'
+    // 8-bit CSI: CSI ... <final> (0x9B), same final-byte rule.
+    r'\x9b.*?[@-~]'
     r'|'
     // 7-bit OSC: ESC ] ... (BEL | ST)
     r'\x1b\].*?(?:\x07|\x1b\\)'
@@ -778,6 +782,18 @@ abstract final class Ansi {
 
   /// Strips all ANSI escape sequences from a string.
   static String stripAnsi(String text) {
+    // Fast path: the pattern only matches ESC- or C1-started
+    // sequences, so strings with neither (the common case in
+    // render-hot measurement loops) skip the regex entirely.
+    var needsStrip = false;
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        needsStrip = true;
+        break;
+      }
+    }
+    if (!needsStrip) return text;
     return text.replaceAll(ansiPattern, '');
   }
 

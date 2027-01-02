@@ -66,6 +66,29 @@ void main() {
       expect(Layout.visibleLength(s), equals(s.length - 1));
     });
 
+    test('private-mode CSI measures zero width and strips', () {
+      // CSI spans end at the first final byte, so ? < = > prefixes are
+      // consumed (matching Ultraviolet's Ansi, which artisanal delegates to).
+      for (final seq in [
+        '\x1b[?25h',
+        '\x1b[?1049h',
+        '\x1b[>4;1m',
+        '\x1b[<u',
+        '\x1b[=c',
+        '\x9b?25h',
+      ]) {
+        expect(Ansi.visibleLength('${seq}X'), equals(1), reason: seq);
+        expect(Ansi.stripAnsi('${seq}X'), equals('X'), reason: seq);
+        expect(Layout.visibleLength('${seq}X'), equals(1), reason: seq);
+        expect(Layout.stripAnsi('${seq}X'), equals('X'), reason: seq);
+      }
+    });
+
+    test('unterminated private CSI stays text', () {
+      expect(Ansi.visibleLength('\x1b[?25'), equals(4));
+      expect(Ansi.stripAnsi('\x1b[?25'), equals('\x1b[?25'));
+    });
+
     group('BEL-terminated control strings', () {
       for (final (name, introducer, st) in [
         ('DCS 7-bit', '\x1bP', '\x1b\\'),

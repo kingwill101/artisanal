@@ -138,6 +138,46 @@ void main() {
     });
   });
 
+  group('Ansi: private-mode CSI spans', () {
+    // CSI spans end at the first final byte (0x40-0x7E), so parameter
+    // bytes outside [0-9;:] — the private prefixes ? < = > and
+    // intermediates such as $ — are consumed like any other byte.
+    for (final (name, seq) in [
+      ('?25h', '\x1b[?25h'),
+      ('?1049h', '\x1b[?1049h'),
+      ('?996n', '\x1b[?996n'),
+      ('>4;1m', '\x1b[>4;1m'),
+      ('<u', '\x1b[<u'),
+      ('=c', '\x1b[=c'),
+      (r'?1049$p', '\x1b[?1049\$p'),
+    ]) {
+      test('$name measures zero width and strips', () {
+        expect(Ansi.visibleLength('${seq}X'), equals(1), reason: name);
+        expect(Ansi.stripAnsi('${seq}X'), equals('X'), reason: name);
+      });
+    }
+
+    test('8-bit private CSI measures zero width and strips', () {
+      expect(Ansi.visibleLength('\x9b?25hX'), equals(1));
+      expect(Ansi.stripAnsi('\x9b?25hX'), equals('X'));
+    });
+
+    test('private CSI inside CJK text measures by glyph width', () {
+      expect(Ansi.visibleLength('\x1b[?25h\u754c\u4e2d'), equals(4));
+      expect(Ansi.stripAnsi('\x1b[?25h\u754c\u4e2d'), equals('\u754c\u4e2d'));
+    });
+
+    test('cut preserves private CSI spans inside the slice', () {
+      expect(Ansi.cut('AB\x1b[?25hCD', 1, 3), equals('B\x1b[?25hC'));
+      expect(Ansi.cut('AB\x1b[?25hCD', 0, 4), equals('AB\x1b[?25hCD'));
+    });
+
+    test('unterminated private CSI stays text', () {
+      expect(Ansi.visibleLength('\x1b[?25'), equals(4));
+      expect(Ansi.stripAnsi('\x1b[?25'), equals('\x1b[?25'));
+    });
+  });
+
   group('Ansi.consumeEscapeSequence: BEL-terminated device strings', () {
     test('DCS/APC/PM/SOS end at BEL like ST', () {
       for (final intro in ['P', '_', '^', 'X']) {
