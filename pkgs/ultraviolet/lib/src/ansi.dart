@@ -812,9 +812,26 @@ abstract final class Ansi {
     var maxWidth = 0;
     var lineWidth = 0;
     var isAscii = true;
+    var pieceStart = 0;
     for (var i = 0; i < text.length; i++) {
       final cu = text.codeUnitAt(i);
       if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        // Pure-ASCII prefix: ASCII units never hit a grapheme-fallback
+        // trigger or spacing block, so [lineWidth] is already the exact
+        // in-progress piece width and the span scanner can seed from it
+        // instead of rescanning the prefix. A non-ASCII prefix rescans
+        // from 0 in the fused pass below; keeping the gatekeeper loop
+        // free of runeWidth work preserves the maxLineWidth delegation
+        // (and its string-width cache) for ESC-free non-ASCII inputs.
+        if (isAscii) {
+          return _visibleLengthWithSpans(
+            text,
+            seedMaxWidth: maxWidth,
+            seedPieceWidth: lineWidth,
+            seedPieceStart: pieceStart,
+            seedScan: i,
+          );
+        }
         return _visibleLengthWithSpans(text);
       }
       if (cu >= 0x80) {
@@ -824,6 +841,7 @@ abstract final class Ansi {
       if (cu == 0x0a) {
         if (lineWidth > maxWidth) maxWidth = lineWidth;
         lineWidth = 0;
+        pieceStart = i + 1;
       } else if (cu >= 0x20 && cu < 0x7f) {
         lineWidth++;
       }
@@ -841,15 +859,20 @@ abstract final class Ansi {
     });
   }
 
-  // Single-pass ESC/C1 measurement: walk [text] once, skipping the same
-  // spans [ansiPattern] matches (see [_ansiPatternSpanEnd]), measuring
-  // plain runs in place by index range, and adding [_displayControlWidth]
-  // cells for kitty/sixel display sequences. A newline inside a consumed
-  // span does not split lines, matching the old replace-then-measure
-  // semantics. Plain ranges split on '\n' outside spans are measured per
-  // line piece: code units with no grapheme-fallback trigger sum
-  // [runeWidth] exactly like the simple path in stringWidth; a piece with
-  // a trigger falls back to stringWidth on that piece's substring only.
+  // Single fused ESC/C1 measurement pass: one index walk over [text]
+  // that finds [ansiPattern]-equivalent spans (see [_ansiPatternSpanEnd]),
+  // splits plain pieces on '\n' outside spans, and accumulates each
+  // piece's width as it goes, instead of rescanning every plain range
+  // once to find spans, again to split lines, and again to measure. A
+  // newline inside a consumed span does not split lines, matching the
+  // old replace-then-measure semantics. Pieces with no grapheme-fallback
+  // trigger sum [runeWidth] in place exactly like the simple path in
+  // stringWidth; a piece with a trigger falls back to stringWidth on
+  // that piece's substring only. The seed parameters carry a pure-ASCII
+  // prefix already measured by [visibleLength] (its width, start index,
+  // and scan position); ASCII units never trigger or spacing-block, so
+  // the seeded piece state is complete, and any later trigger in the
+  // same piece still measures the whole piece substring from its start.
   //
   // Two boundary cases can make per-piece measurement differ from
   // measuring the stripped string as a whole, and both fall back to the
@@ -859,99 +882,168 @@ abstract final class Ansi {
   // grapheme-trigger piece with a spacing-mark piece (stringWidth picks
   // its measurement mode per whole line, so the simple per-piece sum
   // would not match the grapheme mode the stripped line would use).
-  static int _visibleLengthWithSpans(String text) {
+  static int _visibleLengthWithSpans(
+    String text, {
+    int seedMaxWidth = 0,
+    int seedPieceWidth = 0,
+    int seedPieceStart = 0,
+    int seedScan = 0,
+  }) {
     final length = text.length;
-    var maxWidth = 0;
+    var maxWidth = seedMaxWidth;
     var lineWidth = 0;
     int? linePrevRune;
-    var pendingBoundary = false;
     var sawTrigger = false;
     var sawSpacingBlock = false;
-    var plainStart = 0;
-    var scan = 0;
-    while (true) {
-      var spanStart = -1;
-      var spanEnd = -1;
-      var j = scan;
-      while (j < length) {
-        final cu = text.codeUnitAt(j);
-        if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
-          final end = _ansiPatternSpanEnd(text, j);
-          if (end > 0) {
-            spanStart = j;
-            spanEnd = end;
-            break;
-          }
-        }
-        j++;
-      }
-      final plainEnd = spanStart >= 0 ? spanStart : length;
+    var pieceStart = seedPieceStart;
+    var pieceWidth = seedPieceWidth;
+    var pieceTrigger = false;
+    var pieceSpacingBlock = false;
+    var pieceCheckBoundary = false;
+    int? pieceBoundaryPrevRune;
 
-      var pieceStart = plainStart;
-      var firstPiece = true;
-      while (true) {
-        var pieceEnd = pieceStart;
-        while (pieceEnd < plainEnd && text.codeUnitAt(pieceEnd) != 0x0a) {
-          pieceEnd++;
+    var i = seedScan;
+    while (true) {
+      // Printable-ASCII run: every terminator (newline, ESC, controls,
+      // DEL, non-ASCII) falls outside 0x20-0x7E, so this tight loop
+      // absorbs the editor-majority plain text in the fused pass. A
+      // trigger piece still scans the run, just without counting.
+      if (!pieceTrigger) {
+        while (i < length) {
+          final cu = text.codeUnitAt(i);
+          if (cu < 0x20 || cu >= 0x7f) break;
+          pieceWidth++;
+          i++;
         }
-        if (pieceEnd > pieceStart) {
-          if (firstPiece && pendingBoundary && linePrevRune != null) {
-            final first = _firstRune(text, pieceStart, pieceEnd);
-            if (_isRiskySpanBoundary(linePrevRune, first)) {
-              return maxLineWidth(_stringForVisibleMeasurement(text));
-            }
+      } else {
+        while (i < length) {
+          final cu = text.codeUnitAt(i);
+          if (cu < 0x20 || cu >= 0x7f) break;
+          i++;
+        }
+      }
+      if (i >= length) break;
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x0a) {
+        if (i > pieceStart) {
+          final boundaryPrevRune = pieceBoundaryPrevRune;
+          if (pieceCheckBoundary &&
+              boundaryPrevRune != null &&
+              _isRiskySpanBoundary(
+                boundaryPrevRune,
+                _firstRune(text, pieceStart, i),
+              )) {
+            return maxLineWidth(_stringForVisibleMeasurement(text));
           }
-          var pieceWidth = 0;
-          var pieceTrigger = false;
-          var pieceSpacingBlock = false;
-          for (var k = pieceStart; k < pieceEnd; k++) {
-            final cu = text.codeUnitAt(k);
-            if (cu < 0x80) {
-              if (cu >= 0x20 && cu != 0x7f) pieceWidth++;
-              continue;
-            }
-            if (_needsGraphemeFallback(cu)) {
-              pieceTrigger = true;
-              break;
-            }
-            pieceWidth += runeWidth(cu);
-            if (_isSpacingMarkBlock(cu)) pieceSpacingBlock = true;
-          }
+          final int width;
           if (pieceTrigger) {
             sawTrigger = true;
-            pieceWidth = stringWidth(text.substring(pieceStart, pieceEnd));
-          } else if (pieceSpacingBlock) {
-            sawSpacingBlock = true;
+            width = stringWidth(text.substring(pieceStart, i));
+          } else {
+            if (pieceSpacingBlock) sawSpacingBlock = true;
+            width = pieceWidth;
           }
           if (sawTrigger && sawSpacingBlock) {
             return maxLineWidth(_stringForVisibleMeasurement(text));
           }
-          lineWidth += pieceWidth;
-          linePrevRune = _lastRune(text, pieceStart, pieceEnd);
-          pendingBoundary = false;
+          lineWidth += width;
+          linePrevRune = _lastRune(text, pieceStart, i);
         }
-        if (pieceEnd >= plainEnd) break;
         if (lineWidth > maxWidth) maxWidth = lineWidth;
         lineWidth = 0;
         linePrevRune = null;
-        pendingBoundary = false;
-        firstPiece = false;
-        pieceStart = pieceEnd + 1;
+        pieceStart = i + 1;
+        pieceWidth = 0;
+        pieceTrigger = false;
+        pieceSpacingBlock = false;
+        pieceCheckBoundary = false;
+        pieceBoundaryPrevRune = null;
+        i++;
+        continue;
       }
-      if (spanStart < 0) break;
-
-      final displayWidth = _spanDisplayWidth(text, spanStart, spanEnd);
-      if (displayWidth > 0) {
-        if (linePrevRune != null &&
-            _isRiskySpanBoundary(linePrevRune, 0x20)) {
-          return maxLineWidth(_stringForVisibleMeasurement(text));
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        final end = _ansiPatternSpanEnd(text, i);
+        if (end > 0) {
+          if (i > pieceStart) {
+            final boundaryPrevRune = pieceBoundaryPrevRune;
+            if (pieceCheckBoundary &&
+                boundaryPrevRune != null &&
+                _isRiskySpanBoundary(
+                  boundaryPrevRune,
+                  _firstRune(text, pieceStart, i),
+                )) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            final int width;
+            if (pieceTrigger) {
+              sawTrigger = true;
+              width = stringWidth(text.substring(pieceStart, i));
+            } else {
+              if (pieceSpacingBlock) sawSpacingBlock = true;
+              width = pieceWidth;
+            }
+            if (sawTrigger && sawSpacingBlock) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            lineWidth += width;
+            linePrevRune = _lastRune(text, pieceStart, i);
+          }
+          final displayWidth = _spanDisplayWidth(text, i, end);
+          if (displayWidth > 0) {
+            final prevRune = linePrevRune;
+            if (prevRune != null && _isRiskySpanBoundary(prevRune, 0x20)) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            lineWidth += displayWidth;
+            linePrevRune = 0x20;
+          }
+          pieceStart = end;
+          pieceWidth = 0;
+          pieceTrigger = false;
+          pieceSpacingBlock = false;
+          pieceCheckBoundary = true;
+          pieceBoundaryPrevRune = linePrevRune;
+          i = end;
+          continue;
         }
-        lineWidth += displayWidth;
-        linePrevRune = 0x20;
+        // Unmatched ESC/C1 stays plain text and counts 0 either way
+        // (ESC is an ASCII control; a C1 has runeWidth 0, no trigger).
+        i++;
+        continue;
       }
-      pendingBoundary = true;
-      plainStart = spanEnd;
-      scan = spanEnd;
+      if (cu >= 0x80 && !pieceTrigger) {
+        if (_needsGraphemeFallback(cu)) {
+          pieceTrigger = true;
+        } else {
+          pieceWidth += runeWidth(cu);
+          if (_isSpacingMarkBlock(cu)) pieceSpacingBlock = true;
+        }
+      }
+      // Remaining units here are ASCII controls and DEL: width 0.
+      i++;
+    }
+    if (length > pieceStart) {
+      final boundaryPrevRune = pieceBoundaryPrevRune;
+      if (pieceCheckBoundary &&
+          boundaryPrevRune != null &&
+          _isRiskySpanBoundary(
+            boundaryPrevRune,
+            _firstRune(text, pieceStart, length),
+          )) {
+        return maxLineWidth(_stringForVisibleMeasurement(text));
+      }
+      final int width;
+      if (pieceTrigger) {
+        sawTrigger = true;
+        width = stringWidth(text.substring(pieceStart, length));
+      } else {
+        if (pieceSpacingBlock) sawSpacingBlock = true;
+        width = pieceWidth;
+      }
+      if (sawTrigger && sawSpacingBlock) {
+        return maxLineWidth(_stringForVisibleMeasurement(text));
+      }
+      lineWidth += width;
     }
     return lineWidth > maxWidth ? lineWidth : maxWidth;
   }

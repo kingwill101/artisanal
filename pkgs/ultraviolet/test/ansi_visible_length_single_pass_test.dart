@@ -94,6 +94,43 @@ void main() {
       ('\x1b[31mab\ncdef\x1b[0m\ng', 4),
       ('\x1b_Ga=T,c=5;DATA\x1b\\\nxy', 5),
       ('\x1b[31m\x1b[0m\x1b[32m\x1b[0m', 0),
+      // Fused-pass prefix paths: plain text before the first ESC/C1,
+      // either seeded into the span scan (pure-ASCII prefix) or rescanned
+      // by it (non-ASCII prefix), with later units joining the seeded
+      // piece through unmatched escapes.
+      ('plainprefix\x1b[31mred\x1b[0m', 14),
+      ('ab\ncdefgh\x1b[31mX\x1b[0m', 7),
+      ('ab\n\x1b[31mX', 2),
+      ('\n\n\x1b[31mX', 1),
+      ('a\r\nbb\x1b[31mX\x1b[0m', 3),
+      ('a\tb\x1b[31mX\x1b[0m', 3),
+      ('a\x00b\x1b[31mX\x1b[0m', 3),
+      ('\u4e2d\u6587\x1b[31mX\x1b[0m', 5),
+      ('\u{1F600}ab\x1b[31mX\x1b[0m', 5),
+      ('e\u0301\x1b[31mX\x1b[0m', 2),
+      ('\u0915\u093E\x1b[31mX\x1b[0m', 3),
+      ('\u0915\u093E\x1b[31m\u{1F600}\x1b[0m', 3),
+      ('\u{1F600}\x1b[31m\u0915\u093E\x1b[0m', 3),
+      ('ab\x85cd\x1b[31mX\x1b[0m', 5),
+      ('ab\x9b31mX\x1b[0m', 3),
+      ('ab\x1bX', 3),
+      ('ab\x1b', 2),
+      ('ab\x1bcXY\x1b[31mZ\x1b[0m', 6),
+      ('ab\x1b\u{1F600}\x1b[0m', 4),
+      ('ab\x1b\u0915\x1b[0m', 3),
+      ('ab\x1b\u0915\u{1F600}\x1b[0m', 5),
+      ('\x1b[31mab\x1b[0m\x1b[32m\u0301x\x1b[0m', 3),
+      ('A\x1b_Ga=T,c=2;D\x1b\\B', 4),
+      ('\u0301\x1b_Ga=T,c=2;D\x1b\\B', 3),
+      ('ab\n\u4e2d\x1b[31mXY\x1b[0m\nzz', 4),
+      ('\x1b]0;t\x07ab\ncd\x1b[31mef\x1b[0m', 4),
+      ('ab\x1b[31m\ncd\x1b[0m', 2),
+      ('\x1b[31mab\n\ncd\x1b[0m', 2),
+      ('ab\x1b[31m\x1b[0m\x1b_Ga=T,c=4;D\x1b\\cd', 8),
+      ('\u{1F1FA}\x1b[31m\x1b[32m\u{1F1F8}\x1b[0m', 2),
+      ('\u1100\x1b[31m\u1161\x1b[0m', 2),
+      ('\u0600\x1b[31mX\x1b[0m', 1),
+      ('a\x1b[31m\u{1F3FD}\x1b[0m', 1),
     ];
 
     for (final (input, expected) in cases) {
@@ -101,6 +138,13 @@ void main() {
         expect(Ansi.visibleLength(input), equals(expected));
       });
     }
+
+    test('padToSize pads a styled line with a plain ASCII prefix', () {
+      expect(
+        padToSize('ab\x1b[31mcd\x1b[0m', 6, 1),
+        equals('ab\x1b[31mcd\x1b[0m  '),
+      );
+    });
 
     test('padToSize pads a kitty-bearing styled line by visible width', () {
       expect(
