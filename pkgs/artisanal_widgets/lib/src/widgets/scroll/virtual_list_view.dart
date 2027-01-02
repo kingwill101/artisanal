@@ -356,7 +356,7 @@ class _VirtualListViewState extends State<VirtualListView> {
         if (selectionCmd != null) return selectionCmd;
       }
       if (widget.handleKeys && _handleKey(msg.key)) {
-        return null;
+        return Cmd.none();
       }
     }
 

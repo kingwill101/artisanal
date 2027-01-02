@@ -198,7 +198,7 @@ class _ListViewState extends State<ListView> {
       }
     }
     if (widget.handleKeys && msg is KeyMsg) {
-      _handleKey(msg.key);
+      if (_handleKey(msg.key)) return Cmd.none();
     }
     return null;
   }

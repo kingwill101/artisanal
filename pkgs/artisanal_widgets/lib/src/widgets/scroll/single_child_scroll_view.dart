@@ -249,8 +249,8 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         final cmd = _handleSelectionKey(msg);
         if (cmd != null) return cmd;
       }
-      if (widget.handleKeys) {
-        _handleKey(msg.key);
+      if (widget.handleKeys && _handleKey(msg.key)) {
+        return Cmd.none();
       }
     }
 

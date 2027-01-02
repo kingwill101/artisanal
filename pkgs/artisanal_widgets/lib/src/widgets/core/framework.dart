@@ -29,8 +29,11 @@ abstract class BuildContext {
   /// Dispatches [msg] to this context element's children,
   /// bypassing this element's own intercept phase — used to
   /// re-offer a message declined by an ancestor interceptor to
-  /// the subtree below it. No-op for unbound contexts.
-  void dispatchToSubtree(Msg msg) {}
+  /// the subtree below it. Returns the first non-null command
+  /// produced below (coalesced across children for non-key
+  /// messages), or null when nothing handled it. No-op (null)
+  /// for unbound contexts.
+  Cmd? dispatchToSubtree(Msg msg) => null;
 }
 
 /// A widget with a build method and no mutable state.
@@ -190,5 +193,5 @@ class _FallbackBuildContext implements BuildContext {
   T? findRootAncestorStateOfType<T extends State>() => null;
 
   @override
-  void dispatchToSubtree(Msg msg) {}
+  Cmd? dispatchToSubtree(Msg msg) => null;
 }

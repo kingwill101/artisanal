@@ -882,11 +882,11 @@ class NavigatorState extends State<Navigator> {
             pop();
           }
         });
-        return null;
+        return Cmd.none();
       }
 
       pop();
-      return null;
+      return Cmd.none();
     }
 
     return null;

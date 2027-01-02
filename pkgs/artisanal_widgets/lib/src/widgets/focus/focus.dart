@@ -560,6 +560,15 @@ class _FocusableState extends State<Focusable> {
       _resolveController();
     }
     if (oldWidget.focusId != widget.focusId) {
+      final oldFocusId = oldWidget.focusId ?? _fallbackFocusId;
+      if (oldFocusId != _focusId) {
+        _controller?.unregister(oldFocusId);
+        _controller?.register(
+          _focusId,
+          parentId: _parentId,
+          focusable: widget.enabled,
+        );
+      }
       _syncFocus();
     }
     if (oldWidget.enabled != widget.enabled) {
@@ -706,6 +715,11 @@ class _FocusableState extends State<Focusable> {
     return GestureDetector(
       onTapDown: (_) {
         _requestFocus();
+        // Deliberately null: this detector is a transparent,
+        // non-capturing wrapper. Returning a command here would stop
+        // bubbling and starve ancestor GestureDetectors (e.g. the
+        // drag detector that wraps every Focusable for keyboard
+        // drag) of their pointer-down feed.
         return null;
       },
       captureMouse: false,

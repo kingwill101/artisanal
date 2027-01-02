@@ -80,12 +80,14 @@ class TapGestureRecognizer extends GestureRecognizer {
         state == GestureRecognizerState.accepted) {
       final globalPos = Offset(event.x.toDouble(), event.y.toDouble());
 
+      final handled = onTapUp != null || onTap != null;
       addCmd(
         onTapUp?.call(
           TapUpDetails(globalPosition: globalPos, localPosition: localPosition),
         ),
+        handled: handled,
       );
-      addCmd(onTap?.call());
+      addCmd(onTap?.call(), handled: handled);
 
       state = GestureRecognizerState.defunct;
     }

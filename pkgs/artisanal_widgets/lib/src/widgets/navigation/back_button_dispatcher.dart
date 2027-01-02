@@ -192,6 +192,24 @@ final class ChildBackButtonDispatcher extends BackButtonDispatcher {
     return this;
   }
 
+  /// Detaches this dispatcher from its parent's priority stack and
+  /// clears its callbacks (recursively detaching child dispatchers).
+  /// Idempotent: safe to call more than once, and the dispatcher can
+  /// rejoin the stack with [takePriority]. Owners (e.g. `Router`)
+  /// must call this when dropping a child slot so the parent stack
+  /// does not retain a dead dispatcher that still claims priority.
+  void removeFromParent() {
+    _parent._children.remove(this);
+    _callbacks.clear();
+    for (final child in _childList.toList()) {
+      child.removeFromParent();
+    }
+    _childList.clear();
+  }
+
+  /// Detaches from the parent stack; see [removeFromParent].
+  void dispose() => removeFromParent();
+
   /// Creates and registers a new child dispatcher at the highest
   /// priority under this dispatcher (for nested routers).
   ChildBackButtonDispatcher createChildDispatcher() {

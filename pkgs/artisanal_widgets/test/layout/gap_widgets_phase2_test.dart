@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:artisanal/runtime.dart' show Msg;
+import 'package:artisanal/runtime.dart' show Cmd, Msg;
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
@@ -995,7 +995,7 @@ class _DummyBuildContext implements BuildContext {
   T? findRootAncestorStateOfType<T extends State>() => null;
 
   @override
-  void dispatchToSubtree(Msg msg) {}
+  Cmd? dispatchToSubtree(Msg msg) => null;
 }
 
 /// A concrete ImplicitlyAnimatedWidget for testing the base class.

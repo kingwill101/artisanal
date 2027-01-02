@@ -237,8 +237,27 @@ class _GestureDetectorState extends State<GestureDetector> {
     return cmds;
   }
 
-  Cmd? _batchCmds(List<Cmd> cmds) {
-    if (cmds.isEmpty) return null;
+  /// Drains the handled flags recognizers set while callbacks ran for
+  /// the current event, so a handled-but-commandless gesture can be
+  /// surfaced as `Cmd.none()` instead of bubbling to ancestors.
+  bool _takeHandled() {
+    var handled = false;
+    for (final recognizer in <GestureRecognizer?>[
+      _tap,
+      _doubleTap,
+      _longPress,
+      _drag,
+    ]) {
+      if (recognizer != null && recognizer.handledCurrentEvent) {
+        handled = true;
+        recognizer.handledCurrentEvent = false;
+      }
+    }
+    return handled;
+  }
+
+  Cmd? _batchCmds(List<Cmd> cmds, {bool handled = false}) {
+    if (cmds.isEmpty) return handled ? Cmd.none() : null;
     if (cmds.length == 1) return cmds.first;
     return Cmd.batch(cmds);
   }
@@ -263,25 +282,27 @@ class _GestureDetectorState extends State<GestureDetector> {
     if (TuiTrace.enabled) {
       TuiTrace.log('gesture_detector.keyboardDrag.start active');
     }
-    return widget.onDragStart?.call(
+    final cmd = widget.onDragStart?.call(
       DragStartDetails(
         globalPosition: Offset.zero,
         localPosition: Offset.zero,
         button: MouseButton.left,
       ),
     );
+    return cmd ?? (widget.onDragStart != null ? Cmd.none() : null);
   }
 
   Cmd? _updateKeyboardDrag(Offset delta) {
     if (!_keyboardDragging) return null;
     _keyboardDragOffset += delta;
-    return widget.onDragUpdate?.call(
+    final cmd = widget.onDragUpdate?.call(
       DragUpdateDetails(
         globalPosition: _keyboardDragOffset,
         localPosition: _keyboardDragOffset,
         delta: delta,
       ),
     );
+    return cmd ?? (widget.onDragUpdate != null ? Cmd.none() : null);
   }
 
   Cmd? _endKeyboardDrag() {
@@ -289,9 +310,10 @@ class _GestureDetectorState extends State<GestureDetector> {
     _keyboardDragging = false;
     final endedOffset = _keyboardDragOffset;
     _keyboardDragOffset = Offset.zero;
-    return widget.onDragEnd?.call(
+    final cmd = widget.onDragEnd?.call(
       DragEndDetails(globalPosition: endedOffset, localPosition: endedOffset),
     );
+    return cmd ?? (widget.onDragEnd != null ? Cmd.none() : null);
   }
 
   Cmd? _handleKeyboardDrag(KeyMsg msg) {
@@ -418,7 +440,17 @@ class _GestureDetectorState extends State<GestureDetector> {
         break;
     }
 
-    return _batchCmds(cmds);
+    // Press/release consumption stops bubbling; motion (hover, drag
+    // updates) and wheel keep returning null so they still propagate.
+    // Non-capturing detectors (e.g. the transparent wrapper Focusable
+    // installs for keyboard focus) never claim the gesture, so an
+    // ancestor detector still receives its pointer feeds.
+    final handled = _takeHandled();
+    final consumptionHandled =
+        widget.captureMouse &&
+        (event.action == MouseAction.press ||
+            event.action == MouseAction.release);
+    return _batchCmds(cmds, handled: consumptionHandled && handled);
   }
 
   Cmd? _handleCapturedMouse(MouseMsg msg) {
@@ -465,7 +497,11 @@ class _GestureDetectorState extends State<GestureDetector> {
       _lastPointerLocal = null;
     }
 
-    return _batchCmds(cmds);
+    final handled = _takeHandled();
+    return _batchCmds(
+      cmds,
+      handled: msg.action == MouseAction.release && handled,
+    );
   }
 
   @override

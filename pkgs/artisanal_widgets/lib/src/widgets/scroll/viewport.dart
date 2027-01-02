@@ -267,10 +267,12 @@ class _ViewportState extends State<Viewport> {
       }
       final prev = _controller.model;
       final (next, cmd) = _controller.update(msg);
-      if (!identical(prev, next) || cmd != null) {
+      final changed = !identical(prev, next);
+      if (changed || cmd != null) {
         _markNeedsPaint();
       }
-      return cmd;
+      if (cmd != null) return cmd;
+      return changed ? Cmd.none() : null;
     }
 
     return null;

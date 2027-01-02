@@ -289,12 +289,20 @@ class _ElementBuildContext implements BuildContext {
   }
 
   @override
-  void dispatchToSubtree(Msg msg) {
+  Cmd? dispatchToSubtree(Msg msg) {
     final element = _element;
-    if (element == null) return;
+    if (element == null) return null;
+    final cmds = <Cmd>[];
     for (final child in element.children.toList()) {
-      child.dispatch(msg);
+      final cmd = child.dispatch(msg);
+      if (cmd != null) {
+        // Key messages keep the one-winner policy Element.dispatch
+        // uses: the first handler below stops the re-offer.
+        if (msg is KeyMsg) return cmd;
+        cmds.add(cmd);
+      }
     }
+    return _coalesceCommands(cmds);
   }
 
   @override

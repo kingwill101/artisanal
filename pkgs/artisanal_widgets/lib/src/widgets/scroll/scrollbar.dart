@@ -182,7 +182,10 @@ class _ScrollbarState extends State<Scrollbar> {
   bool _hovering = false;
   bool _hitTestedThisFrame = false;
 
-  String get _zoneId => widget.zoneId ?? 'scrollbar-${widget.id}';
+  // Captured once: `widget.id` is per-build unstable, so deriving the
+  // zone id on every access would strand the hover entry added under
+  // an earlier id in [_hoveredScrollbars].
+  late final String _zoneId = widget.zoneId ?? 'scrollbar-${widget.id}';
 
   @override
   void initState() {
@@ -203,6 +206,7 @@ class _ScrollbarState extends State<Scrollbar> {
   @override
   void dispose() {
     _setThumbDragActive(false);
+    _hoveredScrollbars.remove(_zoneId);
     widget.controller.removeListener(_markNeedsPaintScrollOnly);
     super.dispose();
   }
