@@ -311,6 +311,8 @@ bool mayContainTerminalGraphics(String value) {
   // Short plain-ASCII strings (most cell content) exit on the
   // first pass without ever matching a trigger.
   final length = value.length;
+  // Shortest trigger is 2 code units (\x9fG, \x90q); most cell content is 1.
+  if (length < 2) return false;
   for (var i = 0; i < length; i++) {
     final cu = value.codeUnitAt(i);
     if (cu == 0x1B) {
