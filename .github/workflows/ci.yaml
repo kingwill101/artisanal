@@ -95,6 +95,53 @@ jobs:
         working-directory: website
         run: dart run tool/build.dart
 
+  deploy-website:
+    # Cloudflare Pages builds cannot run Dart, so deploys are built here
+    # (website job) and uploaded with wrangler. Requires the
+    # CLOUDFLARE_API_TOKEN secret (Pages deploy permission).
+    needs: website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/artisanal' ||
+       github.ref == 'refs/heads/1.0.0-w.i.p' ||
+       startsWith(github.ref, 'refs/heads/feat/'))
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Jaspr CLI
+        run: |
+          dart pub global activate jaspr_cli 0.24.0-beta.3
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Build website
+        working-directory: website
+        run: |
+          dart pub get
+          dart run tool/build.dart
+
+      - name: Install wrangler
+        run: npm install -g wrangler@4.118.0
+
+      - name: Deploy to Cloudflare Pages
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          if [ "$BRANCH" = "artisanal" ]; then
+            wrangler pages deploy build/jaspr --project-name=artisanal --branch=artisanal --commit-dirty=true
+          else
+            wrangler pages deploy build/jaspr --project-name=artisanal --branch="$BRANCH" --commit-dirty=true
+          fi
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
