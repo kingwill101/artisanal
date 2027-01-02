@@ -994,12 +994,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final inline = _inlineDiagnostic;
     if (inline == null) return;
     _inlineDiagnostic = null;
-    for (final buffer in _workspace.openBuffers) {
-      if (buffer.file.path == inline.path) {
-        buffer.controller.clearVirtualLines(inline.line);
-        break;
-      }
-    }
+    _bufferForPath(inline.path)?.controller.clearVirtualLines(inline.line);
   }
 
   void _onFocusChanged() {
@@ -1882,9 +1877,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
             );
             final document = buffer.controller.document;
             final ranges = <TextDecorationRange>[];
+            final canonicalBufferPath = p.canonicalize(buffer.file.path);
             for (final location in locations.take(100)) {
-              if (p.canonicalize(location.path) !=
-                  p.canonicalize(buffer.file.path)) {
+              if (p.canonicalize(location.path) != canonicalBufferPath) {
                 continue;
               }
               final locationOffset = editorOffsetForLanguagePosition(
@@ -6531,13 +6526,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
   }
 
-  EditorBuffer? _bufferForCanonicalPath(String path) {
-    final canonical = p.canonicalize(path);
-    for (final buffer in _workspace.openBuffers) {
-      if (p.canonicalize(buffer.file.path) == canonical) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForCanonicalPath(String path) =>
+      _workspace.bufferForCanonicalPath(p.canonicalize(path));
 
   runtime.Cmd _debugJumpToFrame(DebugStackFrame frame) {
     final path = frame.sourcePath;
@@ -7230,13 +7220,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     );
   }
 
-  EditorBuffer? _bufferForPath(String? path) {
-    if (path == null) return null;
-    for (final buffer in _workspace.openBuffers) {
-      if (buffer.file.path == path) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForPath(String? path) =>
+      path == null ? null : _bufferForCanonicalPath(path);
 
   String _nextSplitId(String prefix) => '$prefix-${_splitSequence++}';
 

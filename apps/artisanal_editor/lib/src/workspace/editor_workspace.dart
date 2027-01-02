@@ -725,6 +725,13 @@ final class EditorWorkspace {
   /// O(1) exact-path membership (buffers are keyed by file path).
   bool isOpenPath(String path) => _buffers.containsKey(path);
 
+  /// O(1) lookup by canonical path, as produced by
+  /// `p.canonicalize(buffer.file.path)` when a buffer is indexed.
+  /// Callers canonicalize their path once before calling. The index
+  /// is maintained across open, close, rename, and save-as.
+  EditorBuffer? bufferForCanonicalPath(String canonicalPath) =>
+      _buffersByCanonicalPath[canonicalPath];
+
   void _setActivePath(String? path) {
     if (_activePathSignal.peek() == path) return;
     batch(() {
@@ -1632,7 +1639,7 @@ final class EditorWorkspace {
   }
 
   EditorBuffer? _bufferForPath(String path) =>
-      _buffersByCanonicalPath[p.canonicalize(path)];
+      bufferForCanonicalPath(p.canonicalize(path));
 
   Future<void> saveActive() async {
     final buffer = activeBuffer;

@@ -749,6 +749,39 @@ void main() {
     },
   );
 
+  test('canonical path index tracks open, rename, save-as and close', () async {
+    await File(p.join(sandbox.path, 'a.dart')).writeAsString('void a() {}\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+
+    EditorBuffer? byPath(String path) =>
+        workspace.bufferForCanonicalPath(p.canonicalize(path));
+
+    final a = await workspace.open(
+      files.firstWhere((f) => f.name == 'a.dart'),
+    );
+    expect(byPath(a.file.path), same(a));
+    expect(byPath(p.join(sandbox.path, '.', 'a.dart')), same(a));
+    expect(byPath(p.join(sandbox.path, 'nope.dart')), isNull);
+
+    final oldPath = a.file.path;
+    final renamed = await workspace.renameFile(a, 'renamed.dart');
+    expect(byPath(oldPath), isNull);
+    expect(byPath(renamed.path), same(a));
+
+    final savedAs = await workspace.saveAs(a, 'copied.dart');
+    expect(byPath(renamed.path), isNull);
+    expect(byPath(savedAs.path), same(a));
+
+    workspace.close(a);
+    expect(byPath(savedAs.path), isNull);
+  });
+
   test('suspend evicts derived document caches; text recomputes', () async {
     await File(p.join(sandbox.path, 'a.dart')).writeAsString('void a() {}\n');
     await File(p.join(sandbox.path, 'b.dart')).writeAsString('void b() {}\n');
