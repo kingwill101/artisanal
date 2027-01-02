@@ -1124,7 +1124,22 @@ final class AnimationTimeline {
     if (!_isRunning || _activeStep == null || !_activeStep!.isComplete) {
       return cmd;
     }
-    return _advancePastCompletedStep(cmd);
+    if (!disabled) {
+      return _advancePastCompletedStep(cmd);
+    }
+    // Disabled: every step completes instantly, so advancing would loop
+    // forever on repeating timelines. Advance through the current cycle
+    // (discarding start commands so no tick is scheduled), then freeze
+    // at the cycle boundary until motion is re-enabled.
+    var guard = _steps.length + 1;
+    while (_isRunning &&
+        _activeStep != null &&
+        _activeStep!.isComplete &&
+        guard-- > 0) {
+      _advancePastCompletedStep(null);
+      if (_currentStepIndex == 0) break; // wrapped: freeze at cycle start
+    }
+    return cmd;
   }
 
   Cmd? _advancePastCompletedStep(Cmd? leading) {
@@ -1206,9 +1221,11 @@ final class AnimationTimeline {
   }
 
   Cmd? _startCurrentStep() {
+    var wrappedThisCall = false;
     while (_isRunning) {
       if (_currentStepIndex >= _steps.length) {
         _completedCycles += 1;
+        wrappedThisCall = true;
         if (!repeat) {
           stop();
           return null;
@@ -1236,6 +1253,12 @@ final class AnimationTimeline {
       final cmd = runtime.start();
       if (!runtime.isComplete) {
         return cmd;
+      }
+      // Repeating timeline under reduced motion: every step completes
+      // instantly on start, so freeze at the cycle start (discard the
+      // tick) instead of looping through cycles forever.
+      if (wrappedThisCall && _disableAnimations) {
+        return null;
       }
 
       _currentStepIndex += 1;
