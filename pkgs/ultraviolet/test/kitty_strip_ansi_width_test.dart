@@ -137,4 +137,33 @@ void main() {
       expect(Ansi.visibleLength(bel8), equals(1));
     });
   });
+
+  group('Ansi.consumeEscapeSequence: BEL-terminated device strings', () {
+    test('DCS/APC/PM/SOS end at BEL like ST', () {
+      for (final intro in ['P', '_', '^', 'X']) {
+        final bel = '\x1b${intro}pay\x07X';
+        final st = '\x1b${intro}pay\x1b\\X';
+        // Index just past the terminator (the trailing X).
+        expect(
+          Ansi.consumeEscapeSequence(bel, 0),
+          equals(6),
+          reason: 'BEL form for ESC $intro',
+        );
+        expect(
+          Ansi.consumeEscapeSequence(st, 0),
+          equals(7),
+          reason: 'ST form for ESC $intro',
+        );
+      }
+    });
+
+    test('unterminated device string consumes to end of text', () {
+      expect(Ansi.consumeEscapeSequence('\x1bPpay', 0), equals(5));
+      expect(Ansi.consumeEscapeSequence('\x1b_pay', 0), equals(5));
+    });
+
+    test('OSC still ends at BEL', () {
+      expect(Ansi.consumeEscapeSequence('\x1b]8;;x\x07y', 0), equals(7));
+    });
+  });
 }

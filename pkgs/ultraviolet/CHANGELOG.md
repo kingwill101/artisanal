@@ -9,6 +9,10 @@
   ST-terminated forms, including Kitty graphics (`c=` columns) and Sixel
   (1 cell) display widths. Previously such spans counted as visible text.
   Unterminated spans and bare BEL outside a control string are unchanged.
+  `Ansi.consumeEscapeSequence`, the `StyledString` scanner, and the
+  terminal-graphics parser accept BEL terminators the same way, so
+  BEL-ended device strings parse atomically instead of leaking payload
+  bytes as visible cells.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

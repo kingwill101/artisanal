@@ -50,7 +50,7 @@ abstract final class Ansi {
   /// Supported:
   /// - CSI: `ESC [ ... <final>`
   /// - OSC: `ESC ] ... (BEL|ST)`
-  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... ST`
+  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... (BEL|ST)`
   /// - 2-byte ESC sequences (fallback)
   static int consumeEscapeSequence(String text, int index) {
     if (index < 0 || index >= text.length) return index;
@@ -85,13 +85,14 @@ abstract final class Ansi {
         }
         return text.length;
 
-      case 0x50: // DCS: ESC P ... ST
-      case 0x5f: // APC: ESC _ ... ST
-      case 0x5e: // PM:  ESC ^ ... ST
-      case 0x58: // SOS: ESC X ... ST
+      case 0x50: // DCS: ESC P ... (BEL|ST)
+      case 0x5f: // APC: ESC _ ... (BEL|ST)
+      case 0x5e: // PM:  ESC ^ ... (BEL|ST)
+      case 0x58: // SOS: ESC X ... (BEL|ST)
         var j = index + 2;
         while (j < text.length) {
           final cu = text.codeUnitAt(j);
+          if (cu == 0x07) return j + 1; // BEL
           if (cu == 0x1b &&
               j + 1 < text.length &&
               text.codeUnitAt(j + 1) == 0x5c) {
