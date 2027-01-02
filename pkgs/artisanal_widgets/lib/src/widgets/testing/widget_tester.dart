@@ -36,8 +36,7 @@ library;
 import 'dart:async';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/terminal.dart' show Terminal, RawModeGuard;
-import 'package:artisanal/style.dart' show ColorProfile, Layout;
+import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/runtime.dart'
     show
         Msg,
@@ -69,6 +68,7 @@ import '../core/element.dart' show HitTestElementEntry, Element;
 import '../layout/_layout_core.dart' show ImageAutoMode;
 import '../rendering/render_object.dart' show RenderObject;
 import 'manual_clock.dart';
+import 'test_terminal.dart';
 
 // ---------------------------------------------------------------------------
 // testWidgets — top-level convenience
@@ -95,247 +95,6 @@ Future<void> testWidgets(
     await callback(tester);
   } finally {
     await tester.dispose();
-  }
-}
-
-// ---------------------------------------------------------------------------
-// _TestTerminal — lightweight mock terminal for widget tests
-// ---------------------------------------------------------------------------
-
-/// A minimal mock terminal that captures rendered output without touching
-/// real stdio.  Modelled after the `MockTerminal` in program_test.dart and
-/// the `StringTerminal` in terminal_base.dart but purpose-built for the
-/// widget tester so we can track the last rendered view efficiently.
-class _TestTerminal implements Terminal {
-  _TestTerminal({this.terminalWidth = 80, this.terminalHeight = 24});
-
-  int terminalWidth;
-  int terminalHeight;
-
-  // We only care about capturing view output written by the renderer.
-  // SimpleTuiRenderer calls terminal.writeln(content).
-  final List<String> _writes = [];
-  String? _lastWrittenView;
-
-  /// The last string that was written via [writeln] — this corresponds to
-  /// the most recent view rendered by the Program's renderer.
-  String get lastView => _lastWrittenView ?? '';
-
-  /// All content written via [write]/[writeln].
-  String get allOutput => _writes.join();
-
-  /// Number of terminal writes captured so far.
-  int get writeCount => _writes.length;
-
-  /// Joins only writes at or after [offset], without copying earlier history.
-  String outputSinceWrite(int offset) {
-    final output = StringBuffer();
-    for (var i = offset.clamp(0, _writes.length); i < _writes.length; i++) {
-      output.write(_writes[i]);
-    }
-    return output.toString();
-  }
-
-  /// Drops captured terminal output.
-  void clearOutput() {
-    _writes.clear();
-    _lastWrittenView = null;
-  }
-
-  // -- State tracking -------------------------------------------------------
-  bool _raw = false;
-  bool _alt = false;
-  bool _mouse = false;
-  bool _paste = false;
-
-  final StreamController<List<int>> _inputController =
-      StreamController<List<int>>.broadcast();
-
-  // -- Terminal interface ----------------------------------------------------
-
-  @override
-  int get width => terminalWidth;
-
-  @override
-  int get height => terminalHeight;
-
-  @override
-  ({int width, int height}) get size =>
-      (width: terminalWidth, height: terminalHeight);
-
-  @override
-  bool get supportsAnsi => true;
-
-  @override
-  bool get isTerminal => true;
-
-  @override
-  ColorProfile get colorProfile => ColorProfile.trueColor;
-
-  @override
-  Stream<List<int>> get input => _inputController.stream;
-
-  @override
-  void write(String data) {
-    _writes.add(data);
-  }
-
-  @override
-  void writeln([String data = '']) {
-    final content = '$data\n';
-    _writes.add(content);
-    // SimpleTuiRenderer calls writeln with the rendered view content.
-    _lastWrittenView = data;
-  }
-
-  @override
-  Future<void> flush() async {}
-
-  @override
-  Future<String?> query(
-    String query, {
-    Duration timeout = const Duration(seconds: 2),
-  }) async {
-    return null;
-  }
-
-  @override
-  RawModeGuard enableRawMode() {
-    _raw = true;
-    return RawModeGuard(
-      wasEchoMode: true,
-      wasLineMode: true,
-      restore: disableRawMode,
-    );
-  }
-
-  @override
-  void disableRawMode() => _raw = false;
-
-  @override
-  bool get isRawMode => _raw;
-
-  @override
-  void enterAltScreen() => _alt = true;
-
-  @override
-  void exitAltScreen() => _alt = false;
-
-  @override
-  bool get isAltScreen => _alt;
-
-  @override
-  void hideCursor() {}
-
-  @override
-  void showCursor() {}
-
-  @override
-  void saveCursor() {}
-
-  @override
-  void restoreCursor() {}
-
-  @override
-  void moveCursor(int row, int col) {}
-
-  @override
-  void cursorHome() {}
-
-  @override
-  void cursorUp([int rows = 1]) {}
-
-  @override
-  void cursorDown([int rows = 1]) {}
-
-  @override
-  void cursorRight([int cols = 1]) {}
-
-  @override
-  void cursorLeft([int cols = 1]) {}
-
-  @override
-  void cursorToColumn(int col) {}
-
-  @override
-  void clearScreen() {}
-
-  @override
-  void clearToEnd() {}
-
-  @override
-  void clearToStart() {}
-
-  @override
-  void clearLine() {}
-
-  @override
-  void clearLineToEnd() {}
-
-  @override
-  void clearLineToStart() {}
-
-  @override
-  void clearPreviousLines(int lines) {}
-
-  @override
-  void scrollUp([int lines = 1]) {}
-
-  @override
-  void scrollDown([int lines = 1]) {}
-
-  @override
-  void enableMouse() => _mouse = true;
-
-  @override
-  void enableMouseCellMotion() => _mouse = true;
-
-  @override
-  void enableMouseAllMotion() => _mouse = true;
-
-  @override
-  void disableMouse() => _mouse = false;
-
-  @override
-  bool get isMouseEnabled => _mouse;
-
-  @override
-  void enableBracketedPaste() => _paste = true;
-
-  @override
-  void disableBracketedPaste() => _paste = false;
-
-  @override
-  bool get isBracketedPasteEnabled => _paste;
-
-  @override
-  void enableFocusReporting() {}
-
-  @override
-  void disableFocusReporting() {}
-
-  @override
-  void setTitle(String title) {}
-
-  @override
-  void setProgressBar(int state, int value) {}
-
-  @override
-  void bell() {}
-
-  @override
-  ({bool useTabs, bool useBackspace}) optimizeMovements() =>
-      (useTabs: false, useBackspace: true);
-
-  @override
-  int readByte() => -1;
-
-  @override
-  String? readLine() => null;
-
-  @override
-  void dispose() {
-    _inputController.close();
   }
 }
 
@@ -461,7 +220,7 @@ class WidgetTester {
   /// deterministic golden/view tests: animations settle on the first frame.
   final bool disableAnimations;
 
-  _TestTerminal? _terminal;
+  TestTerminal? _terminal;
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
@@ -641,7 +400,7 @@ class WidgetTester {
     );
 
     try {
-      _terminal = _TestTerminal(
+      _terminal = TestTerminal(
         terminalWidth: screenWidth,
         terminalHeight: screenHeight,
       );

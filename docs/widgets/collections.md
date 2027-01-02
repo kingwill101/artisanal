@@ -160,11 +160,13 @@ Future<void> main() async {
 
 ## TreeView
 
-Use nested `TreeViewNode<T>` entries for a hierarchy. Keep display text in
-`label` and the underlying object in `value`. For an existing tree model,
-use `TreeView.model`. Enable `showSelection` and `showExpandIndicators` on
-the node-based view to make the cursor and branches visible. Use `onSelected`
-for a preview and `onActivated` to open the item.
+Use `TreeView.model` with a `bubbles.TreeModel`. For concise entries, build
+the model from nested `TreeViewNode<T>` values with `treeModelFromNodes`:
+keep display text in `label` and the underlying object in `value` (required
+in typed models unless `T` accepts the node itself). `TreeView.model`
+defaults `showSelection` and `showExpandIndicators` to `true`; pass `false`
+to render a plain list. Use `onSelected` for a preview and `onActivated` to
+open the item.
 
 Move with the arrows, press **Space** to toggle a branch and **Enter** to
 activate a row.

@@ -64,7 +64,13 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(TreeView(nodes: [TreeViewNode(label: 'Root')]));
+      await tester.pumpWidget(
+        TreeView.model(
+          model: treeModelFromNodes([TreeViewNode(label: 'Root')]),
+          showExpandIndicators: false,
+          showSelection: false,
+        ),
+      );
 
       expect(tester.find.text('Root'), isTrue);
     });
@@ -74,12 +80,14 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(label: 'First'),
             TreeViewNode(label: 'Second'),
             TreeViewNode(label: 'Third'),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -93,13 +101,15 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Parent',
               children: [TreeViewNode(label: 'Child')],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -114,8 +124,8 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Root',
               children: [
@@ -123,7 +133,9 @@ void main() {
                 TreeViewNode(label: 'B'),
               ],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -138,14 +150,16 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'src',
               icon: '📁',
               children: [TreeViewNode(label: 'main.dart', icon: '📄')],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -160,14 +174,16 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Collapsed',
               expanded: false,
               children: [TreeViewNode(label: 'Hidden')],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -180,14 +196,16 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Open',
               expanded: true,
               children: [TreeViewNode(label: 'Visible')],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -200,8 +218,8 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'L0',
               children: [
@@ -216,7 +234,9 @@ void main() {
                 ),
               ],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -231,8 +251,8 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Root',
               children: [
@@ -243,7 +263,9 @@ void main() {
                 TreeViewNode(label: 'B'),
               ],
             ),
-          ],
+          ]),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -264,8 +286,20 @@ void main() {
         ),
       ];
 
-      await narrowTester.pumpWidget(TreeView(nodes: tree, indentSize: 2));
-      await wideTester.pumpWidget(TreeView(nodes: tree, indentSize: 4));
+      await narrowTester.pumpWidget(
+        TreeView.model(
+          model: treeModelFromNodes(tree, indentSize: 2),
+          showExpandIndicators: false,
+          showSelection: false,
+        ),
+      );
+      await wideTester.pumpWidget(
+        TreeView.model(
+          model: treeModelFromNodes(tree, indentSize: 4),
+          showExpandIndicators: false,
+          showSelection: false,
+        ),
+      );
 
       // With indentSize 4, there should be more dashes (└─── vs └─).
       expect(wideTester.find.text('───'), isTrue);
@@ -278,14 +312,15 @@ void main() {
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
-        TreeView(
-          nodes: [
+        TreeView.model(
+          model: treeModelFromNodes([
             TreeViewNode(
               label: 'Root',
               children: [TreeViewNode(label: 'Child')],
             ),
-          ],
-          indentSize: 0,
+          ], indentSize: 0),
+          showExpandIndicators: false,
+          showSelection: false,
         ),
       );
 
@@ -299,19 +334,38 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(TreeView(nodes: []));
+      await tester.pumpWidget(
+        TreeView.model(
+          model: treeModelFromNodes([]),
+          showExpandIndicators: false,
+          showSelection: false,
+        ),
+      );
 
       // Should render without throwing — empty tree produces empty output.
     });
 
     test('has unique id', () {
-      final t1 = TreeView(nodes: []);
-      final t2 = TreeView(nodes: []);
+      final t1 = TreeView.model(
+        model: treeModelFromNodes([]),
+        showExpandIndicators: false,
+        showSelection: false,
+      );
+      final t2 = TreeView.model(
+        model: treeModelFromNodes([]),
+        showExpandIndicators: false,
+        showSelection: false,
+      );
       expect(t1.id, isNot(equals(t2.id)));
     });
 
     test('respects key', () {
-      final t = TreeView(key: ValueKey('tree-key'), nodes: []);
+      final t = TreeView.model(
+        key: ValueKey('tree-key'),
+        model: treeModelFromNodes([]),
+        showExpandIndicators: false,
+        showSelection: false,
+      );
       expect(t.id, equals('tree-key'));
     });
 
@@ -463,14 +517,14 @@ void main() {
       expect(tester.view, isNot(contains('first')));
     });
 
-    test('compatibility rebuild preserves collapsed branches', () async {
+    test('model replaceItems rebuild preserves collapsed branches', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
 
-      await tester.pumpWidget(_CompatibilityRebuildHost());
+      await tester.pumpWidget(_ModelRebuildHost());
       tester.tapAt(tester.locateText('lib')!.x, tester.locateText('lib')!.y);
       expect(tester.view, isNot(contains('main.dart')));
-      tester.sendMsg(const _RebuildCompatibilityTreeMsg());
+      tester.sendMsg(const _RebuildModelTreeMsg());
 
       expect(tester.view, isNot(contains('main.dart')));
     });
@@ -583,24 +637,50 @@ final class _ModelReplacementHostState extends State<_ModelReplacementHost> {
   Widget build(BuildContext context) => TreeView<String>.model(model: _model);
 }
 
-final class _RebuildCompatibilityTreeMsg extends Msg {
-  const _RebuildCompatibilityTreeMsg();
+final class _RebuildModelTreeMsg extends Msg {
+  const _RebuildModelTreeMsg();
 }
 
-final class _CompatibilityRebuildHost extends StatefulWidget {
+final class _ModelRebuildHost extends StatefulWidget {
   @override
-  State<_CompatibilityRebuildHost> createState() =>
-      _CompatibilityRebuildHostState();
+  State<_ModelRebuildHost> createState() => _ModelRebuildHostState();
 }
 
-final class _CompatibilityRebuildHostState
-    extends State<_CompatibilityRebuildHost> {
+final class _ModelRebuildHostState extends State<_ModelRebuildHost> {
   int _generation = 0;
+  late final bubbles.TreeModel<String> _model = treeModelFromNodes<String>([
+    TreeViewNode(
+      id: 'lib',
+      label: 'lib',
+      value: 'lib:0',
+      children: [
+        TreeViewNode(id: 'main', label: 'main.dart', value: 'main.dart'),
+      ],
+    ),
+  ]);
 
   @override
   Cmd? handleUpdate(Msg msg) {
-    if (msg is _RebuildCompatibilityTreeMsg) {
-      setState(() => _generation++);
+    if (msg is _RebuildModelTreeMsg) {
+      setState(() {
+        _generation++;
+        _model.replaceItems(
+          treeModelFromNodes<String>([
+            TreeViewNode(
+              id: 'lib',
+              label: 'lib',
+              value: 'lib:$_generation',
+              children: [
+                TreeViewNode(
+                  id: 'main',
+                  label: 'main.dart',
+                  value: 'main.dart',
+                ),
+              ],
+            ),
+          ]).items,
+        );
+      });
       return Cmd.none();
     }
     return null;
@@ -608,18 +688,11 @@ final class _CompatibilityRebuildHostState
 
   @override
   Widget build(BuildContext context) {
-    return TreeView<String>(
-      key: const ValueKey('compatibility-tree'),
-      nodes: [
-        TreeViewNode(
-          id: 'lib',
-          label: 'lib',
-          value: 'lib:$_generation',
-          children: [
-            TreeViewNode(id: 'main', label: 'main.dart', value: 'main.dart'),
-          ],
-        ),
-      ],
+    return TreeView<String>.model(
+      key: const ValueKey('model-tree'),
+      model: _model,
+      showExpandIndicators: false,
+      showSelection: false,
     );
   }
 }

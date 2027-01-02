@@ -1629,16 +1629,17 @@ void main() {
       }
     });
 
-    test('TreeView without node values fails with guidance', () async {
-      final tester = WidgetTester();
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        TreeView<String>(nodes: [TreeViewNode(label: 'Root')]),
+    test('treeModelFromNodes without node values fails with guidance', () {
+      expect(
+        () => treeModelFromNodes<String>([TreeViewNode(label: 'Root')]),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('TreeViewNode.value must be provided'),
+          ),
+        ),
       );
-      final plain = tester.view
-          .replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '')
-          .replaceAll(RegExp(r'\s+'), ' ');
-      expect(plain, contains('TreeViewNode.value must be provided'));
     });
   });
   test('Tab stays in the focused sibling controller', () async {

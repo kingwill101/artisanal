@@ -6,7 +6,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
 Future<void> _waitUntil(
   bool Function() predicate, {

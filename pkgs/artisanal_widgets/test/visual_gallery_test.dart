@@ -21,7 +21,7 @@ import 'package:artisanal_widgets/charting.dart';
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
 Directory _goldenDir() {
   // CI runs from the repo root; local runs may be inside the package.

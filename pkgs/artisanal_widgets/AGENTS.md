@@ -146,7 +146,7 @@ tool/              # ANSI dump helpers for debugging output
 - **Testing**: component tests use `WidgetTester`; Program-level tests use
   `MockTerminal` (`test/mock_terminal.dart`) or `StringTerminal` with injected
   input/output. Tests import the real example apps when exercising them
-  (e.g. `../example/main.dart show AppWidget`) — test real code, not
+  (e.g. `../example/_app_widget.dart show AppWidget`) — test real code, not
   reimplementations. Add a regression test when fixing a bug.
 
 ## Gotchas

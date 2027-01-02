@@ -20,7 +20,7 @@ import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 // Import the actual example app widget.
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
 w.Widget _exampleOverlayRoot() => w.Overlay(
   initialEntries: [

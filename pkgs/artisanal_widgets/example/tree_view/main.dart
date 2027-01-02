@@ -1,8 +1,9 @@
 // TreeView Showcase
 import 'package:artisanal_widgets/widgets.dart';
 //
-// Demonstrates the compatibility TreeView node API with interactive
-// expansion, keyboard navigation, icons, and a file-system-like structure.
+// Demonstrates the model-backed TreeView built from TreeViewNode entries
+// with interactive expansion, keyboard navigation, icons, and a
+// file-system-like structure.
 //
 // Run with: dart run example/tree_view/main.dart
 
@@ -42,10 +43,10 @@ class _TreeViewShowcaseState extends w.State<TreeViewShowcase> {
 
           // -- File system tree --
           w.Text('Project Structure', style: theme.titleMedium),
-          w.TreeView(
+          w.TreeView.model(
             autofocus: true,
             showExpandIndicators: true,
-            nodes: [
+            model: w.treeModelFromNodes([
               w.TreeViewNode(
                 label: 'artisanal',
                 icon: '\u{1F4C1}',
@@ -90,14 +91,15 @@ class _TreeViewShowcaseState extends w.State<TreeViewShowcase> {
                   w.TreeViewNode(label: 'README.md', icon: '\u{1F4DD}'),
                 ],
               ),
-            ],
+            ]),
+            showSelection: false,
           ),
           w.Divider(width: 60),
 
           // -- Simple config tree --
           w.Text('Configuration Hierarchy', style: theme.titleMedium),
-          w.TreeView(
-            nodes: [
+          w.TreeView.model(
+            model: w.treeModelFromNodes([
               w.TreeViewNode(
                 label: 'database',
                 children: [
@@ -133,18 +135,22 @@ class _TreeViewShowcaseState extends w.State<TreeViewShowcase> {
                   w.TreeViewNode(label: 'format: json'),
                 ],
               ),
-            ],
+            ]),
+            showExpandIndicators: false,
+            showSelection: false,
           ),
           w.Divider(width: 60),
 
           // -- Single-level flat tree --
           w.Text('Flat List (no nesting)', style: theme.titleMedium),
-          w.TreeView(
-            nodes: [
+          w.TreeView.model(
+            model: w.treeModelFromNodes([
               w.TreeViewNode(label: 'Item A'),
               w.TreeViewNode(label: 'Item B'),
               w.TreeViewNode(label: 'Item C'),
-            ],
+            ]),
+            showExpandIndicators: false,
+            showSelection: false,
           ),
         ],
       ),
