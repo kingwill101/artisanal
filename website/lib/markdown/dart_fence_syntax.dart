@@ -1,12 +1,30 @@
 import 'dart:convert';
 
+import 'package:jaspr_content/jaspr_content.dart' show MarkdownParser;
 import 'package:markdown/markdown.dart' as md;
 
 /// Execution is an explicit Markdown choice. Ordinary Dart stays static.
 typedef Fence = ({String id, String mode, String source, List<String> answers, String? setup, String? file});
 
-class DartFenceSyntax extends md.BlockSyntax {
-  DartFenceSyntax({this.docSlug = '', this.collect});
+/// Use identical Markdown rules for build-time discovery and page rendering.
+/// A fresh syntax instance per page keeps repeated fence ids deterministic.
+md.Document docsMarkdown(String pagePath, {void Function(Fence, int)? collect}) => md.Document(
+  blockSyntaxes: [
+    _DartFenceSyntax(docSlug: _snippetSlug(pagePath), collect: collect),
+    ...MarkdownParser.defaultBlockSyntaxes,
+  ],
+  extensionSet: md.ExtensionSet.gitHubWeb,
+);
+
+String _snippetSlug(String pagePath) {
+  var relative = pagePath.replaceAll('\\', '/');
+  if (relative.startsWith('docs/')) relative = relative.substring(5);
+  relative = relative.replaceFirst(RegExp(r'\.mdx?$'), '');
+  return relative.toLowerCase().replaceAll(RegExp(r'[/\-]'), '_');
+}
+
+class _DartFenceSyntax extends md.BlockSyntax {
+  _DartFenceSyntax({required this.docSlug, this.collect});
   final String docSlug;
   final void Function(Fence, int)? collect;
   final _occurrences = <String, int>{};
@@ -52,7 +70,7 @@ class DartFenceSyntax extends md.BlockSyntax {
       final mode = '${match[3]}=${match[4]}';
       final id = _id(file, mode, null);
       collect?.call((id: id, mode: mode, source: '', answers: const <String>[], setup: null, file: file), line);
-      return md.Element('RunSnippet', const [])..attributes.addAll({'src': file, 'demo': id});
+      return md.Element('DartSnippet', const [])..attributes.addAll({'src': file, 'data-snippet-id': id});
     }
     final opening = openingFence.firstMatch(parser.current.content)!;
     final marker = opening.group(1)!;
@@ -67,7 +85,7 @@ class DartFenceSyntax extends md.BlockSyntax {
     if (parser.isDone) throw FormatException('$docSlug:$line: unclosed Dart fence');
     parser.advance();
     final source = lines.join('\n');
-    final element = md.Element(info == 'dart' ? 'CodeBlock' : 'FullSnippet', const []);
+    final element = md.Element(info == 'dart' ? 'CodeBlock' : 'DartSnippet', const []);
     element.attributes['data-source'] = base64Url.encode(utf8.encode(source));
     if (info == 'dart') return element;
     final match = RegExp(

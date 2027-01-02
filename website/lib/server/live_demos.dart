@@ -60,13 +60,3 @@ Map<String, LiveDemoMeta> _loadMetaIndex() {
     return const {};
   }
 }
-
-/// Deterministic snippet slug shared with the docs-fence classifier in
-/// `website/tool/src/generate_native_demos.dart`: docs-relative path without
-/// extension, lowercased, with `/` and `-` replaced by `_`.
-String snippetDocSlugForPagePath(String pagePath) {
-  var relative = pagePath.replaceAll('\\', '/');
-  if (relative.startsWith('docs/')) relative = relative.substring(5);
-  relative = relative.replaceFirst(RegExp(r'\.mdx?$'), '');
-  return relative.toLowerCase().replaceAll(RegExp(r'[/\-]'), '_');
-}

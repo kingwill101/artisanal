@@ -1,10 +1,7 @@
-import 'package:artisanal_docs/server/repo_files.dart';
-
 import 'dart:io';
 
 import 'package:artisanal_docs/markdown/dart_fence_syntax.dart';
-import 'package:artisanal_docs/server/live_demos.dart';
-import 'package:markdown/markdown.dart' as md;
+import 'package:artisanal_docs/server/repo_files.dart';
 import 'package:path/path.dart' as p;
 
 class DocSnippet {
@@ -28,8 +25,8 @@ class DocSnippet {
     final rel = p.relative(file.path, from: docsDir).replaceAll('\\', '/');
     if (!publishedDoc(rel)) continue;
     final path = 'docs/$rel';
-    final syntax = DartFenceSyntax(
-      docSlug: snippetDocSlugForPagePath(rel),
+    final document = docsMarkdown(
+      path,
       collect: (fence, line) {
         final previous = locations[fence.id];
         if (previous != null) errors.add('$path:$line: duplicate ${fence.id}, first at $previous');
@@ -38,7 +35,7 @@ class DocSnippet {
       },
     );
     try {
-      md.Document(blockSyntaxes: [syntax], extensionSet: md.ExtensionSet.gitHubWeb).parseLines(file.readAsLinesSync());
+      document.parse(file.readAsStringSync());
     } on FormatException catch (e) {
       errors.add('$path: ${e.message}');
     }

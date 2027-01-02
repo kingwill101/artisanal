@@ -179,9 +179,11 @@ console.info('wrapped');
   try {
     final file = File('${dir.path}/mixed-case.md')..writeAsStringSync(markdown);
     final result = scanDocs(dir.path);
-    final rendered = md.Document(
-      blockSyntaxes: [DartFenceSyntax(docSlug: 'mixed_case')],
-    ).parseLines(markdown.split('\n')).whereType<md.Element>().where((node) => node.tag == 'FullSnippet').toList();
+    final rendered = docsMarkdown('docs/mixed-case.md')
+        .parse(markdown)
+        .whereType<md.Element>()
+        .where((node) => node.tag == 'DartSnippet')
+        .toList();
     if (result.errors.isNotEmpty || result.snippets.length != 3 || rendered.length != 3) {
       throw StateError('Expected two full snippets and one runner snippet: ${result.errors}');
     }
@@ -199,6 +201,16 @@ console.info('wrapped');
     final wrapped = wrapRunnerSnippet(result.snippets.last);
     if (!wrapped.source.contains('final console = Console();') || wrapped.lineOffset <= 0) {
       throw StateError('Missing local console binding');
+    }
+    const embed = '<Example src="example.dart" model="Counter" />';
+    file.writeAsStringSync(embed);
+    final example = scanDocs(dir.path).snippets.single;
+    final node = docsMarkdown('docs/mixed-case.md').parse(embed).single as md.Element;
+    if (node.tag != 'DartSnippet' ||
+        node.attributes['src'] != 'example.dart' ||
+        node.attributes['data-snippet-id'] != example.id ||
+        example.fence.mode != 'model=Counter') {
+      throw StateError('File embed does not match the generated preview');
     }
     file.writeAsStringSync('~~~dart run main\n```');
     if (scanDocs(dir.path).errors.isEmpty) throw StateError('Accepted mismatched closing fence');
