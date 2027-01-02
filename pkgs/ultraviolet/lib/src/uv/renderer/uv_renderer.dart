@@ -865,7 +865,8 @@ final class UvTerminalRenderer extends TerminalRenderer {
       var rowContainsSixel = false;
       for (var x = 0; x < newLine.length; x++) {
         final newCell = newLine.at(x);
-        if (newCell != null &&
+        if (!rowContainsSixel &&
+            newCell != null &&
             newCell.asciiCodeUnit == null &&
             terminal_graphics.mayContainTerminalGraphics(newCell.content) &&
             terminal_graphics.containsSixelDisplay(newCell.content)) {

@@ -43,6 +43,27 @@ void main() {
     );
   });
 
+  test('layout measurements stay identical across cache churn', () {
+    final probe = '😀é-probe\nsecond';
+    final width = Layout.visibleLength(probe);
+    final blockWidth = Layout.getWidth(probe);
+    final height = Layout.getHeight(probe);
+
+    // Push every Layout cache past its entry budget, then re-measure.
+    for (var i = 0; i < 6000; i++) {
+      Layout.visibleLength('😀é$i');
+      Layout.getWidth('block-$i\n😀$i');
+      Layout.getHeight('a$i\nb');
+    }
+
+    expect(Layout.visibleLength(probe), width);
+    expect(Layout.getWidth(probe), blockWidth);
+    expect(Layout.getHeight(probe), height);
+    // Repeated identical instances return the memoized values.
+    expect(Layout.visibleLength(probe), width);
+    expect(Layout.getHeight(probe), height);
+  });
+
   test('enforces the entry cap independently of the byte budget', () {
     final cache = BoundedStringIntCache(maxEntries: 3, maxKeyBytes: 256 * 1024);
     for (var i = 0; i < 4; i++) {

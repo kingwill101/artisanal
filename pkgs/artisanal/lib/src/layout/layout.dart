@@ -246,6 +246,17 @@ class Layout {
     maxKeyBytes: _maxCacheKeyBytes,
   );
 
+  // Single-entry identity memos: repeated measurement of the same String
+  // instance (common within a frame) skips the hash-map probe entirely.
+  // Strings are immutable, so an identical key always has the same value;
+  // the width-dependent memos reset with their caches in _checkWidthConfig.
+  static String? _visibleLengthMemoKey;
+  static int _visibleLengthMemoValue = 0;
+  static String? _getWidthMemoKey;
+  static int _getWidthMemoValue = 0;
+  static String? _getHeightMemoKey;
+  static int _getHeightMemoValue = 0;
+
   static int _cachedEmojiWidth = uni.emojiPresentationWidth;
   static int _cachedAmbiguousWidth = uni.ambiguousWidth;
 
@@ -258,6 +269,8 @@ class Layout {
     _cachedAmbiguousWidth = uni.ambiguousWidth;
     _visibleLengthCache.clear();
     _getWidthCache.clear();
+    _visibleLengthMemoKey = null;
+    _getWidthMemoKey = null;
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -339,10 +352,19 @@ class Layout {
       if (asciiFast != null) return asciiFast;
     }
 
+    if (identical(text, _visibleLengthMemoKey)) {
+      return _visibleLengthMemoValue;
+    }
     final cached = _visibleLengthCache[text];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _visibleLengthMemoKey = text;
+      _visibleLengthMemoValue = cached;
+      return cached;
+    }
 
     final result = _measureWidth(text);
+    _visibleLengthMemoKey = text;
+    _visibleLengthMemoValue = result;
     _cachePut(_visibleLengthCache, text, result);
     return result;
   }
@@ -933,12 +955,19 @@ class Layout {
   /// Gets the width of a block of text (maximum line width).
   static int getWidth(String content) {
     _checkWidthConfig();
+    if (identical(content, _getWidthMemoKey)) return _getWidthMemoValue;
     final cached = _getWidthCache[content];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _getWidthMemoKey = content;
+      _getWidthMemoValue = cached;
+      return cached;
+    }
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
     // Keep block measurements out of the line cache. A single painted
     // frame can otherwise evict the lines reused on the next scroll.
     final result = _measureWidth(content);
+    _getWidthMemoKey = content;
+    _getWidthMemoValue = result;
     _cachePut(_getWidthCache, content, result);
     if (sw != null) {
       sw.stop();
@@ -950,8 +979,13 @@ class Layout {
 
   /// Gets the height of a block of text (number of lines).
   static int getHeight(String content) {
+    if (identical(content, _getHeightMemoKey)) return _getHeightMemoValue;
     final cached = _getHeightCache[content];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _getHeightMemoKey = content;
+      _getHeightMemoValue = cached;
+      return cached;
+    }
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
     var result = 1;
     for (var i = 0; i < content.length; i++) {
@@ -959,6 +993,8 @@ class Layout {
         result++;
       }
     }
+    _getHeightMemoKey = content;
+    _getHeightMemoValue = result;
     _cachePut(_getHeightCache, content, result);
     if (sw != null) {
       sw.stop();
@@ -1212,8 +1248,19 @@ class Layout {
     return result.join('');
   }
 
-  static void _cachePut(BoundedStringIntCache cache, String key, int value) =>
-      cache[key] = value;
+  // Callers only put after a miss on this cache, so a put at either budget
+  // limit clears once instead of paying per-put FIFO eviction (iterator
+  // walk + hashed remove) for every distinct key at capacity. Budgets and
+  // returned values are unchanged; only retention resets sooner.
+  static void _cachePut(BoundedStringIntCache cache, String key, int value) {
+    final keyBytes = key.length * 2;
+    if (keyBytes > cache.maxKeyBytes) return;
+    if (cache.entryCount >= cache.maxEntries ||
+        cache.retainedKeyBytes + keyBytes > cache.maxKeyBytes) {
+      cache.clear();
+    }
+    cache[key] = value;
+  }
 
   static int? _asciiVisibleLengthOrNull(String text) {
     var lineWidth = 0;
