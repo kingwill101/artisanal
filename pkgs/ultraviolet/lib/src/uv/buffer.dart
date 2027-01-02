@@ -1440,6 +1440,8 @@ final _styledWidths = BoundedStringIntCache(
   maxKeyBytes: 256 * 1024,
 );
 int _styledEmojiWidth = emojiPresentationWidth;
+bool _styledEmojiShaping = emojiClusterShaping;
+int _styledAmbiguousWidth = ambiguousWidth;
 
 int _visibleStringWidth(String line, WidthMethod method) {
   final cacheable =
@@ -1447,20 +1449,36 @@ int _visibleStringWidth(String line, WidthMethod method) {
       line.length <= _styledWidths.maxKeyLength &&
       line.contains(term_ansi.Ansi.escape);
   if (cacheable) {
-    if (_styledEmojiWidth != emojiPresentationWidth) {
+    // stringWidth follows all three width configs (their setters clear
+    // its own cache); the styled cache must not outlive any of them.
+    if (_styledEmojiWidth != emojiPresentationWidth ||
+        _styledEmojiShaping != emojiClusterShaping ||
+        _styledAmbiguousWidth != ambiguousWidth) {
       _styledWidths.clear();
       _styledEmojiWidth = emojiPresentationWidth;
+      _styledEmojiShaping = emojiClusterShaping;
+      _styledAmbiguousWidth = ambiguousWidth;
     }
     final cached = _styledWidths[line];
     if (cached != null) return cached;
   }
+  // Ansi.visibleLength measures graphics spans by its own rules
+  // (chunk coalescing, kitty actions, sixel cells) which differ from
+  // the strip + terminalGraphicsCellWidth rules below, so lines that
+  // may carry terminal graphics keep the strip path. On all other
+  // lines the two measure identically (visibleLength delegates plain
+  // runs to the same stringWidth/runeWidth measurement).
+  final width = terminal_graphics.mayContainTerminalGraphics(line)
+      ? _stripMeasuredWidth(line, method)
+      : term_ansi.Ansi.visibleLength(line);
+  if (cacheable) _styledWidths[line] = width;
+  return width;
+}
+
+int _stripMeasuredWidth(String line, WidthMethod method) {
   final stripped = term_ansi.Ansi.stripAnsi(line);
   // Tabs were already expanded by styledStringBounds before the
   // split, so the stripped line needs no second expansion.
-  final graphicsWidth = terminal_graphics.mayContainTerminalGraphics(line)
-      ? terminal_graphics.terminalGraphicsCellWidth(line)
-      : 0;
-  final width = method.stringWidth(stripped) + graphicsWidth;
-  if (cacheable) _styledWidths[line] = width;
-  return width;
+  final graphicsWidth = terminal_graphics.terminalGraphicsCellWidth(line);
+  return method.stringWidth(stripped) + graphicsWidth;
 }

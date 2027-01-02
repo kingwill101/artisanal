@@ -746,11 +746,151 @@ class Layout {
     final Stopwatch? sw = TuiTrace.enabled ? Stopwatch() : null;
     sw?.start();
     final ws = whitespace ?? WhitespaceOptions(chars: ' ');
-    // First place horizontally, then vertically (like Go)
-    final horizontalPlaced = _placeHorizontal(width, horizontal, content, ws);
-    final output = _placeVertical(height, vertical, horizontalPlaced, ws);
+    // Whitespace containing a newline changes the placed string's line
+    // structure, so the sized path below (which counts the lines it
+    // built) does not apply; keep the legacy compose for that case.
+    if (ws.chars.contains('\n')) {
+      final horizontalPlaced = _placeHorizontal(width, horizontal, content, ws);
+      final output = _placeVertical(height, vertical, horizontalPlaced, ws);
+      _traceLayout('layout.place width=$width height=$height', sw);
+      return output;
+    }
+
+    // Split and measure once. Horizontal placement either pads every
+    // line to [width] or leaves the block unchanged (some line fills
+    // it); vertical placement then only needs the placed string, its
+    // line count, and its max line width. The padded width is known
+    // by construction only when the whitespace renders as plain ASCII:
+    // Layout.visibleLength counts control code units on its ASCII fast
+    // path but not on the Ansi fallback path, and non-ASCII or styled
+    // whitespace flips a placed line between the two, so its measured
+    // width can differ from [width]. In that case measure the placed
+    // lines (only when vertical placement will add lines).
+    final sizedByConstruction =
+        ws.foreground == null &&
+        ws.background == null &&
+        _isPlainAsciiWhitespace(ws.chars);
+
+    final String placed;
+    final int placedHeight;
+    final int placedWidth;
+    if (!content.contains('\n')) {
+      final contentWidth = visibleLength(content);
+      final gap = width - contentWidth;
+      if (gap <= 0) {
+        placed = content;
+        placedWidth = contentWidth;
+      } else {
+        placed = switch (horizontal) {
+          HorizontalAlign.left => content + ws.render(gap),
+          HorizontalAlign.right => ws.render(gap) + content,
+          HorizontalAlign.center =>
+            ws.render(gap ~/ 2) + content + ws.render(gap - gap ~/ 2),
+        };
+        placedWidth = sizedByConstruction || height <= 1
+            ? width
+            : visibleLength(placed);
+      }
+      placedHeight = 1;
+    } else {
+      final lines = content.split('\n');
+      placedHeight = lines.length;
+      final widths = List<int>.filled(lines.length, 0);
+      var measured = 0;
+      var maxWidth = 0;
+      var tooWide = false;
+      for (var i = 0; i < lines.length; i++) {
+        widths[i] = visibleLength(lines[i]);
+        measured = i + 1;
+        if (widths[i] > maxWidth) maxWidth = widths[i];
+        // Placement leaves the entire block alone if any line fills it.
+        if (widths[i] >= width) {
+          tooWide = true;
+          break;
+        }
+      }
+      if (tooWide) {
+        // Vertical placement needs the max over ALL lines, but only
+        // when it will actually add lines; measure the rest lazily.
+        if (height > lines.length) {
+          for (var i = measured; i < lines.length; i++) {
+            final lineWidth = visibleLength(lines[i]);
+            if (lineWidth > maxWidth) maxWidth = lineWidth;
+          }
+        }
+        placed = content;
+        placedWidth = maxWidth;
+      } else if (sizedByConstruction || height <= lines.length) {
+        final buffer = StringBuffer();
+        for (var i = 0; i < lines.length; i++) {
+          _writePaddedLine(buffer, lines[i], width - widths[i], horizontal, ws);
+          if (i < lines.length - 1) {
+            buffer.write('\n');
+          }
+        }
+        placed = buffer.toString();
+        placedWidth = width;
+      } else {
+        final placedLines = <String>[];
+        var maxPlacedWidth = 0;
+        for (var i = 0; i < lines.length; i++) {
+          final buffer = StringBuffer();
+          _writePaddedLine(buffer, lines[i], width - widths[i], horizontal, ws);
+          final placedLine = buffer.toString();
+          placedLines.add(placedLine);
+          final placedLineWidth = visibleLength(placedLine);
+          if (placedLineWidth > maxPlacedWidth) {
+            maxPlacedWidth = placedLineWidth;
+          }
+        }
+        placed = placedLines.join('\n');
+        placedWidth = maxPlacedWidth;
+      }
+    }
+
+    final output = _placeVerticalSized(
+      height,
+      vertical,
+      ws,
+      placed,
+      placedHeight,
+      placedWidth,
+    );
     _traceLayout('layout.place width=$width height=$height', sw);
     return output;
+  }
+
+  static bool _isPlainAsciiWhitespace(String chars) {
+    for (var i = 0; i < chars.length; i++) {
+      final cu = chars.codeUnitAt(i);
+      if (cu > 0x7f || cu == 0x1b) return false;
+    }
+    return true;
+  }
+
+  static void _writePaddedLine(
+    StringBuffer buffer,
+    String line,
+    int totalGap,
+    HorizontalAlign pos,
+    WhitespaceOptions ws,
+  ) {
+    switch (pos) {
+      case HorizontalAlign.left:
+        buffer.write(line);
+        buffer.write(ws.render(totalGap));
+
+      case HorizontalAlign.right:
+        buffer.write(ws.render(totalGap));
+        buffer.write(line);
+
+      case HorizontalAlign.center:
+        final left = totalGap ~/ 2;
+        final right = totalGap - left;
+        buffer.write(ws.render(left));
+        buffer.write(line);
+        buffer.write(ws.render(right));
+    }
   }
 
   /// Places content horizontally within a given width.
@@ -781,25 +921,7 @@ class Layout {
 
     final buffer = StringBuffer();
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      final totalGap = width - widths[i];
-
-      switch (pos) {
-        case HorizontalAlign.left:
-          buffer.write(line);
-          buffer.write(ws.render(totalGap));
-
-        case HorizontalAlign.right:
-          buffer.write(ws.render(totalGap));
-          buffer.write(line);
-
-        case HorizontalAlign.center:
-          final left = totalGap ~/ 2;
-          final right = totalGap - left;
-          buffer.write(ws.render(left));
-          buffer.write(line);
-          buffer.write(ws.render(right));
-      }
+      _writePaddedLine(buffer, lines[i], width - widths[i], pos, ws);
 
       if (i < lines.length - 1) {
         buffer.write('\n');
@@ -826,6 +948,20 @@ class Layout {
     final width = lines.isEmpty
         ? 0
         : lines.map(visibleLength).reduce((a, b) => a > b ? a : b);
+
+    return _placeVerticalSized(height, pos, ws, str, contentHeight, width);
+  }
+
+  static String _placeVerticalSized(
+    int height,
+    VerticalAlign pos,
+    WhitespaceOptions ws,
+    String str,
+    int contentHeight,
+    int width,
+  ) {
+    final gap = height - contentHeight;
+    if (gap <= 0) return str;
 
     final emptyLine = ws.render(width);
     final buffer = StringBuffer();
