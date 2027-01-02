@@ -1123,23 +1123,44 @@ class Theme {
   // Built-in Themes
   // ─────────────────────────────────────────────────────────────────────────────
 
-  /// Dark theme with cyan accents.
-  static Theme dark() {
-    const primary = AnsiColor(39); // Cyan
-    const secondary = AnsiColor(99); // Purple
-    const surface = AnsiColor(236); // Dark gray
-    const background = AnsiColor(233); // Very dark gray
-    const error = AnsiColor(196); // Red
-    const success = AnsiColor(42); // Green
-    const warning = AnsiColor(214); // Orange
-    const onPrimary = AnsiColor(232); // Black
-    const onSecondary = AnsiColor(255); // White
-    const onSurface = AnsiColor(252); // Light gray
-    const onBackground = AnsiColor(250); // Light gray
-    const onError = AnsiColor(255); // White
-    const muted = AnsiColor(242); // Gray
-    const border = AnsiColor(238); // Dark gray
-
+  /// Builds a theme from one palette, deriving the text styles and the
+  /// list-row/editor themes that [dark], [light] and [adaptive] share.
+  ///
+  /// The `editor*` slots are the values that do not follow from the core
+  /// palette: the inactive body/title greys, the constant 245 grey used for
+  /// meta/prompt/placeholder/line numbers, and the blurred line-number and
+  /// cursor-line colors. [listRowSelectedMuted] also serves as the selected
+  /// separator foreground. Exact values are pinned in
+  /// `test/theme/theme_scope_test.dart`.
+  static Theme _build({
+    required Color primary,
+    required Color secondary,
+    required Color surface,
+    required Color background,
+    required Color error,
+    required Color success,
+    required Color warning,
+    required Color onPrimary,
+    required Color onSecondary,
+    required Color onSurface,
+    required Color onBackground,
+    required Color onError,
+    required Color muted,
+    required Color border,
+    required Color surfaceVariant,
+    required Color outline,
+    required Color onWarning,
+    required Color highlight,
+    required Color onHighlight,
+    required Color shadow,
+    required Color listRowSelectedMuted,
+    required Color editorInactiveBody,
+    required Color editorInactiveTitle,
+    required Color editorMeta245,
+    required Color editorInactiveMeta,
+    required Color editorBlurredLineNumber,
+    required Color editorBlurredCursorLine,
+  }) {
     return Theme(
       primary: primary,
       secondary: secondary,
@@ -1155,18 +1176,16 @@ class Theme {
       onError: onError,
       muted: muted,
       border: border,
-      // Extended colors
-      surfaceVariant: const AnsiColor(234), // Slightly lighter than background
+      surfaceVariant: surfaceVariant,
       onSurfaceVariant: onSurface,
-      outline: const AnsiColor(240), // Subtle divider
-      info: const AnsiColor(39), // Cyan (same as primary)
-      onSuccess: const AnsiColor(232), // Black on green
-      onWarning: const AnsiColor(232), // Black on orange
-      onInfo: const AnsiColor(232), // Black on cyan
-      highlight: const AnsiColor(25), // Dark blue highlight
-      onHighlight: const AnsiColor(255), // White on highlight
-      shadow: const AnsiColor(232), // Near-black shadow
-      // Text styles
+      outline: outline,
+      info: primary,
+      onSuccess: onPrimary,
+      onWarning: onWarning,
+      onInfo: onPrimary,
+      highlight: highlight,
+      onHighlight: onHighlight,
+      shadow: shadow,
       titleLarge: Style().bold().foreground(onBackground),
       titleMedium: Style().bold().foreground(onSurface),
       titleSmall: Style().bold().foreground(muted),
@@ -1176,152 +1195,117 @@ class Theme {
       labelLarge: Style().foreground(onSurface),
       labelMedium: Style().foreground(muted),
       labelSmall: Style().foreground(muted),
-      listRowTheme: const ListRowThemeData(
+      listRowTheme: ListRowThemeData(
         background: surface,
-        alternateBackground: AnsiColor(234),
+        alternateBackground: surfaceVariant,
         foreground: onSurface,
         mutedForeground: muted,
         accentForeground: primary,
         markerForeground: primary,
-        separatorForeground: AnsiColor(240),
-        selectedBackground: AnsiColor(25),
-        selectedForeground: AnsiColor(255),
-        selectedMutedForeground: AnsiColor(250),
-        selectedAccentForeground: AnsiColor(39),
-        selectedMarkerForeground: AnsiColor(39),
-        selectedSeparatorForeground: AnsiColor(250),
+        separatorForeground: outline,
+        selectedBackground: highlight,
+        selectedForeground: onHighlight,
+        selectedMutedForeground: listRowSelectedMuted,
+        selectedAccentForeground: primary,
+        selectedMarkerForeground: primary,
+        selectedSeparatorForeground: listRowSelectedMuted,
       ),
       editorTheme: EditorThemeData(
-        shellBackground: const AnsiColor(236),
-        inactiveShellBackground: const AnsiColor(234),
+        shellBackground: surface,
+        inactiveShellBackground: surfaceVariant,
         activeShellBorderColor: primary,
-        inactiveShellBorderColor: const AnsiColor(238),
-        bodyBackground: const AnsiColor(233),
-        inactiveBodyBackground: const AnsiColor(234),
-        activeBodyBorderColor: const AnsiColor(240),
+        inactiveShellBorderColor: border,
+        bodyBackground: background,
+        inactiveBodyBackground: editorInactiveBody,
+        activeBodyBorderColor: outline,
         inactiveBodyBorderColor: border,
-        utilityBackground: const AnsiColor(234),
-        utilityBorderColor: const AnsiColor(240),
+        utilityBackground: surfaceVariant,
+        utilityBorderColor: outline,
         titleForeground: onSurface,
-        inactiveTitleForeground: const AnsiColor(250),
-        metaForeground: const AnsiColor(245),
-        inactiveMetaForeground: muted,
-        focusedPromptForeground: const AnsiColor(250),
-        blurredPromptForeground: const AnsiColor(245),
+        inactiveTitleForeground: editorInactiveTitle,
+        metaForeground: editorMeta245,
+        inactiveMetaForeground: editorInactiveMeta,
+        focusedPromptForeground: editorInactiveTitle,
+        blurredPromptForeground: editorMeta245,
         focusedTextForeground: onSurface,
-        blurredTextForeground: const AnsiColor(250),
-        focusedPlaceholderForeground: const AnsiColor(245),
-        blurredPlaceholderForeground: muted,
-        focusedLineNumberForeground: const AnsiColor(245),
-        blurredLineNumberForeground: const AnsiColor(242),
-        focusedCursorLineBackground: const AnsiColor(234),
-        blurredCursorLineBackground: const AnsiColor(233),
+        blurredTextForeground: editorInactiveTitle,
+        focusedPlaceholderForeground: editorMeta245,
+        blurredPlaceholderForeground: editorInactiveMeta,
+        focusedLineNumberForeground: editorMeta245,
+        blurredLineNumberForeground: editorBlurredLineNumber,
+        focusedCursorLineBackground: surfaceVariant,
+        blurredCursorLineBackground: editorBlurredCursorLine,
         focusedCursorLineNumberForeground: primary,
-        blurredCursorLineNumberForeground: const AnsiColor(242),
-        searchMatchBackground: const AnsiColor(234),
+        blurredCursorLineNumberForeground: editorBlurredLineNumber,
+        searchMatchBackground: surfaceVariant,
         searchMatchUnderlineColor: primary,
       ),
     );
   }
 
+  /// Dark theme with cyan accents.
+  static Theme dark() {
+    return _build(
+      primary: const AnsiColor(39),
+      secondary: const AnsiColor(99),
+      surface: const AnsiColor(236),
+      background: const AnsiColor(233),
+      error: const AnsiColor(196),
+      success: const AnsiColor(42),
+      warning: const AnsiColor(214),
+      onPrimary: const AnsiColor(232),
+      onSecondary: const AnsiColor(255),
+      onSurface: const AnsiColor(252),
+      onBackground: const AnsiColor(250),
+      onError: const AnsiColor(255),
+      muted: const AnsiColor(242),
+      border: const AnsiColor(238),
+      surfaceVariant: const AnsiColor(234),
+      outline: const AnsiColor(240),
+      onWarning: const AnsiColor(232),
+      highlight: const AnsiColor(25),
+      onHighlight: const AnsiColor(255),
+      shadow: const AnsiColor(232),
+      listRowSelectedMuted: const AnsiColor(250),
+      editorInactiveBody: const AnsiColor(234),
+      editorInactiveTitle: const AnsiColor(250),
+      editorMeta245: const AnsiColor(245),
+      editorInactiveMeta: const AnsiColor(242),
+      editorBlurredLineNumber: const AnsiColor(242),
+      editorBlurredCursorLine: const AnsiColor(233),
+    );
+  }
+
   /// Light theme with blue accents.
   static Theme light() {
-    const primary = AnsiColor(33); // Blue
-    const secondary = AnsiColor(90); // Purple
-    const surface = AnsiColor(254); // Light gray
-    const background = AnsiColor(255); // White
-    const error = AnsiColor(160); // Dark red
-    const success = AnsiColor(28); // Dark green
-    const warning = AnsiColor(172); // Dark orange
-    const onPrimary = AnsiColor(255); // White
-    const onSecondary = AnsiColor(255); // White
-    const onSurface = AnsiColor(235); // Dark gray
-    const onBackground = AnsiColor(232); // Black
-    const onError = AnsiColor(255); // White
-    const muted = AnsiColor(245); // Gray
-    const border = AnsiColor(250); // Light gray
-
-    return Theme(
-      primary: primary,
-      secondary: secondary,
-      surface: surface,
-      background: background,
-      error: error,
-      success: success,
-      warning: warning,
-      onPrimary: onPrimary,
-      onSecondary: onSecondary,
-      onSurface: onSurface,
-      onBackground: onBackground,
-      onError: onError,
-      muted: muted,
-      border: border,
-      // Extended colors
-      surfaceVariant: const AnsiColor(253), // Slightly darker than white
-      onSurfaceVariant: onSurface,
-      outline: const AnsiColor(248), // Subtle light divider
-      info: const AnsiColor(33), // Blue (same as primary)
-      onSuccess: const AnsiColor(255), // White on green
-      onWarning: const AnsiColor(232), // Black on orange
-      onInfo: const AnsiColor(255), // White on blue
-      highlight: const AnsiColor(153), // Light blue highlight
-      onHighlight: const AnsiColor(232), // Black on highlight
-      shadow: const AnsiColor(248), // Light gray shadow
-      // Text styles
-      titleLarge: Style().bold().foreground(onBackground),
-      titleMedium: Style().bold().foreground(onSurface),
-      titleSmall: Style().bold().foreground(muted),
-      bodyLarge: Style().foreground(onBackground),
-      bodyMedium: Style().foreground(onSurface),
-      bodySmall: Style().foreground(muted),
-      labelLarge: Style().foreground(onSurface),
-      labelMedium: Style().foreground(muted),
-      labelSmall: Style().foreground(muted),
-      listRowTheme: const ListRowThemeData(
-        background: surface,
-        alternateBackground: AnsiColor(253),
-        foreground: onSurface,
-        mutedForeground: muted,
-        accentForeground: primary,
-        markerForeground: primary,
-        separatorForeground: AnsiColor(248),
-        selectedBackground: AnsiColor(153),
-        selectedForeground: AnsiColor(232),
-        selectedMutedForeground: AnsiColor(240),
-        selectedAccentForeground: AnsiColor(33),
-        selectedMarkerForeground: AnsiColor(33),
-        selectedSeparatorForeground: AnsiColor(240),
-      ),
-      editorTheme: EditorThemeData(
-        shellBackground: const AnsiColor(254),
-        inactiveShellBackground: const AnsiColor(253),
-        activeShellBorderColor: primary,
-        inactiveShellBorderColor: const AnsiColor(250),
-        bodyBackground: background,
-        inactiveBodyBackground: const AnsiColor(254),
-        activeBodyBorderColor: const AnsiColor(248),
-        inactiveBodyBorderColor: border,
-        utilityBackground: const AnsiColor(253),
-        utilityBorderColor: const AnsiColor(248),
-        titleForeground: onSurface,
-        inactiveTitleForeground: const AnsiColor(240),
-        metaForeground: const AnsiColor(245),
-        inactiveMetaForeground: muted,
-        focusedPromptForeground: const AnsiColor(240),
-        blurredPromptForeground: const AnsiColor(245),
-        focusedTextForeground: onSurface,
-        blurredTextForeground: const AnsiColor(240),
-        focusedPlaceholderForeground: const AnsiColor(245),
-        blurredPlaceholderForeground: muted,
-        focusedLineNumberForeground: const AnsiColor(245),
-        blurredLineNumberForeground: const AnsiColor(248),
-        focusedCursorLineBackground: const AnsiColor(253),
-        blurredCursorLineBackground: const AnsiColor(254),
-        focusedCursorLineNumberForeground: primary,
-        blurredCursorLineNumberForeground: const AnsiColor(248),
-        searchMatchBackground: const AnsiColor(253),
-        searchMatchUnderlineColor: primary,
-      ),
+    return _build(
+      primary: const AnsiColor(33),
+      secondary: const AnsiColor(90),
+      surface: const AnsiColor(254),
+      background: const AnsiColor(255),
+      error: const AnsiColor(160),
+      success: const AnsiColor(28),
+      warning: const AnsiColor(172),
+      onPrimary: const AnsiColor(255),
+      onSecondary: const AnsiColor(255),
+      onSurface: const AnsiColor(235),
+      onBackground: const AnsiColor(232),
+      onError: const AnsiColor(255),
+      muted: const AnsiColor(245),
+      border: const AnsiColor(250),
+      surfaceVariant: const AnsiColor(253),
+      outline: const AnsiColor(248),
+      onWarning: const AnsiColor(232),
+      highlight: const AnsiColor(153),
+      onHighlight: const AnsiColor(232),
+      shadow: const AnsiColor(248),
+      listRowSelectedMuted: const AnsiColor(240),
+      editorInactiveBody: const AnsiColor(254),
+      editorInactiveTitle: const AnsiColor(240),
+      editorMeta245: const AnsiColor(245),
+      editorInactiveMeta: const AnsiColor(245),
+      editorBlurredLineNumber: const AnsiColor(248),
+      editorBlurredCursorLine: const AnsiColor(254),
     );
   }
 
@@ -1424,96 +1408,42 @@ class Theme {
   /// Uses [AdaptiveColor] for all color slots, which resolve based on
   /// [hasDarkBackground] at render time.
   static Theme adaptive() {
-    // Primary/accent colors - cyan for both, works well on light and dark
-    const primary = AdaptiveColor(
-      light: AnsiColor(33), // Blue
-      dark: AnsiColor(39), // Cyan
-    );
-    const secondary = AdaptiveColor(
-      light: AnsiColor(90), // Purple
-      dark: AnsiColor(99), // Purple
-    );
-
-    // Surface/background - these are the key adaptive colors
-    const surface = AdaptiveColor(
-      light: AnsiColor(254), // Light gray
-      dark: AnsiColor(236), // Dark gray
-    );
-    const background = AdaptiveColor(
-      light: AnsiColor(255), // White
-      dark: AnsiColor(233), // Very dark gray
-    );
-
-    // Status colors
-    const error = AdaptiveColor(
-      light: AnsiColor(160), // Dark red
-      dark: AnsiColor(196), // Bright red
-    );
-    const success = AdaptiveColor(
-      light: AnsiColor(28), // Dark green
-      dark: AnsiColor(42), // Bright green
-    );
-    const warning = AdaptiveColor(
-      light: AnsiColor(172), // Dark orange
-      dark: AnsiColor(214), // Bright orange
-    );
-
-    // Text colors - must contrast with background
-    const onPrimary = AdaptiveColor(
-      light: AnsiColor(255), // White on dark primary
-      dark: AnsiColor(232), // Black on light primary
-    );
-    const onSecondary = AnsiColor(255); // White
-    const onSurface = AdaptiveColor(
-      light: AnsiColor(235), // Dark gray on light surface
-      dark: AnsiColor(252), // Light gray on dark surface
-    );
-    const onBackground = AdaptiveColor(
-      light: AnsiColor(232), // Black on light background
-      dark: AnsiColor(250), // Light gray on dark background
-    );
-    const onError = AnsiColor(255); // White
-    const muted = AdaptiveColor(
-      light: AnsiColor(245), // Medium gray
-      dark: AnsiColor(242), // Medium gray
-    );
-    const border = AdaptiveColor(
-      light: AnsiColor(250), // Light gray border
-      dark: AnsiColor(238), // Dark gray border
-    );
-
-    return Theme(
-      primary: primary,
-      secondary: secondary,
-      surface: surface,
-      background: background,
-      error: error,
-      success: success,
-      warning: warning,
-      onPrimary: onPrimary,
-      onSecondary: onSecondary,
-      onSurface: onSurface,
-      onBackground: onBackground,
-      onError: onError,
-      muted: muted,
-      border: border,
-      // Extended colors
+    return _build(
+      primary: const AdaptiveColor(light: AnsiColor(33), dark: AnsiColor(39)),
+      secondary: const AdaptiveColor(light: AnsiColor(90), dark: AnsiColor(99)),
+      surface: const AdaptiveColor(light: AnsiColor(254), dark: AnsiColor(236)),
+      background: const AdaptiveColor(
+        light: AnsiColor(255),
+        dark: AnsiColor(233),
+      ),
+      error: const AdaptiveColor(light: AnsiColor(160), dark: AnsiColor(196)),
+      success: const AdaptiveColor(light: AnsiColor(28), dark: AnsiColor(42)),
+      warning: const AdaptiveColor(light: AnsiColor(172), dark: AnsiColor(214)),
+      onPrimary: const AdaptiveColor(
+        light: AnsiColor(255),
+        dark: AnsiColor(232),
+      ),
+      onSecondary: const AnsiColor(255),
+      onSurface: const AdaptiveColor(
+        light: AnsiColor(235),
+        dark: AnsiColor(252),
+      ),
+      onBackground: const AdaptiveColor(
+        light: AnsiColor(232),
+        dark: AnsiColor(250),
+      ),
+      onError: const AnsiColor(255),
+      muted: const AdaptiveColor(light: AnsiColor(245), dark: AnsiColor(242)),
+      border: const AdaptiveColor(light: AnsiColor(250), dark: AnsiColor(238)),
       surfaceVariant: const AdaptiveColor(
         light: AnsiColor(253),
         dark: AnsiColor(234),
       ),
-      onSurfaceVariant: onSurface,
       outline: const AdaptiveColor(light: AnsiColor(248), dark: AnsiColor(240)),
-      info: primary,
-      onSuccess: const AdaptiveColor(
-        light: AnsiColor(255),
-        dark: AnsiColor(232),
-      ),
       onWarning: const AdaptiveColor(
         light: AnsiColor(232),
         dark: AnsiColor(232),
       ),
-      onInfo: onPrimary,
       highlight: const AdaptiveColor(
         light: AnsiColor(153),
         dark: AnsiColor(25),
@@ -1523,162 +1453,33 @@ class Theme {
         dark: AnsiColor(255),
       ),
       shadow: const AdaptiveColor(light: AnsiColor(248), dark: AnsiColor(232)),
-      // Text styles
-      titleLarge: Style().bold().foreground(onBackground),
-      titleMedium: Style().bold().foreground(onSurface),
-      titleSmall: Style().bold().foreground(muted),
-      bodyLarge: Style().foreground(onBackground),
-      bodyMedium: Style().foreground(onSurface),
-      bodySmall: Style().foreground(muted),
-      labelLarge: Style().foreground(onSurface),
-      labelMedium: Style().foreground(muted),
-      labelSmall: Style().foreground(muted),
-      listRowTheme: const ListRowThemeData(
-        background: surface,
-        alternateBackground: AdaptiveColor(
-          light: AnsiColor(253),
-          dark: AnsiColor(234),
-        ),
-        foreground: onSurface,
-        mutedForeground: muted,
-        accentForeground: primary,
-        markerForeground: primary,
-        separatorForeground: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(240),
-        ),
-        selectedBackground: AdaptiveColor(
-          light: AnsiColor(153),
-          dark: AnsiColor(25),
-        ),
-        selectedForeground: AdaptiveColor(
-          light: AnsiColor(232),
-          dark: AnsiColor(255),
-        ),
-        selectedMutedForeground: AdaptiveColor(
-          light: AnsiColor(240),
-          dark: AnsiColor(250),
-        ),
-        selectedAccentForeground: primary,
-        selectedMarkerForeground: primary,
-        selectedSeparatorForeground: AdaptiveColor(
-          light: AnsiColor(240),
-          dark: AnsiColor(250),
-        ),
+      listRowSelectedMuted: const AdaptiveColor(
+        light: AnsiColor(240),
+        dark: AnsiColor(250),
       ),
-      editorTheme: const EditorThemeData(
-        shellBackground: AdaptiveColor(
-          light: AnsiColor(254),
-          dark: AnsiColor(236),
-        ),
-        inactiveShellBackground: AdaptiveColor(
-          light: AnsiColor(253),
-          dark: AnsiColor(234),
-        ),
-        activeShellBorderColor: AdaptiveColor(
-          light: AnsiColor(33),
-          dark: AnsiColor(39),
-        ),
-        inactiveShellBorderColor: AdaptiveColor(
-          light: AnsiColor(250),
-          dark: AnsiColor(238),
-        ),
-        bodyBackground: AdaptiveColor(
-          light: AnsiColor(255),
-          dark: AnsiColor(233),
-        ),
-        inactiveBodyBackground: AdaptiveColor(
-          light: AnsiColor(254),
-          dark: AnsiColor(234),
-        ),
-        activeBodyBorderColor: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(240),
-        ),
-        inactiveBodyBorderColor: AdaptiveColor(
-          light: AnsiColor(250),
-          dark: AnsiColor(238),
-        ),
-        utilityBackground: AdaptiveColor(
-          light: AnsiColor(253),
-          dark: AnsiColor(234),
-        ),
-        utilityBorderColor: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(240),
-        ),
-        titleForeground: AdaptiveColor(
-          light: AnsiColor(235),
-          dark: AnsiColor(252),
-        ),
-        inactiveTitleForeground: AdaptiveColor(
-          light: AnsiColor(240),
-          dark: AnsiColor(250),
-        ),
-        metaForeground: AdaptiveColor(
-          light: AnsiColor(245),
-          dark: AnsiColor(245),
-        ),
-        inactiveMetaForeground: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(242),
-        ),
-        focusedPromptForeground: AdaptiveColor(
-          light: AnsiColor(240),
-          dark: AnsiColor(250),
-        ),
-        blurredPromptForeground: AdaptiveColor(
-          light: AnsiColor(245),
-          dark: AnsiColor(245),
-        ),
-        focusedTextForeground: AdaptiveColor(
-          light: AnsiColor(235),
-          dark: AnsiColor(252),
-        ),
-        blurredTextForeground: AdaptiveColor(
-          light: AnsiColor(240),
-          dark: AnsiColor(250),
-        ),
-        focusedPlaceholderForeground: AdaptiveColor(
-          light: AnsiColor(245),
-          dark: AnsiColor(245),
-        ),
-        blurredPlaceholderForeground: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(242),
-        ),
-        focusedLineNumberForeground: AdaptiveColor(
-          light: AnsiColor(245),
-          dark: AnsiColor(245),
-        ),
-        blurredLineNumberForeground: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(242),
-        ),
-        focusedCursorLineBackground: AdaptiveColor(
-          light: AnsiColor(253),
-          dark: AnsiColor(234),
-        ),
-        blurredCursorLineBackground: AdaptiveColor(
-          light: AnsiColor(254),
-          dark: AnsiColor(233),
-        ),
-        focusedCursorLineNumberForeground: AdaptiveColor(
-          light: AnsiColor(33),
-          dark: AnsiColor(39),
-        ),
-        blurredCursorLineNumberForeground: AdaptiveColor(
-          light: AnsiColor(248),
-          dark: AnsiColor(242),
-        ),
-        searchMatchBackground: AdaptiveColor(
-          light: AnsiColor(253),
-          dark: AnsiColor(234),
-        ),
-        searchMatchUnderlineColor: AdaptiveColor(
-          light: AnsiColor(33),
-          dark: AnsiColor(39),
-        ),
+      editorInactiveBody: const AdaptiveColor(
+        light: AnsiColor(254),
+        dark: AnsiColor(234),
+      ),
+      editorInactiveTitle: const AdaptiveColor(
+        light: AnsiColor(240),
+        dark: AnsiColor(250),
+      ),
+      editorMeta245: const AdaptiveColor(
+        light: AnsiColor(245),
+        dark: AnsiColor(245),
+      ),
+      editorInactiveMeta: const AdaptiveColor(
+        light: AnsiColor(248),
+        dark: AnsiColor(242),
+      ),
+      editorBlurredLineNumber: const AdaptiveColor(
+        light: AnsiColor(248),
+        dark: AnsiColor(242),
+      ),
+      editorBlurredCursorLine: const AdaptiveColor(
+        light: AnsiColor(254),
+        dark: AnsiColor(233),
       ),
     );
   }

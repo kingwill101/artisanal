@@ -90,7 +90,413 @@ void main() {
         );
       },
     );
+  });
 
+  // ---------------------------------------------------------------------------
+  // Theme — factory palette pins (exact resolved values for every field)
+  // ---------------------------------------------------------------------------
+  group('factory palette pins', () {
+    late bool originalDarkBg;
+
+    setUp(() {
+      originalDarkBg = hasDarkBackground;
+    });
+
+    tearDown(() {
+      setHasDarkBackground(originalDarkBg);
+    });
+
+    test('dark() core, extended and text style pins', () {
+      final theme = Theme.dark();
+      _expectPins(_coreColors(theme), const {
+        'primary': 39,
+        'secondary': 99,
+        'surface': 236,
+        'background': 233,
+        'error': 196,
+        'success': 42,
+        'warning': 214,
+        'onPrimary': 232,
+        'onSecondary': 255,
+        'onSurface': 252,
+        'onBackground': 250,
+        'onError': 255,
+        'muted': 242,
+        'border': 238,
+        'surfaceVariant': 234,
+        'onSurfaceVariant': 252,
+        'outline': 240,
+        'info': 39,
+        'onSuccess': 232,
+        'onWarning': 232,
+        'onInfo': 232,
+        'highlight': 25,
+        'onHighlight': 255,
+        'shadow': 232,
+      }, dark: true);
+      _expectStylePins(theme, const {
+        'titleLarge': 250,
+        'titleMedium': 252,
+        'titleSmall': 242,
+        'bodyLarge': 250,
+        'bodyMedium': 252,
+        'bodySmall': 242,
+        'labelLarge': 252,
+        'labelMedium': 242,
+        'labelSmall': 242,
+      }, dark: true);
+    });
+
+    test('light() core, extended and text style pins', () {
+      final theme = Theme.light();
+      _expectPins(_coreColors(theme), const {
+        'primary': 33,
+        'secondary': 90,
+        'surface': 254,
+        'background': 255,
+        'error': 160,
+        'success': 28,
+        'warning': 172,
+        'onPrimary': 255,
+        'onSecondary': 255,
+        'onSurface': 235,
+        'onBackground': 232,
+        'onError': 255,
+        'muted': 245,
+        'border': 250,
+        'surfaceVariant': 253,
+        'onSurfaceVariant': 235,
+        'outline': 248,
+        'info': 33,
+        'onSuccess': 255,
+        'onWarning': 232,
+        'onInfo': 255,
+        'highlight': 153,
+        'onHighlight': 232,
+        'shadow': 248,
+      }, dark: false);
+      _expectStylePins(theme, const {
+        'titleLarge': 232,
+        'titleMedium': 235,
+        'titleSmall': 245,
+        'bodyLarge': 232,
+        'bodyMedium': 235,
+        'bodySmall': 245,
+        'labelLarge': 235,
+        'labelMedium': 245,
+        'labelSmall': 245,
+      }, dark: false);
+    });
+
+    test(
+      'adaptive() core, extended and text style pins (both resolutions)',
+      () {
+        const expectedByDark = {
+          true: {
+            'primary': 39,
+            'secondary': 99,
+            'surface': 236,
+            'background': 233,
+            'error': 196,
+            'success': 42,
+            'warning': 214,
+            'onPrimary': 232,
+            'onSecondary': 255,
+            'onSurface': 252,
+            'onBackground': 250,
+            'onError': 255,
+            'muted': 242,
+            'border': 238,
+            'surfaceVariant': 234,
+            'onSurfaceVariant': 252,
+            'outline': 240,
+            'info': 39,
+            'onSuccess': 232,
+            'onWarning': 232,
+            'onInfo': 232,
+            'highlight': 25,
+            'onHighlight': 255,
+            'shadow': 232,
+          },
+          false: {
+            'primary': 33,
+            'secondary': 90,
+            'surface': 254,
+            'background': 255,
+            'error': 160,
+            'success': 28,
+            'warning': 172,
+            'onPrimary': 255,
+            'onSecondary': 255,
+            'onSurface': 235,
+            'onBackground': 232,
+            'onError': 255,
+            'muted': 245,
+            'border': 250,
+            'surfaceVariant': 253,
+            'onSurfaceVariant': 235,
+            'outline': 248,
+            'info': 33,
+            'onSuccess': 255,
+            'onWarning': 232,
+            'onInfo': 255,
+            'highlight': 153,
+            'onHighlight': 232,
+            'shadow': 248,
+          },
+        };
+        const styleExpectedByDark = {
+          true: {
+            'titleLarge': 250,
+            'titleMedium': 252,
+            'titleSmall': 242,
+            'bodyLarge': 250,
+            'bodyMedium': 252,
+            'bodySmall': 242,
+            'labelLarge': 252,
+            'labelMedium': 242,
+            'labelSmall': 242,
+          },
+          false: {
+            'titleLarge': 232,
+            'titleMedium': 235,
+            'titleSmall': 245,
+            'bodyLarge': 232,
+            'bodyMedium': 235,
+            'bodySmall': 245,
+            'labelLarge': 235,
+            'labelMedium': 245,
+            'labelSmall': 245,
+          },
+        };
+        for (final dark in [true, false]) {
+          setHasDarkBackground(dark);
+          final theme = Theme.adaptive();
+          _expectPins(_coreColors(theme), expectedByDark[dark]!, dark: dark);
+          _expectStylePins(theme, styleExpectedByDark[dark]!, dark: dark);
+        }
+      },
+    );
+
+    test('dark() listRow pins', () {
+      _expectPins(_listRowColors(Theme.dark().listRowTheme!), const {
+        'background': 236,
+        'alternateBackground': 234,
+        'foreground': 252,
+        'mutedForeground': 242,
+        'accentForeground': 39,
+        'markerForeground': 39,
+        'separatorForeground': 240,
+        'selectedBackground': 25,
+        'selectedForeground': 255,
+        'selectedMutedForeground': 250,
+        'selectedAccentForeground': 39,
+        'selectedMarkerForeground': 39,
+        'selectedSeparatorForeground': 250,
+      }, dark: true);
+    });
+
+    test('light() listRow pins', () {
+      _expectPins(_listRowColors(Theme.light().listRowTheme!), const {
+        'background': 254,
+        'alternateBackground': 253,
+        'foreground': 235,
+        'mutedForeground': 245,
+        'accentForeground': 33,
+        'markerForeground': 33,
+        'separatorForeground': 248,
+        'selectedBackground': 153,
+        'selectedForeground': 232,
+        'selectedMutedForeground': 240,
+        'selectedAccentForeground': 33,
+        'selectedMarkerForeground': 33,
+        'selectedSeparatorForeground': 240,
+      }, dark: false);
+    });
+
+    test('adaptive() listRow pins (both resolutions)', () {
+      const expectedByDark = {
+        true: {
+          'background': 236,
+          'alternateBackground': 234,
+          'foreground': 252,
+          'mutedForeground': 242,
+          'accentForeground': 39,
+          'markerForeground': 39,
+          'separatorForeground': 240,
+          'selectedBackground': 25,
+          'selectedForeground': 255,
+          'selectedMutedForeground': 250,
+          'selectedAccentForeground': 39,
+          'selectedMarkerForeground': 39,
+          'selectedSeparatorForeground': 250,
+        },
+        false: {
+          'background': 254,
+          'alternateBackground': 253,
+          'foreground': 235,
+          'mutedForeground': 245,
+          'accentForeground': 33,
+          'markerForeground': 33,
+          'separatorForeground': 248,
+          'selectedBackground': 153,
+          'selectedForeground': 232,
+          'selectedMutedForeground': 240,
+          'selectedAccentForeground': 33,
+          'selectedMarkerForeground': 33,
+          'selectedSeparatorForeground': 240,
+        },
+      };
+      final theme = Theme.adaptive();
+      for (final dark in [true, false]) {
+        _expectPins(
+          _listRowColors(theme.listRowTheme!),
+          expectedByDark[dark]!,
+          dark: dark,
+        );
+      }
+    });
+
+    test('dark() editor pins', () {
+      _expectPins(_editorColors(Theme.dark().editorTheme!), const {
+        'shellBackground': 236,
+        'inactiveShellBackground': 234,
+        'activeShellBorderColor': 39,
+        'inactiveShellBorderColor': 238,
+        'bodyBackground': 233,
+        'inactiveBodyBackground': 234,
+        'activeBodyBorderColor': 240,
+        'inactiveBodyBorderColor': 238,
+        'utilityBackground': 234,
+        'utilityBorderColor': 240,
+        'titleForeground': 252,
+        'inactiveTitleForeground': 250,
+        'metaForeground': 245,
+        'inactiveMetaForeground': 242,
+        'focusedPromptForeground': 250,
+        'blurredPromptForeground': 245,
+        'focusedTextForeground': 252,
+        'blurredTextForeground': 250,
+        'focusedPlaceholderForeground': 245,
+        'blurredPlaceholderForeground': 242,
+        'focusedLineNumberForeground': 245,
+        'blurredLineNumberForeground': 242,
+        'focusedCursorLineBackground': 234,
+        'blurredCursorLineBackground': 233,
+        'focusedCursorLineNumberForeground': 39,
+        'blurredCursorLineNumberForeground': 242,
+        'searchMatchBackground': 234,
+        'searchMatchUnderlineColor': 39,
+      }, dark: true);
+    });
+
+    test('light() editor pins', () {
+      _expectPins(_editorColors(Theme.light().editorTheme!), const {
+        'shellBackground': 254,
+        'inactiveShellBackground': 253,
+        'activeShellBorderColor': 33,
+        'inactiveShellBorderColor': 250,
+        'bodyBackground': 255,
+        'inactiveBodyBackground': 254,
+        'activeBodyBorderColor': 248,
+        'inactiveBodyBorderColor': 250,
+        'utilityBackground': 253,
+        'utilityBorderColor': 248,
+        'titleForeground': 235,
+        'inactiveTitleForeground': 240,
+        'metaForeground': 245,
+        'inactiveMetaForeground': 245,
+        'focusedPromptForeground': 240,
+        'blurredPromptForeground': 245,
+        'focusedTextForeground': 235,
+        'blurredTextForeground': 240,
+        'focusedPlaceholderForeground': 245,
+        'blurredPlaceholderForeground': 245,
+        'focusedLineNumberForeground': 245,
+        'blurredLineNumberForeground': 248,
+        'focusedCursorLineBackground': 253,
+        'blurredCursorLineBackground': 254,
+        'focusedCursorLineNumberForeground': 33,
+        'blurredCursorLineNumberForeground': 248,
+        'searchMatchBackground': 253,
+        'searchMatchUnderlineColor': 33,
+      }, dark: false);
+    });
+
+    test('adaptive() editor pins (both resolutions)', () {
+      const expectedByDark = {
+        true: {
+          'shellBackground': 236,
+          'inactiveShellBackground': 234,
+          'activeShellBorderColor': 39,
+          'inactiveShellBorderColor': 238,
+          'bodyBackground': 233,
+          'inactiveBodyBackground': 234,
+          'activeBodyBorderColor': 240,
+          'inactiveBodyBorderColor': 238,
+          'utilityBackground': 234,
+          'utilityBorderColor': 240,
+          'titleForeground': 252,
+          'inactiveTitleForeground': 250,
+          'metaForeground': 245,
+          'inactiveMetaForeground': 242,
+          'focusedPromptForeground': 250,
+          'blurredPromptForeground': 245,
+          'focusedTextForeground': 252,
+          'blurredTextForeground': 250,
+          'focusedPlaceholderForeground': 245,
+          'blurredPlaceholderForeground': 242,
+          'focusedLineNumberForeground': 245,
+          'blurredLineNumberForeground': 242,
+          'focusedCursorLineBackground': 234,
+          'blurredCursorLineBackground': 233,
+          'focusedCursorLineNumberForeground': 39,
+          'blurredCursorLineNumberForeground': 242,
+          'searchMatchBackground': 234,
+          'searchMatchUnderlineColor': 39,
+        },
+        false: {
+          'shellBackground': 254,
+          'inactiveShellBackground': 253,
+          'activeShellBorderColor': 33,
+          'inactiveShellBorderColor': 250,
+          'bodyBackground': 255,
+          'inactiveBodyBackground': 254,
+          'activeBodyBorderColor': 248,
+          'inactiveBodyBorderColor': 250,
+          'utilityBackground': 253,
+          'utilityBorderColor': 248,
+          'titleForeground': 235,
+          'inactiveTitleForeground': 240,
+          'metaForeground': 245,
+          // Adaptive quirk: light side is 248, not muted (245) as in light().
+          'inactiveMetaForeground': 248,
+          'focusedPromptForeground': 240,
+          'blurredPromptForeground': 245,
+          'focusedTextForeground': 235,
+          'blurredTextForeground': 240,
+          'focusedPlaceholderForeground': 245,
+          // Adaptive quirk: light side is 248, not muted (245) as in light().
+          'blurredPlaceholderForeground': 248,
+          'focusedLineNumberForeground': 245,
+          'blurredLineNumberForeground': 248,
+          'focusedCursorLineBackground': 253,
+          'blurredCursorLineBackground': 254,
+          'focusedCursorLineNumberForeground': 33,
+          'blurredCursorLineNumberForeground': 248,
+          'searchMatchBackground': 253,
+          'searchMatchUnderlineColor': 33,
+        },
+      };
+      final theme = Theme.adaptive();
+      for (final dark in [true, false]) {
+        _expectPins(
+          _editorColors(theme.editorTheme!),
+          expectedByDark[dark]!,
+          dark: dark,
+        );
+      }
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -582,6 +988,144 @@ class _ContextThemeWidget extends StatelessWidget {
     return Text('has-theme', style: theme.bodyMedium);
   }
 }
+
+/// Resolves [color] (an [AdaptiveColor] picks [dark] side) and returns its
+/// ANSI code. Fails the test if the resolved color is not an [AnsiColor].
+int _pinCode(Color? color, {required bool dark}) {
+  final resolved = color is AdaptiveColor
+      ? (dark ? color.dark : color.light)
+      : color;
+  expect(
+    resolved,
+    isA<AnsiColor>(),
+    reason: 'expected AnsiColor pin, got $color',
+  );
+  return (resolved as AnsiColor).code;
+}
+
+void _expectPins(
+  Map<String, Color?> actual,
+  Map<String, int> expected, {
+  required bool dark,
+}) {
+  expect(actual.keys.toSet(), expected.keys.toSet(), reason: 'pin keys');
+  for (final entry in expected.entries) {
+    expect(
+      _pinCode(actual[entry.key], dark: dark),
+      entry.value,
+      reason: entry.key,
+    );
+  }
+}
+
+void _expectStylePins(
+  Theme theme,
+  Map<String, int> expected, {
+  required bool dark,
+}) {
+  final styles = <String, Style>{
+    'titleLarge': theme.titleLarge,
+    'titleMedium': theme.titleMedium,
+    'titleSmall': theme.titleSmall,
+    'bodyLarge': theme.bodyLarge,
+    'bodyMedium': theme.bodyMedium,
+    'bodySmall': theme.bodySmall,
+    'labelLarge': theme.labelLarge,
+    'labelMedium': theme.labelMedium,
+    'labelSmall': theme.labelSmall,
+  };
+  expect(styles.keys.toSet(), expected.keys.toSet(), reason: 'style pin keys');
+  for (final entry in expected.entries) {
+    expect(
+      _pinCode(styles[entry.key]!.foregroundColor, dark: dark),
+      entry.value,
+      reason: entry.key,
+    );
+  }
+  expect(theme.titleLarge.isBold, isTrue, reason: 'titleLarge bold');
+  expect(theme.titleMedium.isBold, isTrue, reason: 'titleMedium bold');
+  expect(theme.titleSmall.isBold, isTrue, reason: 'titleSmall bold');
+  expect(theme.bodyLarge.isBold, isFalse, reason: 'bodyLarge not bold');
+  expect(theme.bodyMedium.isBold, isFalse, reason: 'bodyMedium not bold');
+  expect(theme.bodySmall.isBold, isFalse, reason: 'bodySmall not bold');
+  expect(theme.labelLarge.isBold, isFalse, reason: 'labelLarge not bold');
+  expect(theme.labelMedium.isBold, isFalse, reason: 'labelMedium not bold');
+  expect(theme.labelSmall.isBold, isFalse, reason: 'labelSmall not bold');
+}
+
+Map<String, Color?> _coreColors(Theme theme) => {
+  'primary': theme.primary,
+  'secondary': theme.secondary,
+  'surface': theme.surface,
+  'background': theme.background,
+  'error': theme.error,
+  'success': theme.success,
+  'warning': theme.warning,
+  'onPrimary': theme.onPrimary,
+  'onSecondary': theme.onSecondary,
+  'onSurface': theme.onSurface,
+  'onBackground': theme.onBackground,
+  'onError': theme.onError,
+  'muted': theme.muted,
+  'border': theme.border,
+  'surfaceVariant': theme.surfaceVariant,
+  'onSurfaceVariant': theme.onSurfaceVariant,
+  'outline': theme.outline,
+  'info': theme.info,
+  'onSuccess': theme.onSuccess,
+  'onWarning': theme.onWarning,
+  'onInfo': theme.onInfo,
+  'highlight': theme.highlight,
+  'onHighlight': theme.onHighlight,
+  'shadow': theme.shadow,
+};
+
+Map<String, Color?> _listRowColors(ListRowThemeData rows) => {
+  'background': rows.background,
+  'alternateBackground': rows.alternateBackground,
+  'foreground': rows.foreground,
+  'mutedForeground': rows.mutedForeground,
+  'accentForeground': rows.accentForeground,
+  'markerForeground': rows.markerForeground,
+  'separatorForeground': rows.separatorForeground,
+  'selectedBackground': rows.selectedBackground,
+  'selectedForeground': rows.selectedForeground,
+  'selectedMutedForeground': rows.selectedMutedForeground,
+  'selectedAccentForeground': rows.selectedAccentForeground,
+  'selectedMarkerForeground': rows.selectedMarkerForeground,
+  'selectedSeparatorForeground': rows.selectedSeparatorForeground,
+};
+
+Map<String, Color?> _editorColors(EditorThemeData editor) => {
+  'shellBackground': editor.shellBackground,
+  'inactiveShellBackground': editor.inactiveShellBackground,
+  'activeShellBorderColor': editor.activeShellBorderColor,
+  'inactiveShellBorderColor': editor.inactiveShellBorderColor,
+  'bodyBackground': editor.bodyBackground,
+  'inactiveBodyBackground': editor.inactiveBodyBackground,
+  'activeBodyBorderColor': editor.activeBodyBorderColor,
+  'inactiveBodyBorderColor': editor.inactiveBodyBorderColor,
+  'utilityBackground': editor.utilityBackground,
+  'utilityBorderColor': editor.utilityBorderColor,
+  'titleForeground': editor.titleForeground,
+  'inactiveTitleForeground': editor.inactiveTitleForeground,
+  'metaForeground': editor.metaForeground,
+  'inactiveMetaForeground': editor.inactiveMetaForeground,
+  'focusedPromptForeground': editor.focusedPromptForeground,
+  'blurredPromptForeground': editor.blurredPromptForeground,
+  'focusedTextForeground': editor.focusedTextForeground,
+  'blurredTextForeground': editor.blurredTextForeground,
+  'focusedPlaceholderForeground': editor.focusedPlaceholderForeground,
+  'blurredPlaceholderForeground': editor.blurredPlaceholderForeground,
+  'focusedLineNumberForeground': editor.focusedLineNumberForeground,
+  'blurredLineNumberForeground': editor.blurredLineNumberForeground,
+  'focusedCursorLineBackground': editor.focusedCursorLineBackground,
+  'blurredCursorLineBackground': editor.blurredCursorLineBackground,
+  'focusedCursorLineNumberForeground': editor.focusedCursorLineNumberForeground,
+  'blurredCursorLineNumberForeground': editor.blurredCursorLineNumberForeground,
+  'searchMatchBackground': editor.searchMatchBackground,
+  'searchMatchUnderlineColor': editor.searchMatchUnderlineColor,
+};
 
 Theme _themeWithoutListRows({Color? highlight, Color? onHighlight}) {
   final base = Theme.dark();
