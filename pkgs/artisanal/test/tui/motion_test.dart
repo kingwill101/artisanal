@@ -394,6 +394,20 @@ void main() {
       expect(motion.currentIndex, 2);
     });
 
+    test('value and target read the last step after finishing', () {
+      final motion = SequenceMotion([step(), step()])..to(1.0);
+      motion.update(const Duration(milliseconds: 100));
+      expect(motion.update(const Duration(milliseconds: 100)), isFalse);
+      expect(motion.currentIndex, 2);
+      // Regression: value/target indexed _steps[_currentIndex] without a
+      // finished-state guard, throwing RangeError when a non-repeating
+      // sequence completed (crashed the motions example via
+      // AnimationController.processTick).
+      expect(motion.value, 1.0);
+      expect(motion.target, 1.0);
+      expect(motion.moving, isFalse);
+    });
+
     test('repeat wraps to the first step with initial targets', () {
       final motion = SequenceMotion([step()], repeat: true)..to(1.0);
       motion.update(const Duration(milliseconds: 100));

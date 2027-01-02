@@ -423,11 +423,16 @@ class SequenceMotion implements Motion {
   /// Index of the currently running step, or [steps.length] when finished.
   int get currentIndex => _currentIndex;
 
-  @override
-  double get value => _steps.isEmpty ? 0.0 : _steps[_currentIndex].value;
+  // Finished sequences rest at the last step: _currentIndex may equal
+  // _steps.length, so clamp instead of indexing past the end.
+  int get _activeIndex =>
+      _currentIndex < _steps.length ? _currentIndex : _steps.length - 1;
 
   @override
-  double get target => _steps.isEmpty ? 0.0 : _steps[_currentIndex].target;
+  double get value => _steps.isEmpty ? 0.0 : _steps[_activeIndex].value;
+
+  @override
+  double get target => _steps.isEmpty ? 0.0 : _steps[_activeIndex].target;
 
   @override
   bool get moving =>
