@@ -657,6 +657,20 @@ class Program<M extends Model> with HotReloadMixin {
   bool _needsRender = false;
   bool _scheduledRenderIsMetricsOnly = false;
 
+  /// Monotonic clock for frame-budget coalescing of flood messages
+  /// (mouse motion, render metrics). Deliberately not [_now]: pacing
+  /// is wall-clock, and consuming logical-clock readings here would
+  /// perturb deterministic nowProvider sequences in tests/apps.
+  final Stopwatch _renderClock = Stopwatch()..start();
+  Duration? _lastRenderElapsed;
+
+  /// Non-null while a coalesceable render is deferred to the frame
+  /// budget. The timer flushes the pending render at budget expiry;
+  /// [_flushRender] no-ops while this is active so drain-end flushes
+  /// cannot paint early. Immediate (non-coalesceable) requests cancel
+  /// it and render on the usual microtask/drain path.
+  Timer? _coalesceRenderTimer;
+
   /// The zone in which the program is running.
   ///
   /// When [ProgramConfig.captureOutput] is enabled, this is the zone
@@ -2856,7 +2870,10 @@ class Program<M extends Model> with HotReloadMixin {
           );
         }
       } else {
-        _scheduleRender(metricsOnly: msg is RenderMetricsMsg);
+        _scheduleRender(
+          metricsOnly: msg is RenderMetricsMsg,
+          coalesceable: _renderMayCoalesce(msg),
+        );
       }
 
       // Execute command
@@ -3777,15 +3794,52 @@ class Program<M extends Model> with HotReloadMixin {
   /// synchronously, call [_render] or [_forceRender] directly instead.
   void scheduleRender() => _scheduleRender();
 
-  void _scheduleRender({bool metricsOnly = false}) {
+  /// Frame budget for coalescing flood renders: one coalesceable
+  /// render per configured fps interval.
+  Duration get _frameBudget => Duration(
+    milliseconds:
+        (Duration.millisecondsPerSecond / (_config.fps <= 0 ? 60 : _config.fps))
+            .round(),
+  );
+
+  /// Whether a render triggered by [msg] may wait out the frame budget.
+  ///
+  /// Mouse motion and render-metrics refreshes arrive in floods that
+  /// do not need a paint per message. Everything else (keys, clicks,
+  /// stream/command results) renders immediately so input echo and
+  /// click feedback never wait on the budget.
+  bool _renderMayCoalesce(Msg msg) =>
+      msg is RenderMetricsMsg ||
+      (msg is MouseMsg && msg.action == MouseAction.motion);
+
+  void _scheduleRender({bool metricsOnly = false, bool coalesceable = false}) {
     if (_needsRender) {
       // Any real update in a coalesced batch makes this a real frame,
       // irrespective of whether the metrics refresh arrived first or last.
       _scheduledRenderIsMetricsOnly &= metricsOnly;
+      if (!coalesceable && _coalesceRenderTimer != null) {
+        // An immediate request upgrades a budget-deferred coalesced
+        // render: cancel the deferral and paint on the normal path.
+        _coalesceRenderTimer!.cancel();
+        _coalesceRenderTimer = null;
+        scheduleMicrotask(_flushRender);
+      }
       return;
     }
     _needsRender = true;
     _scheduledRenderIsMetricsOnly = metricsOnly;
+    if (coalesceable && _lastRenderElapsed != null) {
+      final remaining =
+          _frameBudget - (_renderClock.elapsed - _lastRenderElapsed!);
+      if (remaining > Duration.zero) {
+        _coalesceRenderTimer?.cancel();
+        _coalesceRenderTimer = Timer(remaining, () {
+          _coalesceRenderTimer = null;
+          _flushRender();
+        });
+        return;
+      }
+    }
     scheduleMicrotask(_flushRender);
   }
 
@@ -3794,13 +3848,17 @@ class Program<M extends Model> with HotReloadMixin {
   /// Clears [_needsRender] before calling [_render] so that a new
   /// [scheduleRender] during the render itself (e.g. from a command
   /// callback) schedules a fresh microtask rather than being swallowed.
+  /// While a coalesce deferral timer is active this is a no-op; the
+  /// timer clears itself before flushing at budget expiry.
   void _flushRender() {
     if (!_needsRender) return;
+    if (_coalesceRenderTimer != null) return;
     final metricsOnly = _scheduledRenderIsMetricsOnly;
     _needsRender = false;
     _scheduledRenderIsMetricsOnly = false;
     if (_model == null || _renderer == null) return;
     if (!_running || _backendShutdownRequested) return;
+    _lastRenderElapsed = _renderClock.elapsed;
     _render(metricsOnly: metricsOnly);
   }
 
@@ -3934,6 +3992,9 @@ class Program<M extends Model> with HotReloadMixin {
     // synchronously so the scheduled microtask would be redundant.
     _needsRender = false;
     _scheduledRenderIsMetricsOnly = false;
+    _coalesceRenderTimer?.cancel();
+    _coalesceRenderTimer = null;
+    _lastRenderElapsed = _renderClock.elapsed;
     _renderer!.metrics?.metricsOnlyFrame = false;
 
     // Clear the renderer's cached view to force a full redraw without
@@ -4111,6 +4172,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// Triggers program quit.
   void _quit() {
     if (!_running) return;
+    // Flush a budget-deferred coalesced frame so the final view is
+    // not lost when quit lands inside the coalesce window.
+    _coalesceRenderTimer?.cancel();
+    _coalesceRenderTimer = null;
+    if (_needsRender) _flushRender();
     _running = false; // Stop accepting new messages immediately
     _startupProbes?.abort();
     _deferredUntilAfterInitialRender.clear();
@@ -4401,6 +4467,8 @@ class Program<M extends Model> with HotReloadMixin {
     _frameTickTimer = null;
     trySync(() => _resizeCoalesceTimer?.cancel());
     _resizeCoalesceTimer = null;
+    trySync(() => _coalesceRenderTimer?.cancel());
+    _coalesceRenderTimer = null;
     _pendingResizeWidth = null;
     _pendingResizeHeight = null;
     _frameNumber = 0;

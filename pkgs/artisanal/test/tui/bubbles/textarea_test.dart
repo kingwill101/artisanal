@@ -1417,6 +1417,75 @@ void main() {
         expect(view, contains('\x1b[38;5;7mh'));
       });
 
+      test('decoration segmentation is reused across views and rebuilt on '
+          'layer change and document edit', () {
+        TextAreaModel build() {
+          final styleState = TextAreaStyleState(
+            text: Style().foreground(const AnsiColor(7)),
+            decorationStyles: <String, Style>{
+              'low': Style().foreground(const AnsiColor(13)),
+              'high': Style().foreground(const AnsiColor(10)),
+            },
+          );
+          final textarea = TextAreaModel(
+            prompt: '',
+            showLineNumbers: false,
+            width: 16,
+            height: 4,
+            styles: TextAreaStyles(
+              focused: styleState,
+              blurred: styleState,
+              cursor: TextAreaCursorStyle(
+                color: const AnsiColor(7),
+                blink: false,
+              ),
+            ),
+          );
+          textarea.value = 'abcdefghij';
+          // Thirty overlapping ranges on the same span: paint order
+          // is the sort the cache must preserve exactly.
+          textarea.setDecorationLayer('low', [
+            for (var i = 0; i < 30; i++)
+              const TextDecorationRange(
+                startOffset: 2,
+                endOffset: 6,
+                styleKey: 'low',
+              ),
+          ]);
+          textarea.setDecorationLayer('high', const [
+            TextDecorationRange(startOffset: 2, endOffset: 6, styleKey: 'high'),
+          ], priority: 1);
+          return textarea;
+        }
+
+        final textarea = build();
+        final first = textarea.view() as String;
+        final second = textarea.view() as String;
+        // Highest-priority layer wins on both the computing view
+        // and the cached-view repeat.
+        expect(first, contains('\x1b[38;5;10mc'));
+        expect(second, contains('\x1b[38;5;10mc'));
+        expect(second, isNot(contains('\x1b[38;5;13mc')));
+
+        // Removing the top layer rebuilds the index; the next
+        // layer in paint order now wins (no stale cache).
+        textarea.clearDecorationLayer('high');
+        final third = textarea.view() as String;
+        expect(third, contains('\x1b[38;5;13mc'));
+        expect(third, isNot(contains('\x1b[38;5;10mc')));
+
+        // A document edit advances the revision; segmentation for
+        // the new offsets is recomputed, not served stale.
+        textarea.value = 'zbcdefghij';
+        textarea.setDecorationLayer('high', const [
+          TextDecorationRange(startOffset: 0, endOffset: 1, styleKey: 'high'),
+        ], priority: 1);
+        final fourth = textarea.view() as String;
+        expect(fourth, contains('\x1b[38;5;10mz'));
+        final fifth = textarea.view() as String;
+        expect(fifth, contains('\x1b[38;5;10mz'));
+      });
+
       test(
         'renders configured whole-line decorations and active-line layer',
         () {

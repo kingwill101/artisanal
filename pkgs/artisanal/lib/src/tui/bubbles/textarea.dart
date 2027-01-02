@@ -1124,6 +1124,18 @@ class TextAreaModel extends ViewComponent {
   List<TextDecorationRange> _decorations = const [];
   _TextDecorationIntervalIndex _decorationIndex =
       _TextDecorationIntervalIndex.fromDecorations(const []);
+
+  /// Cache of [_segmentDecorationRanges] results keyed by segment
+  /// bounds. Every view() re-segments the visible lines, and each
+  /// segment re-queries the interval index and re-sorts its matches
+  /// by paint order; the result only depends on the decoration index
+  /// and the bounds, so it is reused until either changes. The index
+  /// is rebuilt on every decoration-layer mutation, and the document
+  /// revision covers edits that shift offsets under a reused index.
+  Map<(int, int), List<({int start, int end, String styleKey})>>
+  _segmentDecorationCache = {};
+  _TextDecorationIntervalIndex? _segmentDecorationCacheIndex;
+  int _segmentDecorationCacheRevision = -1;
   List<TextLineDecoration> _lineDecorations = const [];
   Map<int, List<TextLineDecoration>> _lineDecorationsByRow = const {};
   TextDocumentChange? _lastDocumentChange;
@@ -2854,6 +2866,18 @@ class TextAreaModel extends ViewComponent {
       return const [];
     }
 
+    final index = _decorationIndex;
+    final revision = _document.revision;
+    if (!identical(_segmentDecorationCacheIndex, index) ||
+        _segmentDecorationCacheRevision != revision) {
+      _segmentDecorationCache = {};
+      _segmentDecorationCacheIndex = index;
+      _segmentDecorationCacheRevision = revision;
+    }
+    final cacheKey = (segmentStartOffset, segmentEndOffset);
+    final cached = _segmentDecorationCache[cacheKey];
+    if (cached != null) return cached;
+
     final ranges = <({int start, int end, String styleKey})>[];
     for (final indexed in _decorationIndex.overlapping(
       segmentStartOffset,
@@ -2873,7 +2897,17 @@ class TextAreaModel extends ViewComponent {
       ));
     }
 
-    return ranges;
+    final result = List<({int start, int end, String styleKey})>.unmodifiable(
+      ranges,
+    );
+    // Bound the cache: scrolling churns segment keys, and a stale
+    // hit is impossible (index identity + revision gate above), so
+    // dropping everything is always safe.
+    if (_segmentDecorationCache.length >= 1024) {
+      _segmentDecorationCache.clear();
+    }
+    _segmentDecorationCache[cacheKey] = result;
+    return result;
   }
 
   String? _decorationStyleKeyForColumn(

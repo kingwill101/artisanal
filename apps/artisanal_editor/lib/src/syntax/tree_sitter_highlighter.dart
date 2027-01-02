@@ -56,30 +56,51 @@ final class TreeSitterSyntaxHighlighter implements EditorSyntaxHighlighter {
     if (tree == null) return const [];
 
     final coordinates = TextUtf8CoordinateIndex(document);
-    final decorations = <TextDecorationRange>[];
 
-    Future<void> visit(language_pack.Node node, [String? parentKind]) async {
-      final kind = await node.kind();
+    // Every Node accessor is a separate async FFI round-trip, so a
+    // strictly sequential walk pays one port hop per accessor per
+    // node. Batch instead: fetch a node's kind and child count
+    // together, fetch all child handles together, and visit sibling
+    // subtrees concurrently, concatenating their decoration lists in
+    // child order. Output order (depth-first pre-order) is unchanged.
+    Future<List<TextDecorationRange>> visit(
+      language_pack.Node node, [
+      String? parentKind,
+    ]) async {
+      final fetched = await Future.wait<Object?>([
+        node.kind(),
+        node.childCount(),
+      ]);
+      final kind = fetched[0] as String;
+      final childCount = fetched[1] as int;
+      final own = <TextDecorationRange>[];
       final styleKey = treeSitterStyleForNodeKind(kind, parentKind: parentKind);
       if (styleKey != null) {
-        decorations.add(
+        final range = await node.byteRange();
+        own.add(
           TextDecorationRange(
-            startOffset: coordinates.offsetForByteOffset(
-              await node.startByte(),
-            ),
-            endOffset: coordinates.offsetForByteOffset(await node.endByte()),
+            startOffset: coordinates.offsetForByteOffset(range.start),
+            endOffset: coordinates.offsetForByteOffset(range.end),
             styleKey: styleKey,
           ),
         );
       }
-      final childCount = await node.childCount();
-      for (var index = 0; index < childCount; index++) {
-        final child = await node.child(index: index);
-        if (child != null) await visit(child, kind);
+      if (childCount == 0) return own;
+      final children = await Future.wait([
+        for (var index = 0; index < childCount; index++)
+          node.child(index: index),
+      ]);
+      final subtrees = await Future.wait([
+        for (final child in children)
+          if (child != null) visit(child, kind),
+      ]);
+      for (final subtree in subtrees) {
+        own.addAll(subtree);
       }
+      return own;
     }
 
-    await visit(await tree.rootNode());
+    final decorations = await visit(await tree.rootNode());
     return List.unmodifiable(decorations);
   }
 }
