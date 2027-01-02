@@ -98,6 +98,46 @@ class RenderContainer extends RenderBox {
   num? _resolvedHeight;
   EdgeInsets? _resolvedMargin;
 
+  // Single-entry layout memo. Keyed on the value of every input layout
+  // reads, so updateRenderObject's plain field writes need no dirty
+  // tracking. Paint-only fields (background, color, hasDarkBackground,
+  // foregroundDecoration) stay out of the key; paint reads them live.
+  // Decoration enters only through its border, whose sizes are the sole
+  // layout-relevant part (Border and BoxDecoration are immutable).
+  BoxConstraints? _cacheConstraints;
+  EdgeInsets? _cachePadding;
+  EdgeInsets? _cacheMargin;
+  num? _cacheWidth;
+  num? _cacheHeight;
+  Alignment? _cacheAlignment;
+  Border? _cacheBorder;
+  HorizontalAlign? _cacheAlign;
+  VerticalAlign? _cacheVerticalAlign;
+  RenderObject? _cacheChild;
+  BoxConstraints? _cacheChildConstraints;
+  Size? _cacheSize;
+  num? _cacheResolvedWidth;
+  num? _cacheResolvedHeight;
+  EdgeInsets? _cacheResolvedMargin;
+  Offset? _cacheChildOffset;
+
+  static bool _sameInsets(EdgeInsets? a, EdgeInsets? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.left == b.left &&
+        a.right == b.right &&
+        a.top == b.top &&
+        a.bottom == b.bottom;
+  }
+
+  static bool _sameAlignment(Alignment? a, Alignment? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.x == b.x && a.y == b.y;
+  }
+
+  static bool _sameBorder(Border? a, Border? b) => identical(a, b) || a == b;
+
   RenderObject? get _child => children.isEmpty ? null : children.first;
 
   @override
@@ -108,6 +148,33 @@ class RenderContainer extends RenderBox {
       extra: 'w=$width h=$height',
     );
     super.layout(constraints);
+
+    final border = decoration is BoxDecoration
+        ? (decoration as BoxDecoration).border
+        : null;
+    final child = _child;
+    final cachedSize = _cacheSize;
+    if (cachedSize != null &&
+        constraints == _cacheConstraints &&
+        width == _cacheWidth &&
+        height == _cacheHeight &&
+        align == _cacheAlign &&
+        verticalAlign == _cacheVerticalAlign &&
+        _sameInsets(padding, _cachePadding) &&
+        _sameInsets(margin, _cacheMargin) &&
+        _sameAlignment(alignment, _cacheAlignment) &&
+        _sameBorder(border, _cacheBorder) &&
+        identical(child, _cacheChild) &&
+        (child == null || !child.paintDirty) &&
+        (child == null || child.constraints == _cacheChildConstraints)) {
+      size = cachedSize;
+      _resolvedWidth = _cacheResolvedWidth;
+      _resolvedHeight = _cacheResolvedHeight;
+      _resolvedMargin = _cacheResolvedMargin;
+      if (child != null) child.offset = _cacheChildOffset ?? Offset.zero;
+      span.end(extra: 'size=${size.width.toInt()}x${size.height.toInt()}');
+      return;
+    }
 
     // Resolve the outer box before laying out the child.  In particular, an
     // explicit width can still be clipped by the parent's max width; deriving
@@ -251,6 +318,22 @@ class RenderContainer extends RenderBox {
         (effectiveTop + bdrTop + padTop + alignedY).toDouble(),
       );
     }
+    _cacheConstraints = constraints;
+    _cachePadding = padding;
+    _cacheMargin = margin;
+    _cacheWidth = width;
+    _cacheHeight = height;
+    _cacheAlignment = alignment;
+    _cacheBorder = bdr;
+    _cacheAlign = align;
+    _cacheVerticalAlign = verticalAlign;
+    _cacheChild = _child;
+    _cacheChildConstraints = childConstraints;
+    _cacheSize = size;
+    _cacheResolvedWidth = _resolvedWidth;
+    _cacheResolvedHeight = _resolvedHeight;
+    _cacheResolvedMargin = _resolvedMargin;
+    _cacheChildOffset = _child?.offset;
     span.end(extra: 'size=${size.width.toInt()}x${size.height.toInt()}');
   }
 
