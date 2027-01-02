@@ -46,25 +46,30 @@ class TerminalReader {
   final UvEventStreamParser _parser;
   late final Map<String, Key> _table;
 
-  final _eventController = StreamController<Event>.broadcast();
+  StreamController<Event> _eventController =
+      StreamController<Event>.broadcast();
   Timer? _escTimer;
   bool _isStarted = false;
+  StreamSubscription<List<int>>? _subscription;
 
   /// Returns a stream of events from the terminal.
   Stream<Event> get events => _eventController.stream;
   void start() {
     if (_isStarted) return;
     _isStarted = true;
+    if (_eventController.isClosed) {
+      _eventController = StreamController<Event>.broadcast();
+    }
 
     _reader.start();
-    _reader.stream.listen(
+    _subscription = _reader.stream.listen(
       _handleData,
       onError: (err) {
-        _eventController.addError(err);
+        if (!_eventController.isClosed) _eventController.addError(err);
       },
       onDone: () {
         _flush(expired: true);
-        _eventController.close();
+        if (!_eventController.isClosed) _eventController.close();
       },
     );
   }
@@ -89,6 +94,7 @@ class TerminalReader {
   }
 
   void _processEvents(List<Event> events) {
+    if (_eventController.isClosed) return;
     for (final event in events) {
       if (event is UnknownEvent) {
         final key = _table[event.value];
@@ -102,9 +108,14 @@ class TerminalReader {
   }
 
   /// Closes the reader and cleans up resources.
+  ///
+  /// The reader can be started again with [start] afterwards.
   Future<void> close() async {
     _escTimer?.cancel();
     _escTimer = null;
+    _isStarted = false;
+    await _subscription?.cancel();
+    _subscription = null;
     await _reader.close();
     if (!_eventController.isClosed) {
       await _eventController.close();

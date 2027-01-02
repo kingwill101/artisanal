@@ -11,7 +11,11 @@ import 'dart:async';
 /// Important: By design, the underlying source subscription stays alive once
 /// started. This enables re-listening within the same process, but it can also
 /// keep the Dart event loop alive on real TTYs. Call [shutdownSharedStdinStream]
-/// when the process should be allowed to exit cleanly.
+/// when the process should be allowed to exit cleanly: it cancels the source
+/// subscription and closes the broadcast stream, after which this instance
+/// cannot be used again. (Pausing instead of cancelling does not release the
+/// event loop for dart:io stdin, and a cancelled single-subscription stdin
+/// cannot be re-listened to, so shutdown is terminal for this instance.)
 class SharedInputStream {
   SharedInputStream(this._source);
 

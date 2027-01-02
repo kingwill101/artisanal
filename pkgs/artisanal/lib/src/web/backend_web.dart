@@ -98,6 +98,9 @@ final class WebTerminalBackend implements TerminalBackend {
       (useTabs: false, useBackspace: true);
 
   @override
+  bool get isDisposed => _disposed;
+
+  @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;

@@ -14,6 +14,7 @@ class SizeNotifier {
 
   /// Starts listening for window size changes.
   void start() {
+    if (_subscription != null) return;
     if (Platform.isWindows) {
       return;
     }

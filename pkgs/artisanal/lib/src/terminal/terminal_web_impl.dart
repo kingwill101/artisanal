@@ -244,9 +244,9 @@ final class _WebStdioTerminalBackend implements TerminalBackend {
   final void Function(String)? output;
 
   bool _rawMode = false;
+  bool _disposed = false;
 
-  void setMouseEnabled(bool enabled) =>
-      session?.setMouseEnabled(this, enabled);
+  void setMouseEnabled(bool enabled) => session?.setMouseEnabled(this, enabled);
 
   @override
   void writeRaw(String data) {
@@ -309,5 +309,11 @@ final class _WebStdioTerminalBackend implements TerminalBackend {
       (useTabs: false, useBackspace: true);
 
   @override
-  void dispose() {}
+  bool get isDisposed => _disposed;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _rawMode = false;
+  }
 }

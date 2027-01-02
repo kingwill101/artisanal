@@ -57,6 +57,10 @@ abstract interface class TerminalBackend {
 
   /// Disposes backend resources.
   void dispose();
+
+  /// Whether [dispose] has been called. Backends are single-use: once
+  /// disposed, binding them to a new session is an error.
+  bool get isDisposed;
 }
 
 /// Terminal implementation that layers ANSI/OSC semantics over a [TerminalBackend].
@@ -553,6 +557,9 @@ class EmbeddedTerminalBackend implements TerminalBackend {
   ({bool useTabs, bool useBackspace}) optimizeMovements() => movementCaps;
 
   @override
+  bool get isDisposed => _disposed;
+
+  @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -671,11 +678,18 @@ final class TerminalBridge {
     backend.requestShutdown();
   }
 
+  /// Whether [dispose] has been called.
+  bool get isDisposed => _disposed;
+
   /// Disposes the bridge, closing the output stream and backend.
+  ///
+  /// Goes through [terminal] so its input subscription is cancelled and
+  /// its input stream closed (disposing the backend alone leaves the
+  /// terminal's input listeners hanging).
   void dispose() {
     if (_disposed) return;
+    terminal.dispose();
     _disposed = true;
-    backend.dispose();
     _outputController.close();
   }
 }

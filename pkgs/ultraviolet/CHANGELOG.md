@@ -2,6 +2,18 @@
 
 ## 1.0.0 - 2027-01-02
 
+- Unified the shared stdin wrapper into this package (artisanal's copy
+  now delegates; `defaultInput` uses the shared stream on POSIX).
+  `Terminal.stop()` now shuts input down (`shutdownInput`), the
+  Windows CONIN$ reader resets its singleton on close so a later
+  `Terminal` can start fresh, `CancelReader`/`TerminalReader` are
+  restartable after cancel/close, `SizeNotifier.start()` is guarded
+  against double-start, and raw mode saves/restores the prior echo and
+  line-mode values with IXON disabled while active. Note Dart `stdin`
+  is single-subscription for the process lifetime: after `stop()`, a
+  second default `Terminal` in the same process still cannot re-listen
+  on POSIX (clear `StateError` from the shared stream).
+
 - `Ansi.visibleLength` (and `Ansi.stripAnsi`/`Ansi.cut`, which share
   `ansiPattern`) now terminates DCS/SOS/PM/APC spans at BEL as well as ST,
   for both 7-bit (`ESC P/X/^/_`) and 8-bit (`0x90/0x98/0x9E/0x9F`)

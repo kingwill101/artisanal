@@ -17,6 +17,8 @@ StreamSubscription<Object?>? watchSigint(void Function() handler) => null;
 
 void exitProcess() {}
 
+Future<void> shutdownInput() async {}
+
 bool isStdin(Stream<List<int>> input) => false;
 
 bool get stdinHasTerminal => false;

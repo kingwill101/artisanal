@@ -2,6 +2,13 @@
 
 ## 1.0.0 - 2027-01-02
 
+- Breaking: `TerminalBackend` gained a required `isDisposed` getter —
+  external implementers must add it. `ProgramHost.backend`/`bridge`
+  bindings are single-use (only `stdio` is reusable): binding a
+  disposed backend/bridge now throws `StateError` instead of silently
+  producing a dead session. `TerminalBridge.dispose()` now also
+  disposes its terminal; shared stdin is no longer shut down when the
+  binding does not own the terminal.
 - Fixed TUI programs hanging on exit: `_setupSignalHandlers` installed
   SIGTERM/SIGHUP watches twice on the stdio path, overwriting the
   subscription fields and leaking the first watches. A leaked signal

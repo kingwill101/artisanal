@@ -32,7 +32,12 @@ import 'background_color_probe.dart';
 import 'program_status_probe.dart';
 import 'uv_capability_probe.dart';
 
-import 'package:ultraviolet/terminal.dart';
+import 'package:ultraviolet/terminal.dart'
+    hide
+        sharedStdinStream,
+        isSharedStdinStreamStarted,
+        shutdownSharedStdinStream,
+        SharedInputStream;
 
 import '../uv/tui_adapter.dart' show UvTuiInputParser;
 import 'hot_reload_mixin.dart';
@@ -320,23 +325,55 @@ final class ProgramHostBinding {
   final FutureOr<void> Function()? onClose;
 }
 
-/// Reusable launch target. Defaults precede package and caller options.
-/// Bindings receive the finalized configuration once per run.
+/// Launch target. Only the stdio host is reusable across runs: a
+/// [ProgramHost.backend] or [ProgramHost.bridge] captures a single-use
+/// backend/bridge, a run disposes it on cleanup, and binding it again
+/// afterwards throws a [StateError]. A supplied terminal is likewise
+/// disposed on cleanup unless `ownsTerminal` is false. Defaults precede
+/// package and caller options. Bindings receive the finalized
+/// configuration once per run.
 abstract interface class ProgramHost {
   /// Use stdio, optionally reading input from the controlling TTY.
+  /// This host can be reused for sequential runs in one process.
   factory ProgramHost.stdio({bool inputTTY = false}) =>
       ProgramHost.custom((config) => ProgramHostBinding(inputTTY: inputTTY));
 
-  /// Create a terminal around a backend for each binding.
-  factory ProgramHost.backend(TerminalBackend backend) => ProgramHost.custom(
-    (_) => ProgramHostBinding(terminal: BackendTerminal(backend)),
-  );
+  /// Create a terminal around [backend] for one binding only.
+  ///
+  /// Throws a [StateError] from `bind` if the backend has already been
+  /// disposed (including by a previous run through this host).
+  factory ProgramHost.backend(TerminalBackend backend) =>
+      ProgramHost.custom((_) {
+        if (backend.isDisposed) {
+          throw StateError(
+            'TerminalBackend has already been disposed; backends are '
+            'single-use. Create a new backend for a new session.',
+          );
+        }
+        return ProgramHostBinding(terminal: BackendTerminal(backend));
+      });
 
-  /// Use the terminal bridge's backend.
-  factory ProgramHost.bridge(TerminalBridge bridge) =>
-      ProgramHost.backend(bridge.backend);
+  /// Use [bridge]'s backend for one binding only.
+  ///
+  /// The binding disposes the bridge on close. Throws a [StateError]
+  /// from `bind` if the bridge has already been disposed.
+  factory ProgramHost.bridge(TerminalBridge bridge) => ProgramHost.custom((_) {
+    if (bridge.isDisposed) {
+      throw StateError(
+        'TerminalBridge has already been disposed; bridges are '
+        'single-use. Create a new bridge for a new session.',
+      );
+    }
+    return ProgramHostBinding(
+      terminal: BackendTerminal(bridge.backend),
+      onClose: bridge.dispose,
+    );
+  });
 
   /// Supply an existing terminal and optionally a renderer.
+  ///
+  /// The terminal is single-use per binding unless `ownsTerminal` is
+  /// false, in which case the caller keeps ownership (and its stdin).
   factory ProgramHost.terminal(
     TuiTerminal terminal, {
     TuiRenderer? renderer,
@@ -4470,7 +4507,13 @@ class Program<M extends Model> with HotReloadMixin {
     _model = null;
     _programZone = null;
 
-    if (_config.shutdownSharedStdinOnExit && isSharedStdinStreamStarted) {
+    // A caller-owned terminal (ownsTerminal: false) keeps its stdin
+    // usable for the embedding app; only shut shared stdin down for
+    // bindings this program owned (or when there was no binding).
+    final ownsStdin = binding == null || binding.ownsTerminal;
+    if (ownsStdin &&
+        _config.shutdownSharedStdinOnExit &&
+        isSharedStdinStreamStarted) {
       await tryAsync(() async => shutdownSharedStdinStream());
     }
   }

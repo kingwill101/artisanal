@@ -209,6 +209,9 @@ class NativeWindowsInputStream {
     _sendPort = null;
     await _controller?.close();
     _controller = null;
+    // Reset the singleton so a later Terminal spawns a fresh worker
+    // instead of hitting 'NativeWindowsInputStream has been closed'.
+    if (identical(_shared, this)) _shared = null;
   }
 
   /// Entry point for the worker isolate.
