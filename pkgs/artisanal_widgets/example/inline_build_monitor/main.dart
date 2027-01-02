@@ -312,7 +312,7 @@ class InlineBuildMonitorView extends w.StatelessWidget {
   }
 
   w.Widget _buildDashboard(w.BuildContext context, int width) {
-    final theme = context.theme;
+    final theme = w.ThemeScope.of(context);
     final compact = width < 72;
     final contentWidth = math.max(28, width - 6);
     final barWidth = (contentWidth - (compact ? 14 : 24)).clamp(12, 72);

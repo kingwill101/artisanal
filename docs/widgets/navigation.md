@@ -137,8 +137,8 @@ Future<void> main() async {
 
 For a one-off screen use `pushWidget`, or `push` a `PageRoute<T>` for custom
 settings and transitions. The returned future completes with the result of
-`pop(result)`. Use `ModalRoute` for a blocking overlay or `DialogRoute` for
-a dialog with a barrier. `PopBehavior` configures keyboard Back; by default
+`pop(result)`. Use `DialogRoute` for a dialog with a barrier, or `PageRoute`
+for a full-screen blocking page. `PopBehavior` configures keyboard Back; by default
 **Escape** pops when there's a previous route and **Backspace** doesn't.
 Attach a `NavigatorObserver` to track stack changes.
 

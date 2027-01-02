@@ -205,7 +205,7 @@ class _SoakScreen extends w.StatefulWidget {
 
 class _SoakScreenState extends w.State<_SoakScreen> {
   final _scroll = w.WidgetScrollController();
-  final _input = w.TextFieldController();
+  final _input = w.TextEditingController();
   bool _modal = false;
   bool _scrollMoved = false;
   int _opens = 0;
@@ -279,15 +279,32 @@ class _SoakScreenState extends w.State<_SoakScreen> {
         ),
       ],
     );
-    return w.Modal(
-      open: _modal,
-      child: content,
-      dialog: w.Column(
-        children: [
-          w.Text('MODAL'),
-          w.TextField(controller: _input, autofocus: true, width: 24),
-        ],
-      ),
+    if (!_modal) return content;
+    // Local overlay (not a DialogRoute) so open/close stays synchronous for
+    // the deterministic workload driver above.
+    return w.Stack(
+      fit: w.StackFit.expand,
+      alignment: w.Alignment.center,
+      children: [
+        content,
+        w.Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: w.Center(
+            child: w.FocusScope(
+              isTrapped: true,
+              child: w.Column(
+                children: [
+                  w.Text('MODAL'),
+                  w.TextField(controller: _input, autofocus: true, width: 24),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

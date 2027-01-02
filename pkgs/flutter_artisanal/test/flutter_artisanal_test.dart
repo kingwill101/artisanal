@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:artisanal_widgets/artisanal_widgets.dart'
+import 'package:artisanal_widgets/widgets.dart'
     show StatelessWidget, Widget, BuildContext, WidgetApp, SizedBox;
 import 'package:flutter_artisanal/flutter_artisanal.dart';
 import 'package:flutter_test/flutter_test.dart';

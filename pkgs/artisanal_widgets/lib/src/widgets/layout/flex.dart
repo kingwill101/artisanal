@@ -28,46 +28,28 @@ class Flex extends MultiChildRenderObjectWidget {
   final int? mainAxisExtent;
   final int? crossAxisExtent;
 
-  bool get _isRow => direction == Axis.horizontal;
-
   @override
   RenderObject createRenderObject() {
-    return _isRow
-        ? RenderRow(
-            gap: gap,
-            mainAxisAlignment: _renderMainAxis(mainAxisAlignment),
-            crossAxisAlignment: _renderCrossAxis(crossAxisAlignment),
-            mainAxisSize: _renderMainAxisSize(mainAxisSize),
-            mainAxisExtent: mainAxisExtent,
-            crossAxisExtent: crossAxisExtent,
-          )
-        : RenderColumn(
-            gap: gap,
-            mainAxisAlignment: _renderMainAxis(mainAxisAlignment),
-            crossAxisAlignment: _renderCrossAxis(crossAxisAlignment),
-            mainAxisSize: _renderMainAxisSize(mainAxisSize),
-            mainAxisExtent: mainAxisExtent,
-            crossAxisExtent: crossAxisExtent,
-          );
+    return RenderFlex(
+      direction: direction,
+      gap: gap,
+      mainAxisAlignment: mainAxisAlignment,
+      crossAxisAlignment: crossAxisAlignment,
+      mainAxisSize: mainAxisSize,
+      mainAxisExtent: mainAxisExtent,
+      crossAxisExtent: crossAxisExtent,
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    if (renderObject is RenderRow) {
+    if (renderObject is RenderFlex) {
       renderObject
+        ..direction = direction
         ..gap = gap
-        ..mainAxisAlignment = _renderMainAxis(mainAxisAlignment)
-        ..crossAxisAlignment = _renderCrossAxis(crossAxisAlignment)
-        ..mainAxisSize = _renderMainAxisSize(mainAxisSize)
-        ..mainAxisExtent = mainAxisExtent
-        ..crossAxisExtent = crossAxisExtent;
-    }
-    if (renderObject is RenderColumn) {
-      renderObject
-        ..gap = gap
-        ..mainAxisAlignment = _renderMainAxis(mainAxisAlignment)
-        ..crossAxisAlignment = _renderCrossAxis(crossAxisAlignment)
-        ..mainAxisSize = _renderMainAxisSize(mainAxisSize)
+        ..mainAxisAlignment = mainAxisAlignment
+        ..crossAxisAlignment = crossAxisAlignment
+        ..mainAxisSize = mainAxisSize
         ..mainAxisExtent = mainAxisExtent
         ..crossAxisExtent = crossAxisExtent;
     }
@@ -90,44 +72,12 @@ class Flex extends MultiChildRenderObjectWidget {
   }
 }
 
-RenderMainAxisAlignment _renderMainAxis(MainAxisAlignment align) {
-  return switch (align) {
-    MainAxisAlignment.start => RenderMainAxisAlignment.start,
-    MainAxisAlignment.end => RenderMainAxisAlignment.end,
-    MainAxisAlignment.center => RenderMainAxisAlignment.center,
-    MainAxisAlignment.spaceBetween => RenderMainAxisAlignment.spaceBetween,
-    MainAxisAlignment.spaceAround => RenderMainAxisAlignment.spaceAround,
-    MainAxisAlignment.spaceEvenly => RenderMainAxisAlignment.spaceEvenly,
-  };
-}
-
-RenderCrossAxisAlignment _renderCrossAxis(CrossAxisAlignment align) {
-  return switch (align) {
-    CrossAxisAlignment.start => RenderCrossAxisAlignment.start,
-    CrossAxisAlignment.end => RenderCrossAxisAlignment.end,
-    CrossAxisAlignment.center => RenderCrossAxisAlignment.center,
-    CrossAxisAlignment.stretch => RenderCrossAxisAlignment.stretch,
-  };
-}
-
-RenderMainAxisSize _renderMainAxisSize(MainAxisSize size) {
-  return switch (size) {
-    MainAxisSize.min => RenderMainAxisSize.min,
-    MainAxisSize.max => RenderMainAxisSize.max,
-  };
-}
-
 FlexParentData? _flexInfoFor(Widget widget) {
   if (widget is Flexible) {
-    return FlexParentData(
-      flex: widget.flex,
-      fit: widget.fit == FlexFit.tight
-          ? RenderFlexFit.tight
-          : RenderFlexFit.loose,
-    );
+    return FlexParentData(flex: widget.flex, fit: widget.fit);
   }
   if (widget is Spacer && widget.flex != null) {
-    return FlexParentData(flex: widget.flex!, fit: RenderFlexFit.tight);
+    return FlexParentData(flex: widget.flex!, fit: FlexFit.tight);
   }
   return null;
 }

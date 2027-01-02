@@ -5,13 +5,15 @@
 /// plain-text frame (right-trimmed per line). Regenerate after
 /// intentional layout changes with:
 ///
-///   UPDATE_VISUAL_GOLDENS=1 flutter test test/visual_gallery_test.dart
+///   UPDATE_VISUAL_GOLDENS=1 dart test test/visual_gallery_test.dart
 ///
 /// Text frames pin layout, clipping, ellipsizing, and scroll positions;
 /// color-only differences are covered by the component test suites.
 library;
 
 import 'dart:io';
+import 'package:artisanal/tui.dart'
+    show CommandPaletteItem;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/uv.dart' show UvColor, UvStyle;
@@ -19,7 +21,7 @@ import 'package:artisanal_widgets/charting.dart';
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
 Directory _goldenDir() {
   // CI runs from the repo root; local runs may be inside the package.
@@ -60,7 +62,7 @@ Future<void> _expectGolden(
     expected,
     reason:
         'golden mismatch for $name — if intentional, regenerate with '
-        'UPDATE_VISUAL_GOLDENS=1 flutter test test/visual_gallery_test.dart',
+        'UPDATE_VISUAL_GOLDENS=1 dart test test/visual_gallery_test.dart',
   );
 }
 

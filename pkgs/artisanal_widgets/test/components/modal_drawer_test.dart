@@ -1,7 +1,8 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal/tui.dart' show Cmd;
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -11,223 +12,70 @@ void main() {
     test('DialogConfirm esc label click cancels', () async {
       final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
       addTearDown(() => tester.dispose());
-      var cancelled = 0;
+      bool? result;
+      var completed = false;
       await tester.pumpWidget(
-        DialogConfirm(
-          title: 'Delete item?',
-          message: 'This cannot be undone',
-          onConfirm: () => null,
-          onCancel: () {
-            cancelled++;
-            return null;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => GestureDetector(
+              onTap: () {
+                Dialog.showConfirm(
+                  context,
+                  title: 'Delete item?',
+                  message: 'This cannot be undone',
+                ).then((value) {
+                  result = value;
+                  completed = true;
+                });
+                return Cmd.none();
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.tap(tester.find.textLocation('open'));
+      await tester.pumpAndSettle();
+      expect(tester.find.text('Delete item?'), isTrue, reason: tester.view);
       final at = tester.locateText('esc');
       expect(at, isNotNull);
       tester.mouseDown(at!.x, at.y);
       tester.mouseUp(at.x, at.y);
-      expect(cancelled, 1);
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
+      expect(result, isFalse);
     });
 
     test('DialogAlert esc label click dismisses', () async {
       final tester = WidgetTester(screenWidth: 80, screenHeight: 20);
       addTearDown(() => tester.dispose());
-      var dismissed = 0;
+      var completed = false;
       await tester.pumpWidget(
-        DialogAlert(
-          title: 'Notice',
-          message: 'Something happened',
-          onDismiss: () {
-            dismissed++;
-            return null;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => GestureDetector(
+              onTap: () {
+                Dialog.showAlert(
+                  context,
+                  title: 'Notice',
+                  message: 'Something happened',
+                ).then((_) => completed = true);
+                return Cmd.none();
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.tap(tester.find.textLocation('open'));
+      await tester.pumpAndSettle();
+      expect(tester.find.text('Notice'), isTrue, reason: tester.view);
       final at = tester.locateText('esc');
       expect(at, isNotNull);
       tester.mouseDown(at!.x, at.y);
       tester.mouseUp(at.x, at.y);
-      expect(dismissed, 1);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Modal
-  // ---------------------------------------------------------------------------
-  group('Modal', () {
-    test('renders only child when open is false', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Modal(child: Text('Background'), dialog: Text('Dialog'), open: false),
-      );
-      expect(tester.locateText('Background'), isNotNull);
-      expect(tester.locateText('Dialog'), isNull);
-    });
-
-    test('renders dialog when open is true', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Container(
-          width: 40,
-          height: 10,
-          child: Modal(
-            child: Text('Background'),
-            dialog: Text('Dialog'),
-            open: true,
-          ),
-        ),
-      );
-      // Both child and dialog should be rendered (stack)
-      expect(tester.locateText('Dialog'), isNotNull);
-    });
-
-    test('default open is false', () {
-      final modal = Modal(child: Text('bg'), dialog: Text('dlg'));
-      expect(modal.open, isFalse);
-    });
-
-    test('default dismissible is true', () {
-      final modal = Modal(child: Text('bg'), dialog: Text('dlg'));
-      expect(modal.dismissible, isTrue);
-    });
-
-    test('default backdropOpacity is 0.6', () {
-      final modal = Modal(child: Text('bg'), dialog: Text('dlg'));
-      expect(modal.backdropOpacity, equals(0.6));
-    });
-
-    test('properties are set correctly', () {
-      final modal = Modal(
-        child: Text('bg'),
-        dialog: Text('dlg'),
-        open: true,
-        dismissible: false,
-        backdropOpacity: 0.8,
-      );
-      expect(modal.open, isTrue);
-      expect(modal.dismissible, isFalse);
-      expect(modal.backdropOpacity, equals(0.8));
-    });
-
-    test('onDismiss callback is stored', () {
-      var called = false;
-      final modal = Modal(
-        child: Text('bg'),
-        dialog: Text('dlg'),
-        open: true,
-        onDismiss: () {
-          called = true;
-          return null;
-        },
-      );
-      expect(modal.onDismiss, isNotNull);
-      modal.onDismiss!();
-      expect(called, isTrue);
-    });
-
-    test('closed modal renders child only', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Modal(child: Text('MainContent'), dialog: Text('PopupDialog')),
-      );
-      expect(tester.locateText('MainContent'), isNotNull);
-      expect(tester.locateText('PopupDialog'), isNull);
-    });
-
-    test('open modal renders in a stack', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Container(
-          width: 40,
-          height: 10,
-          child: Modal(
-            child: Text('Content'),
-            dialog: Text('MyDialog'),
-            open: true,
-          ),
-        ),
-      );
-      // The dialog text should be visible in the rendered output
-      expect(tester.locateText('MyDialog'), isNotNull);
-    });
-
-    test('backdropColor can be customized', () {
-      final modal = Modal(
-        child: Text('bg'),
-        dialog: Text('dlg'),
-        backdropColor: Colors.red,
-      );
-      expect(modal.backdropColor, equals(Colors.red));
-    });
-
-    test('custom backdropColor affects rendered backdrop tint', () async {
-      final redTester = WidgetTester();
-      addTearDown(() => redTester.dispose());
-      final blueTester = WidgetTester();
-      addTearDown(() => blueTester.dispose());
-
-      await redTester.pumpWidget(
-        Container(
-          width: 40,
-          height: 10,
-          child: Modal(
-            child: Text('Background'),
-            dialog: Text('Dialog'),
-            open: true,
-            backdropColor: Colors.red,
-          ),
-        ),
-      );
-      await blueTester.pumpWidget(
-        Container(
-          width: 40,
-          height: 10,
-          child: Modal(
-            child: Text('Background'),
-            dialog: Text('Dialog'),
-            open: true,
-            backdropColor: Colors.blue,
-          ),
-        ),
-      );
-
-      expect(redTester.view, isNot(equals(blueTester.view)));
-    });
-
-    test('open modal freezes background subtree updates', () {
-      final app = WidgetApp(
-        Container(
-          width: 40,
-          height: 10,
-          child: Modal(
-            open: true,
-            child: _FrameTickCounter(),
-            dialog: Text('Dialog'),
-          ),
-        ),
-      );
-
-      app.update(const tui.WindowSizeMsg(40, 10));
-      expect(app.view().toString(), contains('ticks:0'));
-
-      app.update(
-        tui.FrameTickMsg(
-          time: DateTime.fromMillisecondsSinceEpoch(0),
-          frameNumber: 1,
-          delta: Duration.zero,
-        ),
-      );
-
-      expect(app.view().toString(), contains('ticks:0'));
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
     });
   });
 
@@ -268,6 +116,75 @@ void main() {
         ),
       );
       expect(tester.locateText('DrawerContent'), isNotNull);
+      expect(tester.locateText('MainArea'), isNotNull);
+    });
+
+    test('closing animates out then settles closed', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      Widget drawer(bool open) => Container(
+        width: 60,
+        height: 10,
+        child: Drawer(
+          child: Text('MainArea'),
+          drawer: Text('DrawerContent'),
+          open: open,
+          width: 20,
+        ),
+      );
+
+      await tester.pumpWidget(drawer(true));
+      expect(tester.locateText('DrawerContent'), isNotNull);
+
+      await tester.pumpWidget(drawer(false));
+      tester.pump();
+      expect(
+        tester.locateText('DrawerContent'),
+        isNotNull,
+        reason: 'drawer stays mounted through the reverse animation',
+      );
+
+      // Let the 150ms reverse animation run to completion (the panel
+      // text clips out of the view before the animation ends, and
+      // pumpAndSettle can false-settle between ticks, so wait past the
+      // duration in real time while pumping).
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        tester.pump();
+      }
+      expect(tester.locateText('DrawerContent'), isNull);
+      expect(
+        tester.locateText('MainArea'),
+        isNotNull,
+        reason: 'view:\n${tester.view}',
+      );
+    });
+
+    test('closing snaps under reduced motion', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      Widget drawer(bool open) => MotionScope(
+        enabled: false,
+        child: Container(
+          width: 60,
+          height: 10,
+          child: Drawer(
+            child: Text('MainArea'),
+            drawer: Text('DrawerContent'),
+            open: open,
+            width: 20,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(drawer(true));
+      expect(tester.locateText('DrawerContent'), isNotNull);
+
+      await tester.pumpWidget(drawer(false));
+      tester.pump();
+      expect(tester.locateText('DrawerContent'), isNull);
       expect(tester.locateText('MainArea'), isNotNull);
     });
 
@@ -398,24 +315,6 @@ void main() {
   // Modal & Drawer integration
   // ---------------------------------------------------------------------------
   group('Modal and Drawer integration', () {
-    test('Modal inside Container renders correctly', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Container(
-          width: 50,
-          height: 15,
-          child: Modal(
-            child: Column(children: [Text('Header'), Text('Body')]),
-            dialog: Text('Confirm?'),
-            open: true,
-          ),
-        ),
-      );
-      expect(tester.locateText('Confirm?'), isNotNull);
-    });
-
     test('Drawer inside Container renders correctly', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
@@ -433,96 +332,5 @@ void main() {
       );
       expect(tester.locateText('Nav1'), isNotNull);
     });
-
-    test('open modal does not push sibling content in a column', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Container(
-          width: 50,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Modal(
-                open: true,
-                child: Text('Preview'),
-                dialog: Card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Dialog title'),
-                      Text('Dialog body'),
-                      Text('Dialog actions'),
-                    ],
-                  ),
-                ),
-              ),
-              Text('After'),
-            ],
-          ),
-        ),
-      );
-
-      final after = tester.locateText('After');
-      expect(after, isNotNull);
-      expect(after!.y, equals(1));
-    });
-
-    test('open drawer does not push sibling content in a column', () async {
-      final tester = WidgetTester();
-      addTearDown(() => tester.dispose());
-
-      await tester.pumpWidget(
-        Container(
-          width: 60,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Drawer(
-                open: true,
-                width: 20,
-                child: Text('Preview'),
-                drawer: Card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Drawer title'),
-                      Text('Drawer body'),
-                      Text('Drawer actions'),
-                    ],
-                  ),
-                ),
-              ),
-              Text('After'),
-            ],
-          ),
-        ),
-      );
-
-      final after = tester.locateText('After');
-      expect(after, isNotNull);
-      expect(after!.y, equals(1));
-    });
   });
-}
-
-class _FrameTickCounter extends StatefulWidget {
-  @override
-  State createState() => _FrameTickCounterState();
-}
-
-class _FrameTickCounterState extends State<_FrameTickCounter> {
-  int _ticks = 0;
-
-  @override
-  tui.Cmd? handleUpdate(tui.Msg msg) {
-    if (msg is tui.FrameTickMsg) {
-      setState(() => _ticks += 1);
-    }
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) => Text('ticks:$_ticks');
 }

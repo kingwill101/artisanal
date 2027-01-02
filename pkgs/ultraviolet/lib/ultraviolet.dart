@@ -71,6 +71,12 @@ export 'src/uv/styled_string.dart'
         SgrParam;
 export 'src/uv/layer.dart' show Layer, Compositor, newLayer, LayerHit;
 export 'src/uv/canvas.dart' show Canvas;
+export 'src/uv/ansi_compose.dart'
+    show
+        canComposeStyledStringDirectly,
+        needsCanvasComposition,
+        drawStyledString;
+export 'src/uv/string_padding.dart' show padToSize;
 export 'src/uv/chart.dart'
     show BrailleChartSeries, ChartValueFormatter, drawBrailleChart;
 export 'src/uv/meter.dart' show drawMeter;

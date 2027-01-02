@@ -1,7 +1,7 @@
 import 'package:artisanal/style.dart' show PanelBoxChars, Style;
 
 import '../core/widget.dart';
-import '../framework.dart';
+import '../core/framework.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'text.dart';
 

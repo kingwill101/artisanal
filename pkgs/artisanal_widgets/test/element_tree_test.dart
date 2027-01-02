@@ -13,7 +13,7 @@
 library;
 
 import 'package:artisanal/tui.dart' hide Key;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/style.dart' show Layout;
 import 'package:test/test.dart';

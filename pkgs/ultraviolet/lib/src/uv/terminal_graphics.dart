@@ -215,7 +215,12 @@ Iterable<TerminalGraphicsControl> parseTerminalGraphicsControls(
         : _findC1StringTerminator(value, bodyStart);
     if (bodyEnd == -1) break;
 
-    final sequenceEnd = isEscKittyApc ? bodyEnd + 2 : bodyEnd + 1;
+    // BEL terminates in one code unit; ST takes two (ESC \) in the
+    // 7-bit form and one (0x9C) in the 8-bit form.
+    final terminatorLength = value.codeUnitAt(bodyEnd) == 0x07
+        ? 1
+        : (isEscKittyApc ? 2 : 1);
+    final sequenceEnd = bodyEnd + terminatorLength;
     final parsed = _parseKittyGraphicsControl(
       value.substring(bodyStart, bodyEnd),
       start: i,
@@ -306,6 +311,8 @@ bool mayContainTerminalGraphics(String value) {
   // Short plain-ASCII strings (most cell content) exit on the
   // first pass without ever matching a trigger.
   final length = value.length;
+  // Shortest trigger is 2 code units (\x9fG, \x90q); most cell content is 1.
+  if (length < 2) return false;
   for (var i = 0; i < length; i++) {
     final cu = value.codeUnitAt(i);
     if (cu == 0x1B) {
@@ -464,8 +471,11 @@ TerminalGraphicsControl _parseKittyGraphicsControl(
 }
 
 int _findEscStringTerminator(String value, int start) {
-  for (var i = start; i + 1 < value.length; i++) {
-    if (value.codeUnitAt(i) == 0x1B && value.codeUnitAt(i + 1) == 0x5C) {
+  for (var i = start; i < value.length; i++) {
+    if (value.codeUnitAt(i) == 0x07) return i;
+    if (i + 1 < value.length &&
+        value.codeUnitAt(i) == 0x1B &&
+        value.codeUnitAt(i + 1) == 0x5C) {
       return i;
     }
   }
@@ -474,7 +484,7 @@ int _findEscStringTerminator(String value, int start) {
 
 int _findC1StringTerminator(String value, int start) {
   for (var i = start; i < value.length; i++) {
-    if (value.codeUnitAt(i) == 0x9C) return i;
+    if (value.codeUnitAt(i) == 0x07 || value.codeUnitAt(i) == 0x9C) return i;
   }
   return -1;
 }

@@ -26,6 +26,7 @@ import 'widgets/session_list_dialog.dart';
 import 'widgets/state/build_mode.dart';
 import 'widgets/state/open_code_ui_state.dart';
 import 'widgets/theme_list_dialog.dart';
+import 'widgets/scanner_controller.dart';
 
 // ---------------------------------------------------------------------------
 // Root widget
@@ -51,7 +52,7 @@ class _OpenCodeAppState extends w.State<OpenCodeApp> {
   w.NavigatorState? _navigator;
   late ChatModel _model;
   final _scrollController = w.WidgetScrollController();
-  final _promptController = w.TextFieldController();
+  final _promptController = w.TextEditingController();
   bool _commandPaletteOpen = false;
   String _currentThemeName = openCodeDefaultThemeName;
   List<String> _themeOptions = const [openCodeDefaultThemeName];
@@ -64,7 +65,7 @@ class _OpenCodeAppState extends w.State<OpenCodeApp> {
   );
   final List<tui.ReplayEventPresentation> _recentReplayPresentations =
       <tui.ReplayEventPresentation>[];
-  late final w.SpinnerController _scannerController;
+  late final ScannerController _scannerController;
 
   /// Last known terminal width for responsive sidebar toggles (OpenCode >120).
   int _terminalWidth = ChatModel.sidebarWideBreakpoint;
@@ -88,7 +89,7 @@ class _OpenCodeAppState extends w.State<OpenCodeApp> {
     }
     _currentThemeName = currentOpenCodeThemeName();
     _loadThemeOptions();
-    _scannerController = w.SpinnerController(tui.Spinners.scanner());
+    _scannerController = ScannerController(tui.Spinners.scanner());
     _scannerController.stop();
   }
 

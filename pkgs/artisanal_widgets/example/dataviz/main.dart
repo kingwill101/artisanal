@@ -1,5 +1,5 @@
 // Data Visualization Demo
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Matches the Frankentui ftui-demo-showcase DataViz screen layout:
 //   Top:    Sparklines | Bar Chart (Grouped) | Spectrum Bars (Stacked)
@@ -107,7 +107,7 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final dim = theme.bodySmall.copy()..foreground(theme.muted);
     final c1 = UvColor.rgb(80, 200, 120);
@@ -356,8 +356,11 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
                               children: [
                                 w.Text(
                                   'Heatmap',
-                                  style: widget.theme.bodySmall.copy()
-                                    ..foreground(widget.theme.muted),
+                                  style:
+                                      w.ThemeScope.of(context).bodySmall.copy()
+                                        ..foreground(
+                                          w.ThemeScope.of(context).muted,
+                                        ),
                                 ),
                                 w.Expanded(
                                   child: charting.CustomChart(
@@ -518,8 +521,8 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
 
   /// Gradient legend bar using the same ramp as the heatmap.
   w.Widget _gradientLegend(charting.ChartRamp ramp) {
-    final lblStyle = widget.theme.labelSmall.copy()
-      ..foreground(widget.theme.onBackground);
+    final lblStyle = w.ThemeScope.of(context).labelSmall.copy()
+      ..foreground(w.ThemeScope.of(context).onBackground);
     return w.Row(
       gap: 1,
       children: [
@@ -555,18 +558,20 @@ class _DataVizDemoState extends w.State<DataVizDemo> {
       children: [
         w.Text(
           '$lbl ',
-          style: widget.theme.bodySmall.copy()..foreground(widget.theme.muted),
+          style: w.ThemeScope.of(context).bodySmall.copy()
+            ..foreground(w.ThemeScope.of(context).muted),
         ),
         w.Text(
           '$pct%',
-          style: widget.theme.bodySmall.copy()..foreground(widget.theme.muted),
+          style: w.ThemeScope.of(context).bodySmall.copy()
+            ..foreground(w.ThemeScope.of(context).muted),
         ),
       ],
     );
   }
 
   w.Widget _microPanel(String title, List<double> data, UvColor color) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final dimStyle = theme.bodySmall.copy()..foreground(theme.muted);
     final last = data.isNotEmpty ? data.last : 0.0;
     final value = _norm(last);

@@ -72,8 +72,10 @@ class Select<T> extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final selected = _selectedOption();
     final label = selected?.label ?? placeholder;
-    final style = copyStyle(textStyle ?? theme.bodyMedium)
-      ..foreground(theme.onSurface);
+    final style = copyStyle(
+      textStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
     final content = Row(
       gap: 1,
       children: [

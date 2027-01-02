@@ -1,5 +1,6 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('Row', () {
@@ -402,12 +403,12 @@ void main() {
     });
   });
 
-  group('HBox and VBox aliases', () {
-    test('HBox behaves like Row', () async {
+  group('Row and Column aliases', () {
+    test('Row behaves like Row', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(HBox(gap: 2, children: [Text('A'), Text('B')]));
+      await tester.pumpWidget(Row(gap: 2, children: [Text('A'), Text('B')]));
 
       final aPos = tester.locateText('A');
       final bPos = tester.locateText('B');
@@ -416,11 +417,11 @@ void main() {
       expect(bPos!.x, equals(3));
     });
 
-    test('VBox behaves like Column', () async {
+    test('Column behaves like Column', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      await tester.pumpWidget(VBox(gap: 1, children: [Text('A'), Text('B')]));
+      await tester.pumpWidget(Column(gap: 1, children: [Text('A'), Text('B')]));
 
       final aPos = tester.locateText('A');
       final bPos = tester.locateText('B');

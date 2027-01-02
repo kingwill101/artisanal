@@ -2,10 +2,11 @@ import 'package:artisanal/terminal.dart' as terminal show Key;
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart'
     show KeyMsg, MouseAction, MouseButton, MouseMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
   Future<void> pumpLoose(Widget widget, {int? width, int? height}) {
@@ -51,7 +52,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -66,7 +67,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -86,7 +87,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(TextField(controller: ctrl, autofocus: true));
       expect(ctrl.model.multiline, isFalse);
     });
@@ -97,7 +98,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -136,7 +137,7 @@ void main() {
         final tester = WidgetTester();
         addTearDown(() => tester.dispose());
 
-        final ctrl = TextFieldController();
+        final ctrl = TextEditingController();
         await tester.pumpLoose(
           Container(
             width: 40,
@@ -195,7 +196,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -229,7 +230,7 @@ void main() {
         final tester = WidgetTester(screenWidth: 120, screenHeight: 30);
         addTearDown(() => tester.dispose());
 
-        final ctrl = TextFieldController();
+        final ctrl = TextEditingController();
         await tester.pumpLoose(
           Container(
             width: 120,
@@ -287,7 +288,7 @@ void main() {
       final tester = WidgetTester(screenWidth: 130, screenHeight: 35);
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 130,
@@ -355,7 +356,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -387,7 +388,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -416,7 +417,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -442,7 +443,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -474,7 +475,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 30,
@@ -497,7 +498,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 30,
@@ -539,7 +540,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -583,7 +584,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -633,7 +634,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         Container(
           width: 40,
@@ -706,7 +707,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       final fc = FocusController();
       await tester.pumpLoose(
         Container(
@@ -760,7 +761,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         TextField(controller: ctrl, prompt: '> ', autofocus: true),
       );
@@ -775,7 +776,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpLoose(
         TextField(controller: ctrl, prompt: '> ', autofocus: true),
       );
@@ -799,7 +800,7 @@ void main() {
         final tester = WidgetTester();
         addTearDown(() => tester.dispose());
 
-        final ctrl = TextFieldController();
+        final ctrl = TextEditingController();
         await tester.pumpLoose(
           Container(
             width: 40,
@@ -829,7 +830,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       // Use a narrow container so text must wrap
       await tester.pumpLoose(
         Container(

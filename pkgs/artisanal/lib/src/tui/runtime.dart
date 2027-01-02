@@ -149,6 +149,7 @@ export 'model.dart'
         CompositeModel,
         UpdateResult,
         FrameTickModel,
+        MetricsRenderQuery,
         RenderMetricsModel,
         ReassemblableModel,
         CapturedOutputModel,

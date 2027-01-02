@@ -1,5 +1,5 @@
 // SplitView & Sidebar Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates SplitView (horizontal/vertical with flex ratios),
 // Sidebar (left/right side panels with fixed width).
@@ -27,7 +27,7 @@ class _SplitViewShowcaseState extends w.State<SplitViewShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final onSurface = theme.labelSmall.copy()..foreground(theme.onSurface);
 
@@ -44,31 +44,31 @@ class _SplitViewShowcaseState extends w.State<SplitViewShowcase> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

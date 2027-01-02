@@ -8,7 +8,6 @@ import 'package:artisanal/text_editing.dart'
         TextDecorationRange,
         TextSyntaxBuildResult,
         TextSyntaxDecorationPatch,
-        TextSyntaxSession,
         TextSyntaxSnapshot,
         TextSyntaxProvider,
         TextDocument,
@@ -20,9 +19,7 @@ import 'package:artisanal/text_editing.dart'
         codeInsertIndentedNewline,
         codeToggleBlockComments,
         resolveCodeLanguageProfile,
-        textSyntaxChangeWindow,
-        textSyntaxDecorationLayerKey,
-        textSyntaxDecorationLayerPriority;
+        textSyntaxChangeWindow;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -171,156 +168,65 @@ class CodeEditor extends StatefulWidget {
   State createState() => _CodeEditorState();
 }
 
-class _CodeEditorState extends State<CodeEditor> {
-  static final KeyBinding _toggleCommentBinding = KeyBinding.withHelp(
-    ['ctrl+/', 'ctrl+_'],
-    'ctrl+/',
-    'toggle comments',
-  );
-  static final KeyBinding _toggleBlockCommentBinding = KeyBinding.withHelp(
-    ['alt+shift+a'],
-    'alt+shift+a',
-    'toggle block comment',
-  );
-  TextAreaController? _internalController;
-  late final TextSyntaxSession<void> _syntaxSession;
-  TextAreaController get _controller =>
-      widget.controller ??
-      (_internalController ??= TextAreaController(model: widget.model));
-  TextAreaControllerCoreBridge get _coreBridge =>
-      TextAreaControllerCoreBridge(_controller);
+final KeyBinding _toggleCommentBinding = KeyBinding.withHelp(
+  ['ctrl+/', 'ctrl+_'],
+  'ctrl+/',
+  'toggle comments',
+);
+final KeyBinding _toggleBlockCommentBinding = KeyBinding.withHelp(
+  ['alt+shift+a'],
+  'alt+shift+a',
+  'toggle block comment',
+);
 
-  @override
-  void initState() {
-    super.initState();
-    _syntaxSession = TextSyntaxSession<void>(
-      provider: _CodeEditorSyntaxProvider(),
-    );
-    _controller.addListener(_handleControllerChanged);
-    if (widget.syntaxHighlightingEnabled) {
-      _syncSyntaxDecorations();
-    }
-  }
+/// Creates the code-aware key handler used by [CodeEditor], suitable for
+/// [TextEditor.onKey] when composing a code editor surface directly.
+///
+/// The handler implements auto-pairing, pair backspace, closing-delimiter
+/// alignment, indented newlines, tab indent/outdent, alt+arrow line moves,
+/// alt+shift+arrow line duplication, and the line/block comment toggles,
+/// delegating the actual edits to the core `code*` text operations.
+///
+/// [controller] is read live on every key event, so selection and document
+/// changes made through it are honored. Recreate the handler when
+/// [language] or [indentWidth] changes; [CodeEditor] does so on build.
+FocusKeyCallback codeKeyHandler({
+  required TextAreaController controller,
+  String? language,
+  int indentWidth = 2,
+}) {
+  return _CodeKeyHandler(
+    controller: controller,
+    language: language,
+    indentWidth: indentWidth,
+  ).call;
+}
 
-  @override
-  Cmd? didUpdateWidget(covariant CodeEditor oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      final oldController = oldWidget.controller ?? _internalController;
-      oldController?.removeListener(_handleControllerChanged);
-      if (!identical(oldController, _controller)) {
-        oldController?.clearDecorationLayer(textSyntaxDecorationLayerKey);
-      }
-      _controller.addListener(_handleControllerChanged);
-    }
-    if (oldWidget.model != widget.model && widget.model != null) {
-      _controller.model = widget.model!;
-    }
-    if (!widget.syntaxHighlightingEnabled) {
-      _syntaxSession.clear();
-      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
-    } else if (oldWidget.controller != widget.controller ||
-        oldWidget.model != widget.model ||
-        oldWidget.language != widget.language ||
-        !oldWidget.syntaxHighlightingEnabled) {
-      _syntaxSession.clear();
-      _syncSyntaxDecorations();
-    }
-    return null;
-  }
+final class _CodeKeyHandler {
+  _CodeKeyHandler({
+    required TextAreaController controller,
+    required String? language,
+    required int indentWidth,
+  }) : _controller = controller,
+       _bridge = TextAreaControllerCoreBridge(controller),
+       _language = language,
+       _languageProfile = resolveCodeLanguageProfile(language),
+       _indentWidth = indentWidth < 1 ? 1 : indentWidth;
 
-  @override
-  void dispose() {
-    final controller = widget.controller ?? _internalController;
-    controller?.removeListener(_handleControllerChanged);
-    controller?.clearDecorationLayer(textSyntaxDecorationLayerKey);
-    _internalController?.dispose();
-    super.dispose();
-  }
+  final TextAreaController _controller;
+  final TextAreaControllerCoreBridge _bridge;
+  final String? _language;
+  final CodeLanguageProfile _languageProfile;
+  final int _indentWidth;
 
-  /// Syncs the built-in syntax layer from the session. This
-  /// intentionally bypasses the string-based decoration binding:
-  /// the session already identity-checks the document storage,
-  /// while the binding materialized the whole text (join) on
-  /// every notification just to compare it — seconds per
-  /// keystroke on multi-MB documents.
-  void _syncSyntaxDecorations() {
-    final decorations = _buildSyntaxDecorations('');
-    if (decorations.isEmpty) {
-      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
-      return;
-    }
-    _controller.setDecorationLayer(
-      textSyntaxDecorationLayerKey,
-      decorations,
-      priority: textSyntaxDecorationLayerPriority,
-    );
-  }
-
-  void _handleControllerChanged() {
-    if (!mounted) return;
-    if (widget.syntaxHighlightingEnabled) {
-      _syncSyntaxDecorations();
-    }
-    setState(() {});
-  }
-
-  CodeLanguageProfile get _languageProfile =>
-      resolveCodeLanguageProfile(widget.language);
-
-  ChromaTheme _resolvedSyntaxTheme() {
-    if (widget.syntaxTheme != null) {
-      return widget.syntaxTheme!;
-    }
-
-    return (widget.adaptiveSyntaxTheme ?? AdaptiveChromaTheme.draculaGithub)
-        .resolve(hasDarkBackground: hasDarkBackground);
-  }
-
-  TextAreaStyles _resolvedEditorStyles(Theme theme) {
-    final baseStyles = widget.styles ?? textAreaStylesFromTheme(theme);
-    final syntaxDecorationStyles = SyntaxHighlighter(
-      theme: _resolvedSyntaxTheme(),
-    ).decorationStyles();
-    if (syntaxDecorationStyles.isEmpty) {
-      return baseStyles;
-    }
-
-    return baseStyles.copyWith(
-      focused: baseStyles.focused.copyWith(
-        decorationStyles: <String, Style>{
-          ...baseStyles.focused.decorationStyles,
-          ...syntaxDecorationStyles,
-        },
-      ),
-      blurred: baseStyles.blurred.copyWith(
-        decorationStyles: <String, Style>{
-          ...baseStyles.blurred.decorationStyles,
-          ...syntaxDecorationStyles,
-        },
-      ),
-    );
-  }
-
-  List<TextDecorationRange> _buildSyntaxDecorations(String _) {
-    return _syntaxSession
-        .syncDocument(
-          _controller.document,
-          language: widget.language,
-          change: _controller.consumeLastDocumentChange(),
-        )
-        .decorations;
-  }
-
-  Cmd? _handleCodeEditorKey(KeyMsg msg) {
+  Cmd? call(KeyMsg msg) {
     final key = msg.key;
-    final indentWidth = widget.indentWidth < 1 ? 1 : widget.indentWidth;
 
     if (_handlePairBackspaceKey(key)) {
       return Cmd.none();
     }
 
-    if (_handleClosingDelimiterAlignment(key, indentWidth: indentWidth)) {
+    if (_handleClosingDelimiterAlignment(key, indentWidth: _indentWidth)) {
       return Cmd.none();
     }
 
@@ -333,7 +239,7 @@ class _CodeEditorState extends State<CodeEditor> {
         !key.ctrl &&
         !key.alt &&
         !key.meta) {
-      _insertIndentedNewline(indentWidth: indentWidth);
+      _insertIndentedNewline(indentWidth: _indentWidth);
       return Cmd.none();
     }
 
@@ -343,11 +249,11 @@ class _CodeEditorState extends State<CodeEditor> {
         !key.meta &&
         !_controller.model.hasActiveSnippet) {
       if (key.shift) {
-        _controller.outdentLines(width: indentWidth);
+        _controller.outdentLines(width: _indentWidth);
         return Cmd.none();
       }
       if (_controller.hasSelection) {
-        _controller.indentLines(width: indentWidth);
+        _controller.indentLines(width: _indentWidth);
         return Cmd.none();
       }
     }
@@ -467,7 +373,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final document = _controller.document;
     final result = codeHandleClosingDelimiterAlignment(
       document: document,
-      state: _coreBridge.currentOffsetStateSnapshot(document: document),
+      state: _bridge.currentOffsetStateSnapshot(document: document),
       profile: _languageProfile,
       typed: typed,
       indentWidth: indentWidth,
@@ -476,7 +382,7 @@ class _CodeEditorState extends State<CodeEditor> {
       return false;
     }
 
-    _coreBridge.applyTextCommandResult(result);
+    _bridge.applyTextCommandResult(result);
     return true;
   }
 
@@ -493,14 +399,14 @@ class _CodeEditorState extends State<CodeEditor> {
     final document = _controller.document;
     final result = codeHandlePairBackspace(
       document: document,
-      state: _coreBridge.currentOffsetStateSnapshot(document: document),
+      state: _bridge.currentOffsetStateSnapshot(document: document),
       profile: _languageProfile,
     );
     if (!result.changed) {
       return false;
     }
 
-    _coreBridge.applyTextCommandResult(result);
+    _bridge.applyTextCommandResult(result);
     return true;
   }
 
@@ -517,7 +423,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final document = _controller.document;
     final result = codeHandleAutoPair(
       document: document,
-      state: _coreBridge.currentOffsetStateSnapshot(document: document),
+      state: _bridge.currentOffsetStateSnapshot(document: document),
       profile: _languageProfile,
       typed: typed,
     );
@@ -525,7 +431,7 @@ class _CodeEditorState extends State<CodeEditor> {
       return false;
     }
 
-    _coreBridge.applyTextCommandResult(result);
+    _bridge.applyTextCommandResult(result);
     return true;
   }
 
@@ -533,11 +439,11 @@ class _CodeEditorState extends State<CodeEditor> {
     final document = _controller.document;
     final result = codeInsertIndentedNewline(
       document: document,
-      state: _coreBridge.currentOffsetStateSnapshot(document: document),
+      state: _bridge.currentOffsetStateSnapshot(document: document),
       indentWidth: indentWidth,
-      language: widget.language,
+      language: _language,
     );
-    _coreBridge.applyTextCommandResult(result);
+    _bridge.applyTextCommandResult(result);
   }
 
   void _toggleBlockComments() {
@@ -553,17 +459,101 @@ class _CodeEditorState extends State<CodeEditor> {
 
     final result = codeToggleBlockComments(
       document: document,
-      state: _coreBridge.currentOffsetStateSnapshot(document: document),
+      state: _bridge.currentOffsetStateSnapshot(document: document),
       profile: _languageProfile,
     );
     if (!result.changed) {
       return;
     }
-    _coreBridge.applyTextCommandResult(result);
+    _bridge.applyTextCommandResult(result);
   }
 
   void _toggleLineComments() {
     _controller.toggleLinePrefix(_languageProfile.lineCommentPrefix);
+  }
+}
+
+class _CodeEditorState extends State<CodeEditor> {
+  TextAreaController? _internalController;
+
+  /// Stable provider instance handed to `TextEditor`'s syntax slot;
+  /// keeping it identical across builds lets the editor retain its
+  /// session (and incremental highlighting) between rebuilds.
+  final _CodeEditorSyntaxProvider _syntaxProvider = _CodeEditorSyntaxProvider();
+  TextAreaController get _controller =>
+      widget.controller ??
+      (_internalController ??= TextAreaController(model: widget.model));
+
+  @override
+  void initState() {
+    super.initState();
+    // Rebuilds the preview pane on controller changes; the syntax
+    // layer itself is synced by TextEditor's syntax slot.
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  Cmd? didUpdateWidget(covariant CodeEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final oldController = oldWidget.controller ?? _internalController;
+      oldController?.removeListener(_handleControllerChanged);
+      _controller.addListener(_handleControllerChanged);
+    }
+    if (oldWidget.model != widget.model && widget.model != null) {
+      _controller.model = widget.model!;
+    }
+    return null;
+  }
+
+  @override
+  void dispose() {
+    final controller = widget.controller ?? _internalController;
+    controller?.removeListener(_handleControllerChanged);
+    _internalController?.dispose();
+    super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  CodeLanguageProfile get _languageProfile =>
+      resolveCodeLanguageProfile(widget.language);
+
+  ChromaTheme _resolvedSyntaxTheme(bool hasDarkBackground) {
+    if (widget.syntaxTheme != null) {
+      return widget.syntaxTheme!;
+    }
+
+    return (widget.adaptiveSyntaxTheme ?? AdaptiveChromaTheme.draculaGithub)
+        .resolve(hasDarkBackground: hasDarkBackground);
+  }
+
+  TextAreaStyles _resolvedEditorStyles(Theme theme) {
+    final baseStyles = widget.styles ?? textAreaStylesFromTheme(theme);
+    final syntaxDecorationStyles = SyntaxHighlighter(
+      theme: _resolvedSyntaxTheme(theme.hasDarkBackground),
+    ).decorationStyles();
+    if (syntaxDecorationStyles.isEmpty) {
+      return baseStyles;
+    }
+
+    return baseStyles.copyWith(
+      focused: baseStyles.focused.copyWith(
+        decorationStyles: <String, Style>{
+          ...baseStyles.focused.decorationStyles,
+          ...syntaxDecorationStyles,
+        },
+      ),
+      blurred: baseStyles.blurred.copyWith(
+        decorationStyles: <String, Style>{
+          ...baseStyles.blurred.decorationStyles,
+          ...syntaxDecorationStyles,
+        },
+      ),
+    );
   }
 
   String _highlightedPreview() {
@@ -576,7 +566,7 @@ class _CodeEditorState extends State<CodeEditor> {
           .render('No code yet.');
     }
 
-    final resolvedTheme = _resolvedSyntaxTheme();
+    final resolvedTheme = _resolvedSyntaxTheme(theme.hasDarkBackground);
     return highlightCodeString(
       text,
       language: widget.language,
@@ -586,10 +576,12 @@ class _CodeEditorState extends State<CodeEditor> {
 
   Widget _buildPreviewPane(Theme theme, String previewTitle) {
     final editorTheme = theme.editorTheme;
-    final titleStyle = copyStyle(theme.titleSmall)
-      ..foreground(
-        editorTheme?.inactiveTitleForeground ?? theme.resolvedOnSurfaceVariant,
-      );
+    final titleStyle =
+        copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            editorTheme?.inactiveTitleForeground ??
+                theme.resolvedOnSurfaceVariant,
+          );
 
     return Frame(
       background: editorTheme?.inactiveShellBackground ?? theme.surface,
@@ -632,51 +624,56 @@ class _CodeEditorState extends State<CodeEditor> {
         ? widget.previewTitle
         : '${widget.previewTitle} ${DotChars.middle} ${widget.language}';
 
-    return Column(
-      gap: 1,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextEditor(
-          title: widget.title,
-          controller: _controller,
-          focusController: widget.focusController,
-          focusId: widget.focusId,
-          autofocus: widget.autofocus,
-          enabled: widget.enabled,
-          prompt: widget.prompt,
-          placeholder: widget.placeholder,
-          width: widget.width,
-          height: widget.height,
-          showLineNumbers: widget.showLineNumbers,
-          softWrap: widget.softWrap,
-          useVirtualCursor: widget.useVirtualCursor,
-          keyMap: widget.keyMap,
-          styles: _resolvedEditorStyles(theme),
-          cursor: widget.cursor,
-          showHelpBar: widget.showHelpBar,
-          helpExpanded: widget.helpExpanded,
-          showChrome: widget.showChrome,
-          showDiagnosticBanner: widget.showDiagnosticBanner,
-          headerTrailing: widget.headerTrailing,
-          footer: widget.footer,
-          onChanged: widget.onChanged,
-          onGutterTap: widget.onGutterTap,
-          onHoverPosition: widget.onHoverPosition,
-          onContextMenu: widget.onContextMenu,
-          onSave: widget.onSave,
-          onKey: _handleCodeEditorKey,
-          extraHelpBindings: [
-            _toggleCommentBinding,
-            if (_languageProfile.blockCommentDelimiters != null)
-              _toggleBlockCommentBinding,
-          ],
-          showSaveStatus: widget.showSaveStatus,
-          cleanLabel: widget.cleanLabel,
-          dirtyLabel: widget.dirtyLabel,
-          indentWidth: widget.indentWidth,
-        ),
-        if (widget.showPreview) _buildPreviewPane(theme, previewTitle),
+    return TextEditor(
+      title: widget.title,
+      controller: _controller,
+      focusController: widget.focusController,
+      focusId: widget.focusId,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      prompt: widget.prompt,
+      placeholder: widget.placeholder,
+      width: widget.width,
+      height: widget.height,
+      showLineNumbers: widget.showLineNumbers,
+      softWrap: widget.softWrap,
+      useVirtualCursor: widget.useVirtualCursor,
+      keyMap: widget.keyMap,
+      styles: _resolvedEditorStyles(theme),
+      cursor: widget.cursor,
+      showHelpBar: widget.showHelpBar,
+      helpExpanded: widget.helpExpanded,
+      showChrome: widget.showChrome,
+      showDiagnosticBanner: widget.showDiagnosticBanner,
+      headerTrailing: widget.headerTrailing,
+      footer: widget.footer,
+      onChanged: widget.onChanged,
+      onGutterTap: widget.onGutterTap,
+      onHoverPosition: widget.onHoverPosition,
+      onContextMenu: widget.onContextMenu,
+      onSave: widget.onSave,
+      onKey: codeKeyHandler(
+        controller: _controller,
+        language: widget.language,
+        indentWidth: widget.indentWidth,
+      ),
+      extraHelpBindings: [
+        _toggleCommentBinding,
+        if (_languageProfile.blockCommentDelimiters != null)
+          _toggleBlockCommentBinding,
       ],
+      showSaveStatus: widget.showSaveStatus,
+      cleanLabel: widget.cleanLabel,
+      dirtyLabel: widget.dirtyLabel,
+      indentWidth: widget.indentWidth,
+      belowBody: widget.showPreview
+          ? _buildPreviewPane(theme, previewTitle)
+          : null,
+      syntaxBinding: TextSyntaxBinding(
+        provider: _syntaxProvider,
+        language: widget.language,
+        enabled: widget.syntaxHighlightingEnabled,
+      ),
     );
   }
 }

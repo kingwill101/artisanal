@@ -57,11 +57,16 @@ class MsgResult extends ParseResult {
 /// below: this parser is intentionally a smaller state machine than the UV
 /// event decoder and is not unified with it in this slice. It handles only
 /// 7-bit ESC-prefixed CSI/SS3/X10/SGR input (no 8-bit C1 introducers,
-/// OSC/DCS/kitty keyboard protocols, or terminal report events), which remain
-/// UV-decoder-only.
+/// DCS/kitty keyboard protocols, or most terminal report events), which remain
+/// UV-decoder-only. OSC strings are skipped without emitting keys, and cursor
+/// position reports emit [CursorPositionMsg], mirroring the UV decoder.
 class KeyParser {
   /// Buffer for incomplete escape sequences and input bytes.
   final List<int> _buffer = [];
+
+  /// Extra results queued by a parse step that yields more than one result
+  /// (the ambiguous modified-F3/cursor-position-report CSI `R` case).
+  final List<ParseResult> _pendingResults = [];
 
   /// Timeout duration for escape sequences.
   ///
@@ -77,8 +82,10 @@ class KeyParser {
   /// Whether we're currently in a bracketed paste.
   bool _inBracketedPaste = false;
 
-  /// Buffer for bracketed paste content.
-  final StringBuffer _pasteBuffer = StringBuffer();
+  /// Raw bytes for bracketed paste content, decoded as UTF-8 when the paste
+  /// ends (mirrors the UV stream parser; per-byte `writeCharCode` would
+  /// mangle multi-byte characters into Latin-1).
+  final List<int> _pasteBytes = [];
 
   /// Parses a list of input bytes into Key objects.
   ///
@@ -106,12 +113,23 @@ class KeyParser {
         continue;
       }
 
+      // OSC strings carry no keys for this parser; consume terminated ones
+      // silently and wait out unterminated ones (a lone ESC ] flushes to
+      // Alt+] like the UV decoder, see flush()).
+      final osc = _consumeOscIfPresent();
+      if (osc == _OscStatus.consumed) continue;
+      if (osc == _OscStatus.incomplete) break;
+
       final result = _parseNext();
       if (result == null) {
         // Incomplete sequence, wait for more input
         break;
       }
       results.add(result);
+      if (_pendingResults.isNotEmpty) {
+        results.addAll(_pendingResults);
+        _pendingResults.clear();
+      }
     }
 
     return results;
@@ -127,15 +145,11 @@ class KeyParser {
   List<ParseResult> flush() {
     final results = <ParseResult>[];
     if (_inBracketedPaste) {
-      if (_buffer.isNotEmpty) {
-        for (final byte in _buffer) {
-          _pasteBuffer.writeCharCode(byte);
-        }
-        _buffer.clear();
-      }
+      _pasteBytes.addAll(_buffer);
+      _buffer.clear();
       _inBracketedPaste = false;
-      final content = _pasteBuffer.toString();
-      _pasteBuffer.clear();
+      final content = utf8.decode(_pasteBytes, allowMalformed: true);
+      _pasteBytes.clear();
       results.add(MsgResult(PasteMsg(content)));
       return results;
     }
@@ -144,15 +158,54 @@ class KeyParser {
       results.add(KeyResult(const Key(KeyType.escape)));
       return results;
     }
+    // A lone ESC ] on timeout is Alt+] (the UV decoder's OSC shortcut says
+    // the same); a longer unterminated OSC is dropped silently.
+    if (_buffer.length == 2 && _buffer[0] == 0x1b && _buffer[1] == 0x5d) {
+      _buffer.clear();
+      results.add(
+        KeyResult(const Key(KeyType.runes, runes: [0x5d], alt: true)),
+      );
+      return results;
+    }
     _buffer.clear();
+    _pendingResults.clear();
     return results;
   }
 
   /// Clears any buffered input.
   void clear() {
     _buffer.clear();
+    _pendingResults.clear();
     _inBracketedPaste = false;
-    _pasteBuffer.clear();
+    _pasteBytes.clear();
+  }
+
+  /// Consumes a terminated OSC string (`ESC ] ... BEL|ST`) from the buffer
+  /// without emitting a result.
+  _OscStatus _consumeOscIfPresent() {
+    if (_buffer.length < 2 || _buffer[0] != 0x1b || _buffer[1] != 0x5d) {
+      return _OscStatus.notOsc;
+    }
+    for (var i = 2; i < _buffer.length; i++) {
+      final b = _buffer[i];
+      if (b == 0x07 || b == 0x9c) {
+        // BEL or 8-bit ST terminator.
+        _buffer.removeRange(0, i + 1);
+        return _OscStatus.consumed;
+      }
+      if (b == 0x1b) {
+        if (i + 1 >= _buffer.length) return _OscStatus.incomplete;
+        if (_buffer[i + 1] == 0x5c) {
+          // ST (ESC \) terminator.
+          _buffer.removeRange(0, i + 2);
+          return _OscStatus.consumed;
+        }
+        // A fresh escape ends the unterminated OSC; leave it for parsing.
+        _buffer.removeRange(0, i);
+        return _OscStatus.consumed;
+      }
+    }
+    return _OscStatus.incomplete;
   }
 
   /// Parses the next item from the buffer.
@@ -275,7 +328,7 @@ class KeyParser {
     // Bracketed paste start: ESC [ 200 ~
     if (_matchSequence(sequence, [0x1b, 0x5b, 0x32, 0x30, 0x30, 0x7e])) {
       _inBracketedPaste = true;
-      _pasteBuffer.clear();
+      _pasteBytes.clear();
       return _parseBracketedPaste();
     }
 
@@ -291,20 +344,60 @@ class KeyParser {
       }
     }
 
+    // Cursor position report: ESC [ row ; col R (or ESC [ ? row ; col R).
+    // Bare ESC [ R is F3 on some terminals and stays a key below. A report
+    // in row 1 with a modifier-sized column is ambiguous with modified F3;
+    // mirror the UV decoder and emit both results for that shape.
+    if (sequence.last == 0x52) {
+      final cpr = _cursorPositionResult(sequence);
+      if (cpr != null) return cpr;
+    }
+
     // Parse the sequence for key information
     return KeyResult(_interpretCsiSequence(sequence));
+  }
+
+  /// Parses a cursor position report out of a CSI `R` [sequence], or null
+  /// when the parameters are not a two-part `row;col` report.
+  ParseResult? _cursorPositionResult(List<int> sequence) {
+    var paramsStr = String.fromCharCodes(
+      sequence.sublist(2, sequence.length - 1),
+    );
+    final privateReport = paramsStr.startsWith('?');
+    if (privateReport) paramsStr = paramsStr.substring(1);
+    final parts = paramsStr.split(';');
+    if (parts.length != 2) return null;
+    final row = int.tryParse(parts[0]);
+    final col = int.tryParse(parts[1]);
+    if (row == null || col == null || row < 1 || col < 1) return null;
+
+    final msg = MsgResult(CursorPositionMsg(col - 1, row - 1));
+    final modBits = col - 1;
+    if (!privateReport && row == 1 && modBits <= 0x0f) {
+      _pendingResults.add(msg);
+      return KeyResult(
+        Key(
+          KeyType.f3,
+          shift: modBits & 1 != 0,
+          alt: modBits & 2 != 0,
+          ctrl: modBits & 4 != 0,
+          meta: modBits & 8 != 0,
+        ),
+      );
+    }
+    return msg;
   }
 
   /// Parses X10 mouse protocol: ESC [ M Cb Cx Cy
   ///
   /// D4 input-parity note (intentional legacy-vs-UV differences, not
-  /// unified here): legacy X10 decodes only the basic 2-bit button mask and
-  /// vertical wheel; it has no add-bit (button4/5, 0x80) or horizontal wheel
-  /// (`wheelLeft`/`wheelRight`), reports wheel scrolls as [MouseAction.press]
-  /// with a wheel button, and treats bit 0x20 motion as motion except on
-  /// wheel. UV's `_decodeX10Button` additionally decodes button4/5 and
-  /// horizontal wheel buttons and reports wheel events as `MouseWheelEvent`
-  /// (adapter maps them to [MouseAction.wheel]).
+  /// unified here): legacy X10 decodes only the basic 2-bit button mask; it
+  /// has no add-bit (button4/5, 0x80), reports wheel scrolls as
+  /// [MouseAction.press] with a wheel button, and treats bit 0x20 motion as
+  /// motion except on wheel. The wheel button decode itself matches UV
+  /// (64/65/66/67 = up/down/left/right). UV additionally decodes button4/5
+  /// and reports wheel events as `MouseWheelEvent` (adapter maps them to
+  /// [MouseAction.wheel]).
   ParseResult _parseX10Mouse(List<int> sequence) {
     if (sequence.length < 6) {
       return KeyResult(const Key(KeyType.unknown));
@@ -336,8 +429,14 @@ class KeyParser {
     final wheel = (cb & 0x40) != 0;
 
     if (wheel) {
+      // SGR/X10 wheel buttons 64/65/66/67 are up/down/left/right.
       return (
-        buttonBits == 0 ? MouseButton.wheelUp : MouseButton.wheelDown,
+        switch (buttonBits) {
+          0 => MouseButton.wheelUp,
+          1 => MouseButton.wheelDown,
+          2 => MouseButton.wheelLeft,
+          _ => MouseButton.wheelRight,
+        },
         MouseAction.press,
       );
     }
@@ -394,19 +493,26 @@ class KeyParser {
   ///
   /// D4 input-parity note (intentional legacy-vs-UV differences, not
   /// unified here): legacy SGR maps only the 2-bit button mask to
-  /// left/middle/right (3 becomes `none`), folds any non-zero wheel bit into
-  /// wheelUp/wheelDown, and reports wheel as [MouseAction.press]; it ignores
-  /// SGR `M` motion on wheel buttons. UV's shared `_decodeX10Button` also
-  /// decodes add-bit buttons 4/5, wheelLeft/wheelRight, and maps wheel events
-  /// to [MouseAction.wheel] through `MouseWheelEvent`.
+  /// left/middle/right (3 becomes `none`) and reports wheel as
+  /// [MouseAction.press]; it ignores SGR `M` motion on wheel buttons. The
+  /// wheel button decode itself matches UV (64/65/66/67 =
+  /// up/down/left/right). UV's shared `_decodeX10Button` also decodes
+  /// add-bit buttons 4/5 and maps wheel events to [MouseAction.wheel]
+  /// through `MouseWheelEvent`.
   (MouseButton, MouseAction) _decodeSgrButton(int cb, bool isRelease) {
     final buttonBits = cb & 0x03;
     final motion = (cb & 0x20) != 0;
     final wheel = (cb & 0x40) != 0;
 
     if (wheel) {
+      // SGR/X10 wheel buttons 64/65/66/67 are up/down/left/right.
       return (
-        buttonBits == 0 ? MouseButton.wheelUp : MouseButton.wheelDown,
+        switch (buttonBits) {
+          0 => MouseButton.wheelUp,
+          1 => MouseButton.wheelDown,
+          2 => MouseButton.wheelLeft,
+          _ => MouseButton.wheelRight,
+        },
         MouseAction.press,
       );
     }
@@ -427,10 +533,8 @@ class KeyParser {
 
   /// Parses bracketed paste content.
   ///
-  /// D4 input-parity note (intentional legacy-vs-UV differences, not
-  /// unified here): legacy appends payload bytes with `writeCharCode`, so
-  /// each raw byte becomes one code unit (Latin-1 semantics) instead of
-  /// decoding the payload as UTF-8 like the UV stream parser, and it only
+  /// The payload is accumulated as raw bytes and decoded as UTF-8 with
+  /// malformed sequences replaced, mirroring the UV stream parser; it only
   /// recognizes the 7-bit `ESC [ 201 ~` end marker (not 8-bit CSI `0x9b`).
   /// Partial end-marker detection defers when fewer than 6 bytes remain and
   /// the buffer starts with ESC. On timeout, [flush] emits any accumulated
@@ -452,8 +556,8 @@ class KeyParser {
         if (isEnd) {
           _buffer.removeRange(0, endSeq.length);
           _inBracketedPaste = false;
-          final content = _pasteBuffer.toString();
-          _pasteBuffer.clear();
+          final content = utf8.decode(_pasteBytes, allowMalformed: true);
+          _pasteBytes.clear();
           return MsgResult(PasteMsg(content));
         }
       }
@@ -464,8 +568,9 @@ class KeyParser {
         return null;
       }
 
-      // Add byte to paste buffer
-      _pasteBuffer.writeCharCode(_buffer.removeAt(0));
+      // Accumulate the raw byte; UTF-8 decoding happens at the end marker
+      // so multi-byte characters split across chunks survive.
+      _pasteBytes.add(_buffer.removeAt(0));
     }
 
     return null;
@@ -683,6 +788,10 @@ class KeyParser {
     return Key(KeyType.runes, runes: uni.codePoints(cluster));
   }
 }
+
+/// Outcome of [_consumeOscIfPresent] (kept private so [ParseResult] stays
+/// the only public result type).
+enum _OscStatus { notOsc, consumed, incomplete }
 
 ({int consumed, int rune, bool ok}) _decodeOneRuneAt(List<int> buf, int start) {
   if (start >= buf.length) return (consumed: 0, rune: 0, ok: false);

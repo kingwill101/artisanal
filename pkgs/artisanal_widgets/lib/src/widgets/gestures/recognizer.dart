@@ -61,14 +61,26 @@ abstract class GestureRecognizer {
   /// Commands accumulated from callbacks during the current event.
   final List<Cmd> pendingCmds = [];
 
+  /// Whether a callback was invoked during the current event, even if
+  /// it returned no command. Lets the owning widget surface
+  /// `Cmd.none()` (handled, no effect) instead of letting the gesture
+  /// bubble to ancestors. Cleared by [reset] and by the owner draining
+  /// it after an event.
+  bool handledCurrentEvent = false;
+
   /// The arena this recognizer belongs to, if any.
   GestureArenaManager? _arena;
 
   /// The arena key for this recognizer (assigned by the arena).
   int? _arenaKey;
 
-  /// Adds a command to [pendingCmds] if non-null.
-  void addCmd(Cmd? cmd) {
+  /// Records that a callback produced [cmd] for this event: non-null
+  /// commands join [pendingCmds]; a null result still marks the event
+  /// handled (see [handledCurrentEvent]) so consumption is not lost.
+  /// Pass `handled: false` when no callback was actually invoked
+  /// (e.g. `onTapUp?.call()` with no listener registered).
+  void addCmd(Cmd? cmd, {bool handled = true}) {
+    if (handled) handledCurrentEvent = true;
     if (cmd != null) pendingCmds.add(cmd);
   }
 
@@ -109,6 +121,7 @@ abstract class GestureRecognizer {
     state = GestureRecognizerState.ready;
     initialPosition = null;
     pendingCmds.clear();
+    handledCurrentEvent = false;
   }
 
   /// Cleans up resources. Called when the recognizer is no longer needed.

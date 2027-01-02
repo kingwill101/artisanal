@@ -88,6 +88,11 @@ final class TextPositionDiagnosticsSource extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Drops the retained source text without recomputing diagnostics,
+  /// so a suspended consumer stops pinning the full text. The next
+  /// [sync] with different text recomputes as usual.
+  void dropCachedText() => _lastText = null;
+
   /// Clears the current diagnostics without changing the source text.
   void clear() {
     if (_disposed || _value.isEmpty) return;

@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import '_component_foundation.dart';
+import 'spinner_indicator.dart';
 
 import 'package:artisanal/runtime.dart' show Cmd;
 
-import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart'
     show BlockShades, BrailleChars, Circles, Color, Layout, Style;
 
@@ -158,9 +158,14 @@ class ProgressIndicator extends StatelessWidget {
     final fillStr = fill * filledCount;
     final trackStr = track * (cells - filledCount);
 
-    final fillStyle = copyStyle(Style())..foreground(color ?? theme.primary);
-    final trackStyle = copyStyle(Style())
-      ..foreground(trackColor ?? theme.border);
+    final fillStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(color ?? theme.primary);
+    final trackStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(trackColor ?? theme.border);
 
     final barContent =
         '${fillStyle.render(fillStr)}${trackStyle.render(trackStr)}';
@@ -168,7 +173,10 @@ class ProgressIndicator extends StatelessWidget {
     // Build border-wrapped bar.
     String bar;
     if (showBorder && (borderLeft.isNotEmpty || borderRight.isNotEmpty)) {
-      final bStyle = copyStyle(Style())..foreground(borderColor ?? theme.muted);
+      final bStyle = copyStyle(
+        Style(),
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(borderColor ?? theme.muted);
       final left = borderLeft.isNotEmpty ? bStyle.render(borderLeft) : '';
       final right = borderRight.isNotEmpty ? bStyle.render(borderRight) : '';
       bar = '$left$barContent$right';
@@ -183,8 +191,10 @@ class ProgressIndicator extends StatelessWidget {
     }
 
     final labelText = labelTextEarly!;
-    final resolvedLabelStyle = copyStyle(labelStyle ?? theme.labelSmall)
-      ..foreground(theme.muted);
+    final resolvedLabelStyle = copyStyle(
+      labelStyle ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.muted);
 
     if (labelPosition == ProgressLabelPosition.inside) {
       // Overlay label centered inside the bar. For simplicity, render
@@ -308,8 +318,9 @@ class _LinearProgressIndicatorState extends State<LinearProgressIndicator>
 
   Widget _buildIndeterminate(int width, Theme theme) {
     final chunk = widget.indeterminateChunkSize.clamp(1, width);
-    final fill = copyStyle(Style())..foreground(widget.color ?? theme.primary);
-    final track = copyStyle(Style())
+    final fill = copyStyle(Style(), hasDarkBackground: theme.hasDarkBackground)
+      ..foreground(widget.color ?? theme.primary);
+    final track = copyStyle(Style(), hasDarkBackground: theme.hasDarkBackground)
       ..foreground(widget.backgroundColor ?? theme.border);
 
     final activeCells = List<bool>.filled(width, false);
@@ -328,5 +339,52 @@ class _LinearProgressIndicatorState extends State<LinearProgressIndicator>
     }
 
     return Text(buffer.toString());
+  }
+}
+
+/// Flutter-style circular progress indicator.
+///
+/// When [value] is non-null, renders a determinate glyph.
+/// When [value] is null, renders an animated spinner.
+class CircularProgressIndicator extends StatelessWidget {
+  CircularProgressIndicator({
+    this.value,
+    this.color,
+    this.interval = const Duration(milliseconds: 90),
+    this.active = true,
+    super.key,
+  });
+
+  final double? value;
+  final Color? color;
+  final Duration interval;
+  final bool active;
+
+  static final _spinnerFrames = Spinners.arc.frames;
+  static const List<String> _determinateGlyphs = [
+    Circles.empty,
+    Circles.fill25,
+    Circles.fill50,
+    Circles.fill75,
+    Circles.filled,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (value == null) {
+      return SpinnerIndicator(
+        frames: _spinnerFrames,
+        interval: interval,
+        active: active,
+        color: color,
+      );
+    }
+
+    final theme = ThemeScope.of(context);
+    final clamped = value!.clamp(0.0, 1.0);
+    final index = (clamped * (_determinateGlyphs.length - 1)).round();
+    final style = copyStyle(Style(), hasDarkBackground: theme.hasDarkBackground)
+      ..foreground(color ?? theme.primary);
+    return Text(_determinateGlyphs[index], style: style);
   }
 }

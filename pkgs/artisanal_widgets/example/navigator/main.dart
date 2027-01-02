@@ -1,5 +1,5 @@
 // Navigator Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the Navigator widget for stack-based page navigation.
 // Features push, pop, named routes, push result handling, and popUntil.
@@ -108,7 +108,7 @@ class _HomePageState extends w.State<_HomePage> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     final menuItems = <w.Widget>[];
@@ -154,7 +154,7 @@ class _DetailPage extends w.StatelessWidget {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final t = theme;
+    final t = w.ThemeScope.of(context);
     final label = t.labelSmall.copy()..foreground(t.onBackground);
 
     return w.Container(
@@ -205,7 +205,7 @@ class _ResultPageState extends w.State<_ResultPage> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(
@@ -258,7 +258,7 @@ class _LevelPageState extends w.State<_LevelPage> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final depth = '>' * widget.level;
 
@@ -307,7 +307,7 @@ class _NamedRoutesHomeState extends w.State<_NamedRoutesHome> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(

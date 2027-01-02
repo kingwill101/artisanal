@@ -1,7 +1,7 @@
 import '../core/widget.dart';
-import '../framework.dart';
+import '../core/framework.dart';
 import '../theme/theme_scope.dart' show ThemeScope;
-import '../style.dart';
+import 'package:artisanal/style.dart';
 import 'text.dart';
 
 class Divider extends StatelessWidget {

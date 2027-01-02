@@ -1,5 +1,5 @@
 // RangeSlider Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates RangeSlider mouse and keyboard interactions.
 //
@@ -25,7 +25,7 @@ class _RangeSliderShowcaseState extends w.State<RangeSliderShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(

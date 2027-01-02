@@ -1,4 +1,5 @@
 export 'ansi.dart';
+export 'ansi_compose.dart';
 export 'border.dart';
 export 'buffer.dart';
 export 'chart.dart';
@@ -41,6 +42,7 @@ export 'sixel_drawable.dart';
 export 'stroke.dart';
 export 'style_ops.dart';
 export 'styled_string.dart';
+export 'string_padding.dart';
 export 'tabstop.dart';
 export 'terminal.dart';
 export 'terminal_reader.dart';

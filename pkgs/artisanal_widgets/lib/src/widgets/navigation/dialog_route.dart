@@ -13,7 +13,7 @@ import '../animation/animation_controller.dart' show AnimationController;
 import '../animation/animation_mixin.dart' show AnimationMixin;
 import '../animation/animations.dart' show AnimationStatus;
 import '../animation/curves.dart' show Curves;
-import '../components/overlay.dart' show OverlayEntry;
+import 'overlay.dart' show OverlayEntry;
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/widget.dart';
 import '../focus/focus.dart' show FocusScope;
@@ -27,9 +27,8 @@ import 'route_settings.dart' show RouteSettings;
 
 /// A route that displays a modal dialog with an animated barrier.
 ///
-/// Unlike [ModalRoute] which uses a separate [FadeModalBarrier] with its own
-/// [AnimationController], [DialogRoute] owns the animation and renders both
-/// the barrier and the dialog in a single overlay entry.
+/// [DialogRoute] owns the animation and renders both the barrier and the
+/// dialog in a single overlay entry.
 ///
 /// This provides a more Flutter-like dialog experience with coordinated
 /// barrier and content animation, theme capture, and safe area support.
@@ -185,11 +184,25 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
   void _onStatusChanged(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && _isDismissing) {
       _isDismissing = false;
-      // The reverse animation completed; now pop the route.
+      // The reverse animation completed; now remove this dialog's route.
       // The navigator is an ancestor of this context since this widget
-      // lives inside the navigator's overlay entries.
+      // lives inside the navigator's overlay entries. A route may have
+      // been pushed above this dialog while the reverse ran, so pop()
+      // (which removes the top route) is only correct when this dialog
+      // is still on top; otherwise remove the dialog route itself and
+      // leave the route above it untouched.
       // ignore: use_build_context_synchronously
-      Navigator.of(context).pop();
+      final navigator = Navigator.of(context);
+      // ignore: use_build_context_synchronously
+      final route = Route.of(context);
+      if (route == null) {
+        navigator.pop();
+      } else if (navigator.routes.isNotEmpty &&
+          identical(navigator.routes.last, route)) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
     }
   }
 
@@ -275,6 +288,15 @@ class _DialogFrameState<T> extends State<_DialogFrame<T>> with AnimationMixin {
     // Trap focus inside the dialog so search/prompt TextFields with autofocus
     // claim the caret instead of the field behind the modal (e.g. home prompt).
     dialog = FocusScope(isTrapped: true, child: dialog);
+
+    // Fade the panel in with the barrier (same controller): at reduced
+    // motion the controller snaps, so the panel appears at full opacity.
+    // Floored at 0.01 on the first frame so panel content stays in the
+    // render tree (and findable) while the fade runs.
+    dialog = Opacity(
+      opacity: effectiveOpacity.clamp(0.01, 1.0),
+      child: dialog,
+    );
 
     // -- Assemble stack --
     return Stack(

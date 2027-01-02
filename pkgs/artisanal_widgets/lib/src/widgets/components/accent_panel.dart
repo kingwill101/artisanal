@@ -1,14 +1,18 @@
-import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/style.dart' hide Padding;
+import 'package:artisanal/style.dart' hide Padding;
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 import 'frame.dart';
+import '_disclosure_header.dart';
 
 /// The side on which the accent stripe is drawn.
 enum AccentSide {
@@ -108,21 +112,6 @@ class AccentPanel extends StatefulWidget {
 }
 
 class _AccentPanelState extends State<AccentPanel> {
-  bool _focused = false;
-
-  void _setFocused(bool value) {
-    if (_focused == value) return;
-    setState(() => _focused = value);
-  }
-
-  Cmd? _handleKey(KeyMsg msg) {
-    final key = msg.key;
-    final isActivate =
-        key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate || widget.onExpandChanged == null) return null;
-    return widget.onExpandChanged!.call(!(widget.expanded ?? false));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
@@ -137,7 +126,10 @@ class _AccentPanelState extends State<AccentPanel> {
         widget.padding ?? apTheme?.padding ?? const EdgeInsets.only(left: 1);
 
     // Build the accent stripe
-    final accentStyle = copyStyle(null)..foreground(color);
+    final accentStyle = copyStyle(
+      null,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(color);
     final accentText = List.filled(width, char).join();
     final accent = Text(accentText, style: accentStyle);
 
@@ -146,35 +138,34 @@ class _AccentPanelState extends State<AccentPanel> {
     final isCollapsible = widget.expanded != null;
 
     if (widget.title != null) {
-      final tStyle = copyStyle(widget.titleStyle ?? theme.titleSmall)
-        ..foreground(fg)
-        ..bold();
-      if (_focused) tStyle.underline();
+      final tStyle =
+          copyStyle(
+              widget.titleStyle ?? theme.titleSmall,
+              hasDarkBackground: theme.hasDarkBackground,
+            )
+            ..foreground(fg)
+            ..bold();
 
       Widget header;
       if (isCollapsible) {
-        final chevronStyle = copyStyle(theme.labelMedium)
-          ..foreground(theme.muted);
-        header = GestureDetector(
-          onTap: () => widget.onExpandChanged?.call(!widget.expanded!),
-          child: Row(
-            gap: 1,
-            children: [
-              Text(widget.expanded! ? 'v' : '>', style: chevronStyle),
-              Text(widget.title!, style: tStyle),
-            ],
-          ),
+        final chevronStyle = copyStyle(
+          theme.labelMedium,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(theme.muted);
+        header = DisclosureHeader(
+          glyph: widget.expanded! ? 'v' : '>',
+          title: widget.title!,
+          titleStyle: tStyle,
+          chevronStyle: chevronStyle,
+          tappable: true,
+          wrapFocusable: widget.onExpandChanged != null,
+          onToggle: widget.onExpandChanged == null
+              ? null
+              : () => widget.onExpandChanged!.call(!widget.expanded!),
+          autofocus: widget.autofocus,
+          focusId: widget.focusId,
+          focusController: widget.focusController,
         );
-        if (widget.onExpandChanged != null) {
-          header = Focusable(
-            controller: widget.focusController ?? FocusScope.of(context),
-            focusId: widget.focusId,
-            autofocus: widget.autofocus,
-            onKey: _handleKey,
-            onFocusChange: _setFocused,
-            child: header,
-          );
-        }
       } else {
         header = Text(widget.title!, style: tStyle);
       }

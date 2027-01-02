@@ -9,9 +9,10 @@ import 'dart:typed_data';
 import 'package:artisanal/artisanal.dart' as hosts;
 import 'package:artisanal/terminal.dart' show Ansi;
 import 'package:artisanal/tui.dart' as runtime;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/app.dart';
 
 Uint8List _encodeTestImage() {
   final image = img.Image(width: 4, height: 4);
@@ -121,7 +122,7 @@ void main() {
     test('uses widget-friendly defaults', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
       );
@@ -132,7 +133,7 @@ void main() {
 
     test('host defaults precede widget defaults and caller options', () async {
       runtime.ProgramConfig? seen;
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.custom((config) {
           seen = config;
@@ -150,7 +151,7 @@ void main() {
       'typed widget package defaults enable fullscreen and mouse tracking',
       () {
         final config = runtime.ProgramConfig.resolve(
-          packageDefaults: w.defaultWidgetProgramOptionList,
+          packageDefaults: defaultWidgetProgramOptionList,
         );
         expect(config.altScreen, isTrue);
         expect(config.screenMode, runtime.ScreenMode.fullScreen);
@@ -168,7 +169,7 @@ void main() {
     test('typed options layer over the widget package defaults', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
         options: <runtime.ProgramOption>[
@@ -188,7 +189,7 @@ void main() {
     test('explicit options can disable the widget defaults', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.WidgetApp(_QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
         options: [.inline(), .noMouse(), .signalHandlers(false)],
@@ -204,7 +205,7 @@ void main() {
       final terminal = runtime.StringTerminal();
       final app = w.WidgetApp(_QuitOnInitWidget());
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         app,
         host: runtime.ProgramHost.terminal(terminal),
         imageAutoMode: w.ImageAutoMode.portableFallback,
@@ -218,7 +219,7 @@ void main() {
     test('propagates the app title to startup output by default', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(title: 'Run App Test', home: _QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
       );
@@ -232,7 +233,7 @@ void main() {
     test('caller .title() wins over the inferred app title', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(title: 'Inferred Title', home: _QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
         options: <runtime.ProgramOption>[.title('Caller Title')],
@@ -246,7 +247,7 @@ void main() {
     test('inferred app title survives unrelated caller options', () async {
       final terminal = runtime.StringTerminal();
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(title: 'Inferred Title', home: _QuitOnInitWidget()),
         host: runtime.ProgramHost.terminal(terminal),
         options: <runtime.ProgramOption>[.signalHandlers(false)],
@@ -262,7 +263,7 @@ void main() {
       final terminal = runtime.StringTerminal();
       final controller = w.DebugConsoleController(initiallyVisible: true);
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(
           title: 'Captured Logs',
           debugConsoleController: controller,
@@ -285,7 +286,7 @@ void main() {
         home: _QuitOnInitWidget(),
       );
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         app,
         host: runtime.ProgramHost.terminal(terminal),
         imageAutoMode: w.ImageAutoMode.portableFallback,
@@ -302,7 +303,7 @@ void main() {
 
       addTearDown(controller.dispose);
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(
           title: 'Reloadable App',
           child: w.ReloadHost(
@@ -333,13 +334,13 @@ void main() {
 
       final controller = w.ReloadController();
       addTearDown(controller.dispose);
-      final watcher = await w.ReloadFileWatcher.watch(
+      final watcher = await ReloadFileWatcher.watch(
         controller: controller,
         roots: [tempDir.path],
       );
       addTearDown(watcher.dispose);
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.WidgetApp(
           w.ReloadHost(
             controller: controller,
@@ -365,13 +366,13 @@ void main() {
 
       final controller = w.ReloadController();
       addTearDown(controller.dispose);
-      final watcher = await w.ReloadFileWatcher.watch(
+      final watcher = await ReloadFileWatcher.watch(
         controller: controller,
         roots: [tempDir.path],
       );
       addTearDown(watcher.dispose);
 
-      await w.runWidgetApp(
+      await runWidgetApp(
         w.ArtisanalApp(
           title: 'Watched App',
           child: w.ReloadHost(
@@ -393,8 +394,8 @@ void main() {
     test(
       'serveWidgetApp layers typed options over widget package defaults',
       () async {
-        final server = await w.serveWidgetApp(
-          transport: w.Transport.socket,
+        final server = await serveWidgetApp(
+          transport: Transport.socket,
           port: 0,
           options: <runtime.ProgramOption>[
             .inline(height: 3),
@@ -427,8 +428,8 @@ void main() {
     test(
       'serveWidgetApp + browser transport exposes the browser page',
       () async {
-        final server = await w.serveWidgetApp(
-          transport: w.Transport.browser,
+        final server = await serveWidgetApp(
+          transport: Transport.browser,
           port: 0,
           browserTitle: 'Widget Browser Test',
           appBuilder: () => w.WidgetApp(_QuitOnInitWidget()),
@@ -450,8 +451,8 @@ void main() {
 
     test('serveWidgetApp + browser transport uses session capability image mode by default', () async {
       late w.ArtisanalApp app;
-      final server = await w.serveWidgetApp(
-        transport: w.Transport.browser,
+      final server = await serveWidgetApp(
+        transport: Transport.browser,
         port: 0,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => app = w.ArtisanalApp(
@@ -475,8 +476,8 @@ void main() {
     });
 
     test('serveWidgetApp + browser transport requests image capability reports by default', () async {
-      final server = await w.serveWidgetApp(
-        transport: w.Transport.browser,
+      final server = await serveWidgetApp(
+        transport: Transport.browser,
         port: 0,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.ArtisanalApp(
@@ -513,14 +514,14 @@ void main() {
         );
         final controller = w.ReloadController();
         addTearDown(controller.dispose);
-        final watcher = await w.ReloadFileWatcher.watch(
+        final watcher = await ReloadFileWatcher.watch(
           controller: controller,
           roots: [tempDir.path],
         );
         addTearDown(watcher.dispose);
 
-        final host = await w.serveWidgetApp(
-          transport: w.Transport.browser,
+        final host = await serveWidgetApp(
+          transport: Transport.browser,
           port: 0,
           browserTitle: 'Watched Browser Test',
           appBuilder: () => w.WidgetApp(
@@ -554,8 +555,8 @@ void main() {
     test(
       'serveWidgetApp + socket transport exposes app output over tcp',
       () async {
-        final server = await w.serveWidgetApp(
-          transport: w.Transport.socket,
+        final server = await serveWidgetApp(
+          transport: Transport.socket,
           port: 0,
           options: [.inline(), .noMouse(), .signalHandlers(false)],
           appBuilder: () =>
@@ -581,8 +582,8 @@ void main() {
 
     test('serveWidgetApp + socket transport uses session capability image mode by default', () async {
       late w.WidgetApp app;
-      final server = await w.serveWidgetApp(
-        transport: w.Transport.socket,
+      final server = await serveWidgetApp(
+        transport: Transport.socket,
         port: 0,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => app = w.WidgetApp(
@@ -616,8 +617,8 @@ void main() {
     });
 
     test('serveWidgetApp + socket transport portable image mode skips session capability probes', () async {
-      final server = await w.serveWidgetApp(
-        transport: w.Transport.socket,
+      final server = await serveWidgetApp(
+        transport: Transport.socket,
         port: 0,
         imageAutoMode: w.ImageAutoMode.portableFallback,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
@@ -650,8 +651,8 @@ void main() {
     });
 
     test('serveWidgetApp + socket transport suppresses startup probes for non-ANSI clients', () async {
-      final server = await w.serveWidgetApp(
-        transport: w.Transport.socket,
+      final server = await serveWidgetApp(
+        transport: Transport.socket,
         port: 0,
         supportsAnsi: false,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
@@ -686,14 +687,14 @@ void main() {
         );
         final controller = w.ReloadController();
         addTearDown(controller.dispose);
-        final watcher = await w.ReloadFileWatcher.watch(
+        final watcher = await ReloadFileWatcher.watch(
           controller: controller,
           roots: [tempDir.path],
         );
         addTearDown(watcher.dispose);
 
-        final server = await w.serveWidgetApp(
-          transport: w.Transport.socket,
+        final server = await serveWidgetApp(
+          transport: Transport.socket,
           port: 0,
           options: [.inline(), .noMouse(), .signalHandlers(false)],
           appBuilder: () => w.WidgetApp(
@@ -732,14 +733,14 @@ void main() {
       );
       final controller = w.ReloadController();
       addTearDown(controller.dispose);
-      final watcher = await w.ReloadFileWatcher.watch(
+      final watcher = await ReloadFileWatcher.watch(
         controller: controller,
         roots: [tempDir.path],
       );
       addTearDown(watcher.dispose);
 
-      final host = await w.serveWidgetApp(
-        transport: w.Transport.socket,
+      final host = await serveWidgetApp(
+        transport: Transport.socket,
         port: 0,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.WidgetApp(
@@ -791,14 +792,14 @@ void main() {
       );
       final controller = w.ReloadController();
       addTearDown(controller.dispose);
-      final watcher = await w.ReloadFileWatcher.watch(
+      final watcher = await ReloadFileWatcher.watch(
         controller: controller,
         roots: [tempDir.path],
       );
       addTearDown(watcher.dispose);
 
-      final host = await w.serveWidgetApp(
-        transport: w.Transport.browser,
+      final host = await serveWidgetApp(
+        transport: Transport.browser,
         port: 0,
         options: [.inline(), .noMouse(), .signalHandlers(false)],
         appBuilder: () => w.WidgetApp(

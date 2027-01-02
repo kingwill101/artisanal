@@ -14,7 +14,7 @@ import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart';
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground;
+import '../theme/theme_scope.dart' show ThemeScope;
 
 typedef MarkdownLinkTapCallback = Cmd? Function(String url);
 
@@ -48,6 +48,7 @@ class MarkdownText extends StatefulWidget {
     this.maxWidth,
     this.onLinkTap,
     this.openLinksOnTap = true,
+    this.hasDarkBackground,
     super.key,
   });
 
@@ -92,6 +93,16 @@ class MarkdownText extends StatefulWidget {
   /// Whether links should open in the system browser when clicked.
   final bool openLinksOnTap;
 
+  /// Explicit ambient brightness override for the markdown palette.
+  ///
+  /// When null (the default), brightness resolves from the build
+  /// context in [State.build] (or the element chain for detached
+  /// [view]), falling back to dark when neither is available. Set
+  /// this when rendering detached via [view] (no element tree, for
+  /// example from a parent `build` that calls `.view()` on a fresh
+  /// [MarkdownText]) under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   State createState() => _MarkdownTextState();
 
@@ -105,7 +116,10 @@ class MarkdownText extends StatefulWidget {
       textStyle: textStyle,
       softWrap: softWrap,
       maxWidth: maxWidth,
-      hasDarkBackground: hasDarkBackground,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
       width: width,
     );
   }
@@ -357,6 +371,8 @@ class _MarkdownTextState extends State<MarkdownText>
       textStyle: widget.textStyle,
       softWrap: widget.softWrap,
       maxWidth: widget.maxWidth,
+      hasDarkBackground:
+          widget.hasDarkBackground ?? ThemeScope.of(context).hasDarkBackground,
     );
   }
 }
@@ -368,6 +384,7 @@ class _MarkdownTextRenderObjectWidget extends LeafRenderObjectWidget {
     this.textStyle,
     this.softWrap = true,
     this.maxWidth,
+    this.hasDarkBackground = true,
   });
 
   final String data;
@@ -375,6 +392,7 @@ class _MarkdownTextRenderObjectWidget extends LeafRenderObjectWidget {
   final Style? textStyle;
   final bool softWrap;
   final int? maxWidth;
+  final bool hasDarkBackground;
 
   @override
   RenderObject createRenderObject() {

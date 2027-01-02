@@ -1,6 +1,7 @@
 import 'package:artisanal/uv.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 final class _ReplaceFilter extends BufferFilter {
   @override

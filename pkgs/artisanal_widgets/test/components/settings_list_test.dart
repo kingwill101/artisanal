@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:artisanal/artisanal.dart';
+import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal_widgets/testing.dart';
@@ -523,6 +524,36 @@ void main() {
         expect(directions, [1]);
       },
     );
+
+    test('shift+tab moves focus backwards between search and rows', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+
+      await tester.pumpWidget(
+        ThemeScope(
+          theme: Theme.dark(),
+          child: SettingsList<String>(
+            items: const [
+              SettingsListItem(id: 'scroll', label: 'Scroll speed'),
+            ],
+            onAdjust: (id, direction) => const SettingsListResult.accepted(),
+          ),
+        ),
+      );
+
+      // Search owns focus first (footer hint says Tab moves to editing).
+      expect(tester.find.text('Tab to edit'), isTrue);
+      // Backwards from the first stop wraps to the rows.
+      tester.sendMsg(
+        const KeyMsg(terminal_keys.Key(KeyType.tab, shift: true)),
+      );
+      expect(tester.find.text('←/→ change'), isTrue);
+      // Backwards from the rows returns to the search field.
+      tester.sendMsg(
+        const KeyMsg(terminal_keys.Key(KeyType.tab, shift: true)),
+      );
+      expect(tester.find.text('Tab to edit'), isTrue);
+    });
 
     test(
       'obeys directional bounds and keeps accepted values host-owned',

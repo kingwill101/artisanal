@@ -1,8 +1,8 @@
 import 'package:artisanal/style.dart' hide Padding, Align;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/render_layout.dart';
 import '../rendering/render_object.dart';
-import '../theme/theme.dart' show hasDarkBackground;
 import '_layout_utils.dart';
 
 class IconData {
@@ -26,30 +26,58 @@ class Icons {
 }
 
 class Icon extends LeafRenderObjectWidget {
-  Icon(this.icon, {this.size, this.color, this.style, super.key});
+  Icon(
+    this.icon, {
+    this.size,
+    this.color,
+    this.style,
+    this.hasDarkBackground,
+    super.key,
+  });
 
   final IconData icon;
   final num? size;
   final Color? color;
   final Style? style;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
+  bool get _resolvedHasDarkBackground => resolveHasDarkBackground(
+    override: hasDarkBackground,
+    element: elementOf(this),
+  );
+
   @override
   RenderObject createRenderObject() {
-    return RenderText(text: _render());
+    return RenderText(
+      text: _render(hasDarkBackground: _resolvedHasDarkBackground),
+      textBuilder: (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark),
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    (renderObject as RenderText).text = _render();
+    final rt = renderObject as RenderText;
+    rt
+      ..text = _render(hasDarkBackground: _resolvedHasDarkBackground)
+      ..textBuilder = (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark);
   }
 
   @override
-  Object view() => _render();
+  Object view() => _render(hasDarkBackground: _resolvedHasDarkBackground);
 
-  String _render() {
+  String _render({bool hasDarkBackground = true}) {
     final glyph = icon.glyph;
     final resolvedSize = resolveDimension(size);
-    final resolvedStyle = _resolveIconStyle();
+    final resolvedStyle = _resolveIconStyle(hasDarkBackground);
     final content = resolvedStyle == null ? glyph : resolvedStyle.render(glyph);
 
     if (resolvedSize == null) return content;
@@ -57,7 +85,7 @@ class Icon extends LeafRenderObjectWidget {
     return constrainContent(content, width: resolvedSize, height: resolvedSize);
   }
 
-  Style? _resolveIconStyle() {
+  Style? _resolveIconStyle(bool hasDarkBackground) {
     if (style == null && color == null) return null;
     final resolved = (style ?? Style()).copy();
     if (color != null) {

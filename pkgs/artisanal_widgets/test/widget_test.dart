@@ -1,6 +1,7 @@
 import 'package:artisanal/tui.dart' show Cmd, Msg;
 import 'package:artisanal/style.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/testing.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -11,10 +12,15 @@ void main() {
       expect(w1.id, isNot(equals(w2.id)));
     });
 
-    test('provides theme access', () {
-      final widget = Label('test');
-      expect(widget.theme, isNotNull);
-      expect(widget.theme.primary, isNotNull);
+    test('provides theme access via ThemeScope', () async {
+      final captured = <Theme>[];
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        ThemeScope(theme: Theme.dark(), child: _ThemeCapture(captured)),
+      );
+      expect(captured, isNotEmpty);
+      expect(captured.first.primary, isNotNull);
     });
 
     test('children defaults to empty list', () {
@@ -29,24 +35,27 @@ void main() {
   });
 
   group('Widget message forwarding', () {
-    test('update forwards to children', () {
-      final child = _CounterWidget();
-      final parent = _ParentWidget(children: [child]);
+    test(
+      'plain update does not forward to children (element dispatch owns it)',
+      () {
+        final child = _CounterWidget();
+        final parent = _ParentWidget(children: [child]);
 
-      expect(child.updateCount, equals(0));
+        expect(child.updateCount, equals(0));
 
-      parent.update(const _TestMsg());
+        parent.update(const _TestMsg());
 
-      expect(child.updateCount, equals(1));
-    });
+        expect(child.updateCount, equals(0));
+      },
+    );
 
-    test('update collects commands from children', () {
+    test('plain update returns only own handler command', () {
       final child = _CmdWidget();
       final parent = _ParentWidget(children: [child]);
 
       final (_, cmd) = parent.update(const _TestMsg());
 
-      expect(cmd, isNotNull);
+      expect(cmd, isNull);
     });
 
     test('init collects commands from children', () {
@@ -80,9 +89,9 @@ void main() {
     });
   });
 
-  group('HBox', () {
+  group('Row', () {
     test('joins children horizontally', () {
-      final row = HBox(children: [Label('A'), Label('B'), Label('C')]);
+      final row = Row(gap: 1, children: [Label('A'), Label('B'), Label('C')]);
 
       final output = row.view() as String;
       expect(output, contains('A'));
@@ -91,7 +100,7 @@ void main() {
     });
 
     test('respects gap', () {
-      final row = HBox(gap: 3, children: [Label('A'), Label('B')]);
+      final row = Row(gap: 3, children: [Label('A'), Label('B')]);
 
       final output = row.view() as String;
       // Gap of 3 spaces between A and B
@@ -99,21 +108,21 @@ void main() {
     });
 
     test('empty children returns empty string', () {
-      final row = HBox(children: []);
+      final row = Row(gap: 1, children: []);
       expect(row.view(), equals(''));
     });
 
     test('children are accessible', () {
       final a = Label('A');
       final b = Label('B');
-      final row = HBox(children: [a, b]);
+      final row = Row(gap: 1, children: [a, b]);
       expect(row.children, equals([a, b]));
     });
   });
 
-  group('VBox', () {
+  group('Column', () {
     test('joins children vertically', () {
-      final col = VBox(children: [Label('Line 1'), Label('Line 2')]);
+      final col = Column(children: [Label('Line 1'), Label('Line 2')]);
 
       final output = col.view() as String;
       final lines = output.split('\n');
@@ -121,7 +130,7 @@ void main() {
     });
 
     test('respects gap', () {
-      final col = VBox(gap: 1, children: [Label('A'), Label('B')]);
+      final col = Column(gap: 1, children: [Label('A'), Label('B')]);
 
       final output = col.view() as String;
       final lines = output.split('\n');
@@ -130,7 +139,7 @@ void main() {
     });
 
     test('empty children returns empty string', () {
-      final col = VBox(children: []);
+      final col = Column(children: []);
       expect(col.view(), equals(''));
     });
   });
@@ -248,13 +257,12 @@ void main() {
       expect(modified.error, equals(theme.error));
     });
 
-    test('setTheme changes current theme', () {
-      final original = currentTheme;
-      final newTheme = Theme.light();
-      setTheme(newTheme);
-      expect(currentTheme, equals(newTheme));
-      // Restore
-      setTheme(original);
+    test('copyWith changes brightness resolution', () {
+      final dark = Theme.adaptive();
+      final light = dark.copyWith(hasDarkBackground: false);
+      expect(light.hasDarkBackground, isFalse);
+      expect(light.primary, equals(const AnsiColor(33)));
+      expect(dark.primary, equals(const AnsiColor(39)));
     });
   });
 
@@ -277,11 +285,11 @@ void main() {
   });
 
   group('Composition', () {
-    test('nested HBox and VBox', () {
-      final layout = VBox(
+    test('nested Row and Column', () {
+      final layout = Column(
         children: [
           Label('Header'),
-          HBox(children: [Label('Left'), Label('Right')]),
+          Row(gap: 1, children: [Label('Left'), Label('Right')]),
           Label('Footer'),
         ],
       );
@@ -293,10 +301,10 @@ void main() {
       expect(output, contains('Footer'));
     });
 
-    test('Container with HBox child', () {
+    test('Container with Row child', () {
       final layout = Container(
         padding: const EdgeInsets.symmetric(horizontal: 1),
-        child: HBox(children: [Label('A'), Label('B')]),
+        child: Row(gap: 1, children: [Label('A'), Label('B')]),
       );
 
       final output = layout.view() as String;
@@ -316,9 +324,9 @@ class _CounterWidget extends Widget {
   int updateCount = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     updateCount++;
-    return (this, null);
+    return null;
   }
 
   @override
@@ -327,8 +335,8 @@ class _CounterWidget extends Widget {
 
 class _CmdWidget extends Widget {
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    return (this, Cmd.none());
+  Cmd? handleUpdate(Msg msg) {
+    return Cmd.none();
   }
 
   @override
@@ -351,4 +359,16 @@ class _ParentWidget extends Widget {
 
   @override
   Object view() => children.map((c) => c.view()).join();
+}
+
+class _ThemeCapture extends StatelessWidget {
+  _ThemeCapture(this.captured);
+
+  final List<Theme> captured;
+
+  @override
+  Widget build(BuildContext context) {
+    captured.add(ThemeScope.of(context));
+    return Text('capture');
+  }
 }

@@ -1167,10 +1167,10 @@ final class _GithubCliDashboardState extends w.State<GithubCliDashboard> {
 
   tui.Cmd _goToEdge(bool toBottom) {
     if (_uiState.layoutMode.isFocused) {
-      _detailScrollController.jumpTo(
-        toBottom ? _detailScrollController.maxOffset : 0,
-      );
-      return tui.Cmd.none();
+      return _detailScrollController.animateTo(
+            toBottom ? _detailScrollController.maxOffset : 0,
+          ) ??
+          tui.Cmd.none();
     }
     return _navigation.goToQueueEdge(bottom: toBottom);
   }

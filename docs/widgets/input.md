@@ -78,7 +78,7 @@ and compare the events that reach the child.
 
 <ExampleEmbed category="widgets" slug="block_focus" />
 
-## GestureDetector, MouseRegion and Zone
+## GestureDetector and MouseRegion
 
 Use `GestureDetector` for actions and `MouseRegion` for hover feedback.
 Here the keyboard and mouse invoke the same action. Click the counter or
@@ -127,8 +127,6 @@ Future<void> main() async {
 and the `onDragStart` / `onDragUpdate` / `onDragEnd` sequence. These use
 the tap, double-tap, long-press and drag recognizers under the hood.
 `MouseRegion` reports `onEnter` and `onExit` without requiring a click.
-Use `Zone(zoneId: 'preview', child: …)` to name a region for bounds
-tracking rather than attaching an action.
 
 Wrap a decorative layer in `IgnorePointer(ignoring: true, child: …)` so
 pointer hits pass through to controls underneath. This leaves keyboard
@@ -164,15 +162,32 @@ that scope; read the hub with `KeymapHubScope.of(context)`.
 3. Use `ShortcutsSheet.forHub(hub)` for a reference built from the same
    bindings. `KeymapHubScope` can toggle this sheet for its `helpActionId`.
 
-For an existing `ChordController` setup, install `controller.interceptor`
-and wrap the app in `ChordHost(controller: …, onResolved: …, child: …)`.
-The host reports resolved IDs and provides `ChordScope` so descendants can
-read `ChordController.of(context)`. `WhichKeySlot` works with this setup too.
+Create the hub once, pass it as the program interceptor, and host the app
+with `KeymapHubScope`. Each route registers its own surface:
+
+```dart
+final hub = tui.KeymapHub();
+// Program options: [.intercept(hub)]
+
+KeymapHubScope(
+  hub: hub,
+  onAction: (id, surfaceId) { /* dispatch the resolved action id */ },
+  child: ShortcutSurfaceScope(
+    surfaceId: 'session',
+    bindings: sessionBindings,
+    child: SessionShell(),
+  ),
+)
+```
+
+`KeymapHubScope` reports resolved action IDs through `onAction` and
+provides the hub to descendants, so they can read live pending state with
+`KeymapHubScope.of(context)`. `WhichKeySlot` reads that same pending state.
 
 ## CommandPalette
 
 Use `CommandPalette` when users know an action by name but not its shortcut.
-Wrap the screen in `child`, supply `CommandPaletteItem` entries with labels
+Wrap the screen in `child`, supply `core.CommandPaletteItem` entries (from `package:artisanal/tui.dart`) with labels
 and optional tags, and control `open` from state. Close it in `onDismiss`
 and after dispatching `onSelect`. A palette-level handler takes precedence
 over item callbacks.

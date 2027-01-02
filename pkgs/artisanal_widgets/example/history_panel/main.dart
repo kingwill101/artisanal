@@ -7,7 +7,7 @@
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 
 void main() async {
   final app = WidgetApp(HistoryPanelShowcase());
@@ -42,7 +42,7 @@ class _HistoryPanelShowcaseState extends State<HistoryPanelShowcase> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return Container(
@@ -58,31 +58,31 @@ class _HistoryPanelShowcaseState extends State<HistoryPanelShowcase> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: ScrollView(
+        child: SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: Column(

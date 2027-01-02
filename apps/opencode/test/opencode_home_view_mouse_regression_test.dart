@@ -1,16 +1,17 @@
 import 'package:artisanal/terminal.dart' show KeyType;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/models/chat_model.dart';
 import 'package:opencode/src/opencode/screens/home.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('home view click maps to expected character index', () async {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    final ctrl = TextFieldController();
+    final ctrl = TextEditingController();
     final model = ChatModel(route: AppRoute.home);
 
     await tester.pumpWidget(
@@ -43,7 +44,7 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    final ctrl = TextFieldController();
+    final ctrl = TextEditingController();
     final model = ChatModel(route: AppRoute.home);
 
     await tester.pumpWidget(
@@ -73,7 +74,7 @@ void main() {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    final ctrl = TextFieldController();
+    final ctrl = TextEditingController();
     final model = ChatModel(route: AppRoute.home);
 
     await tester.pumpWidget(

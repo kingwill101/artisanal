@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/scrollbar/main.dart
 
 import 'package:artisanal/style.dart';
@@ -23,8 +23,10 @@ class _ScrollbarDemoState extends w.State<ScrollbarDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
-    final palette = _scrollbarPalette(w.hasDarkBackground);
+    final theme = w.ThemeScope.of(context);
+    final palette = _scrollbarPalette(
+      w.ThemeScope.of(context).hasDarkBackground,
+    );
     return w.Container(
       padding: const w.EdgeInsets.all(1),
       color: theme.background,
@@ -71,7 +73,7 @@ class _ScrollbarDemoState extends w.State<ScrollbarDemo> {
                 end: palette.hoverThumbEnd,
               ),
               hoverThumbChar: ' ',
-              child: w.ScrollView(
+              child: w.SingleChildScrollView(
                 controller: _controller,
                 handleKeys: true,
                 child: w.Column(gap: 1, children: _buildItems(theme)),

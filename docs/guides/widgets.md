@@ -55,7 +55,8 @@ Most widget apps use `package:artisanal_widgets/app.dart` for the app shell,
 runner, and hosting APIs, plus `package:artisanal_widgets/widgets.dart` for
 widgets. Focused libraries are also
 available for [charting](#chart-widgets), [editors](#input-widgets),
-[selection](#selection-widgets), and [testing](#widget-testing).
+[selection](#selection-widgets), [testing](#widget-testing), and
+[themes](#theme-system).
 
 The core `artisanal` package does not re-export widget APIs; this keeps the
 package dependency graph one-way.
@@ -83,8 +84,6 @@ abstract class Widget implements Model {
   /// Whether this widget can receive keyboard focus.
   bool get focusable => false;
 
-  /// Access the current theme.
-  Theme get theme => currentTheme;
 }
 ```
 
@@ -110,7 +109,7 @@ Use `WidgetApp` to render widgets through the element tree (required for
 import 'package:artisanal/tui.dart';
 import 'package:artisanal_widgets/app.dart';
 
-final app = WidgetApp(MyRoot(), scanZones: true);
+final app = WidgetApp(MyRoot());
 runProgram(
   app,
   options: [.mouseAllMotion()],
@@ -200,7 +199,9 @@ await runWidgetApp(
 );
 ```
 
-Set `scanZones: true` when you want automatic zone scanning at the root.
+Mouse events dispatch through render-tree hit-testing by default
+(`useHitTesting: true`); set `useHitTesting: false` only when you need the
+older zone-based dispatch fallback.
 Use `debugRebuilds: true` to log dirty element rebuilds.
 
 For one diagnostics overlay shared with raw `artisanal` programs, configure
@@ -487,7 +488,7 @@ class _CounterState extends State<Counter> {
 | Feature | TEA `Model` | `Widget` / `StatefulWidget` |
 |---------|-------------|-----------------------------|
 | Message handling | Override `update(Msg)` directly | Override `handleUpdate(Msg)`; base `update()` fans out to children automatically |
-| State update | Return a new model instance | Return `(this, null)` from `handleUpdate`; for `StatefulWidget`, call `setState(() { ... })` |
+| State update | Return a new model instance | Return `null` from `handleUpdate` (mutate in place); for `StatefulWidget`, call `setState(() { ... })` |
 | Runner | `runProgram(model)` | `runWidgetApp(WidgetApp(root))` or `runWidgetApp(ArtisanalApp(...))` |
 | `view()` return type | `String` or `View` (ANSI output) | `Widget` subtree (further traversed by element tree); `StatelessWidget.build()` returns a `Widget` |
 | Theme access | Manual | Built-in `theme` getter; `BuildContext` for `InheritedWidget` ancestors |
@@ -567,23 +568,23 @@ class MyWidget extends Widget {
   int count = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     return switch (msg) {
       KeyMsg(key: Key(type: KeyType.up)) => _increment(),
       KeyMsg(key: Key(type: KeyType.down)) => _decrement(),
-      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => (this, Cmd.quit()),
-      _ => (this, null),
+      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => Cmd.quit(),
+      _ => null,
     };
   }
 
-  (Widget, Cmd?) _increment() {
+  Cmd? _increment() {
     count++;
-    return (this, null);
+    return null;
   }
 
-  (Widget, Cmd?) _decrement() {
+  Cmd? _decrement() {
     count--;
-    return (this, null);
+    return null;
   }
 }
 ```
@@ -684,31 +685,37 @@ final theme = Theme.adaptive();
 
 Automatically switches between light and dark based on terminal background detection. Uses `AdaptiveColor` for all color slots.
 
-### Global Theme State
+#### Theme presets (`themes.dart`)
+
+Generated color presets live behind their own entrypoint,
+`package:artisanal_widgets/themes.dart`, deliberately outside the main
+`widgets.dart` surface:
 
 ```dart
-// Get the current theme
-Theme get currentTheme;
+import 'package:artisanal_widgets/themes.dart';
 
-// Check if terminal has dark background
-bool get hasDarkBackground;
-
-// Set a custom theme
-void setTheme(Theme theme);
-
-// Update dark background state manually
-void setHasDarkBackground(bool value);
-
-// Update from hex color (automatic luminance detection)
-void updateThemeFromBackground(String? hex);
+final theme = PresetThemes.dracula();
 ```
+
+Pass the result anywhere a `Theme` is accepted (for example `ArtisanalApp`
+or `ThemeScope`).
+
+### Reading and Providing the Theme
+
+There are no global theme variables. Read the ambient theme in `build`
+with `ThemeScope.of(context)` (falling back to `Theme.adaptive()`), and
+pass a custom theme at the app root with `ThemeScope` or `ArtisanalApp`
+(`theme:` / `darkTheme:` / `themeBuilder:`). Dark-background detection is
+owned by `WidgetApp`: pass `initialHasDarkBackground:` to seed it, and
+the app updates it from the terminal background thereafter.
 
 ### Accessing Theme in Widgets
 
 ```dart
-class MyWidget extends Widget {
+class MyWidget extends StatelessWidget {
   @override
-  Object view() {
+  Widget build(BuildContext context) {
+    final theme = ThemeScope.of(context);
     return Column(children: [
       Text('Title', style: theme.titleLarge),
       Text('Subtitle', style: theme.titleSmall),
@@ -722,20 +729,11 @@ class MyWidget extends Widget {
 
 ### Terminal Background Detection
 
-Widgets automatically handle `BackgroundColorMsg` to update the theme state:
-
-```dart
-// In Widget.update() (automatic):
-if (msg is BackgroundColorMsg) {
-  updateThemeFromBackground(msg.hex);
-}
-```
-
-The luminance calculation uses the standard formula:
-```dart
-final lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
-_hasDarkBackground = lum < 0.5;
-```
+`WidgetApp` handles `BackgroundColorMsg`: it derives luminance from the
+reported hex color and flips its dark-background state, which rebuilds
+the media and theme scopes. Seed the initial state with
+`WidgetApp(initialHasDarkBackground: …)`; there is no app-side update
+call to make.
 
 ### AdaptiveColor
 
@@ -760,7 +758,8 @@ final customTheme = Theme.dark().copyWith(
   titleLarge: Style().bold().foreground(BasicColor('#ff5500')),
 );
 
-setTheme(customTheme);
+// Pass it at the app root: ThemeScope(theme: customTheme, child: …)
+// or ArtisanalApp(theme: customTheme, home: …).
 ```
 
 ---
@@ -775,14 +774,14 @@ Implemented layout widgets are grouped as follows:
 
 - **Core text/display:** `Text`, `Text.rich`, `RichText`, `Label`, `Icon`,
   `MarkdownText`, `AsciiText`, `StyledAsciiText`, `Image`
-- **Flex/layout primitives:** `Flex`, `Row`, `Column`, `HBox`, `VBox`, `Wrap`,
+- **Flex/layout primitives:** `Flex`, `Row`, `Column`, `Wrap`,
   `Spacer`, `Flexible`, `Expanded`, `Divider`, `VerticalDivider`
 - **Sizing/alignment:** `Container`, `Padding`, `Align`, `Center`, `SizedBox`,
   `ConstrainedBox`, `LimitedBox`, `OverflowBox`, `SizedOverflowBox`,
   `ShrinkWrap`, `Positioned`, `Stack`
 - **Decorators/effects:** `Opacity`, `Tint`, `AnimatedTint`, `FadeTint`,
   `ColoredBox`, `DecoratedBox`, `ClipRect`, `Transform`, `Visibility`
-- **Event wrappers/utilities:** `GestureDetector`, `MouseRegion`, `Zone`,
+- **Event wrappers/utilities:** `GestureDetector`, `MouseRegion`,
   `KeyboardListener`, `BlockFocus`, `IgnorePointer`, `Builder`,
   `LayoutBuilder`, `TUIErrorWidget`, `ErrorThrowingWidget`
 
@@ -1804,7 +1803,7 @@ ScrollBehaviorScope(
 )
 ```
 
-`Viewport`, `SingleChildScrollView`, `ScrollView`, `ListView`,
+`Viewport`, `SingleChildScrollView`, `ListView`,
 `VirtualListView`, `Scrollbar`, `GitDiffViewer`, and `DiffReviewViewport`
 consume the scope. Their optional `scrollBehavior` overrides the scope.
 Without either, their existing wheel defaults remain unchanged.
@@ -1835,21 +1834,14 @@ Scroll controllers:
 before its first layout. The requested offset is clamped once viewport and
 content extents are known.
 
-### ScrollView
-
-Renders a single child into a scrollable viewport:
-
-```dart
-final controller = WidgetScrollController();
-
-Container(
-  height: 20,
-  child: ScrollView(
-    controller: controller,
-    child: content,
-  ),
-)
-```
+Programmatic animated scrolling is opt-in: `WidgetScrollController.animateTo`
+schedules per-frame ticks (forward `ScrollAnimateTickMsg`s to
+`handleAnimateTick` from your update handler) and snaps instantly when
+animations are disabled. Through a receiver statically typed as the
+`ScrollController` interface, `animateTo` resolves to the extension fallback
+and jumps instantly instead — keep the concrete `WidgetScrollController`
+type. See
+[animation.md → Spinners, progress, and programmatic scrolling](../behaviors/animation.md#spinners-progress-and-programmatic-scrolling).
 
 ### SingleChildScrollView
 
@@ -1941,7 +1933,7 @@ Container(
   height: 12,
   child: Scrollbar(
     controller: controller,
-    child: ScrollView(
+    child: SingleChildScrollView(
       controller: controller,
       child: content,
     ),
@@ -1993,7 +1985,7 @@ Container(
       start: theme.primary,
       end: theme.secondary,
     ),
-    child: ScrollView(
+    child: SingleChildScrollView(
       controller: controller,
       child: content,
     ),
@@ -2005,7 +1997,7 @@ Container(
 
 ### List and Scroll Keyboard Navigation
 
-All scroll widgets (`ScrollView`, `SingleChildScrollView`, `ListView`,
+All scroll widgets (`SingleChildScrollView`, `ListView`,
 `VirtualListView`) respond to the same keyboard shortcuts when focused:
 
 | Key | Action |
@@ -2022,7 +2014,7 @@ All scroll widgets (`ScrollView`, `SingleChildScrollView`, `ListView`,
 **Customizing scroll speed:**
 
 ```dart
-ScrollView(
+SingleChildScrollView(
   controller: controller,
   mouseWheelDelta: 5,  // scroll 5 rows per wheel tick instead of 3
   child: content,
@@ -2038,7 +2030,7 @@ final focus = FocusController();
 
 Focusable(
   controller: focus,
-  child: ScrollView(
+  child: SingleChildScrollView(
     controller: scrollController,
     child: content,
   ),
@@ -2172,9 +2164,7 @@ continuation key. The hub tracks pending sequences and exposes them via
 ## Components Widgets
 
 Higher-level widgets built from layout primitives. These are exported from
-the stable `package:artisanal_widgets/widgets.dart` entrypoint. The older
-`package:artisanal_widgets/artisanal_widgets.dart` import remains available as
-the broader experimental compatibility surface.
+the stable `package:artisanal_widgets/widgets.dart` entrypoint.
 
 **Naming note:** `AlertBox`, `PanelBox`, and `ListTile` are used to avoid
 collisions with bubbles components that expose `Alert`, `Panel`, and `ListItem`.
@@ -2202,12 +2192,12 @@ Implemented component widgets and companion types include:
 - **Buttons/actions:** `Button`, `ElevatedButton`, `FilledButton`,
   `TextButton`, `OutlinedButton`, `IconButton`, `KeyHint`, `HelpView`,
   `DebugConsole`, `Wizard`, `WizardFormStep`, `FilePicker`, `CommandPalette`,
-  `CommandPaletteItem`, `CommandPaletteMatch`, `CommandPaletteController`,
+  `core.CommandPaletteItem`, `CommandPaletteMatch`, `core.CommandPaletteController`,
   `DialogSelect`, `DialogSelectItem`, `SettingsList`, `SettingsListItem`,
   `SettingsListResult`
 - **Surfaces/feedback:** `Frame`, `Card`, `PanelBox`, `AccentPanel`,
-  `StatusBar`, `AlertBox`, `Toast`, `Badge`
-- **Navigation/layout components:** `Tabs`, `TabItem`, `Tooltip`, `Modal`,
+  `StatusBar`, `AlertBox`, `Badge`
+- **Navigation/layout components:** `Tabs`, `TabItem`, `Tooltip`,
   `Drawer`, `Sidebar`, `SplitView`, `ScrollArea`
 - **Selection/form rows:** `ListTile`, `CheckboxListTile`, `SwitchListTile`,
   `RadioListTile`, `ExpansionTile`, `Accordion`, `Select`, `SelectOption`,
@@ -2219,7 +2209,7 @@ Implemented component widgets and companion types include:
   `RangeValues`, `ProgressIndicator`, `LinearProgressIndicator`,
   `SpinnerIndicator`, `CircularProgressIndicator`, `Checkbox`, `Radio`,
   `Switch`
-- **Overlay/debug helpers:** `Overlay`, `OverlayEntry`, `FadeModalBarrier`,
+- **Overlay/debug helpers:** `Overlay`, `OverlayEntry`,
   `DebugOverlay`, `PerformanceOverlay`, `GitDiffViewer`, `GitDiffController`
 
 ### Controlled disclosure
@@ -2321,7 +2311,7 @@ PanelBox(
 )
 ```
 
-### AlertBox and Toast
+### AlertBox
 
 ```dart
 AlertBox(
@@ -2330,7 +2320,8 @@ AlertBox(
   variant: AlertVariant.warning,
 )
 
-Toast(message: 'Saved', variant: AlertVariant.success)
+// Rounded preset for a brief confirmation:
+AlertBox.toast(message: 'Saved', variant: AlertVariant.success)
 ```
 
 ### Tabs
@@ -2361,16 +2352,12 @@ Passive hover requires `MouseMode.allMotion` when you launch widgets through
 `Program` or `runProgram()` directly. The higher-level `runWidgetApp()` helper
 already enables that mode by default.
 
-### Modal and Drawer
+### Drawer and dialogs
+
+`Drawer` is a slide-out panel over a dimmed backdrop (`side`, `width`, and
+`dismissible` shape it):
 
 ```dart
-Modal(
-  open: isOpen,
-  onDismiss: () => Cmd.message(CloseModalMsg()),
-  child: content,
-  dialog: Card(child: Text('Dialog')),
-)
-
 Drawer(
   open: isOpen,
   onDismiss: () => Cmd.message(CloseDrawerMsg()),
@@ -2379,12 +2366,31 @@ Drawer(
 )
 ```
 
+For dialogs that must be answered before continuing, use the
+`Dialog.showAlert` / `Dialog.showConfirm` / `Dialog.showPrompt` convenience
+statics, or `Dialog.show` for a custom `Dialog` panel presented
+as a route. See [dialogs.md](../widgets/dialogs.md) for the full dialog and
+overlay API:
+
+```dart
+final approved = await Dialog.showConfirm(context, title: 'Publish?');
+final name = await Dialog.showPrompt(context, title: 'Project name');
+await Dialog.showAlert(context, title: 'Saved', message: 'Done.');
+```
+
 ### ProgressIndicator and SpinnerIndicator
 
 ```dart
 ProgressIndicator(value: 0.4, showLabel: true)
 SpinnerIndicator()
+CircularProgressIndicator(value: 0.4) // value: null renders an animated arc spinner
 ```
+
+`SpinnerIndicator` accepts `frames` (default `Spinners.line.frames`),
+`interval`, `active`, `color`, `textStyle`, and `startIndex`, and freezes on
+a stable frame under reduced motion. In a status bar,
+`StatusItem.animatedSpinner()` provides the same self-animating spinner
+without a host-fed frame index.
 
 ### Checkbox, Radio, Switch, Select
 
@@ -2427,7 +2433,7 @@ ScrollArea(height: 6, showScrollbar: true, child: longContent)
 Navigation is provided by a Flutter-like route stack API:
 
 - `Navigator` and `NavigatorState`
-- `Route`, `PageRoute`, `ModalRoute`, `RouteSettings`
+- `Route`, `PageRoute`, `DialogRoute`, `RouteSettings`
 - `NavigatorObserver`, `LoggingNavigatorObserver`
 - `PopBehavior` for keyboard-driven pop behavior
 
@@ -2655,8 +2661,14 @@ animation API see **[animation.md](../behaviors/animation.md)**.
 
 - `AnimationController`, `AnimationMixin`, `AnimationTickMsg`
 - `AnimatedBuilder`, `ListenableBuilder`, `ValueListenableBuilder`
-- `ImplicitlyAnimatedWidget`, `AnimatedWidgetBaseState`
+- `ImplicitlyAnimatedWidget`, `AnimatedWidgetBaseState`, `AnimatedOpacity`
+- Core motions (`SpringMotion`, `TransitionMotion`, `DelayedMotion`,
+  `SequenceMotion`, `ParallelMotion`, `PingPongMotion`) driven through
+  `AnimationController.animateWith` or `AnimationTimelineStep.motion`
 - `Tween`, `CurveTween`, `TweenSequence`, and standard `Curves`
+- Framework-wide reduced motion via `disableAnimations` (app parameter and
+  setter, environment variables, `MotionScope`, `WidgetTester`) — see
+  [animation.md → Reduced motion](../behaviors/animation.md#reduced-motion-disableanimations)
 
 ```dart
 class PulseLabel extends StatefulWidget {
@@ -2687,43 +2699,6 @@ class _PulseLabelState extends State<PulseLabel> with AnimationMixin {
 
 ---
 
-## Widget Testing
-
-Artisanal Widgets ships dedicated testing infrastructure. Import
-`package:artisanal_widgets/testing.dart` to access the harness.
-
-```dart
-import 'package:artisanal_widgets/testing.dart';
-import 'package:test/test.dart';
-
-void main() {
-  test('counter increments', () async {
-    final tester = WidgetTester(CounterWidget());
-    await tester.pump();
-    tester.expect(find.text('0'), findsOneWidget);
-
-    await tester.sendKey(Key(type: KeyType.up));
-    tester.expect(find.text('1'), findsOneWidget);
-  });
-}
-```
-
-Key testing types:
-
-| Type | File | Purpose |
-|------|------|---------|
-| `WidgetTester` | `widget_testing.dart` | Drive widget builds, dispatch msgs, assert on output |
-| `WidgetGauntlet` | `widget_gauntlet.dart` | Stress-test a widget under varied sizes and inputs |
-| `WidgetStorm` | `widget_storm.dart` | Fuzz builds with random message sequences |
-| `FlickerAnalyzer` | `flicker_analyzer.dart` | Detect render-frame visual instability |
-| `HarnessArtifactManifest` | `harness_artifacts.dart` | Record / replay widget render artifacts in CI |
-| `ManualClock` | `harness_artifacts.dart` | Override `DateTime.now()` for deterministic timing |
-
-For full harness configuration, `HarnessArtifactManifest` CI integration, and
-all `WidgetGauntlet`/`WidgetStorm` options see **[testing.md](testing.md)**.
-
----
-
 ## Creating Custom Widgets
 
 ### Basic Custom Widget
@@ -2734,12 +2709,14 @@ class Counter extends Widget {
   int count = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    return switch (msg) {
-      KeyMsg(key: Key(type: KeyType.up)) => (this..count++, null),
-      KeyMsg(key: Key(type: KeyType.down)) => (this..count--, null),
-      _ => (this, null),
-    };
+  Cmd? handleUpdate(Msg msg) {
+    switch (msg) {
+      case KeyMsg(key: Key(type: KeyType.up)):
+        count++;
+      case KeyMsg(key: Key(type: KeyType.down)):
+        count--;
+    }
+    return null;
   }
 
   @override
@@ -2936,27 +2913,17 @@ Messages flow through the widget tree in a specific order:
 3. **Parent handles the message itself** (via `handleUpdate`)
 4. **Commands from all handlers are batched**
 
+Child-first dispatch is the element tree's job (`Element.dispatch` walks
+children before the parent). The plain-Model `Widget.update` therefore only
+handles theme detection and delegates to `handleUpdate`, which returns just
+the `Cmd?` to schedule (or `null` for none) — widget state mutates in place:
+
 ```dart
 // In Widget.update() (simplified):
 (Model, Cmd?) update(Msg msg) {
-  final cmds = <Cmd>[];
-
-  // 1. Handle background color detection
-  if (msg is BackgroundColorMsg) {
-    updateThemeFromBackground(msg.hex);
-  }
-
-  // 2. Forward to all children
-  for (final child in children) {
-    final (_, cmd) = child.update(msg);
-    if (cmd != null) cmds.add(cmd);
-  }
-
-  // 3. Handle own messages
-  final (newWidget, cmd) = handleUpdate(msg);
-  if (cmd != null) cmds.add(cmd);
-
-  return (newWidget, cmds.isEmpty ? null : Cmd.batch(cmds));
+  // The element tree has already dispatched to children; handle this
+  // widget's own message and return its command.
+  return (this, handleUpdate(msg));
 }
 ```
 
@@ -2971,10 +2938,10 @@ class Parent extends Widget {
   List<Widget> get children => [child1, child2];
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     // This runs AFTER child1 and child2 have handled the message
     print('Parent handling: $msg');
-    return (this, null);
+    return null;
   }
 }
 ```
@@ -2989,64 +2956,22 @@ When a `KeyMsg` arrives:
 
 ## Focus Management
 
-### FocusableWidget Mixin
+### Focusable
+
+Wrap a focusable subtree in `Focusable(child: …, autofocus: …, onKey: …)`.
+It owns its focused state and reports key messages while focused through
+`onKey`, focus changes through `onFocusChange`, and gains/losses through
+`onFocus`/`onBlur`. Pass a shared `FocusController` and `focusId` when
+several focusables are managed together:
 
 ```dart
-class TextInput extends Widget with FocusableWidget {
-  String value = '';
-
-  @override
-  void onFocus() {
-    super.onFocus();
-    // Input received focus
-  }
-
-  @override
-  void onBlur() {
-    super.onBlur();
-    // Input lost focus
-  }
-
-  @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    if (!focused) return (this, null);
-
-    return switch (msg) {
-      KeyMsg(key: Key(type: KeyType.runes, :final runes)) => (
-        this..value += String.fromCharCodes(runes),
-        null,
-      ),
-      KeyMsg(key: Key(type: KeyType.backspace)) when value.isNotEmpty => (
-        this..value = value.substring(0, value.length - 1),
-        null,
-      ),
-      _ => (this, null),
-    };
-  }
-
-  @override
-  Object view() {
-    final style = focused 
-        ? Style().foreground(theme.primary) 
-        : Style().foreground(theme.muted);
-    return Text('> $value${focused ? '█' : ''}', style: style);
-  }
-}
+Focusable(
+  autofocus: true,
+  onKey: (msg) { /* handle keys while focused */ return null; },
+  onFocusChange: (focused) { /* rebuild with focused styling */ },
+  child: Text('> input'),
+)
 ```
-
-### FocusableWidget Properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `focused` | `bool` | Whether widget has focus |
-| `focusable` | `bool` | Always `true` when using mixin |
-
-### FocusableWidget Methods
-
-| Method | Description |
-|--------|-------------|
-| `onFocus()` | Called when widget receives focus |
-| `onBlur()` | Called when widget loses focus |
 
 ---
 
@@ -3090,7 +3015,7 @@ embedded scenarios:
 
 ```dart
 void main() async {
-  final app = WidgetApp(MyRoot(), scanZones: true);
+  final app = WidgetApp(MyRoot());
   await runProgram(
     app,
     options: [.mouseAllMotion()],
@@ -3109,7 +3034,7 @@ Widgets commonly handle these message types:
 
 ```dart
 @override
-(Widget, Cmd?) handleUpdate(Msg msg) {
+Cmd? handleUpdate(Msg msg) {
   return switch (msg) {
     // Keyboard
     KeyMsg(key: Key(type: KeyType.enter)) => _submit(),
@@ -3118,7 +3043,7 @@ Widgets commonly handle these message types:
     KeyMsg(key: Key(type: KeyType.down)) => _moveDown(),
     
     // Runtime interrupt
-    InterruptMsg() => (this, Cmd.quit()),
+    InterruptMsg() => Cmd.quit(),
     
     // Window resize
     WindowSizeMsg(:final width, :final height) => _resize(width, height),
@@ -3132,7 +3057,7 @@ Widgets commonly handle these message types:
     // Background color detected
     BackgroundColorMsg(:final hex) => _updateTheme(hex),
     
-    _ => (this, null),
+    _ => null,
   };
 }
 ```
@@ -3271,7 +3196,7 @@ class MyWidget extends Widget {
   Cmd? handleInit() => null;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) => (this, null);
+  Cmd? handleUpdate(Msg msg) => null;
 
   @override
   Object view() => '';

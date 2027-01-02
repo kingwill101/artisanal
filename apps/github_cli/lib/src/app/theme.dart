@@ -1,4 +1,5 @@
 import 'package:artisanal_widgets/widgets.dart' as w;
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 
 final class GithubDashboardThemeChoice {
   GithubDashboardThemeChoice({
@@ -15,18 +16,18 @@ final class GithubDashboardThemeChoice {
 
 final githubDashboardThemes = <GithubDashboardThemeChoice>[
   GithubDashboardThemeChoice(
-    label: 'opencode',
-    theme: w.OpenCodeThemes.opencode,
+    label: 'default',
+    theme: PresetThemes.defaultPreset,
   ),
-  GithubDashboardThemeChoice(label: 'github', theme: w.OpenCodeThemes.github),
+  GithubDashboardThemeChoice(label: 'github', theme: PresetThemes.github),
   GithubDashboardThemeChoice(
     label: 'tokyonight',
-    theme: w.OpenCodeThemes.tokyonight,
+    theme: PresetThemes.tokyonight,
   ),
-  GithubDashboardThemeChoice(label: 'gruvbox', theme: w.OpenCodeThemes.gruvbox),
+  GithubDashboardThemeChoice(label: 'gruvbox', theme: PresetThemes.gruvbox),
   GithubDashboardThemeChoice(
     label: 'rosepine',
-    theme: w.OpenCodeThemes.rosepine,
+    theme: PresetThemes.rosepine,
   ),
-  GithubDashboardThemeChoice(label: 'matrix', theme: w.OpenCodeThemes.matrix),
+  GithubDashboardThemeChoice(label: 'matrix', theme: PresetThemes.matrix),
 ];

@@ -1,6 +1,6 @@
 // Test the full renderer pipeline: widget view → StyledString.draw → ScreenBuffer
 // This tests what actually gets painted on screen, not just the widget tree output.
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal/style.dart' as style hide Padding, Align;
 import 'package:artisanal/uv.dart' as uv;

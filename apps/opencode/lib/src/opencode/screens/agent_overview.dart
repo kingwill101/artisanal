@@ -18,6 +18,7 @@ import '../widgets/agent/tool_card.dart';
 import '../widgets/footer_bar.dart';
 import '../widgets/session_header.dart';
 import 'session/sidebar.dart';
+import '../widgets/agent/subagent_row.dart';
 
 /// Demo surface for OpenCode-style agent chrome (example-local widgets).
 class AgentOverview extends w.StatelessWidget {
@@ -131,26 +132,26 @@ class _AgentMainLane extends w.StatelessWidget {
           ..foreground(OC.textMuted)
           ..bold(),
       ),
-      w.SubagentRow(
+      SubagentRow(
         title: 'Explore codebase layout',
         agentLabel: 'Explore',
-        status: w.SubagentStatus.completed,
+        status: SubagentStatus.completed,
         index: 1,
         total: 3,
         detail: '12s ${style.DotChars.middle} 4.2k tokens',
       ),
-      w.SubagentRow(
+      SubagentRow(
         title: 'Draft StatusSection API',
         agentLabel: 'Code',
-        status: w.SubagentStatus.running,
+        status: SubagentStatus.running,
         index: 2,
         total: 3,
         detail: 'running${style.EllipsisChars.horizontal}',
       ),
-      w.SubagentRow(
+      SubagentRow(
         title: 'Write widget tests',
         agentLabel: 'Code',
-        status: w.SubagentStatus.pending,
+        status: SubagentStatus.pending,
         index: 3,
         total: 3,
       ),

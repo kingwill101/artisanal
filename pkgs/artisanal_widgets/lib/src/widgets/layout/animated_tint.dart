@@ -3,7 +3,7 @@ import 'package:artisanal/runtime.dart' show Cmd;
 
 import '../core/framework.dart' show BuildContext, StatefulWidget, State;
 import '../core/widget.dart';
-import '../theme/theme.dart' show hasDarkBackground;
+import '../theme/theme_scope.dart' show ThemeScope;
 import '../animation/animation_controller.dart';
 import '../animation/animation_mixin.dart';
 
@@ -70,10 +70,29 @@ class _AnimatedTintState extends State<AnimatedTint> with AnimationMixin {
   }
 
   @override
+  Cmd? didUpdateWidget(covariant AnimatedTint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    if (widget.begin != oldWidget.begin || widget.end != oldWidget.end) {
+      // Retarget from the current evaluated value toward the new end;
+      // build lerps begin->end at the controller value, so restarting
+      // forward from here animates the swapped endpoints smoothly.
+      final cmd = _controller.forward(from: _controller.value);
+      if (_controller.isAnimating) schedule(cmd);
+    }
+    return null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Interpolate between begin and end colors using controller value.
     final t = _controller.value;
-    final color = _lerpColor(widget.begin, widget.end, t);
+    final color = _lerpColor(
+      widget.begin,
+      widget.end,
+      t,
+      hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+    );
     return Tint(color: color, opacity: t, child: widget.child);
   }
 }
@@ -141,6 +160,17 @@ class _FadeTintState extends State<FadeTint> with AnimationMixin {
   }
 
   @override
+  Cmd? didUpdateWidget(covariant FadeTint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    if (widget.fadeIn != oldWidget.fadeIn) {
+      final cmd = widget.fadeIn ? _controller.forward() : _controller.reverse();
+      if (_controller.isAnimating) schedule(cmd);
+    }
+    return null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Tint(
       color: widget.color,
@@ -154,6 +184,11 @@ class _FadeTintState extends State<FadeTint> with AnimationMixin {
 ///
 /// Returns a hex Color for the interpolated value. For terminal use,
 /// we convert to hex components and blend.
-Color _lerpColor(Color a, Color b, double t) {
+Color _lerpColor(
+  Color a,
+  Color b,
+  double t, {
+  required bool hasDarkBackground,
+}) {
   return blendColor(a, b, t, hasDarkBackground: hasDarkBackground);
 }

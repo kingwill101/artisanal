@@ -36,8 +36,7 @@ library;
 import 'dart:async';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal/terminal.dart' show Terminal, RawModeGuard;
-import 'package:artisanal/style.dart' show ColorProfile, Layout;
+import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/runtime.dart'
     show
         Msg,
@@ -57,8 +56,7 @@ import 'package:artisanal/runtime.dart'
         TerminalNativeFrame,
         TerminalNativeDeltaFrame,
         TerminalNativeCellDeltaFrame,
-        TerminalNativeSpanDelta,
-        ZoneInfo;
+        TerminalNativeSpanDelta;
 import 'package:artisanal_widgets/src/widgets/components/debug_overlay.dart';
 
 import '../app/widget_app.dart';
@@ -70,6 +68,7 @@ import '../core/element.dart' show HitTestElementEntry, Element;
 import '../layout/_layout_core.dart' show ImageAutoMode;
 import '../rendering/render_object.dart' show RenderObject;
 import 'manual_clock.dart';
+import 'test_terminal.dart';
 
 // ---------------------------------------------------------------------------
 // testWidgets — top-level convenience
@@ -89,255 +88,13 @@ import 'manual_clock.dart';
 /// ```
 Future<void> testWidgets(
   String description,
-  Future<void> Function(WidgetTester tester) callback, {
-  Object? skip,
-}) async {
+  Future<void> Function(WidgetTester tester) callback,
+) async {
   final tester = WidgetTester();
   try {
     await callback(tester);
   } finally {
     await tester.dispose();
-  }
-}
-
-// ---------------------------------------------------------------------------
-// _TestTerminal — lightweight mock terminal for widget tests
-// ---------------------------------------------------------------------------
-
-/// A minimal mock terminal that captures rendered output without touching
-/// real stdio.  Modelled after the `MockTerminal` in program_test.dart and
-/// the `StringTerminal` in terminal_base.dart but purpose-built for the
-/// widget tester so we can track the last rendered view efficiently.
-class _TestTerminal implements Terminal {
-  _TestTerminal({this.terminalWidth = 80, this.terminalHeight = 24});
-
-  int terminalWidth;
-  int terminalHeight;
-
-  // We only care about capturing view output written by the renderer.
-  // SimpleTuiRenderer calls terminal.writeln(content).
-  final List<String> _writes = [];
-  String? _lastWrittenView;
-
-  /// The last string that was written via [writeln] — this corresponds to
-  /// the most recent view rendered by the Program's renderer.
-  String get lastView => _lastWrittenView ?? '';
-
-  /// All content written via [write]/[writeln].
-  String get allOutput => _writes.join();
-
-  /// Number of terminal writes captured so far.
-  int get writeCount => _writes.length;
-
-  /// Joins only writes at or after [offset], without copying earlier history.
-  String outputSinceWrite(int offset) {
-    final output = StringBuffer();
-    for (var i = offset.clamp(0, _writes.length); i < _writes.length; i++) {
-      output.write(_writes[i]);
-    }
-    return output.toString();
-  }
-
-  /// Drops captured terminal output.
-  void clearOutput() {
-    _writes.clear();
-    _lastWrittenView = null;
-  }
-
-  // -- State tracking -------------------------------------------------------
-  bool _raw = false;
-  bool _alt = false;
-  bool _mouse = false;
-  bool _paste = false;
-
-  final StreamController<List<int>> _inputController =
-      StreamController<List<int>>.broadcast();
-
-  // -- Terminal interface ----------------------------------------------------
-
-  @override
-  int get width => terminalWidth;
-
-  @override
-  int get height => terminalHeight;
-
-  @override
-  ({int width, int height}) get size =>
-      (width: terminalWidth, height: terminalHeight);
-
-  @override
-  bool get supportsAnsi => true;
-
-  @override
-  bool get isTerminal => true;
-
-  @override
-  ColorProfile get colorProfile => ColorProfile.trueColor;
-
-  @override
-  Stream<List<int>> get input => _inputController.stream;
-
-  @override
-  void write(String data) {
-    _writes.add(data);
-  }
-
-  @override
-  void writeln([String data = '']) {
-    final content = '$data\n';
-    _writes.add(content);
-    // SimpleTuiRenderer calls writeln with the rendered view content.
-    _lastWrittenView = data;
-  }
-
-  @override
-  Future<void> flush() async {}
-
-  @override
-  Future<String?> query(
-    String query, {
-    Duration timeout = const Duration(seconds: 2),
-  }) async {
-    return null;
-  }
-
-  @override
-  RawModeGuard enableRawMode() {
-    _raw = true;
-    return RawModeGuard(
-      wasEchoMode: true,
-      wasLineMode: true,
-      restore: disableRawMode,
-    );
-  }
-
-  @override
-  void disableRawMode() => _raw = false;
-
-  @override
-  bool get isRawMode => _raw;
-
-  @override
-  void enterAltScreen() => _alt = true;
-
-  @override
-  void exitAltScreen() => _alt = false;
-
-  @override
-  bool get isAltScreen => _alt;
-
-  @override
-  void hideCursor() {}
-
-  @override
-  void showCursor() {}
-
-  @override
-  void saveCursor() {}
-
-  @override
-  void restoreCursor() {}
-
-  @override
-  void moveCursor(int row, int col) {}
-
-  @override
-  void cursorHome() {}
-
-  @override
-  void cursorUp([int rows = 1]) {}
-
-  @override
-  void cursorDown([int rows = 1]) {}
-
-  @override
-  void cursorRight([int cols = 1]) {}
-
-  @override
-  void cursorLeft([int cols = 1]) {}
-
-  @override
-  void cursorToColumn(int col) {}
-
-  @override
-  void clearScreen() {}
-
-  @override
-  void clearToEnd() {}
-
-  @override
-  void clearToStart() {}
-
-  @override
-  void clearLine() {}
-
-  @override
-  void clearLineToEnd() {}
-
-  @override
-  void clearLineToStart() {}
-
-  @override
-  void clearPreviousLines(int lines) {}
-
-  @override
-  void scrollUp([int lines = 1]) {}
-
-  @override
-  void scrollDown([int lines = 1]) {}
-
-  @override
-  void enableMouse() => _mouse = true;
-
-  @override
-  void enableMouseCellMotion() => _mouse = true;
-
-  @override
-  void enableMouseAllMotion() => _mouse = true;
-
-  @override
-  void disableMouse() => _mouse = false;
-
-  @override
-  bool get isMouseEnabled => _mouse;
-
-  @override
-  void enableBracketedPaste() => _paste = true;
-
-  @override
-  void disableBracketedPaste() => _paste = false;
-
-  @override
-  bool get isBracketedPasteEnabled => _paste;
-
-  @override
-  void enableFocusReporting() {}
-
-  @override
-  void disableFocusReporting() {}
-
-  @override
-  void setTitle(String title) {}
-
-  @override
-  void setProgressBar(int state, int value) {}
-
-  @override
-  void bell() {}
-
-  @override
-  ({bool useTabs, bool useBackspace}) optimizeMovements() =>
-      (useTabs: false, useBackspace: true);
-
-  @override
-  int readByte() => -1;
-
-  @override
-  String? readLine() => null;
-
-  @override
-  void dispose() {
-    _inputController.close();
   }
 }
 
@@ -420,19 +177,15 @@ final class _LatestNativeFrameInterceptor extends ProgramInterceptor {
 /// Mouse/tap interactions use render-tree hit-testing by default.
 class WidgetTester {
   /// Creates a new tester.
-  ///
-  /// [enableZones] is a deprecated no-op kept for compatibility.
   WidgetTester({
     this.screenWidth = 80,
     this.screenHeight = 24,
     this.enableRenderer = false,
     this.enableNativeFrameCapture = false,
     this.altScreen = false,
-    bool enableZones = false,
-  }) {
-    // Legacy no-op retained for source compatibility.
-    if (enableZones) {}
-  }
+    this.disableAnimations = false,
+    this.initialHasDarkBackground = true,
+  });
 
   /// Screen width used for [WindowSizeMsg] and MediaQueryData.
   int screenWidth;
@@ -462,12 +215,24 @@ class WidgetTester {
   /// Defaults to `false` to preserve the lightweight inline tester behavior.
   final bool altScreen;
 
-  _TestTerminal? _terminal;
+  /// Whether mounted apps disable decorative animations by default.
+  ///
+  /// [pumpWidget] can override this per mount. Prefer `true` for
+  /// deterministic golden/view tests: animations settle on the first frame.
+  final bool disableAnimations;
+
+  /// Whether mounted apps start with a dark terminal background.
+  ///
+  /// [pumpWidget] can override this per mount.
+  final bool initialHasDarkBackground;
+
+  TestTerminal? _terminal;
   Program<WidgetApp>? _program;
   Future<dynamic>? _runFuture;
   WidgetApp? _app;
-  bool _mountScanZones = false;
   bool _mountUseHitTesting = true;
+  bool _mountDisableAnimations = false;
+  bool _mountInitialHasDarkBackground = true;
   bool _mountDebugOverlay = false;
   DebugOverlayPosition? _mountDebugOverlayPosition;
   ImageAutoMode _mountImageAutoMode = ImageAutoMode.portableFallback;
@@ -583,23 +348,29 @@ class WidgetTester {
   /// It is async because the [Program] requires async initialisation.
   Future<void> pumpWidget(
     Widget widget, {
-    bool scanZones = false,
     bool useHitTesting = true,
     bool debugOverlay = false,
     DebugOverlayPosition? debugOverlayPosition,
     ImageAutoMode imageAutoMode = ImageAutoMode.portableFallback,
     TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
     bool copySelectionOnRelease = false,
+    bool? disableAnimations,
+    bool? initialHasDarkBackground,
     int? width,
     int? height,
   }) async {
+    final effectiveDisableAnimations =
+        disableAnimations ?? this.disableAnimations;
+    final effectiveInitialHasDarkBackground =
+        initialHasDarkBackground ?? this.initialHasDarkBackground;
     // Flutter semantics: when a Program is already mounted with the
     // same mount configuration, update the root widget in place so
     // element subtree and State identity are preserved across calls.
     if (_program != null && _app != null) {
       final sameMount =
-          scanZones == _mountScanZones &&
           useHitTesting == _mountUseHitTesting &&
+          effectiveDisableAnimations == _mountDisableAnimations &&
+          effectiveInitialHasDarkBackground == _mountInitialHasDarkBackground &&
           debugOverlay == _mountDebugOverlay &&
           debugOverlayPosition == _mountDebugOverlayPosition &&
           imageAutoMode == _mountImageAutoMode &&
@@ -617,8 +388,9 @@ class WidgetTester {
     if (_program != null || _app != null) {
       await dispose();
     }
-    _mountScanZones = scanZones;
     _mountUseHitTesting = useHitTesting;
+    _mountDisableAnimations = effectiveDisableAnimations;
+    _mountInitialHasDarkBackground = effectiveInitialHasDarkBackground;
     _mountDebugOverlay = debugOverlay;
     _mountDebugOverlayPosition = debugOverlayPosition;
     _mountImageAutoMode = imageAutoMode;
@@ -632,15 +404,16 @@ class WidgetTester {
 
     _app = WidgetApp(
       widget,
-      scanZones: scanZones,
       useHitTesting: useHitTesting,
+      disableAnimations: effectiveDisableAnimations,
+      initialHasDarkBackground: effectiveInitialHasDarkBackground,
       imageAutoMode: imageAutoMode,
       textSelectionMode: textSelectionMode,
       copySelectionOnRelease: copySelectionOnRelease,
     );
 
     try {
-      _terminal = _TestTerminal(
+      _terminal = TestTerminal(
         terminalWidth: screenWidth,
         terminalHeight: screenHeight,
       );
@@ -711,6 +484,49 @@ class WidgetTester {
     _program!.send(const RepaintMsg());
     _syncView(trigger: 'pump');
     _pumpCount++;
+  }
+
+  /// Pumps repeatedly until the rendered view stops changing.
+  ///
+  /// Waits [step] of real time between pumps so scheduled animation ticks
+  /// can arrive, and returns once the view is unchanged for [stableFrames]
+  /// consecutive pumps. Throws a [StateError] if the view is still changing
+  /// after [timeout] — the expected outcome for indefinitely repeating
+  /// animations (spinners, pulses) unless animations are disabled.
+  ///
+  /// This is a view-stability heuristic, not scheduler introspection: with
+  /// the default 16ms step, the default 4 stable frames observe ~64ms,
+  /// spanning several 30fps controller ticks. Animations whose visible
+  /// output changes more slowly than that can still false-settle.
+  Future<void> pumpAndSettle({
+    Duration step = const Duration(milliseconds: 16),
+    Duration timeout = const Duration(seconds: 10),
+    int stableFrames = 4,
+  }) async {
+    assert(step > Duration.zero, 'step must be positive');
+    assert(stableFrames > 0, 'stableFrames must be positive');
+    _ensureRunning();
+    final deadline = DateTime.now().add(timeout);
+    var lastView = _lastView;
+    var stable = 0;
+    while (true) {
+      await Future<void>.delayed(step);
+      pump();
+      if (_lastView == lastView) {
+        stable++;
+        if (stable >= stableFrames) return;
+      } else {
+        stable = 0;
+        lastView = _lastView;
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        throw StateError(
+          'pumpAndSettle timed out after ${timeout.inMilliseconds}ms; '
+          'the view is still changing. Disable animations or use a '
+          'finite animation in tests that must settle.',
+        );
+      }
+    }
   }
 
   /// Rebuilds the widget tree with a new simulated terminal size.
@@ -954,17 +770,6 @@ class WidgetTester {
     _syncView(trigger: 'tapUp($x,$y)');
   }
 
-  /// Simulates a full tap on the zone with [zoneId].
-  ///
-  /// **Deprecated** — use [tap] with [Finder.textLocation] or [tapAt].
-  @Deprecated('Use tap(find.textLocation(...)) or tapAt(x, y) instead')
-  void tapZone(String zoneId) {
-    throw UnsupportedError(
-      'Zone-based interactions were removed from artisanal_widgets. '
-      'Use tap(find.textLocation(...)) or tapAt(x, y).',
-    );
-  }
-
   /// Sends a mouse press at (x, y) without releasing.
   void mouseDown(int x, int y, {MouseButton button = MouseButton.left}) {
     _ensureRunning();
@@ -1075,22 +880,6 @@ class WidgetTester {
     model.view();
     return model.hitTestAt(x.toDouble(), y.toDouble());
   }
-
-  // -------------------------------------------------------------------------
-  // Zone queries (deprecated — kept for compatibility)
-  // -------------------------------------------------------------------------
-
-  /// Returns all gesture zone IDs currently registered.
-  ///
-  /// **Deprecated** — always empty.
-  @Deprecated('Zone-based dispatch is deprecated; use hit-testing instead')
-  List<String> get gestureZoneIds => const <String>[];
-
-  /// Returns the [ZoneInfo] for [zoneId], or `null` if not registered.
-  ///
-  /// **Deprecated** — always returns `null`.
-  @Deprecated('Zone-based dispatch is deprecated; use hit-testing instead')
-  ZoneInfo? getZone(String zoneId) => null;
 
   // -------------------------------------------------------------------------
   // View assertions
@@ -1230,12 +1019,6 @@ class Finder {
   bool textMatching(Pattern pattern) =>
       pattern.allMatches(Layout.stripAnsi(_tester._lastView)).isNotEmpty;
 
-  /// Returns a [TapTarget] for a zone with [zoneId].
-  ///
-  /// **Deprecated** — use [textLocation] instead.
-  @Deprecated('Use textLocation() instead')
-  TapTarget zone(String zoneId) => _ZoneTapTarget(zoneId);
-
   /// Returns a [TapTarget] that locates [text] in the rendered output and
   /// taps at its coordinates.
   ///
@@ -1266,25 +1049,6 @@ class Finder {
     }
     return _ElementTapTarget(match);
   }
-
-  /// Returns the Nth gesture zone (0-indexed).
-  ///
-  /// **Deprecated** — use [textLocation] instead.
-  @Deprecated('Use textLocation() instead')
-  TapTarget gesture(int index) => _ZoneTapTarget('gesture-$index');
-
-  /// Returns `true` if a zone with [zoneId] exists and is non-zero.
-  ///
-  /// **Deprecated** — always returns `false`.
-  @Deprecated('Zone-based dispatch is deprecated; use hit-testing instead')
-  bool hasZone(String zoneId) => false;
-
-  /// Returns all registered gesture zone IDs.
-  ///
-  /// **Deprecated** — zone-based dispatch is being replaced by hit-testing.
-  @Deprecated('Zone-based dispatch is deprecated; use hit-testing instead')
-  // ignore: deprecated_member_use_from_same_package
-  List<String> get gestureZones => _tester.gestureZoneIds;
 }
 
 // ---------------------------------------------------------------------------
@@ -1294,21 +1058,6 @@ class Finder {
 /// A lazy reference to a screen position, resolved at tap time.
 abstract class TapTarget {
   ({int x, int y}) _resolve(WidgetTester tester);
-}
-
-/// Legacy zone tap target kept for API compatibility.
-class _ZoneTapTarget extends TapTarget {
-  _ZoneTapTarget(this.zoneId);
-
-  final String zoneId;
-
-  @override
-  ({int x, int y}) _resolve(WidgetTester tester) {
-    throw UnsupportedError(
-      'Zone-based tap targets were removed from artisanal_widgets. '
-      'Use Finder.textLocation, Finder.byTypeLocation, or Finder.byKeyLocation.',
-    );
-  }
 }
 
 /// Resolves a visible text string to coordinates by scanning the rendered view.

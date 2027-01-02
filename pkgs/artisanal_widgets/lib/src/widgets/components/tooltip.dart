@@ -58,7 +58,39 @@ class Tooltip extends StatefulWidget {
   State createState() => _TooltipState();
 }
 
-class _TooltipState extends State<Tooltip> {
+class _TooltipState extends State<Tooltip> with AnimationMixin {
+  /// Hover delay before the bubble starts fading in.
+  static const _showDelay = Duration(milliseconds: 400);
+
+  /// Fade-in duration after the delay.
+  static const _fadeDuration = Duration(milliseconds: 120);
+
+  late final AnimationController _fade;
+
+  double get _tooltipOpacity {
+    final elapsedMs = _fade.value * (_showDelay + _fadeDuration).inMilliseconds;
+    final faded =
+        ((elapsedMs - _showDelay.inMilliseconds) / _fadeDuration.inMilliseconds)
+            .clamp(0.0, 1.0);
+    // Floor at 0.01 during the delay: visually invisible, but the bubble
+    // stays in the render tree (and in tester view text) while waiting.
+    return faded <= 0.0 ? 0.01 : faded;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _fade = createAnimationController(
+      value: widget.show == true ? 1.0 : 0.0,
+      duration: _showDelay + _fadeDuration,
+    );
+    _fade.addListener(() {
+      if (!mounted) return;
+      setState(() {});
+      _floatingEntry?.markNeedsBuild();
+    });
+  }
+
   static const int _cursorHorizontalOffset = 2;
   static const int _cursorVerticalOffset = 1;
 
@@ -102,8 +134,10 @@ class _TooltipState extends State<Tooltip> {
       },
     );
     if (value) {
+      schedule(_fade.forward(from: 0.0));
       _syncFloatingEntry();
     } else {
+      _fade.stop();
       _removeFloatingEntry();
     }
   }
@@ -162,11 +196,6 @@ class _TooltipState extends State<Tooltip> {
     return (x: pointer.x, y: pointer.y, width: 0, height: 0, usesPointer: true);
   }
 
-  String _viewToString(Object view) {
-    if (view is String) return view;
-    return view.toString();
-  }
-
   TooltipPosition _resolvedPosition({
     required TooltipPosition preferred,
     required int bubbleHeight,
@@ -189,8 +218,10 @@ class _TooltipState extends State<Tooltip> {
 
   Widget _buildBubble(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final labelStyle = copyStyle(widget.textStyle ?? theme.bodySmall)
-      ..foreground(widget.foreground ?? theme.onSurface);
+    final labelStyle = copyStyle(
+      widget.textStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.foreground ?? theme.onSurface);
     // Wrap long messages to the viewport instead of truncating them
     // mid-sentence: reserve the border (2) and the effective horizontal
     // padding (custom padding included) from the viewport width.
@@ -203,14 +234,23 @@ class _TooltipState extends State<Tooltip> {
             math.max(1, viewportWidth - 2 - padH),
           )
         : Layout.visibleLength(widget.message);
-    return widget_frame.Frame(
-      padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 1),
-      background: widget.background ?? theme.surface,
-      border: Border.normal,
-      borderColor: theme.border,
-      child: SizedBox(
-        width: math.max(1, textWidth),
-        child: Text(widget.message, style: labelStyle, softWrap: true),
+    return Opacity(
+      opacity: _tooltipOpacity,
+      child: widget_frame.Frame(
+        padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 1),
+        background: widget.background ?? theme.surface,
+        border: Border.normal,
+        borderColor: theme.border,
+        hasDarkBackground: theme.hasDarkBackground,
+        child: SizedBox(
+          width: math.max(1, textWidth),
+          child: Text(
+            widget.message,
+            style: labelStyle,
+            softWrap: true,
+            hasDarkBackground: ThemeScope.of(context).hasDarkBackground,
+          ),
+        ),
       ),
     );
   }
@@ -244,7 +284,7 @@ class _TooltipState extends State<Tooltip> {
         }
         final bubble = _buildBubble(context);
         final viewport = MediaQuery.of(overlayContext).size;
-        final bubbleContent = _viewToString(bubble.view());
+        final bubbleContent = viewToString(bubble.view());
         final bubbleWidth = Layout.getWidth(bubbleContent);
         final bubbleHeight = Layout.getHeight(bubbleContent);
         final position = _resolvedPosition(
@@ -384,6 +424,9 @@ class _TooltipState extends State<Tooltip> {
     if (!widget.enabled || widget.show == false) {
       _removeFloatingEntry();
       return visibilityChanged ? Cmd.repaint() : null;
+    }
+    if (visibilityChanged && widget.show == true && widget.enabled) {
+      schedule(_fade.forward(from: 0.0));
     }
     if (visibilityChanged || appearanceChanged) {
       _syncFloatingEntry(forceRebuild: appearanceChanged);

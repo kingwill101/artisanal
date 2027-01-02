@@ -158,6 +158,9 @@ jobs:
           - pkgs/artisanal_pty
           - pkgs/artisanal_test
           - pkgs/artisanal_widgets
+          - pkgs/artisanal_signals
+          - pkgs/artisanal_capture
+          - pkgs/flutter_artisanal
     steps:
       - uses: actions/checkout@v4
 
@@ -170,25 +173,35 @@ jobs:
         run: flutter pub get
 
       - name: Test Dart package ${{ matrix.package }}
-        if: matrix.package != 'pkgs/artisanal_widgets' && matrix.package != 'pkgs/artisanal_test' && matrix.os != 'windows-latest'
+        if: matrix.package != 'pkgs/artisanal_widgets' && matrix.package != 'pkgs/artisanal_test' && matrix.package != 'pkgs/flutter_artisanal' && matrix.os != 'windows-latest'
         run: dart test ${{ matrix.package }} -r compact
 
       - name: Test PTY harness package
         if: matrix.package == 'pkgs/artisanal_test' && matrix.os != 'windows-latest'
         run: dart test pkgs/artisanal_test/test -r compact
 
-      - name: Test Flutter package ${{ matrix.package }}
+      - name: Test Dart package ${{ matrix.package }}
         if: matrix.package == 'pkgs/artisanal_widgets' && matrix.os != 'windows-latest'
-        run: flutter test ${{ matrix.package }} -r compact
+        run: dart test ${{ matrix.package }} -r compact
 
       - name: Test Dart package on Windows ${{ matrix.package }}
-        if: matrix.package != 'pkgs/artisanal_widgets' && matrix.package != 'pkgs/artisanal_test' && matrix.os == 'windows-latest'
+        if: matrix.package != 'pkgs/artisanal_widgets' && matrix.package != 'pkgs/artisanal_test' && matrix.package != 'pkgs/flutter_artisanal' && matrix.os == 'windows-latest'
         run: dart test ${{ matrix.package }} --concurrency=1 -r compact
 
       - name: Test PTY harness package on Windows
         if: matrix.package == 'pkgs/artisanal_test' && matrix.os == 'windows-latest'
         run: dart test pkgs/artisanal_test/test --concurrency=1 -r compact
 
-      - name: Test Flutter package on Windows ${{ matrix.package }}
+      - name: Test Dart package on Windows ${{ matrix.package }}
         if: matrix.package == 'pkgs/artisanal_widgets' && matrix.os == 'windows-latest'
-        run: flutter test ${{ matrix.package }} --concurrency=1 -r compact
+        run: dart test ${{ matrix.package }} --concurrency=1 -r compact
+
+      - name: Test Flutter package on Ubuntu
+        if: matrix.package == 'pkgs/flutter_artisanal' && matrix.os != 'windows-latest'
+        working-directory: pkgs/flutter_artisanal
+        run: flutter test -r compact
+
+      - name: Test Flutter package on Windows
+        if: matrix.package == 'pkgs/flutter_artisanal' && matrix.os == 'windows-latest'
+        working-directory: pkgs/flutter_artisanal
+        run: flutter test --concurrency=1 -r compact

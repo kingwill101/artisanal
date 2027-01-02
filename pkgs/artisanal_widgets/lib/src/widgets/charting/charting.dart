@@ -7,10 +7,8 @@
 ///
 /// A convenience [ChartBuilder] widget automatically rebuilds when its
 /// [ChartModel] notifies listeners.
-@experimental
 library;
 
-import 'package:meta/meta.dart' show experimental;
 
 import 'dart:math' as math;
 

@@ -1,9 +1,13 @@
 import 'package:artisanal/style.dart' show Color, Border, Style;
 import 'package:artisanal_widgets/src/widgets/components/frame.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 class Card extends StatelessWidget {
@@ -32,8 +36,10 @@ class Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final resolvedStyle = (textStyle != null || foreground != null)
-        ? (copyStyle(textStyle ?? theme.bodyMedium)
-            ..foreground(foreground ?? theme.onSurface))
+        ? (copyStyle(
+            textStyle ?? theme.bodyMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(foreground ?? theme.onSurface))
         : null;
     return Frame(
       padding: padding ?? const EdgeInsets.all(1),

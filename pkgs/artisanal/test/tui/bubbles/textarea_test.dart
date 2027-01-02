@@ -174,6 +174,29 @@ void main() {
         expect(updated.cursorLine(), 1);
         expect(updated.cursorColumn(), 5);
       });
+
+      test('multi-rune key message inserts every codepoint', () {
+        final textarea = TextAreaModel()..focus();
+
+        // Decomposed é (e + combining acute) arrives as one KeyMsg
+        // carrying both runes; only the first was inserted before.
+        final (next, _) = textarea.update(
+          const KeyMsg(Key(KeyType.runes, runes: [0x65, 0x301])),
+        );
+
+        expect(next.value, 'é');
+        expect(next.value.runes.toList(), [0x65, 0x301]);
+      });
+
+      test('multi-rune key message filters control runes', () {
+        final textarea = TextAreaModel()..focus();
+
+        final (next, _) = textarea.update(
+          const KeyMsg(Key(KeyType.runes, runes: [0x61, 0x01, 0x62, 0x7f])),
+        );
+
+        expect(next.value, 'ab');
+      });
     });
 
     group('Focus', () {
@@ -1392,6 +1415,104 @@ void main() {
         expect(view, contains('\x1b[38;5;10me'));
         expect(view, contains('\x1b[38;5;13mg'));
         expect(view, contains('\x1b[38;5;7mh'));
+      });
+
+      test('decoration segmentation is reused across views and rebuilt on '
+          'layer change and document edit', () {
+        TextAreaModel build() {
+          final styleState = TextAreaStyleState(
+            text: Style().foreground(const AnsiColor(7)),
+            decorationStyles: <String, Style>{
+              'low': Style().foreground(const AnsiColor(13)),
+              'high': Style().foreground(const AnsiColor(10)),
+            },
+          );
+          final textarea = TextAreaModel(
+            prompt: '',
+            showLineNumbers: false,
+            width: 16,
+            height: 4,
+            styles: TextAreaStyles(
+              focused: styleState,
+              blurred: styleState,
+              cursor: TextAreaCursorStyle(
+                color: const AnsiColor(7),
+                blink: false,
+              ),
+            ),
+          );
+          textarea.value = 'abcdefghij';
+          // Thirty overlapping ranges on the same span: paint order
+          // is the sort the cache must preserve exactly.
+          textarea.setDecorationLayer('low', [
+            for (var i = 0; i < 30; i++)
+              const TextDecorationRange(
+                startOffset: 2,
+                endOffset: 6,
+                styleKey: 'low',
+              ),
+          ]);
+          textarea.setDecorationLayer('high', const [
+            TextDecorationRange(startOffset: 2, endOffset: 6, styleKey: 'high'),
+          ], priority: 1);
+          return textarea;
+        }
+
+        final textarea = build();
+        final first = textarea.view() as String;
+        final second = textarea.view() as String;
+        // Highest-priority layer wins on both the computing view
+        // and the cached-view repeat.
+        expect(first, contains('\x1b[38;5;10mc'));
+        expect(second, contains('\x1b[38;5;10mc'));
+        expect(second, isNot(contains('\x1b[38;5;13mc')));
+
+        // Removing the top layer rebuilds the index; the next
+        // layer in paint order now wins (no stale cache).
+        textarea.clearDecorationLayer('high');
+        final third = textarea.view() as String;
+        expect(third, contains('\x1b[38;5;13mc'));
+        expect(third, isNot(contains('\x1b[38;5;10mc')));
+
+        // A document edit advances the revision; segmentation for
+        // the new offsets is recomputed, not served stale.
+        textarea.value = 'zbcdefghij';
+        textarea.setDecorationLayer('high', const [
+          TextDecorationRange(startOffset: 0, endOffset: 1, styleKey: 'high'),
+        ], priority: 1);
+        final fourth = textarea.view() as String;
+        expect(fourth, contains('\x1b[38;5;10mz'));
+        final fifth = textarea.view() as String;
+        expect(fifth, contains('\x1b[38;5;10mz'));
+      });
+
+      test('in-range decoration clamp returns the same instance', () {
+        final range = TextDecorationRange(
+          startOffset: 2,
+          endOffset: 5,
+          styleKey: 'syntax',
+        );
+        expect(range.normalized(), same(range));
+        expect(range.clamp(10), same(range));
+
+        final clamped =
+            TextDecorationRange(
+              startOffset: 2,
+              endOffset: 50,
+              styleKey: 'syntax',
+            ).clamp(10);
+        expect(clamped.startOffset, 2);
+        expect(clamped.endOffset, 10);
+
+        final reversed = TextDecorationRange(
+          startOffset: 5,
+          endOffset: 2,
+          styleKey: 'syntax',
+        );
+        expect(reversed.normalized().startOffset, 2);
+        expect(reversed.normalized().endOffset, 5);
+        expect(reversed.clamp(10).startOffset, 2);
+        expect(reversed.clamp(10).endOffset, 5);
       });
 
       test(

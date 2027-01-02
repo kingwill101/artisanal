@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 Future<void> _waitForRender(
@@ -266,7 +266,7 @@ class _HelpScrollFixture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
+    final theme = ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final contentWidth = (MediaQuery.of(context).size.width.round() - 4).clamp(
       32,
@@ -281,7 +281,7 @@ class _HelpScrollFixture extends StatelessWidget {
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: ScrollView(
+        child: SingleChildScrollView(
           controller: _scrollController,
           child: Column(
             width: contentWidth,

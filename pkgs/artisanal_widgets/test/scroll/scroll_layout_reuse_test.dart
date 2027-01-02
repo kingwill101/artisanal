@@ -1,5 +1,5 @@
 import 'package:artisanal/style.dart';
-import 'package:artisanal_widgets/src/widgets/element.dart' show elementOf;
+import 'package:artisanal_widgets/src/widgets/core/element.dart' show elementOf;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:test/test.dart';

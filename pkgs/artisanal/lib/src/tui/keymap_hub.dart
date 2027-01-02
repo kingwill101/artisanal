@@ -219,7 +219,7 @@ final class ShortcutSurface {
       if (next.isEmpty) {
         // Unmatched continuation: cancel and do not consume the key so
         // fallthrough can handle it — but exclusive hub may still drop.
-        // OpenCode-style: cancel + forward key. We claim a cancel batch.
+        // Cancel and forward the key. We claim a cancel batch.
         final cancel = KeymapSequenceCancelledMsg(surfaceId: id, key: key);
         _clearPending();
         // Forward original key after cancel (batch).
@@ -269,7 +269,7 @@ final class ShortcutSurface {
 
     // Prefer starting a multi-key sequence when any longer binding matches
     // the first key (leader). Singles with the same key fire only if no
-    // sequence starts on that key — matches OpenCode leader behavior.
+    // sequence starts on that key — matches the leader behavior.
     if (sequenceStarts.isNotEmpty) {
       _pendingSessionId = ++_nextSessionId;
       _matchedKeys = [sequenceStarts.first.keys[0]];

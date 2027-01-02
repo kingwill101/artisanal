@@ -828,6 +828,24 @@ void main() {
       expect(scr.cellAt(3, 0)?.content, '!');
     });
 
+    test('SGR params stay exact across bounded-cache evictions', () {
+      // More distinct truecolor SGR strings than the 256-entry cache:
+      // evicted and reused params must re-parse to identical styles.
+      final buf = StringBuffer('\x1b[38;2;1;2;3mA');
+      for (var i = 0; i < 300; i++) {
+        buf.write('\x1b[38;2;${i % 256};${i ~/ 256};${(i * 37) % 256}mB');
+      }
+      buf.write('\x1b[38;2;1;2;3mC');
+      final scr = ScreenBuffer(320, 1);
+
+      newStyledString(buf.toString()).draw(scr, scr.bounds());
+
+      expect(scr.cellAt(0, 0)?.style.fg, const UvRgb(1, 2, 3));
+      expect(scr.cellAt(1, 0)?.style.fg, const UvRgb(0, 0, 0));
+      expect(scr.cellAt(300, 0)?.style.fg, const UvRgb(43, 1, 55));
+      expect(scr.cellAt(301, 0)?.style.fg, const UvRgb(1, 2, 3));
+    });
+
     test('bounds account for Kitty image cell width', () {
       const kitty = '\x1b_Ga=T,f=100,i=9,c=8,r=4,C=1,q=2,m=0;AAAA\x1b\\';
 

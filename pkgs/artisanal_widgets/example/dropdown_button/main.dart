@@ -1,5 +1,5 @@
 // DropdownButton Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates DropdownButton and DropdownMenuItem selection behavior.
 //
@@ -25,7 +25,7 @@ class _DropdownButtonShowcaseState extends w.State<DropdownButtonShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(

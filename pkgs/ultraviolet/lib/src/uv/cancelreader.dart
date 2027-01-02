@@ -25,7 +25,8 @@ class CancelReader {
 
   final Stream<List<int>> _source;
   StreamSubscription<List<int>>? _subscription;
-  final _controller = StreamController<List<int>>.broadcast();
+  StreamController<List<int>> _controller =
+      StreamController<List<int>>.broadcast();
   bool _isCanceled = false;
 
   /// Returns a stream of data from the reader.
@@ -34,20 +35,24 @@ class CancelReader {
   /// Starts reading from the source.
   void start() {
     if (_subscription != null) return;
+    _isCanceled = false;
+    if (_controller.isClosed) {
+      _controller = StreamController<List<int>>.broadcast();
+    }
 
     _subscription = _source.listen(
       (data) {
-        if (!_isCanceled) {
+        if (!_isCanceled && !_controller.isClosed) {
           _controller.add(data);
         }
       },
       onError: (err) {
-        if (!_isCanceled) {
+        if (!_isCanceled && !_controller.isClosed) {
           _controller.addError(err);
         }
       },
       onDone: () {
-        if (!_isCanceled) {
+        if (!_isCanceled && !_controller.isClosed) {
           _controller.close();
         }
       },
@@ -55,6 +60,8 @@ class CancelReader {
   }
 
   /// Cancels the reader.
+  ///
+  /// The reader can be started again with [start].
   ///
   /// Returns a future that completes when the reader is successfully canceled.
   Future<void> cancel() async {

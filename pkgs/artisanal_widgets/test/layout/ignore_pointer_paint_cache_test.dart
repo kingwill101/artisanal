@@ -6,9 +6,10 @@
 /// - Viewport paint caching re-uses cache on scroll-only frames
 library;
 
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:artisanal/tui.dart' as tui;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/selection.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // -------------------------------------------------------

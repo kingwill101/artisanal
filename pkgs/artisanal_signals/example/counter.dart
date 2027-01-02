@@ -45,6 +45,7 @@ final class Counter extends SignalWidget {
             },
           ),
           w.Text('Enter presses the focused button', style: label),
+          w.Text('Ctrl+C quits', style: label),
         ],
       ),
     );

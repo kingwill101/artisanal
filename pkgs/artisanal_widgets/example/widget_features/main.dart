@@ -31,7 +31,7 @@ class FeatureShowcase extends w.StatefulWidget {
 class _FeatureShowcaseState extends w.State<FeatureShowcase> {
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     return w.Container(
       color: theme.background,
       padding: const w.EdgeInsets.all(1),

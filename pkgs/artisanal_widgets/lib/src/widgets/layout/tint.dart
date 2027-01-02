@@ -1,9 +1,12 @@
 import 'package:artisanal/uv.dart'
     show UvColor, StyledString, UvStyle, UvRgb, UvIndexed256, UvBasic16, Canvas;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/render_object.dart';
-import '../theme.dart';
-import '../style.dart';
+import '../theme/theme.dart';
+
+import 'package:artisanal/style.dart';
+
 import '_layout_utils.dart' show renderWidget, colorToUvColor;
 import 'geometry.dart';
 
@@ -26,7 +29,13 @@ final Map<UvColor, Color> _uvToStyleColorCache = <UvColor, Color>{};
 /// )
 /// ```
 class Tint extends SingleChildRenderObjectWidget {
-  Tint({required this.color, this.opacity = 1.0, super.child, super.key});
+  Tint({
+    required this.color,
+    this.opacity = 1.0,
+    this.hasDarkBackground,
+    super.child,
+    super.key,
+  });
 
   /// The tint color to apply over the child content.
   final Color color;
@@ -34,9 +43,21 @@ class Tint extends SingleChildRenderObjectWidget {
   /// How strongly to apply the tint (0.0 = none, 1.0 = full).
   final double opacity;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   RenderObject createRenderObject() {
-    return _RenderTint(color: color, opacity: opacity);
+    return _RenderTint(
+      color: color,
+      opacity: opacity,
+      hasDarkBackground: hasDarkBackground,
+    );
   }
 
   @override
@@ -44,22 +65,39 @@ class Tint extends SingleChildRenderObjectWidget {
     final tint = renderObject as _RenderTint;
     tint
       ..color = color
-      ..opacity = opacity;
+      ..opacity = opacity
+      ..hasDarkBackground = hasDarkBackground;
   }
 
   @override
   Object view() {
     final content = child != null ? renderWidget(child!) : '';
-    return _applyTint(content, color, opacity);
+    return _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
+    );
   }
 }
 
 class _RenderTint extends RenderBox {
-  _RenderTint({required this.color, required this.opacity});
+  _RenderTint({
+    required this.color,
+    required this.opacity,
+    this.hasDarkBackground,
+  });
 
   Color color;
   double opacity;
+  bool? hasDarkBackground;
   String? _lastPaint;
+
+  bool get _resolvedHasDarkBackground =>
+      resolveHasDarkBackground(override: hasDarkBackground, renderObject: this);
 
   RenderObject? get _child => children.isEmpty ? null : children.first;
 
@@ -68,7 +106,12 @@ class _RenderTint extends RenderBox {
     super.layout(constraints);
     _child?.layout(constraints);
     final content = _child?.paint() ?? '';
-    _lastPaint = _applyTint(content, color, opacity);
+    _lastPaint = _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: _resolvedHasDarkBackground,
+    );
     size = constraints.constrain(
       Size(
         Layout.getWidth(_lastPaint!).toDouble(),
@@ -82,7 +125,12 @@ class _RenderTint extends RenderBox {
     final cached = _lastPaint;
     if (cached != null) return cached;
     final content = _child?.paint() ?? '';
-    return _applyTint(content, color, opacity);
+    return _applyTint(
+      content,
+      color,
+      opacity,
+      hasDarkBackground: _resolvedHasDarkBackground,
+    );
   }
 }
 
@@ -91,10 +139,15 @@ class _RenderTint extends RenderBox {
 /// Since terminals don't support true alpha blending, this applies the
 /// tint by replacing the foreground color of each cell. When [opacity]
 /// is 0.0 the content is returned unchanged.
-String _applyTint(String content, Color color, double opacity) {
+String _applyTint(
+  String content,
+  Color color,
+  double opacity, {
+  required bool hasDarkBackground,
+}) {
   if (content.isEmpty || opacity <= 0.0) return content;
 
-  final tintFg = colorToUvColor(color);
+  final tintFg = colorToUvColor(color, hasDarkBackground: hasDarkBackground);
   if (tintFg == null) return content;
 
   final w = Layout.getWidth(content);
@@ -103,8 +156,15 @@ String _applyTint(String content, Color color, double opacity) {
 
   final canvas = Canvas(w, h);
   StyledString(content).draw(canvas, canvas.bounds());
-  final defaultFg = colorToUvColor(currentTheme.onBackground);
-  final defaultBg = colorToUvColor(currentTheme.background);
+  final defaults = Theme.adaptive(hasDarkBackground: hasDarkBackground);
+  final defaultFg = colorToUvColor(
+    defaults.onBackground,
+    hasDarkBackground: hasDarkBackground,
+  );
+  final defaultBg = colorToUvColor(
+    defaults.background,
+    hasDarkBackground: hasDarkBackground,
+  );
   final styleCache = <({int styleKey, bool visibleContent}), UvStyle>{};
   final colorCache = <({UvColor? source, UvColor? fallback}), UvColor?>{};
 
@@ -128,6 +188,7 @@ String _applyTint(String content, Color color, double opacity) {
           opacity,
           fallback: visibleContent ? defaultFg : null,
           cache: colorCache,
+          hasDarkBackground: hasDarkBackground,
         ),
         bg: _blendTintColor(
           srcCell.style.bg,
@@ -135,6 +196,7 @@ String _applyTint(String content, Color color, double opacity) {
           opacity,
           fallback: defaultBg,
           cache: colorCache,
+          hasDarkBackground: hasDarkBackground,
         ),
       );
       if (tintedStyle != srcCell.style) {
@@ -152,6 +214,7 @@ UvColor? _blendTintColor(
   double opacity, {
   UvColor? fallback,
   Map<({UvColor? source, UvColor? fallback}), UvColor?>? cache,
+  required bool hasDarkBackground,
 }) {
   final cacheKey = (source: source, fallback: fallback);
   if (cache != null && cache.containsKey(cacheKey)) {
@@ -173,6 +236,7 @@ UvColor? _blendTintColor(
       opacity,
       hasDarkBackground: hasDarkBackground,
     ),
+    hasDarkBackground: hasDarkBackground,
   );
   if (cache != null) {
     cache[cacheKey] = blended;

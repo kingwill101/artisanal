@@ -346,7 +346,7 @@ final interceptor = ReplayCoordinateInterceptor(
 
 This ensures mouse clicks and drags work correctly regardless of terminal size differences.
 
-## OpenCode Example Workflow
+## Record, convert, and replay
 
 Record a manual run, convert to replay, and playback deterministically:
 

@@ -5,18 +5,24 @@ import 'package:artisanal_widgets/src/widgets/components/button.dart';
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/focus.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../focus/focus.dart';
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 import '../theme/theme.dart' show Theme;
 
-/// A non-interactive chip with optional delete affordance.
+/// A chip with optional main action and delete affordance.
 ///
 /// The [Chip] widget displays a label in a bordered rounded frame with an
-/// optional [avatar] and delete button. Use [onDeleted] to handle delete.
+/// optional [avatar] and delete button. Use [onTap] for the main action
+/// (Enter/Space or body tap) and [onDeleted] to handle delete
+/// (Delete/Backspace or the delete icon).
 ///
 /// Example:
 /// ```dart
@@ -31,6 +37,7 @@ class Chip extends StatefulWidget {
   Chip({
     required this.label,
     this.avatar,
+    this.onTap,
     this.onDeleted,
     this.deleteIcon,
     this.backgroundColor,
@@ -44,6 +51,11 @@ class Chip extends StatefulWidget {
 
   final Widget label;
   final Widget? avatar;
+
+  /// Main action invoked by tapping the chip body or pressing
+  /// Enter/Space while it holds primary focus (mirrors
+  /// [InputChip.onPressed]). Null leaves Enter/Space to bubble.
+  final CmdCallback? onTap;
   final CmdCallback? onDeleted;
   final Widget? deleteIcon;
   final Color? backgroundColor;
@@ -75,22 +87,43 @@ class _ChipState extends State<Chip> {
     setState(() => _focused = value);
   }
 
+  bool get _mainEnabled => widget.enabled && widget.onTap != null;
+
+  bool get _deleteEnabled => widget.enabled && widget.onDeleted != null;
+
+  Cmd? _activateMain() {
+    if (!_mainEnabled) return null;
+    return widget.onTap!.call() ?? Cmd.none();
+  }
+
+  Cmd? _activateDelete() {
+    if (!_deleteEnabled) return null;
+    return widget.onDeleted!.call() ?? Cmd.none();
+  }
+
   Cmd? _handleKey(KeyMsg msg) {
-    final key = msg.key;
-    final isDelete =
-        key.type == terminal_keys.KeyType.enter ||
-        key.type == terminal_keys.KeyType.space ||
-        key.type == terminal_keys.KeyType.delete ||
-        key.type == terminal_keys.KeyType.backspace ||
-        key.char == ' ';
-    if (!isDelete || widget.onDeleted == null) return null;
-    // Delete only on primary chip focus: a focused nested control in
-    // the label keeps its own Enter/Space activation.
+    if (!widget.enabled) return null;
+    // Act only on primary chip focus: a focused nested control in the
+    // label keeps its own Enter/Space activation.
     final controller = widget.focusController ?? FocusScope.of(context);
     if (controller != null && !controller.isFocused(_effectiveFocusId)) {
       return null;
     }
-    return widget.onDeleted!() ?? Cmd.none();
+    final key = msg.key;
+    final isActivate =
+        key.type == terminal_keys.KeyType.enter ||
+        key.type == terminal_keys.KeyType.space ||
+        key.char == ' ';
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+    if (isActivate) {
+      if (key.ctrl || key.alt || key.meta) return null;
+      return _activateMain();
+    }
+    final isDelete =
+        key.type == terminal_keys.KeyType.delete ||
+        key.type == terminal_keys.KeyType.backspace;
+    if (isDelete) return _activateDelete();
+    return null;
   }
 
   @override
@@ -102,7 +135,11 @@ class _ChipState extends State<Chip> {
       ?widget.avatar,
       _resolveLabel(theme),
       if (widget.onDeleted != null)
-        GestureDetector(onTap: widget.onDeleted, child: delete),
+        GestureDetector(
+          enabled: widget.enabled,
+          onTap: _activateDelete,
+          child: delete,
+        ),
     ];
 
     Widget chip = widget_frame.Frame(
@@ -115,7 +152,11 @@ class _ChipState extends State<Chip> {
       child: Row(gap: 1, children: children),
     );
 
-    if (widget.onDeleted != null) {
+    if (_mainEnabled) {
+      chip = GestureDetector(onTap: _activateMain, child: chip);
+    }
+
+    if (widget.onTap != null || widget.onDeleted != null) {
       chip = Focusable(
         controller: widget.focusController ?? FocusScope.of(context),
         focusId: _effectiveFocusId,
@@ -139,7 +180,10 @@ class _ChipState extends State<Chip> {
       final text = widget.label as Text;
       final data = text.data;
       if (data != null) {
-        final style = copyStyle(text.style ?? theme.labelMedium);
+        final style = copyStyle(
+          text.style ?? theme.labelMedium,
+          hasDarkBackground: theme.hasDarkBackground,
+        );
         if (_focused) {
           style.underline();
         }
@@ -354,14 +398,14 @@ class _InputChipState extends State<InputChip> {
   Cmd? _activateMain() {
     if (!_mainEnabled) return null;
     if (widget.onSelected != null) {
-      return widget.onSelected?.call(!widget.selected);
+      return widget.onSelected!.call(!widget.selected) ?? Cmd.none();
     }
-    return widget.onPressed?.call();
+    return widget.onPressed!.call() ?? Cmd.none();
   }
 
   Cmd? _activateDelete() {
     if (!_deleteEnabled) return null;
-    return widget.onDeleted?.call();
+    return widget.onDeleted!.call() ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {
@@ -373,6 +417,8 @@ class _InputChipState extends State<InputChip> {
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
     if (isActivate) {
+      // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+      if (key.ctrl || key.alt || key.meta) return null;
       return _activateMain();
     }
 
@@ -395,7 +441,10 @@ class _InputChipState extends State<InputChip> {
         ? theme.resolvedOnHighlight
         : theme.onSurface;
 
-    final labelStyle = copyStyle(theme.labelMedium)..foreground(foreground);
+    final labelStyle = copyStyle(
+      theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground);
     if (_hovered || _focused) {
       labelStyle.bold();
     }
@@ -409,7 +458,13 @@ class _InputChipState extends State<InputChip> {
     final children = <Widget>[
       if (widget.avatar != null) widget.avatar!,
       if (widget.showCheckmark && widget.selected)
-        Text('+', style: copyStyle(theme.labelSmall)..foreground(foreground)),
+        Text(
+          '+',
+          style: copyStyle(
+            theme.labelSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(foreground),
+        ),
       _styledLabel(widget.label, labelStyle),
       if (widget.onDeleted != null)
         GestureDetector(
@@ -473,8 +528,10 @@ class _InputChipState extends State<InputChip> {
     if (icon is! Text) return icon;
     final data = icon.data;
     if (data == null) return icon;
-    final style = copyStyle(icon.style ?? theme.labelSmall)
-      ..foreground(foreground);
+    final style = copyStyle(
+      icon.style ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground);
     if (!widget.enabled) style.dim();
     return Text(data, style: style);
   }

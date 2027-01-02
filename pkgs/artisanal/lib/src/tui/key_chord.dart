@@ -97,7 +97,7 @@ final class KeyChordInterceptor extends ProgramInterceptor
   /// How long to wait for the continuation key before cancelling.
   ///
   /// When `null` (the default) the interceptor waits indefinitely for the
-  /// continuation key, matching opencode-style behavior. Set a duration to
+  /// continuation key, matching the leader-chord behavior. Set a duration to
   /// enable automatic cancellation after a period of inactivity.
   final Duration? timeout;
 

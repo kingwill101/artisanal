@@ -1,9 +1,10 @@
 import 'package:artisanal/style.dart' hide Align;
 import 'package:artisanal/uv.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
   Future<void> pumpLoose(Widget widget, {int? width, int? height}) {

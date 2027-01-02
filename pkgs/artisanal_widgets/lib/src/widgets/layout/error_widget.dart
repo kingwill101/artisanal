@@ -1,8 +1,8 @@
 import '../core/widget.dart';
-import '../framework.dart';
+import '../core/framework.dart';
 import 'column.dart';
 import 'text.dart';
-import '../style.dart';
+import 'package:artisanal/style.dart';
 
 /// A widget that displays an error message with red styling.
 ///

@@ -145,7 +145,7 @@ class _AnimatedTintDemoState extends State<AnimatedTintDemo> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final onSurface = Style()..foreground(theme.onSurface);
 
@@ -162,31 +162,31 @@ class _AnimatedTintDemoState extends State<AnimatedTintDemo> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: ScrollbarGradient.background(
-          start: hasDarkBackground
+          start: theme.hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: hasDarkBackground
+          end: theme.hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: ScrollView(
+        child: SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: Container(

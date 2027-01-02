@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '_component_foundation.dart';
 import '../navigation/navigator.dart';
-import 'action_button.dart';
+import 'button.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -82,7 +82,9 @@ class _DialogAlertState extends State<DialogAlert> {
 
     if (key.type == terminal_keys.KeyType.escape ||
         key.type == terminal_keys.KeyType.enter) {
-      return widget.onDismiss?.call();
+      final onDismiss = widget.onDismiss;
+      if (onDismiss == null) return null;
+      return onDismiss.call() ?? Cmd.none();
     }
     return null;
   }
@@ -97,9 +99,18 @@ class _DialogAlertState extends State<DialogAlert> {
     final hintFg = dTheme?.hintForeground ?? theme.muted;
     final w = dTheme?.width ?? 60;
 
-    final titleStyle = copyStyle(theme.titleMedium)..foreground(fg);
-    final msgStyle = copyStyle(theme.bodyMedium)..foreground(hintFg);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final titleStyle = copyStyle(
+      theme.titleMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final msgStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
+    final escStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
 
     return SizedBox(
       width: w,
@@ -131,10 +142,10 @@ class _DialogAlertState extends State<DialogAlert> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                ActionButton(
+                Button(
                   label: widget.buttonLabel,
                   isSelected: true,
-                  onTap: widget.onDismiss,
+                  onPressed: widget.onDismiss,
                 ),
               ],
             ),

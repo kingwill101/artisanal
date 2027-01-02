@@ -536,20 +536,6 @@
       }
     },
     {
-      "slug": "decision_card",
-      "title": "DecisionCard Showcase",
-      "tagline": "Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...",
-      "category": "widgets",
-      "source": "pkgs/artisanal_widgets/example/decision_card/main.dart",
-      "order": 34,
-      "browser": {
-        "supported": true,
-        "kind": "widgets",
-        "entryId": "decision_card",
-        "entrySymbol": "DecisionCardShowcase"
-      }
-    },
-    {
       "slug": "decorated_box",
       "title": "DecoratedBox Widget",
       "tagline": "Demonstrates using DecoratedBox to apply Decoration and BoxDecoration to child widgets, including borders, backgrounds, and foreground positioning.",
@@ -647,20 +633,6 @@
         "kind": "widgets",
         "entryId": "error_widget",
         "entrySymbol": "ErrorWidgetDemo"
-      }
-    },
-    {
-      "slug": "fade_modal_barrier",
-      "title": "FadeModalBarrier",
-      "tagline": "Demonstrates the FadeModalBarrier widget that overlays a semi-transparent barrier over content. Press 'm' to toggle visibility, 'd' to toggle dismissible mode.",
-      "category": "widgets",
-      "source": "pkgs/artisanal_widgets/example/fade_modal_barrier/main.dart",
-      "order": 42,
-      "browser": {
-        "supported": true,
-        "kind": "widgets",
-        "entryId": "fade_modal_barrier",
-        "entrySymbol": "FadeModalBarrierDemo"
       }
     },
     {
@@ -1011,14 +983,6 @@
         "entryId": "navigator",
         "entrySymbol": "NavigatorDemo"
       }
-    },
-    {
-      "slug": "opencode",
-      "title": "OpenCode Chat UI \u2014 Widget",
-      "tagline": "Demonstrates an OpenCode-style chat interface built with artisanal_widgets: session header, scrollable message body with text/tool/reasoning parts, prompt in...",
-      "category": "widgets",
-      "source": "apps/opencode/bin/opencode.dart",
-      "order": 68
     },
     {
       "slug": "overflow_box",
@@ -3064,6 +3028,20 @@
         "entryId": "motion_glide",
         "entrySymbol": "MotionGlideDemo",
         "port": "motion"
+      }
+    },
+    {
+      "slug": "motions",
+      "title": "Builtin Motions",
+      "tagline": "Every core Motion side by side: transitions, a spring, delayed, sequence, parallel, ping-pong, and a timeline pulse. Space replays all, 1-8 replay one lane, r toggles reduced motion.",
+      "category": "widgets",
+      "source": "pkgs/artisanal_widgets/example/motions/main.dart",
+      "order": 99,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "motions",
+        "entrySymbol": "MotionsDemo"
       }
     },
     {

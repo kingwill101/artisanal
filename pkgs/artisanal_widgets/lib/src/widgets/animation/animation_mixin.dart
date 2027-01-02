@@ -4,6 +4,7 @@ import '../core/framework.dart' show State, StatefulWidget;
 import '../media/media_query.dart' show MediaQuery;
 import 'animation_controller.dart';
 import 'animation_tick.dart';
+import 'timeline.dart';
 
 /// Mixin for [State] classes that host one or more [AnimationController]s.
 ///
@@ -72,6 +73,7 @@ import 'animation_tick.dart';
 /// ```
 mixin AnimationMixin<T extends StatefulWidget> on State<T> {
   final List<AnimationController> _controllers = [];
+  final List<AnimationTimeline> _timelines = [];
 
   @override
   void didChangeDependencies() {
@@ -81,6 +83,32 @@ mixin AnimationMixin<T extends StatefulWidget> on State<T> {
       final command = controller.setMotionPolicy(disableAnimations);
       if (command != null) schedule(command);
     }
+    for (final timeline in _timelines) {
+      final command = timeline.setMotionPolicy(disableAnimations);
+      if (command != null) schedule(command);
+    }
+  }
+
+  /// Registers an [AnimationTimeline] for reduced-motion policy only.
+  ///
+  /// The mixin applies `MediaQuery.disableAnimationsOf` to the timeline at
+  /// registration and on dependency changes. Tick dispatch stays manual:
+  /// forward messages via `timeline.handleMessage(msg)` from your own
+  /// `handleUpdate` (the mixin does not also dispatch the timeline's
+  /// controller ticks, which would double-process them).
+  void registerAnimationTimeline(AnimationTimeline timeline) {
+    if (!_timelines.contains(timeline)) {
+      _timelines.add(timeline);
+    }
+    final command = timeline.setMotionPolicy(
+      MediaQuery.disableAnimationsOf(context),
+    );
+    if (command != null) schedule(command);
+  }
+
+  /// Unregisters a [timeline] from reduced-motion policy updates.
+  bool unregisterAnimationTimeline(AnimationTimeline timeline) {
+    return _timelines.remove(timeline);
   }
 
   /// Creates and registers an [AnimationController].
@@ -168,6 +196,7 @@ mixin AnimationMixin<T extends StatefulWidget> on State<T> {
       controller.dispose();
     }
     _controllers.clear();
+    _timelines.clear();
     super.dispose();
   }
 }

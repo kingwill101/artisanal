@@ -1,5 +1,5 @@
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../../models/action_prompt.dart';

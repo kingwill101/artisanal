@@ -520,7 +520,9 @@ void main() {
     tester.sendKey('4');
     expect(tester.view, contains('#12 Validate widgets'));
     expect(tester.view, contains('success'));
-    expect(tester.view, contains('Run info'));
+    // The focused tab label is underlined per word, so ANSI codes split
+    // 'Run info' in the raw view; assert on the plain text users see.
+    expect(Style.stripAnsi(tester.view), contains('Run info'));
   });
 
   test('initial load shows animated splash while gh is pending', () async {
@@ -2210,7 +2212,7 @@ void main() {
 
     await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
 
-    expect(tester.view, contains('opencode'));
+    expect(tester.view, contains('default'));
 
     tester.sendKey('t');
     expect(tester.view, contains('github'));
@@ -2308,28 +2310,13 @@ void main() {
 
   test(
     'detail pane renders GitHub HTML bodies through MarkdownText',
-    skip: true,
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 36);
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
         GithubCliDashboard(
-          client: _FakeGithubClient(
-            _sampleDashboard(),
-            reviewComments: const [
-              GithubPullRequestReviewComment(
-                id: 'review-1',
-                path: 'lib/main.dart',
-                line: 2,
-                side: 'RIGHT',
-                author: 'reviewer',
-                body: 'Inline review note.',
-                url: 'https://example.test/review/1',
-                createdAt: null,
-              ),
-            ],
-          ),
+          client: _FakeGithubClient(_dashboardWithTaskListBody()),
           repository: 'kingwill101/artisanal',
         ),
       );
@@ -2655,6 +2642,9 @@ python3 tools/test.py -n unittest-asserts-release-linux-x64 pkg/dartdev/test/nat
     expect(plainCollapsed, isNot(contains('Hidden release body')));
 
     tester.tap(tester.find.textLocation('Release notes'));
+    // Accordion/Expandable chevron and reveal animate over 120ms
+    // (framework commit e4d954f3); settle before asserting painted output.
+    await tester.pumpAndSettle(stableFrames: 20);
     final plainExpanded = Style.stripAnsi(tester.view);
 
     expect(plainExpanded, contains('▾ Release notes'));
@@ -2701,14 +2691,17 @@ Generated tests are ready.
       );
 
       tester.tap(tester.find.textLocation('Passed checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(Style.stripAnsi(tester.view), contains('All checks passed.'));
 
       tester.tap(tester.find.textLocation('Pre-merge checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(
         Style.stripAnsi(tester.view),
         isNot(contains('All checks passed.')),
       );
       tester.tap(tester.find.textLocation('Pre-merge checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(Style.stripAnsi(tester.view), contains('All checks passed.'));
 
       // The second outer disclosure remains closed and its nested summary/body
@@ -3541,7 +3534,6 @@ Generated tests are ready.
 
   test(
     'focused view gives the selected PR full-width scrollable diff',
-    skip: true,
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
       addTearDown(() => tester.dispose());
@@ -3572,25 +3564,40 @@ Generated tests are ready.
       expect(tester.view, contains('long change line 001'));
       expect(tester.view, isNot(contains('long change line 040')));
 
+      // Tab order: All comments (0), Commits (1), Files changed (2),
+      // Review comments (3). Left decrements, Right increments.
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      // The Conversation tab renders the body card first; the
+      // 'All comments' heading sits below the fold at this height.
+      // Scroll down in bounded steps until it is revealed.
+      for (var i = 0; i < 15; i++) {
+        tester.pump();
+        if (tester.view.contains('All comments PR #9')) break;
+        tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.down)));
+      }
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('All comments PR #9'),
+      );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
       await _pumpUntil(
         tester,
         () => tester.view.contains('Review comments PR #9'),
       );
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
-      await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
+      for (var i = 0; i < 15; i++) {
+        tester.pump();
+        if (tester.view.contains('All comments PR #9')) break;
+        tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.down)));
+      }
       await _pumpUntil(
         tester,
         () => tester.view.contains('All comments PR #9'),
       );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
       await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
-      await _pumpUntil(
-        tester,
-        () => tester.view.contains('Review comments PR #9'),
-      );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
       await _pumpUntil(
         tester,
@@ -3621,14 +3628,27 @@ Generated tests are ready.
 
   test(
     'v, m, and b load PR review comments, merge info, and labels',
-    skip: true,
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
         GithubCliDashboard(
-          client: _FakeGithubClient(_sampleDashboard()),
+          client: _FakeGithubClient(
+            _sampleDashboard(),
+            reviewComments: const [
+              GithubPullRequestReviewComment(
+                id: 'review-1',
+                path: 'lib/main.dart',
+                line: 2,
+                side: 'RIGHT',
+                author: 'reviewer',
+                body: 'Inline review note.',
+                url: 'https://example.test/review/1',
+                createdAt: null,
+              ),
+            ],
+          ),
           repository: 'kingwill101/artisanal',
         ),
       );
@@ -3649,6 +3669,9 @@ Generated tests are ready.
       expect(tester.view, contains('manual'));
 
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      // DialogRoute dismissal completes on the next tick; wait for the
+      // merge pane to pop before sending the next shortcut.
+      await _pumpUntil(tester, () => !tester.view.contains('Merge  #9'));
       tester.sendKey('b');
       await _pumpUntil(tester, () => tester.view.contains('enhancement'));
       expect(tester.view, contains('Labels  PR #9'));

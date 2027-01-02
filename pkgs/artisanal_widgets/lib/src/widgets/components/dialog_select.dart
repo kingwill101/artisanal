@@ -7,6 +7,7 @@ import '../navigation/animation_style.dart';
 import '../navigation/navigator.dart';
 import 'frame.dart' as widget_frame;
 import 'fuzzy_search.dart';
+import 'picker_engine.dart';
 
 import 'package:artisanal/layout.dart' show Layout;
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -87,7 +88,8 @@ class DialogSelectItem<T> {
 /// - Title bar with `esc` dismiss hint
 /// - Search input with optional threshold-based fuzzy ranking
 /// - Grouped items with section headers
-/// - Keyboard nav: up/down, pgup/pgdn, home/end, enter, esc
+/// - Keyboard nav: up/down, pgup/pgdn, home/end, enter, esc, and delete
+///   (when [DialogSelect.onDelete] is set)
 /// - Mouse hover + click
 /// - Current item marker (`●`)
 /// - Fully themeable via [DialogThemeData] + [CommandPaletteThemeData]
@@ -129,6 +131,7 @@ class DialogSelect<T> extends StatefulWidget {
     String? title,
     String? searchHint,
     void Function(DialogSelectItem<R> item)? onSelect,
+    void Function(DialogSelectItem<R> item)? onDelete,
     int? width,
     int? height,
     double? filterThreshold,
@@ -153,6 +156,7 @@ class DialogSelect<T> extends StatefulWidget {
           Navigator.of(ctx).pop(item);
           onSelect?.call(item);
         },
+        onDelete: onDelete,
         onDismiss: barrierDismissible
             ? () {
                 Navigator.of(ctx).pop();
@@ -176,6 +180,7 @@ class DialogSelect<T> extends StatefulWidget {
     this.title,
     this.searchHint,
     this.onSelect,
+    this.onDelete,
     this.onDismiss,
     this.width,
     this.height,
@@ -203,6 +208,11 @@ class DialogSelect<T> extends StatefulWidget {
 
   /// Called when an item is selected (enter or click).
   final void Function(DialogSelectItem<T> item)? onSelect;
+
+  /// Called with the highlighted item when the delete key is pressed.
+  ///
+  /// When null, the delete key bubbles through to the search field.
+  final void Function(DialogSelectItem<T> item)? onDelete;
 
   /// Called when the dialog should be dismissed.
   final CmdCallback? onDismiss;
@@ -242,17 +252,27 @@ class DialogSelect<T> extends StatefulWidget {
 }
 
 class _DialogSelectState<T> extends State<DialogSelect<T>> {
-  int _selectedIndex = 0;
-  String _searchQuery = '';
+  late final PickerEngine<DialogSelectItem<T>> _engine;
   late TextEditingController _searchController;
-  late List<DialogSelectItem<T>> _filteredItems;
   final _scroll = PickerScrollController();
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _filteredItems = <DialogSelectItem<T>>[];
+    _engine =
+        PickerEngine<DialogSelectItem<T>>(
+            matchesQuery: (item, query) => item.matchesQuery(query),
+            searchScore: (item, query) => item.searchScore(query),
+            isDisabled: (item) => item.isDisabled,
+            isSameItem: _sameItem,
+            preferredIndex: (items, {required bool preserveSelection}) =>
+                _indexOfCurrent(items),
+            onHighlightChanged: (item) => widget.onHighlightChanged?.call(item),
+            onHighlightCleared: () => widget.onHighlightCleared?.call(),
+          )
+          ..updateItems(widget.items)
+          ..filterThreshold = widget.filterThreshold;
     _recomputeFilteredItems(preserveSelection: false);
   }
 
@@ -261,6 +281,9 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.items, widget.items) ||
         oldWidget.filterThreshold != widget.filterThreshold) {
+      _engine
+        ..updateItems(widget.items)
+        ..filterThreshold = widget.filterThreshold;
       _recomputeFilteredItems(preserveSelection: true);
     }
     return null;
@@ -269,6 +292,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   @override
   void dispose() {
     _searchController.dispose();
+    _engine.dispose();
     super.dispose();
   }
 
@@ -278,90 +302,17 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     required bool preserveSelection,
     bool selectFirstMatch = false,
   }) {
-    final previousItems = _filteredItems;
-    final previousSelection =
-        preserveSelection &&
-            _selectedIndex >= 0 &&
-            _selectedIndex < previousItems.length
-        ? previousItems[_selectedIndex]
-        : null;
-
-    final nextItems = _searchQuery.trim().isEmpty
-        ? widget.items
-        : widget.filterThreshold == null
-        ? widget.items
-              .where((item) => item.matchesQuery(_searchQuery))
-              .toList(growable: false)
-        : _filterFuzzyItems(widget.filterThreshold!);
-
-    var nextIndex = 0;
-    if (nextItems.isNotEmpty) {
-      if (previousSelection != null) {
-        nextIndex = nextItems.indexWhere(
-          (item) => identical(item, previousSelection),
-        );
-        if (nextIndex < 0) {
-          final previousValue = previousSelection.value;
-          if (previousValue != null) {
-            nextIndex = nextItems.indexWhere(
-              (item) => item.value == previousValue,
-            );
-          }
-        }
-      } else if (selectFirstMatch) {
-        final firstEnabledIndex = nextItems.indexWhere(
-          (item) => !item.isDisabled,
-        );
-        nextIndex = firstEnabledIndex < 0 ? 0 : firstEnabledIndex;
-      } else {
-        nextIndex = _indexOfCurrent(nextItems);
-      }
-      if (nextIndex < 0) {
-        nextIndex = selectFirstMatch
-            ? 0
-            : _selectedIndex.clamp(0, nextItems.length - 1);
-      }
-    }
-
-    _filteredItems = nextItems;
-    _selectedIndex = nextIndex;
+    _engine.recompute(
+      preserveSelection: preserveSelection,
+      selectFirstMatch: selectFirstMatch,
+    );
     _scroll.revealSelection();
   }
 
-  List<DialogSelectItem<T>> _filterFuzzyItems(double threshold) {
-    final rankedItems =
-        <({int index, double score, DialogSelectItem<T> item})>[];
-    for (final (index, item) in widget.items.indexed) {
-      final score = item.searchScore(_searchQuery);
-      if (score >= threshold) {
-        rankedItems.add((index: index, score: score, item: item));
-      }
-    }
-    rankedItems.sort((left, right) {
-      final scoreOrder = right.score.compareTo(left.score);
-      return scoreOrder == 0 ? left.index.compareTo(right.index) : scoreOrder;
-    });
-    return rankedItems.map((entry) => entry.item).toList(growable: false);
-  }
+  DialogSelectItem<T>? get _selectedItem => _engine.selectedItem;
 
-  DialogSelectItem<T>? get _selectedItem =>
-      _selectedIndex >= 0 && _selectedIndex < _filteredItems.length
-      ? _filteredItems[_selectedIndex]
-      : null;
-
-  void _notifyHighlightChanged(DialogSelectItem<T>? previous) {
-    final current = _selectedItem;
-    if (_sameSelection(previous, current)) return;
-    if (current == null) {
-      widget.onHighlightCleared?.call();
-    } else {
-      widget.onHighlightChanged?.call(current);
-    }
-  }
-
-  bool _sameSelection(DialogSelectItem<T>? left, DialogSelectItem<T>? right) {
+  bool _sameItem(DialogSelectItem<T> left, DialogSelectItem<T> right) {
     if (identical(left, right)) return true;
-    if (left == null || right == null) return false;
     final leftValue = left.value;
     final rightValue = right.value;
     return leftValue != null && rightValue != null && leftValue == rightValue;
@@ -374,28 +325,17 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
 
   // ── Selection ──────────────────────────────────────────────────────────────
 
-  void _moveSelection(int delta) {
-    final items = _filteredItems;
-    if (items.isEmpty) return;
-    var next = (_selectedIndex + delta).clamp(0, items.length - 1);
-    // Skip disabled items
-    while (next >= 0 && next < items.length && items[next].isDisabled) {
-      next += delta.sign;
-    }
-    next = next.clamp(0, items.length - 1);
-    if (items[next].isDisabled) return;
-    setState(() {
-      _selectedIndex = next;
-    });
+  void _applyMove(bool applied) {
+    if (!applied) return;
+    setState(() {});
     _scroll.revealSelection();
-    widget.onHighlightChanged?.call(items[next]);
+    final item = _engine.selectedItem;
+    if (item != null) widget.onHighlightChanged?.call(item);
   }
 
   void _selectCurrent() {
-    final items = _filteredItems;
-    if (_selectedIndex < 0 || _selectedIndex >= items.length) return;
-    final item = items[_selectedIndex];
-    if (item.isDisabled) return;
+    final item = _selectedItem;
+    if (item == null || item.isDisabled) return;
     widget.onSelect?.call(item);
   }
 
@@ -404,34 +344,32 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   @override
   Cmd? handleIntercept(Msg msg) {
     if (msg is! KeyMsg) return null;
-    final key = msg.key;
-
-    switch (key.type) {
-      case terminal_keys.KeyType.escape:
-        return widget.onDismiss?.call();
-      case terminal_keys.KeyType.enter:
-        _selectCurrent();
+    if (msg.key.type == terminal_keys.KeyType.escape) {
+      return widget.onDismiss?.call();
+    }
+    if (msg.key.type == terminal_keys.KeyType.delete &&
+        widget.onDelete != null) {
+      final item = _selectedItem;
+      if (item != null && !item.isDisabled) {
+        widget.onDelete!.call(item);
         return Cmd.none();
-      case terminal_keys.KeyType.up:
-        _moveSelection(-1);
-        return Cmd.none();
-      case terminal_keys.KeyType.down:
-        _moveSelection(1);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageUp:
-        _moveSelection(-10);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageDown:
-        _moveSelection(10);
-        return Cmd.none();
-      case terminal_keys.KeyType.home:
-        _moveSelection(-_filteredItems.length);
-        return Cmd.none();
-      case terminal_keys.KeyType.end:
-        _moveSelection(_filteredItems.length);
-        return Cmd.none();
-      default:
+      }
+    }
+    // Typeahead is disabled in the engine behavior, so printable keys
+    // bubble through to the search field below.
+    final outcome = _engine.handleKey(
+      msg,
+      skipDisabled: true,
+      onActivate: _selectCurrent,
+    );
+    switch (outcome) {
+      case PickerKeyOutcome.bubble:
         return null;
+      case PickerKeyOutcome.handled:
+        return Cmd.none();
+      case PickerKeyOutcome.moved:
+        _applyMove(true);
+        return Cmd.none();
     }
   }
 
@@ -473,7 +411,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         ? math.min(desiredH, math.max(3, screenH - 2))
         : desiredH;
 
-    final items = _filteredItems;
+    final items = _engine.filteredItems;
     if (items.isEmpty) _scroll.selectedRow = null;
 
     return SizedBox(
@@ -502,15 +440,15 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                     children: items.isEmpty
                         ? [
                             if (widget.emptyBuilder != null)
-                              widget.emptyBuilder!(_searchQuery)
+                              widget.emptyBuilder!(_engine.query)
                             else
                               Padding(
                                 padding: const EdgeInsets.only(left: 1),
                                 child: Text(
-                                  _searchQuery.isEmpty
+                                  _engine.query.isEmpty
                                       ? 'No items'
-                                      : 'No matches for "$_searchQuery"',
-                                  style: copyStyle(theme.bodySmall)
+                                      : 'No matches for "${_engine.query}"',
+                                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                                     ..foreground(hintFg),
                                 ),
                               ),
@@ -536,9 +474,9 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
   }
 
   Widget _buildTitleBar(Theme theme, Color hintFg) {
-    final titleStyle = copyStyle(theme.titleMedium)
+    final titleStyle = copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
       ..foreground(theme.onSurface);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final escStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintFg);
 
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, top: 1),
@@ -565,7 +503,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           children: [
             Text(
               '/',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
             ),
             SizedBox(width: 1),
             Expanded(
@@ -578,13 +516,13 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                 onChanged: (value) {
                   final previousSelection = _selectedItem;
                   setState(() {
-                    _searchQuery = value;
+                    _engine.query = value;
                     _recomputeFilteredItems(
                       preserveSelection: false,
                       selectFirstMatch: widget.filterThreshold != null,
                     );
                   });
-                  _notifyHighlightChanged(previousSelection);
+                  _engine.notifySelectionChanged(previousSelection);
                 },
               ),
             ),
@@ -611,7 +549,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
       // Category header
       if (item.category != null && item.category != lastCategory) {
         lastCategory = item.category;
-        final headerStyle = copyStyle(theme.titleSmall)
+        final headerStyle = copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(headerFg)
           ..bold();
         rows.add(
@@ -622,7 +560,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         );
       }
 
-      final isSelected = i == _selectedIndex;
+      final isSelected = i == _engine.selectedIndex;
       final fg = item.isDisabled
           ? theme.muted
           : isSelected
@@ -630,8 +568,8 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           : defaultFg;
       final bg = isSelected ? selectedBg : item.background;
 
-      final labelStyle = copyStyle(theme.bodyMedium)..foreground(fg);
-      final descStyle = copyStyle(theme.bodySmall)
+      final labelStyle = copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)..foreground(fg);
+      final descStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
         ..foreground(
           isSelected
               ? theme.listRowSelectedMutedForeground
@@ -644,7 +582,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
           : isSelected
           ? '›'
           : ' ';
-      final markerStyle = copyStyle(theme.bodySmall)
+      final markerStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
         ..foreground(
           isSelected
               ? theme.listRowSelectedMarkerForeground
@@ -663,6 +601,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
                 Text(marker, style: markerStyle),
                 SizedBox(width: 1),
                 Expanded(child: Text(item.label, style: labelStyle)),
+                if (item.footer != null) SizedBox(width: 1),
                 if (item.footer != null) Text(item.footer!, style: descStyle),
               ],
             ),
@@ -679,20 +618,16 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
         onTap: item.isDisabled
             ? null
             : () {
-                if (_selectedIndex != index) {
-                  setState(() {
-                    _selectedIndex = index;
-                  });
+                if (_engine.selectIndex(index)) {
+                  setState(() {});
                 }
                 widget.onSelect?.call(item);
                 return null;
               },
         child: MouseRegion(
           onEnter: (_) {
-            if (!item.isDisabled && _selectedIndex != index) {
-              setState(() {
-                _selectedIndex = index;
-              });
+            if (!item.isDisabled && _engine.selectIndex(index)) {
+              setState(() {});
               widget.onHighlightChanged?.call(item);
             }
             return null;
@@ -714,7 +649,7 @@ class _DialogSelectState<T> extends State<DialogSelect<T>> {
     Color hintFg,
     int dialogWidth,
   ) {
-    final hintStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final hintStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintFg);
 
     final defaultHints = [
       (key: '${Arrows.up}${Arrows.down}', description: 'navigate'),

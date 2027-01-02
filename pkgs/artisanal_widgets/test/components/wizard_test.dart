@@ -1,7 +1,8 @@
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/tui.dart' show InterruptMsg, KeyMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('Wizard', () {
@@ -240,6 +241,103 @@ void main() {
         ),
       );
       expect(exits, 2);
+    });
+
+    test('rebuild with fresh equal steps preserves progress', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      Map<String, dynamic>? completedAnswers;
+
+      Widget app() => ThemeScope(
+        theme: Theme.dark(),
+        child: FocusScope(
+          child: Wizard(
+            steps: [
+              WizardFormStep.textInput(key: 'name', prompt: 'Name prompt'),
+              WizardFormStep.textInput(key: 'city', prompt: 'City prompt'),
+            ],
+            onCompleted: (answers) {
+              completedAnswers = answers;
+              return null;
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app());
+      tester.sendKey('A');
+      tester.sendKey('d');
+      tester.sendKey('a');
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+      expect(tester.find.text('City prompt'), isTrue);
+
+      // Inline-literal steps are recreated on every parent rebuild;
+      // that alone must not reset the wizard to step 0.
+      await tester.pumpWidget(app());
+      await tester.pumpWidget(app());
+
+      expect(tester.find.text('City prompt'), isTrue);
+      tester.sendKey('P');
+      tester.sendKey('a');
+      tester.sendKey('r');
+      tester.sendKey('i');
+      tester.sendKey('s');
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+
+      expect(completedAnswers!['name'], 'Ada');
+      expect(completedAnswers!['city'], 'Paris');
+    });
+
+    test('step sequence change preserves surviving answers', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      Map<String, dynamic>? completedAnswers;
+
+      Widget app(List<WizardFormStep> steps) => ThemeScope(
+        theme: Theme.dark(),
+        child: FocusScope(
+          child: Wizard(
+            steps: steps,
+            onCompleted: (answers) {
+              completedAnswers = answers;
+              return null;
+            },
+          ),
+        ),
+      );
+
+      List<WizardFormStep> threeSteps() => [
+        WizardFormStep.textInput(key: 'name', prompt: 'Name prompt'),
+        WizardFormStep.textInput(key: 'city', prompt: 'City prompt'),
+        WizardFormStep.textInput(key: 'zip', prompt: 'Zip prompt'),
+      ];
+
+      await tester.pumpWidget(app(threeSteps()));
+      tester.sendKey('A');
+      tester.sendKey('d');
+      tester.sendKey('a');
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+      tester.sendKey('P');
+      tester.sendKey('a');
+      tester.sendKey('r');
+      tester.sendKey('i');
+      tester.sendKey('s');
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+      expect(tester.find.text('Zip prompt'), isTrue);
+
+      // Removing the last step clamps the index onto the city step
+      // and keeps the answers collected so far.
+      await tester.pumpWidget(app(threeSteps().sublist(0, 2)));
+
+      expect(tester.find.text('City prompt'), isTrue);
+      expect(tester.view, contains('Paris'));
+      tester.sendSpecialKey(terminal_keys.KeyType.enter);
+
+      expect(completedAnswers!['name'], 'Ada');
+      expect(completedAnswers!['city'], 'Paris');
+      expect(completedAnswers!.containsKey('zip'), isFalse);
     });
   });
 }

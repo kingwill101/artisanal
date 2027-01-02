@@ -172,6 +172,51 @@ void main() {
       }
     });
   }
+
+  test(
+    'RenderMetricsMsg skips repaint when model reports no metrics work',
+    () async {
+      final terminal = StringTerminal(terminalWidth: 80, terminalHeight: 24);
+      final renderer = UltravioletTuiRenderer(
+        terminal: terminal,
+        options: const TuiRendererOptions(altScreen: true),
+      );
+      final model = _MetricsGateModel(needsRender: false);
+      final program = Program(
+        model,
+        terminal: terminal,
+        renderer: renderer,
+        options: [
+          .fullScreen(),
+          .startupProbes(false),
+          .metricsInterval(Duration.zero),
+        ],
+      );
+      final run = program.run();
+      try {
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+        final metrics = renderer.metrics!;
+        final viewsAtStart = model.views;
+
+        program.send(RenderMetricsMsg(metrics));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await Future<void>.delayed(Duration.zero);
+        expect(model.views, viewsAtStart);
+
+        model.needsRender = true;
+        program.send(RenderMetricsMsg(metrics));
+        // Metrics renders are coalesced to the frame budget; poll for it.
+        for (var i = 0; i < 10 && model.views == viewsAtStart; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(model.views, greaterThan(viewsAtStart));
+      } finally {
+        program.quit();
+        await run;
+      }
+    },
+  );
 }
 
 class _Ready extends Msg {
@@ -180,6 +225,28 @@ class _Ready extends Msg {
 
 class _Batch extends Msg {
   const _Batch();
+}
+
+class _MetricsGateModel implements Model, MetricsRenderQuery {
+  _MetricsGateModel({required this.needsRender});
+
+  bool needsRender;
+  int views = 0;
+
+  @override
+  bool get needsRenderAfterMetrics => needsRender;
+
+  @override
+  Cmd? init() => null;
+
+  @override
+  (Model, Cmd?) update(Msg msg) => (this, null);
+
+  @override
+  Object view() {
+    views++;
+    return View(content: 'gate');
+  }
 }
 
 class _Model implements Model, FrameTickModel {

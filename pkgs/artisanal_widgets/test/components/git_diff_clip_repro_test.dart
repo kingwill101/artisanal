@@ -1,5 +1,6 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 // Reproduces a comment block shaped like the real inline comment card
 // (header + multi-line body) as a widget, and scrolls through it to ensure the

@@ -16,7 +16,7 @@ Rendering flows through the element tree into UV buffers:
 `Model`, so widget apps run on the same `Program` runtime as plain TEA apps.
 
 Part of a Dart workspace (`resolution: workspace`). SDK: `>=3.13.0 <4.0.0`.
-Version 0.4.0. Depends on `artisanal ^0.6.0`, `image`, `meta`. This package
+Version 1.0.0-dev.1. Depends on `artisanal ^1.0.0-dev.1`, `image`, `listen`, `meta`. This package
 has its own `analysis_options.yaml` (`package:lints/recommended.yaml`).
 
 ## Commands
@@ -32,16 +32,16 @@ dart test test/components/button_test.dart   # single file
 dart run example/main.dart   # run an example (most are interactive)
 ```
 
-CI (`.github/workflows/ci.yaml`) runs `flutter test pkgs/artisanal_widgets
+CI (`.github/workflows/ci.yaml`) runs `dart test pkgs/artisanal_widgets
 -r compact` from the repo root on Ubuntu and with `--concurrency=1` on
-Windows. This is the only package treated as a Flutter package. `flutter
-analyze` runs at the repo root.
+Windows, like the other Dart packages (this package has no Flutter SDK
+dependency). `flutter analyze` still runs at the repo root for the
+workspace's Flutter package.
 
 ## Layout
 
 ```
 lib/
-  artisanal_widgets.dart   # LEGACY broad compatibility surface (experimental)
   widgets.dart             # stable high-level widget surface (preferred)
   app.dart                 # app shells: WidgetApp, ArtisanalApp, reload helpers
   charting.dart            # chart widgets (SparklineChart, LineChart, ...)
@@ -58,7 +58,7 @@ lib/src/widgets/
                    # reload.dart + reload_watcher.dart, render_metrics_provider.dart
   components/      # 70+ widgets: button, chip, card, checkbox, radio, switch,
                    # tabs, tree_view, data_table, slider, dropdown/popup menu,
-                   # dialog/modal/drawer, tooltip, toast, wizard, command_palette,
+                   # dialog/drawer, tooltip, wizard, command_palette,
                    # scroll_area, split_view, status_bar, help_view, text/code/
                    # markdown editors, file_picker, git_diff, monthly_calendar, ...
   input/           # input_widgets, text diagnostics + decoration bindings
@@ -73,7 +73,7 @@ lib/src/widgets/
   charting/        # chart widgets and models
   focus/ media/ chords/ composer/
   testing/         # widget_tester, widget_testing, widget_fuzzer,
-                   # widget_gauntlet, widget_storm, flicker_analyzer, manual_clock
+                   # widget_gauntlet, widget_storm, flicker_analyzer, harness_artifacts, manual_clock
 test/              # mirrors lib structure (components/, input/, focus/, scroll/,
                    # theme/, gestures/, animation/, navigation/, selection/,
                    # charting/, app/, layout/, core/, perf/, example/)
@@ -121,19 +121,21 @@ tool/              # ANSI dump helpers for debugging output
   `sendSpecialKey`, `typeText`, `pasteText`) and mouse (`tap`, `tapAt`,
   `mouseDown/Up/Move`, `drag`), resizes, asserts via `find` (`text`,
   `textMatching`, `textLocation`, `byType`, `byKey`), drives deterministic
-  animations with `ManualClock`/`advanceAnimation`, and can fuzz
-  (`WidgetFuzzOptions`), record frames, and run gauntlets.
+  animations with `ManualClock`/`advanceAnimation` or `pumpAndSettle`, and
+  record frames. (Fuzz/storm/gauntlet/flicker tooling is internal-only:
+  not exported by `testing.dart` since 1.0.0.)
 
 ## Conventions
 
 - **Imports**: consumers import the stable entrypoints
   (`package:artisanal_widgets/widgets.dart`, `app.dart`, `editors.dart`,
-  `charting.dart`, `selection.dart`, `testing.dart`). `artisanal_widgets.dart`
-  is the legacy broad surface — prefer stable entrypoints in new code and
-  tests. Internal code uses relative imports within `lib/src/widgets`.
-- **API stability**: 0.4.0, built on `artisanal` core. Keep the
-  stable entrypoints compiling (`test/stable_entrypoints_test.dart` covers
-  them). Prefer additive changes; document changes in `CHANGELOG.md`.
+  `charting.dart`, `selection.dart`, `testing.dart`). Internal code uses
+  relative imports within `lib/src/widgets`.
+- **API stability**: 1.0.0-dev.1, built on `artisanal` core. The 1.0.0
+  cleanup landed breaking changes (legacy entrypoint and deprecated
+  dialog/zone surfaces removed — see `CHANGELOG.md`). Keep the stable
+  entrypoints compiling (`test/stable_entrypoints_test.dart` covers
+  them); document changes in `CHANGELOG.md`.
 - **Widget style**: follow the Flutter naming conventions already in use
   (`StatelessWidget`/`StatefulWidget`/`State`, `build(BuildContext)`,
   `ValueKey`, camelCase callbacks, `*Controller`/`*KeyMap` parameter
@@ -144,7 +146,7 @@ tool/              # ANSI dump helpers for debugging output
 - **Testing**: component tests use `WidgetTester`; Program-level tests use
   `MockTerminal` (`test/mock_terminal.dart`) or `StringTerminal` with injected
   input/output. Tests import the real example apps when exercising them
-  (e.g. `../example/main.dart show AppWidget`) — test real code, not
+  (e.g. `../example/_app_widget.dart show AppWidget`) — test real code, not
   reimplementations. Add a regression test when fixing a bug.
 
 ## Gotchas

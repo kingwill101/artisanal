@@ -10,19 +10,24 @@ import 'package:artisanal/style.dart'
     show AdaptiveColor, BasicColor, Color, CompleteAdaptiveColor;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal_widgets/widgets.dart' as w;
+import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap;
 
-app.WidgetApp createHelpViewApp() => app.WidgetApp(
-  HelpViewShowcase(),
-  backgroundColorBuilder: _resolvedHelpViewTerminalBackground,
-);
+app.WidgetApp createHelpViewApp({bool initialHasDarkBackground = true}) =>
+    app.WidgetApp(
+      HelpViewShowcase(),
+      initialHasDarkBackground: initialHasDarkBackground,
+      backgroundColorBuilder: (dark) =>
+          _resolvedHelpViewTerminalBackground(dark),
+    );
 
-Color _resolvedHelpViewTerminalBackground() {
-  final background = w.currentTheme.background;
+Color _resolvedHelpViewTerminalBackground(bool hasDarkBackground) {
+  final background = w.Theme.adaptive(hasDarkBackground: hasDarkBackground)
+      .background;
   final resolved = switch (background) {
     AdaptiveColor(:final light, :final dark) =>
-      w.hasDarkBackground ? dark : light,
+      hasDarkBackground ? dark : light,
     CompleteAdaptiveColor(:final light, :final dark) =>
-      w.hasDarkBackground ? dark : light,
+      hasDarkBackground ? dark : light,
     _ => background,
   };
   final hex = resolved.toHex();
@@ -50,7 +55,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
   @override
   w.Widget build(w.BuildContext context) {
     final media = w.MediaQuery.of(context);
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final accentKeyStyle = theme.titleSmall.copy()..foreground(theme.primary);
     final accentDescriptionStyle = theme.labelSmall.copy()
@@ -68,7 +73,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
         controller: _scrollController,
         thickness: 1,
         gap: 1,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(
@@ -149,7 +154,7 @@ class _HelpViewShowcaseState extends w.State<HelpViewShowcase> {
   }
 }
 
-class _HelpExampleKeyMap extends w.KeyMap {
+class _HelpExampleKeyMap extends KeyMap {
   _HelpExampleKeyMap() {
     shortHelp = [palette, search, help, quit];
     fullHelp = [
@@ -159,12 +164,12 @@ class _HelpExampleKeyMap extends w.KeyMap {
     ];
   }
 
-  final next = w.KeyBinding.withHelp(['down', 'j'], '↓/j', 'next item');
-  final previous = w.KeyBinding.withHelp(['up', 'k'], '↑/k', 'previous item');
-  final open = w.KeyBinding.withHelp(['enter'], '↵', 'open item');
-  final palette = w.KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
-  final search = w.KeyBinding.withHelp(['/'], '/', 'search');
-  final filter = w.KeyBinding.withHelp(['f'], 'f', 'filter');
-  final help = w.KeyBinding.withHelp(['?'], '?', 'toggle help');
-  final quit = w.KeyBinding.withHelp(['q'], 'q', 'quit');
+  final next = KeyBinding.withHelp(['down', 'j'], '↓/j', 'next item');
+  final previous = KeyBinding.withHelp(['up', 'k'], '↑/k', 'previous item');
+  final open = KeyBinding.withHelp(['enter'], '↵', 'open item');
+  final palette = KeyBinding.withHelp(['ctrl+p'], 'ctrl+p', 'commands');
+  final search = KeyBinding.withHelp(['/'], '/', 'search');
+  final filter = KeyBinding.withHelp(['f'], 'f', 'filter');
+  final help = KeyBinding.withHelp(['?'], '?', 'toggle help');
+  final quit = KeyBinding.withHelp(['q'], 'q', 'quit');
 }

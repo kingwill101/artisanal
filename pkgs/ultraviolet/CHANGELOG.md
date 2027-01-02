@@ -1,5 +1,58 @@
 # Changelog
 
+## 1.0.0 - 2027-01-02
+
+- Fixed VS16 emoji corruption in the cell-diff renderer: wide cells
+  containing U+FE0F were re-emitted with a backspace + space into their
+  trailing cell, erasing the glyph on shaping terminals and overwriting
+  its origin on non-shaping ones. VS16 cells now diff like any wide cell.
+  Added `emojiClusterShaping` (default true): shaping terminals
+  (Kitty/Ghostty/foot) advance emoji clusters by `emojiPresentationWidth`;
+  non-shaping terminals (VTE/GNOME Terminal, measured advances ❤️=1,
+  👍🏽=4, ZWJ family=6, keycap=1, flag=2) advance per codepoint. Set it
+  (or let the startup probe measure it) to match the terminal.
+
+- Unified the shared stdin wrapper into this package (artisanal's copy
+  now delegates; `defaultInput` uses the shared stream on POSIX).
+  `Terminal.stop()` now shuts input down (`shutdownInput`), the
+  Windows CONIN$ reader resets its singleton on close so a later
+  `Terminal` can start fresh, `CancelReader`/`TerminalReader` are
+  restartable after cancel/close, `SizeNotifier.start()` is guarded
+  against double-start, and raw mode saves/restores the prior echo and
+  line-mode values with IXON disabled while active. Note Dart `stdin`
+  is single-subscription for the process lifetime: after `stop()`, a
+  second default `Terminal` in the same process still cannot re-listen
+  on POSIX (clear `StateError` from the shared stream).
+
+- `Ansi.visibleLength` (and `Ansi.stripAnsi`/`Ansi.cut`, which share
+  `ansiPattern`) now terminates DCS/SOS/PM/APC spans at BEL as well as ST,
+  for both 7-bit (`ESC P/X/^/_`) and 8-bit (`0x90/0x98/0x9E/0x9F`)
+  introducers. BEL-terminated spans measure exactly like their
+  ST-terminated forms, including Kitty graphics (`c=` columns) and Sixel
+  (1 cell) display widths. Previously such spans counted as visible text.
+  Unterminated spans and bare BEL outside a control string are unchanged.
+  `Ansi.consumeEscapeSequence`, the `StyledString` scanner, and the
+  terminal-graphics parser accept BEL terminators the same way, so
+  BEL-ended device strings parse atomically instead of leaking payload
+  bytes as visible cells.
+
+- Added `padToSize(content, width, height)`, exported from `core.dart` and
+  `ultraviolet.dart`: pads each kept line to a visible width and truncates
+  only extra lines (a wider line is never truncated). Measurement ignores
+  ANSI spans including private-mode CSI and BEL-terminated control strings
+  (Kitty/Sixel display widths preserved); bare control characters in an
+  ESC-free ASCII line count one cell each.
+
+- Added styled-string composition helpers `canComposeStyledStringDirectly`,
+  `needsCanvasComposition`, and `drawStyledString`, exported from
+  `core.dart`, `ultraviolet.dart`, and `uv.dart`. Widgets layout/scrollbar
+  painting delegates to them; the `paint(): String` contract is unchanged.
+
+- `Ansi.ansiPattern` CSI branches now end at the first final byte, so
+  private-mode CSI (for example `ESC[?25h`) is consumed by
+  `stripAnsi`/`visibleLength`/`cut` instead of surviving as visible text.
+  `stripAnsi` fast-paths strings containing neither ESC nor C1 bytes.
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - Added canonical ANSI builders for OSC 8 ST hyperlinks, OSC 4/10/11/12 color

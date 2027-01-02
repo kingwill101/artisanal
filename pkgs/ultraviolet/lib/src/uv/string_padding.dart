@@ -1,0 +1,72 @@
+/// Padding styled text to an exact visible size.
+///
+/// [padToSize] normalizes a string to a rectangle of cells: it keeps at
+/// most a given number of lines and right-pads each kept line with spaces
+/// to a given visible width. Layout code uses it to give composed content
+/// (stacks, wraps, shadows, canvas renders) a uniform block size before
+/// the block is placed.
+///
+/// {@category Ultraviolet}
+/// {@subCategory Rendering}
+library;
+
+import 'dart:math' as math;
+
+import '../ansi.dart' show Ansi;
+
+/// Pads [content] to [width] columns by [height] rows.
+///
+/// Height is the only truncating dimension: if [content] has more than
+/// [height] lines, only the first [height] are kept. Each kept line is
+/// right-padded with spaces until its visible width reaches [width];
+/// a line already wider than [width] is left untouched, never truncated.
+/// Visible width ignores ANSI escape sequences, including private-mode
+/// CSI (`ESC[?25h`) and BEL-terminated control strings (DCS/APC/OSC/
+/// SOS/PM, which measure like their ST-terminated forms), and counts
+/// wide glyphs (CJK, emoji) as the cells they occupy, via
+/// [Ansi.visibleLength]. Bare control characters in an ESC-free ASCII
+/// line count one cell each, matching the old layout ASCII fast path.
+///
+/// Missing lines are appended as blank lines of [width] spaces. A
+/// non-positive [height] yields an empty string; a non-positive [width]
+/// pads nothing and appends empty blank lines. When [content] already
+/// has exactly [height] lines and no line needs padding, [content] is
+/// returned unchanged.
+///
+/// {@category Ultraviolet}
+String padToSize(String content, int width, int height) {
+  if (height <= 0) return '';
+  final lines = content.split('\n');
+  var changed = lines.length != height;
+  final count = math.min(lines.length, height);
+  for (var i = 0; i < count; i++) {
+    final line = lines[i];
+    final gap = width - _visibleWidth(line);
+    if (gap > 0) {
+      lines[i] = '$line${' ' * gap}';
+      changed = true;
+    }
+  }
+  if (!changed) return content;
+  if (height < lines.length) return lines.take(height).join('\n');
+  if (height == lines.length) return lines.join('\n');
+  final blank = ' ' * math.max(0, width);
+  return lines.join('\n') + '\n$blank' * (height - lines.length);
+}
+
+int _visibleWidth(String line) {
+  // Old Layout.visibleLength ASCII fast path: an ESC-free ASCII line
+  // counts every code unit, controls included, as one cell.
+  var ascii = true;
+  for (var i = 0; i < line.length; i++) {
+    final cu = line.codeUnitAt(i);
+    if (cu == 0x1B || cu > 0x7F) {
+      ascii = false;
+      break;
+    }
+  }
+  if (ascii) return line.length;
+  // Ansi.ansiPattern consumes CSI spans to the first final byte
+  // (private-mode sequences included), so no pre-strip is needed.
+  return Ansi.visibleLength(line);
+}

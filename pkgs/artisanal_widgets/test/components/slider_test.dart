@@ -1,7 +1,8 @@
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('Slider', () {
@@ -140,6 +141,25 @@ void main() {
       tester.sendSpecialKey(KeyType.right);
       expect(changed, isNotNull);
       expect(changed!.start, greaterThan(0.2));
+    });
+
+    test('external value change glides to the new range', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      Widget slider(RangeValues values) =>
+          RangeSlider(values: values, width: 11, onChanged: (_) => null);
+
+      await tester.pumpWidget(slider(RangeValues(0.0, 1.0)));
+      expect(tester.find.text('o${'=' * 9}o'), isTrue);
+
+      await tester.pumpWidget(slider(RangeValues(0.5, 1.0)));
+      // Glide in flight: thumbs still at the old positions.
+      expect(tester.find.text('o${'=' * 9}o'), isTrue);
+      expect(tester.find.text('${'-' * 5}o${'=' * 4}o'), isFalse);
+
+      await tester.pumpAndSettle();
+      expect(tester.find.text('${'-' * 5}o${'=' * 4}o'), isTrue);
     });
   });
 }

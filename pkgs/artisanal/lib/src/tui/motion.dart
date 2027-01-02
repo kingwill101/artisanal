@@ -60,7 +60,8 @@ double easeInOut(double p) {
 
 /// A stateful, clock-free value simulation advanced by explicit time steps.
 ///
-/// Implemented by [SpringMotion] and [TransitionMotion]. The widget
+/// Implemented by [SpringMotion], [TransitionMotion], [DelayedMotion],
+/// [SequenceMotion], [ParallelMotion], and [PingPongMotion]. The widget
 /// framework's `AnimationController.animateWith` consumes any [Motion].
 abstract interface class Motion {
   /// The current simulated value.
@@ -319,3 +320,372 @@ class TransitionMotion implements Motion {
       'TransitionMotion(value: ${_value.toStringAsFixed(3)}, '
       'target: ${_target.toStringAsFixed(3)}, moving: $_moving)';
 }
+
+/// A [Motion] that waits [delay] before forwarding time to [inner].
+///
+/// [value], [target], and the underlying simulation delegate to [inner];
+/// [update] first consumes [delay], then carries any remaining `dt` into
+/// [inner] in the same call. [set] clears the pending delay and snaps the
+/// inner motion; [to] restarts the delay before the inner motion runs
+/// toward its new target.
+class DelayedMotion implements Motion {
+  /// Creates a delayed motion wrapping [inner].
+  DelayedMotion(this.inner, {required this.delay})
+    : assert(!delay.isNegative, 'delay must not be negative'),
+      _remaining = delay;
+
+  /// The wrapped simulation.
+  final Motion inner;
+
+  /// How long to wait before [inner] starts advancing.
+  final Duration delay;
+
+  Duration _remaining;
+
+  /// Remaining delay before [inner] starts advancing.
+  Duration get remainingDelay => _remaining;
+
+  @override
+  double get value => inner.value;
+
+  @override
+  double get target => inner.target;
+
+  @override
+  bool get moving => _remaining > Duration.zero || inner.moving;
+
+  @override
+  void to(double target) {
+    _remaining = delay;
+    inner.to(target);
+  }
+
+  @override
+  void set(double value) {
+    _remaining = Duration.zero;
+    inner.set(value);
+  }
+
+  @override
+  bool update(Duration dt) {
+    if (dt.isNegative) dt = Duration.zero;
+    if (_remaining > Duration.zero) {
+      if (dt < _remaining) {
+        _remaining -= dt;
+        return true;
+      }
+      dt -= _remaining;
+      _remaining = Duration.zero;
+    }
+    return inner.update(dt);
+  }
+
+  @override
+  String toString() => 'DelayedMotion(remaining: $_remaining, inner: $inner)';
+}
+
+/// A [Motion] that runs [steps] one after another.
+///
+/// [value] and [target] delegate to the current step (a sequence has no
+/// single scalar value of its own; use [values] for all of them). When a
+/// step completes inside [update], the next step is started in the same
+/// call with `Duration.zero` so it registers its start without consuming
+/// time meant for the completed step. [to] resets to the first step and
+/// retargets every step; [set] snaps every step and rewinds. With
+/// [repeat], completing the last step wraps to the first, retargeting each
+/// step at the target it was first given.
+class SequenceMotion implements Motion {
+  /// Creates a sequence over [steps] (copied).
+  SequenceMotion(List<Motion> steps, {this.repeat = false})
+    : _steps = List<Motion>.unmodifiable(steps),
+      _repeatTargets = [for (final step in steps) step.target],
+      _initialValues = [for (final step in steps) step.value] {
+    _running = _steps.any((step) => step.moving);
+  }
+
+  /// The component simulations, in order.
+  final List<Motion> _steps;
+
+  /// Whether the sequence restarts after the last step completes.
+  final bool repeat;
+
+  final List<double> _repeatTargets;
+  final List<double> _initialValues;
+  int _currentIndex = 0;
+  bool _running = false;
+
+  /// All step simulations, in order.
+  List<Motion> get steps => _steps;
+
+  /// Current values of every step, in order.
+  List<double> get values => [for (final step in _steps) step.value];
+
+  /// Index of the currently running step, or [steps.length] when finished.
+  int get currentIndex => _currentIndex;
+
+  // Finished sequences rest at the last step: _currentIndex may equal
+  // _steps.length, so clamp instead of indexing past the end.
+  int get _activeIndex =>
+      _currentIndex < _steps.length ? _currentIndex : _steps.length - 1;
+
+  @override
+  double get value => _steps.isEmpty ? 0.0 : _steps[_activeIndex].value;
+
+  @override
+  double get target => _steps.isEmpty ? 0.0 : _steps[_activeIndex].target;
+
+  @override
+  bool get moving =>
+      _running && _currentIndex < _steps.length && _steps[_currentIndex].moving;
+
+  @override
+  void to(double target) {
+    _currentIndex = 0;
+    _running = true;
+    for (var i = 0; i < _steps.length; i++) {
+      _repeatTargets[i] = target;
+      _steps[i].to(target);
+    }
+  }
+
+  @override
+  void set(double value) {
+    _currentIndex = 0;
+    _running = false;
+    for (final step in _steps) {
+      step.set(value);
+    }
+  }
+
+  @override
+  bool update(Duration dt) {
+    if (!_running || _currentIndex >= _steps.length) return false;
+    if (_steps[_currentIndex].update(dt)) return true;
+    // Current step finished within this update: advance (wrapping when
+    // repeating) and prime the next step with a zero step.
+    _currentIndex += 1;
+    if (_currentIndex >= _steps.length) {
+      if (!repeat) {
+        _running = false;
+        return false;
+      }
+      _currentIndex = 0;
+      for (var i = 0; i < _steps.length; i++) {
+        _steps[i]
+          ..set(_initialValues[i])
+          ..to(_repeatTargets[i]);
+      }
+    }
+    _steps[_currentIndex].update(Duration.zero);
+    return moving;
+  }
+
+  @override
+  String toString() =>
+      'SequenceMotion(index: $_currentIndex/${_steps.length}, '
+      'repeat: $repeat, moving: $moving)';
+}
+
+/// A [Motion] that advances all [children] together.
+///
+/// [value] and [target] delegate to the first child (a parallel group has
+/// no single scalar value of its own; use [values]). [to] and [set]
+/// broadcast to every child.
+class ParallelMotion implements Motion {
+  /// Creates a parallel group over [children] (copied).
+  ParallelMotion(List<Motion> children)
+    : _children = List<Motion>.unmodifiable(children);
+
+  /// The component simulations.
+  final List<Motion> _children;
+
+  /// All component simulations.
+  List<Motion> get children => _children;
+
+  /// Current values of every child, in order.
+  List<double> get values => [for (final child in _children) child.value];
+
+  @override
+  double get value => _children.isEmpty ? 0.0 : _children.first.value;
+
+  @override
+  double get target => _children.isEmpty ? 0.0 : _children.first.target;
+
+  @override
+  bool get moving => _children.any((child) => child.moving);
+
+  @override
+  void to(double target) {
+    for (final child in _children) {
+      child.to(target);
+    }
+  }
+
+  @override
+  void set(double value) {
+    for (final child in _children) {
+      child.set(value);
+    }
+  }
+
+  @override
+  bool update(Duration dt) {
+    var anyMoving = false;
+    for (final child in _children) {
+      anyMoving = child.update(dt) || anyMoving;
+    }
+    return anyMoving;
+  }
+
+  @override
+  String toString() =>
+      'ParallelMotion(children: ${_children.length}, moving: $moving)';
+}
+
+/// A [Motion] that bounces [inner] between its start value and a target:
+/// leg out, [hold], leg back, [rest], optionally repeating.
+///
+/// [to] captures the current [value] as the origin and runs [inner] to the
+/// given target; completion of that leg starts the [hold] countdown, then
+/// [inner] runs back to the origin, then the [rest] countdown. With
+/// [repeat] the cycle loops; without it the motion ends at the origin
+/// after [rest]. [set] snaps [inner] and ends the cycle.
+class PingPongMotion implements Motion {
+  /// Creates a ping-pong motion wrapping [inner].
+  ///
+  /// If [inner] is already moving at construction, the first leg runs
+  /// toward [inner.target] from the inner motion's current value.
+  PingPongMotion(
+    this.inner, {
+    this.hold = Duration.zero,
+    this.rest = Duration.zero,
+    this.repeat = false,
+  }) : assert(!hold.isNegative, 'hold must not be negative'),
+       assert(!rest.isNegative, 'rest must not be negative'),
+       _origin = inner.value,
+       _destination = inner.target {
+    if (inner.moving) _phase = _PingPongPhase.outLeg;
+  }
+
+  /// The wrapped simulation driving each leg.
+  final Motion inner;
+
+  /// Pause at the destination between the out and back legs.
+  final Duration hold;
+
+  /// Pause at the origin after the back leg, before repeating.
+  final Duration rest;
+
+  /// Whether the cycle repeats.
+  final bool repeat;
+
+  double _origin;
+  double _destination;
+  _PingPongPhase _phase = _PingPongPhase.done;
+  Duration _phaseRemaining = Duration.zero;
+
+  @override
+  double get value => inner.value;
+
+  @override
+  double get target => switch (_phase) {
+    _PingPongPhase.outLeg => _destination,
+    _PingPongPhase.hold ||
+    _PingPongPhase.backLeg ||
+    _PingPongPhase.rest => _origin,
+    _PingPongPhase.done => inner.target,
+  };
+
+  @override
+  bool get moving => _phase != _PingPongPhase.done || inner.moving;
+
+  @override
+  void to(double target) {
+    _origin = inner.value;
+    _destination = target;
+    _phase = _PingPongPhase.outLeg;
+    _phaseRemaining = Duration.zero;
+    inner.to(target);
+  }
+
+  @override
+  void set(double value) {
+    _phase = _PingPongPhase.done;
+    _phaseRemaining = Duration.zero;
+    _origin = value;
+    _destination = value;
+    inner.set(value);
+  }
+
+  @override
+  bool update(Duration dt) {
+    if (dt.isNegative) dt = Duration.zero;
+    switch (_phase) {
+      case _PingPongPhase.done:
+        return inner.update(dt);
+      case _PingPongPhase.outLeg:
+        if (inner.update(dt)) return true;
+        return _enterHoldOrBack(dt);
+      case _PingPongPhase.backLeg:
+        if (inner.update(dt)) return true;
+        return _enterRestOrDone(dt);
+      case _PingPongPhase.hold:
+        if (!_consumePhaseTime(dt)) return true;
+        _phase = _PingPongPhase.backLeg;
+        inner.to(_origin);
+        return inner.update(Duration.zero) || moving;
+      case _PingPongPhase.rest:
+        if (!_consumePhaseTime(dt)) return true;
+        if (!repeat) {
+          _phase = _PingPongPhase.done;
+          return false;
+        }
+        _phase = _PingPongPhase.outLeg;
+        inner.to(_destination);
+        return inner.update(Duration.zero) || moving;
+    }
+  }
+
+  bool _enterHoldOrBack(Duration dt) {
+    if (hold > Duration.zero) {
+      _phase = _PingPongPhase.hold;
+      _phaseRemaining = hold;
+      return true;
+    }
+    _phase = _PingPongPhase.backLeg;
+    inner.to(_origin);
+    return inner.update(Duration.zero) || moving;
+  }
+
+  bool _enterRestOrDone(Duration dt) {
+    if (rest > Duration.zero) {
+      _phase = _PingPongPhase.rest;
+      _phaseRemaining = rest;
+      return true;
+    }
+    if (repeat) {
+      _phase = _PingPongPhase.outLeg;
+      inner.to(_destination);
+      return inner.update(Duration.zero) || moving;
+    }
+    _phase = _PingPongPhase.done;
+    return false;
+  }
+
+  /// Counts a hold/rest phase down; returns true when it has elapsed.
+  bool _consumePhaseTime(Duration dt) {
+    if (dt >= _phaseRemaining) {
+      _phaseRemaining = Duration.zero;
+      return true;
+    }
+    _phaseRemaining -= dt;
+    return false;
+  }
+
+  @override
+  String toString() =>
+      'PingPongMotion(phase: ${_phase.name}, value: $value, '
+      'origin: $_origin, destination: $_destination, moving: $moving)';
+}
+
+enum _PingPongPhase { outLeg, hold, backLeg, rest, done }

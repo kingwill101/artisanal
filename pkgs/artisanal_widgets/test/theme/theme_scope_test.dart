@@ -1,9 +1,10 @@
 library;
 
+import 'package:artisanal/runtime.dart' show BackgroundColorMsg, ColorSchemeMsg;
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -37,7 +38,7 @@ void main() {
     });
 
     test('Theme.adaptive() resolves AdaptiveColor on access', () {
-      // Colors are resolved at access time against the global hasDarkBackground
+      // Colors are resolved at access time against the theme's brightness
       final theme = Theme.adaptive();
       expect(theme.primary, isA<AnsiColor>());
       expect(theme.secondary, isA<AnsiColor>());
@@ -90,137 +91,401 @@ void main() {
         );
       },
     );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Theme — factory palette pins (exact resolved values for every field)
+  // ---------------------------------------------------------------------------
+  group('factory palette pins', () {
+    test('dark() core, extended and text style pins', () {
+      final theme = Theme.dark();
+      _expectPins(_coreColors(theme), const {
+        'primary': 39,
+        'secondary': 99,
+        'surface': 236,
+        'background': 233,
+        'error': 196,
+        'success': 42,
+        'warning': 214,
+        'onPrimary': 232,
+        'onSecondary': 255,
+        'onSurface': 252,
+        'onBackground': 250,
+        'onError': 255,
+        'muted': 242,
+        'border': 238,
+        'surfaceVariant': 234,
+        'onSurfaceVariant': 252,
+        'outline': 240,
+        'info': 39,
+        'onSuccess': 232,
+        'onWarning': 232,
+        'onInfo': 232,
+        'highlight': 25,
+        'onHighlight': 255,
+        'shadow': 232,
+      }, dark: true);
+      _expectStylePins(theme, const {
+        'titleLarge': 250,
+        'titleMedium': 252,
+        'titleSmall': 242,
+        'bodyLarge': 250,
+        'bodyMedium': 252,
+        'bodySmall': 242,
+        'labelLarge': 252,
+        'labelMedium': 242,
+        'labelSmall': 242,
+      }, dark: true);
+    });
+
+    test('light() core, extended and text style pins', () {
+      final theme = Theme.light();
+      _expectPins(_coreColors(theme), const {
+        'primary': 33,
+        'secondary': 90,
+        'surface': 254,
+        'background': 255,
+        'error': 160,
+        'success': 28,
+        'warning': 172,
+        'onPrimary': 255,
+        'onSecondary': 255,
+        'onSurface': 235,
+        'onBackground': 232,
+        'onError': 255,
+        'muted': 245,
+        'border': 250,
+        'surfaceVariant': 253,
+        'onSurfaceVariant': 235,
+        'outline': 248,
+        'info': 33,
+        'onSuccess': 255,
+        'onWarning': 232,
+        'onInfo': 255,
+        'highlight': 153,
+        'onHighlight': 232,
+        'shadow': 248,
+      }, dark: false);
+      _expectStylePins(theme, const {
+        'titleLarge': 232,
+        'titleMedium': 235,
+        'titleSmall': 245,
+        'bodyLarge': 232,
+        'bodyMedium': 235,
+        'bodySmall': 245,
+        'labelLarge': 235,
+        'labelMedium': 245,
+        'labelSmall': 245,
+      }, dark: false);
+    });
 
     test(
-      'OpenCodeThemes.dracula() editor theme keeps readable tier separation',
+      'adaptive() core, extended and text style pins (both resolutions)',
       () {
-        final editor = OpenCodeThemes.dracula().editorTheme!;
-
-        expect(editor.utilityBackground, isNot(equals(editor.bodyBackground)));
-        expect(
-          editor.focusedTextForeground,
-          isNot(equals(editor.blurredTextForeground)),
-        );
-        expect(editor.metaForeground, isNot(equals(editor.titleForeground)));
-        expect(
-          editor.inactiveMetaForeground,
-          isNot(equals(editor.metaForeground)),
-        );
-        expect(
-          editor.focusedLineNumberForeground,
-          isNot(equals(editor.blurredLineNumberForeground)),
-        );
-      },
-    );
-
-    test(
-      'weak OpenCode presets keep editor shell and blurred tiers distinct',
-      () {
-        final presets = <String, Theme Function()>{
-          'cursor': OpenCodeThemes.cursor,
-          'mercury': OpenCodeThemes.mercury,
-          'nightowl': OpenCodeThemes.nightowl,
-          'solarized': OpenCodeThemes.solarized,
+        const expectedByDark = {
+          true: {
+            'primary': 39,
+            'secondary': 99,
+            'surface': 236,
+            'background': 233,
+            'error': 196,
+            'success': 42,
+            'warning': 214,
+            'onPrimary': 232,
+            'onSecondary': 255,
+            'onSurface': 252,
+            'onBackground': 250,
+            'onError': 255,
+            'muted': 242,
+            'border': 238,
+            'surfaceVariant': 234,
+            'onSurfaceVariant': 252,
+            'outline': 240,
+            'info': 39,
+            'onSuccess': 232,
+            'onWarning': 232,
+            'onInfo': 232,
+            'highlight': 25,
+            'onHighlight': 255,
+            'shadow': 232,
+          },
+          false: {
+            'primary': 33,
+            'secondary': 90,
+            'surface': 254,
+            'background': 255,
+            'error': 160,
+            'success': 28,
+            'warning': 172,
+            'onPrimary': 255,
+            'onSecondary': 255,
+            'onSurface': 235,
+            'onBackground': 232,
+            'onError': 255,
+            'muted': 245,
+            'border': 250,
+            'surfaceVariant': 253,
+            'onSurfaceVariant': 235,
+            'outline': 248,
+            'info': 33,
+            'onSuccess': 255,
+            'onWarning': 232,
+            'onInfo': 255,
+            'highlight': 153,
+            'onHighlight': 232,
+            'shadow': 248,
+          },
         };
-
-        for (final entry in presets.entries) {
-          final editor = entry.value().editorTheme!;
-
-          expect(
-            editor.shellBackground,
-            isNot(equals(editor.inactiveShellBackground)),
-            reason: '${entry.key} should separate active and inactive shells',
-          );
-          expect(
-            editor.utilityBackground,
-            isNot(equals(editor.bodyBackground)),
-            reason: '${entry.key} should keep utility chrome separate',
-          );
-          expect(
-            editor.focusedTextForeground,
-            isNot(equals(editor.blurredTextForeground)),
-            reason: '${entry.key} should keep blurred text readable but softer',
-          );
-          expect(
-            editor.activeShellBorderColor,
-            isNot(equals(editor.inactiveShellBorderColor)),
-            reason: '${entry.key} should keep inactive shells less forceful',
-          );
-          expect(
-            editor.focusedLineNumberForeground,
-            isNot(equals(editor.blurredLineNumberForeground)),
-            reason: '${entry.key} should keep focused line numbers stronger',
-          );
+        const styleExpectedByDark = {
+          true: {
+            'titleLarge': 250,
+            'titleMedium': 252,
+            'titleSmall': 242,
+            'bodyLarge': 250,
+            'bodyMedium': 252,
+            'bodySmall': 242,
+            'labelLarge': 252,
+            'labelMedium': 242,
+            'labelSmall': 242,
+          },
+          false: {
+            'titleLarge': 232,
+            'titleMedium': 235,
+            'titleSmall': 245,
+            'bodyLarge': 232,
+            'bodyMedium': 235,
+            'bodySmall': 245,
+            'labelLarge': 235,
+            'labelMedium': 245,
+            'labelSmall': 245,
+          },
+        };
+        for (final dark in [true, false]) {
+          final theme = Theme.adaptive(hasDarkBackground: dark);
+          _expectPins(_coreColors(theme), expectedByDark[dark]!, dark: dark);
+          _expectStylePins(theme, styleExpectedByDark[dark]!, dark: dark);
         }
       },
     );
 
-    test(
-      'additional OpenCode presets keep shell, body, and border tiers distinct',
-      () {
-        final aura = OpenCodeThemes.aura().editorTheme!;
-        expect(
-          aura.shellBackground,
-          isNot(equals(aura.inactiveShellBackground)),
-        );
-
-        final ayu = OpenCodeThemes.ayu().editorTheme!;
-        expect(
-          ayu.activeShellBorderColor,
-          isNot(equals(ayu.inactiveShellBorderColor)),
-        );
-
-        final lucentOrng = OpenCodeThemes.lucentOrng().editorTheme!;
-        expect(
-          lucentOrng.shellBackground,
-          isNot(equals(lucentOrng.inactiveShellBackground)),
-        );
-        expect(
-          lucentOrng.bodyBackground,
-          isNot(equals(lucentOrng.inactiveBodyBackground)),
-        );
-        expect(
-          lucentOrng.utilityBackground,
-          isNot(equals(lucentOrng.bodyBackground)),
-        );
-      },
-    );
-
-    test('OpenCode default keeps selected list rows visible', () {
-      final theme = OpenCodeThemes.opencode();
-
-      expect(theme.listRowSelectedBackground, isNot(isA<NoColor>()));
-      expect(
-        identical(theme.listRowSelectedBackground, theme.listRowBackground),
-        isFalse,
-      );
-      expect(
-        theme.commandPaletteTheme?.selectedBackground,
-        isNot(same(theme.listRowSelectedBackground)),
-      );
+    test('dark() listRow pins', () {
+      _expectPins(_listRowColors(Theme.dark().listRowTheme!), const {
+        'background': 236,
+        'alternateBackground': 234,
+        'foreground': 252,
+        'mutedForeground': 242,
+        'accentForeground': 39,
+        'markerForeground': 39,
+        'separatorForeground': 240,
+        'selectedBackground': 25,
+        'selectedForeground': 255,
+        'selectedMutedForeground': 250,
+        'selectedAccentForeground': 39,
+        'selectedMarkerForeground': 39,
+        'selectedSeparatorForeground': 250,
+      }, dark: true);
     });
 
-    test('OpenCode presets keep selected list row text readable', () {
-      for (final theme in <Theme>[
-        OpenCodeThemes.opencode(),
-        OpenCodeThemes.github(),
-        OpenCodeThemes.tokyonight(),
-        OpenCodeThemes.gruvbox(),
-        OpenCodeThemes.rosepine(),
-        OpenCodeThemes.matrix(),
-      ]) {
-        expect(
-          theme.listRowSelectedBackground.toHex(),
-          isNot(equals(theme.listRowSelectedForeground.toHex())),
+    test('light() listRow pins', () {
+      _expectPins(_listRowColors(Theme.light().listRowTheme!), const {
+        'background': 254,
+        'alternateBackground': 253,
+        'foreground': 235,
+        'mutedForeground': 245,
+        'accentForeground': 33,
+        'markerForeground': 33,
+        'separatorForeground': 248,
+        'selectedBackground': 153,
+        'selectedForeground': 232,
+        'selectedMutedForeground': 240,
+        'selectedAccentForeground': 33,
+        'selectedMarkerForeground': 33,
+        'selectedSeparatorForeground': 240,
+      }, dark: false);
+    });
+
+    test('adaptive() listRow pins (both resolutions)', () {
+      const expectedByDark = {
+        true: {
+          'background': 236,
+          'alternateBackground': 234,
+          'foreground': 252,
+          'mutedForeground': 242,
+          'accentForeground': 39,
+          'markerForeground': 39,
+          'separatorForeground': 240,
+          'selectedBackground': 25,
+          'selectedForeground': 255,
+          'selectedMutedForeground': 250,
+          'selectedAccentForeground': 39,
+          'selectedMarkerForeground': 39,
+          'selectedSeparatorForeground': 250,
+        },
+        false: {
+          'background': 254,
+          'alternateBackground': 253,
+          'foreground': 235,
+          'mutedForeground': 245,
+          'accentForeground': 33,
+          'markerForeground': 33,
+          'separatorForeground': 248,
+          'selectedBackground': 153,
+          'selectedForeground': 232,
+          'selectedMutedForeground': 240,
+          'selectedAccentForeground': 33,
+          'selectedMarkerForeground': 33,
+          'selectedSeparatorForeground': 240,
+        },
+      };
+      final theme = Theme.adaptive();
+      for (final dark in [true, false]) {
+        _expectPins(
+          _listRowColors(theme.listRowTheme!),
+          expectedByDark[dark]!,
+          dark: dark,
         );
       }
     });
 
-    test('Gruvbox dark pins the selected list-row contrast tokens', () {
-      final theme = OpenCodeThemes.gruvbox();
+    test('dark() editor pins', () {
+      _expectPins(_editorColors(Theme.dark().editorTheme!), const {
+        'shellBackground': 236,
+        'inactiveShellBackground': 234,
+        'activeShellBorderColor': 39,
+        'inactiveShellBorderColor': 238,
+        'bodyBackground': 233,
+        'inactiveBodyBackground': 234,
+        'activeBodyBorderColor': 240,
+        'inactiveBodyBorderColor': 238,
+        'utilityBackground': 234,
+        'utilityBorderColor': 240,
+        'titleForeground': 252,
+        'inactiveTitleForeground': 250,
+        'metaForeground': 245,
+        'inactiveMetaForeground': 242,
+        'focusedPromptForeground': 250,
+        'blurredPromptForeground': 245,
+        'focusedTextForeground': 252,
+        'blurredTextForeground': 250,
+        'focusedPlaceholderForeground': 245,
+        'blurredPlaceholderForeground': 242,
+        'focusedLineNumberForeground': 245,
+        'blurredLineNumberForeground': 242,
+        'focusedCursorLineBackground': 234,
+        'blurredCursorLineBackground': 233,
+        'focusedCursorLineNumberForeground': 39,
+        'blurredCursorLineNumberForeground': 242,
+        'searchMatchBackground': 234,
+        'searchMatchUnderlineColor': 39,
+      }, dark: true);
+    });
 
-      expect(theme.listRowSelectedBackground.toHex(), '#504945');
-      expect(theme.listRowSelectedForeground.toHex(), '#ebdbb2');
+    test('light() editor pins', () {
+      _expectPins(_editorColors(Theme.light().editorTheme!), const {
+        'shellBackground': 254,
+        'inactiveShellBackground': 253,
+        'activeShellBorderColor': 33,
+        'inactiveShellBorderColor': 250,
+        'bodyBackground': 255,
+        'inactiveBodyBackground': 254,
+        'activeBodyBorderColor': 248,
+        'inactiveBodyBorderColor': 250,
+        'utilityBackground': 253,
+        'utilityBorderColor': 248,
+        'titleForeground': 235,
+        'inactiveTitleForeground': 240,
+        'metaForeground': 245,
+        'inactiveMetaForeground': 245,
+        'focusedPromptForeground': 240,
+        'blurredPromptForeground': 245,
+        'focusedTextForeground': 235,
+        'blurredTextForeground': 240,
+        'focusedPlaceholderForeground': 245,
+        'blurredPlaceholderForeground': 245,
+        'focusedLineNumberForeground': 245,
+        'blurredLineNumberForeground': 248,
+        'focusedCursorLineBackground': 253,
+        'blurredCursorLineBackground': 254,
+        'focusedCursorLineNumberForeground': 33,
+        'blurredCursorLineNumberForeground': 248,
+        'searchMatchBackground': 253,
+        'searchMatchUnderlineColor': 33,
+      }, dark: false);
+    });
+
+    test('adaptive() editor pins (both resolutions)', () {
+      const expectedByDark = {
+        true: {
+          'shellBackground': 236,
+          'inactiveShellBackground': 234,
+          'activeShellBorderColor': 39,
+          'inactiveShellBorderColor': 238,
+          'bodyBackground': 233,
+          'inactiveBodyBackground': 234,
+          'activeBodyBorderColor': 240,
+          'inactiveBodyBorderColor': 238,
+          'utilityBackground': 234,
+          'utilityBorderColor': 240,
+          'titleForeground': 252,
+          'inactiveTitleForeground': 250,
+          'metaForeground': 245,
+          'inactiveMetaForeground': 242,
+          'focusedPromptForeground': 250,
+          'blurredPromptForeground': 245,
+          'focusedTextForeground': 252,
+          'blurredTextForeground': 250,
+          'focusedPlaceholderForeground': 245,
+          'blurredPlaceholderForeground': 242,
+          'focusedLineNumberForeground': 245,
+          'blurredLineNumberForeground': 242,
+          'focusedCursorLineBackground': 234,
+          'blurredCursorLineBackground': 233,
+          'focusedCursorLineNumberForeground': 39,
+          'blurredCursorLineNumberForeground': 242,
+          'searchMatchBackground': 234,
+          'searchMatchUnderlineColor': 39,
+        },
+        false: {
+          'shellBackground': 254,
+          'inactiveShellBackground': 253,
+          'activeShellBorderColor': 33,
+          'inactiveShellBorderColor': 250,
+          'bodyBackground': 255,
+          'inactiveBodyBackground': 254,
+          'activeBodyBorderColor': 248,
+          'inactiveBodyBorderColor': 250,
+          'utilityBackground': 253,
+          'utilityBorderColor': 248,
+          'titleForeground': 235,
+          'inactiveTitleForeground': 240,
+          'metaForeground': 245,
+          // Adaptive quirk: light side is 248, not muted (245) as in light().
+          'inactiveMetaForeground': 248,
+          'focusedPromptForeground': 240,
+          'blurredPromptForeground': 245,
+          'focusedTextForeground': 235,
+          'blurredTextForeground': 240,
+          'focusedPlaceholderForeground': 245,
+          // Adaptive quirk: light side is 248, not muted (245) as in light().
+          'blurredPlaceholderForeground': 248,
+          'focusedLineNumberForeground': 245,
+          'blurredLineNumberForeground': 248,
+          'focusedCursorLineBackground': 253,
+          'blurredCursorLineBackground': 254,
+          'focusedCursorLineNumberForeground': 33,
+          'blurredCursorLineNumberForeground': 248,
+          'searchMatchBackground': 253,
+          'searchMatchUnderlineColor': 33,
+        },
+      };
+      final theme = Theme.adaptive();
+      for (final dark in [true, false]) {
+        _expectPins(
+          _editorColors(theme.editorTheme!),
+          expectedByDark[dark]!,
+          dark: dark,
+        );
+      }
     });
   });
 
@@ -419,113 +684,126 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // Global theme state
+  // Theme brightness (instance state)
   // ---------------------------------------------------------------------------
-  group('Global theme state', () {
-    late Theme originalTheme;
-    late bool originalDarkBg;
-
-    setUp(() {
-      originalTheme = currentTheme;
-      originalDarkBg = hasDarkBackground;
+  group('Theme brightness', () {
+    test('dark() is dark, light() is light, adaptive() defaults dark', () {
+      expect(Theme.dark().hasDarkBackground, isTrue);
+      expect(Theme.light().hasDarkBackground, isFalse);
+      expect(Theme.adaptive().hasDarkBackground, isTrue);
+      expect(
+        Theme.adaptive(hasDarkBackground: false).hasDarkBackground,
+        isFalse,
+      );
     });
 
-    tearDown(() {
-      setTheme(originalTheme);
-      setHasDarkBackground(originalDarkBg);
+    test('adaptive() resolves colors from its own brightness', () {
+      expect(Theme.adaptive().primary, equals(const AnsiColor(39)));
+      expect(
+        Theme.adaptive(hasDarkBackground: false).primary,
+        equals(const AnsiColor(33)),
+      );
     });
 
-    test('currentTheme defaults to Theme.adaptive()', () {
-      // The default is Theme.adaptive() — colors are resolved on access
-      expect(currentTheme.primary, isA<AnsiColor>());
+    test('withHasDarkBackground returns this when unchanged', () {
+      final theme = Theme.adaptive();
+      expect(theme.withHasDarkBackground(true), same(theme));
+      expect(theme.withHasDarkBackground(false).hasDarkBackground, isFalse);
     });
 
-    test('setTheme replaces global theme', () {
-      final custom = Theme.light();
-      setTheme(custom);
-      expect(currentTheme, same(custom));
+    test('withHasDarkBackground memoizes variants', () {
+      final theme = Theme.adaptive();
+      final light = theme.withHasDarkBackground(false);
+      expect(theme.withHasDarkBackground(false), same(light));
+      expect(light.primary, equals(const AnsiColor(33)));
     });
 
-    test('hasDarkBackground defaults to true', () {
-      // Reset to default state
-      setHasDarkBackground(true);
-      expect(hasDarkBackground, isTrue);
-    });
-
-    test('setHasDarkBackground changes the flag', () {
-      setHasDarkBackground(false);
-      expect(hasDarkBackground, isFalse);
-      setHasDarkBackground(true);
-      expect(hasDarkBackground, isTrue);
+    test('copyWith preserves raw adaptive colors', () {
+      final copied = Theme.adaptive().copyWith(primary: const AnsiColor(99));
+      expect(copied.primary, equals(const AnsiColor(99)));
+      // Flipping brightness after copyWith still resolves adaptive slots.
+      final flipped = copied.withHasDarkBackground(false);
+      expect(flipped.surface, equals(const AnsiColor(254)));
+      expect(copied.surface, equals(const AnsiColor(236)));
     });
   });
 
   // ---------------------------------------------------------------------------
-  // updateThemeFromBackground
+  // isDarkBackgroundFromHex
   // ---------------------------------------------------------------------------
-  group('updateThemeFromBackground', () {
-    late bool originalDarkBg;
-
-    setUp(() {
-      originalDarkBg = hasDarkBackground;
+  group('isDarkBackgroundFromHex', () {
+    test('dark hex is dark', () {
+      expect(isDarkBackgroundFromHex('#0a0a0a'), isTrue);
     });
 
-    tearDown(() {
-      setHasDarkBackground(originalDarkBg);
-    });
-
-    test('dark background hex sets hasDarkBackground to true', () {
-      // Very dark color: #0a0a0a → luminance ~0.04 < 0.5 → dark
-      updateThemeFromBackground('#0a0a0a');
-      expect(hasDarkBackground, isTrue);
-    });
-
-    test('light background hex sets hasDarkBackground to false', () {
-      // Very light color: #fafafa → luminance ~0.98 > 0.5 → not dark
-      updateThemeFromBackground('#fafafa');
-      expect(hasDarkBackground, isFalse);
+    test('light hex is not dark', () {
+      expect(isDarkBackgroundFromHex('#fafafa'), isFalse);
     });
 
     test('works without hash prefix', () {
-      updateThemeFromBackground('ffffff');
-      expect(hasDarkBackground, isFalse);
+      expect(isDarkBackgroundFromHex('ffffff'), isFalse);
     });
 
-    test('null input is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground(null);
-      expect(hasDarkBackground, isTrue);
+    test('null input returns null', () {
+      expect(isDarkBackgroundFromHex(null), isNull);
     });
 
-    test('empty string is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('');
-      expect(hasDarkBackground, isTrue);
+    test('empty string returns null', () {
+      expect(isDarkBackgroundFromHex(''), isNull);
     });
 
-    test('invalid hex length is ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('#abc'); // 3 chars, not 6
-      expect(hasDarkBackground, isTrue);
+    test('invalid hex length returns null', () {
+      expect(isDarkBackgroundFromHex('#abc'), isNull);
     });
 
-    test('invalid hex chars are ignored', () {
-      setHasDarkBackground(true);
-      updateThemeFromBackground('#zzzzzz');
-      // parseInt returns null for invalid hex; function returns early
-      expect(hasDarkBackground, isTrue);
+    test('invalid hex chars return null', () {
+      expect(isDarkBackgroundFromHex('#zzzzzz'), isNull);
     });
 
     test('mid-gray is classified as light (luminance >= 0.5)', () {
-      // Pure 128 gray: luminance = 128/255 ≈ 0.502 → not dark
-      updateThemeFromBackground('#808080');
-      expect(hasDarkBackground, isFalse);
+      expect(isDarkBackgroundFromHex('#808080'), isFalse);
     });
 
     test('slightly below mid-gray is classified as dark', () {
-      // #707070: luminance ≈ 0.44 < 0.5 → dark
-      updateThemeFromBackground('#707070');
-      expect(hasDarkBackground, isTrue);
+      expect(isDarkBackgroundFromHex('#707070'), isTrue);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // WidgetApp brightness state
+  // ---------------------------------------------------------------------------
+  group('WidgetApp brightness', () {
+    test('initialHasDarkBackground reaches ThemeScope readers', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 5,
+        initialHasDarkBackground: false,
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+      expect(sink.last, isFalse);
+    });
+
+    test('BackgroundColorMsg flips scope brightness', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+      expect(sink.last, isTrue);
+
+      tester.sendMsg(const BackgroundColorMsg(hex: '#ffffff'));
+      expect(sink.last, isFalse);
+    });
+
+    test('ColorSchemeMsg flips scope brightness', () async {
+      final sink = <bool>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(_BrightnessReader(sink));
+
+      tester.sendMsg(const ColorSchemeMsg(dark: false));
+      expect(sink.last, isFalse);
     });
   });
 
@@ -550,10 +828,10 @@ void main() {
       }
     });
 
-    test('ThemeScope.of falls back to currentTheme without ancestor', () async {
+    test('ThemeScope.of falls back to adaptive without ancestor', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
-        // No ThemeScope wrapper — ThemeScope.of falls back to currentTheme
+        // No ThemeScope wrapper — ThemeScope.of falls back to adaptive
         await tester.pumpWidget(_ThemeReaderWidget(label: 'fallback-test'));
         expect(tester.find.text('fallback-test'), isTrue);
       } finally {
@@ -589,6 +867,43 @@ void main() {
       expect(scope1.updateShouldNotify(scope2), isFalse);
     });
 
+    test('ThemeScope.of fallback theme identity is stable', () async {
+      final sink = <Theme>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      try {
+        // No ThemeScope ancestor: the adaptive fallback must return
+        // the same instance on every call so identity gates in
+        // consumers don't miss on every build.
+        await tester.pumpWidget(_ThemeIdentityReader(sink));
+        await tester.pumpWidget(_ThemeIdentityReader(sink));
+        expect(sink.length, greaterThanOrEqualTo(2));
+        expect(identical(sink[0], sink[1]), isTrue);
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test(
+      'ThemeScope.of fallback identity is stable under light brightness',
+      () async {
+        final sink = <Theme>[];
+        final tester = WidgetTester(
+          screenWidth: 40,
+          screenHeight: 5,
+          initialHasDarkBackground: false,
+        );
+        try {
+          await tester.pumpWidget(_ThemeIdentityReader(sink));
+          await tester.pumpWidget(_ThemeIdentityReader(sink));
+          expect(sink.length, greaterThanOrEqualTo(2));
+          expect(sink[0].hasDarkBackground, isFalse);
+          expect(identical(sink[0], sink[1]), isTrue);
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
+
     test('ThemeScope wraps child correctly', () {
       final theme = Theme.dark();
       final child = Text('x');
@@ -599,10 +914,10 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // ThemeScope — context extensions
+  // ThemeScope — scope lookup from build
   // ---------------------------------------------------------------------------
-  group('ThemeScope context extension', () {
-    test('context.theme works inside ThemeScope', () async {
+  group('ThemeScope.of from build', () {
+    test('ThemeScope.of works inside ThemeScope', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
       try {
         await tester.pumpWidget(
@@ -691,6 +1006,18 @@ void main() {
 }
 
 /// A test widget that reads the theme via ThemeScope.of and renders a label.
+class _BrightnessReader extends StatelessWidget {
+  _BrightnessReader(this.sink);
+
+  final List<bool> sink;
+
+  @override
+  Widget build(BuildContext context) {
+    sink.add(ThemeScope.of(context).hasDarkBackground);
+    return Text('reader');
+  }
+}
+
 class _ThemeReaderWidget extends StatelessWidget {
   _ThemeReaderWidget({required this.label});
   final String label;
@@ -704,15 +1031,166 @@ class _ThemeReaderWidget extends StatelessWidget {
   }
 }
 
-/// A test widget that uses the context.theme extension.
+/// Captures every [ThemeScope.of] result so identity can be asserted.
+class _ThemeIdentityReader extends StatelessWidget {
+  _ThemeIdentityReader(this.sink);
+
+  final List<Theme> sink;
+
+  @override
+  Widget build(BuildContext context) {
+    sink.add(ThemeScope.of(context));
+    return Text('identity-reader');
+  }
+}
+
+/// A test widget that reads the theme via ThemeScope.of(context).
 class _ContextThemeWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
+    final theme = ThemeScope.of(context);
     // Prove it works by rendering with theme
     return Text('has-theme', style: theme.bodyMedium);
   }
 }
+
+/// Resolves [color] (an [AdaptiveColor] picks [dark] side) and returns its
+/// ANSI code. Fails the test if the resolved color is not an [AnsiColor].
+int _pinCode(Color? color, {required bool dark}) {
+  final resolved = color is AdaptiveColor
+      ? (dark ? color.dark : color.light)
+      : color;
+  expect(
+    resolved,
+    isA<AnsiColor>(),
+    reason: 'expected AnsiColor pin, got $color',
+  );
+  return (resolved as AnsiColor).code;
+}
+
+void _expectPins(
+  Map<String, Color?> actual,
+  Map<String, int> expected, {
+  required bool dark,
+}) {
+  expect(actual.keys.toSet(), expected.keys.toSet(), reason: 'pin keys');
+  for (final entry in expected.entries) {
+    expect(
+      _pinCode(actual[entry.key], dark: dark),
+      entry.value,
+      reason: entry.key,
+    );
+  }
+}
+
+void _expectStylePins(
+  Theme theme,
+  Map<String, int> expected, {
+  required bool dark,
+}) {
+  final styles = <String, Style>{
+    'titleLarge': theme.titleLarge,
+    'titleMedium': theme.titleMedium,
+    'titleSmall': theme.titleSmall,
+    'bodyLarge': theme.bodyLarge,
+    'bodyMedium': theme.bodyMedium,
+    'bodySmall': theme.bodySmall,
+    'labelLarge': theme.labelLarge,
+    'labelMedium': theme.labelMedium,
+    'labelSmall': theme.labelSmall,
+  };
+  expect(styles.keys.toSet(), expected.keys.toSet(), reason: 'style pin keys');
+  for (final entry in expected.entries) {
+    expect(
+      _pinCode(styles[entry.key]!.foregroundColor, dark: dark),
+      entry.value,
+      reason: entry.key,
+    );
+  }
+  expect(theme.titleLarge.isBold, isTrue, reason: 'titleLarge bold');
+  expect(theme.titleMedium.isBold, isTrue, reason: 'titleMedium bold');
+  expect(theme.titleSmall.isBold, isTrue, reason: 'titleSmall bold');
+  expect(theme.bodyLarge.isBold, isFalse, reason: 'bodyLarge not bold');
+  expect(theme.bodyMedium.isBold, isFalse, reason: 'bodyMedium not bold');
+  expect(theme.bodySmall.isBold, isFalse, reason: 'bodySmall not bold');
+  expect(theme.labelLarge.isBold, isFalse, reason: 'labelLarge not bold');
+  expect(theme.labelMedium.isBold, isFalse, reason: 'labelMedium not bold');
+  expect(theme.labelSmall.isBold, isFalse, reason: 'labelSmall not bold');
+}
+
+Map<String, Color?> _coreColors(Theme theme) => {
+  'primary': theme.primary,
+  'secondary': theme.secondary,
+  'surface': theme.surface,
+  'background': theme.background,
+  'error': theme.error,
+  'success': theme.success,
+  'warning': theme.warning,
+  'onPrimary': theme.onPrimary,
+  'onSecondary': theme.onSecondary,
+  'onSurface': theme.onSurface,
+  'onBackground': theme.onBackground,
+  'onError': theme.onError,
+  'muted': theme.muted,
+  'border': theme.border,
+  'surfaceVariant': theme.surfaceVariant,
+  'onSurfaceVariant': theme.onSurfaceVariant,
+  'outline': theme.outline,
+  'info': theme.info,
+  'onSuccess': theme.onSuccess,
+  'onWarning': theme.onWarning,
+  'onInfo': theme.onInfo,
+  'highlight': theme.highlight,
+  'onHighlight': theme.onHighlight,
+  'shadow': theme.shadow,
+};
+
+Map<String, Color?> _listRowColors(ListRowThemeData rows) => {
+  'background': rows.background,
+  'alternateBackground': rows.alternateBackground,
+  'foreground': rows.foreground,
+  'mutedForeground': rows.mutedForeground,
+  'accentForeground': rows.accentForeground,
+  'markerForeground': rows.markerForeground,
+  'separatorForeground': rows.separatorForeground,
+  'selectedBackground': rows.selectedBackground,
+  'selectedForeground': rows.selectedForeground,
+  'selectedMutedForeground': rows.selectedMutedForeground,
+  'selectedAccentForeground': rows.selectedAccentForeground,
+  'selectedMarkerForeground': rows.selectedMarkerForeground,
+  'selectedSeparatorForeground': rows.selectedSeparatorForeground,
+};
+
+Map<String, Color?> _editorColors(EditorThemeData editor) => {
+  'shellBackground': editor.shellBackground,
+  'inactiveShellBackground': editor.inactiveShellBackground,
+  'activeShellBorderColor': editor.activeShellBorderColor,
+  'inactiveShellBorderColor': editor.inactiveShellBorderColor,
+  'bodyBackground': editor.bodyBackground,
+  'inactiveBodyBackground': editor.inactiveBodyBackground,
+  'activeBodyBorderColor': editor.activeBodyBorderColor,
+  'inactiveBodyBorderColor': editor.inactiveBodyBorderColor,
+  'utilityBackground': editor.utilityBackground,
+  'utilityBorderColor': editor.utilityBorderColor,
+  'titleForeground': editor.titleForeground,
+  'inactiveTitleForeground': editor.inactiveTitleForeground,
+  'metaForeground': editor.metaForeground,
+  'inactiveMetaForeground': editor.inactiveMetaForeground,
+  'focusedPromptForeground': editor.focusedPromptForeground,
+  'blurredPromptForeground': editor.blurredPromptForeground,
+  'focusedTextForeground': editor.focusedTextForeground,
+  'blurredTextForeground': editor.blurredTextForeground,
+  'focusedPlaceholderForeground': editor.focusedPlaceholderForeground,
+  'blurredPlaceholderForeground': editor.blurredPlaceholderForeground,
+  'focusedLineNumberForeground': editor.focusedLineNumberForeground,
+  'blurredLineNumberForeground': editor.blurredLineNumberForeground,
+  'focusedCursorLineBackground': editor.focusedCursorLineBackground,
+  'blurredCursorLineBackground': editor.blurredCursorLineBackground,
+  'focusedCursorLineNumberForeground': editor.focusedCursorLineNumberForeground,
+  'blurredCursorLineNumberForeground': editor.blurredCursorLineNumberForeground,
+  'searchMatchBackground': editor.searchMatchBackground,
+  'searchMatchUnderlineColor': editor.searchMatchUnderlineColor,
+};
 
 Theme _themeWithoutListRows({Color? highlight, Color? onHighlight}) {
   final base = Theme.dark();

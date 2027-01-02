@@ -37,6 +37,9 @@ dependencies:
   flutter_artisanal: ^0.2.1
   artisanal: any
   artisanal_widgets: any
+  # Debug-only MCP bridge (see main.dart); the binding is only
+  # initialized in debug builds.
+  marionette_flutter: ^1.0.0
 
 dev_dependencies:
   flutter_test:

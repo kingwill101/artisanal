@@ -3301,6 +3301,178 @@ void main() {
 
       expect(motionY, [5, 7]);
     });
+
+    test(
+      'mouse motion flood coalesces to at most one render per frame budget',
+      () async {
+        var viewCalls = 0;
+        var lastX = -1;
+        var renderedX = -1;
+        final model = _CallbackModel(
+          onUpdate: (msg) {
+            if (msg is MouseMsg && msg.action == MouseAction.motion) {
+              lastX = msg.x;
+            }
+            return null;
+          },
+          onView: () {
+            viewCalls++;
+            renderedX = lastX;
+            return 'x=$lastX';
+          },
+        );
+
+        final program = Program(
+          model,
+          options: [.inline(), .fps(30), .sendSuspendSignal(false)],
+          terminal: terminal,
+        );
+
+        final runFuture = program.run();
+        await _waitUntil(() => viewCalls > 0);
+        final before = viewCalls;
+        for (var i = 0; i < 50; i++) {
+          program.send(
+            MouseMsg(
+              action: MouseAction.motion,
+              button: MouseButton.none,
+              x: i,
+              y: 0,
+            ),
+          );
+        }
+        // The whole burst drained synchronously: at most the first
+        // post-initial-frame render may have flushed immediately.
+        expect(viewCalls - before, lessThanOrEqualTo(1));
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(viewCalls - before, lessThanOrEqualTo(2));
+        // The deferred flush painted the latest state, not a stale x.
+        expect(renderedX, 49);
+
+        program.send(const QuitMsg());
+        await runFuture;
+      },
+    );
+
+    test(
+      'key and mouse-press renders are never deferred by the frame budget',
+      () async {
+        var viewCalls = 0;
+        var keys = 0;
+        var presses = 0;
+        final model = _CallbackModel(
+          onUpdate: (msg) {
+            if (msg is KeyMsg) keys++;
+            if (msg is MouseMsg && msg.action == MouseAction.press) {
+              presses++;
+            }
+            return null;
+          },
+          onView: () {
+            viewCalls++;
+            return 'keys=$keys presses=$presses';
+          },
+        );
+
+        final program = Program(
+          model,
+          options: [.inline(), .sendSuspendSignal(false)],
+          terminal: terminal,
+        );
+
+        final runFuture = program.run();
+        await _waitUntil(() => viewCalls > 0);
+        final start = viewCalls;
+
+        program.send(const KeyMsg(Key(KeyType.runes, runes: [0x61])));
+        // send() drains synchronously, so an immediate render is
+        // observable right here with no timer wait.
+        expect(viewCalls, start + 1);
+
+        program.send(
+          const MouseMsg(
+            action: MouseAction.motion,
+            button: MouseButton.none,
+            x: 2,
+            y: 0,
+          ),
+        );
+        // Within the key frame's budget: deferred, not painted yet.
+        expect(viewCalls, start + 1);
+
+        program.send(
+          const MouseMsg(
+            action: MouseAction.press,
+            button: MouseButton.left,
+            x: 2,
+            y: 0,
+          ),
+        );
+        // Press upgrades the deferred render and paints immediately.
+        expect(viewCalls, start + 2);
+
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        // The cancelled deferral timer must not paint a second time.
+        expect(viewCalls, start + 2);
+
+        program.send(const QuitMsg());
+        await runFuture;
+      },
+    );
+
+    test('quit inside the coalesce window flushes the final frame', () async {
+      var viewCalls = 0;
+      var lastX = -1;
+      var renderedX = -1;
+      final model = _CallbackModel(
+        onUpdate: (msg) {
+          if (msg is MouseMsg && msg.action == MouseAction.motion) {
+            lastX = msg.x;
+          }
+          return null;
+        },
+        onView: () {
+          viewCalls++;
+          renderedX = lastX;
+          return 'x=$lastX';
+        },
+      );
+
+      final program = Program(
+        model,
+        options: [.inline(), .fps(30), .sendSuspendSignal(false)],
+        terminal: terminal,
+      );
+
+      final runFuture = program.run();
+      await _waitUntil(() => viewCalls > 0);
+      program.send(
+        const MouseMsg(
+          action: MouseAction.motion,
+          button: MouseButton.none,
+          x: 3,
+          y: 0,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 45));
+      final primed = viewCalls;
+
+      program.send(
+        const MouseMsg(
+          action: MouseAction.motion,
+          button: MouseButton.none,
+          x: 7,
+          y: 0,
+        ),
+      );
+      expect(viewCalls, primed);
+
+      program.send(const QuitMsg());
+      await runFuture;
+
+      expect(viewCalls, primed + 1);
+      expect(renderedX, 7);
+    });
   });
 
   group('External process execution', () {

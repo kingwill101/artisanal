@@ -3,7 +3,7 @@ import 'dart:io' as io;
 import 'package:artisanal/args.dart' show ArgResults, Command;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/app.dart' show runWidgetApp;
-import 'package:artisanal_widgets/artisanal_widgets.dart'
+import 'package:artisanal_widgets/widgets.dart'
     show WidgetApp, ImageAutoMode;
 
 import '../client/client.dart';

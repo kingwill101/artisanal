@@ -1,5 +1,5 @@
 // ImplicitlyAnimatedWidget Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the ImplicitlyAnimatedWidget pattern by creating a concrete
 // AnimatedBox that animates width changes. Press +/- to change width,
@@ -28,6 +28,27 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
   int _width = 20;
   int _height = 3;
 
+  // Intercept arrows before the scroll view sees them: the scroll view
+  // scrolls on arrows AND lets them bubble, so without this the page
+  // scrolls at the same time as the box resizes, masking the height
+  // animation. Step by 2 so the 800ms tween crosses whole-row
+  // boundaries more than once (a 1-row step only jumps at the midpoint
+  // after round()).
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg) {
+      if (msg.key.type == tui.KeyType.up) {
+        setState(() => _height = (_height + 2).clamp(1, 10));
+        return tui.Cmd.none();
+      }
+      if (msg.key.type == tui.KeyType.down) {
+        setState(() => _height = (_height - 2).clamp(1, 10));
+        return tui.Cmd.none();
+      }
+    }
+    return null;
+  }
+
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
     if (msg is tui.KeyMsg) {
@@ -38,19 +59,13 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
       if (msg.key.char == '-') {
         setState(() => _width = (_width - 5).clamp(10, 60));
       }
-      if (msg.key.type == tui.KeyType.up) {
-        setState(() => _height = (_height + 1).clamp(1, 10));
-      }
-      if (msg.key.type == tui.KeyType.down) {
-        setState(() => _height = (_height - 1).clamp(1, 10));
-      }
     }
     return null;
   }
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
     final onSurface = Style()..foreground(theme.onSurface);
 
@@ -67,31 +82,31 @@ class _ImplicitlyAnimatedDemoState extends w.State<ImplicitlyAnimatedDemo> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(

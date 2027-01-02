@@ -20,8 +20,8 @@ import 'package:image/image.dart' as img;
 import 'package:artisanal/compat.dart';
 
 import '../core/widget.dart';
-import '../framework.dart';
-import '../render_object.dart';
+import '../core/framework.dart';
+import '../rendering/render_object.dart';
 import 'geometry.dart';
 import 'text.dart';
 

@@ -30,7 +30,7 @@ Flutter-style state, start with [the widget guide](widgets.md).
 - [Hot Reload Support](#hot-reload-support)
 - [Universal Developer Tools Overlay](#universal-developer-tools-overlay)
 - [TUI Runtime Instrumentation](#tui-runtime-instrumentation)
-- [Replay + Trace Workflow (OpenCode Example)](#replay--trace-workflow-opencode-example)
+- [Replay + Trace Workflow](#replay--trace-workflow)
 - [UV Renderer Integration](#uv-renderer-integration)
 - [Helper Functions](#helper-functions)
 - [Related guides](#related-guides)
@@ -1321,7 +1321,7 @@ final interceptor = tui.KeyChordInterceptor(
       key: tui.KeyBinding.withHelp(['m'], 'm', 'model'),
     ),
   ],
-  timeout: null, // wait indefinitely (opencode-style)
+  timeout: null, // wait indefinitely
 );
 
 await tui.runProgram(
@@ -1345,7 +1345,7 @@ so the model receives both the cancellation notice and the key that caused it.
 Configuration:
 
  - `timeout` — `null` (default) waits indefinitely for the continuation key
-   (opencode-style). Set a `Duration` to auto-cancel after inactivity
+   Set a `Duration` to auto-cancel after inactivity
    (e.g., `const Duration(milliseconds: 900)`).
  - `inner` — an optional `ProgramInterceptor` to compose underneath the chord
    layer. The inner interceptor runs first; the chord interceptor processes the
@@ -1920,23 +1920,24 @@ Each line in the trace file is:
 For structured events the message starts with `@event ` followed by a
 JSON object: `{"v":1,"type":"input.batch",...}`.
 
-## Replay + Trace Workflow (OpenCode Example)
+## Replay + Trace Workflow
 
-Record a manual run:
+Record a manual run of your own program, converting the trace to a replay
+scenario and playing it back deterministically:
 
 ```bash
 ARTISANAL_TUI_TRACE=1 ARTISANAL_TUI_TRACE_CAPTURE=1 \
-ARTISANAL_TUI_TRACE_PATH="apps/opencode/traces/manual-$(date +%Y-%m-%dT%H-%M-%S).log" \
-dart run apps/opencode/bin/opencode.dart
+ARTISANAL_TUI_TRACE_PATH="traces/manual-$(date +%Y-%m-%dT%H-%M-%S).log" \
+dart run my_app.dart
 ```
 
 Convert trace to replay scenario:
 
 ```bash
-LATEST_TRACE="$(ls -1t apps/opencode/traces/*.log | head -n1)"
-dart run apps/opencode/bin/opencode.dart \
+LATEST_TRACE="$(ls -1t traces/*.log | head -n1)"
+dart run my_app.dart \
   --replay-trace "$LATEST_TRACE" \
-  --replay-trace-out apps/opencode/scenarios/manual_from_trace.json \
+  --replay-trace-out scenarios/manual_from_trace.json \
   --replay-trace-name manual_from_trace \
   --replay-convert-only
 ```
@@ -1944,17 +1945,16 @@ dart run apps/opencode/bin/opencode.dart \
 Replay deterministically (and block manual input):
 
 ```bash
-dart run apps/opencode/bin/opencode.dart \
-  --replay-scenario apps/opencode/scenarios/manual_from_trace.json \
+dart run my_app.dart \
+  --replay-scenario scenarios/manual_from_trace.json \
   --replay-block-input \
   --replay-speed 8
 ```
 
-Inspect top trace hotspots after a run:
+Inspect top trace hotspots after a run with your trace analyzer:
 
 ```bash
-python apps/opencode/tool/analyze_trace.py \
-  "$LATEST_TRACE" --top 12
+python analyze_trace.py "$LATEST_TRACE" --top 12
 ```
 
 The analyzer summarizes high-cost handlers and event categories.

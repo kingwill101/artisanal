@@ -1,9 +1,10 @@
 import 'package:artisanal_widgets/selection.dart' as s;
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/selection/main.dart' as example;
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test(

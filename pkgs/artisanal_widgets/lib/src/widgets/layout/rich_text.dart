@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import '../core/element.dart' show elementOf;
 import '../rendering/rendering.dart';
-import '../theme.dart';
-import '../style.dart';
+
+import 'package:artisanal/style.dart';
+
 import 'enums.dart';
 import 'text.dart';
 
@@ -31,6 +33,7 @@ class RichText extends LeafRenderObjectWidget {
     this.softWrap = true,
     this.overflow = TextOverflow.clip,
     this.maxWidth,
+    this.hasDarkBackground,
   });
 
   /// The styled text span tree to render.
@@ -53,22 +56,47 @@ class RichText extends LeafRenderObjectWidget {
   /// truncate against.
   final int? maxWidth;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
+  bool get _resolvedHasDarkBackground => resolveHasDarkBackground(
+    override: hasDarkBackground,
+    element: elementOf(this),
+  );
+
   @override
   RenderObject createRenderObject() {
-    return RenderText(text: _render());
+    return RenderText(
+      text: _render(hasDarkBackground: _resolvedHasDarkBackground),
+      textBuilder: (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark),
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    (renderObject as RenderText).text = _render();
+    final rt = renderObject as RenderText;
+    rt
+      ..text = _render(hasDarkBackground: _resolvedHasDarkBackground)
+      ..textBuilder = (dark) =>
+          _render(hasDarkBackground: hasDarkBackground ?? dark);
   }
 
   @override
-  Object view() => _render();
+  Object view() => _render(hasDarkBackground: _resolvedHasDarkBackground);
 
-  String _render() {
+  String _render({bool hasDarkBackground = true}) {
     return buildCachedView<String>(() {
-      var content = renderSpan(text, null);
+      var content = renderSpan(
+        text,
+        null,
+        hasDarkBackground: hasDarkBackground,
+      );
 
       if (softWrap) {
         final wrapWidth = Layout.getWidth(content);
@@ -100,9 +128,9 @@ class RichText extends LeafRenderObjectWidget {
       };
 
       return aligned.join('\n');
-    }, _cacheKey());
+    }, _cacheKey(hasDarkBackground));
   }
 
-  Object _cacheKey() =>
+  Object _cacheKey(bool hasDarkBackground) =>
       (text, textAlign, softWrap, overflow, maxWidth, hasDarkBackground);
 }

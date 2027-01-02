@@ -101,6 +101,9 @@ class PopupMenuButton<T> extends StatefulWidget {
     this.menuForeground,
     this.itemPadding,
     this.menuMaxHeight,
+    this.autofocus = false,
+    this.focusId,
+    this.focusController,
     super.key,
   });
 
@@ -120,6 +123,15 @@ class PopupMenuButton<T> extends StatefulWidget {
   final Color? menuSelectedForeground;
   final Color? menuForeground;
   final EdgeInsets? itemPadding;
+
+  /// Whether to request keyboard focus for the trigger button on first build.
+  final bool autofocus;
+
+  /// Optional identifier used by the focus controller for the trigger.
+  final String? focusId;
+
+  /// Optional controller to manage focus for the trigger.
+  final FocusController? focusController;
 
   /// Maximum total menu height in terminal rows, including border.
   ///
@@ -429,7 +441,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     if (overlayState != null) {
       _insertFloatingEntry(overlayState);
     }
-    return null;
+    return Cmd.none();
   }
 
   Cmd? _closeMenu({bool canceled = false}) {
@@ -441,9 +453,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       _highlightedIndex = -1;
     });
     if (canceled) {
-      return widget.onCanceled?.call();
+      return widget.onCanceled?.call() ?? Cmd.none();
     }
-    return null;
+    return Cmd.none();
   }
 
   Cmd? _toggleMenu() {
@@ -464,7 +476,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     _currentValue = entry.value;
     _closeMenu();
 
-    if (cmds.isEmpty) return null;
+    if (cmds.isEmpty) return Cmd.none();
     if (cmds.length == 1) return cmds.first;
     return Cmd.batch(cmds);
   }
@@ -519,6 +531,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       variant: widget.variant,
       size: widget.size,
       enabled: widget.enabled && _hasSelectableItems,
+      autofocus: widget.autofocus,
+      focusId: widget.focusId,
+      focusController: widget.focusController,
     );
 
     if (!_open) return trigger;
@@ -614,7 +629,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
           i,
           width,
           theme.border,
-          hasDarkBackground,
+          theme.hasDarkBackground,
         );
         final cachedDivider = _menuRowWidgetCache[dividerKey];
         if (cachedDivider != null) {
@@ -624,7 +639,10 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
             padding: EdgeInsets.symmetric(horizontal: 1),
             child: Text(
               '-' * width,
-              style: copyStyle(bodySmall)..foreground(theme.border),
+              style: copyStyle(
+                bodySmall,
+                hasDarkBackground: theme.hasDarkBackground,
+              )..foreground(theme.border),
             ),
           );
           _menuRowWidgetCache[dividerKey] = divider;
@@ -644,12 +662,18 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
           widget.menuSelectedForeground ?? theme.listRowSelectedForeground;
       final normalFg = widget.menuForeground ?? theme.listRowForeground;
       final foreground = selected ? selectedFg : normalFg;
-      final textStyle = copyStyle(bodyMedium)..foreground(foreground);
+      final textStyle = copyStyle(
+        bodyMedium,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(foreground);
       if (!entry.enabled) {
         textStyle.dim();
       }
 
-      final markerStyle = copyStyle(labelSmall)..foreground(foreground);
+      final markerStyle = copyStyle(
+        labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(foreground);
       if (selected) markerStyle.bold();
       if (!entry.enabled) markerStyle.dim();
 
@@ -672,7 +696,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
         entry.enabled,
         checkmark,
         lineLabel,
-        hasDarkBackground,
+        theme.hasDarkBackground,
       );
       final cachedRow = _menuRowWidgetCache[rowKey];
       if (cachedRow != null) {
@@ -692,7 +716,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
                   foreground,
                   selected,
                   entry.enabled,
-                  hasDarkBackground,
+                  theme.hasDarkBackground,
                 ),
                 textStyle: textStyle,
                 markerStyle: markerStyle,
@@ -816,7 +840,13 @@ class _PopupMenuFloatingMenu<T> extends StatefulWidget {
 }
 
 class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
+    with AnimationMixin
     implements MouseInputClaimant {
+  late final AnimationController _fade;
+
+  @override
+  Cmd? handleInit() => _fade.forward(curve: Curves.easeOut);
+
   @override
   bool claimsMouseInput(HitTestMouseMsg msg) {
     final owner = widget.owner;
@@ -856,6 +886,12 @@ class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
   @override
   void initState() {
     super.initState();
+    _fade = createAnimationController(
+      duration: const Duration(milliseconds: 120),
+    );
+    _fade.addListener(() {
+      if (mounted) setState(() {});
+    });
     _attach(widget.owner);
   }
 
@@ -900,7 +936,12 @@ class _PopupMenuFloatingMenuState<T> extends State<_PopupMenuFloatingMenu<T>>
 
   @override
   Widget build(BuildContext context) {
-    return widget.owner._buildMenuFrame(context);
+    return Opacity(
+      // Floor at 0.01 on the first frame so menu items stay hit-testable
+      // and findable while the fade runs.
+      opacity: _fade.value.clamp(0.01, 1.0),
+      child: widget.owner._buildMenuFrame(context),
+    );
   }
 
   @override

@@ -9,7 +9,7 @@ library;
 
 import 'dart:async' show FutureOr;
 
-import '../animation/listenable.dart' show ValueListenable, ValueNotifier;
+import 'package:listen/listen.dart' show ValueListenable, ValueNotifier;
 import '../core/framework.dart'
     show BuildContext, InheritedWidget, State, StatefulWidget;
 import '../core/widget.dart' show Widget;

@@ -292,7 +292,7 @@ class ScannerChars {
 
   /// Blocks style: solid block for active, small dot for inactive.
   ///
-  /// Matches the `createFrames({style: "blocks"})` output in opencode.
+  /// Matches the `createFrames({style: "blocks"})` frame layout.
   static const blocks = ScannerCharSet(
     active: [SparseBlocks.solid],
     inactive: '⬝',
@@ -300,7 +300,7 @@ class ScannerChars {
 
   /// Diamonds style: diamond shapes for active, middle dot for inactive.
   ///
-  /// Matches the `createFrames({style: "diamonds"})` output in opencode.
+  /// Matches the `createFrames({style: "diamonds"})` frame layout.
   static const diamonds = ScannerCharSet(
     active: ['⬥', '◆', '⬩', '⬪'],
     inactive: DotChars.middle,

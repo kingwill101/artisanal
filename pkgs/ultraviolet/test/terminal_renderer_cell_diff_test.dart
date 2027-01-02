@@ -60,6 +60,37 @@ void main() {
       expect(sink.value, contains('A'));
     });
 
+    test('repeated identical frames keep emitting only alwaysUpdate cells', () {
+      final sink = _TestSink();
+      final renderer = _renderer(sink);
+
+      Buffer frame() {
+        final buffer = Buffer.create(4, 1);
+        buffer.setCell(0, 0, Cell(content: 'z'));
+        buffer.setCell(
+          1,
+          0,
+          Cell(content: 'A', diffOption: CellDiffOption.alwaysUpdate),
+        );
+        buffer.setCell(2, 0, Cell(content: 'q'));
+        buffer.setCell(3, 0, Cell(content: 'w'));
+        return buffer;
+      }
+
+      // Frames 3+ exercise the hash-pair memo hit in _requiresCellDiff;
+      // it must not suppress the alwaysUpdate cell or re-emit normal cells.
+      for (var i = 0; i < 4; i++) {
+        _render(renderer, frame());
+        if (i > 0) {
+          expect(sink.value, contains('A'), reason: 'frame $i');
+          expect(sink.value, isNot(contains('z')), reason: 'frame $i');
+          expect(sink.value, isNot(contains('q')), reason: 'frame $i');
+          expect(sink.value, isNot(contains('w')), reason: 'frame $i');
+        }
+        sink.reset();
+      }
+    });
+
     test('skip leaves externally owned cells untouched', () {
       final sink = _TestSink();
       final renderer = _renderer(sink);
@@ -132,6 +163,78 @@ void main() {
       sink.value,
       contains('${UvAnsi.resetModeAutoWrap} ${UvAnsi.setModeAutoWrap}'),
     );
+  });
+
+  test(
+    'wide glyph shrink still takes cell-diff path after identical frames',
+    () {
+      final sink = _TestSink();
+      final renderer = _renderer(sink);
+      const blue = UvStyle(bg: UvRgb(0, 0, 255));
+
+      Buffer wide() {
+        final buffer = Buffer.fromCells([
+          [Cell(content: '＋', width: 2, style: blue), Cell.emptyCell()],
+        ]);
+        buffer.touchLine(0, 0, 2);
+        return buffer;
+      }
+
+      // Warm the hash-pair memo with repeated identical frames, then shrink.
+      _render(renderer, wide());
+      sink.reset();
+      _render(renderer, wide());
+      sink.reset();
+      _render(renderer, wide());
+      sink.reset();
+
+      final after = Buffer.fromCells([
+        [Cell(content: 'a'), Cell.emptyCell()],
+      ]);
+      after.touchLine(0, 0, 2);
+      _render(renderer, after);
+
+      expect(sink.value, contains('a'));
+      expect(
+        sink.value,
+        contains('${UvAnsi.resetModeAutoWrap} ${UvAnsi.setModeAutoWrap}'),
+      );
+    },
+  );
+
+  test('VS16 wide glyph is not overwritten via its trailing cell', () {
+    final sink = _TestSink();
+    final renderer = _renderer(sink);
+
+    final before = Buffer.fromCells([
+      [
+        Cell(content: 'a'),
+        Cell(content: 'b'),
+        Cell(content: 'c'),
+        Cell(content: 'd'),
+      ],
+    ]);
+    before.touchLine(0, 0, 4);
+    _render(renderer, before);
+    sink.reset();
+
+    // ❤️ is a width-2 cell plus its zero-width trailing cell. The diff
+    // path must not move back into the trailing cell and write a space
+    // over the glyph (terminals erase a wide glyph when its trailing
+    // cell is overwritten).
+    final after = Buffer.fromCells([
+      [
+        Cell(content: '\u2764\uFE0F', width: 2),
+        Cell.zeroCell(),
+        Cell(content: 'c'),
+        Cell(content: 'd'),
+      ],
+    ]);
+    after.touchLine(0, 0, 4);
+    _render(renderer, after);
+
+    expect(sink.value, contains('\u2764\uFE0F'));
+    expect(sink.value, isNot(contains('\u2764\uFE0F\b')));
   });
 
   test('wide glyph inside a trailing range is not overwritten', () {

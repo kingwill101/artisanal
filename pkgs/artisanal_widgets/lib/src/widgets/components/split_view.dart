@@ -253,7 +253,7 @@ class _ResizableSplitViewState extends State<ResizableSplitView> {
               theme.surface,
               theme.onSurface,
               0.18,
-              hasDarkBackground: hasDarkBackground,
+              hasDarkBackground: theme.hasDarkBackground,
             ),
             child: separatorContent,
           );

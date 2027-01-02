@@ -125,7 +125,8 @@ class _ListTileState extends State<ListTile> {
     final key = msg.key;
     final isActivate =
         key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate) return null;
+    // Ctrl/Alt/Meta+Enter|Space is a shortcut chord, not activation.
+    if (!isActivate || key.ctrl || key.alt || key.meta) return null;
     // Only the row itself (primary focus) activates the tile. When a
     // nested action (e.g. a trailing button) holds focus, this
     // handler also runs via ancestor focus, but Enter/Space belong to
@@ -134,7 +135,8 @@ class _ListTileState extends State<ListTile> {
     if (controller != null && !controller.isFocused(_effectiveFocusId)) {
       return null;
     }
-    return widget.onTap?.call();
+    if (widget.onTap == null) return null;
+    return widget.onTap!.call() ?? Cmd.none();
   }
 
   @override
@@ -155,13 +157,21 @@ class _ListTileState extends State<ListTile> {
     // tiles tint the row background (selected tiles with string titles
     // already show focus via the underline below).
     final bg = _focused && (!widget.selected || widget.title is Widget)
-        ? blendColor(baseBg, fg, 0.15, hasDarkBackground: hasDarkBackground)
+        ? blendColor(
+            baseBg,
+            fg,
+            0.15,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
         : baseBg;
 
-    final resolvedTitleStyle = copyStyle(widget.titleStyle ?? theme.bodyMedium)
-      ..foreground(fg);
+    final resolvedTitleStyle = copyStyle(
+      widget.titleStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
     final resolvedSubtitleStyle = copyStyle(
       widget.subtitleStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
     )..foreground(secondaryFg);
     if (_focused) resolvedTitleStyle.underline();
     if (!widget.enabled) {
@@ -486,7 +496,7 @@ class _ExpansionTileState extends State<ExpansionTile> {
         _expanded = nextExpanded;
       });
     }
-    return widget.onExpansionChanged?.call(nextExpanded);
+    return widget.onExpansionChanged?.call(nextExpanded) ?? Cmd.none();
   }
 
   @override
@@ -496,7 +506,10 @@ class _ExpansionTileState extends State<ExpansionTile> {
         widget.trailing ??
         Text(
           _isExpanded ? 'v' : '>',
-          style: copyStyle(theme.labelMedium)..foreground(theme.muted),
+          style: copyStyle(
+            theme.labelMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(theme.muted),
         );
 
     return Column(

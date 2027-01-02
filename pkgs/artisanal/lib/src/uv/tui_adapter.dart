@@ -30,11 +30,10 @@ import 'package:ultraviolet/input.dart' as uvm;
 /// buffers split escape sequences and Program arms `inputTimeout` to flush them;
 /// bracketed paste collapses to one `PasteMsg`; Program owns mouse modes
 /// (`none`/`cellMotion`/`allMotion`) with no native-selection handoff beyond
-/// disabling reporting. Key release events (`KeyReleaseEvent`) and UV
-/// `Key.isRepeat` are still dropped here (release falls through to `UvEventMsg`,
-/// repeat is not copied into `term.Key`); keymap dispatch treats repeats as
-/// presses and ignores `Key.isRelease`, so support can be wired later without
-/// changing keymap semantics.
+/// disabling reporting. Key release events map to `KeyMsg` with
+/// `term.Key.isRelease` set, and UV `Key.isRepeat` is copied into `term.Key`;
+/// keymap dispatch treats repeats as presses and ignores `Key.isRelease`, so
+/// wiring these flags here changes no keymap semantics.
 final class UvTuiInputParser {
   UvTuiInputParser({
     EventDecoder? decoder,
@@ -110,6 +109,9 @@ List<Msg> _eventToMsgs(uvev.Event ev) {
 
   if (ev is uvev.KeyPressEvent) {
     return [KeyMsg(_toTermKey(ev.key()))];
+  }
+  if (ev is uvev.KeyReleaseEvent) {
+    return [KeyMsg(_toTermKey(ev.key(), isRelease: true))];
   }
 
   if (ev is uvev.FocusEvent) return const [FocusMsg(true)];
@@ -230,7 +232,14 @@ List<Msg> _eventToMsgs(uvev.Event ev) {
   return const [];
 }
 
-term.Key _toTermKey(uvk.Key key) {
+term.Key _toTermKey(uvk.Key key, {bool isRelease = false}) {
+  // One place copies the repeat/release flags onto whichever `term.Key`
+  // shape the body builds, instead of threading them through every branch.
+  return _toTermKeyBody(key)
+      .copyWith(isRepeat: key.isRepeat, isRelease: isRelease);
+}
+
+term.Key _toTermKeyBody(uvk.Key key) {
   final alt = uvk.KeyMod.contains(key.mod, uvk.KeyMod.alt);
   final ctrl = uvk.KeyMod.contains(key.mod, uvk.KeyMod.ctrl);
   final shift = uvk.KeyMod.contains(key.mod, uvk.KeyMod.shift);

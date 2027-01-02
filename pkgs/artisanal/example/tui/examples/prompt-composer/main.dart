@@ -145,11 +145,7 @@ final class PromptComposerModel implements tui.Model {
       case _EditorFinishedMsg(:final result, :final filePath):
         _finishExternalEditor(result, filePath);
         return (this, null);
-      case tui.PasteTextMsg(:final content):
-        if (_collapsePasteIfLarge(content)) return (this, null);
       case tui.PasteMsg(:final content):
-        if (_collapsePasteIfLarge(content)) return (this, null);
-      case b.TextAreaPasteMsg(:final content):
         if (_collapsePasteIfLarge(content)) return (this, null);
       case tui.WindowSizeMsg(width: final w, height: final h):
         width = w;

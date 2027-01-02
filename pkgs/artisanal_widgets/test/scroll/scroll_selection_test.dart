@@ -1,10 +1,11 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/style.dart' show AnsiColor, Style;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/terminal.dart' as terminal show Key;
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
     tester.pumpWidget(Align(alignment: Alignment.topLeft, child: child));
@@ -43,7 +44,7 @@ Widget _buildScrollable({
   final lines = List.generate(lineCount, (i) => Text('Line $i'));
   Widget child;
   if (useScrollView) {
-    child = ScrollView(
+    child = SingleChildScrollView(
       controller: controller,
       enableSelection: true,
       nowProvider: nowProvider,
@@ -88,7 +89,7 @@ Widget _buildVirtualScrollable({
 }
 
 void main() {
-  group('ScrollView selection', () {
+  group('SingleChildScrollView selection', () {
     test(
       'press+drag selects text and highlighting appears in output',
       () async {

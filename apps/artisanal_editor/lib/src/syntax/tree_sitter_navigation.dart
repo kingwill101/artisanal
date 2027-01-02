@@ -1,3 +1,5 @@
+import 'dart:typed_data' show Int32List;
+
 import 'package:artisanal/editor_core.dart'
     show FoldKind, FoldRange, TextDocument, TextUtf8CoordinateIndex;
 import 'package:artisanal/style.dart' show EllipsisChars;
@@ -333,17 +335,27 @@ final class _FoldQueryParser {
 /// `#is?`, …) are ignored.
 final class _FoldMatcher {
   _FoldMatcher(this._parsed, this._document) {
-    for (var i = 0; i < _parsed.nodes.length; i++) {
+    final count = _parsed.nodes.length;
+    _firstChild = Int32List(count)..fillRange(0, count, -1);
+    _nextSibling = Int32List(count)..fillRange(0, count, -1);
+    // Reverse head-insertion keeps children in document order.
+    for (var i = count - 1; i >= 0; i--) {
       final parent = _parsed.nodes[i].parentIndex;
       if (parent >= 0) {
-        (_childrenOf[parent] ??= []).add(i);
+        _nextSibling[i] = _firstChild[parent];
+        _firstChild[parent] = i;
       }
     }
   }
 
   final _ParsedTree _parsed;
   final TextDocument _document;
-  final Map<int, List<int>> _childrenOf = {};
+
+  /// Flat sibling linked lists (`-1` when absent): first child
+  /// per node and next sibling per node. Two allocations total,
+  /// replacing a map with one growable list per parent.
+  late final Int32List _firstChild;
+  late final Int32List _nextSibling;
 
   List<_NodeInfo> get _nodes => _parsed.nodes;
 
@@ -378,12 +390,27 @@ final class _FoldMatcher {
     }
 
     bool hasKindDescendant(int idx, String kind, {required bool directOnly}) {
-      final stack = <int>[...(_childrenOf[idx] ?? const [])];
-      while (stack.isNotEmpty) {
-        final current = stack.removeLast();
+      var current = _firstChild[idx];
+      while (current != -1) {
         if (_nodes[current].kind == kind) return true;
-        if (!directOnly) {
-          stack.addAll(_childrenOf[current] ?? const []);
+        if (directOnly) {
+          current = _nextSibling[current];
+        } else if (_firstChild[current] != -1) {
+          current = _firstChild[current];
+        } else {
+          // Preorder successor without a stack: climb until an
+          // ancestor strictly below idx has a next sibling;
+          // reaching idx ends the walk.
+          var node = current;
+          current = -1;
+          while (node != idx) {
+            final sibling = _nextSibling[node];
+            if (sibling != -1) {
+              current = sibling;
+              break;
+            }
+            node = _nodes[node].parentIndex;
+          }
         }
       }
       return false;
@@ -553,13 +580,7 @@ final class _FoldMatcher {
             ? (namedWildcard ? info.isNamed : true)
             : info.kind == kind;
         if (!kindMatches) return false;
-        if (!_matchChildren(
-          children,
-          0,
-          _childrenOf[idx] ?? const [],
-          0,
-          bindings,
-        )) {
+        if (!_matchChildren(children, 0, idx, _firstChild[idx], bindings)) {
           return false;
         }
         _addCaptures(captures, idx, bindings);
@@ -568,11 +589,14 @@ final class _FoldMatcher {
     return false;
   }
 
+  /// [startChild] is the child node index where the search
+  /// resumes (`-1` for none); advancing means passing the
+  /// candidate's next sibling, not a numeric position.
   bool _matchChildren(
     List<_FoldChild> patterns,
     int pi,
-    List<int> children,
-    int pos,
+    int parentIndex,
+    int startChild,
     Map<String, List<int>> bindings, {
     bool consumedQuantified = false,
   }) {
@@ -581,20 +605,23 @@ final class _FoldMatcher {
     final quantifier = pattern.node.quantifier;
 
     Iterable<int> candidates() sync* {
-      bool fieldOk(int j) =>
-          pattern.field == null ||
-          _nodes[children[j]].fieldName == pattern.field;
+      bool fieldOk(int child) =>
+          pattern.field == null || _nodes[child].fieldName == pattern.field;
       if (pattern.anchorAfter && pi == patterns.length - 1) {
         // Trailing anchor: the last child overall (anonymous
         // patterns), then the last named child.
-        if (children.isNotEmpty && children.length - 1 >= pos) {
-          final last = children.length - 1;
-          if (fieldOk(last)) yield last;
-        }
-        for (var j = children.length - 1; j >= pos; j--) {
-          if (_nodes[children[j]].isNamed) {
-            if (j != children.length - 1 && fieldOk(j)) yield j;
-            return;
+        if (startChild != -1) {
+          var lastNamed = -1;
+          var lastOverall = -1;
+          for (var c = startChild; c != -1; c = _nextSibling[c]) {
+            lastOverall = c;
+            if (_nodes[c].isNamed) lastNamed = c;
+          }
+          if (fieldOk(lastOverall)) yield lastOverall;
+          if (lastNamed != -1 &&
+              lastNamed != lastOverall &&
+              fieldOk(lastNamed)) {
+            yield lastNamed;
           }
         }
         return;
@@ -602,31 +629,22 @@ final class _FoldMatcher {
       if (pattern.anchorBefore) {
         // Anchor adjacency: the exact next child (for anonymous
         // token patterns), then the next named sibling.
-        final exact = pi == 0 ? 0 : pos;
-        if (exact < children.length && fieldOk(exact)) yield exact;
-        if (pi == 0) {
-          for (var j = 0; j < children.length; j++) {
-            if (_nodes[children[j]].isNamed) {
-              if (j != exact && fieldOk(j)) yield j;
-              return;
-            }
-          }
-        } else {
-          for (var j = pos; j < children.length; j++) {
-            if (_nodes[children[j]].isNamed) {
-              if (j != exact && fieldOk(j)) yield j;
-              return;
-            }
+        final exact = pi == 0 ? _firstChild[parentIndex] : startChild;
+        final namedSearch = pi == 0 ? _firstChild[parentIndex] : startChild;
+        if (exact != -1 && fieldOk(exact)) yield exact;
+        for (var c = namedSearch; c != -1; c = _nextSibling[c]) {
+          if (_nodes[c].isNamed) {
+            if (c != exact && fieldOk(c)) yield c;
+            return;
           }
         }
         return;
       }
-      for (var j = pos; j < children.length; j++) {
-        if (pattern.field != null &&
-            _nodes[children[j]].fieldName != pattern.field) {
+      for (var c = startChild; c != -1; c = _nextSibling[c]) {
+        if (pattern.field != null && _nodes[c].fieldName != pattern.field) {
           continue;
         }
-        yield j;
+        yield c;
       }
     }
 
@@ -635,14 +653,14 @@ final class _FoldMatcher {
       // pattern (now satisfiable), and only advance once the
       // remainder also matches. `*` may advance with zero
       // consumed; `+` requires at least one.
-      for (final j in candidates()) {
+      for (final child in candidates()) {
         final snapshot = _snapshot(bindings);
-        if (match(pattern.node, children[j], bindings) &&
+        if (match(pattern.node, child, bindings) &&
             _matchChildren(
               patterns,
               pi,
-              children,
-              j + 1,
+              parentIndex,
+              _nextSibling[child],
               bindings,
               consumedQuantified: true,
             )) {
@@ -651,21 +669,39 @@ final class _FoldMatcher {
         _restore(bindings, snapshot);
       }
       if (quantifier == '*' || consumedQuantified) {
-        return _matchChildren(patterns, pi + 1, children, pos, bindings);
+        return _matchChildren(
+          patterns,
+          pi + 1,
+          parentIndex,
+          startChild,
+          bindings,
+        );
       }
       return false;
     }
 
-    for (final j in candidates()) {
+    for (final child in candidates()) {
       final snapshot = _snapshot(bindings);
-      if (match(pattern.node, children[j], bindings) &&
-          _matchChildren(patterns, pi + 1, children, j + 1, bindings)) {
+      if (match(pattern.node, child, bindings) &&
+          _matchChildren(
+            patterns,
+            pi + 1,
+            parentIndex,
+            _nextSibling[child],
+            bindings,
+          )) {
         return true;
       }
       _restore(bindings, snapshot);
     }
     if (quantifier == '?') {
-      return _matchChildren(patterns, pi + 1, children, pos, bindings);
+      return _matchChildren(
+        patterns,
+        pi + 1,
+        parentIndex,
+        startChild,
+        bindings,
+      );
     }
     return false;
   }
@@ -676,6 +712,61 @@ final class TreeSitterNavigator {
 
   static TreeSitterNavigator? _instance;
   static bool _initialized = false;
+
+  // Single-entry folds memo, keyed like the parsed-tree cache
+  // below (see [_cacheKeyMatches]). Kept beside that cache: a memo
+  // hit skips the coordinate-index rebuild and the whole fold-query
+  // matcher walk a parse-cache hit still pays. Only successful
+  // parses are stored.
+  String? _foldsMemoLanguageId;
+  String? _foldsMemoText;
+  int _foldsMemoTextLength = -1;
+  List<FoldRange>? _foldsMemoFolds;
+
+  // Single-entry parsed-tree cache, keyed like the folds memo.
+  // Only the node list is cached: coordinates are per-document
+  // (TextUtf8CoordinateIndex(document)) and rebuilt on a hit,
+  // which is cheap next to a full re-traversal. Only successful
+  // parses are stored; a null parse clears the entry.
+  String? _treeCacheLanguageId;
+  String? _treeCacheText;
+  int _treeCacheTextLength = -1;
+  List<_NodeInfo>? _treeCacheNodes;
+
+  /// Whether a single-entry text cache matches [languageId]+[text].
+  /// Identical instance is the fast path. Content equality is the
+  /// fallback: a fresh TextDocument wrapper around a large
+  /// (>8192 char) string materializes a new joined string on
+  /// every call (measured: identical(wrapper.text, source) is
+  /// false), so identity alone would never hit in the workspace
+  /// flow. Equal content folds/parses identically, and the length
+  /// check rejects most misses before the compare.
+  static bool _cacheKeyMatches(
+    String? cachedLanguageId,
+    String? cachedText,
+    int cachedLength,
+    String languageId,
+    String text,
+  ) =>
+      cachedText != null &&
+      cachedLanguageId == languageId &&
+      cachedLength == text.length &&
+      (identical(cachedText, text) || cachedText == text);
+
+  /// Drops both single-entry caches (parsed tree and folds memo),
+  /// releasing the last buffer's text and node/fold lists.
+  /// Unconditional and O(1); see the highlighter's `evictCache`.
+  void evictCaches() {
+    _foldsMemoLanguageId = null;
+    _foldsMemoText = null;
+    _foldsMemoTextLength = -1;
+    _foldsMemoFolds = null;
+    _clearTreeCache();
+  }
+
+  /// Evicts the shared instance's caches, if one was initialized.
+  /// Lets workspace close drop the pins without holding a navigator.
+  static void evictSharedCaches() => _instance?.evictCaches();
 
   /// Returns a navigator, initializing the native bridge once.
   static Future<TreeSitterNavigator> initialize() async {
@@ -1313,21 +1404,51 @@ final class TreeSitterNavigator {
     required String languageId,
     required TextDocument document,
   }) async {
+    final text = document.text;
+    final cached = _foldsMemoFolds;
+    if (cached != null &&
+        _cacheKeyMatches(
+          _foldsMemoLanguageId,
+          _foldsMemoText,
+          _foldsMemoTextLength,
+          languageId,
+          text,
+        )) {
+      // Every compute path returns an unmodifiable list and the
+      // workspace only reads it, so the cached instance is safe
+      // to hand out again.
+      return cached;
+    }
     final parsed = await _parseTree(languageId, document);
-    if (parsed == null) return const [];
+    _foldsMemoLanguageId = languageId;
+    _foldsMemoText = text;
+    _foldsMemoTextLength = text.length;
+    if (parsed == null) {
+      _foldsMemoFolds = null;
+      return const [];
+    }
+    final List<FoldRange> result;
     final bundled = _bundledFoldQueries[languageId];
-    if (bundled != null) return _evaluateFoldQuery(bundled, parsed, document);
-    final packQuery = await _foldQueryText(languageId);
-    if (packQuery != null) {
-      return _evaluateFoldQuery(packQuery, parsed, document);
+    if (bundled != null) {
+      result = _evaluateFoldQuery(bundled, parsed, document);
+    } else {
+      final packQuery = await _foldQueryText(languageId);
+      if (packQuery != null) {
+        result = _evaluateFoldQuery(packQuery, parsed, document);
+      } else {
+        final byRange = <(int, int), FoldRange>{};
+        for (var i = 0; i < parsed.nodes.length; i++) {
+          if (!isFoldableNodeKind(parsed.nodes[i].kind)) continue;
+          final range = _foldRangeForNode(i, parsed, document);
+          if (range != null) {
+            byRange[(range.startLine, range.endLine)] = range;
+          }
+        }
+        result = _sortedFolds(byRange.values);
+      }
     }
-    final byRange = <(int, int), FoldRange>{};
-    for (var i = 0; i < parsed.nodes.length; i++) {
-      if (!isFoldableNodeKind(parsed.nodes[i].kind)) continue;
-      final range = _foldRangeForNode(i, parsed, document);
-      if (range != null) byRange[(range.startLine, range.endLine)] = range;
-    }
-    return _sortedFolds(byRange.values);
+    _foldsMemoFolds = result;
+    return result;
   }
 
   /// Evaluates an arbitrary folds [query] against [document] and
@@ -1429,14 +1550,48 @@ final class TreeSitterNavigator {
     return _sortedFolds(byRange.values);
   }
 
+  void _clearTreeCache() {
+    _treeCacheLanguageId = null;
+    _treeCacheText = null;
+    _treeCacheTextLength = -1;
+    _treeCacheNodes = null;
+  }
+
   Future<_ParsedTree?> _parseTree(
     String languageId,
     TextDocument document,
   ) async {
-    if (languageId == 'text') return null;
+    if (languageId == 'text') {
+      _clearTreeCache();
+      return null;
+    }
+    final text = document.text;
+    // Snapshot the cache fields together so concurrent parses for
+    // other buffers can only thrash (miss), never pair one text
+    // with another's nodes.
+    final cachedLanguageId = _treeCacheLanguageId;
+    final cachedText = _treeCacheText;
+    final cachedTextLength = _treeCacheTextLength;
+    final cachedNodes = _treeCacheNodes;
+    if (cachedNodes != null &&
+        _cacheKeyMatches(
+          cachedLanguageId,
+          cachedText,
+          cachedTextLength,
+          languageId,
+          text,
+        )) {
+      return (
+        nodes: cachedNodes,
+        coordinates: TextUtf8CoordinateIndex(document),
+      );
+    }
     final parser = await language_pack.getParser(name: languageId);
-    final tree = await parser.parse(source: document.text);
-    if (tree == null) return null;
+    final tree = await parser.parse(source: text);
+    if (tree == null) {
+      _clearTreeCache();
+      return null;
+    }
 
     final coordinates = TextUtf8CoordinateIndex(document);
     final nodes = <_NodeInfo>[];
@@ -1449,15 +1604,28 @@ final class TreeSitterNavigator {
     ) async {
       final node = await cursor.node();
       final index = nodes.length;
+      // The node getters and fieldName are independent reads of
+      // the same node/cursor position (each is one FRB round-trip
+      // and none mutates cursor state), so fetch them together
+      // instead of five sequential awaits per node. Cursor
+      // movement below stays sequential. Mirrors the batched
+      // fetch in TreeSitterSyntaxHighlighter.highlight.
+      final fetched = await Future.wait<Object?>([
+        node.kind(),
+        node.startByte(),
+        node.endByte(),
+        node.isNamed(),
+        cursor.fieldName(),
+      ]);
       nodes.add((
         node: node,
-        kind: await node.kind(),
-        startByte: await node.startByte(),
-        endByte: await node.endByte(),
+        kind: fetched[0] as String,
+        startByte: fetched[1] as int,
+        endByte: fetched[2] as int,
         parentIndex: parentIndex,
         childIndex: childIndex,
-        isNamed: await node.isNamed(),
-        fieldName: await cursor.fieldName(),
+        isNamed: fetched[3] as bool,
+        fieldName: fetched[4] as String?,
       ));
       if (await cursor.gotoFirstChild()) {
         var childIdx = 0;
@@ -1469,7 +1637,14 @@ final class TreeSitterNavigator {
     }
 
     await visit(await tree.walk(), -1, 0);
-    if (nodes.isEmpty) return null;
+    if (nodes.isEmpty) {
+      _clearTreeCache();
+      return null;
+    }
+    _treeCacheLanguageId = languageId;
+    _treeCacheText = text;
+    _treeCacheTextLength = text.length;
+    _treeCacheNodes = nodes;
     return (nodes: nodes, coordinates: coordinates);
   }
 

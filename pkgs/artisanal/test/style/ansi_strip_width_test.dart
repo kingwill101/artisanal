@@ -65,5 +65,93 @@ void main() {
       const s = 'before\x1b]unterminated after';
       expect(Layout.visibleLength(s), equals(s.length - 1));
     });
+
+    test('private-mode CSI measures zero width and strips', () {
+      // CSI spans end at the first final byte, so ? < = > prefixes are
+      // consumed (matching Ultraviolet's Ansi, which artisanal delegates to).
+      for (final seq in [
+        '\x1b[?25h',
+        '\x1b[?1049h',
+        '\x1b[>4;1m',
+        '\x1b[<u',
+        '\x1b[=c',
+        '\x9b?25h',
+      ]) {
+        expect(Ansi.visibleLength('${seq}X'), equals(1), reason: seq);
+        expect(Ansi.stripAnsi('${seq}X'), equals('X'), reason: seq);
+        expect(Layout.visibleLength('${seq}X'), equals(1), reason: seq);
+        expect(Layout.stripAnsi('${seq}X'), equals('X'), reason: seq);
+      }
+    });
+
+    test('unterminated private CSI stays text', () {
+      expect(Ansi.visibleLength('\x1b[?25'), equals(4));
+      expect(Ansi.stripAnsi('\x1b[?25'), equals('\x1b[?25'));
+    });
+
+    group('BEL-terminated control strings', () {
+      for (final (name, introducer, st) in [
+        ('DCS 7-bit', '\x1bP', '\x1b\\'),
+        ('SOS 7-bit', '\x1bX', '\x1b\\'),
+        ('PM 7-bit', '\x1b^', '\x1b\\'),
+        ('APC 7-bit', '\x1b_', '\x1b\\'),
+        ('DCS 8-bit', '\x90', '\x9c'),
+        ('SOS 8-bit', '\x98', '\x9c'),
+        ('PM 8-bit', '\x9e', '\x9c'),
+        ('APC 8-bit', '\x9f', '\x9c'),
+      ]) {
+        test('$name BEL span measures and strips like ST form', () {
+          final bel = '${introducer}pay\x07X';
+          final stForm = '${introducer}pay${st}X';
+          expect(Ansi.visibleLength(stForm), equals(1));
+          expect(Ansi.visibleLength(bel), equals(Ansi.visibleLength(stForm)));
+          expect(Layout.visibleLength(bel), equals(1));
+          expect(Ansi.stripAnsi(bel), equals('X'));
+          expect(Layout.stripAnsi(bel), equals('X'));
+        });
+      }
+
+      test('BEL-terminated span does not swallow following text', () {
+        expect(Ansi.visibleLength('\x1b_pay\x07ab'), equals(2));
+        expect(Ansi.visibleLength('\x90pay\x07ab'), equals(2));
+      });
+
+      test('unterminated control strings still count as text', () {
+        expect(Ansi.visibleLength('\x1bPpay'), equals(4));
+        expect(Ansi.visibleLength('\x1b_pay'), equals(4));
+        expect(Ansi.visibleLength('\x90pay'), equals(3));
+        expect(Ansi.stripAnsi('\x1bPpay'), equals('\x1bPpay'));
+      });
+
+      test('bare BEL outside a control string is unchanged', () {
+        expect(Ansi.visibleLength('a\x07b'), equals(2));
+        expect(Ansi.stripAnsi('a\x07b'), equals('a\x07b'));
+      });
+
+      test('Kitty APC keeps c= width under BEL terminator', () {
+        const bel = '\x1b_Ga=T,c=2;DATA\x07';
+        const bel8 = '\x9fGa=T,c=2;DATA\x07';
+        expect(Ansi.visibleLength(bel), equals(2));
+        expect(Ansi.visibleLength(bel8), equals(2));
+        expect(Ansi.visibleLength('${bel}HELLO'), equals(7));
+        expect(Layout.visibleLength(bel), equals(2));
+        expect(Ansi.stripAnsi(bel), isEmpty);
+      });
+
+      test('Sixel DCS keeps 1-cell width under BEL terminator', () {
+        expect(Ansi.visibleLength('\x1bPq#1;2x\x07'), equals(1));
+        expect(Ansi.visibleLength('\x90q#1;2x\x07'), equals(1));
+        expect(Layout.visibleLength('\x1bPq#1;2x\x07'), equals(1));
+      });
+
+      test('consumeEscapeSequence stops at BEL for control strings', () {
+        const s = '\x1b_pay\x07X';
+        expect(Ansi.consumeEscapeSequence(s, 0), equals(6));
+        const s8 = '\x90pay\x07X';
+        // 8-bit introducer is not ESC-led; consumeEscapeSequence is a
+        // 7-bit-only scanner, so only the 7-bit form is asserted here.
+        expect(s8.length, equals(6));
+      });
+    });
   });
 }

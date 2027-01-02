@@ -16,13 +16,14 @@
 library;
 
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
+import 'package:artisanal_widgets/src/widgets/testing/widget_fuzzer.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:test/test.dart';
 
 // Import the actual example app widget — test the real code, not a re-impl.
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
 void main() {
   // -------------------------------------------------------------------------

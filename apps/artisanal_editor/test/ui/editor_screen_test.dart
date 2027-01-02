@@ -17,10 +17,11 @@ import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show Key, KeyType;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal_widgets/widgets.dart'
-    show Navigator, OpenCodeThemes, ThemeScope, ValueKey;
+    show Navigator, ThemeScope, ValueKey;
 import 'package:path/path.dart' as p;
 import 'package:pty2/pty2.dart' show PseudoTerminal;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 
 bool _dartDebugAdapterAvailable() {
   try {
@@ -581,7 +582,7 @@ void main() {
     addTearDown(tester.dispose);
     await tester.pumpWidget(
       ThemeScope(
-        theme: OpenCodeThemes.ayu(),
+        theme: PresetThemes.ayu(),
         child: Navigator(home: EditorScreen(workspace: workspace)),
       ),
     );
@@ -1969,6 +1970,54 @@ void main() {
     expect(await file.readAsString(), 'void main() {}\n');
   });
 
+  test(
+    'palette opened after editing an inactive buffer lists current items',
+    () async {
+      final sandbox = await Directory.systemTemp.createTemp('editor-palette-');
+      addTearDown(() async => sandbox.delete(recursive: true));
+      await File(
+        p.join(sandbox.path, 'a.dart'),
+      ).writeAsString('void a() {}\n');
+      await File(
+        p.join(sandbox.path, 'b.dart'),
+      ).writeAsString('void b() {}\n');
+      const repository = EditorFileRepository();
+      final files = await repository.discover(sandbox.path);
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+      );
+      addTearDown(workspace.dispose);
+      final a = await workspace.open(
+        files.firstWhere((f) => f.name == 'a.dart'),
+      );
+      await workspace.open(files.firstWhere((f) => f.name == 'b.dart'));
+
+      // Edit the inactive buffer while the palette stays closed:
+      // its marker must not appear anywhere yet.
+      a.controller.text = '// gamma-marker\nvoid a() {}\n';
+
+      final tester = WidgetTester(screenWidth: 110, screenHeight: 34);
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(EditorScreen(workspace: workspace));
+      expect(tester.view, isNot(contains('gamma-marker')));
+
+      // Items are built when the palette opens, so the dirty-buffer
+      // entry for a.dart is filtered by its current description.
+      tester.sendMsg(
+        const runtime.KeyMsg(Key(KeyType.runes, runes: [0x70], ctrl: true)),
+      );
+      expect(tester.view, contains('COMMAND PALETTE'));
+      tester.typeText('modified');
+      tester.sendSpecialKey(KeyType.enter);
+      await Future<void>.delayed(Duration.zero);
+      tester.pump();
+      expect(tester.view, isNot(contains('COMMAND PALETTE')));
+      expect(tester.view, contains('gamma-marker'));
+    },
+  );
+
   test('palette New File creates and opens the file', () async {
     final sandbox = await Directory.systemTemp.createTemp('editor-new-');
     addTearDown(() async => sandbox.delete(recursive: true));
@@ -2007,8 +2056,13 @@ void main() {
     }
     expect(tester.view, contains('created.dart'));
     tester.sendSpecialKey(KeyType.enter);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    tester.pump();
+    // File creation is async: poll until the buffer is activated
+    // instead of asserting after a fixed 10ms (which raced FS latency).
+    for (var attempt = 0; attempt < 30; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      tester.pump();
+      if (workspace.activeBuffer?.file.name == 'created.dart') break;
+    }
 
     expect(workspace.activeBuffer?.file.name, 'created.dart');
     expect(
@@ -2212,6 +2266,11 @@ void main() {
 
     // `:q` with buffers remaining closes the active one only.
     await runEx('q');
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (workspace.openBuffers.length == 1) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      tester.pump();
+    }
     expect(workspace.openBuffers.length, 1);
     expect(workspace.activeBuffer?.file.name, 'main.dart');
 

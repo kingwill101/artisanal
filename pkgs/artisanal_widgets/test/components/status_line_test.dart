@@ -1,6 +1,8 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
+import 'package:artisanal/runtime.dart' show Spinners;
 
 void main() {
   // ---------------------------------------------------------------------------
@@ -191,5 +193,12 @@ void main() {
 
       expect(tester.locateText('X'), isNotNull);
     });
+  });
+  test('animatedSpinner renders a self-animating spinner frame', () async {
+    final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+    addTearDown(() => tester.dispose());
+    await tester.pumpWidget(StatusLine(left: [StatusItem.animatedSpinner()]));
+    final frame = Spinners.miniDot.frames.first;
+    expect(tester.find.text(frame), isTrue, reason: tester.view);
   });
 }

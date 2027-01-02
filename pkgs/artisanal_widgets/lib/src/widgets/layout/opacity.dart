@@ -2,7 +2,6 @@ import 'package:artisanal/style.dart' hide Padding, Align;
 
 import '../core/widget.dart';
 import '../rendering/render_object.dart';
-import '../theme/theme.dart' show hasDarkBackground;
 import '_layout_utils.dart';
 import 'geometry.dart';
 
@@ -25,7 +24,7 @@ class _RenderOpacity extends RenderBox {
       _lastPaint = content;
     } else {
       final style = Style().dim();
-      style.hasDarkBackground = hasDarkBackground;
+      style.hasDarkBackground = brightnessOf(this);
       _lastPaint = style.render(content);
     }
     size = constraints.constrain(
@@ -44,7 +43,7 @@ class _RenderOpacity extends RenderBox {
     if (opacity <= 0) return '';
     if (opacity >= 1) return content;
     final style = Style().dim();
-    style.hasDarkBackground = hasDarkBackground;
+    style.hasDarkBackground = brightnessOf(this);
     return style.render(content);
   }
 }
@@ -72,7 +71,8 @@ class Opacity extends SingleChildRenderObjectWidget {
     if (opacity <= 0) return '';
     if (opacity >= 1) return content;
     final style = Style().dim();
-    style.hasDarkBackground = hasDarkBackground;
+    // Detached view(): no context, fall back to dark.
+    style.hasDarkBackground = true;
     return style.render(content);
   }
 }

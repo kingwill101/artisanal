@@ -47,10 +47,14 @@ class PanelBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final headerStyle = copyStyle(titleStyle ?? theme.titleSmall)
-      ..foreground(foreground ?? theme.onSurface);
-    final contentStyle = copyStyle(bodyStyle ?? theme.bodyMedium)
-      ..foreground(foreground ?? theme.onSurface);
+    final headerStyle = copyStyle(
+      titleStyle ?? theme.titleSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground ?? theme.onSurface);
+    final contentStyle = copyStyle(
+      bodyStyle ?? theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(foreground ?? theme.onSurface);
 
     final hasHeader = title != null || actions.isNotEmpty;
     final header = hasHeader

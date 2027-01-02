@@ -1,4 +1,4 @@
-import 'package:artisanal_widgets/widgets.dart' as w;
+import 'package:artisanal/tui.dart' show CommandPaletteItem;
 
 import 'chords.dart';
 import 'models/chat_model.dart';
@@ -372,65 +372,65 @@ String _largeSyntheticDiff(int seed) {
 /// Command panel items. Shortcuts match OpenCode `keybind.ts` where possible.
 ///
 /// Leader chords use `ctrl+x` then a letter (see [openCodeSessionBindings]).
-List<w.CommandPaletteItem> sampleCommands() {
+List<CommandPaletteItem> sampleCommands() {
   return const [
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'New Session',
       shortcut: '$openCodeChordPrefixLabel n',
       group: 'Session',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Session List',
       shortcut: '$openCodeChordPrefixLabel l',
       group: 'Session',
     ),
-    w.CommandPaletteItem(label: 'Clear Messages', group: 'Session'),
-    w.CommandPaletteItem(label: 'Exit', shortcut: 'ctrl+c', group: 'Session'),
-    w.CommandPaletteItem(
+    CommandPaletteItem(label: 'Clear Messages', group: 'Session'),
+    CommandPaletteItem(label: 'Exit', shortcut: 'ctrl+c', group: 'Session'),
+    CommandPaletteItem(
       label: 'Toggle Sidebar',
       shortcut: '$openCodeChordPrefixLabel b',
       group: 'View',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Toggle Theme',
       shortcut: '$openCodeChordPrefixLabel t',
       group: 'View',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Go to Home',
       shortcut: '$openCodeChordPrefixLabel n',
       group: 'Navigate',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Go to Session',
       shortcut: '$openCodeChordPrefixLabel s',
       group: 'Navigate',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Switch Agent',
       shortcut: '$openCodeChordPrefixLabel a',
       group: 'Model',
     ),
-    w.CommandPaletteItem(label: 'Go to Agent Overview', group: 'Navigate'),
-    w.CommandPaletteItem(
+    CommandPaletteItem(label: 'Go to Agent Overview', group: 'Navigate'),
+    CommandPaletteItem(
       label: 'Open Diff Review',
       shortcut: '$openCodeChordPrefixLabel d',
       group: 'Navigate',
     ),
-    w.CommandPaletteItem(label: 'Demo Permission Dock', group: 'Agent'),
-    w.CommandPaletteItem(label: 'Demo Question Dock', group: 'Agent'),
-    w.CommandPaletteItem(label: 'Clear Agent Dock', group: 'Agent'),
-    w.CommandPaletteItem(
+    CommandPaletteItem(label: 'Demo Permission Dock', group: 'Agent'),
+    CommandPaletteItem(label: 'Demo Question Dock', group: 'Agent'),
+    CommandPaletteItem(label: 'Clear Agent Dock', group: 'Agent'),
+    CommandPaletteItem(
       label: 'Switch Model',
       shortcut: '$openCodeChordPrefixLabel m',
       group: 'Model',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Switch Agent',
       shortcut: 'tab',
       group: 'Model',
     ),
-    w.CommandPaletteItem(
+    CommandPaletteItem(
       label: 'Commands',
       shortcut: openCodeCommandPanelShortcut,
       group: 'Preferences',

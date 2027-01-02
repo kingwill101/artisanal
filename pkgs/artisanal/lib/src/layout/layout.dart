@@ -246,18 +246,34 @@ class Layout {
     maxKeyBytes: _maxCacheKeyBytes,
   );
 
+  // Single-entry identity memos: repeated measurement of the same String
+  // instance (common within a frame) skips the hash-map probe entirely.
+  // Strings are immutable, so an identical key always has the same value;
+  // the width-dependent memos reset with their caches in _checkWidthConfig.
+  static String? _visibleLengthMemoKey;
+  static int _visibleLengthMemoValue = 0;
+  static String? _getWidthMemoKey;
+  static int _getWidthMemoValue = 0;
+  static String? _getHeightMemoKey;
+  static int _getHeightMemoValue = 0;
+
   static int _cachedEmojiWidth = uni.emojiPresentationWidth;
   static int _cachedAmbiguousWidth = uni.ambiguousWidth;
+  static bool _cachedEmojiClusterShaping = uni.emojiClusterShaping;
 
   static void _checkWidthConfig() {
     if (_cachedEmojiWidth == uni.emojiPresentationWidth &&
-        _cachedAmbiguousWidth == uni.ambiguousWidth) {
+        _cachedAmbiguousWidth == uni.ambiguousWidth &&
+        _cachedEmojiClusterShaping == uni.emojiClusterShaping) {
       return;
     }
     _cachedEmojiWidth = uni.emojiPresentationWidth;
     _cachedAmbiguousWidth = uni.ambiguousWidth;
+    _cachedEmojiClusterShaping = uni.emojiClusterShaping;
     _visibleLengthCache.clear();
     _getWidthCache.clear();
+    _visibleLengthMemoKey = null;
+    _getWidthMemoKey = null;
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -339,10 +355,19 @@ class Layout {
       if (asciiFast != null) return asciiFast;
     }
 
+    if (identical(text, _visibleLengthMemoKey)) {
+      return _visibleLengthMemoValue;
+    }
     final cached = _visibleLengthCache[text];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _visibleLengthMemoKey = text;
+      _visibleLengthMemoValue = cached;
+      return cached;
+    }
 
     final result = _measureWidth(text);
+    _visibleLengthMemoKey = text;
+    _visibleLengthMemoValue = result;
     _cachePut(_visibleLengthCache, text, result);
     return result;
   }
@@ -721,11 +746,151 @@ class Layout {
     final Stopwatch? sw = TuiTrace.enabled ? Stopwatch() : null;
     sw?.start();
     final ws = whitespace ?? WhitespaceOptions(chars: ' ');
-    // First place horizontally, then vertically (like Go)
-    final horizontalPlaced = _placeHorizontal(width, horizontal, content, ws);
-    final output = _placeVertical(height, vertical, horizontalPlaced, ws);
+    // Whitespace containing a newline changes the placed string's line
+    // structure, so the sized path below (which counts the lines it
+    // built) does not apply; keep the legacy compose for that case.
+    if (ws.chars.contains('\n')) {
+      final horizontalPlaced = _placeHorizontal(width, horizontal, content, ws);
+      final output = _placeVertical(height, vertical, horizontalPlaced, ws);
+      _traceLayout('layout.place width=$width height=$height', sw);
+      return output;
+    }
+
+    // Split and measure once. Horizontal placement either pads every
+    // line to [width] or leaves the block unchanged (some line fills
+    // it); vertical placement then only needs the placed string, its
+    // line count, and its max line width. The padded width is known
+    // by construction only when the whitespace renders as plain ASCII:
+    // Layout.visibleLength counts control code units on its ASCII fast
+    // path but not on the Ansi fallback path, and non-ASCII or styled
+    // whitespace flips a placed line between the two, so its measured
+    // width can differ from [width]. In that case measure the placed
+    // lines (only when vertical placement will add lines).
+    final sizedByConstruction =
+        ws.foreground == null &&
+        ws.background == null &&
+        _isPlainAsciiWhitespace(ws.chars);
+
+    final String placed;
+    final int placedHeight;
+    final int placedWidth;
+    if (!content.contains('\n')) {
+      final contentWidth = visibleLength(content);
+      final gap = width - contentWidth;
+      if (gap <= 0) {
+        placed = content;
+        placedWidth = contentWidth;
+      } else {
+        placed = switch (horizontal) {
+          HorizontalAlign.left => content + ws.render(gap),
+          HorizontalAlign.right => ws.render(gap) + content,
+          HorizontalAlign.center =>
+            ws.render(gap ~/ 2) + content + ws.render(gap - gap ~/ 2),
+        };
+        placedWidth = sizedByConstruction || height <= 1
+            ? width
+            : visibleLength(placed);
+      }
+      placedHeight = 1;
+    } else {
+      final lines = content.split('\n');
+      placedHeight = lines.length;
+      final widths = List<int>.filled(lines.length, 0);
+      var measured = 0;
+      var maxWidth = 0;
+      var tooWide = false;
+      for (var i = 0; i < lines.length; i++) {
+        widths[i] = visibleLength(lines[i]);
+        measured = i + 1;
+        if (widths[i] > maxWidth) maxWidth = widths[i];
+        // Placement leaves the entire block alone if any line fills it.
+        if (widths[i] >= width) {
+          tooWide = true;
+          break;
+        }
+      }
+      if (tooWide) {
+        // Vertical placement needs the max over ALL lines, but only
+        // when it will actually add lines; measure the rest lazily.
+        if (height > lines.length) {
+          for (var i = measured; i < lines.length; i++) {
+            final lineWidth = visibleLength(lines[i]);
+            if (lineWidth > maxWidth) maxWidth = lineWidth;
+          }
+        }
+        placed = content;
+        placedWidth = maxWidth;
+      } else if (sizedByConstruction || height <= lines.length) {
+        final buffer = StringBuffer();
+        for (var i = 0; i < lines.length; i++) {
+          _writePaddedLine(buffer, lines[i], width - widths[i], horizontal, ws);
+          if (i < lines.length - 1) {
+            buffer.write('\n');
+          }
+        }
+        placed = buffer.toString();
+        placedWidth = width;
+      } else {
+        final placedLines = <String>[];
+        var maxPlacedWidth = 0;
+        for (var i = 0; i < lines.length; i++) {
+          final buffer = StringBuffer();
+          _writePaddedLine(buffer, lines[i], width - widths[i], horizontal, ws);
+          final placedLine = buffer.toString();
+          placedLines.add(placedLine);
+          final placedLineWidth = visibleLength(placedLine);
+          if (placedLineWidth > maxPlacedWidth) {
+            maxPlacedWidth = placedLineWidth;
+          }
+        }
+        placed = placedLines.join('\n');
+        placedWidth = maxPlacedWidth;
+      }
+    }
+
+    final output = _placeVerticalSized(
+      height,
+      vertical,
+      ws,
+      placed,
+      placedHeight,
+      placedWidth,
+    );
     _traceLayout('layout.place width=$width height=$height', sw);
     return output;
+  }
+
+  static bool _isPlainAsciiWhitespace(String chars) {
+    for (var i = 0; i < chars.length; i++) {
+      final cu = chars.codeUnitAt(i);
+      if (cu > 0x7f || cu == 0x1b) return false;
+    }
+    return true;
+  }
+
+  static void _writePaddedLine(
+    StringBuffer buffer,
+    String line,
+    int totalGap,
+    HorizontalAlign pos,
+    WhitespaceOptions ws,
+  ) {
+    switch (pos) {
+      case HorizontalAlign.left:
+        buffer.write(line);
+        buffer.write(ws.render(totalGap));
+
+      case HorizontalAlign.right:
+        buffer.write(ws.render(totalGap));
+        buffer.write(line);
+
+      case HorizontalAlign.center:
+        final left = totalGap ~/ 2;
+        final right = totalGap - left;
+        buffer.write(ws.render(left));
+        buffer.write(line);
+        buffer.write(ws.render(right));
+    }
   }
 
   /// Places content horizontally within a given width.
@@ -756,25 +921,7 @@ class Layout {
 
     final buffer = StringBuffer();
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      final totalGap = width - widths[i];
-
-      switch (pos) {
-        case HorizontalAlign.left:
-          buffer.write(line);
-          buffer.write(ws.render(totalGap));
-
-        case HorizontalAlign.right:
-          buffer.write(ws.render(totalGap));
-          buffer.write(line);
-
-        case HorizontalAlign.center:
-          final left = totalGap ~/ 2;
-          final right = totalGap - left;
-          buffer.write(ws.render(left));
-          buffer.write(line);
-          buffer.write(ws.render(right));
-      }
+      _writePaddedLine(buffer, lines[i], width - widths[i], pos, ws);
 
       if (i < lines.length - 1) {
         buffer.write('\n');
@@ -801,6 +948,20 @@ class Layout {
     final width = lines.isEmpty
         ? 0
         : lines.map(visibleLength).reduce((a, b) => a > b ? a : b);
+
+    return _placeVerticalSized(height, pos, ws, str, contentHeight, width);
+  }
+
+  static String _placeVerticalSized(
+    int height,
+    VerticalAlign pos,
+    WhitespaceOptions ws,
+    String str,
+    int contentHeight,
+    int width,
+  ) {
+    final gap = height - contentHeight;
+    if (gap <= 0) return str;
 
     final emptyLine = ws.render(width);
     final buffer = StringBuffer();
@@ -933,12 +1094,19 @@ class Layout {
   /// Gets the width of a block of text (maximum line width).
   static int getWidth(String content) {
     _checkWidthConfig();
+    if (identical(content, _getWidthMemoKey)) return _getWidthMemoValue;
     final cached = _getWidthCache[content];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _getWidthMemoKey = content;
+      _getWidthMemoValue = cached;
+      return cached;
+    }
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
     // Keep block measurements out of the line cache. A single painted
     // frame can otherwise evict the lines reused on the next scroll.
     final result = _measureWidth(content);
+    _getWidthMemoKey = content;
+    _getWidthMemoValue = result;
     _cachePut(_getWidthCache, content, result);
     if (sw != null) {
       sw.stop();
@@ -950,8 +1118,13 @@ class Layout {
 
   /// Gets the height of a block of text (number of lines).
   static int getHeight(String content) {
+    if (identical(content, _getHeightMemoKey)) return _getHeightMemoValue;
     final cached = _getHeightCache[content];
-    if (cached != null) return cached;
+    if (cached != null) {
+      _getHeightMemoKey = content;
+      _getHeightMemoValue = cached;
+      return cached;
+    }
     final Stopwatch? sw = TuiTrace.enabled ? (Stopwatch()..start()) : null;
     var result = 1;
     for (var i = 0; i < content.length; i++) {
@@ -959,6 +1132,8 @@ class Layout {
         result++;
       }
     }
+    _getHeightMemoKey = content;
+    _getHeightMemoValue = result;
     _cachePut(_getHeightCache, content, result);
     if (sw != null) {
       sw.stop();
@@ -1212,8 +1387,19 @@ class Layout {
     return result.join('');
   }
 
-  static void _cachePut(BoundedStringIntCache cache, String key, int value) =>
-      cache[key] = value;
+  // Callers only put after a miss on this cache, so a put at either budget
+  // limit clears once instead of paying per-put FIFO eviction (iterator
+  // walk + hashed remove) for every distinct key at capacity. Budgets and
+  // returned values are unchanged; only retention resets sooner.
+  static void _cachePut(BoundedStringIntCache cache, String key, int value) {
+    final keyBytes = key.length * 2;
+    if (keyBytes > cache.maxKeyBytes) return;
+    if (cache.entryCount >= cache.maxEntries ||
+        cache.retainedKeyBytes + keyBytes > cache.maxKeyBytes) {
+      cache.clear();
+    }
+    cache[key] = value;
+  }
 
   static int? _asciiVisibleLengthOrNull(String text) {
     var lineWidth = 0;

@@ -1,5 +1,5 @@
 // MetricDisplay Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates MetricDisplay with various metric values, units, trend
 // indicators, and dynamic value updates.
@@ -28,7 +28,7 @@ class _MetricDisplayShowcaseState extends w.State<MetricDisplayShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     final cpuTrend = _cpuValue > 50

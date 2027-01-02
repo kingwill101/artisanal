@@ -19,7 +19,7 @@ For example, reserve `ButtonVariant.danger` for a destructive action.
 | `OutlinedButton` | Keep an alternative like Preview visible with a border but no fill. |
 | `TextButton` | Use the borderless ghost variant for a quiet action like Cancel. |
 | `IconButton` | Supply an `icon` widget instead of a label in a compact toolbar. Keep the meaning clear with a nearby hint. |
-| `ActionButton` | In a prompt footer, drive `isSelected` from the highlighted choice, `isDisabled` from availability and `onTap` from the action. |
+| `Button` | In a prompt footer, drive the label and `enabled` from the highlighted choice and its availability, and `onPressed` from the action. |
 
 Compare the same actions at different sizes and look for the difference
 between a disabled button and a focused one.

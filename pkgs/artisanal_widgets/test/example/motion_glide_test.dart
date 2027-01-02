@@ -1,9 +1,11 @@
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show KeyType;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/motion_glide/main.dart' as example;
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('selection springs highlight and count-up metric to rest', () async {

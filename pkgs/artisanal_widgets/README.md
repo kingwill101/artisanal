@@ -20,7 +20,7 @@ helpers are owned here; the core `artisanal` package does not re-export them.
 
 ```yaml
 dependencies:
-  artisanal_widgets: ^0.5.0
+  artisanal_widgets: ^1.0.0-dev.1
 ```
 
 ## Import
@@ -57,13 +57,10 @@ line), not on programmatic changes or clearing. Change callbacks also report
 empty selections. Widget callbacks report their own fragment; area callbacks
 report the combined registered text.
 
-The main `package:artisanal_widgets/widgets.dart` barrel also re-exports
-`KeyMap` and `KeyBinding`, so component-level shortcut UIs such as `HelpView`
-and zone-hit messages such as `ZoneInBoundsMsg`, so shortcut and pointer-aware
-widgets do not need an extra `package:artisanal/tui.dart` import.
-
-Keep `package:artisanal_widgets/artisanal_widgets.dart` only when you
-explicitly want the broader experimental compatibility surface.
+`KeyMap`, `KeyBinding`, and zone-hit messages such as `ZoneInBoundsMsg`
+live in `package:artisanal/tui.dart`; the `widgets.dart` barrel does not
+re-export them, so shortcut and pointer-aware widgets import that package
+directly (as `core`).
 
 `WidgetTester` remains view-only by default. For an opt-in final production
 cell frame, pass `enableRenderer: true` and
@@ -139,17 +136,12 @@ terminal scrollback. Press `p` to pause, `r` to rebuild, `e` to simulate a
 failure, or `q` to quit.
 
 ![Charts](images/charting.png)
-The OpenCode CLI app is self-contained under
-`apps/opencode` (including local data models and theme assets).
-
-![OpenCode Clone](images/opencode_clone.png)
-![OpenCode Clone 2](images/opencode_clone2.png)
 ![Panel Box](images/panel_box.png)
 
 ## Program Instrumentation
 
 The core TUI runtime (`Program`) supports general instrumentation and automation
-for any app (not OpenCode-specific):
+for any app:
 
 - `ProgramInterceptor` for message interception/timing hooks.
 - `ProgramReplay` for deterministic event playback.
@@ -249,10 +241,6 @@ and its full source on the [documentation site](https://artisanal.dev/docs/examp
 **Debug console** (`example/debug_console/main.dart`):
 
 ![Debug console demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal_widgets/assets/debug_console.gif)
-
-**OpenCode chat UI** (`apps/opencode/bin/opencode.dart`):
-
-![OpenCode demo](https://github.com/kingwill101/artisanal/raw/artisanal/pkgs/artisanal_widgets/assets/opencode.gif)
 
 **Buttons & badges** (`example/buttons/main.dart`):
 

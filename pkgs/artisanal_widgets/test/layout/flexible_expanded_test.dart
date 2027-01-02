@@ -1,8 +1,10 @@
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart' show elementOf;
 
 RenderObject _renderObject(Widget widget) {
   final element = elementOf(widget);

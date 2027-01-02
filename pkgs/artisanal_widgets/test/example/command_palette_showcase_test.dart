@@ -33,7 +33,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
       // Tall screen so the Status section (last-action row) is mounted:
-      // the showcase ScrollView only builds visible children.
+      // the showcase SingleChildScrollView only builds visible children.
       await tester.pumpWidget(CommandPaletteShowcase(), width: 120, height: 60);
 
       tester.sendMsg(

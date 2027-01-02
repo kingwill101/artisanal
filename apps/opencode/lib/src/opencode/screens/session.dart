@@ -12,6 +12,7 @@ import '../widgets/chat_body.dart';
 import '../widgets/prompt_input.dart';
 import '../widgets/session_header.dart';
 import 'session/sidebar.dart';
+import '../widgets/scanner_controller.dart';
 
 class SessionShell extends w.StatefulWidget {
   SessionShell({
@@ -33,14 +34,14 @@ class SessionShell extends w.StatefulWidget {
 
   final ChatModel model;
   final w.WidgetScrollController scrollController;
-  final w.TextFieldController promptController;
+  final w.TextEditingController promptController;
   final String statusHint;
 
   /// Inline agent chrome above the prompt (OpenCode session dock slot).
   final SessionAgentDock agentDock;
   final void Function()? onAgentDockDismiss;
   final String? scannerFrame;
-  final w.SpinnerController? scanner;
+  final ScannerController? scanner;
   final void Function(String text)? onSubmit;
   final List<tui.ReplayEventPresentation> replayEvents;
   final w.ReplayEventHistoryState replayHistory;
@@ -111,12 +112,12 @@ class SessionContentPane extends w.StatefulWidget {
 
   final ChatModel model;
   final w.WidgetScrollController scrollController;
-  final w.TextFieldController promptController;
+  final w.TextEditingController promptController;
   final String statusHint;
   final SessionAgentDock agentDock;
   final void Function()? onAgentDockDismiss;
   final String? scannerFrame;
-  final w.SpinnerController? scanner;
+  final ScannerController? scanner;
   final List<tui.ReplayEventPresentation> replayEvents;
   final w.ReplayEventHistoryState replayHistory;
   final void Function(String text)? onSubmit;

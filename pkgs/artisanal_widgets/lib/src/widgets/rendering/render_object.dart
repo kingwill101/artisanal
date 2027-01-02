@@ -1,9 +1,7 @@
 /// Render object layer for widget layout and paint.
-@experimental
 library;
 
-import 'package:artisanal_widgets/src/widgets/element.dart';
-import 'package:meta/meta.dart' show experimental;
+import '../core/element.dart';
 
 import '../core/widget.dart';
 
@@ -12,6 +10,8 @@ import 'package:artisanal/style.dart' show Layout;
 
 import '../layout/geometry.dart'
     show BoxConstraints, Size, Offset, HitTestResult, HitTestEntry;
+import '../media/media_query.dart' show MediaQuery;
+import '../theme/theme_scope.dart' show ThemeScope;
 
 /// A render object represents a layout/paintable node.
 abstract class RenderObject {
@@ -197,7 +197,7 @@ class RenderDelegateBox extends RenderBox {
       return;
     }
     super.layout(constraints);
-    final content = _viewToString(_paintDelegate());
+    final content = viewToString(_paintDelegate());
     _lastPaint = content;
     final width = Layout.getWidth(content).toDouble();
     final height = Layout.getHeight(content).toDouble();
@@ -210,11 +210,11 @@ class RenderDelegateBox extends RenderBox {
   String paint() {
     final cached = _lastPaint;
     if (cached != null) return cached;
-    return _viewToString(_paintDelegate());
+    return viewToString(_paintDelegate());
   }
 }
 
-String _viewToString(Object v) {
+String viewToString(Object v) {
   if (v is String) return v;
   if (v is View) return v.content;
   return v.toString();
@@ -255,6 +255,54 @@ abstract class MultiChildRenderObjectWidget extends RenderObjectWidget {
 
   @override
   final List<Widget> children;
+}
+
+/// Ambient background brightness for a render object at layout/paint time.
+///
+/// Walks the element parent chain (assigned when the render object was
+/// created by its element): the nearest [MediaQuery] brightness wins,
+/// matching `ThemeScope.of`; otherwise the nearest [ThemeScope] theme's
+/// brightness; otherwise `true`. Detached render objects (no element)
+/// fall back to `true`.
+bool brightnessOf(RenderObject renderObject) {
+  final element = renderObject.element;
+  return element is Element ? brightnessOfElement(element) : true;
+}
+
+/// Ambient background brightness for an element's subtree.
+///
+/// See [brightnessOf].
+bool brightnessOfElement(Element? element) {
+  bool? themeDark;
+  Element? current = element;
+  while (current != null) {
+    final widget = current.widget;
+    if (widget is MediaQuery) {
+      return widget.data.hasDarkBackground;
+    }
+    themeDark ??= widget is ThemeScope ? widget.theme.hasDarkBackground : null;
+    current = current.parent;
+  }
+  return themeDark ?? true;
+}
+
+/// Resolves ambient brightness with an explicit [override] taking
+/// precedence over the element chain.
+///
+/// Widgets that expose an optional `hasDarkBackground` parameter use
+/// this so detached rendering (`view()` with no element tree, render
+/// objects with no element) can pin brightness explicitly instead of
+/// falling back to dark. When [override] is null, the result is the
+/// chain lookup of [element] (or [renderObject], when given), which
+/// itself falls back to `true` when detached.
+bool resolveHasDarkBackground({
+  bool? override,
+  Element? element,
+  RenderObject? renderObject,
+}) {
+  if (override != null) return override;
+  if (renderObject != null) return brightnessOf(renderObject);
+  return brightnessOfElement(element);
 }
 
 /// Returns the global offset of a [RenderObject].

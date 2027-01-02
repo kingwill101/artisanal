@@ -112,17 +112,31 @@ class HistoryPanel extends StatelessWidget {
     final theme = ThemeScope.of(context);
     final bg = background ?? theme.surface;
 
-    final tStyle = copyStyle(titleStyle ?? theme.titleSmall)
-      ..foreground(theme.onSurface)
-      ..bold();
-    final uStyle = copyStyle(undoStyle ?? theme.bodySmall)
-      ..foreground(theme.onSurface);
-    final rStyle = copyStyle(redoStyle ?? theme.bodySmall)
-      ..foreground(theme.muted)
-      ..dim();
-    final mStyle = copyStyle(markerStyle ?? theme.bodySmall)
-      ..foreground(theme.muted)
-      ..bold();
+    final tStyle =
+        copyStyle(
+            titleStyle ?? theme.titleSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(theme.onSurface)
+          ..bold();
+    final uStyle = copyStyle(
+      undoStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.onSurface);
+    final rStyle =
+        copyStyle(
+            redoStyle ?? theme.bodySmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(theme.muted)
+          ..dim();
+    final mStyle =
+        copyStyle(
+            markerStyle ?? theme.bodySmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )
+          ..foreground(theme.muted)
+          ..bold();
 
     final children = <Widget>[];
 

@@ -1,7 +1,8 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
+import 'package:artisanal/runtime.dart' show KeyBinding, KeyMap;
 
 void main() {
   group('HelpView', () {

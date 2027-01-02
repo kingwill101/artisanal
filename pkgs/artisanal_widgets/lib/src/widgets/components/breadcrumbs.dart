@@ -1,9 +1,13 @@
 import 'package:artisanal/style.dart';
 import 'package:artisanal_widgets/src/widgets/components/button.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 /// An item in a breadcrumb navigation trail.
@@ -49,10 +53,14 @@ class Breadcrumbs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
-    final activeStyle = copyStyle(theme.labelMedium)
-      ..foreground(theme.onSurface)
-      ..bold();
-    final inactiveStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
+    final activeStyle =
+        copyStyle(theme.labelMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.onSurface)
+          ..bold();
+    final inactiveStyle = copyStyle(
+      theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.muted);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -138,7 +146,10 @@ class Breadcrumbs extends StatelessWidget {
       );
     }
     final baseStyle = isLast ? activeStyle : inactiveStyle;
-    final style = item.enabled ? baseStyle : (copyStyle(baseStyle)..dim());
+    final style = item.enabled
+        ? baseStyle
+        : (copyStyle(baseStyle, hasDarkBackground: baseStyle.hasDarkBackground)
+            ..dim());
     return Text(item.label, style: style);
   }
 }

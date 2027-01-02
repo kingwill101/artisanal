@@ -1,9 +1,17 @@
+import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal/style.dart';
+
+import '../animation/animations.dart' show AnimationController, AnimationMixin;
+
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 /// Status of a single step in a [StepIndicator].
@@ -66,7 +74,9 @@ class StepItem {
 
 /// A step-by-step progress indicator widget.
 ///
-/// Renders steps vertically with status icons and connecting lines.
+/// Renders steps vertically with status icons and connecting lines. While
+/// any step is active, its label pulses (bold on the upper half of each
+/// cycle); the pulse freezes under reduced motion (animations disabled).
 ///
 /// ```dart
 /// StepIndicator(
@@ -77,7 +87,7 @@ class StepItem {
 ///   ],
 /// )
 /// ```
-class StepIndicator extends StatelessWidget {
+class StepIndicator extends StatefulWidget {
   StepIndicator({required this.steps, this.current, super.key});
 
   /// The steps to display.
@@ -87,27 +97,78 @@ class StepIndicator extends StatelessWidget {
   final int? current;
 
   @override
+  State createState() => _StepIndicatorState();
+}
+
+class _StepIndicatorState extends State<StepIndicator> with AnimationMixin {
+  static const _pulsePeriod = Duration(milliseconds: 600);
+
+  late final AnimationController _pulse;
+
+  static bool _hasActive(List<StepItem> steps, int? current) {
+    if (current != null) return current >= 0 && current < steps.length;
+    return steps.any((step) => step.status == StepStatus.active);
+  }
+
+  bool get _hasActiveStep => _hasActive(widget.steps, widget.current);
+
+  // Reduced motion suspends the repeat at its low value; keep the active
+  // label bold (its pre-pulse emphasis) rather than freezing it at normal.
+  bool get _pulseBold => _pulse.disableAnimations || _pulse.value >= 0.5;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = createAnimationController(duration: _pulsePeriod);
+    _pulse.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Cmd? _startPulse() => _pulse.repeat(reverse: true, period: _pulsePeriod);
+
+  @override
+  Cmd? handleInit() => _hasActiveStep ? _startPulse() : null;
+
+  @override
+  Cmd? didUpdateWidget(covariant StepIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasActive = _hasActive(oldWidget.steps, oldWidget.current);
+    if (!_hasActiveStep) {
+      if (wasActive) _pulse.stop();
+      return null;
+    }
+    return wasActive ? null : _startPulse();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final children = <Widget>[];
 
-    for (var i = 0; i < steps.length; i++) {
-      final step = steps[i];
+    for (var i = 0; i < widget.steps.length; i++) {
+      final step = widget.steps[i];
       final effectiveStatus = _resolveStatus(step, i);
       final (icon, iconColor) = _iconForStatus(effectiveStatus, theme);
 
-      final iconStyle = copyStyle(Style())..foreground(iconColor);
-      final labelStyle = copyStyle(theme.bodyMedium)
-        ..foreground(
-          effectiveStatus == StepStatus.active
-              ? theme.onSurface
-              : (effectiveStatus == StepStatus.completed
-                    ? theme.success
-                    : theme.muted),
-        );
+      final iconStyle = copyStyle(
+        Style(),
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(iconColor);
+      final labelStyle =
+          copyStyle(
+            theme.bodyMedium,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(
+            effectiveStatus == StepStatus.active
+                ? theme.onSurface
+                : (effectiveStatus == StepStatus.completed
+                      ? theme.success
+                      : theme.muted),
+          );
 
       if (effectiveStatus == StepStatus.active) {
-        labelStyle.bold();
+        if (_pulseBold) labelStyle.bold();
       } else if (effectiveStatus == StepStatus.skipped) {
         labelStyle.dim();
       }
@@ -123,7 +184,10 @@ class StepIndicator extends StatelessWidget {
       children.add(stepRow);
 
       if (step.description != null && step.description!.isNotEmpty) {
-        final descStyle = copyStyle(theme.bodySmall)..foreground(theme.muted);
+        final descStyle = copyStyle(
+          theme.bodySmall,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(theme.muted);
         children.add(
           Row(
             gap: 0,
@@ -136,11 +200,14 @@ class StepIndicator extends StatelessWidget {
       }
 
       // Add connector line between steps.
-      if (i < steps.length - 1) {
+      if (i < widget.steps.length - 1) {
         final connectorColor = effectiveStatus == StepStatus.completed
             ? theme.success
             : theme.border;
-        final connectorStyle = copyStyle(Style())..foreground(connectorColor);
+        final connectorStyle = copyStyle(
+          Style(),
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(connectorColor);
         children.add(
           Text(PanelBoxChars.single.vertical, style: connectorStyle),
         );
@@ -151,9 +218,10 @@ class StepIndicator extends StatelessWidget {
   }
 
   StepStatus _resolveStatus(StepItem step, int index) {
+    final current = widget.current;
     if (current == null) return step.status;
-    if (index < current!) return StepStatus.completed;
-    if (index == current!) return StepStatus.active;
+    if (index < current) return StepStatus.completed;
+    if (index == current) return StepStatus.active;
     return StepStatus.pending;
   }
 

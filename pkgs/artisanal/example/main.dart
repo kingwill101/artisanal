@@ -1183,7 +1183,7 @@ class UiPanelCommand extends Command<void> {
   }
 }
 
-/// Demonstrate a split footer similar to opencode.
+/// Demonstrate a split footer.
 class UiFooterCommand extends Command<void> {
   @override
   String get name => 'ui:footer';
@@ -1214,7 +1214,7 @@ class UiFooterCommand extends Command<void> {
 
     io.writeln(footer);
     io.newLine();
-    io.text('The rail is Border.split, matching the opencode footer style.');
+    io.text('The rail is Border.split.');
   }
 }
 

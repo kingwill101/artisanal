@@ -1,8 +1,9 @@
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('TextEditor', () {
@@ -83,6 +84,43 @@ void main() {
       expect(Layout.stripAnsi(tester.view), contains('visible contents'));
       expect(tester.view, isNot(contains('Hidden title')));
       expect(tester.view, isNot(contains('chars')));
+    });
+
+    test('belowBody renders below the editor shell frame', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 48);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Container(
+            width: 72,
+            child: TextEditor(
+              title: 'Notes.md',
+              controller: TextAreaController(text: 'hello'),
+              focusController: focusController,
+              focusId: 'editor',
+              height: 6,
+              autofocus: true,
+              belowBody: Text('below-body-marker'),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.view, contains('hello'));
+      expect(tester.view, contains('below-body-marker'));
+
+      final lines = tester.viewLines.map(Layout.stripAnsi).toList();
+      final editorLine = lines.indexWhere((line) => line.contains('hello'));
+      // Rounded shell frame's bottom border row.
+      final shellBottomLine = lines.indexWhere((line) => line.contains('╰'));
+      final belowLine = lines.indexWhere(
+        (line) => line.contains('below-body-marker'),
+      );
+      expect(editorLine, greaterThanOrEqualTo(0));
+      expect(shellBottomLine, greaterThan(editorLine));
+      expect(belowLine, greaterThan(shellBottomLine));
     });
 
     test('header stats update as the controller changes', () async {
@@ -251,6 +289,144 @@ void main() {
 
       expect(savedValues, ['hello world']);
       expect(tester.view, contains('saved'));
+    });
+
+    test('disabled editor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Container(
+            width: 72,
+            child: TextEditor(
+              title: 'Disabled',
+              controller: controller,
+              focusController: focusController,
+              focusId: 'editor',
+              height: 6,
+              autofocus: true,
+              enabled: false,
+            ),
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendSpecialKey(terminal_keys.KeyType.tab);
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+
+      expect(controller.text, 'alpha\nbeta');
+      expect(tester.view, isNot(contains('Type to search')));
+    });
+
+    test('unfocused editor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Column(
+            children: [
+              TextField(
+                focusController: focusController,
+                focusId: 'sibling',
+                prompt: '',
+                autofocus: true,
+              ),
+              TextEditor(
+                title: 'Unfocused',
+                controller: controller,
+                focusController: focusController,
+                focusId: 'editor',
+                height: 6,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+
+      expect(controller.text, 'alpha\nbeta');
+      expect(tester.view, isNot(contains('Type to search')));
+    });
+
+    test(
+      'focused enabled editor galaxy keys and search bar still work',
+      () async {
+        final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+        addTearDown(() => tester.dispose());
+
+        final controller = TextAreaController(text: 'alpha\nbeta');
+        await tester.pumpWidget(
+          FocusScope(
+            controller: focusController,
+            child: Container(
+              width: 72,
+              child: TextEditor(
+                title: 'Focused',
+                controller: controller,
+                focusController: focusController,
+                focusId: 'editor',
+                height: 6,
+                autofocus: true,
+              ),
+            ),
+          ),
+        );
+
+        controller.setCursor(0, 0);
+        tester.pump();
+        tester.sendMsg(
+          tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+        );
+        expect(controller.text, 'beta');
+
+        tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+        expect(tester.view, contains('Type to search'));
+
+        // Escape closes the utility bar while its field is focused.
+        tester.sendSpecialKey(terminal_keys.KeyType.escape);
+        expect(tester.view, isNot(contains('Type to search')));
+      },
+    );
+
+    test('disabled CodeEditor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: CodeEditor(
+            title: 'Code',
+            controller: controller,
+            focusController: focusController,
+            focusId: 'editor',
+            height: 6,
+            autofocus: true,
+            enabled: false,
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendSpecialKey(terminal_keys.KeyType.tab);
+
+      expect(controller.text, 'alpha\nbeta');
     });
 
     test('tab inserts indentation spaces', () async {
@@ -969,7 +1145,7 @@ void main() {
       );
 
       tester.sendMsg(const tui.KeyMsg(tui.Key(terminal_keys.KeyType.escape)));
-      expect(tester.view, isNot(contains('Find in document')));
+      expect(tester.view, isNot(contains('2/2 matches')));
       expect(controller.decorations, isEmpty);
     });
 
@@ -1203,4 +1379,126 @@ void main() {
       },
     );
   });
+
+  group('TextEditor syntaxBinding', () {
+    test(
+      'publishes provider decorations and follows controller edits',
+      () async {
+        final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+        addTearDown(tester.dispose);
+        final controller = TextAreaController(text: 'mark one');
+        final provider = _MarkSyntaxProvider();
+
+        Widget editor({required bool enabled}) => TextEditor(
+          controller: controller,
+          height: 4,
+          showChrome: false,
+          showHelpBar: false,
+          syntaxBinding: TextSyntaxBinding(
+            provider: provider,
+            language: 'mark',
+            enabled: enabled,
+          ),
+        );
+
+        await tester.pumpWidget(editor(enabled: true));
+        expect(
+          controller.decorationsForLayer(textSyntaxDecorationLayerKey),
+          hasLength(1),
+        );
+
+        controller.text = 'mark one\nmark two';
+        await tester.pumpWidget(editor(enabled: true));
+        expect(
+          controller.decorationsForLayer(textSyntaxDecorationLayerKey),
+          hasLength(2),
+        );
+
+        await tester.pumpWidget(editor(enabled: false));
+        expect(
+          controller.decorationsForLayer(textSyntaxDecorationLayerKey),
+          isEmpty,
+        );
+
+        await tester.pumpWidget(editor(enabled: true));
+        expect(
+          controller.decorationsForLayer(textSyntaxDecorationLayerKey),
+          hasLength(2),
+        );
+      },
+    );
+
+    test('clears the old controller layer when the controller swaps', () async {
+      final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+      addTearDown(tester.dispose);
+      final first = TextAreaController(text: 'mark one');
+      final second = TextAreaController(text: 'mark two');
+      final provider = _MarkSyntaxProvider();
+
+      Widget editor(TextAreaController controller) => TextEditor(
+        controller: controller,
+        height: 4,
+        showChrome: false,
+        showHelpBar: false,
+        syntaxBinding: TextSyntaxBinding(provider: provider, language: 'mark'),
+      );
+
+      await tester.pumpWidget(editor(first));
+      expect(
+        first.decorationsForLayer(textSyntaxDecorationLayerKey),
+        hasLength(1),
+      );
+
+      await tester.pumpWidget(editor(second));
+      expect(first.decorationsForLayer(textSyntaxDecorationLayerKey), isEmpty);
+      expect(
+        second.decorationsForLayer(textSyntaxDecorationLayerKey),
+        hasLength(1),
+      );
+    });
+  });
+}
+
+final class _MarkSyntaxProvider implements TextSyntaxProvider<void> {
+  @override
+  TextSyntaxBuildResult<void> build(
+    String text, {
+    TextDocument? document,
+    String? language,
+    TextSyntaxSnapshot<void>? previous,
+    TextDocumentChange? change,
+  }) => buildDocument(
+    document ?? TextDocument(text: text),
+    language: language,
+    previous: previous,
+    change: change,
+  );
+
+  @override
+  TextSyntaxBuildResult<void> buildDocument(
+    TextDocument document, {
+    String? language,
+    TextSyntaxSnapshot<void>? previous,
+    TextDocumentChange? change,
+  }) {
+    final fullText = document.textBetweenLines(
+      startLine: 0,
+      endLine: document.lineCount,
+    );
+    final decorations = <TextDecorationRange>[];
+    var offset = 0;
+    for (final line in fullText.split('\n')) {
+      if (line.startsWith('mark')) {
+        decorations.add(
+          TextDecorationRange(
+            startOffset: offset,
+            endOffset: offset + 4,
+            styleKey: 'mark',
+          ),
+        );
+      }
+      offset += line.length + 1;
+    }
+    return TextSyntaxBuildResult<void>(decorations: decorations);
+  }
 }

@@ -36,54 +36,6 @@ abstract class NavigatorObserver {
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {}
 }
 
-/// A [NavigatorObserver] that logs navigation events to the console.
-///
-/// Useful for debugging route transitions during development.
-///
-/// ```dart
-/// Navigator(
-///   observers: [LoggingNavigatorObserver()],
-///   home: HomeScreen(),
-/// )
-/// ```
-class LoggingNavigatorObserver extends NavigatorObserver {
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    // ignore: avoid_print
-    print(
-      'Navigator push: ${route.settings.name ?? route.runtimeType} '
-      '(previous: ${previousRoute?.settings.name ?? previousRoute?.runtimeType})',
-    );
-  }
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    // ignore: avoid_print
-    print(
-      'Navigator pop: ${route.settings.name ?? route.runtimeType} '
-      '(previous: ${previousRoute?.settings.name ?? previousRoute?.runtimeType})',
-    );
-  }
-
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    // ignore: avoid_print
-    print(
-      'Navigator remove: ${route.settings.name ?? route.runtimeType} '
-      '(previous: ${previousRoute?.settings.name ?? previousRoute?.runtimeType})',
-    );
-  }
-
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    // ignore: avoid_print
-    print(
-      'Navigator replace: ${oldRoute?.settings.name ?? oldRoute?.runtimeType} '
-      '-> ${newRoute?.settings.name ?? newRoute?.runtimeType}',
-    );
-  }
-}
-
 /// Lifecycle callbacks for a single route, delivered by [RouteObserver]
 /// (mirrors Flutter's `RouteAware`).
 abstract class RouteAware {

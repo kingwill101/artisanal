@@ -151,60 +151,55 @@ class _MarkdownEditorState extends State<MarkdownEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final previewTitle = widget.previewTitle.isEmpty
         ? 'markdown'
         : '${widget.previewTitle} ${DotChars.middle} markdown';
 
-    return Column(
-      gap: 1,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextEditor(
-          title: widget.title,
-          controller: _controller,
-          focusController: widget.focusController,
-          focusId: widget.focusId,
-          autofocus: widget.autofocus,
-          enabled: widget.enabled,
-          prompt: widget.prompt,
-          placeholder: widget.placeholder,
-          width: widget.width,
-          height: widget.height,
-          showLineNumbers: widget.showLineNumbers,
-          softWrap: widget.softWrap,
-          useVirtualCursor: widget.useVirtualCursor,
-          keyMap: widget.keyMap,
-          styles: widget.styles,
-          cursor: widget.cursor,
-          showHelpBar: widget.showHelpBar,
-          helpExpanded: widget.helpExpanded,
-          headerTrailing: widget.headerTrailing,
-          footer: widget.footer,
-          onChanged: widget.onChanged,
-          onSave: widget.onSave,
-          showSaveStatus: widget.showSaveStatus,
-          cleanLabel: widget.cleanLabel,
-          dirtyLabel: widget.dirtyLabel,
-          indentWidth: widget.indentWidth,
-        ),
-        if (widget.showPreview)
-          PanelBox(
-            title: previewTitle,
-            child: ScrollArea(
-              controller: widget.previewController,
-              height: widget.previewHeight,
-              showScrollbar: widget.showPreviewScrollbar,
-              child: MarkdownText(
-                data: _controller.text,
-                options: widget.markdownOptions,
-                softWrap: widget.previewWrap,
-                maxWidth: widget.previewMaxWidth,
-                textStyle: Style().foreground(theme.onSurface),
+    return TextEditor(
+      title: widget.title,
+      controller: _controller,
+      focusController: widget.focusController,
+      focusId: widget.focusId,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      prompt: widget.prompt,
+      placeholder: widget.placeholder,
+      width: widget.width,
+      height: widget.height,
+      showLineNumbers: widget.showLineNumbers,
+      softWrap: widget.softWrap,
+      useVirtualCursor: widget.useVirtualCursor,
+      keyMap: widget.keyMap,
+      styles: widget.styles,
+      cursor: widget.cursor,
+      showHelpBar: widget.showHelpBar,
+      helpExpanded: widget.helpExpanded,
+      headerTrailing: widget.headerTrailing,
+      footer: widget.footer,
+      onChanged: widget.onChanged,
+      onSave: widget.onSave,
+      showSaveStatus: widget.showSaveStatus,
+      cleanLabel: widget.cleanLabel,
+      dirtyLabel: widget.dirtyLabel,
+      indentWidth: widget.indentWidth,
+      belowBody: widget.showPreview
+          ? PanelBox(
+              title: previewTitle,
+              child: ScrollArea(
+                controller: widget.previewController,
+                height: widget.previewHeight,
+                showScrollbar: widget.showPreviewScrollbar,
+                child: MarkdownText(
+                  data: _controller.text,
+                  options: widget.markdownOptions,
+                  softWrap: widget.previewWrap,
+                  maxWidth: widget.previewMaxWidth,
+                  textStyle: Style().foreground(theme.onSurface),
+                ),
               ),
-            ),
-          ),
-      ],
+            )
+          : null,
     );
   }
 }

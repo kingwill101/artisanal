@@ -1,6 +1,7 @@
 import 'package:artisanal/tui.dart' show MouseMsg, MouseAction, MouseButton;
 import 'package:artisanal/style.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
+import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 /// Full Kitchen Sink markdown content from example/markdown_text/main.dart.
@@ -150,6 +151,7 @@ Inline: `print("Hello!")` and `42.toString()` and `List<Map<String, dynamic>>`.
 
 ```dart
 import 'dart:math';
+import 'package:artisanal_widgets/testing.dart';
 
 /// A generic binary tree node.
 class TreeNode<T extends Comparable<T>> {
@@ -348,7 +350,7 @@ Widget _buildExampleTree(
   bool withScrollbar = false,
   int maxWidth = 68,
 }) {
-  final scrollView = ScrollView(
+  final scrollView = SingleChildScrollView(
     controller: ctrl,
     handleKeys: true,
     child: Container(

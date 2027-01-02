@@ -90,6 +90,10 @@ final class TextDecorationRange {
 
   TextDecorationRange clamp(int maxLength) {
     final normalizedRange = normalized();
+    if (normalizedRange.startOffset >= 0 &&
+        normalizedRange.endOffset <= maxLength) {
+      return normalizedRange;
+    }
     return TextDecorationRange(
       startOffset: normalizedRange.startOffset.clamp(0, maxLength),
       endOffset: normalizedRange.endOffset.clamp(0, maxLength),

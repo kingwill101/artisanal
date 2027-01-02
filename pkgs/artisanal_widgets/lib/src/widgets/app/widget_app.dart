@@ -34,6 +34,7 @@ import 'package:artisanal/runtime.dart'
         ParallelCmd,
         PrimaryDeviceAttributesMsg,
         ReassemblableModel,
+        MetricsRenderQuery,
         RenderMetrics,
         RenderMetricsModel,
         RenderMetricsMsg,
@@ -75,7 +76,7 @@ import '../input/input_widgets.dart'
     show TextArea, TextField, blurFocusedTextInput, hasFocusedTextInput;
 import '../rendering/render_layout.dart' show RenderText;
 import '../scroll/scroll_widgets.dart'
-    show RenderScrollbar, ScrollView, SingleChildScrollView, VirtualListView;
+    show RenderScrollbar, SingleChildScrollView, VirtualListView;
 import '../selection/selection.dart'
     show
         GlobalSelectionScope,
@@ -91,22 +92,36 @@ import '../core/key.dart';
 import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../media/media_query.dart' show MediaQuery, MediaQueryData;
 import '../core/widget.dart';
-import '../core/accessibility.dart';
 import '../components/button.dart' show Button;
 import '../components/component_style.dart' show CmdCallback;
 import '../components/debug_overlay.dart' show DebugOverlay, PerformanceOverlay;
-import '../theme/theme.dart' show hasDarkBackground, setHasDarkBackground;
+import '../theme/theme.dart' show isDarkBackgroundFromHex;
 import 'performance.dart';
 import 'render_metrics_provider.dart';
+
+part 'widget_app_host.dart';
 
 const int _widgetRenderTraceThresholdUs = 5000;
 
 enum _GlobalPressDecision { consumed, cleared, notHandled }
 
+/// Whether [msg] is Ctrl+C in either representation decoders produce:
+/// the raw 0x03 rune (raw-mode terminals) or ctrl+'c' (parsed keys).
+bool _isCtrlCKey(KeyMsg msg) {
+  final key = msg.key;
+  return (key.runes.length == 1 && key.runes.single == 0x03) ||
+      (key.ctrl && key.char == 'c');
+}
+
 /// Runs a widget tree using an element hierarchy.
 ///
 class WidgetApp
-    implements Model, FrameTickModel, RenderMetricsModel, ReassemblableModel {
+    implements
+        Model,
+        FrameTickModel,
+        MetricsRenderQuery,
+        RenderMetricsModel,
+        ReassemblableModel {
   WidgetApp(
     this.root, {
     this.backgroundColor,
@@ -115,9 +130,11 @@ class WidgetApp
     TerminalCapabilities? initialImageCapabilities,
     int? initialImageCellPixelWidth,
     int? initialImageCellPixelHeight,
-    this.scanZones = false,
     this.useHitTesting = true,
     this.handleFrameTick = false,
+    this.quitOnCtrlC = true,
+    bool disableAnimations = false,
+    bool initialHasDarkBackground = true,
     this.enableRenderMetrics = true,
     this.enableRenderMetricsInjection = true,
     TextSelectionMode textSelectionMode = TextSelectionMode.scopedOnly,
@@ -125,11 +142,17 @@ class WidgetApp
     this.nowProvider,
     bool debugRebuilds = false,
   }) : _textSelectionMode = textSelectionMode,
+       _disableAnimations = disableAnimations,
+       _hasDarkBackground = initialHasDarkBackground,
        _globalSelectionController =
            textSelectionMode == TextSelectionMode.global
            ? SelectionController(nowProvider: nowProvider)
            : null,
-       _mediaQueryData = MediaQueryData.zero,
+       _mediaQueryData = MediaQueryData(
+         size: Size.zero,
+         disableAnimations: disableAnimations,
+         hasDarkBackground: initialHasDarkBackground,
+       ),
        _sessionImageCapabilities =
            initialImageCapabilities ?? TerminalCapabilities(),
        _sessionImageCellPixelWidth = initialImageCellPixelWidth,
@@ -138,7 +161,7 @@ class WidgetApp
     _tree = ElementTree(
       _MediaQueryHost(
         key: _mediaQueryKey,
-        data: MediaQueryData.zero,
+        data: _mediaQueryData,
         metricsHolder: _metricsHolder,
         selectionController: _globalSelectionController,
         selectionMode: textSelectionMode,
@@ -164,10 +187,11 @@ class WidgetApp
 
   /// Optional callback to resolve terminal background color at render time.
   ///
-  /// This is useful when the app theme can change dynamically (for example
-  /// via an in-app theme picker). If provided, this value takes precedence
-  /// over [backgroundColor] and is applied to the returned [View] each frame.
-  final Color? Function()? backgroundColorBuilder;
+  /// Receives the app's current dark-background state. This is useful when
+  /// the app theme can change dynamically (for example via an in-app theme
+  /// picker). If provided, this value takes precedence over
+  /// [backgroundColor] and is applied to the returned [View] each frame.
+  final Color? Function(bool hasDarkBackground)? backgroundColorBuilder;
 
   ImageAutoMode get imageAutoMode => _imageAutoMode;
   ImageAutoMode _imageAutoMode;
@@ -180,18 +204,62 @@ class WidgetApp
     _dirty = true;
   }
 
-  /// Legacy no-op compatibility flag.
-  ///
-  /// Zone scanning was removed from `artisanal_widgets`; rendering now relies
-  /// exclusively on render-tree hit-testing.
-  final bool scanZones;
-
   /// When `true` (the default), mouse events are dispatched via render-tree
   /// hit-testing instead of zone scanning. Set to `false` to fall back to
   /// zone-based dispatch.
   final bool useHitTesting;
 
   final bool handleFrameTick;
+
+  /// Whether an unconsumed Ctrl+C or [InterruptMsg] quits the app.
+  ///
+  /// Defaults to `true`: after dispatch, if no widget handled the
+  /// key/interrupt (handled means returning any command, including a
+  /// selection copy or `Cmd.none()`), the app quits. Set to `false`
+  /// to opt out. The fatal-error screen always allows Ctrl+C to quit.
+  final bool quitOnCtrlC;
+
+  bool _disableAnimations;
+
+  /// Whether decorative animations are disabled app-wide.
+  ///
+  /// Defaults to `false`. When `true`, one-shot animations complete
+  /// immediately at their target and repeating animations freeze at their
+  /// current frame; see `MediaQueryData.disableAnimations`. Subtrees can
+  /// further restrict motion with `MotionScope`, but cannot re-enable motion
+  /// an ancestor disabled. Changing this at runtime rebuilds the media
+  /// scope so live animations pick up the new policy.
+  bool get disableAnimations => _disableAnimations;
+
+  set disableAnimations(bool value) {
+    if (_disableAnimations == value) return;
+    _disableAnimations = value;
+    _mediaQueryData = _mediaQueryData.copyWith(disableAnimations: value);
+    _updateHostTree();
+    _dirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
+
+  bool _hasDarkBackground;
+
+  /// Whether the terminal background is dark.
+  ///
+  /// Brightness is app-instance state: it starts from
+  /// `initialHasDarkBackground` and is updated by terminal background and
+  /// color-scheme reports. It flows to widgets through [MediaQueryData]
+  /// and [ThemeScope]; changing it rebuilds the media scope.
+  bool get hasDarkBackground => _hasDarkBackground;
+
+  set hasDarkBackground(bool value) {
+    if (_hasDarkBackground == value) return;
+    _hasDarkBackground = value;
+    _mediaQueryData = _mediaQueryData.copyWith(hasDarkBackground: value);
+    _updateHostTree();
+    _dirty = true;
+    _cachedView = null;
+    _cachedViewObject = null;
+  }
 
   /// Whether to opt into the TUI runtime's [RenderMetricsMsg] stream.
   /// When `true` (the default), the runtime starts a periodic timer that
@@ -234,7 +302,7 @@ class WidgetApp
       }
       previous.clearSelection();
     }
-    _updateSelectionModeTree();
+    _updateHostTree();
     _dirty = true;
     _selectionOverlayDirty = true;
     _cachedView = null;
@@ -258,9 +326,6 @@ class WidgetApp
   /// The app-owned [SelectionController] in global selection mode, or `null`.
   SelectionController? get globalSelectionController =>
       _globalSelectionController;
-
-  /// Alias for [globalSelectionController].
-  SelectionController? get selectionController => _globalSelectionController;
 
   /// The text selected by the app-wide global selection, or `''`.
   String get globalSelectedText =>
@@ -332,6 +397,10 @@ class WidgetApp
 
   @override
   bool get wantsRenderMetrics => enableRenderMetrics;
+
+  @override
+  bool get needsRenderAfterMetrics =>
+      _dirty || _tree.hasDirty || _tree.hasPaintDirty;
 
   /// The most recent [RenderMetrics] from the TUI runtime, or `null` if
   /// none has been received yet.
@@ -525,6 +594,10 @@ class WidgetApp
 
   @override
   (Model, Cmd?) update(Msg msg) {
+    // Mirrors the [view] guard: after [dispose] the tree is unmounted, so
+    // dispatching would resurrect it (e.g. a resize re-mounts the root)
+    // or fire the quit fallback for Ctrl+C. Late messages are inert.
+    if (_disposed) return (this, null);
     final cmds = <Cmd>[];
 
     if (TuiTrace.captureDispatchEnabled) {
@@ -532,11 +605,7 @@ class WidgetApp
     }
 
     if (_fatalRenderFailure) {
-      if (msg is InterruptMsg ||
-          (msg is KeyMsg &&
-              msg.key.type == KeyType.runes &&
-              msg.key.runes.length == 1 &&
-              msg.key.runes.single == 0x03)) {
+      if (msg is InterruptMsg || (msg is KeyMsg && _isCtrlCKey(msg))) {
         return (this, Cmd.quit());
       }
       return (this, null);
@@ -592,7 +661,7 @@ class WidgetApp
             Size(msg.width.toDouble(), msg.height.toDouble()),
           ),
         );
-        _mediaQueryData = MediaQueryData(
+        _mediaQueryData = _mediaQueryData.copyWith(
           size: Size(msg.width.toDouble(), msg.height.toDouble()),
         );
         _tree.update(
@@ -616,10 +685,9 @@ class WidgetApp
       }
 
       if (msg is ColorSchemeMsg) {
-        if (msg.dark != hasDarkBackground) {
-          setHasDarkBackground(msg.dark);
+        if (msg.dark != _hasDarkBackground) {
+          hasDarkBackground = msg.dark;
           _markElementTreeDirty(_tree.root);
-          _dirty = true;
         }
         return (this, _coalesceCommands(cmds));
       }
@@ -881,6 +949,14 @@ class WidgetApp
           cmd = Cmd.setClipboard(selected);
         }
       }
+      // Default Ctrl+C quit: only when dispatch produced no command, so
+      // widgets that handle the key (selection copy, Cmd.none() consumers)
+      // keep precedence. The fatal-error screen above always allows it.
+      if (cmd == null &&
+          quitOnCtrlC &&
+          (msg is InterruptMsg || (msg is KeyMsg && _isCtrlCKey(msg)))) {
+        cmd = Cmd.quit();
+      }
       if (cmd != null) cmds.add(cmd);
 
       final imageCapabilitiesChanged =
@@ -890,10 +966,14 @@ class WidgetApp
 
       root = _currentRoot();
       if (msg is BackgroundColorMsg) {
-        // Adaptive theme state lives outside the element tree. When the terminal
-        // reports a new background color, rebuild the full tree so widgets that
-        // read ThemeScope/current theme in build() update immediately without
+        // WidgetApp is the only writer of brightness state. Applying it here
+        // flows through MediaQueryData/ThemeScope and rebuilds the full tree
+        // so widgets that read theme in build() update immediately without
         // waiting for an unrelated resize or input event.
+        final dark = isDarkBackgroundFromHex(msg.hex);
+        if (dark != null && dark != _hasDarkBackground) {
+          hasDarkBackground = dark;
+        }
         _markElementTreeDirty(_tree.root);
         _dirty = true;
       } else if (msg is WindowSizeMsg) {
@@ -1025,7 +1105,7 @@ class WidgetApp
       _syncGlobalSelectionParticipants(globalSelection);
     }
     final preRenderBackgroundColor = _resolveTerminalBackgroundColor(
-      backgroundColorBuilder?.call() ?? backgroundColor,
+      backgroundColorBuilder?.call(_hasDarkBackground) ?? backgroundColor,
     );
     final backgroundChanged =
         preRenderBackgroundColor != _cachedBackgroundColor;
@@ -1091,7 +1171,7 @@ class WidgetApp
     _selectionOverlayDirty = false;
 
     final resolvedBackgroundColor = _resolveTerminalBackgroundColor(
-      backgroundColorBuilder?.call() ?? backgroundColor,
+      backgroundColorBuilder?.call(_hasDarkBackground) ?? backgroundColor,
     );
     _cachedBackgroundColor = resolvedBackgroundColor;
     if (resolvedBackgroundColor != null) {
@@ -1250,7 +1330,7 @@ class WidgetApp
           return true;
         }
       }
-      if ((widget is ScrollView && widget.enableSelection) ||
+      if ((widget is SingleChildScrollView && widget.enableSelection) ||
           (widget is SingleChildScrollView && widget.enableSelection) ||
           (widget is VirtualListView && widget.enableSelection)) {
         return true;
@@ -1300,10 +1380,10 @@ class WidgetApp
   Color? _resolveTerminalBackgroundColor(Color? color) {
     if (color == null) return null;
     if (color is AdaptiveColor) {
-      return hasDarkBackground ? color.dark : color.light;
+      return _hasDarkBackground ? color.dark : color.light;
     }
     if (color is CompleteAdaptiveColor) {
-      return hasDarkBackground ? color.dark : color.light;
+      return _hasDarkBackground ? color.dark : color.light;
     }
     return color;
   }
@@ -1340,16 +1420,6 @@ class WidgetApp
   /// Intended for test/debug tooling.
   List<Element> debugElementsWhere(bool Function(Element element) predicate) {
     return debugElements().where(predicate).toList(growable: false);
-  }
-
-  /// Builds and returns the current accessibility tree snapshot.
-  A11yTree buildAccessibilityTree() {
-    return _tree.buildA11yTree();
-  }
-
-  /// Diffs the current accessibility tree against [previousTree].
-  A11yTreeDiff diffAccessibilityTree(A11yTree previousTree) {
-    return buildAccessibilityTree().diff(previousTree);
   }
 
   void _recordKeyTimestamp() {
@@ -1473,7 +1543,7 @@ class WidgetApp
     return widget;
   }
 
-  void _updateSelectionModeTree() {
+  void _updateHostTree() {
     if (_disposed) return;
     _tree.update(
       _MediaQueryHost(
@@ -1486,109 +1556,4 @@ class WidgetApp
       ),
     );
   }
-}
-
-class _MediaQueryHost extends StatelessWidget {
-  _MediaQueryHost({
-    super.key,
-    required this.data,
-    required this.metricsHolder,
-    required this.selectionMode,
-    this.selectionController,
-    required this.child,
-  });
-
-  final MediaQueryData data;
-  final RenderMetricsHolder metricsHolder;
-  final SelectionController? selectionController;
-  final TextSelectionMode selectionMode;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return MediaQuery(
-      data: data,
-      child: RenderMetricsProvider(
-        holder: metricsHolder,
-        child: GlobalSelectionScope(
-          controller: selectionController,
-          mode: selectionMode,
-          child: FocusScope(child: child),
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorScreen extends StatefulWidget {
-  _ErrorScreen({
-    required this.error,
-    required this.stackTrace,
-    required this._onDismiss,
-  });
-
-  final String error;
-  final String stackTrace;
-  final CmdCallback _onDismiss;
-
-  @override
-  State<_ErrorScreen> createState() => _ErrorScreenState();
-}
-
-class _ErrorScreenState extends State<_ErrorScreen> {
-  @override
-  Widget build(BuildContext context) {
-    final errorStyle = Style()
-      ..foreground(Colors.red)
-      ..bold(true);
-    final detailStyle = Style()..foreground(Colors.red);
-
-    return Column(
-      children: [
-        Text('Unhandled exception', style: errorStyle),
-        Text(widget.error, style: detailStyle),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Text(widget.stackTrace, style: detailStyle),
-          ),
-        ),
-        Button(
-          label: 'Copy',
-          onPressed: () =>
-              Cmd.setClipboard('${widget.error}\n${widget.stackTrace}'),
-        ),
-        Button(label: 'Dismiss', onPressed: widget._onDismiss),
-      ],
-    );
-  }
-
-  @override
-  Cmd? handleIntercept(Msg msg) {
-    if (msg is KeyMsg) {
-      final key = msg.key;
-      if (key.type == KeyType.escape) {
-        widget._onDismiss();
-        return Cmd.none();
-      }
-    }
-    return null;
-  }
-}
-
-final class _RenderMetricsInjectionMsg extends Msg {
-  const _RenderMetricsInjectionMsg(this.injection);
-
-  final RenderMetricsInjection injection;
-}
-
-final class _MountInitReadyMsg extends Msg {
-  const _MountInitReadyMsg();
-}
-
-final class _DeferredCommandReadyMsg extends Msg {
-  const _DeferredCommandReadyMsg();
-}
-
-final class _BuildReadyMsg extends Msg {
-  const _BuildReadyMsg();
 }

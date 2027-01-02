@@ -6,7 +6,11 @@ import '../layout/geometry.dart' show Size;
 import '../core/widget.dart' show Widget;
 
 class MediaQueryData {
-  const MediaQueryData({required this.size, this.disableAnimations = false});
+  const MediaQueryData({
+    required this.size,
+    this.disableAnimations = false,
+    this.hasDarkBackground = true,
+  });
 
   static const zero = MediaQueryData(size: Size.zero);
 
@@ -15,13 +19,21 @@ class MediaQueryData {
   /// Whether decorative motion should be reduced for this subtree.
   final bool disableAnimations;
 
+  /// Whether the terminal background for this subtree is dark.
+  final bool hasDarkBackground;
+
   double get width => size.width;
   double get height => size.height;
 
-  MediaQueryData copyWith({Size? size, bool? disableAnimations}) {
+  MediaQueryData copyWith({
+    Size? size,
+    bool? disableAnimations,
+    bool? hasDarkBackground,
+  }) {
     return MediaQueryData(
       size: size ?? this.size,
       disableAnimations: disableAnimations ?? this.disableAnimations,
+      hasDarkBackground: hasDarkBackground ?? this.hasDarkBackground,
     );
   }
 
@@ -30,15 +42,18 @@ class MediaQueryData {
       other is MediaQueryData &&
       other.size.width == size.width &&
       other.size.height == size.height &&
-      other.disableAnimations == disableAnimations;
+      other.disableAnimations == disableAnimations &&
+      other.hasDarkBackground == hasDarkBackground;
 
   @override
-  int get hashCode => Object.hash(size.width, size.height, disableAnimations);
+  int get hashCode =>
+      Object.hash(size.width, height, disableAnimations, hasDarkBackground);
 
   @override
   String toString() =>
       'MediaQueryData(size: ${size.width}x${size.height}, '
-      'disableAnimations: $disableAnimations)';
+      'disableAnimations: $disableAnimations, '
+      'hasDarkBackground: $hasDarkBackground)';
 }
 
 class MediaQuery extends InheritedWidget {

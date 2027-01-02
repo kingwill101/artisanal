@@ -2,6 +2,7 @@ import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
 import 'package:artisanal/src/layout/bounded_string_int_cache.dart';
+import 'package:ultraviolet/unicode.dart' as uni;
 
 void main() {
   test('layout sizing remains correct for oversized keys', () {
@@ -41,6 +42,42 @@ void main() {
       retainedBytes,
       cache.keys.fold<int>(0, (sum, key) => sum + key.length * 2),
     );
+  });
+
+  test('layout measurements stay identical across cache churn', () {
+    final probe = '😀é-probe\nsecond';
+    final width = Layout.visibleLength(probe);
+    final blockWidth = Layout.getWidth(probe);
+    final height = Layout.getHeight(probe);
+
+    // Push every Layout cache past its entry budget, then re-measure.
+    for (var i = 0; i < 6000; i++) {
+      Layout.visibleLength('😀é$i');
+      Layout.getWidth('block-$i\n😀$i');
+      Layout.getHeight('a$i\nb');
+    }
+
+    expect(Layout.visibleLength(probe), width);
+    expect(Layout.getWidth(probe), blockWidth);
+    expect(Layout.getHeight(probe), height);
+    // Repeated identical instances return the memoized values.
+    expect(Layout.visibleLength(probe), width);
+    expect(Layout.getHeight(probe), height);
+  });
+
+  test('layout widths follow emoji cluster shaping changes', () {
+    addTearDown(() {
+      uni.setEmojiClusterShaping(true);
+      uni.setEmojiPresentationWidth(2);
+    });
+    final heart = '\u2764\uFE0F';
+    uni.setEmojiClusterShaping(true);
+    expect(Layout.visibleLength(heart), 2);
+    expect(Layout.getWidth(heart), 2);
+
+    uni.setEmojiClusterShaping(false);
+    expect(Layout.visibleLength(heart), 1);
+    expect(Layout.getWidth(heart), 1);
   });
 
   test('enforces the entry cap independently of the byte budget', () {

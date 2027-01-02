@@ -18,6 +18,10 @@ import 'package:artisanal/text_editing.dart'
         TextOffsetStateSnapshot,
         TextCommandResult,
         TextLineStateSnapshot,
+        TextSyntaxProvider,
+        TextSyntaxSession,
+        textSyntaxDecorationLayerKey,
+        textSyntaxDecorationLayerPriority,
         textSearchDecorationLayerKey,
         textSearchDecorationLayerPriority,
         textSearchDecorations,
@@ -48,6 +52,59 @@ import 'package:artisanal/runtime.dart' show Cmd, KeyBinding, KeyMap, KeyMsg;
 
 import 'text_area_controller_core_bridge.dart'
     show TextAreaControllerCoreBridge;
+
+part 'text_editor_help.dart';
+
+/// Configuration for the syntax-decoration session owned by [TextEditor].
+///
+/// When a binding is supplied, `TextEditor` creates a
+/// [TextSyntaxSession] from [provider] and keeps the decorations in
+/// [layerKey] in sync with the controller's document on every
+/// controller change, using the same document-based sync (never a
+/// whole-text string materialization) for small and multi-MB
+/// documents alike. The layer is cleared when the binding is disabled
+/// or removed, when the controller swaps, and on dispose.
+///
+/// Bindings compare by value, so rebuilding with an equal binding
+/// (same provider instance, language, and flags) keeps the existing
+/// session and its incremental state.
+final class TextSyntaxBinding {
+  const TextSyntaxBinding({
+    required this.provider,
+    this.language,
+    this.enabled = true,
+    this.layerKey = textSyntaxDecorationLayerKey,
+    this.layerPriority = textSyntaxDecorationLayerPriority,
+  });
+
+  /// Provider that builds syntax decorations from the document.
+  final TextSyntaxProvider<dynamic> provider;
+
+  /// Language passed to the provider on every sync.
+  final String? language;
+
+  /// Whether the session runs and maintains its layer.
+  final bool enabled;
+
+  /// Decoration layer the session publishes to.
+  final String layerKey;
+
+  /// Priority used when publishing to [layerKey].
+  final int layerPriority;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextSyntaxBinding &&
+      other.provider == provider &&
+      other.language == language &&
+      other.enabled == enabled &&
+      other.layerKey == layerKey &&
+      other.layerPriority == layerPriority;
+
+  @override
+  int get hashCode =>
+      Object.hash(provider, language, enabled, layerKey, layerPriority);
+}
 
 /// A higher-level editor surface built on top of [TextArea].
 ///
@@ -90,6 +147,8 @@ class TextEditor extends StatefulWidget {
     this.showDiagnosticBanner = true,
     this.headerTrailing,
     this.footer,
+    this.belowBody,
+    this.syntaxBinding,
     this.onChanged,
     this.onGutterTap,
     this.onHoverPosition,
@@ -178,6 +237,21 @@ class TextEditor extends StatefulWidget {
 
   /// Optional footer widget shown below the help bar.
   final Widget? footer;
+
+  /// Optional widget rendered below the editor shell frame, as a sibling
+  /// of the framed editor rather than inside its chrome bands.
+  ///
+  /// Composite editors use this for areas such as a live preview that
+  /// belong visually under the editor without being part of its frame.
+  final Widget? belowBody;
+
+  /// Optional syntax-decoration session configuration.
+  ///
+  /// When supplied, the editor owns a syntax session built from the
+  /// binding's provider and keeps its decoration layer in sync with
+  /// the controller (see [TextSyntaxBinding]). The layer coexists
+  /// with the search layer at its own priority.
+  final TextSyntaxBinding? syntaxBinding;
 
   /// Called when the text changes.
   final TextChangedCallback? onChanged;
@@ -393,10 +467,11 @@ class _TextEditorState extends State<TextEditor> {
   );
 
   TextAreaController? _internalController;
-  TextFieldController? _internalSearchController;
-  TextFieldController? _internalGotoController;
+  TextEditingController? _internalSearchController;
+  TextEditingController? _internalGotoController;
   FocusController? _internalFocusController;
   late final TextDecorationLayerBinding _searchDecorationBinding;
+  TextSyntaxSession<dynamic>? _syntaxSession;
 
   /// Document revision at last save (see [_isDirty]).
   int _savedRevision = -1;
@@ -407,14 +482,18 @@ class _TextEditorState extends State<TextEditor> {
   TextAreaController get _controller =>
       widget.controller ??
       (_internalController ??= TextAreaController(model: widget.model));
-  TextFieldController get _searchController =>
-      _internalSearchController ??= TextFieldController();
-  TextFieldController get _gotoController =>
-      _internalGotoController ??= TextFieldController();
+  TextEditingController get _searchController =>
+      _internalSearchController ??= TextEditingController();
+  TextEditingController get _gotoController =>
+      _internalGotoController ??= TextEditingController();
   FocusController get _focusController =>
       widget.focusController ??
       (_internalFocusController ??= FocusController());
-  String get _focusId => widget.focusId ?? '${widget.id}.editor';
+  // Captured once (mirrors TextFieldState): widget.id changes on
+  // every rebuild of an unkeyed instance, and deriving the fallback
+  // per build minted a fresh registration per rebuild, ghosting Tab.
+  late final String _fallbackFocusId = '${widget.id}.editor';
+  String get _focusId => widget.focusId ?? _fallbackFocusId;
   String get _searchFocusId => '$_focusId.search';
   String get _gotoFocusId => '$_focusId.goto';
   TextAreaControllerCoreBridge get _coreBridge =>
@@ -434,6 +513,15 @@ class _TextEditorState extends State<TextEditor> {
       isActive: () => _searchVisible,
       syncImmediately: false,
     );
+    final syntaxBinding = widget.syntaxBinding;
+    if (syntaxBinding != null) {
+      _syntaxSession = TextSyntaxSession<dynamic>(
+        provider: syntaxBinding.provider,
+      );
+      if (syntaxBinding.enabled) {
+        _syncSyntaxDecorations();
+      }
+    }
   }
 
   @override
@@ -444,6 +532,10 @@ class _TextEditorState extends State<TextEditor> {
       oldController?.removeListener(_handleControllerChanged);
       if (!identical(oldController, _controller)) {
         oldController?.clearDecorationLayer(textSearchDecorationLayerKey);
+        final oldSyntaxBinding = oldWidget.syntaxBinding;
+        if (oldSyntaxBinding != null) {
+          oldController?.clearDecorationLayer(oldSyntaxBinding.layerKey);
+        }
       }
       _searchMatches = const [];
       _activeSearchMatchIndex = -1;
@@ -463,7 +555,75 @@ class _TextEditorState extends State<TextEditor> {
         _searchDecorationBinding.clear();
       }
     }
+    _syncSyntaxBinding(oldWidget);
     return null;
+  }
+
+  /// Reconciles the syntax session after a widget update, mirroring
+  /// the lifecycle previously hand-rolled by `CodeEditor`: disabled
+  /// or removed bindings clear their layer, and a changed binding,
+  /// controller, or model clears the session snapshot and resyncs.
+  void _syncSyntaxBinding(TextEditor oldWidget) {
+    final oldBinding = oldWidget.syntaxBinding;
+    final newBinding = widget.syntaxBinding;
+    if (newBinding != null && !newBinding.enabled) {
+      _syntaxSession?.clear();
+      _controller.clearDecorationLayer(newBinding.layerKey);
+      return;
+    }
+    if (newBinding == null) {
+      if (oldBinding != null) {
+        _syntaxSession = null;
+        _controller.clearDecorationLayer(oldBinding.layerKey);
+      }
+      return;
+    }
+    if (oldBinding == null ||
+        oldBinding != newBinding ||
+        oldWidget.controller != widget.controller ||
+        oldWidget.model != widget.model) {
+      if (oldBinding == null ||
+          !identical(oldBinding.provider, newBinding.provider)) {
+        _syntaxSession = TextSyntaxSession<dynamic>(
+          provider: newBinding.provider,
+        );
+      } else {
+        _syntaxSession?.clear();
+      }
+      if (oldBinding != null && oldBinding.layerKey != newBinding.layerKey) {
+        _controller.clearDecorationLayer(oldBinding.layerKey);
+      }
+      _syncSyntaxDecorations();
+    }
+  }
+
+  /// Syncs the syntax layer from the session. This intentionally
+  /// bypasses the string-based decoration binding: the session
+  /// already identity-checks the document storage, while the binding
+  /// materialized the whole text (join) on every notification just
+  /// to compare it — seconds per keystroke on multi-MB documents.
+  void _syncSyntaxDecorations() {
+    final binding = widget.syntaxBinding;
+    final session = _syntaxSession;
+    if (binding == null || session == null) {
+      return;
+    }
+    final decorations = session
+        .syncDocument(
+          _controller.document,
+          language: binding.language,
+          change: _controller.consumeLastDocumentChange(),
+        )
+        .decorations;
+    if (decorations.isEmpty) {
+      _controller.clearDecorationLayer(binding.layerKey);
+      return;
+    }
+    _controller.setDecorationLayer(
+      binding.layerKey,
+      decorations,
+      priority: binding.layerPriority,
+    );
   }
 
   @override
@@ -472,6 +632,12 @@ class _TextEditorState extends State<TextEditor> {
       _handleControllerChanged,
     );
     _internalSearchController?.removeListener(_handleSearchChanged);
+    final syntaxBinding = widget.syntaxBinding;
+    if (syntaxBinding != null) {
+      (widget.controller ?? _internalController)?.clearDecorationLayer(
+        syntaxBinding.layerKey,
+      );
+    }
     _searchDecorationBinding.clear();
     _searchDecorationBinding.dispose();
     _internalController?.dispose();
@@ -482,6 +648,9 @@ class _TextEditorState extends State<TextEditor> {
 
   void _handleControllerChanged() {
     if (!mounted) return;
+    if (widget.syntaxBinding?.enabled ?? false) {
+      _syncSyntaxDecorations();
+    }
     if (_searchVisible) {
       _refreshSearchMatches();
     }
@@ -623,6 +792,14 @@ class _TextEditorState extends State<TextEditor> {
   }
 
   Cmd? _handleEditorKey(KeyMsg msg) {
+    // Galaxy keys arrive via KeyboardListener interception before
+    // the child textarea's own focus gate, so they must be gated
+    // here: a disabled or unfocused editor (including CodeEditor,
+    // which reaches this through its onKey) must not mutate.
+    if (!widget.enabled) return null;
+    if (!_focusController.isFocused(_focusId) && !_isUtilityFocused) {
+      return null;
+    }
     final key = msg.key;
     if (keyMatchesSingle(key, _searchBinding)) {
       _openSearch();
@@ -1227,33 +1404,40 @@ class _TextEditorState extends State<TextEditor> {
         ...widget.extraHelpBindings,
       ],
     );
-    final statsStyle = copyStyle(theme.labelSmall)
-      ..foreground(
-        isEditorActive
-            ? (editorTheme?.metaForeground ?? theme.resolvedOnSurfaceVariant)
-            : (editorTheme?.inactiveMetaForeground ?? theme.muted),
-      );
-    final statusStyle = copyStyle(theme.labelSmall)
-      ..foreground(
-        _isDirty
-            ? theme.warning
-            : (isEditorActive
-                  ? (editorTheme?.metaForeground ??
-                        theme.resolvedOnSurfaceVariant)
-                  : (editorTheme?.inactiveMetaForeground ?? theme.muted)),
-      );
+    final statsStyle =
+        copyStyle(
+          theme.labelSmall,
+          hasDarkBackground: theme.hasDarkBackground,
+        )..foreground(
+          isEditorActive
+              ? (editorTheme?.metaForeground ?? theme.resolvedOnSurfaceVariant)
+              : (editorTheme?.inactiveMetaForeground ?? theme.muted),
+        );
+    final statusStyle =
+        copyStyle(theme.labelSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            _isDirty
+                ? theme.warning
+                : (isEditorActive
+                      ? (editorTheme?.metaForeground ??
+                            theme.resolvedOnSurfaceVariant)
+                      : (editorTheme?.inactiveMetaForeground ?? theme.muted)),
+          );
     final activeDiagnostic = bodyController.activeDiagnostic;
     final diagnosticStyle = activeDiagnostic == null
         ? null
-        : (copyStyle(theme.labelSmall)
-            ..foreground(_diagnosticColor(theme, activeDiagnostic.severity)));
-    final titleStyle = copyStyle(theme.titleMedium)
-      ..foreground(
-        isEditorActive
-            ? (editorTheme?.titleForeground ?? theme.onSurface)
-            : (editorTheme?.inactiveTitleForeground ??
-                  theme.resolvedOnSurfaceVariant),
-      );
+        : (copyStyle(
+            theme.labelSmall,
+            hasDarkBackground: theme.hasDarkBackground,
+          )..foreground(_diagnosticColor(theme, activeDiagnostic.severity)));
+    final titleStyle =
+        copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(
+            isEditorActive
+                ? (editorTheme?.titleForeground ?? theme.onSurface)
+                : (editorTheme?.inactiveTitleForeground ??
+                      theme.resolvedOnSurfaceVariant),
+          );
     final shellBorderColor = isEditorActive
         ? (editorTheme?.activeShellBorderColor ?? theme.primary)
         : (editorTheme?.inactiveShellBorderColor ?? theme.resolvedOutline);
@@ -1319,6 +1503,9 @@ class _TextEditorState extends State<TextEditor> {
       styles: bodyStyles,
       cursor: widget.cursor,
       onChanged: widget.onChanged,
+      // The editor's KeyboardListener owns Tab (indent/outdent);
+      // standalone areas traverse focus instead.
+      tabTraversesFocus: false,
       onGutterTap: widget.onGutterTap,
       onHoverPosition: widget.onHoverPosition,
       onContextMenu: widget.onContextMenu,
@@ -1397,7 +1584,7 @@ class _TextEditorState extends State<TextEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
-    return KeyboardListener(
+    final shell = KeyboardListener(
       onKey: _handleEditorKey,
       child: widget.showChrome
           ? Frame(
@@ -1409,128 +1596,11 @@ class _TextEditorState extends State<TextEditor> {
             )
           : content,
     );
-  }
-}
-
-class _TextEditorHelpKeyMap extends KeyMap {
-  _TextEditorHelpKeyMap(
-    this.base, {
-    this.saveBinding,
-    this.searchBinding,
-    this.gotoBinding,
-    this.searchNextBinding,
-    this.searchPreviousBinding,
-    this.searchCloseBinding,
-    this.nextDiagnosticBinding,
-    this.previousDiagnosticBinding,
-    this.gotoApplyBinding,
-    this.gotoCloseBinding,
-    this.searchActive = false,
-    this.gotoActive = false,
-    this.indentBinding,
-    this.outdentBinding,
-    this.joinLinesBinding,
-    this.splitLineBinding,
-    this.extraBindings = const [],
-  }) {
-    shortHelp = _buildShortHelp();
-    fullHelp = _buildFullHelp();
-  }
-
-  final KeyMap base;
-  final KeyBinding? saveBinding;
-  final KeyBinding? searchBinding;
-  final KeyBinding? gotoBinding;
-  final KeyBinding? searchNextBinding;
-  final KeyBinding? searchPreviousBinding;
-  final KeyBinding? searchCloseBinding;
-  final KeyBinding? nextDiagnosticBinding;
-  final KeyBinding? previousDiagnosticBinding;
-  final KeyBinding? gotoApplyBinding;
-  final KeyBinding? gotoCloseBinding;
-  final bool searchActive;
-  final bool gotoActive;
-  final KeyBinding? indentBinding;
-  final KeyBinding? outdentBinding;
-  final KeyBinding? joinLinesBinding;
-  final KeyBinding? splitLineBinding;
-  final List<KeyBinding> extraBindings;
-
-  List<KeyBinding> _buildShortHelp() {
-    if (base is! TextAreaKeyMap) {
-      final bindings = base.shortHelp;
-      return [
-        ?saveBinding,
-        ?searchBinding,
-        ?gotoBinding,
-        if (searchActive && searchNextBinding != null) searchNextBinding!,
-        if (searchActive && searchPreviousBinding != null)
-          searchPreviousBinding!,
-        if (searchActive && searchCloseBinding != null) searchCloseBinding!,
-        ?nextDiagnosticBinding,
-        ?previousDiagnosticBinding,
-        if (gotoActive && gotoApplyBinding != null) gotoApplyBinding!,
-        if (gotoActive && gotoCloseBinding != null) gotoCloseBinding!,
-        ?indentBinding,
-        ?outdentBinding,
-        ?joinLinesBinding,
-        ?splitLineBinding,
-        ...extraBindings,
-        ...bindings,
-      ];
-    }
-
-    final textAreaKeyMap = base as TextAreaKeyMap;
-    return [
-      ?saveBinding,
-      ?searchBinding,
-      ?gotoBinding,
-      if (searchActive && searchNextBinding != null) searchNextBinding!,
-      if (searchActive && searchPreviousBinding != null) searchPreviousBinding!,
-      if (searchActive && searchCloseBinding != null) searchCloseBinding!,
-      ?nextDiagnosticBinding,
-      ?previousDiagnosticBinding,
-      if (gotoActive && gotoApplyBinding != null) gotoApplyBinding!,
-      if (gotoActive && gotoCloseBinding != null) gotoCloseBinding!,
-      ?indentBinding,
-      ?outdentBinding,
-      ?joinLinesBinding,
-      ?splitLineBinding,
-      ...extraBindings,
-      textAreaKeyMap.selectAll,
-      textAreaKeyMap.selectLine,
-      textAreaKeyMap.undo,
-      textAreaKeyMap.redo,
-      textAreaKeyMap.insertNewline,
-      textAreaKeyMap.wordBackward,
-      textAreaKeyMap.wordForward,
-      textAreaKeyMap.linePrevious,
-      textAreaKeyMap.lineNext,
-    ];
-  }
-
-  List<List<KeyBinding>> _buildFullHelp() {
-    final groups = [...base.fullHelp];
-    final editorBindings = <KeyBinding>[
-      ?saveBinding,
-      ?searchBinding,
-      ?gotoBinding,
-      if (searchActive && searchNextBinding != null) searchNextBinding!,
-      if (searchActive && searchPreviousBinding != null) searchPreviousBinding!,
-      if (searchActive && searchCloseBinding != null) searchCloseBinding!,
-      ?nextDiagnosticBinding,
-      ?previousDiagnosticBinding,
-      if (gotoActive && gotoApplyBinding != null) gotoApplyBinding!,
-      if (gotoActive && gotoCloseBinding != null) gotoCloseBinding!,
-      ?indentBinding,
-      ?outdentBinding,
-      ?joinLinesBinding,
-      ?splitLineBinding,
-      ...extraBindings,
-    ];
-    if (editorBindings.isNotEmpty) {
-      groups.insert(0, editorBindings);
-    }
-    return groups;
+    if (widget.belowBody == null) return shell;
+    return Column(
+      gap: 1,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [shell, widget.belowBody!],
+    );
   }
 }

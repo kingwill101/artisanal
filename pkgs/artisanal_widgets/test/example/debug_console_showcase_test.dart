@@ -1,7 +1,8 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/debug_console/main.dart' as example;
+import 'package:artisanal_widgets/testing.dart';
 
 Future<void> _pumpUntil(
   WidgetTester tester,

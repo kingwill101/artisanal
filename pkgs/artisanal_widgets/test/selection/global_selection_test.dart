@@ -793,7 +793,7 @@ void main() {
           children: [
             SizedBox(
               height: 1,
-              child: ScrollView(
+              child: SingleChildScrollView(
                 controller: viewScroll,
                 enableSelection: true,
                 child: Text('alpha'),

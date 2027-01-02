@@ -324,4 +324,50 @@ void main() {
 
     expect(selected, 'exact');
   });
+  test('onDelete fires with the selected item on Delete key', () async {
+    final tester = WidgetTester(screenWidth: 80, screenHeight: 24);
+    addTearDown(tester.dispose);
+    late BuildContext home;
+    await tester.pumpWidget(
+      Navigator(home: Builder(builder: (context) {
+        home = context;
+        return Text('Home');
+      })),
+    );
+
+    DialogSelectItem<String>? deleted;
+    DialogSelect.show<String>(
+      home,
+      items: [
+        DialogSelectItem(label: 'Alpha', value: 'a', isCurrent: true),
+        DialogSelectItem(label: 'Beta', value: 'b'),
+      ],
+      onDelete: (item) => deleted = item,
+    );
+    tester.pump();
+    tester.sendSpecialKey(KeyType.delete);
+    expect(deleted?.value, 'a');
+  });
+
+  test('long label keeps a gap before the footer', () async {
+    final tester = WidgetTester(
+      screenWidth: 40,
+      screenHeight: 12,
+      enableRenderer: true,
+      enableNativeFrameCapture: true,
+      altScreen: true,
+    );
+    addTearDown(tester.dispose);
+    await tester.pumpWidget(
+      DialogSelect<String>(
+        items: [
+          DialogSelectItem(label: 'A' * 50, value: 'a', footer: 'PROV'),
+        ],
+      ),
+    );
+    final text = tester.latestNativeFrame!.plainText;
+    expect(text, contains(' PROV'));
+    expect(text, isNot(contains('APROV')));
+  });
+
 }

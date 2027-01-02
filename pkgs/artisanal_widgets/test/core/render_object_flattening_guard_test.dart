@@ -1,5 +1,6 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 void main() {
   group('render-object flattening guard', () {

@@ -1,16 +1,17 @@
 /// Responsive smoke coverage for the OpenCode agent overview surface.
 library;
 
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/models/chat_model.dart';
 import 'package:opencode/src/opencode/screens/agent_overview.dart';
 import 'package:opencode/src/opencode/theme.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('agent overview adapts docks and footer while resizing', () async {
-    final tester = w.WidgetTester(screenWidth: 100, screenHeight: 40);
+    final tester = WidgetTester(screenWidth: 100, screenHeight: 40);
     try {
       final model = ChatModel(
         sessionTitle: 'Agent session',

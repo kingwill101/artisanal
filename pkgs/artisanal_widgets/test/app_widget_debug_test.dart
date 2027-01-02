@@ -15,15 +15,18 @@ library;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' show Key, KeyMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 // Import the actual example app widget.
-import '../example/main.dart' show AppWidget;
+import '../example/_app_widget.dart' show AppWidget;
 
-w.Widget _exampleOverlayRoot() =>
-    w.Overlay(initialEntries: [w.OverlayEntry(builder: (_) => AppWidget())]);
+w.Widget _exampleOverlayRoot() => w.Overlay(
+  initialEntries: [
+    w.OverlayEntry(builder: (_) => w.Navigator(home: AppWidget())),
+  ],
+);
 
 void main() {
   group('AppWidget tab click regression', () {

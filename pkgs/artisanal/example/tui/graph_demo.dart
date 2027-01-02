@@ -278,8 +278,8 @@ final class GraphModel {
       description: 'Editor application shell.',
     ),
     (
-      id: 'opencode',
-      label: 'opencode',
+      id: 'chat-app',
+      label: 'chat-app',
       role: 'app',
       description: 'Agent workspace application.',
     ),

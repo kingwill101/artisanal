@@ -106,8 +106,12 @@ class Slider extends StatefulWidget {
   State createState() => _SliderState();
 }
 
-class _SliderState extends State<Slider> {
+class _SliderState extends State<Slider> with AnimationMixin {
   late RangeBehavior _range;
+  late final AnimationController _anim;
+  double _displayValue = 0;
+  double _fromValue = 0;
+  double _toValue = 0;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
@@ -119,6 +123,22 @@ class _SliderState extends State<Slider> {
   void initState() {
     super.initState();
     _range = _createRange();
+    _displayValue = widget.value;
+    _fromValue = widget.value;
+    _toValue = widget.value;
+    _anim = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 100),
+    );
+    _anim.addListener(() {
+      if (!mounted) return;
+      final t = _anim.value.clamp(0.0, 1.0);
+      final next = _fromValue + (_toValue - _fromValue) * t;
+      if (next != _displayValue) {
+        _displayValue = next;
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -135,10 +155,28 @@ class _SliderState extends State<Slider> {
       final previous = _range;
       _range = _createRange();
       previous.dispose();
-    } else if (oldWidget.value != widget.value) {
+      _fromValue = widget.value;
+      _toValue = widget.value;
+      _displayValue = widget.value;
+      _anim.stop();
+      return null;
+    }
+    if (oldWidget.value != widget.value) {
       // Controlled host sync: widget.value owns the committed value and the
       // behavior syncs silently without proposing.
       _range.setValue(widget.value);
+      if (_dragging) {
+        _fromValue = widget.value;
+        _toValue = widget.value;
+        _displayValue = widget.value;
+        _anim.stop();
+        return null;
+      }
+      _fromValue = _displayValue;
+      _toValue = widget.value;
+      final cmd = _anim.forward(from: 0.0);
+      if (_anim.isAnimating) schedule(cmd);
+      return null;
     }
     return null;
   }
@@ -222,7 +260,7 @@ class _SliderState extends State<Slider> {
           cmds.add(command);
       }
     }
-    if (cmds.isEmpty) return null;
+    if (cmds.isEmpty) return Cmd.none();
     return cmds.length == 1 ? cmds.single : Cmd.batch(cmds);
   }
 
@@ -230,14 +268,20 @@ class _SliderState extends State<Slider> {
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final width = math.max(1, widget.width);
-    final thumbIndex = _range.indexForValue(widget.value, extent: width);
+    final thumbIndex = _range.indexForValue(_displayValue, extent: width);
 
-    final activeStyle = copyStyle(Style())
-      ..foreground(widget.activeColor ?? theme.primary);
-    final inactiveStyle = copyStyle(Style())
-      ..foreground(widget.inactiveColor ?? theme.border);
-    final thumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final activeStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.activeColor ?? theme.primary);
+    final inactiveStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.inactiveColor ?? theme.border);
+    final thumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
 
     if (_hovered || _focused || _dragging) {
       thumbStyle.bold();
@@ -265,7 +309,10 @@ class _SliderState extends State<Slider> {
         ? widget.label
         : _range.formatValue(widget.value);
     if (displayLabel != null && displayLabel.isNotEmpty) {
-      final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
+      final labelStyle = copyStyle(
+        theme.labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(theme.muted);
       result = Row(
         gap: 1,
         children: [
@@ -403,8 +450,15 @@ class RangeSlider extends StatefulWidget {
   State createState() => _RangeSliderState();
 }
 
-class _RangeSliderState extends State<RangeSlider> {
+class _RangeSliderState extends State<RangeSlider> with AnimationMixin {
   late DualRangeBehavior _range;
+  late final AnimationController _anim;
+  double _displayStart = 0;
+  double _displayEnd = 0;
+  double _fromStart = 0;
+  double _fromEnd = 0;
+  double _toStart = 0;
+  double _toEnd = 0;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
@@ -416,6 +470,33 @@ class _RangeSliderState extends State<RangeSlider> {
   void initState() {
     super.initState();
     _range = _createRange();
+    _snapDisplayToWidgetValues();
+    _anim = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 100),
+    );
+    _anim.addListener(() {
+      if (!mounted) return;
+      final t = _anim.value.clamp(0.0, 1.0);
+      var nextStart = _fromStart + (_toStart - _fromStart) * t;
+      var nextEnd = _fromEnd + (_toEnd - _fromEnd) * t;
+      // Keep the lerped pair ordered even if float rounding crosses it.
+      if (nextStart > nextEnd) {
+        final mid = (nextStart + nextEnd) / 2;
+        nextStart = mid;
+        nextEnd = mid;
+      }
+      if (nextStart != _displayStart || nextEnd != _displayEnd) {
+        _displayStart = nextStart;
+        _displayEnd = nextEnd;
+        setState(() {});
+      }
+    });
+  }
+
+  void _snapDisplayToWidgetValues() {
+    _fromStart = _toStart = _displayStart = widget.values.start;
+    _fromEnd = _toEnd = _displayEnd = widget.values.end;
   }
 
   @override
@@ -434,10 +515,23 @@ class _RangeSliderState extends State<RangeSlider> {
       // Preserve the host-visible active thumb across range/config rebinds.
       _range.selectThumb(previousActive);
       previous.dispose();
+      _snapDisplayToWidgetValues();
+      _anim.stop();
     } else if (oldWidget.values != widget.values) {
       // Controlled host sync: widget.values owns the committed pair and the
       // behavior syncs silently without proposing.
       _range.setValues(widget.values.start, widget.values.end);
+      if (_dragging) {
+        _snapDisplayToWidgetValues();
+        _anim.stop();
+        return null;
+      }
+      _fromStart = _displayStart;
+      _fromEnd = _displayEnd;
+      _toStart = widget.values.start;
+      _toEnd = widget.values.end;
+      final cmd = _anim.forward(from: 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
     return null;
   }
@@ -543,17 +637,25 @@ class _RangeSliderState extends State<RangeSlider> {
     final activeStart = _range.activeThumb == RangeThumb.start;
     // Controlled sync in initState/didUpdateWidget keeps the behavior's pair
     // normalized (snapped/clamped, crossed input midpoint-collapsed).
-    final startIndex = _range.indexForValue(_range.start, extent: width);
-    final endIndex = _range.indexForValue(_range.end, extent: width);
+    final startIndex = _range.indexForValue(_displayStart, extent: width);
+    final endIndex = _range.indexForValue(_displayEnd, extent: width);
 
-    final activeStyle = copyStyle(Style())
-      ..foreground(widget.activeColor ?? theme.primary);
-    final inactiveStyle = copyStyle(Style())
-      ..foreground(widget.inactiveColor ?? theme.border);
-    final startThumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
-    final endThumbStyle = copyStyle(Style())
-      ..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final activeStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.activeColor ?? theme.primary);
+    final inactiveStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.inactiveColor ?? theme.border);
+    final startThumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
+    final endThumbStyle = copyStyle(
+      Style(),
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(widget.thumbColor ?? widget.activeColor ?? theme.primary);
 
     if ((_hovered || _focused || _dragging) && activeStart) {
       startThumbStyle.bold();
@@ -586,7 +688,10 @@ class _RangeSliderState extends State<RangeSlider> {
 
     Widget result = Text(buffer.toString());
     if (widget.label != null && widget.label!.isNotEmpty) {
-      final labelStyle = copyStyle(theme.labelSmall)..foreground(theme.muted);
+      final labelStyle = copyStyle(
+        theme.labelSmall,
+        hasDarkBackground: theme.hasDarkBackground,
+      )..foreground(theme.muted);
       result = Row(
         gap: 1,
         children: [

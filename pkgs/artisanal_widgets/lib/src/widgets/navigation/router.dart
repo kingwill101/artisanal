@@ -21,7 +21,8 @@ import 'dart:async' show Future, FutureOr, scheduleMicrotask;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/terminal.dart' show KeyType;
 
-import '../animation/listenable.dart' show Listenable;
+import 'package:listen/listen.dart' show Listenable;
+
 import '../core/framework.dart' show BuildContext, State, StatefulWidget;
 import '../core/widget.dart' show Widget;
 import '../layout/_layout_core.dart' show SizedBox;
@@ -133,6 +134,7 @@ final class _RouterState<T> extends State<Router<T>> {
   bool _building = false;
   bool _rebuildScheduled = false;
   RouteInformation? _lastReportedInformation;
+  int _keyDispatchSerial = 0;
 
   RouterDelegate<T> get _delegate => widget.routerDelegate;
 
@@ -147,10 +149,9 @@ final class _RouterState<T> extends State<Router<T>> {
     }
     // A delegate pre-configured before mount needs no provider.
     if (_delegate.currentConfiguration != null) _hasConfiguration = true;
-    // Subscribe here rather than only in didChangeDependencies: this
-    // framework does not call didChangeDependencies on mount (only
-    // when an inherited widget notifies), which would defer the
-    // initial route forever.
+    // Subscribe here rather than only in didChangeDependencies so the
+    // initial route is ready synchronously at mount; the identical
+    // check in _subscribeProvider makes the later call a no-op.
     _subscribeProvider(RouteInformationProvider.maybeOf(context));
   }
 
@@ -188,7 +189,7 @@ final class _RouterState<T> extends State<Router<T>> {
       if (provider != null) _applyRouteInformation(provider.value);
     }
     if (oldWidget.backButtonDispatcher != widget.backButtonDispatcher) {
-      _childBackButtonDispatcher?.removeCallback(_handleBackButton);
+      _childBackButtonDispatcher?.removeFromParent();
       _childBackButtonDispatcher = null;
       final dispatcher = widget.backButtonDispatcher;
       if (dispatcher != null) {
@@ -203,7 +204,7 @@ final class _RouterState<T> extends State<Router<T>> {
   void dispose() {
     _delegate.removeListener(_handleDelegateChanged);
     _provider?.valueListenable.removeListener(_handleProviderChanged);
-    _childBackButtonDispatcher?.removeCallback(_handleBackButton);
+    _childBackButtonDispatcher?.removeFromParent();
     super.dispose();
   }
 
@@ -284,13 +285,21 @@ final class _RouterState<T> extends State<Router<T>> {
 
   @override
   Cmd? handleIntercept(Msg msg) {
+    if (msg is KeyMsg) {
+      // Any newer key stales a pending Escape re-offer below.
+      _keyDispatchSerial++;
+    }
     final dispatcher = _childBackButtonDispatcher;
     if (dispatcher != null && msg is KeyMsg && msg.key.type == KeyType.escape) {
       // Offer Escape to the dispatcher stack first. Dispatch is
       // asynchronous, so consume the key now; if every callback
-      // declines, re-offer it to the routed subtree below.
+      // declines, re-offer it to the routed subtree below. A newer
+      // key dispatched in the meantime drops the stale re-offer.
+      final serial = _keyDispatchSerial;
       dispatcher.invokeCallback().then((handled) {
-        if (!handled && mounted) _dispatchToSubtree(msg);
+        if (!handled && mounted && serial == _keyDispatchSerial) {
+          _dispatchToSubtree(msg);
+        }
       });
       return Cmd.none();
     }
@@ -298,10 +307,14 @@ final class _RouterState<T> extends State<Router<T>> {
   }
 
   /// Re-offers a declined [msg] to Router's children, bypassing
-  /// this state's intercept. The subtree's Cmd (if any) is
-  /// dropped: this runs at future completion, outside the Program
-  /// update cycle that owns Cmd execution.
-  void _dispatchToSubtree(Msg msg) => context.dispatchToSubtree(msg);
+  /// this state's intercept, and schedules any Cmd the subtree
+  /// produced: this runs at future completion, outside the Program
+  /// update cycle that owns Cmd execution, so the command is
+  /// enqueued through [State.schedule] instead of being dropped.
+  void _dispatchToSubtree(Msg msg) {
+    final cmd = context.dispatchToSubtree(msg);
+    if (cmd != null) schedule(cmd);
+  }
 
   @override
   Widget build(BuildContext context) {

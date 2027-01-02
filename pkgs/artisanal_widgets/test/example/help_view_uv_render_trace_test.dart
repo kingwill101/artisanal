@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/help_view/main.dart';
@@ -258,9 +258,6 @@ void main() {
   test('diagnostic: trace UV terminal rendering while scrolling', () async {
     if (Platform.environment[_traceEnv] != '1') return;
 
-    final initialDarkBackground = hasDarkBackground;
-    setHasDarkBackground(false);
-
     const width = 100;
     const height = 24;
     final terminal = StringTerminal(
@@ -269,7 +266,7 @@ void main() {
     );
     final grid = _TermGrid(width, height);
     final program = Program<WidgetApp>(
-      createHelpViewApp(),
+      createHelpViewApp(initialHasDarkBackground: false),
       options: [
         .fullScreen(),
         .mouseAllMotion(),
@@ -322,7 +319,6 @@ void main() {
         terminal.clear();
       }
     } finally {
-      setHasDarkBackground(initialDarkBackground);
       program.quit();
       try {
         await runFuture.timeout(const Duration(seconds: 2));

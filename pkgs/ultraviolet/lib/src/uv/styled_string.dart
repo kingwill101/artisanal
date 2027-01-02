@@ -118,8 +118,14 @@ final class SgrParam {
 
 List<SgrParam> _parseSgrParams(String raw) {
   if (raw.isEmpty) return const [];
-  final cached = _sgrParamCache[raw];
-  if (cached != null) return cached;
+  // Bounded LRU: the default Map preserves insertion order, so a hit is
+  // reinserted at the end (most-recent) and overflow evicts the oldest
+  // entry instead of clearing the whole cache.
+  final cached = _sgrParamCache.remove(raw);
+  if (cached != null) {
+    _sgrParamCache[raw] = cached;
+    return cached;
+  }
 
   final parts = raw.split(';');
   final out = <SgrParam>[];
@@ -137,8 +143,8 @@ List<SgrParam> _parseSgrParams(String raw) {
     }
     out.add(SgrParam(value, sub));
   }
-  if (_sgrParamCache.length >= _sgrParamCacheLimit) {
-    _sgrParamCache.clear();
+  while (_sgrParamCache.length >= _sgrParamCacheLimit) {
+    _sgrParamCache.remove(_sgrParamCache.keys.first);
   }
   _sgrParamCache[raw] = out;
   return out;
@@ -711,9 +717,11 @@ bool _isEightBitControlStringIntroducer(int byte) {
 }
 
 int _findStringTerminator(String s, int start) {
-  for (var i = start; i < s.length - 1; i++) {
-    if (s.codeUnitAt(i) == 0x1B /* ESC */ &&
-        s.codeUnitAt(i + 1) == 0x5C /* '\\' */ ) {
+  for (var i = start; i < s.length; i++) {
+    if (s.codeUnitAt(i) == 0x07 /* BEL */) return i + 1;
+    if (i + 1 < s.length &&
+        s.codeUnitAt(i) == 0x1B /* ESC */ &&
+        s.codeUnitAt(i + 1) == 0x5C /* '\\' */) {
       return i + 2;
     }
   }
@@ -722,7 +730,7 @@ int _findStringTerminator(String s, int start) {
 
 int _findEightBitStringTerminator(String s, int start) {
   for (var i = start; i < s.length; i++) {
-    if (s.codeUnitAt(i) == 0x9C) return i + 1;
+    if (s.codeUnitAt(i) == 0x07 || s.codeUnitAt(i) == 0x9C) return i + 1;
   }
   return -1;
 }

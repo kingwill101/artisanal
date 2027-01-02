@@ -1,5 +1,149 @@
 # Changelog
 
+## 1.0.0 - 2027-01-02
+
+- `WidgetApp` (and `ArtisanalApp`) now quit on Ctrl+C / `InterruptMsg`
+  by default when no widget consumes the key/interrupt during dispatch
+  (widgets that handle it — e.g. selection copy returning its own
+  command, or a state returning `Cmd.none()` — keep precedence).
+  Both Ctrl+C representations are recognized (raw `0x03` rune and
+  parsed ctrl+`c`). Opt out with `quitOnCtrlC: false`. The
+  fatal-error screen always allows Ctrl+C to quit.
+
+- Inherited-widget dependencies registered during `build` (or event
+  handlers) are now pruned at the next build start and re-registered
+  only if read again, so conditionally-reading widgets no longer stay
+  subscribed forever. Subscriptions made in `initState` /
+  `didChangeDependencies` persist. Unkeyed children in the
+  middle of a dynamic list are unmounted on insertion/removal — key
+  them to preserve state (see `updateChildren`).
+
+1.0.0 cleanup (breaking):
+
+- Removed theme globals (`currentTheme`, `setTheme`, `setHasDarkBackground`,
+  `hasDarkBackground`, `updateThemeFromBackground`). Brightness now lives on
+  `Theme.hasDarkBackground` and `MediaQueryData.hasDarkBackground`;
+  `WidgetApp(initialHasDarkBackground:)` (mirrored by `ArtisanalApp` and
+  `WidgetTester`) owns it and is the only writer, via terminal background /
+  color-scheme reports. `Widget.theme` was removed — read
+  `ThemeScope.of(context)` in `build()`. `backgroundColorBuilder` now takes
+  the current brightness (`Color? Function(bool)`), and the internal
+  `copyStyle` helper requires an explicit `hasDarkBackground:` argument.
+  Plain (non-`WidgetApp`) `Widget` models no longer auto-detect terminal
+  background. New pure helper: `isDarkBackgroundFromHex`.
+
+- Removed the legacy `package:artisanal_widgets/artisanal_widgets.dart`
+  entrypoint, the internal `src/widgets/widgets.dart` umbrella, the one-line
+  `src/widgets/*.dart` shim files, and the stale `components/components.dart`
+  barrel. Import `widgets.dart`, `app.dart`, `editors.dart`, `charting.dart`,
+  `selection.dart`, or `testing.dart` instead. Internal `Element` types are
+  no longer exported from `widgets.dart`.
+- Removed the chords compatibility facade (`ChordController`, `ChordHost`,
+  `ChordScope`, and `whichKeyEntriesFromChords`). `KeymapHub` with
+  `KeymapHubScope` + `ShortcutSurfaceScope` is canonical; legacy
+  `KeyChord*Msg` compatibility handling in widgets was removed.
+- Removed the compatibility `TreeView(nodes: ...)` constructor. Use
+  `TreeView.model(model: treeModelFromNodes(nodes))` with `TreeViewNode`
+  entries, or a shared `bubbles.TreeModel`. Pass
+  `showExpandIndicators: false, showSelection: false` to preserve the old
+  defaults. `TreeView` branch chevrons now animate on toggle.
+- Removed deprecated dialog surfaces: `Modal`, `DialogStack`,
+  `FadeModalBarrier`, and `ModalRoute`. Use `Dialog`/`DialogRoute` via
+  `Navigator.of(context).showDialog()` or `Dialog.show(...)`.
+- Removed zone compatibility APIs: `Zone` widget, `WidgetApp.scanZones`,
+  `WidgetTester(enableZones:)`, `pumpWidget(scanZones:)`,
+  `WidgetTester.tapZone`, `gestureZoneIds`, `getZone`, and the
+  `Finder.zone`/`gesture`/`hasZone`/`gestureZones` helpers.
+- Removed `TextFieldController` typedef (use `TextEditingController`),
+  `CommandPaletteItem`/`CommandPaletteMatch`/`CommandPaletteController`
+  typedefs (use the types from `package:artisanal/tui.dart`), `HBox`/`VBox`
+  (use `Row`/`Column`), `ScrollView` (use `SingleChildScrollView`, which now
+  also accepts the auto-copy selection parameters), `LoggingNavigatorObserver`,
+  `KeyBindingMixin`, and `StateSetter` (now callback-based `State.attach`).
+- The rendering, render-metrics, and charting libraries exported by the
+  stable entrypoints are no longer marked `@experimental`.
+- Added framework-wide animation disabling: `WidgetApp.disableAnimations`
+  (and `ArtisanalApp` passthrough, `ARTISANAL_NO_ANIMATION`/`NO_ANIMATION`
+  environment detection on native, `prefers-reduced-motion` on web,
+  `WidgetTester(disableAnimations:)`/`pumpWidget(disableAnimations:)`, and
+  `WidgetTester.pumpAndSettle`). Resize no longer resets the preference.
+- Fixed `AnimatedWidgetBaseState` ignoring `curve` and freezing `duration`
+  at init.
+- CI now runs this package with `dart test` instead of `flutter test`
+  (the package has no Flutter SDK dependency).
+- `testing.dart` no longer exports the internal fuzz/storm/gauntlet/flicker/
+  harness-artifact tooling (kept in `src/widgets/testing/` for this repo's
+  own tests). The public testing surface is `WidgetTester`, `Finder`,
+  `testWidgets`, and `ManualClock`.
+- Added composed core motions (`DelayedMotion`, `SequenceMotion`,
+  `ParallelMotion`, `PingPongMotion` in `package:artisanal/runtime.dart`)
+  and rewired `AnimationTimeline` onto them (new
+  `AnimationTimelineStep.motion`); timelines honor reduced motion instead
+  of stalling. `example/motions` demonstrates every builtin motion.
+- Extracted OpenCode-specific widgets (`SubagentRow`, `DecisionCard`,
+  `PromptStashPanel`, `PromptFooterBar`, `DiffReviewPane`, `StatusSection`)
+  to the opencode app; deleted framework `ToolCard`/`PermissionDock`
+  duplicates. OpenCode themes moved behind `package:artisanal_widgets/themes.dart`.
+- Merged `ActionButton` into `Button` (`isSelected` + color overrides),
+  `Toast` into `AlertBox.toast`, `ProgramStatusBar` into `status_line.dart`;
+  `SpinnerIndicator` runs on `AnimationController` and `CircularProgressIndicator`
+  moved to `progress_indicator.dart`. Framework `SpinnerController` removed
+  (opencode keeps a local `ScannerController`).
+- `Overlay`/`OverlayEntry` moved from components to navigation;
+  `Dialog.showAlert`/`showConfirm`/`showPrompt` are the canonical dialog
+  helpers (standalone `DialogAlert`/`DialogConfirm`/`DialogPrompt` widgets
+  left the public barrel). `widgets.dart` no longer re-exports
+  `ZoneInBoundsMsg`/`KeyBinding`/`KeyMap`/`Spinner`/`Spinners` from artisanal.
+- Core: plain `Widget.update` no longer forwards to children (element
+  dispatch is the only tree dispatch), accessibility-tree stub and
+  `FocusableWidget` mixin removed, `ReloadController` is stream-only,
+  duplicated `Render*` alignment enums merged into layout enums.
+- Widget animations: DialogRoute panel fade, Drawer slide-in, PopupMenu
+  and CommandPalette fade-ins, Tooltip hover delay + fade, animated
+  Switch/Checkbox/Radio/Accordion/Tabs/Slider/Wizard transitions, concrete
+  `AnimatedOpacity`, and `StatusItem.animatedSpinner()` — all gated by the
+  framework-wide `disableAnimations` policy.
+- **Breaking** — `Widget.handleUpdate`/`handleIntercept` now return `Cmd?`
+  like `State`; tuple-style overrides no longer compile. `RenderRow` and
+  `RenderColumn` merged into `RenderFlex` behind thin subclasses (public
+  API unchanged), and flex direction flips now take effect.
+- Added public `Expandable`, a hybrid controlled/uncontrolled disclosure
+  widget (`initiallyExpanded` seed, `expanded`/`onChanged` controlled
+  mode), with a 120ms chevron and measured height-reveal animation:
+  content stays mounted while collapsing and unmounts at zero, with no
+  blank row at progress 0. `Accordion` is now a thin controlled wrapper
+  with unchanged public API.
+- `ScrollController` gains a member `animateTo(target, {duration, curve})`
+  (default snaps via `jumpTo`). `WidgetScrollController` and the TreeView,
+  terminal, and editor scroll controllers override it with
+  generation-guarded tick animations; `jumpTo`/`scrollBy` cancel in-flight
+  animations. **Breaking** for external `implements ScrollController`
+  classes, which must add `animateTo` or switch to `extends`.
+- Leaf widgets (`Text`, `Icon`, `RichText`, `Tint`, `ColoredBox`, `Shadow`,
+  `MarkdownText`, `Frame`, `Container`) accept optional
+  `hasDarkBackground` overrides for detached rendering, resolved as
+  override > ancestor chain > dark default. `Frame` forwards its override
+  to its `Container` and `Tint`; tooltip measurement passes theme
+  brightness through.
+- `RangeSlider` thumb glides like `Slider` (snapping on drag/rebind), and
+  `StepIndicator` pulses its active label (freezing bold under reduced
+  motion).
+- `TextEditor` gains a `belowBody` slot, and `TextSyntaxBinding` owns the
+  syntax-session lifecycle. `CodeEditor` and `MarkdownEditor` are now thin
+  presets on `TextEditor` with unchanged public APIs; the CodeEditor
+  preview renders via `belowBody` and its key logic is exposed as the
+  public `codeKeyHandler(controller)` factory.
+- Picker keyboard handling now runs on core `ListNavigationBehavior`:
+  `DialogSelect`/`SettingsList` Page/End land on the nearest enabled row
+  over disabled tails, and `CommandPalette` gains
+  PageUp/PageDown/Home/End (Ctrl+arrows are trapped as no-ops). Added
+  additive `DialogSelect.onDelete`, fired by Delete on the selected
+  non-disabled item.
+- Fixed animations started from `didUpdateWidget` stalling until the next
+  input dispatch (forward commands are now scheduled), and floored the
+  DialogRoute panel fade at 0.01 opacity so content stays findable during
+  fade-in.
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - Replaced remaining hardcoded escape literals in scroll and selection ANSI

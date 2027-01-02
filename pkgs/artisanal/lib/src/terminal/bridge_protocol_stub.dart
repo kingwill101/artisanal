@@ -178,6 +178,9 @@ final class JsonTerminalBackend implements TerminalBackend {
   ({bool useTabs, bool useBackspace}) optimizeMovements() => _unsupported();
 
   @override
+  bool get isDisposed => _unsupported();
+
+  @override
   void dispose() => _unsupported();
 }
 
@@ -237,6 +240,9 @@ final class WebSocketTerminalBackend implements TerminalBackend {
 
   @override
   ({bool useTabs, bool useBackspace}) optimizeMovements() => _unsupported();
+
+  @override
+  bool get isDisposed => _unsupported();
 
   @override
   void dispose() => _unsupported();

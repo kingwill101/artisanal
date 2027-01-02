@@ -383,6 +383,137 @@ void main() {
       expect(keys[0].type, KeyType.space);
     });
 
+    test(
+      'bracketed paste decodes UTF-8 payload as runes, not Latin-1 bytes',
+      () {
+        final bytes = utf8.encode('\x1b[200~héllo→\x1b[201~');
+        final results = parser.parseAll(bytes);
+        expect(parser.hasPending, isFalse);
+        expect(
+          _snapshot(results),
+          equals(_snapshot([MsgResult(const PasteMsg('héllo→'))])),
+        );
+      },
+    );
+
+    test('flush of unterminated paste decodes UTF-8 payload', () {
+      expect(parser.parseAll(utf8.encode('\x1b[200~hé')), isEmpty);
+      expect(parser.hasPending, isTrue);
+      expect(
+        _snapshot(parser.flush()),
+        equals(_snapshot([MsgResult(const PasteMsg('hé'))])),
+      );
+    });
+
+    test('OSC string terminated by BEL emits no keys', () {
+      expect(parser.parseAll('\x1b]0;hi\x07'.codeUnits), isEmpty);
+      expect(parser.hasPending, isFalse);
+      final keys = parser.parse([0x61]);
+      expect(keys.single.char, 'a');
+    });
+
+    test('OSC string terminated by ST emits no keys', () {
+      expect(parser.parseAll('\x1b]0;hi\x1b\\'.codeUnits), isEmpty);
+      expect(parser.hasPending, isFalse);
+    });
+
+    test('lone ESC ] held as pending flushes to Alt+]', () {
+      expect(parser.parseAll([0x1b, 0x5d]), isEmpty);
+      expect(parser.hasPending, isTrue);
+      final flushed = parser.flush().whereType<KeyResult>().map((r) => r.key);
+      expect(flushed.single.type, KeyType.runes);
+      expect(flushed.single.runes, [0x5d]);
+      expect(flushed.single.alt, isTrue);
+    });
+
+    test('cursor position report emits CursorPositionMsg, not F3', () {
+      final results = parser.parseAll('\x1b[24;10R'.codeUnits);
+      expect(
+        _snapshot(results),
+        equals(_snapshot([MsgResult(const CursorPositionMsg(9, 23))])),
+      );
+    });
+
+    test('bare CSI R still parses as F3', () {
+      final keys = parser.parse('\x1b[R'.codeUnits);
+      expect(keys.single.type, KeyType.f3);
+    });
+
+    test('ambiguous CSI 1;5R emits Ctrl+F3 and CursorPositionMsg like UV', () {
+      final results = parser.parseAll('\x1b[1;5R'.codeUnits);
+      expect(
+        _snapshot(results),
+        equals(
+          _snapshot([
+            KeyResult(const Key(KeyType.f3, ctrl: true)),
+            MsgResult(const CursorPositionMsg(4, 0)),
+          ]),
+        ),
+      );
+    });
+
+    test('SGR wheel button 66 is wheelLeft and 67 is wheelRight', () {
+      final left = parser.parseAll('\x1b[<66;7;4M'.codeUnits);
+      expect(
+        _snapshot(left),
+        equals(
+          _snapshot([
+            MsgResult(
+              const MouseMsg(
+                x: 6,
+                y: 3,
+                button: MouseButton.wheelLeft,
+                action: MouseAction.press,
+              ),
+            ),
+          ]),
+        ),
+      );
+
+      final right = parser.parseAll('\x1b[<67;7;4M'.codeUnits);
+      expect(
+        _snapshot(right),
+        equals(
+          _snapshot([
+            MsgResult(
+              const MouseMsg(
+                x: 6,
+                y: 3,
+                button: MouseButton.wheelRight,
+                action: MouseAction.press,
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
+
+    test('X10 wheel button 66 is wheelLeft', () {
+      final results = parser.parseAll([
+        0x1b,
+        0x5b,
+        0x4d,
+        32 + 66,
+        32 + 7,
+        32 + 4,
+      ]);
+      expect(
+        _snapshot(results),
+        equals(
+          _snapshot([
+            MsgResult(
+              const MouseMsg(
+                x: 6,
+                y: 3,
+                button: MouseButton.wheelLeft,
+                action: MouseAction.press,
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
+
     test('clear empties buffer', () {
       // Start an incomplete sequence
       parser.parse([0x1b]);
@@ -456,6 +587,15 @@ void main() {
       ('SGR mouse wheel', '\x1b[<64;7;4M'.codeUnits),
       ('X10 mouse press', [0x1b, 0x5b, 0x4d, 0x20, 0x21, 0x21]),
       ('bracketed paste', '\x1b[200~hello\nworld\x1b[201~'.codeUnits),
+      ('bracketed paste unicode', utf8.encode('\x1b[200~héllo→\x1b[201~')),
+      ('OSC BEL then char', '\x1b]0;hi\x07a'.codeUnits),
+      ('OSC ST then char', '\x1b]0;hi\x1b\\a'.codeUnits),
+      ('cursor position report', '\x1b[24;10R'.codeUnits),
+      ('ambiguous modified F3 CPR', '\x1b[1;5R'.codeUnits),
+      ('bare F3 CSI R', '\x1b[R'.codeUnits),
+      ('SGR wheel left', '\x1b[<66;7;4M'.codeUnits),
+      ('SGR wheel right', '\x1b[<67;7;4M'.codeUnits),
+      ('X10 wheel left', [0x1b, 0x5b, 0x4d, 32 + 66, 32 + 7, 32 + 4]),
       ('ctrl+c', [0x03]),
       ('plain unicode é', utf8.encode('é')),
       ('plain unicode emoji', utf8.encode('😀')),

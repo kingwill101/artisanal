@@ -1,8 +1,9 @@
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../../example/tooltip_trace/main.dart' as example;
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('tooltip trace showcase renders target and state panels', () async {

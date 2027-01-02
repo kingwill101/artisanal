@@ -50,7 +50,7 @@ abstract final class Ansi {
   /// Supported:
   /// - CSI: `ESC [ ... <final>`
   /// - OSC: `ESC ] ... (BEL|ST)`
-  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... ST`
+  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... (BEL|ST)`
   /// - 2-byte ESC sequences (fallback)
   static int consumeEscapeSequence(String text, int index) {
     if (index < 0 || index >= text.length) return index;
@@ -85,13 +85,14 @@ abstract final class Ansi {
         }
         return text.length;
 
-      case 0x50: // DCS: ESC P ... ST
-      case 0x5f: // APC: ESC _ ... ST
-      case 0x5e: // PM:  ESC ^ ... ST
-      case 0x58: // SOS: ESC X ... ST
+      case 0x50: // DCS: ESC P ... (BEL|ST)
+      case 0x5f: // APC: ESC _ ... (BEL|ST)
+      case 0x5e: // PM:  ESC ^ ... (BEL|ST)
+      case 0x58: // SOS: ESC X ... (BEL|ST)
         var j = index + 2;
         while (j < text.length) {
           final cu = text.codeUnitAt(j);
+          if (cu == 0x07) return j + 1; // BEL
           if (cu == 0x1b &&
               j + 1 < text.length &&
               text.codeUnitAt(j + 1) == 0x5c) {
@@ -748,11 +749,15 @@ abstract final class Ansi {
   /// Supports CSI, OSC, DCS, and common control sequences.
   static final ansiPattern = RegExp(
     r'(?:'
-    // 7-bit CSI: ESC [ ... <final>
-    r'\x1b\[[0-9;:]*[ -/]*[@-~]'
+    // 7-bit CSI: ESC [ ... <final>. The span ends at the first final
+    // byte (0x40-0x7E), matching consumeEscapeSequence, so private-mode
+    // prefixes (? < = >) and every other parameter/intermediate byte are
+    // consumed; an unterminated CSI (no final byte) never matches and
+    // stays text.
+    r'\x1b\[.*?[@-~]'
     r'|'
-    // 8-bit CSI: CSI ... <final> (0x9B)
-    r'\x9b[0-9;:]*[ -/]*[@-~]'
+    // 8-bit CSI: CSI ... <final> (0x9B), same final-byte rule.
+    r'\x9b.*?[@-~]'
     r'|'
     // 7-bit OSC: ESC ] ... (BEL | ST)
     r'\x1b\].*?(?:\x07|\x1b\\)'
@@ -760,11 +765,11 @@ abstract final class Ansi {
     // 8-bit OSC: OSC ... (BEL | ST) (0x9D ... 0x9C)
     r'\x9d.*?(?:\x07|\x9c)'
     r'|'
-    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... ST
-    r'\x1b(?:P|X|\^|_).*?\x1b\\'
+    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... (BEL | ST)
+    r'\x1b(?:P|X|\^|_).*?(?:\x07|\x1b\\)'
     r'|'
-    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... ST (0x9C)
-    r'[\x90\x98\x9e\x9f].*?\x9c'
+    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... (BEL | ST) (0x9C)
+    r'[\x90\x98\x9e\x9f].*?(?:\x07|\x9c)'
     r'|'
     // Character set selection (ESC ( or ESC ) ...)
     r'\x1b[()][AB012]'
@@ -777,13 +782,72 @@ abstract final class Ansi {
 
   /// Strips all ANSI escape sequences from a string.
   static String stripAnsi(String text) {
+    // Fast path: the pattern only matches ESC- or C1-started
+    // sequences, so strings with neither (the common case in
+    // render-hot measurement loops) skip the regex entirely.
+    var needsStrip = false;
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        needsStrip = true;
+        break;
+      }
+    }
+    if (!needsStrip) return text;
     return text.replaceAll(ansiPattern, '');
   }
 
   /// Calculates the visible width of a string (excluding ANSI sequences).
   static int visibleLength(String text) {
-    final stripped = _stringForVisibleMeasurement(text);
-    return maxLineWidth(stripped);
+    // Fast path: every ansiPattern alternative starts with ESC or a C1
+    // introducer, so with neither present the regex replacement below is
+    // the identity (Kitty/Sixel display widths also start with ESC/C1).
+    // Pure ASCII then reduces to counting printable units per line:
+    // stringWidth counts 0x20-0x7E as 1 and all other ASCII (tab, CR,
+    // BEL, DEL, ...) as 0, and maxLineWidth only splits on '\n' (a lone
+    // '\r' stays in its line at width 0, so CRLF normalization cannot
+    // change the maximum). Non-ASCII without ESC/C1 delegates to the
+    // same maxLineWidth the regex path feeds, preserving grapheme
+    // widths (CJK, ZWJ emoji, combining marks) exactly.
+    var maxWidth = 0;
+    var lineWidth = 0;
+    var isAscii = true;
+    var pieceStart = 0;
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        // Pure-ASCII prefix: ASCII units never hit a grapheme-fallback
+        // trigger or spacing block, so [lineWidth] is already the exact
+        // in-progress piece width and the span scanner can seed from it
+        // instead of rescanning the prefix. A non-ASCII prefix rescans
+        // from 0 in the fused pass below; keeping the gatekeeper loop
+        // free of runeWidth work preserves the maxLineWidth delegation
+        // (and its string-width cache) for ESC-free non-ASCII inputs.
+        if (isAscii) {
+          return _visibleLengthWithSpans(
+            text,
+            seedMaxWidth: maxWidth,
+            seedPieceWidth: lineWidth,
+            seedPieceStart: pieceStart,
+            seedScan: i,
+          );
+        }
+        return _visibleLengthWithSpans(text);
+      }
+      if (cu >= 0x80) {
+        isAscii = false;
+        continue;
+      }
+      if (cu == 0x0a) {
+        if (lineWidth > maxWidth) maxWidth = lineWidth;
+        lineWidth = 0;
+        pieceStart = i + 1;
+      } else if (cu >= 0x20 && cu < 0x7f) {
+        lineWidth++;
+      }
+    }
+    if (!isAscii) return maxLineWidth(text);
+    return lineWidth > maxWidth ? lineWidth : maxWidth;
   }
 
   static String _stringForVisibleMeasurement(String text) {
@@ -794,6 +858,397 @@ abstract final class Ansi {
       return displayWidth > 0 ? ' ' * displayWidth : '';
     });
   }
+
+  // Single fused ESC/C1 measurement pass: one index walk over [text]
+  // that finds [ansiPattern]-equivalent spans (see [_ansiPatternSpanEnd]),
+  // splits plain pieces on '\n' outside spans, and accumulates each
+  // piece's width as it goes, instead of rescanning every plain range
+  // once to find spans, again to split lines, and again to measure. A
+  // newline inside a consumed span does not split lines, matching the
+  // old replace-then-measure semantics. Pieces with no grapheme-fallback
+  // trigger sum [runeWidth] in place exactly like the simple path in
+  // stringWidth; a piece with a trigger falls back to stringWidth on
+  // that piece's substring only. The seed parameters carry a pure-ASCII
+  // prefix already measured by [visibleLength] (its width, start index,
+  // and scan position); ASCII units never trigger or spacing-block, so
+  // the seeded piece state is complete, and any later trigger in the
+  // same piece still measures the whole piece substring from its start.
+  //
+  // Two boundary cases can make per-piece measurement differ from
+  // measuring the stripped string as a whole, and both fall back to the
+  // legacy stripped measurement for the whole input (values identical,
+  // rare in practice): a grapheme cluster stranded across a span
+  // boundary (see [_isRiskySpanBoundary]), and a line mixing a
+  // grapheme-trigger piece with a spacing-mark piece (stringWidth picks
+  // its measurement mode per whole line, so the simple per-piece sum
+  // would not match the grapheme mode the stripped line would use).
+  static int _visibleLengthWithSpans(
+    String text, {
+    int seedMaxWidth = 0,
+    int seedPieceWidth = 0,
+    int seedPieceStart = 0,
+    int seedScan = 0,
+  }) {
+    final length = text.length;
+    var maxWidth = seedMaxWidth;
+    var lineWidth = 0;
+    int? linePrevRune;
+    var sawTrigger = false;
+    var sawSpacingBlock = false;
+    var pieceStart = seedPieceStart;
+    var pieceWidth = seedPieceWidth;
+    var pieceTrigger = false;
+    var pieceSpacingBlock = false;
+    var pieceCheckBoundary = false;
+    int? pieceBoundaryPrevRune;
+
+    var i = seedScan;
+    while (true) {
+      // Printable-ASCII run: every terminator (newline, ESC, controls,
+      // DEL, non-ASCII) falls outside 0x20-0x7E, so this tight loop
+      // absorbs the editor-majority plain text in the fused pass. A
+      // trigger piece still scans the run, just without counting.
+      if (!pieceTrigger) {
+        while (i < length) {
+          final cu = text.codeUnitAt(i);
+          if (cu < 0x20 || cu >= 0x7f) break;
+          pieceWidth++;
+          i++;
+        }
+      } else {
+        while (i < length) {
+          final cu = text.codeUnitAt(i);
+          if (cu < 0x20 || cu >= 0x7f) break;
+          i++;
+        }
+      }
+      if (i >= length) break;
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x0a) {
+        if (i > pieceStart) {
+          final boundaryPrevRune = pieceBoundaryPrevRune;
+          if (pieceCheckBoundary &&
+              boundaryPrevRune != null &&
+              _isRiskySpanBoundary(
+                boundaryPrevRune,
+                _firstRune(text, pieceStart, i),
+              )) {
+            return maxLineWidth(_stringForVisibleMeasurement(text));
+          }
+          final int width;
+          if (pieceTrigger) {
+            sawTrigger = true;
+            width = stringWidth(text.substring(pieceStart, i));
+          } else {
+            if (pieceSpacingBlock) sawSpacingBlock = true;
+            width = pieceWidth;
+          }
+          if (sawTrigger && sawSpacingBlock) {
+            return maxLineWidth(_stringForVisibleMeasurement(text));
+          }
+          lineWidth += width;
+          linePrevRune = _lastRune(text, pieceStart, i);
+        }
+        if (lineWidth > maxWidth) maxWidth = lineWidth;
+        lineWidth = 0;
+        linePrevRune = null;
+        pieceStart = i + 1;
+        pieceWidth = 0;
+        pieceTrigger = false;
+        pieceSpacingBlock = false;
+        pieceCheckBoundary = false;
+        pieceBoundaryPrevRune = null;
+        i++;
+        continue;
+      }
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        final end = _ansiPatternSpanEnd(text, i);
+        if (end > 0) {
+          if (i > pieceStart) {
+            final boundaryPrevRune = pieceBoundaryPrevRune;
+            if (pieceCheckBoundary &&
+                boundaryPrevRune != null &&
+                _isRiskySpanBoundary(
+                  boundaryPrevRune,
+                  _firstRune(text, pieceStart, i),
+                )) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            final int width;
+            if (pieceTrigger) {
+              sawTrigger = true;
+              width = stringWidth(text.substring(pieceStart, i));
+            } else {
+              if (pieceSpacingBlock) sawSpacingBlock = true;
+              width = pieceWidth;
+            }
+            if (sawTrigger && sawSpacingBlock) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            lineWidth += width;
+            linePrevRune = _lastRune(text, pieceStart, i);
+          }
+          final displayWidth = _spanDisplayWidth(text, i, end);
+          if (displayWidth > 0) {
+            final prevRune = linePrevRune;
+            if (prevRune != null && _isRiskySpanBoundary(prevRune, 0x20)) {
+              return maxLineWidth(_stringForVisibleMeasurement(text));
+            }
+            lineWidth += displayWidth;
+            linePrevRune = 0x20;
+          }
+          pieceStart = end;
+          pieceWidth = 0;
+          pieceTrigger = false;
+          pieceSpacingBlock = false;
+          pieceCheckBoundary = true;
+          pieceBoundaryPrevRune = linePrevRune;
+          i = end;
+          continue;
+        }
+        // Unmatched ESC/C1 stays plain text and counts 0 either way
+        // (ESC is an ASCII control; a C1 has runeWidth 0, no trigger).
+        i++;
+        continue;
+      }
+      if (cu >= 0x80 && !pieceTrigger) {
+        if (_needsGraphemeFallback(cu)) {
+          pieceTrigger = true;
+        } else {
+          pieceWidth += runeWidth(cu);
+          if (_isSpacingMarkBlock(cu)) pieceSpacingBlock = true;
+        }
+      }
+      // Remaining units here are ASCII controls and DEL: width 0.
+      i++;
+    }
+    if (length > pieceStart) {
+      final boundaryPrevRune = pieceBoundaryPrevRune;
+      if (pieceCheckBoundary &&
+          boundaryPrevRune != null &&
+          _isRiskySpanBoundary(
+            boundaryPrevRune,
+            _firstRune(text, pieceStart, length),
+          )) {
+        return maxLineWidth(_stringForVisibleMeasurement(text));
+      }
+      final int width;
+      if (pieceTrigger) {
+        sawTrigger = true;
+        width = stringWidth(text.substring(pieceStart, length));
+      } else {
+        if (pieceSpacingBlock) sawSpacingBlock = true;
+        width = pieceWidth;
+      }
+      if (sawTrigger && sawSpacingBlock) {
+        return maxLineWidth(_stringForVisibleMeasurement(text));
+      }
+      lineWidth += width;
+    }
+    return lineWidth > maxWidth ? lineWidth : maxWidth;
+  }
+
+  /// End (exclusive) of the [ansiPattern] span starting at [index], or -1
+  /// when no alternative matches there. This deliberately mirrors the
+  /// pattern rather than [consumeEscapeSequence], whose semantics diverge:
+  /// unterminated CSI/OSC/DCS spans consume to end-of-text there but never
+  /// match here (the text stays visible), generic 2-byte ESC sequences and
+  /// SS3 are consumed there but stay text here, charset selection is 2
+  /// units there but 3 here, and C1 introducers match here but not there.
+  static int _ansiPatternSpanEnd(String text, int index) {
+    final cu = text.codeUnitAt(index);
+    if (cu == 0x9b) return _scanCsiEnd(text, index + 1);
+    if (cu == 0x9d) return _scanStringEnd8(text, index + 1);
+    if (cu == 0x90 || cu == 0x98 || cu == 0x9e || cu == 0x9f) {
+      return _scanStringEnd8(text, index + 1);
+    }
+    if (cu != 0x1b || index + 1 >= text.length) return -1;
+    final next = text.codeUnitAt(index + 1);
+    switch (next) {
+      case 0x5b: // ESC [
+        return _scanCsiEnd(text, index + 2);
+      case 0x5d: // ESC ]
+      case 0x50: // ESC P
+      case 0x58: // ESC X
+      case 0x5e: // ESC ^
+      case 0x5f: // ESC _
+        return _scanStringEnd7(text, index + 2);
+      case 0x28: // ESC (
+      case 0x29: // ESC )
+        if (index + 2 < text.length) {
+          final third = text.codeUnitAt(index + 2);
+          if (third == 0x41 ||
+              third == 0x42 ||
+              (third >= 0x30 && third <= 0x32)) {
+            return index + 3;
+          }
+        }
+        return -1;
+      case 0x37: // ESC 7
+      case 0x38: // ESC 8
+        return index + 2;
+      default:
+        return -1;
+    }
+  }
+
+  static int _scanCsiEnd(String text, int j) {
+    while (j < text.length) {
+      final cu = text.codeUnitAt(j);
+      if (cu >= 0x40 && cu <= 0x7e) return j + 1;
+      j++;
+    }
+    return -1;
+  }
+
+  static int _scanStringEnd7(String text, int j) {
+    while (j < text.length) {
+      final cu = text.codeUnitAt(j);
+      if (cu == 0x07) return j + 1;
+      if (cu == 0x1b &&
+          j + 1 < text.length &&
+          text.codeUnitAt(j + 1) == 0x5c) {
+        return j + 2;
+      }
+      j++;
+    }
+    return -1;
+  }
+
+  static int _scanStringEnd8(String text, int j) {
+    while (j < text.length) {
+      final cu = text.codeUnitAt(j);
+      if (cu == 0x07 || cu == 0x9c) return j + 1;
+      j++;
+    }
+    return -1;
+  }
+
+  static int _spanDisplayWidth(String text, int start, int end) {
+    final first = text.codeUnitAt(start);
+    if (first == 0x1b && end > start + 2) {
+      final second = text.codeUnitAt(start + 1);
+      if (second == 0x5f && text.codeUnitAt(start + 2) == 0x47) {
+        // Kitty APC: parse via the existing helper on this span only.
+        return _displayControlWidth(text.substring(start, end));
+      }
+      if (second == 0x50 && text.codeUnitAt(start + 2) == 0x71) {
+        // Sixel DCS: a matched span always ends BEL/ST here, and the
+        // kitty check cannot match this prefix, so the width is 1
+        // exactly as _sixelDisplayWidth on the span would report.
+        return 1;
+      }
+    } else if (first == 0x9f && end > start + 1) {
+      if (text.codeUnitAt(start + 1) == 0x47) {
+        return _displayControlWidth(text.substring(start, end));
+      }
+    } else if (first == 0x90 && end > start + 1) {
+      if (text.codeUnitAt(start + 1) == 0x71) return 1;
+    }
+    return 0;
+  }
+
+  static int _firstRune(String text, int start, int end) {
+    final cu = text.codeUnitAt(start);
+    if (cu >= 0xd800 && cu <= 0xdbff && start + 1 < end) {
+      final lo = text.codeUnitAt(start + 1);
+      if (lo >= 0xdc00 && lo <= 0xdfff) {
+        return 0x10000 + ((cu - 0xd800) << 10) + (lo - 0xdc00);
+      }
+    }
+    return cu;
+  }
+
+  static int _lastRune(String text, int start, int end) {
+    final cu = text.codeUnitAt(end - 1);
+    if (cu >= 0xdc00 && cu <= 0xdfff && end - 2 >= start) {
+      final hi = text.codeUnitAt(end - 2);
+      if (hi >= 0xd800 && hi <= 0xdbff) {
+        return 0x10000 + ((hi - 0xd800) << 10) + (cu - 0xdc00);
+      }
+    }
+    return cu;
+  }
+
+  // Mirrors the private trigger check in unicode/width.dart so the
+  // per-piece [runeWidth] sum matches stringWidth's simple path exactly;
+  // pieces hitting a trigger are measured by stringWidth instead.
+  static bool _needsGraphemeFallback(int cu) {
+    return (cu >= 0xd800 && cu <= 0xdfff) ||
+        cu == 0x200c ||
+        cu == 0x200d ||
+        (cu >= 0xfe00 && cu <= 0xfe0f) ||
+        cu == 0x20e3;
+  }
+
+  /// True when a grapheme cluster could continue across a span boundary
+  /// between virtual runes [before] and [after] in the stripped string
+  /// (combining/extend/ZWJ/variation/ modifier followers, a Prepend
+  /// before-rune, regional-indicator pairing, Hangul jamo sequences, or
+  /// spacing-mark/Indic blocks). Callers fall back to the legacy stripped
+  /// measurement when this reports true.
+  static bool _isRiskySpanBoundary(int before, int after) {
+    if (after == 0x0a || before == 0x0a) return false;
+    if (_isPrependRune(before)) return true;
+    if (_isRegionalIndicatorRune(before) &&
+        _isRegionalIndicatorRune(after)) {
+      return true;
+    }
+    if (after == 0x200c || after == 0x200d) return true;
+    if (before == 0x200d && after >= 0x80) return true;
+    if (after < 0x80) return false;
+    if (after == 0x20e3 ||
+        (after >= 0xfe00 && after <= 0xfe0f) ||
+        (after >= 0xe0100 && after <= 0xe01ef) ||
+        (after >= 0x1f3fb && after <= 0x1f3ff) ||
+        (after >= 0xe0020 && after <= 0xe007f)) {
+      return true;
+    }
+    if (runeWidth(after) == 0) return true;
+    if (_isHangulJamoRune(after)) return true;
+    if (_isSpacingMarkBlock(after)) return true;
+    return false;
+  }
+
+  static bool _isRegionalIndicatorRune(int r) =>
+      r >= 0x1f1e6 && r <= 0x1f1ff;
+
+  static bool _isHangulJamoRune(int r) =>
+      (r >= 0x1100 && r <= 0x11ff) ||
+      (r >= 0xa960 && r <= 0xa97f) ||
+      (r >= 0xd7b0 && r <= 0xd7ff);
+
+  // Prepend code points never break before the following rune (GB9b).
+  // Common ranges only; an unlisted prepend rune at a span boundary is
+  // the one known residual gap in the boundary guard above.
+  static bool _isPrependRune(int r) =>
+      (r >= 0x0600 && r <= 0x0605) ||
+      r == 0x06dd ||
+      r == 0x070f ||
+      (r >= 0x0890 && r <= 0x0891) ||
+      r == 0x08e2 ||
+      r == 0x0b01 ||
+      r == 0x110bd ||
+      (r >= 0x111c2 && r <= 0x111c5) ||
+      (r >= 0x114b0 && r <= 0x114b2) ||
+      (r >= 0x16af0 && r <= 0x16af4) ||
+      (r >= 0x16b30 && r <= 0x16b36);
+
+  // Blocks whose runes include spacing marks (Mc) and Indic linkers:
+  // clusters there can absorb a following rune's width, so a span
+  // boundary before one is risky, and a trigger elsewhere in the input
+  // makes the simple per-piece sum suspect for such pieces.
+  static bool _isSpacingMarkBlock(int r) =>
+      (r >= 0x0900 && r <= 0x0dff) ||
+      (r >= 0x0f00 && r <= 0x0fff) ||
+      (r >= 0x1000 && r <= 0x109f) ||
+      (r >= 0x1780 && r <= 0x17ff) ||
+      (r >= 0x1800 && r <= 0x18af) ||
+      (r >= 0x1a00 && r <= 0x1aff) ||
+      (r >= 0x1b00 && r <= 0x1bff) ||
+      (r >= 0xa800 && r <= 0xafff) ||
+      (r >= 0x11000 && r <= 0x11fff) ||
+      (r >= 0x16f00 && r <= 0x16f9f);
 
   static int _displayControlWidth(String sequence) {
     final kittyWidth = _kittyGraphicsDisplayWidth(sequence);
@@ -834,7 +1289,13 @@ abstract final class Ansi {
     if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x1b\\')) {
       start = 3;
       end = sequence.length - 2;
+    } else if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x07')) {
+      start = 3;
+      end = sequence.length - 1;
     } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x9c')) {
+      start = 2;
+      end = sequence.length - 1;
+    } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x07')) {
       start = 2;
       end = sequence.length - 1;
     } else {
@@ -848,10 +1309,12 @@ abstract final class Ansi {
   }
 
   static int _sixelDisplayWidth(String sequence) {
-    if (sequence.startsWith('\x1bPq') && sequence.endsWith('\x1b\\')) {
+    if (sequence.startsWith('\x1bPq') &&
+        (sequence.endsWith('\x1b\\') || sequence.endsWith('\x07'))) {
       return 1;
     }
-    if (sequence.startsWith('\x90q') && sequence.endsWith('\x9c')) {
+    if (sequence.startsWith('\x90q') &&
+        (sequence.endsWith('\x9c') || sequence.endsWith('\x07'))) {
       return 1;
     }
     return 0;

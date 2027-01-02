@@ -510,10 +510,9 @@ TextAreaStyles defaultTextAreaStyles() {
   );
 }
 
-class TextAreaPasteMsg extends Msg {
-  TextAreaPasteMsg(this.content);
-  final String content;
-}
+/// Alias for the runtime's canonical [PasteMsg]; retained for source
+/// compatibility with existing textarea paste callers.
+typedef TextAreaPasteMsg = PasteMsg;
 
 class TextAreaPasteErrorMsg extends Msg {
   TextAreaPasteErrorMsg(this.error);
@@ -1125,6 +1124,18 @@ class TextAreaModel extends ViewComponent {
   List<TextDecorationRange> _decorations = const [];
   _TextDecorationIntervalIndex _decorationIndex =
       _TextDecorationIntervalIndex.fromDecorations(const []);
+
+  /// Cache of [_segmentDecorationRanges] results keyed by segment
+  /// bounds. Every view() re-segments the visible lines, and each
+  /// segment re-queries the interval index and re-sorts its matches
+  /// by paint order; the result only depends on the decoration index
+  /// and the bounds, so it is reused until either changes. The index
+  /// is rebuilt on every decoration-layer mutation, and the document
+  /// revision covers edits that shift offsets under a reused index.
+  Map<(int, int), List<({int start, int end, String styleKey})>>
+  _segmentDecorationCache = {};
+  _TextDecorationIntervalIndex? _segmentDecorationCacheIndex;
+  int _segmentDecorationCacheRevision = -1;
   List<TextLineDecoration> _lineDecorations = const [];
   Map<int, List<TextLineDecoration>> _lineDecorationsByRow = const {};
   TextDocumentChange? _lastDocumentChange;
@@ -2855,6 +2866,18 @@ class TextAreaModel extends ViewComponent {
       return const [];
     }
 
+    final index = _decorationIndex;
+    final revision = _document.revision;
+    if (!identical(_segmentDecorationCacheIndex, index) ||
+        _segmentDecorationCacheRevision != revision) {
+      _segmentDecorationCache = {};
+      _segmentDecorationCacheIndex = index;
+      _segmentDecorationCacheRevision = revision;
+    }
+    final cacheKey = (segmentStartOffset, segmentEndOffset);
+    final cached = _segmentDecorationCache[cacheKey];
+    if (cached != null) return cached;
+
     final ranges = <({int start, int end, String styleKey})>[];
     for (final indexed in _decorationIndex.overlapping(
       segmentStartOffset,
@@ -2874,7 +2897,17 @@ class TextAreaModel extends ViewComponent {
       ));
     }
 
-    return ranges;
+    final result = List<({int start, int end, String styleKey})>.unmodifiable(
+      ranges,
+    );
+    // Bound the cache: scrolling churns segment keys, and a stale
+    // hit is impossible (index identity + revision gate above), so
+    // dropping everything is always safe.
+    if (_segmentDecorationCache.length >= 1024) {
+      _segmentDecorationCache.clear();
+    }
+    _segmentDecorationCache[cacheKey] = result;
+    return result;
   }
 
   String? _decorationStyleKeyForColumn(
@@ -4913,13 +4946,7 @@ class TextAreaModel extends ViewComponent {
   (TextAreaModel, Cmd?) _updateRaw(Msg msg) {
     return _runEditFrame(() {
       switch (msg) {
-        case TextAreaPasteMsg(:final content):
-          _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
-          return (this, _pasteContent(content));
         case PasteMsg(:final content):
-          _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
-          return (this, _pasteContent(content));
-        case PasteTextMsg(:final content):
           _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
           return (this, _pasteContent(content));
         case _TextAreaPasteChunkMsg():
@@ -5227,14 +5254,18 @@ class TextAreaModel extends ViewComponent {
           }
 
           if (key.type == KeyType.runes && key.runes.isNotEmpty) {
-            final rune = key.runes.first;
-            if (rune == 0x0a) {
-              executeCommand(EditorCommandIds.insertLineBreak);
-            } else {
-              executeCommand(
-                EditorCommandIds.insertText,
-                argument: String.fromCharCode(rune),
-              );
+            // IME/dead-key/ZWJ sequences arrive as several runes in
+            // one message; insert them all, filtering control runes
+            // (mirrors TextInputModel's rune loop).
+            for (final rune in key.runes) {
+              if (rune == 0x0a) {
+                executeCommand(EditorCommandIds.insertLineBreak);
+              } else if (rune >= 0x20 && rune != 0x7F) {
+                executeCommand(
+                  EditorCommandIds.insertText,
+                  argument: String.fromCharCode(rune),
+                );
+              }
             }
             return (this, null);
           }

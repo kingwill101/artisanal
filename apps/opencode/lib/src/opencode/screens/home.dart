@@ -18,6 +18,7 @@ import '../widgets/footer_bar.dart';
 import '../widgets/logo_widget.dart';
 import '../widgets/prompt_input.dart';
 import '../widgets/tips_widget.dart';
+import '../widgets/scanner_controller.dart';
 
 /// The home / landing view before a chat session starts.
 class HomeView extends w.StatefulWidget {
@@ -33,12 +34,12 @@ class HomeView extends w.StatefulWidget {
 
   final ChatModel model;
   final String statusHint;
-  final w.TextFieldController? promptController;
+  final w.TextEditingController? promptController;
   final w.TextChangedCallback? onInputChanged;
 
   /// Called when the user submits text from the prompt.
   final void Function(String text)? onSubmit;
-  final w.SpinnerController? scanner;
+  final ScannerController? scanner;
 
   @override
   w.State createState() => _HomeViewState();

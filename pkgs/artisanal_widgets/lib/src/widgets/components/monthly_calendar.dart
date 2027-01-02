@@ -3,6 +3,11 @@ import 'package:artisanal/style.dart' show Color, DotChars, Style;
 import '_component_foundation.dart';
 
 /// A compact month calendar with independently styled dates and markers.
+///
+/// Display-only: this widget renders the month grid and exposes no
+/// selection callback, gesture handling, or keyboard interaction —
+/// [selectedDate] only styles a day. Hosts that need date picking
+/// compose their own focus and gesture handling around it.
 class MonthlyCalendar extends StatelessWidget {
   /// Creates a month calendar containing [month].
   MonthlyCalendar({
@@ -64,15 +69,17 @@ class MonthlyCalendar extends StatelessWidget {
 
     final normal = dayStyle ?? theme.bodyMedium;
     final outside =
-        outsideStyle ?? (copyStyle(normal)..foreground(theme.muted));
+        outsideStyle ??
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(theme.muted));
     final todayCell =
         todayStyle ??
-        (copyStyle(normal)
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(theme.primary)
           ..bold());
     final selectedCell =
         selectedStyle ??
-        (copyStyle(normal)
+        (copyStyle(normal, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(theme.onPrimary)
           ..background(theme.primary)
           ..bold());
@@ -142,7 +149,8 @@ class MonthlyCalendar extends StatelessWidget {
     if (isToday) style = todayCell;
     if (isSelected) style = selectedCell;
     if (marker != null && markerColor != null && !isSelected) {
-      style = copyStyle(style)..foreground(markerColor!);
+      style = copyStyle(style, hasDarkBackground: style.hasDarkBackground)
+        ..foreground(markerColor!);
     }
     return Text(value, style: style);
   }

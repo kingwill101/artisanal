@@ -1,5 +1,5 @@
 // Error Recovery Example
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates the global error boundary in WidgetApp. Unhandled exceptions
 // during update/build no longer crash the TUI. Instead, an error screen is
@@ -81,7 +81,7 @@ class _ErrorRecoveryDemoState extends w.State<ErrorRecoveryDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     final menuItems = <w.Widget>[];

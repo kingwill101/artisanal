@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/text-field/main.dart
 
 import 'package:artisanal/style.dart';
@@ -21,14 +21,14 @@ class TextFieldDemo extends w.StatefulWidget {
 class _TextFieldDemoState extends w.State<TextFieldDemo> {
   final w.FocusController _focus = w.FocusController();
   final w.WidgetScrollController _scrollController = w.WidgetScrollController();
-  final w.TextFieldController _nameController = w.TextFieldController();
-  final w.TextFieldController _roleController = w.TextFieldController();
+  final w.TextEditingController _nameController = w.TextEditingController();
+  final w.TextEditingController _roleController = w.TextEditingController();
   String _name = '';
   String _role = '';
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     return w.FocusScope(
       key: const w.Key('text-field-demo-scope'),
       controller: _focus,
@@ -46,31 +46,31 @@ class _TextFieldDemoState extends w.State<TextFieldDemo> {
             trackUsesBackground: true,
             thumbUsesBackground: true,
             trackGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#2f363d')
                   : const BasicColor('#e3e7eb'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#1f252a')
                   : const BasicColor('#d3d9e0'),
             ),
             thumbGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#3fb2ff')
                   : const BasicColor('#2f7df6'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#7c5cff')
                   : const BasicColor('#6e55f5'),
             ),
             hoverThumbGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#79ddff')
                   : const BasicColor('#4f93ff'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#b18bff')
                   : const BasicColor('#836bff'),
             ),
             hoverThumbChar: ' ',
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: _scrollController,
               handleKeys: true,
               child: w.Column(

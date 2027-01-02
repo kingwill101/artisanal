@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:artisanal_widgets/artisanal_widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/app.dart';
 
 void main() {
   group('ReloadFileWatcher', () {

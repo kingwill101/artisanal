@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:artisanal/style.dart';
 import 'package:artisanal/terminal.dart' show Ansi;
 
-import '../theme/theme.dart' show Theme, currentTheme;
+import '../theme/theme.dart' show Theme;
 
 typedef SelectionPoint = ({int x, int y});
 
@@ -17,9 +17,17 @@ Style selectionHighlightStyleForTheme(Theme theme) {
       .foreground(theme.resolvedOnHighlight);
 }
 
-/// Default selection highlight style using the current global theme.
-Style get selectionHighlightStyle =>
-    selectionHighlightStyleForTheme(currentTheme);
+/// Default selection highlight style for the given brightness.
+///
+/// Used by the free `applySelectionHighlighting` helpers when no
+/// explicit highlight style is passed; prefers passing an explicit
+/// style from the caller's theme. Detached callers (no ambient theme)
+/// pass their known brightness via `hasDarkBackground`; null falls
+/// back to dark.
+Style selectionHighlightStyleForBrightness({bool? hasDarkBackground}) =>
+    selectionHighlightStyleForTheme(
+      Theme.adaptive(hasDarkBackground: hasDarkBackground ?? true),
+    );
 
 /// Returns `(startX, endX)` for the word at the given position.
 (int, int) findWordAt(List<String> lines, int x, int y) {
@@ -176,12 +184,17 @@ int selectionCharIndexToCellColumn(String plain, int charIndex) {
 /// Applies selection highlighting to [lines].
 ///
 /// [offset] is the content-line index of the first line in the list.
+///
+/// When [highlightStyle] is omitted, the style resolves from
+/// [hasDarkBackground] (dark when null); in-tree callers should pass
+/// an explicit style resolved from their theme instead.
 List<String> applySelectionHighlighting(
   List<String> lines, {
   required int offset,
   required SelectionPoint? selectionStart,
   required SelectionPoint? selectionEnd,
   Style? highlightStyle,
+  bool? hasDarkBackground,
   List<int>? lineWidths,
   List<bool>? lineHasAnsi,
 }) {
@@ -196,7 +209,11 @@ List<String> applySelectionHighlighting(
   if (startY >= offset + lines.length) return lines;
 
   final result = <String>[];
-  final style = highlightStyle ?? selectionHighlightStyle;
+  final style =
+      highlightStyle ??
+      selectionHighlightStyleForBrightness(
+        hasDarkBackground: hasDarkBackground,
+      );
 
   for (var i = 0; i < lines.length; i++) {
     final lineIdx = i + offset;
@@ -250,6 +267,10 @@ List<String> applySelectionHighlighting(
 
 /// Applies selection highlighting to [lines], allowing per-line style
 /// overrides within the selected region.
+///
+/// When [highlightStyle] is omitted, the style resolves from
+/// [hasDarkBackground] (dark when null); in-tree callers should pass
+/// an explicit style resolved from their theme instead.
 List<String> applySelectionHighlightingWithRanges(
   List<String> lines, {
   required int offset,
@@ -257,6 +278,7 @@ List<String> applySelectionHighlightingWithRanges(
   required SelectionPoint? selectionEnd,
   required List<List<StyleRange>> lineHighlightRanges,
   Style? highlightStyle,
+  bool? hasDarkBackground,
   List<int>? lineWidths,
   List<bool>? lineHasAnsi,
 }) {
@@ -271,7 +293,11 @@ List<String> applySelectionHighlightingWithRanges(
   if (startY >= offset + lines.length) return lines;
 
   final result = <String>[];
-  final defaultStyle = highlightStyle ?? selectionHighlightStyle;
+  final defaultStyle =
+      highlightStyle ??
+      selectionHighlightStyleForBrightness(
+        hasDarkBackground: hasDarkBackground,
+      );
 
   for (var i = 0; i < lines.length; i++) {
     final lineIdx = i + offset;

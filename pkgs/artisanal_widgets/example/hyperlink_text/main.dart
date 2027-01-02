@@ -2,7 +2,7 @@
 
 import 'package:artisanal/style.dart' show Border;
 import 'package:artisanal/tui.dart' hide Frame;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 
 void main() async {
   final app = WidgetApp(HyperlinkTextShowcase());
@@ -19,7 +19,7 @@ class HyperlinkTextShowcase extends StatefulWidget {
 class _HyperlinkTextShowcaseState extends State<HyperlinkTextShowcase> {
   @override
   Widget build(BuildContext context) {
-    final theme = widget.theme;
+    final theme = ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return Container(

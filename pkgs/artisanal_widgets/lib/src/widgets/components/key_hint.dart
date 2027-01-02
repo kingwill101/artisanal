@@ -7,6 +7,10 @@ import 'frame.dart';
 ///
 /// Commonly used in status bars and help text to show available actions.
 ///
+/// Display-only apart from the optional mouse [onTap]: the hint never
+/// takes keyboard focus and has no keyboard activation path, so it
+/// cannot stand in for the shortcut it describes.
+///
 /// ```dart
 /// KeyHint(keyLabel: 'esc', description: 'interrupt')
 /// KeyHint(keyLabel: 'ctrl+p', description: 'commands')
@@ -68,10 +72,13 @@ class KeyHint extends StatelessWidget {
     final kFg = keyForeground ?? sbTheme?.keyForeground ?? theme.onSurface;
     final dFg = descriptionForeground ?? theme.muted;
 
-    final kStyle = copyStyle(keyStyle ?? sbTheme?.keyStyle ?? theme.labelSmall)
-      ..foreground(kFg);
+    final kStyle = copyStyle(
+      keyStyle ?? sbTheme?.keyStyle ?? theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(kFg);
     final dStyle = copyStyle(
       descriptionStyle ?? sbTheme?.labelStyle ?? theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
     )..foreground(dFg);
 
     final content = LayoutBuilder(

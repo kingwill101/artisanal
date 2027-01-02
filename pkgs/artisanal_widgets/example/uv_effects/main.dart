@@ -79,7 +79,7 @@ class _UvEffectsDemoState extends w.State<UvEffectsDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final selected = _effects[_selected];
 
     return w.Container(

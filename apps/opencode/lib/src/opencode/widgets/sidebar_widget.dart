@@ -10,6 +10,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 import '../models/chat_model.dart';
 import '../theme.dart';
+import './status_section.dart';
 
 class SidebarWidget extends w.StatelessWidget {
   SidebarWidget({
@@ -122,7 +123,7 @@ class SidebarWidget extends w.StatelessWidget {
   w.Widget _buildMcpSection() {
     final servers = model.mcpServers;
     final forceOpen = servers.length <= 2;
-    return w.StatusSection(
+    return StatusSection(
       title: 'MCP',
       count: servers.length,
       expanded: forceOpen || _sidebar.mcpExpanded,
@@ -134,12 +135,12 @@ class SidebarWidget extends w.StatelessWidget {
 
   w.Widget _mcpItem(McpServer server) {
     final status = switch (server.status) {
-      'connected' => w.ConnectionStatus.connected,
-      'failed' => w.ConnectionStatus.offline,
-      'disabled' => w.ConnectionStatus.disabled,
-      _ => w.ConnectionStatus.unknown,
+      'connected' => ConnectionStatus.connected,
+      'failed' => ConnectionStatus.offline,
+      'disabled' => ConnectionStatus.disabled,
+      _ => ConnectionStatus.unknown,
     };
-    return w.ConnectionBadge(
+    return ConnectionBadge(
       label: server.name,
       status: status,
       connectedColor: OC.success,
@@ -155,7 +156,7 @@ class SidebarWidget extends w.StatelessWidget {
   w.Widget _buildLspSection() {
     final servers = model.lspServers;
     final forceOpen = servers.length <= 2;
-    return w.StatusSection(
+    return StatusSection(
       title: 'LSP',
       count: servers.isEmpty ? null : servers.length,
       expanded: forceOpen || _sidebar.lspExpanded,
@@ -168,9 +169,9 @@ class SidebarWidget extends w.StatelessWidget {
 
   w.Widget _lspItem(LspServer server) {
     final status = server.status == 'connected'
-        ? w.ConnectionStatus.connected
-        : w.ConnectionStatus.offline;
-    return w.ConnectionBadge(
+        ? ConnectionStatus.connected
+        : ConnectionStatus.offline;
+    return ConnectionBadge(
       label: server.name,
       status: status,
       detail: '',
@@ -190,7 +191,7 @@ class SidebarWidget extends w.StatelessWidget {
   w.Widget _buildTodoSection() {
     final todos = model.todos;
     final forceOpen = todos.length <= 2;
-    return w.StatusSection(
+    return StatusSection(
       title: 'Todo',
       count: todos.length,
       expanded: forceOpen || _sidebar.todoExpanded,
@@ -236,7 +237,7 @@ class SidebarWidget extends w.StatelessWidget {
   w.Widget _buildFilesSection() {
     final files = model.modifiedFiles;
     final forceOpen = files.length <= 2;
-    return w.StatusSection(
+    return StatusSection(
       title: 'Modified Files',
       count: files.length,
       expanded: forceOpen || _sidebar.filesExpanded,

@@ -51,6 +51,7 @@ class RenderPadding extends RenderBox {
       padding: padding,
       width: size.width.toInt(),
       height: size.height.toInt(),
+      hasDarkBackground: brightnessOf(this),
     );
     _lastPaint = Layout.truncateLines(
       rendered,
@@ -75,6 +76,7 @@ class RenderPadding extends RenderBox {
       padding: padding,
       width: size.width.toInt(),
       height: size.height.toInt(),
+      hasDarkBackground: brightnessOf(this),
     );
     return Layout.truncateLines(rendered, size.width.toInt(), ellipsis: '');
   }

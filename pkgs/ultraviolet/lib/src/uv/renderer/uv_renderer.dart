@@ -532,6 +532,9 @@ final class UvTerminalRenderer extends TerminalRenderer {
   List<_HashEntry> _hashtab = const [];
   List<int> _oldnum = const [];
 
+  // Per-row hash-pair memo for _requiresCellDiff; grows with buffer height.
+  List<_CellDiffMemo?> _cellDiffMemo = const [];
+
   bool _exactScrollOnly = false;
 
   /// Restricts scroll optimization to verified one-row fullscreen shifts.
@@ -865,7 +868,8 @@ final class UvTerminalRenderer extends TerminalRenderer {
       var rowContainsSixel = false;
       for (var x = 0; x < newLine.length; x++) {
         final newCell = newLine.at(x);
-        if (newCell != null &&
+        if (!rowContainsSixel &&
+            newCell != null &&
             newCell.asciiCodeUnit == null &&
             terminal_graphics.mayContainTerminalGraphics(newCell.content) &&
             terminal_graphics.containsSixelDisplay(newCell.content)) {
@@ -1005,6 +1009,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
     _newhash = const [];
     _hashtab = const [];
     _oldnum = const [];
+    _cellDiffMemo = const [];
   }
 
   /// Releases the renderer-owned previous-frame buffer and transient state.
@@ -1023,6 +1028,7 @@ final class UvTerminalRenderer extends TerminalRenderer {
     _newhash = const [];
     _hashtab = const [];
     _oldnum = const [];
+    _cellDiffMemo = const [];
     _arena.clear();
     _sixelRows = const <bool>[];
     _alwaysUpdateCells.clear();
@@ -1947,6 +1953,49 @@ final class UvTerminalRenderer extends TerminalRenderer {
         ? _curbuf!.line(y)
         : null;
 
+    // Fast path: the scan's verdict is a function of both lines' render
+    // hashes (they fingerprint content, width, style, link, and diffOption
+    // per cell), so a repeated hash pair at this row reuses the last scan.
+    // Idle lines repeat the same pair every frame; changed lines miss and
+    // take the unchanged scan below.
+    _CellDiffMemo? memo;
+    var oldHash = 0;
+    var newHash = 0;
+    final memoizable = oldLine != null && oldLine.length == newLine.length;
+    if (memoizable) {
+      oldHash = oldLine.renderHash();
+      newHash = newLine.renderHash();
+      if (y < _cellDiffMemo.length) {
+        memo = _cellDiffMemo[y];
+        if (memo != null &&
+            memo.length == newLine.length &&
+            memo.oldHash == oldHash &&
+            memo.newHash == newHash) {
+          return memo.result;
+        }
+      }
+    }
+
+    final result = _requiresCellDiffScan(newLine, oldLine);
+    if (memoizable) {
+      memo ??= _CellDiffMemo();
+      if (y >= _cellDiffMemo.length) {
+        _cellDiffMemo = [
+          ..._cellDiffMemo,
+          ...List<_CellDiffMemo?>.filled(y + 1 - _cellDiffMemo.length, null),
+        ];
+      }
+      _cellDiffMemo[y] = memo;
+      memo
+        ..length = newLine.length
+        ..oldHash = oldHash
+        ..newHash = newHash
+        ..result = result;
+    }
+    return result;
+  }
+
+  bool _requiresCellDiffScan(Line newLine, Line? oldLine) {
     for (var x = 0; x < newLine.length; x++) {
       final current = newLine.at(x);
       if (current == null) continue;
@@ -1954,9 +2003,6 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
       final previous = oldLine?.at(x);
       if (previous == null || _cellEqual(previous, current)) continue;
-      if (current.outputWidth > 1 && current.content.contains('\uFE0F')) {
-        return true;
-      }
       if (previous.outputWidth > current.outputWidth &&
           _styleIsVisibleOnBlank(previous.style)) {
         return true;
@@ -2000,24 +2046,6 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
       _emitDiffCell(newbuf, current, x, y);
       final previousWidth = previous.outputWidth > 0 ? previous.outputWidth : 1;
-
-      if (currentWidth > 1 && current.content.contains('\uFE0F')) {
-        var trailing = x + 1;
-        final trailingEnd = (x + currentWidth).clamp(0, length);
-        while (trailing < trailingEnd) {
-          final trailingCell = newLine.at(trailing)!;
-          final trailingWidth = trailingCell.outputWidth > 0
-              ? trailingCell.outputWidth
-              : 1;
-          if (!trailingCell.diffOption.isSkip &&
-              !_cellEqual(oldLine?.at(trailing), trailingCell)) {
-            _emitDiffCell(newbuf, trailingCell, trailing, y);
-          }
-          trailing += trailingWidth;
-        }
-        x = trailingEnd;
-        continue;
-      }
 
       if (currentWidth > 1) {
         x += currentWidth;
@@ -2635,6 +2663,15 @@ final class UvTerminalRenderer extends TerminalRenderer {
 }
 
 // --- Hash map / hunks --------------------------------------------------------
+
+/// Single-entry memo of one [_requiresCellDiff] verdict for a row, keyed by
+/// the old/new line render hashes and their shared length.
+final class _CellDiffMemo {
+  int oldHash = 0;
+  int newHash = 0;
+  int length = -1;
+  bool result = false;
+}
 
 final class _HashEntry {
   _HashEntry({

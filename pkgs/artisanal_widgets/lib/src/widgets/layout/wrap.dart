@@ -184,7 +184,12 @@ class RenderWrap extends RenderBox {
 
     final items = <_WrapItem>[];
     for (final child in children) {
-      child.layout(childConstraints);
+      // Same guard as RenderFlex/RenderSingleChildViewport: a clean
+      // child under unchanged constraints keeps its measured size, so
+      // same-width relayouts skip re-measuring every child.
+      if (child.paintDirty || child.constraints != childConstraints) {
+        child.layout(childConstraints);
+      }
       final main = _isHorizontal
           ? child.size.width.toInt()
           : child.size.height.toInt();

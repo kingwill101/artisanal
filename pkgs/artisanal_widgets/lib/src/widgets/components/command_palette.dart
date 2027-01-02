@@ -5,6 +5,7 @@ import 'package:artisanal/style.dart' show Layout, PanelBoxChars;
 import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
+import 'widget_behavior_context.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/tui.dart' as core;
@@ -12,20 +13,11 @@ import 'package:artisanal/tui.dart' as core;
 import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart' show Color, Border;
 
-/// Compatibility alias for the shared Artisanal palette item.
-typedef CommandPaletteItem = core.CommandPaletteItem;
-
-/// Compatibility alias for the shared Artisanal scored match.
-typedef CommandPaletteMatch = core.CommandPaletteMatch;
-
-/// Compatibility alias for the shared Artisanal palette controller.
-typedef CommandPaletteController = core.CommandPaletteController;
-
 /// A searchable, grouped list displayed in a modal overlay.
 ///
 /// Modeled after VS Code's command palette / Ctrl+P picker. Matching,
 /// selection, and the visible window are owned by Artisanal's
-/// [CommandPaletteController] so TEA and widget hosts rank items identically.
+/// [core.CommandPaletteController] so TEA and widget hosts rank items identically.
 ///
 /// This widget keeps mouse hit-testing, focus trapping, and theme chrome.
 /// Keyboard-only hosts can instead paint [core.renderCommandPaletteBody]
@@ -45,9 +37,9 @@ typedef CommandPaletteController = core.CommandPaletteController;
 ///   open: _showPalette,
 ///   title: 'Commands',
 ///   items: [
-///     CommandPaletteItem(label: 'Open File', shortcut: 'ctrl+o', group: 'File', tags: ['open', 'load']),
-///     CommandPaletteItem(label: 'Save', shortcut: 'ctrl+s', group: 'File', tags: ['write', 'persist']),
-///     CommandPaletteItem(label: 'Find', shortcut: 'ctrl+f', group: 'Edit', tags: ['search']),
+///     core.CommandPaletteItem(label: 'Open File', shortcut: 'ctrl+o', group: 'File', tags: ['open', 'load']),
+///     core.CommandPaletteItem(label: 'Save', shortcut: 'ctrl+s', group: 'File', tags: ['write', 'persist']),
+///     core.CommandPaletteItem(label: 'Find', shortcut: 'ctrl+f', group: 'Edit', tags: ['search']),
 ///   ],
 ///   onDismiss: () { setState(() => _showPalette = false); return null; },
 ///   child: myAppContent,
@@ -79,7 +71,7 @@ class CommandPalette extends StatefulWidget {
   final Widget child;
 
   /// Available items to display and filter.
-  final List<CommandPaletteItem> items;
+  final List<core.CommandPaletteItem> items;
 
   /// Whether the palette is visible.
   final bool open;
@@ -94,7 +86,7 @@ class CommandPalette extends StatefulWidget {
   final CmdCallback? onDismiss;
 
   /// Called when an item is selected. Receives the selected item.
-  final ValueCmdCallback<CommandPaletteItem>? onSelect;
+  final ValueCmdCallback<core.CommandPaletteItem>? onSelect;
 
   /// Background color override.
   final Color? background;
@@ -122,7 +114,7 @@ class CommandPalette extends StatefulWidget {
 
   /// Optional preview pane rendered beside the list for the
   /// selected item. Returning null hides the preview for that item.
-  final Widget? Function(CommandPaletteItem item)? previewBuilder;
+  final Widget? Function(core.CommandPaletteItem item)? previewBuilder;
 
   /// Width of the preview pane when [previewBuilder] is provided.
   final int previewWidth;
@@ -134,26 +126,50 @@ class CommandPalette extends StatefulWidget {
   /// explainable evidence.
   ///
   /// Public for testing and parity-validation workflows.
-  static List<CommandPaletteMatch> matchItems(
-    List<CommandPaletteItem> items,
+  static List<core.CommandPaletteMatch> matchItems(
+    List<core.CommandPaletteItem> items,
     String query,
   ) => core.matchCommandPaletteItems(items, query);
 }
 
-class _CommandPaletteState extends State<CommandPalette> {
+class _CommandPaletteState extends State<CommandPalette> with AnimationMixin {
   late final core.CommandPaletteController _paletteController;
+  late final ListNavigationBehavior<core.CommandPaletteItem> _navigation;
+  late final AnimationController _fade;
   final _listController = PickerScrollController();
 
   int get _selectedIndex => _paletteController.selectedIndex;
   set _selectedIndex(int value) => _paletteController.selectedIndex = value;
 
-  List<CommandPaletteItem> get _filteredItems =>
+  List<core.CommandPaletteItem> get _filteredItems =>
       _paletteController.filteredItems;
 
   @override
   void initState() {
     super.initState();
     _paletteController = core.CommandPaletteController(items: widget.items);
+    // Wrap stays true: the core controller wraps selection at both ends
+    // (pinned by tests), unlike PickerEngine's clamped steppers.
+    // Typeahead stays disabled: the search TextField owns printable keys.
+    _navigation = ListNavigationBehavior<core.CommandPaletteItem>(
+      source: _CommandPaletteListSource(_paletteController),
+      wrap: true,
+      pageSize: 10,
+      typeaheadEnabled: false,
+    );
+    _fade = createAnimationController(
+      value: widget.open ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 120),
+    );
+    _fade.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _navigation.dispose();
+    super.dispose();
   }
 
   @override
@@ -161,6 +177,18 @@ class _CommandPaletteState extends State<CommandPalette> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.items, widget.items)) {
       _paletteController.updateItems(widget.items);
+    }
+    if (!oldWidget.open && widget.open) {
+      final cmd = _fade.forward(from: 0.0);
+      if (_fade.isAnimating) schedule(cmd);
+      return null;
+    }
+    // No reverse on close: the dialog unmounts immediately when open
+    // flips false, so a reverse would only leave in-flight tick state
+    // behind (which also delays focus restoration after the trap pops).
+    if (oldWidget.open && !widget.open) {
+      _fade.stop();
+      return null;
     }
     return null;
   }
@@ -208,47 +236,118 @@ class _CommandPaletteState extends State<CommandPalette> {
 
   Cmd? _handleKey(KeyMsg msg) {
     final key = msg.key;
+    final type = key.type;
 
     // Escape dismisses
-    if (key.type == terminal_keys.KeyType.escape) {
+    if (type == terminal_keys.KeyType.escape) {
       return widget.onDismiss?.call() ?? Cmd.none();
     }
 
     // Enter selects
-    if (key.type == terminal_keys.KeyType.enter) {
+    if (type == terminal_keys.KeyType.enter) {
       return _selectCurrent();
     }
 
-    // Arrow navigation
-    if (key.type == terminal_keys.KeyType.up) {
-      setState(() {
-        if (_filteredItems.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex - 1);
-        }
-      });
+    // Keep focus trapped while open: consume modified and focus-nav keys
+    // before the navigation behavior sees them.
+    if (key.ctrl || key.alt || type == terminal_keys.KeyType.tab) {
       return Cmd.none();
     }
-    if (key.type == terminal_keys.KeyType.down) {
+
+    final items = _filteredItems;
+    final current = _selectedIndex >= 0 && _selectedIndex < items.length
+        ? items[_selectedIndex]
+        : null;
+
+    // The behavior highlight is always an enabled row, so it cannot park
+    // on a disabled selection. Keep the legacy steppers for that state.
+    // Core ranking already excludes disabled items, so this is defensive.
+    if (current != null && !current.enabled) {
+      if (!_isNavigationKey(type)) return null;
       setState(() {
-        if (_filteredItems.isNotEmpty) {
-          _setSelectedIndex(_selectedIndex + 1);
+        switch (type) {
+          case terminal_keys.KeyType.up:
+            _selectNearestEnabled(_selectedIndex - 1, -1);
+          case terminal_keys.KeyType.down:
+            _selectNearestEnabled(_selectedIndex + 1, 1);
+          case terminal_keys.KeyType.pageUp:
+            _selectNearestEnabled(_selectedIndex - 10, -1);
+          case terminal_keys.KeyType.pageDown:
+            _selectNearestEnabled(_selectedIndex + 10, 1);
+          case terminal_keys.KeyType.home:
+            _selectNearestEnabled(0, 1);
+          case terminal_keys.KeyType.end:
+            _selectNearestEnabled(items.length - 1, -1);
+          default:
+            break;
         }
       });
       return Cmd.none();
     }
 
-    // Keep focus trapped while open: consume modified and focus-nav keys.
-    if (key.ctrl || key.alt || key.type == terminal_keys.KeyType.tab) {
-      return Cmd.none();
+    if (items.isEmpty) {
+      return _isNavigationKey(type) ? Cmd.none() : null;
     }
 
-    return null;
+    // Re-sync the behavior highlight from the controller selection so
+    // hover- and search-driven selection stays authoritative, then write
+    // the outcome back through the controller (which also reveals).
+    // Typeahead is disabled, so printable keys bubble to the search field.
+    _navigation.setHighlightIndex(_selectedIndex);
+    final context = WidgetBehaviorContext(
+      ownerId: 'command-palette',
+      isFocused: true,
+      onRebuild: () {},
+      onRepaint: () {},
+    );
+    final result = _navigation.onKey(msg, context);
+    if (result is Bubble) return null;
+    setState(() {
+      final highlight = _navigation.highlightIndex;
+      if (highlight >= 0 && highlight < items.length) {
+        _setSelectedIndex(highlight);
+      }
+    });
+    return Cmd.none();
+  }
+
+  bool _isNavigationKey(terminal_keys.KeyType type) => switch (type) {
+    terminal_keys.KeyType.up ||
+    terminal_keys.KeyType.down ||
+    terminal_keys.KeyType.pageUp ||
+    terminal_keys.KeyType.pageDown ||
+    terminal_keys.KeyType.home ||
+    terminal_keys.KeyType.end => true,
+    _ => false,
+  };
+
+  /// Steps from [target] in [direction] (wrapping like the controller)
+  /// to the nearest enabled row and selects it.
+  void _selectNearestEnabled(int target, int direction) {
+    final items = _filteredItems;
+    if (items.isEmpty) return;
+    var index = target % items.length;
+    for (var attempts = 0; attempts < items.length; attempts++) {
+      if (items[index].enabled) {
+        _setSelectedIndex(index);
+        return;
+      }
+      index = (index + direction) % items.length;
+    }
   }
 
   @override
   Cmd? handleIntercept(Msg msg) {
     if (!widget.open) return null;
     if (msg is KeyMsg) return _handleKey(msg);
+    if (msg is MouseMsg) {
+      // Consume raw mouse events here, before children: the self-phase
+      // trap in handleUpdate runs after children saw the message, so a
+      // raw release broadcast still reached the app behind the palette.
+      // Hit-tested taps (items, search field, backdrop) dispatch through
+      // bubble-up and never pass through intercept, so they still work.
+      return Cmd.none();
+    }
     return null;
   }
 
@@ -290,16 +389,26 @@ class _CommandPaletteState extends State<CommandPalette> {
         widget.maxHeight ?? cpTheme?.maxHeight ?? media.size.height.toInt() - 6;
 
     final items = _filteredItems;
-    final headerStyle = copyStyle(theme.labelSmall)
-      ..foreground(headerFg)
-      ..bold();
-    final normalStyle = copyStyle(theme.bodyMedium)..foreground(fg);
-    final selectedStyle = copyStyle(theme.bodyMedium)
-      ..foreground(selFg)
-      ..bold();
-    final shortcutStyle = copyStyle(theme.labelSmall)..foreground(shortcutFg);
-    final selectedShortcutStyle = copyStyle(theme.labelSmall)
-      ..foreground(theme.listRowSelectedMutedForeground);
+    final headerStyle =
+        copyStyle(theme.labelSmall, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(headerFg)
+          ..bold();
+    final normalStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final selectedStyle =
+        copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)
+          ..foreground(selFg)
+          ..bold();
+    final shortcutStyle = copyStyle(
+      theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(shortcutFg);
+    final selectedShortcutStyle = copyStyle(
+      theme.labelSmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(theme.listRowSelectedMutedForeground);
 
     // Build grouped item list
     final rows = <Widget>[];
@@ -426,14 +535,21 @@ class _CommandPaletteState extends State<CommandPalette> {
               Expanded(
                 child: Text(
                   widget.title!,
-                  style: copyStyle(theme.titleSmall)
-                    ..foreground(fg)
-                    ..bold(),
+                  style:
+                      copyStyle(
+                          theme.titleSmall,
+                          hasDarkBackground: theme.hasDarkBackground,
+                        )
+                        ..foreground(fg)
+                        ..bold(),
                 ),
               ),
               Text(
                 'esc',
-                style: copyStyle(theme.labelSmall)..foreground(theme.muted),
+                style: copyStyle(
+                  theme.labelSmall,
+                  hasDarkBackground: theme.hasDarkBackground,
+                )..foreground(theme.muted),
               ),
             ],
           )
@@ -451,7 +567,10 @@ class _CommandPaletteState extends State<CommandPalette> {
             padding: const EdgeInsets.only(left: 3, right: 3),
             child: Text(
               'No results found',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(
+                theme.bodySmall,
+                hasDarkBackground: theme.hasDarkBackground,
+              )..foreground(theme.muted),
             ),
           )
         : SingleChildScrollView(
@@ -466,7 +585,9 @@ class _CommandPaletteState extends State<CommandPalette> {
     // FocusScope trap (via Modal) + autofocus so search steals from prompt.
     final dialog = ClipRect(
       child: SizedBox(
-        width: paletteWidth + (previewWidget == null ? 0 : widget.previewWidth + 1),
+        width:
+            paletteWidth +
+            (previewWidget == null ? 0 : widget.previewWidth + 1),
         child: Container(
           color: bg,
           child: widget_frame.Frame(
@@ -538,9 +659,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       fit: StackFit.expand,
       children: [
         Opacity(
-          opacity: widget.open
-              ? (1.0 - widget.backdropOpacity).clamp(0.2, 1.0)
-              : 1.0,
+          opacity: (1.0 - widget.backdropOpacity * _fade.value).clamp(0.2, 1.0),
           child: IgnorePointer(ignoring: widget.open, child: widget.child),
         ),
         if (widget.open) ...[
@@ -559,10 +678,55 @@ class _CommandPaletteState extends State<CommandPalette> {
             right: 0,
             top: 0,
             bottom: 0,
-            child: Center(child: FocusScope(isTrapped: true, child: dialog)),
+            child: Center(
+              child: FocusScope(
+                isTrapped: true,
+                child: Opacity(
+                  opacity: _fade.value.clamp(0.01, 1.0),
+                  child: dialog,
+                ),
+              ),
+            ),
           ),
         ],
       ],
     );
   }
+}
+
+/// Live [ListSource] projection of the core controller's filtered items.
+///
+/// The behavior reads the current list on every dispatch, so refiltering
+/// needs no source replacement; the palette re-syncs the behavior
+/// highlight from the controller selection per key.
+final class _CommandPaletteListSource
+    implements ListSource<core.CommandPaletteItem> {
+  _CommandPaletteListSource(this._controller);
+
+  final core.CommandPaletteController _controller;
+
+  @override
+  int get length => _controller.filteredItems.length;
+
+  @override
+  Object keyAt(int index) => index;
+
+  @override
+  core.CommandPaletteItem itemAt(int index) => _controller.filteredItems[index];
+
+  // Typeahead is disabled, so labels are never scanned; keep them valid.
+  @override
+  String labelAt(int index) => _controller.filteredItems[index].label;
+
+  @override
+  bool isEnabled(int index) => _controller.filteredItems[index].enabled;
+
+  @override
+  List<String> keywordsAt(int index) => const <String>[];
+
+  @override
+  int indexOfKey(Object? key) =>
+      key is int && key >= 0 && key < _controller.filteredItems.length
+      ? key
+      : -1;
 }

@@ -37,6 +37,7 @@ import 'package:artisanal/style.dart'
         StatusChars,
         Triangles;
 import 'package:artisanal/terminal.dart' show Key, KeyType;
+import 'package:artisanal/tui.dart' show CommandPaletteItem;
 import 'package:artisanal_widgets/app.dart' as app;
 import 'package:artisanal_widgets/editors.dart' as editors;
 import 'package:artisanal_widgets/widgets.dart' as w;
@@ -54,6 +55,7 @@ import '../navigation/editor_router.dart';
 import '../navigation/editor_shortcuts.dart';
 import '../workspace/editor_file_repository.dart';
 import '../workspace/editor_workspace.dart';
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 
 Future<void> runEditorApp(EditorWorkspace workspace) {
   final hub = runtime.KeymapHub();
@@ -61,7 +63,7 @@ Future<void> runEditorApp(EditorWorkspace workspace) {
     app.ArtisanalApp(
       title: 'Artisanal Editor',
       home: EditorScreen(workspace: workspace, hub: hub),
-      theme: w.OpenCodeThemes.ayu(),
+      theme: PresetThemes.ayu(),
     ),
     options: [
       .filter(_editorInputFilter),
@@ -754,15 +756,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
   int _signatureGeneration = 0;
   int _signatureDocOffset = 0;
   bool _renameOpen = false;
-  final editors.TextFieldController _renameController =
-      editors.TextFieldController();
+  final editors.TextEditingController _renameController =
+      editors.TextEditingController();
   bool _bufferSearchOpen = false;
-  final editors.TextFieldController _bufferSearchController =
-      editors.TextFieldController();
+  final editors.TextEditingController _bufferSearchController =
+      editors.TextEditingController();
   bool _filePromptOpen = false;
   _FilePromptMode _filePromptMode = _FilePromptMode.create;
-  final editors.TextFieldController _filePromptController =
-      editors.TextFieldController();
+  final editors.TextEditingController _filePromptController =
+      editors.TextEditingController();
   bool _exPromptOpen = false;
   bool _settingsOpen = false;
   int _settingsIndex = 0;
@@ -798,16 +800,17 @@ class _EditorScreenState extends w.State<EditorScreen> {
   bool _gitLoading = false;
   _SplitNode _splitRoot = _SplitLeaf('leaf-0');
   String _focusedSplitId = 'leaf-0';
+  Set<String>? _pushedVisiblePaths;
   int _splitSequence = 1; // 0 is taken by the initial leaf-0
   final Map<String, int> _splitAvailable = {};
-  final editors.TextFieldController _exPromptController =
-      editors.TextFieldController();
+  final editors.TextEditingController _exPromptController =
+      editors.TextEditingController();
   _InlineDiagnostic? _inlineDiagnostic;
   EditorBuffer? _closingDirtyBuffer;
   bool _quitConfirmationOpen = false;
   bool _lastTerminalFocus = false;
-  final editors.TextFieldController _searchController =
-      editors.TextFieldController();
+  final editors.TextEditingController _searchController =
+      editors.TextEditingController();
   List<EditorSearchMatch> _searchResults = const [];
   String _searchQuery = '';
   int _searchGeneration = 0;
@@ -907,7 +910,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     return text;
   }
 
-  w.Widget? _palettePreview(w.CommandPaletteItem item) {
+  w.Widget? _palettePreview(CommandPaletteItem item) {
     final payload = item.payload;
     final (String path, int line)? target = switch (payload) {
       _OpenFileAction(:final file) => (file.path, 1),
@@ -991,12 +994,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final inline = _inlineDiagnostic;
     if (inline == null) return;
     _inlineDiagnostic = null;
-    for (final buffer in _workspace.openBuffers) {
-      if (buffer.file.path == inline.path) {
-        buffer.controller.clearVirtualLines(inline.line);
-        break;
-      }
-    }
+    _bufferForPath(inline.path)?.controller.clearVirtualLines(inline.line);
   }
 
   void _onFocusChanged() {
@@ -1026,6 +1024,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
     _fileTree = TreeModel(items: _buildFileTree(_workspace.files));
     _lastTerminalFocus = _terminalHasFocus;
     _focus.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = w.MediaQuery.disableAnimationsOf(context);
+    for (final controller in _editorScrollControllers.values) {
+      controller.disableAnimations = disableAnimations;
+    }
   }
 
   @override
@@ -1647,6 +1654,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   @override
   runtime.Cmd? handleUpdate(runtime.Msg message) {
+    if (message is _EditorAnimateTickMsg &&
+        _editorScrollControllers.values.contains(message.controller)) {
+      return message.controller.handleAnimateTick(message);
+    }
     if (message is runtime.MouseMsg && _signatureHelp != null) {
       setState(() => _signatureHelp = null);
     }
@@ -1866,9 +1877,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
             );
             final document = buffer.controller.document;
             final ranges = <TextDecorationRange>[];
+            final canonicalBufferPath = p.canonicalize(buffer.file.path);
             for (final location in locations.take(100)) {
-              if (p.canonicalize(location.path) !=
-                  p.canonicalize(buffer.file.path)) {
+              if (p.canonicalize(location.path) != canonicalBufferPath) {
                 continue;
               }
               final locationOffset = editorOffsetForLanguagePosition(
@@ -4568,7 +4579,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         final next = !_settings.showInlayHints;
         return _setInlayHintsEnabled(next);
       case 2:
-        final names = w.OpenCodeThemes.names;
+        final names = PresetThemes.names;
         final current = names.indexWhere(
           (name) => name.toLowerCase() == _settings.theme.toLowerCase(),
         );
@@ -4943,7 +4954,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     if (arg.startsWith('theme ')) {
       final name = arg.substring(6).trim();
-      final canonical = w.OpenCodeThemes.names.where(
+      final canonical = PresetThemes.names.where(
         (candidate) => candidate.toLowerCase() == name.toLowerCase(),
       );
       if (canonical.isEmpty) {
@@ -4986,9 +4997,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
   }
 
-  List<w.CommandPaletteItem> _paletteItems() {
+  List<CommandPaletteItem> _paletteItems() {
     return [
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.save',
         label: 'Save File',
         description: 'Write the active buffer to disk',
@@ -4997,7 +5008,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['write', 'persist'],
         payload: _PaletteAction.save,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.new',
         label: 'New File...',
         description: 'Create a file in the workspace and open it',
@@ -5005,7 +5016,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['create', 'add'],
         payload: _PaletteAction.newFile,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.rename',
         label: 'Rename File...',
         description: 'Rename the active buffer file on disk',
@@ -5013,7 +5024,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['move', 'rename'],
         payload: _PaletteAction.renameFile,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.delete',
         label: 'Delete File...',
         description: 'Delete the active buffer file from disk',
@@ -5021,7 +5032,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['remove', 'delete'],
         payload: _PaletteAction.deleteFile,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.close',
         label: 'Close File',
         description: 'Close the active clean buffer',
@@ -5030,7 +5041,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['buffer', 'tab'],
         payload: _PaletteAction.close,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'file.saveAndClose',
         label: 'Save and Close File',
         description: 'Save the active buffer, then close it',
@@ -5038,7 +5049,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['write', 'buffer', 'tab'],
         payload: _PaletteAction.saveAndClose,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'buffer.next',
         label: 'Next Buffer',
         shortcut: 'Ctrl+Tab',
@@ -5046,7 +5057,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['tab', 'file'],
         payload: _PaletteAction.nextBuffer,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'buffer.previous',
         label: 'Previous Buffer',
         shortcut: 'Ctrl+Shift+Tab',
@@ -5054,21 +5065,21 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['tab', 'file'],
         payload: _PaletteAction.previousBuffer,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'edit.undo',
         label: 'Undo',
         shortcut: 'u / Ctrl+Z',
         group: 'Edit',
         payload: _PaletteAction.undo,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'edit.redo',
         label: 'Redo',
         shortcut: 'Ctrl+R',
         group: 'Edit',
         payload: _PaletteAction.redo,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'problem.next',
         label: 'Next Problem',
         shortcut: 'F8',
@@ -5076,7 +5087,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['diagnostic', 'error', 'warning'],
         payload: _PaletteAction.nextProblem,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'problem.previous',
         label: 'Previous Problem',
         shortcut: 'Shift+F8',
@@ -5084,7 +5095,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['diagnostic', 'error', 'warning'],
         payload: _PaletteAction.previousProblem,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.hover',
         label: 'Show Hover Documentation',
         shortcut: 'K',
@@ -5092,7 +5103,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'type', 'documentation'],
         payload: _PaletteAction.hover,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.definition',
         label: 'Go to Definition',
         shortcut: 'gd',
@@ -5100,7 +5111,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'navigation', 'symbol'],
         payload: _PaletteAction.goToDefinition,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.declaration',
         label: 'Go to Declaration',
         shortcut: 'gD',
@@ -5108,7 +5119,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'navigation', 'symbol'],
         payload: _PaletteAction.goToDeclaration,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.typeDefinition',
         label: 'Go to Type Definition',
         shortcut: 'gt',
@@ -5116,7 +5127,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'navigation', 'symbol'],
         payload: _PaletteAction.goToTypeDefinition,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.implementation',
         label: 'Go to Implementation',
         shortcut: 'gi',
@@ -5124,21 +5135,21 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'navigation', 'symbol'],
         payload: _PaletteAction.goToImplementation,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.callHierarchyIncoming',
         label: 'Call Hierarchy: Incoming Calls',
         group: 'Language',
         tags: ['lsp', 'navigation', 'callers', 'hierarchy'],
         payload: _PaletteAction.callHierarchyIncoming,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.callHierarchyOutgoing',
         label: 'Call Hierarchy: Outgoing Calls',
         group: 'Language',
         tags: ['lsp', 'navigation', 'callees', 'hierarchy'],
         payload: _PaletteAction.callHierarchyOutgoing,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.toggleFold',
         label: 'Toggle Fold',
         shortcut: 'za',
@@ -5146,7 +5157,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['fold', 'collapse', 'expand'],
         payload: _PaletteAction.toggleFold,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.foldAll',
         label: 'Fold All',
         shortcut: 'zM',
@@ -5154,7 +5165,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['fold', 'collapse'],
         payload: _PaletteAction.foldAll,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.unfoldAll',
         label: 'Unfold All',
         shortcut: 'zR',
@@ -5162,7 +5173,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['fold', 'expand'],
         payload: _PaletteAction.unfoldAll,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.codeActions',
         label: 'Code Actions',
         shortcut: 'Ctrl+.',
@@ -5170,7 +5181,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'quickfix', 'refactor'],
         payload: _PaletteAction.codeActions,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.references',
         label: 'Find References',
         shortcut: 'gr',
@@ -5178,7 +5189,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'navigation', 'symbol'],
         payload: _PaletteAction.findReferences,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.format',
         label: 'Format Document',
         shortcut: 'Shift+Alt+F',
@@ -5186,7 +5197,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'format', 'style'],
         payload: _PaletteAction.formatDocument,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.rename',
         label: 'Rename Symbol',
         shortcut: 'F2',
@@ -5194,7 +5205,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'rename', 'symbol'],
         payload: _PaletteAction.renameSymbol,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'language.symbols',
         label: 'Document Symbols',
         shortcut: 'Ctrl+Shift+O',
@@ -5202,21 +5213,21 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['lsp', 'outline', 'navigation'],
         payload: _PaletteAction.documentSymbols,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.problems',
         label: 'Show Problems Panel',
         group: 'View',
         tags: ['diagnostics', 'errors', 'warnings'],
         payload: _PaletteAction.problemsPanel,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.output',
         label: 'Show Output Panel',
         group: 'View',
         tags: ['logs', 'lsp'],
         payload: _PaletteAction.outputPanel,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.git',
         label: 'Show Git Panel',
         description: 'Working-tree status for the workspace repository',
@@ -5224,14 +5235,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['vcs', 'status', 'source control'],
         payload: _PaletteAction.gitPanel,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'git.refresh',
         label: 'Git: Refresh Status',
         group: 'Git',
         tags: ['vcs', 'status'],
         payload: _PaletteAction.gitRefresh,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'git.stageAll',
         label: 'Git: Stage All Changes',
         description: 'git add -A in the workspace root',
@@ -5239,7 +5250,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['vcs', 'add', 'index'],
         payload: _PaletteAction.gitStageAll,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'git.commit',
         label: 'Git: Commit Staged Changes${EllipsisChars.horizontal}',
         description: 'Commit the index with a message prompt',
@@ -5247,7 +5258,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['vcs', 'commit', 'save'],
         payload: _PaletteAction.gitCommit,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.settings',
         label: 'Open Settings',
         description: 'Line numbers, soft wrap, and theme preferences',
@@ -5255,7 +5266,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['preferences', 'options', 'theme'],
         payload: _PaletteAction.openSettings,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'run.currentFile',
         label: 'Run Current File',
         description: 'dart run the active buffer in the terminal panel',
@@ -5263,7 +5274,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['execute', 'dart', 'terminal'],
         payload: _PaletteAction.runCurrentFile,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.start',
         label: 'Start Debugging',
         description: 'Launch the active file under the Dart debug adapter (F5 continues)',
@@ -5272,7 +5283,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'breakpoint', 'debug'],
         payload: _PaletteAction.debugStart,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.stop',
         label: 'Stop Debugging',
         shortcut: 'Shift+F5',
@@ -5280,7 +5291,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'disconnect'],
         payload: _PaletteAction.debugStop,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.stepOver',
         label: 'Debug: Step Over',
         shortcut: 'F10',
@@ -5288,7 +5299,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'step'],
         payload: _PaletteAction.debugStepOver,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.stepIn',
         label: 'Debug: Step Into',
         shortcut: 'F11',
@@ -5296,7 +5307,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'step'],
         payload: _PaletteAction.debugStepIn,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.stepOut',
         label: 'Debug: Step Out',
         shortcut: 'Shift+F11',
@@ -5304,7 +5315,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'step'],
         payload: _PaletteAction.debugStepOut,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.toggleBreakpoint',
         label: 'Toggle Breakpoint',
         shortcut: 'Ctrl+Shift+B',
@@ -5312,7 +5323,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'breakpoint'],
         payload: _PaletteAction.toggleBreakpoint,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.conditionalBreakpoint',
         label: 'Toggle Conditional Breakpoint${EllipsisChars.horizontal}',
         description: 'Breakpoint that only stops when the condition holds',
@@ -5320,7 +5331,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'breakpoint', 'condition'],
         payload: _PaletteAction.conditionalBreakpoint,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.logPoint',
         label: 'Toggle Logpoint${EllipsisChars.horizontal}',
         description: 'Breakpoint that logs a message instead of stopping',
@@ -5328,7 +5339,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'breakpoint', 'log'],
         payload: _PaletteAction.logPoint,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.addWatch',
         label: 'Debug: Add Watch Expression${EllipsisChars.horizontal}',
         description: 'Evaluate an expression at every stop',
@@ -5336,7 +5347,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['dap', 'watch', 'evaluate'],
         payload: _PaletteAction.addWatch,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'nav.jumpBack',
         label: 'Jump Back',
         shortcut: 'Ctrl+O',
@@ -5344,7 +5355,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['jumplist', 'back', 'return'],
         payload: _PaletteAction.jumpBack,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'nav.jumpForward',
         label: 'Jump Forward',
         shortcut: 'Alt+I',
@@ -5352,7 +5363,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['jumplist', 'forward'],
         payload: _PaletteAction.jumpForward,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'edit.recordMacro',
         label: 'Record Macro${EllipsisChars.horizontal}',
         description: 'Record keystrokes into a register (q<reg> to stop)',
@@ -5360,7 +5371,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['macro', 'record', 'q'],
         payload: _PaletteAction.recordMacro,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'edit.replayMacro',
         label: 'Replay Macro${EllipsisChars.horizontal}',
         description: 'Replay a recorded macro register (Q<reg>)',
@@ -5368,21 +5379,21 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['macro', 'replay', 'Q'],
         payload: _PaletteAction.replayMacro,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.toggleExceptions',
         label: 'Debug: Toggle Exception Breakpoints',
         group: 'Run',
         tags: ['dap', 'exceptions', 'breakpoint'],
         payload: _PaletteAction.toggleExceptions,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'debug.restart',
         label: 'Restart Debugging',
         group: 'Run',
         tags: ['dap', 'restart', 'relaunch'],
         payload: _PaletteAction.restartDebugging,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'syntax.inspect',
         label: 'Inspect Syntax Node',
         description: 'Select and describe the syntax node at the cursor',
@@ -5390,7 +5401,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['tree-sitter', 'node', 'inspect'],
         payload: _PaletteAction.inspectSyntaxNode,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'syntax.subtree',
         label: 'Show Syntax Subtree',
         description: 'Display the smallest subtree spanning the selection',
@@ -5398,7 +5409,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['tree-sitter', 'subtree', 'ts-subtree'],
         payload: _PaletteAction.syntaxSubtree,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'syntax.substitute',
         label: 'Tree-Sitter Substitute${EllipsisChars.horizontal}',
         description: 'Replace every node of a kind with text',
@@ -5406,7 +5417,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['tree-sitter', 'substitute', 'tssub', 'replace'],
         payload: _PaletteAction.tsSubstitute,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.search',
         label: 'Search Workspace Text',
         shortcut: 'Ctrl+Shift+F',
@@ -5414,7 +5425,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['find', 'grep', 'text'],
         payload: _PaletteAction.searchWorkspace,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.toggleExplorer',
         label: 'Toggle Explorer',
         description: 'Show or hide the workspace file tree',
@@ -5423,7 +5434,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['files', 'sidebar', 'neo-tree'],
         payload: _PaletteAction.toggleExplorer,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'view.togglePanel',
         label: 'Toggle Bottom Panel',
         description: 'Show or hide Problems and Output',
@@ -5432,7 +5443,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['problems', 'output', 'drawer'],
         payload: _PaletteAction.togglePanel,
       ),
-      w.CommandPaletteItem(
+      CommandPaletteItem(
         id: 'view.toggleTerminal',
         label: _panelVisible && _terminalPanelSelected
             ? 'Hide Integrated Terminal'
@@ -5443,7 +5454,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: const ['shell', 'pty', 'console'],
         payload: _PaletteAction.toggleTerminal,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'terminal.new',
         label: 'New Terminal',
         description: 'Start another shell in the current workspace',
@@ -5452,7 +5463,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         payload: _PaletteAction.newTerminal,
       ),
       if (_activeTerminal != null)
-        const w.CommandPaletteItem(
+        const CommandPaletteItem(
           id: 'terminal.close',
           label: 'Close Active Terminal',
           description: 'Terminate and remove the selected shell',
@@ -5461,7 +5472,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           payload: _PaletteAction.closeTerminal,
         ),
       if (_buffer case final buffer? when _isMarkdown(buffer))
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id: 'view.toggleMarkdownPreview',
           label: _showsMarkdownPreview(buffer)
               ? 'Hide Markdown Preview'
@@ -5472,7 +5483,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           tags: const ['markdown', 'preview', 'split'],
           payload: _PaletteAction.toggleMarkdownPreview,
         ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.splitRight',
         label: 'Split Editor Right',
         description: 'Open a vertical split beside the focused pane',
@@ -5480,7 +5491,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['vsplit', 'window', 'side'],
         payload: _PaletteAction.splitRight,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.splitDown',
         label: 'Split Editor Down',
         description: 'Open a horizontal split below the focused pane',
@@ -5488,7 +5499,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['split', 'window', 'below'],
         payload: _PaletteAction.splitDown,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.close',
         label: 'Close Pane',
         description: 'Close the focused pane (buffer stays open)',
@@ -5496,7 +5507,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['window', 'unsplit'],
         payload: _PaletteAction.closePane,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.only',
         label: 'Close Other Panes',
         description: 'Keep only the focused pane',
@@ -5504,14 +5515,14 @@ class _EditorScreenState extends w.State<EditorScreen> {
         tags: ['only', 'window'],
         payload: _PaletteAction.onlyPane,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.next',
         label: 'Focus Next Pane',
         group: 'Pane',
         tags: ['window', 'focus'],
         payload: _PaletteAction.nextPane,
       ),
-      const w.CommandPaletteItem(
+      const CommandPaletteItem(
         id: 'pane.previous',
         label: 'Focus Previous Pane',
         group: 'Pane',
@@ -5519,7 +5530,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         payload: _PaletteAction.previousPane,
       ),
       for (final problem in _paletteProblems())
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id:
               'problem:${problem.buffer.file.path}:'
               '${problem.diagnostic.startOffset}',
@@ -5537,7 +5548,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           payload: problem,
         ),
       for (final file in _workspace.files.take(500))
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id: 'open:${file.path}',
           label: file.relativePath,
           description: 'Open file',
@@ -5546,7 +5557,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           payload: _OpenFileAction(file),
         ),
       for (final buffer in _workspace.openBuffers)
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id: 'buffer:${buffer.file.path}',
           label: buffer.file.relativePath,
           description: buffer.isDirty
@@ -5557,7 +5568,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           payload: _OpenFileAction(buffer.file),
         ),
       for (var i = _jumplist.length - 1; i >= 0; i--)
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id: 'jump:$i',
           label:
               '${p.basename(_jumplist[i].path)}:${_jumplist[i].line}:${_jumplist[i].column}',
@@ -5567,7 +5578,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
           payload: _JumpAction(i),
         ),
       for (final mark in _marks.entries)
-        w.CommandPaletteItem(
+        CommandPaletteItem(
           id: 'mark:${mark.key}',
           label:
               "'${mark.key}  ${p.basename(mark.value.path)}:${mark.value.line}",
@@ -5591,14 +5602,16 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   runtime.Cmd _dismissPalette() {
+    _palettePreviewCache.clear();
     _updateConfig(_config.copyWith(paletteOpen: false));
     setState(() => _activity = 'Ready');
     _focus.requestFocus('editor');
     return runtime.Cmd.none();
   }
 
-  runtime.Cmd? _selectPaletteItem(w.CommandPaletteItem item) {
+  runtime.Cmd? _selectPaletteItem(CommandPaletteItem item) {
     final payload = item.payload;
+    _palettePreviewCache.clear();
     _updateConfig(_config.copyWith(paletteOpen: false));
     _focus.requestFocus('editor');
     return switch (payload) {
@@ -6513,13 +6526,8 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
   }
 
-  EditorBuffer? _bufferForCanonicalPath(String path) {
-    final canonical = p.canonicalize(path);
-    for (final buffer in _workspace.openBuffers) {
-      if (p.canonicalize(buffer.file.path) == canonical) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForCanonicalPath(String path) =>
+      _workspace.bufferForCanonicalPath(p.canonicalize(path));
 
   runtime.Cmd _debugJumpToFrame(DebugStackFrame frame) {
     final path = frame.sourcePath;
@@ -6934,7 +6942,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
       hint: 'Type a command or file name',
       width: 64,
       maxHeight: 18,
-      items: _paletteItems(),
+      // Lazy: closed palette gets a constant empty list so edits do
+      // not rebuild (and re-scan diagnostics for) up to 500 items.
+      items: _paletteOpen ? _paletteItems() : const [],
       onDismiss: _dismissPalette,
       onSelect: _selectPaletteItem,
       previewBuilder: _palettePreview,
@@ -6954,7 +6964,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     // workbench, stealing focus back to the editor's autofocus and
     // re-subscribing the terminal view to its PTY stream.
     return w.ThemeScope(
-      theme: w.OpenCodeThemes.byName(_settings.theme),
+      theme: PresetThemes.byName(_settings.theme),
       child: w.ShortcutSurfaceScope(
         surfaceId: 'editor-terminal',
         bindings: _terminalHasFocus ? editorTerminalBindings : const [],
@@ -7037,6 +7047,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final file = item.value;
     final isDirectory = file == null;
     final isActive = file != null && activePath == file.path;
+    final isOpen = file != null && _workspace.isOpenPath(file.path);
     final leading = isDirectory
         ? row.isExpanded
               ? '▾ '
@@ -7046,7 +7057,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         : '  ';
     final trailing = isDirectory
         ? ' ${item.children.length}'
-        : _isOpen(file)
+        : isOpen
         ? '  ${Circles.filled}'
         : '';
     final line = '${row.prefix}${row.connector}$leading${item.label}$trailing';
@@ -7064,7 +7075,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
       selectedBackground: theme.listRowSelectedBackground,
       foreground: isDirectory
           ? theme.primary
-          : _isOpen(file)
+          : isOpen
           ? theme.onSurface
           : theme.resolvedOnSurfaceVariant,
       selectedForeground: theme.listRowSelectedForeground,
@@ -7140,6 +7151,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
             if (focusedLeaf != null && _buffer != null) {
               focusedLeaf.bufferPath = _buffer!.file.path;
             }
+            _syncVisiblePaths();
             return _buildSplitTree(context, _splitRoot);
           },
         ),
@@ -7208,15 +7220,33 @@ class _EditorScreenState extends w.State<EditorScreen> {
     );
   }
 
-  EditorBuffer? _bufferForPath(String? path) {
-    if (path == null) return null;
-    for (final buffer in _workspace.openBuffers) {
-      if (buffer.file.path == path) return buffer;
-    }
-    return null;
-  }
+  EditorBuffer? _bufferForPath(String? path) =>
+      path == null ? null : _bufferForCanonicalPath(path);
 
   String _nextSplitId(String prefix) => '$prefix-${_splitSequence++}';
+
+  /// Pushes the leaf-visible buffer paths to the workspace so
+  /// background work is gated on shown, not just active. The
+  /// framework has no post-frame hook, so a guarded microtask keeps
+  /// signal-effect side effects (timer cancels, layer clears) out
+  /// of build while still landing before any debounce timer fires.
+  void _syncVisiblePaths() {
+    final activePath = _buffer?.file.path;
+    final visible = <String>{
+      for (final leaf in _splitLeaves(_splitRoot))
+        ?(leaf.bufferPath ?? activePath),
+    };
+    final pushed = _pushedVisiblePaths;
+    if (pushed != null &&
+        pushed.length == visible.length &&
+        pushed.containsAll(visible)) {
+      return;
+    }
+    _pushedVisiblePaths = visible;
+    scheduleMicrotask(() {
+      if (mounted) _workspace.setVisiblePaths(visible);
+    });
+  }
 
   List<_SplitLeaf> _splitLeaves(_SplitNode node) => switch (node) {
     _SplitLeaf leaf => [leaf],
@@ -7450,7 +7480,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final editorScroll = _editorScrollControllers.putIfAbsent(
       leafBuffer.file.path,
       () => _EditorScrollController(leafBuffer),
-    )..viewportExtent = (contentHeight - 3).clamp(1, contentHeight);
+    )
+      ..viewportExtent = (contentHeight - 3).clamp(1, contentHeight)
+      ..disableAnimations = w.MediaQuery.disableAnimationsOf(context);
 
     return w.Column(
       gap: 0,
@@ -9164,9 +9196,6 @@ class _EditorScreenState extends w.State<EditorScreen> {
     _statusLineCacheWidget = built;
     return built;
   }
-
-  bool _isOpen(EditorFileEntry file) =>
-      _workspace.openBuffers.any((buffer) => buffer.file.path == file.path);
 }
 
 final class _EditorPanelPage extends w.StatelessWidget {
@@ -9542,11 +9571,51 @@ List<String> _wrapSignatureDoc(String text, int width) {
   return lines;
 }
 
-final class _EditorScrollController implements w.ScrollController {
+/// Message delivered on each frame of a [_EditorScrollController.animateTo]
+/// animation.
+final class _EditorAnimateTickMsg extends runtime.Msg {
+  const _EditorAnimateTickMsg(
+    this.controller,
+    this.time, {
+    required this.generation,
+  });
+
+  final _EditorScrollController controller;
+  final DateTime time;
+  final int generation;
+}
+
+/// In-flight [_EditorScrollController.animateTo] animation state.
+final class _EditorScrollAnimation {
+  _EditorScrollAnimation({
+    required this.from,
+    required this.to,
+    required this.generation,
+    required this.duration,
+    required this.curve,
+  });
+
+  final int from;
+  final int to;
+  final int generation;
+  final Duration duration;
+  final w.Curve curve;
+  DateTime? start;
+}
+
+final class _EditorScrollController extends w.ScrollController {
   _EditorScrollController(this.buffer);
 
   final EditorBuffer buffer;
   final Set<void Function()> _listeners = {};
+
+  /// When true, [animateTo] snaps instantly instead of animating.
+  ///
+  /// The host sets this from the ambient reduced-motion policy.
+  bool disableAnimations = false;
+
+  _EditorScrollAnimation? _animation;
+  int _animationGeneration = 0;
   @override
   int viewportExtent = 1;
 
@@ -9568,6 +9637,11 @@ final class _EditorScrollController implements w.ScrollController {
 
   @override
   bool jumpTo(int offset) {
+    _cancelAnimation();
+    return _jumpToInternal(offset);
+  }
+
+  bool _jumpToInternal(int offset) {
     final target = offset.clamp(0, maxOffset);
     final model = buffer.controller.model;
     if (target == model.viewportStartRow) return false;
@@ -9599,6 +9673,71 @@ final class _EditorScrollController implements w.ScrollController {
   @override
   bool scrollBy(int delta) => jumpTo(offset + delta);
 
+  /// Animates the offset to [target], clamped to the scroll range.
+  ///
+  /// Returns the first tick [runtime.Cmd] to schedule, or null when the
+  /// offset snaps immediately. A host must forward [_EditorAnimateTickMsg]s
+  /// to [handleAnimateTick] for the animation to advance.
+  @override
+  runtime.Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    w.Curve curve = w.Curves.easeOut,
+  }) {
+    final clamped = target.clamp(0, maxOffset);
+    if (disableAnimations || duration <= Duration.zero || clamped == offset) {
+      jumpTo(clamped);
+      return null;
+    }
+    final generation = ++_animationGeneration;
+    _animation = _EditorScrollAnimation(
+      from: offset,
+      to: clamped,
+      generation: generation,
+      duration: duration,
+      curve: curve,
+    );
+    return _scheduleAnimateTick(generation);
+  }
+
+  /// Advances an in-flight [animateTo] animation for [msg].
+  runtime.Cmd? handleAnimateTick(_EditorAnimateTickMsg msg) {
+    final animation = _animation;
+    if (animation == null ||
+        !identical(msg.controller, this) ||
+        msg.generation != animation.generation) {
+      return null;
+    }
+    final start = animation.start ??= msg.time;
+    final progress = animation.duration == Duration.zero
+        ? 1.0
+        : (msg.time.difference(start).inMicroseconds /
+                  animation.duration.inMicroseconds)
+              .clamp(0.0, 1.0);
+    final value = progress >= 1.0
+        ? animation.to
+        : (animation.from +
+                  (animation.to - animation.from) *
+                      animation.curve.transform(progress))
+              .round();
+    _jumpToInternal(value);
+    if (progress < 1.0) return _scheduleAnimateTick(animation.generation);
+    _animation = null;
+    return null;
+  }
+
+  runtime.Cmd _scheduleAnimateTick(int generation) {
+    return runtime.Cmd.tick(
+      const Duration(milliseconds: 16),
+      (time) => _EditorAnimateTickMsg(this, time, generation: generation),
+    );
+  }
+
+  void _cancelAnimation() {
+    _animation = null;
+    _animationGeneration++;
+  }
+
   @override
   void addListener(void Function() listener) {
     _listeners.add(listener);
@@ -9610,6 +9749,7 @@ final class _EditorScrollController implements w.ScrollController {
   }
 
   void dispose() {
+    _cancelAnimation();
     _listeners.clear();
   }
 }

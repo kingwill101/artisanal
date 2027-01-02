@@ -5,10 +5,10 @@ for floating content that can coexist with the screen below. The dialog
 helpers need a `BuildContext` below a `Navigator`; `ArtisanalApp(home: …)`
 provides one for the home widget.
 
-## DialogAlert and DialogConfirm
+## Dialog.showAlert and Dialog.showConfirm
 
-`DialogAlert.show(context, title: …, message: …)` waits for acknowledgement.
-**Enter** and **Esc** both close it. Use `DialogConfirm.show` when the
+`Dialog.showAlert(context, title: …, message: …)` waits for acknowledgement.
+**Enter** and **Esc** both close it. Use `Dialog.showConfirm` when the
 answer changes what happens next. Only `true` means approval: a cancellation
 or dismissal can return `false` or `null`.
 
@@ -31,7 +31,7 @@ class _PublishDemoState extends State<PublishDemo> {
   String status = 'Ready';
 
   Future<void> confirm(BuildContext context) async {
-    final approved = await DialogConfirm.show(
+    final approved = await Dialog.showConfirm(
       context,
       title: 'Publish this draft?',
       confirmLabel: 'Publish',
@@ -63,10 +63,10 @@ Future<void> main() async {
 }
 ```
 
-## DialogPrompt
+## Dialog.showPrompt
 
 Use `initialValue` for editable text and `placeholder` for the field's
-prompt. `DialogPrompt.show` returns the submitted string or `null`
+prompt. `Dialog.showPrompt` returns the submitted string or `null`
 on cancellation. Decide separately what an empty answer means.
 
 Click **Rename**, type a name and press **Enter**. Reopen the prompt to
@@ -87,7 +87,7 @@ class _RenameDemoState extends State<RenameDemo> {
   String name = 'Untitled';
 
   Future<void> rename(BuildContext context) async {
-    final answer = await DialogPrompt.show(
+    final answer = await Dialog.showPrompt(
       context,
       title: 'Project name',
       initialValue: name,
@@ -134,6 +134,11 @@ for a preview rather than committing changes as the cursor moves.
 
 ## Custom Dialog panels and stacked routes
 
+For the common shapes, use the `Dialog` convenience statics directly:
+`Dialog.showAlert(context, title: …)`, `Dialog.showConfirm(context, title: …)`,
+and `Dialog.showPrompt(context, title: …)`, with the result conventions
+above.
+
 `Dialog` draws a panel. `Dialog.show<T>` presents it as a `DialogRoute<T>`
 with a backdrop, trapped focus and a result. Supply `titleBuilder`,
 `contentBuilder` and `actionsBuilder` for the standard layout, or `child`
@@ -159,23 +164,3 @@ Press **a** a few times to add layers, **r** to remove the last one and
 **c** to clear the added entries.
 
 <ExampleEmbed category="widgets" slug="overlay" />
-
-## Legacy DialogStack, Modal and FadeModalBarrier
-
-These three widgets are deprecated. Prefer dialog routes for new code.
-When maintaining an existing screen, check which widget owns visibility:
-
-- `DialogStack.of(context)` returns `DialogStackState`. `push` adds a
-  dialog, `pop` removes the top one, `replace` replaces the **entire**
-  stack with one dialog, and `clear` closes them all. Only the top dialog
-  is shown.
-- `Modal` places `dialog` over `child` while `open` is true. The parent
-  must change `open` in `onDismiss` to close it.
-- `FadeModalBarrier` animates the dimming of `child` when `visible` changes.
-  It supplies the backdrop, not the dialog content. Set `duration` and
-  `opacity` to control the fade.
-
-Press **m** to toggle the barrier. Toggle `dismissible` with **d** and
-compare what happens when you click the visible backdrop.
-
-<ExampleEmbed category="widgets" slug="fade_modal_barrier" />

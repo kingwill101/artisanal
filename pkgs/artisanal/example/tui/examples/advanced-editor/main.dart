@@ -219,7 +219,7 @@ final class AdvancedEditorModel implements tui.Model {
     editor = next;
     var followUp = command;
     if (msg is b.TextAreaCodeActionsMsg && editor.codeActions.isNotEmpty) {
-      _openCodeActionPalette();
+      _actionPalette();
     }
     if (editor.value != before) {
       revision++;
@@ -559,7 +559,7 @@ final class AdvancedEditorModel implements tui.Model {
     return 'FIND  •  $current/${editor.searchMatches.length}$truncated';
   }
 
-  void _openCodeActionPalette() {
+  void _actionPalette() {
     _overlay = _Overlay.codeActions;
     codeActionPalette
       ..updateItems([

@@ -10,11 +10,11 @@ Use `Badge('Draft')` for a short label or count next to an item. Adjust
 `paddingLeft` and `paddingRight` independently when aligning several
 labels. Keep the meaning in the text so it survives a change of theme.
 
-Use `ConnectionBadge` for a service. Give it a `label`, a `ConnectionStatus`
-and optional `detail` such as the last successful sync time. The status
-drives the color of the marker. Distinguish `offline` (unreachable) from
-`disabled` (intentionally off) and `unknown` (not checked yet). Use
-`degraded` when the service still works with limitations.
+For a service state, use `Badge` with the state in its label, for example
+`Badge('Cloud storage · Connected')`. Keep the detail, such as the last
+successful sync time, in adjacent text. Distinguish offline (unreachable)
+from disabled (intentionally off) and unknown (not checked yet) in words
+so the meaning survives a theme change.
 
 ## Explain a problem or confirm an action
 
@@ -23,10 +23,10 @@ changes. Give it a `title`, a `message` or custom `child`, and optional
 `actions` such as Retry. Choose an `AlertVariant` of `info`, `success`,
 `warning`, `error` or `neutral` to match the outcome.
 
-`Toast` uses the same content and variants with a rounded border. Use it
-for a brief confirmation. It doesn't schedule its own removal or insert
-itself into an overlay. The parent decides where it appears and when to
-remove it.
+`AlertBox.toast` uses the same content and variants with a rounded border.
+Use it for a brief confirmation. It doesn't schedule its own removal or
+insert itself into an overlay. The parent decides where it appears and
+when to remove it.
 
 Press **Enter** to simulate a reconnect. The badge and message change
 together. Press **Enter** again to dismiss the confirmation without
@@ -49,11 +49,7 @@ class _SyncPanelState extends State<SyncPanel> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      ConnectionBadge(
-        label: 'Cloud storage',
-        status: online ? ConnectionStatus.connected : ConnectionStatus.offline,
-        detail: online ? 'Connected' : 'Offline',
-      ),
+      Badge(online ? 'Cloud storage · Connected' : 'Cloud storage · Offline'),
       Button(
         autofocus: true,
         label: online ? 'Dismiss' : 'Reconnect',
@@ -75,7 +71,7 @@ class _SyncPanelState extends State<SyncPanel> {
           message: 'Changes are saved locally. Reconnect to sync.',
         )
       else if (!confirmed)
-        Toast(variant: AlertVariant.success, message: 'Sync resumed.'),
+        AlertBox.toast(variant: AlertVariant.success, message: 'Sync resumed.'),
     ],
   );
 }
@@ -199,10 +195,6 @@ Choose the container by the shape of the information:
   `StatusItem.keyHint('Esc', 'Cancel')` on the right. A hint displays a
   binding; it doesn't register one. Use `StatusItem.widget` for a custom
   widget or `StatusItem.spinner(frameIndex)` if you already track frames.
-- **`StatusSection`** groups several rows under a `title` in a sidebar.
-  Pass connection badges as `items` and an `emptyLabel` for an empty list.
-  Supply `onToggle` and rebuild with the opposite `expanded` value to
-  make the header collapsible. Without a callback the section is static.
 - **`ProgramStatusBar`** summarizes OSC 7501 program status records. Pass
   exactly one of `store` (a `ProgramStatusStore` read on each build) or
   `presentation` (a `ProgramStatusPresentation` snapshot). Rebuild when

@@ -1,5 +1,5 @@
 // Test the actual OpenCode app layout dimensions
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:artisanal/style.dart' as style hide Padding, Align;
 import 'package:test/test.dart';

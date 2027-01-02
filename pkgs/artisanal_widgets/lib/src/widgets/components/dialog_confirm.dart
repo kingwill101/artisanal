@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '_component_foundation.dart';
 import '../navigation/navigator.dart';
-import 'action_button.dart';
+import 'button.dart';
 import 'frame.dart' as widget_frame;
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
@@ -95,11 +95,15 @@ class _DialogConfirmState extends State<DialogConfirm> {
 
     switch (key.type) {
       case terminal_keys.KeyType.escape:
-        return widget.onCancel?.call();
-      case terminal_keys.KeyType.enter:
-        return _selectedIndex == 1
-            ? widget.onConfirm?.call()
-            : widget.onCancel?.call();
+        final onCancel = widget.onCancel;
+        if (onCancel == null) return null;
+        return onCancel.call() ?? Cmd.none();
+      case terminal_keys.KeyType.enter || terminal_keys.KeyType.space:
+        final callback = _selectedIndex == 1
+            ? widget.onConfirm
+            : widget.onCancel;
+        if (callback == null) return null;
+        return callback.call() ?? Cmd.none();
       case terminal_keys.KeyType.left:
         setState(() => _selectedIndex = 0);
         return Cmd.none();
@@ -124,9 +128,18 @@ class _DialogConfirmState extends State<DialogConfirm> {
     final hintFg = dTheme?.hintForeground ?? theme.muted;
     final w = dTheme?.width ?? 60;
 
-    final titleStyle = copyStyle(theme.titleMedium)..foreground(fg);
-    final msgStyle = copyStyle(theme.bodyMedium)..foreground(hintFg);
-    final escStyle = copyStyle(theme.bodySmall)..foreground(hintFg);
+    final titleStyle = copyStyle(
+      theme.titleMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fg);
+    final msgStyle = copyStyle(
+      theme.bodyMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
+    final escStyle = copyStyle(
+      theme.bodySmall,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(hintFg);
 
     return SizedBox(
       width: w,
@@ -159,15 +172,15 @@ class _DialogConfirmState extends State<DialogConfirm> {
               mainAxisAlignment: MainAxisAlignment.end,
               gap: 1,
               children: [
-                ActionButton(
+                Button(
                   label: widget.cancelLabel,
                   isSelected: _selectedIndex == 0,
-                  onTap: widget.onCancel,
+                  onPressed: widget.onCancel,
                 ),
-                ActionButton(
+                Button(
                   label: widget.confirmLabel,
                   isSelected: _selectedIndex == 1,
-                  onTap: widget.onConfirm,
+                  onPressed: widget.onConfirm,
                 ),
               ],
             ),

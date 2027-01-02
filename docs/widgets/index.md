@@ -11,8 +11,8 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 
 ## Compose a screen
 
-- [Size and arrange children](layout.md) — `Row`, `Column`, `Flex`, `HBox`,
-  `VBox`, `Flexible`, `Expanded`, `Spacer`, `Wrap`, `Divider`, `VerticalDivider`,
+- [Size and arrange children](layout.md) — `Row`, `Column`, `Flex`,
+  `Flexible`, `Expanded`, `Spacer`, `Wrap`, `Divider`, `VerticalDivider`,
   `Align`, `Center`, `Padding`, `SizedBox`, `ShrinkWrap`, `ConstrainedBox`,
   `LimitedBox`, `OverflowBox`, `SizedOverflowBox`, `ClipRect`.
 - [Layer content](layout.md#stacks-and-visibility) — `Stack`, `Positioned`,
@@ -30,7 +30,7 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 ## Take input
 
 - [Run an action](controls.md#trigger-an-action) — `Button`, `ElevatedButton`,
-  `FilledButton`, `OutlinedButton`, `TextButton`, `IconButton`, `ActionButton`.
+  `FilledButton`, `OutlinedButton`, `TextButton`, `IconButton`.
 - [Tag and filter](controls.md#represent-tags-and-filters) — `Chip`,
   `ActionChip`, `ChoiceChip`, `FilterChip`, `InputChip`.
 - [Choose values](controls.md#choose-one-option-or-several) — `Checkbox`,
@@ -43,19 +43,18 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
   `SelectableTextAreaView`.
 - [Route keys and clicks](input.md#focusscope-focusable-and-keyboardlistener) —
   `FocusScope`, `Focusable`, `KeyboardListener`, `BlockFocus`, `GestureDetector`,
-  `MouseRegion`, `Zone`, `IgnorePointer`.
+  `MouseRegion`, `IgnorePointer`.
 - [Expose shortcuts](input.md#keyhint-helpview-and-whichkeypanel) — `KeyHint`,
-  `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`, `ChordHost`,
-  `ChordScope`, `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
+  `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`,
+  `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
   `CommandPalette`.
-- [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogAlert`,
-  `DialogConfirm`, `DialogPrompt`, `DialogSelect`, `Overlay`, `DialogStack`,
-  `Modal`, `FadeModalBarrier`.
+- [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogSelect`,
+  `Overlay`.
 
 ## Browse and navigate
 
 - [Scroll content](collections.md) — `Viewport`, `SingleChildScrollView`,
-  `ScrollView`, `ScrollArea`, `Scrollbar`, `ScrollBehaviorScope`, `ListView`,
+  `ScrollArea`, `Scrollbar`, `ScrollBehaviorScope`, `ListView`,
   `VirtualListView`.
 - [Browse records](collections.md#listtile-expansiontile-and-accordion) —
   `ListTile`, `ExpansionTile`, `Accordion`, `DataTable`, `Pagination`,
@@ -68,19 +67,17 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 
 ## Show results
 
-- [Report status](feedback.md) — `Badge`, `ConnectionBadge`, `AlertBox`,
-  `Toast`, `Tooltip`, `MetricDisplay`, `StatusBar`, `StatusLine`,
-  `StatusSection`, `ProgramStatusBar`.
+- [Report status](feedback.md) — `Badge`, `AlertBox`, `Tooltip`,
+  `MetricDisplay`, `StatusBar`, `StatusLine`, `ProgramStatusBar`.
 - [Track progress](feedback.md#show-work-in-progress) — `ProgressIndicator`,
   `LinearProgressIndicator`, `CircularProgressIndicator`, `SpinnerIndicator`.
 - [Visualize data](charts.md) — `SparklineChart`, `LineChart`, `BarChart`,
   `HeatmapChart`, `PieChart`, `RibbonChart`, `SequenceDiagramChart`,
   `ChartBuilder`, `CustomChart`.
 - [Edit and review changes](editors.md) — `TextEditor`, `CodeEditor`,
-  `MarkdownEditor`, `GitDiffViewer`, `DiffReviewPane`, `DiffReviewViewport`.
+  `MarkdownEditor`, `GitDiffViewer`, `DiffReviewViewport`.
 - [Compose prompts and review actions](workflows.md) — `AutocompleteOverlay`,
-  `PromptStashPanel`, `PromptFooterBar`, `ToolCard`, `ToolCardInline`,
-  `SubagentRow`, `PermissionDock`, `DecisionCard`.
+  `PromptStash`, `PromptHistory`.
 - [Inspect history](workflows.md#replayeventpanel-inspect-one-event) —
   `ReplayEventPanel`, `ReplayEventHistoryBrowser`, `ReplayEventHistoryPanel`,
   `HistoryPanel`.

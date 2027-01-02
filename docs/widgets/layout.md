@@ -57,8 +57,6 @@ or height on its main axis so there's space to divide.
 - `mainAxisSize` defaults to `MainAxisSize.min`. Use `max` to take the
   available extent. `mainAxisAlignment` distributes spare space along the
   row or column; `crossAxisAlignment` lines up children across it.
-- `HBox` and `VBox` are shortcuts with an `align` argument. `HBox` starts
-  with a one-column gap; `VBox` has no gap by default.
 - `Spacer(size: 4, fill: '.')` prints four dots. `Spacer(flex: 1)` takes
   a share of free space instead. For a fixed vertical gap use `SizedBox(height: 1)`.
 
@@ -133,8 +131,7 @@ Future<void> main() async {
 
 `Stack` only supports `Overflow.clip`. Use an `Overlay` for a menu that
 must extend beyond the stack. Wrap a decorative layer in `IgnorePointer`
-to let pointer hits reach the content below it. `Zone` wraps a child with
-an optional `zoneId` without adding a visible border.
+to let pointer hits reach the content below it.
 
 `Visibility(visible: false, ...)` substitutes `replacement` or removes
 the child from layout. Supply a `SizedBox` as the replacement to keep a

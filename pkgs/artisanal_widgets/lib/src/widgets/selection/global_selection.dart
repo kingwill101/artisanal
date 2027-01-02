@@ -577,24 +577,30 @@ bool selectionPointHitsText(RenderObject ro, double localX, double localY) {
 }
 
 /// Resolves the selection highlight style from the nearest [ThemeScope] in
-/// the mounted tree, falling back to the current global theme.
+/// the mounted tree, falling back to an adaptive theme. Ambient
+/// [MediaQuery] brightness, when present in the tree, wins.
 Style resolveSelectionHighlightStyleForTree(Element root) {
   Theme? found;
+  bool? mediaDark;
   void visit(Element element) {
-    if (found != null) return;
     final widget = element.widget;
-    if (widget is ThemeScope) {
+    if (mediaDark == null && widget is MediaQuery) {
+      mediaDark = widget.data.hasDarkBackground;
+    }
+    if (found == null && widget is ThemeScope) {
       found = widget.theme;
-      return;
     }
     for (final child in element.children) {
       visit(child);
-      if (found != null) return;
     }
   }
 
   visit(root);
-  return selectionHighlightStyleForTheme(found ?? currentTheme);
+  final theme = found ?? Theme.adaptive();
+  final dark = mediaDark;
+  return selectionHighlightStyleForTheme(
+    dark == null ? theme : theme.withHasDarkBackground(dark),
+  );
 }
 
 List<StyleRange> _normalizeStyleRanges(List<StyleRange> ranges) {

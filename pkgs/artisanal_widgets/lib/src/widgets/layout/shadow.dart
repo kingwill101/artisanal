@@ -12,7 +12,7 @@ import 'package:artisanal/uv.dart'
         rect;
 
 import '../core/widget.dart';
-import '../framework.dart';
+import '../core/framework.dart';
 import '../rendering/render_object.dart';
 import '../theme/theme_scope.dart';
 import '_layout_utils.dart';
@@ -47,6 +47,7 @@ class Shadow extends StatelessWidget {
     this.offsetY = 1,
     this.color,
     this.shadowStyle = TerminalShadowStyle.medium,
+    this.hasDarkBackground,
     super.key,
   });
 
@@ -65,6 +66,14 @@ class Shadow extends StatelessWidget {
   /// Cell pattern used for the shadow.
   final TerminalShadowStyle shadowStyle;
 
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
+
   @override
   List<Widget> get children => [child];
 
@@ -74,6 +83,7 @@ class Shadow extends StatelessWidget {
     offsetY: offsetY,
     color: color ?? ThemeScope.of(context).resolvedShadow,
     shadowStyle: shadowStyle,
+    hasDarkBackground: hasDarkBackground,
     child: child,
   );
 }
@@ -84,6 +94,7 @@ final class _ShadowBox extends SingleChildRenderObjectWidget {
     required this.offsetY,
     required this.color,
     required this.shadowStyle,
+    this.hasDarkBackground,
     required super.child,
   });
 
@@ -91,6 +102,7 @@ final class _ShadowBox extends SingleChildRenderObjectWidget {
   final int offsetY;
   final Color color;
   final TerminalShadowStyle shadowStyle;
+  final bool? hasDarkBackground;
 
   @override
   RenderObject createRenderObject() => _RenderShadow(
@@ -98,6 +110,7 @@ final class _ShadowBox extends SingleChildRenderObjectWidget {
     offsetY: offsetY,
     color: color,
     shadowStyle: shadowStyle,
+    hasDarkBackground: hasDarkBackground,
   );
 
   @override
@@ -107,7 +120,8 @@ final class _ShadowBox extends SingleChildRenderObjectWidget {
       ..offsetX = offsetX
       ..offsetY = offsetY
       ..color = color
-      ..shadowStyle = shadowStyle;
+      ..shadowStyle = shadowStyle
+      ..hasDarkBackground = hasDarkBackground;
   }
 
   @override
@@ -128,12 +142,14 @@ final class _RenderShadow extends RenderBox {
     required this.offsetY,
     required this.color,
     required this.shadowStyle,
+    this.hasDarkBackground,
   });
 
   int offsetX;
   int offsetY;
   Color color;
   TerminalShadowStyle shadowStyle;
+  bool? hasDarkBackground;
 
   RenderObject? get _child => children.isEmpty ? null : children.first;
 
@@ -176,7 +192,13 @@ final class _RenderShadow extends RenderBox {
     final childY = child.offset.dy.toInt();
     final shadowX = childX + offsetX;
     final shadowY = childY + offsetY;
-    final uvColor = colorToUvColor(color);
+    final uvColor = colorToUvColor(
+      color,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        renderObject: this,
+      ),
+    );
     final glyph = shadowStyle.glyph;
     final shadowCell = Cell(
       content: glyph,

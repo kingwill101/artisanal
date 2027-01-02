@@ -32,7 +32,12 @@ import 'background_color_probe.dart';
 import 'program_status_probe.dart';
 import 'uv_capability_probe.dart';
 
-import 'package:ultraviolet/terminal.dart';
+import 'package:ultraviolet/terminal.dart'
+    hide
+        sharedStdinStream,
+        isSharedStdinStreamStarted,
+        shutdownSharedStdinStream,
+        SharedInputStream;
 
 import '../uv/tui_adapter.dart' show UvTuiInputParser;
 import 'hot_reload_mixin.dart';
@@ -320,23 +325,55 @@ final class ProgramHostBinding {
   final FutureOr<void> Function()? onClose;
 }
 
-/// Reusable launch target. Defaults precede package and caller options.
-/// Bindings receive the finalized configuration once per run.
+/// Launch target. Only the stdio host is reusable across runs: a
+/// [ProgramHost.backend] or [ProgramHost.bridge] captures a single-use
+/// backend/bridge, a run disposes it on cleanup, and binding it again
+/// afterwards throws a [StateError]. A supplied terminal is likewise
+/// disposed on cleanup unless `ownsTerminal` is false. Defaults precede
+/// package and caller options. Bindings receive the finalized
+/// configuration once per run.
 abstract interface class ProgramHost {
   /// Use stdio, optionally reading input from the controlling TTY.
+  /// This host can be reused for sequential runs in one process.
   factory ProgramHost.stdio({bool inputTTY = false}) =>
       ProgramHost.custom((config) => ProgramHostBinding(inputTTY: inputTTY));
 
-  /// Create a terminal around a backend for each binding.
-  factory ProgramHost.backend(TerminalBackend backend) => ProgramHost.custom(
-    (_) => ProgramHostBinding(terminal: BackendTerminal(backend)),
-  );
+  /// Create a terminal around [backend] for one binding only.
+  ///
+  /// Throws a [StateError] from `bind` if the backend has already been
+  /// disposed (including by a previous run through this host).
+  factory ProgramHost.backend(TerminalBackend backend) =>
+      ProgramHost.custom((_) {
+        if (backend.isDisposed) {
+          throw StateError(
+            'TerminalBackend has already been disposed; backends are '
+            'single-use. Create a new backend for a new session.',
+          );
+        }
+        return ProgramHostBinding(terminal: BackendTerminal(backend));
+      });
 
-  /// Use the terminal bridge's backend.
-  factory ProgramHost.bridge(TerminalBridge bridge) =>
-      ProgramHost.backend(bridge.backend);
+  /// Use [bridge]'s backend for one binding only.
+  ///
+  /// The binding disposes the bridge on close. Throws a [StateError]
+  /// from `bind` if the bridge has already been disposed.
+  factory ProgramHost.bridge(TerminalBridge bridge) => ProgramHost.custom((_) {
+    if (bridge.isDisposed) {
+      throw StateError(
+        'TerminalBridge has already been disposed; bridges are '
+        'single-use. Create a new bridge for a new session.',
+      );
+    }
+    return ProgramHostBinding(
+      terminal: BackendTerminal(bridge.backend),
+      onClose: bridge.dispose,
+    );
+  });
 
   /// Supply an existing terminal and optionally a renderer.
+  ///
+  /// The terminal is single-use per binding unless `ownsTerminal` is
+  /// false, in which case the caller keeps ownership (and its stdin).
   factory ProgramHost.terminal(
     TuiTerminal terminal, {
     TuiRenderer? renderer,
@@ -620,6 +657,20 @@ class Program<M extends Model> with HotReloadMixin {
   bool _needsRender = false;
   bool _scheduledRenderIsMetricsOnly = false;
 
+  /// Monotonic clock for frame-budget coalescing of flood messages
+  /// (mouse motion, render metrics). Deliberately not [_now]: pacing
+  /// is wall-clock, and consuming logical-clock readings here would
+  /// perturb deterministic nowProvider sequences in tests/apps.
+  final Stopwatch _renderClock = Stopwatch()..start();
+  Duration? _lastRenderElapsed;
+
+  /// Non-null while a coalesceable render is deferred to the frame
+  /// budget. The timer flushes the pending render at budget expiry;
+  /// [_flushRender] no-ops while this is active so drain-end flushes
+  /// cannot paint early. Immediate (non-coalesceable) requests cancel
+  /// it and render on the usual microtask/drain path.
+  Timer? _coalesceRenderTimer;
+
   /// The zone in which the program is running.
   ///
   /// When [ProgramConfig.captureOutput] is enabled, this is the zone
@@ -695,8 +746,14 @@ class Program<M extends Model> with HotReloadMixin {
   /// Active repeating commands.
   final List<EveryCmd> _everyCommands = [];
 
+  /// Delayed one-shot commands (tick/delayed) with a pending timer.
+  final List<DelayedCmd> _delayedCommands = [];
+
   /// Whether the program is running.
   bool _running = false;
+
+  /// Whether [run] has ever been called; a Program is single-use.
+  bool _hasRun = false;
   bool _cancelled = false;
 
   /// Message queue for sequential processing.
@@ -869,15 +926,25 @@ class Program<M extends Model> with HotReloadMixin {
   ///
   /// If [ProgramConfig.catchPanics] is true (default), exceptions are caught,
   /// the terminal is restored, and a formatted error is printed.
+  ///
+  /// A Program instance is single-use: calling [run] a second time throws a
+  /// [StateError] instead of reusing stale runtime state.
   Future<M> run() async {
     if (_running) {
       throw StateError('Program is already running');
     }
+    if (_hasRun) {
+      throw StateError(
+        'Program instances are single-use; create a new Program to run again',
+      );
+    }
+    _hasRun = true;
 
     TuiTrace.startSession();
     _running = true;
     _cancelled = false;
     _runFailed = false;
+    _killed = false;
     _cleanedUp = false;
     _cancelSourcesListening = false;
     _cancellationError = null;
@@ -1038,6 +1105,20 @@ class Program<M extends Model> with HotReloadMixin {
       _runFailed = true;
       _quit();
     }
+  }
+
+  /// Applies the [ProgramConfig.catchPanics] policy to a fault thrown by
+  /// model `update`/`view`, filters, or interceptors.
+  ///
+  /// Returns `true` when the fault was captured as a panic and the program
+  /// was asked to quit (terminal restoration happens in cleanup). Returns
+  /// `false` when panics are not caught, so the caller rethrows.
+  bool _capturePanic(Object error, StackTrace stackTrace) {
+    if (!_config.catchPanics) return false;
+    _panic ??= error;
+    _panicStackTrace ??= stackTrace;
+    _quit();
+    return true;
   }
 
   /// Prints a formatted panic message to stderr.
@@ -1450,7 +1531,10 @@ class Program<M extends Model> with HotReloadMixin {
     if (subscription == null) return;
     _replaySubscription = null;
     _replayDepth = 0;
-    await subscription.cancel();
+    // Do not await: cancelling an async* generator suspended in a delay
+    // only completes once the generator resumes, which must not block
+    // program exit.
+    subscription.cancel().ignore();
   }
 
   /// Starts a periodic timer to send render metrics to the model.
@@ -1557,7 +1641,12 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _setupBackendLifecycleListeners() {
-    final terminal = _terminal;
+    // A split host puts the backend behind SplitTerminal.control (which
+    // may itself be split); unwrap to find the BackendTerminal, if any.
+    var terminal = _terminal;
+    while (terminal is SplitTerminal) {
+      terminal = terminal.control;
+    }
     if (terminal is! BackendTerminal) return;
 
     final resizeStream = terminal.resizeStream;
@@ -1635,17 +1724,20 @@ class Program<M extends Model> with HotReloadMixin {
     // the graceful quit path so teardown flushes mode-disable
     // sequences (mouse reporting, bracketed paste, alt screen)
     // instead of leaking them into the shell. Without a watcher the
-    // default action terminates the process instantly. These are
-    // installed independently of [handleInterrupt]: a backend
-    // shutdown stream only forwards its own SIGINT, never
-    // SIGTERM/SIGHUP, so gating on it left stdio-hosted programs
-    // (whose backend exposes a shutdown stream) unwatched.
-    _sigtermSubscription = platform.watchSigterm(() {
-      quit();
-    });
-    _sighupSubscription = platform.watchSighup(() {
-      quit();
-    });
+    // default action terminates the process instantly. When
+    // [handleInterrupt] is false a backend shutdown stream only forwards
+    // its own SIGINT, never SIGTERM/SIGHUP, so watch them here. When it
+    // is true the block above already installed both watches; installing
+    // again would overwrite the subscription fields and leak the first
+    // watches — a leaked signal watch keeps the event loop (and thus
+    // the process) alive forever after quit.
+    if (!handleInterrupt) {
+      // Route through the backend-shutdown path (interrupt, then forced
+      // quit escalating to kill()) rather than a plain filterable quit():
+      // a prevent-quit MessageFilter must not swallow SIGTERM/SIGHUP.
+      _sigtermSubscription = platform.watchSigterm(_handleBackendShutdown);
+      _sighupSubscription = platform.watchSighup(_handleBackendShutdown);
+    }
 
     if (handleResize) {
       _sigwinchSubscription = platform.watchSigwinch(() {
@@ -1724,6 +1816,9 @@ class Program<M extends Model> with HotReloadMixin {
         if (TuiTrace.enabled) {
           _trace('input stream closed');
         }
+        // EOF on the input stream (e.g. piped stdin closing) must end the
+        // program instead of leaving it running with no input source.
+        if (_running && !_cleanedUp) quit();
       },
     );
   }
@@ -1777,10 +1872,6 @@ class Program<M extends Model> with HotReloadMixin {
         'kind': 'window_size',
         'width': width,
         'height': height,
-      },
-      PasteTextMsg(:final content) => <String, Object?>{
-        'kind': 'paste_text',
-        'length': content.length,
       },
       PasteMsg(:final content) => <String, Object?>{
         'kind': 'paste',
@@ -2208,11 +2299,28 @@ class Program<M extends Model> with HotReloadMixin {
       final override =
           platform.environment['UV_EMOJI_WIDTH'] ??
           platform.environment['EMOJI_WIDTH'];
+      final shapingOverride = platform.environment['UV_EMOJI_CLUSTER_SHAPING'];
+      var probeShaping = true;
+      if (shapingOverride != null) {
+        final v = shapingOverride.trim().toLowerCase();
+        if (v == '0' || v == 'false' || v == 'no') {
+          uni_width.setEmojiClusterShaping(false);
+          probeShaping = false;
+        } else if (v == '1' || v == 'true' || v == 'yes') {
+          uni_width.setEmojiClusterShaping(true);
+          probeShaping = false;
+        }
+      } else if (platform.environment.containsKey('VTE_VERSION')) {
+        // VTE (GNOME Terminal and relatives) does not shape emoji
+        // clusters; codepoints advance independently.
+        uni_width.setEmojiClusterShaping(false);
+        probeShaping = false;
+      }
       if (override != null) {
         final v = int.tryParse(override.trim());
         if (v != null) uni_width.setEmojiPresentationWidth(v);
       } else {
-        probes.add(EmojiWidthProbe());
+        probes.add(EmojiWidthProbe(probeShaping: probeShaping));
       }
     }
 
@@ -2555,7 +2663,16 @@ class Program<M extends Model> with HotReloadMixin {
   void _processMessage(Msg msg, {bool deferRender = false}) {
     if (_model == null) return;
     final agentRuntime = _agentRuntime;
-    if (agentRuntime != null && agentRuntime.handleMessage(msg)) return;
+    if (agentRuntime != null) {
+      bool handled;
+      try {
+        handled = agentRuntime.handleMessage(msg);
+      } catch (e, st) {
+        if (_capturePanic(e, st)) return;
+        rethrow;
+      }
+      if (handled) return;
+    }
     if (msg is ProgramStatusSupportMsg) {
       _programStatusSupport = msg.support;
     }
@@ -2576,7 +2693,13 @@ class Program<M extends Model> with HotReloadMixin {
       return;
     }
     final wasVisible = devTools?.visible;
-    final consumed = devTools?.handle(msg) ?? false;
+    bool consumed;
+    try {
+      consumed = devTools?.handle(msg) ?? false;
+    } catch (e, st) {
+      if (_capturePanic(e, st)) return;
+      rethrow;
+    }
     if (devTools != null && wasVisible != devTools.visible) {
       send(DevToolsStateMsg(available: true, visible: devTools.visible));
     }
@@ -2666,6 +2789,9 @@ class Program<M extends Model> with HotReloadMixin {
         // Use a queue to process messages iteratively instead of recursively
         final queue = <Msg>[...msg.messages];
         while (queue.isNotEmpty) {
+          // A QuitMsg earlier in the batch stops the program; never deliver
+          // the remaining messages to update() after quit.
+          if (!_running) break;
           final m = queue.removeAt(0);
           if (m is BatchMsg) {
             // Flatten nested batch by adding its messages to the front of the queue
@@ -2760,8 +2886,18 @@ class Program<M extends Model> with HotReloadMixin {
             tag: TraceTag.render,
           );
         }
+      } else if (msg is RenderMetricsMsg &&
+          _model is MetricsRenderQuery &&
+          !(_model as MetricsRenderQuery).needsRenderAfterMetrics &&
+          !(_programDevTools?.visible ?? false)) {
+        // Metrics holders/diagnostics are updated, but nothing visible
+        // consumes them: skip the repaint. Manual overlays and the
+        // devtools overlay report dirty/visible above and still render.
       } else {
-        _scheduleRender(metricsOnly: msg is RenderMetricsMsg);
+        _scheduleRender(
+          metricsOnly: msg is RenderMetricsMsg,
+          coalesceable: _renderMayCoalesce(msg),
+        );
       }
 
       // Execute command
@@ -2774,6 +2910,11 @@ class Program<M extends Model> with HotReloadMixin {
         _executeCommand(cmd);
         cmdSpan.end();
       }
+    } catch (e, st) {
+      // update()/view()/filter faults must not escape the message loop
+      // leaving the terminal unrestored: capture as a panic under the
+      // catchPanics policy, otherwise rethrow to the send() caller.
+      if (!_capturePanic(e, st)) rethrow;
     } finally {
       span.end();
       if (processSw != null) {
@@ -2781,7 +2922,11 @@ class Program<M extends Model> with HotReloadMixin {
         _diagnostics?.recordMessage(msg, processSw.elapsed);
         _programDevTools?.diagnosticsChanged();
         for (final interceptor in interceptors) {
-          interceptor.onProcessed(msg, processSw.elapsed);
+          try {
+            interceptor.onProcessed(msg, processSw.elapsed);
+          } catch (e, st) {
+            if (!_capturePanic(e, st)) rethrow;
+          }
         }
       }
     }
@@ -2960,20 +3105,33 @@ class Program<M extends Model> with HotReloadMixin {
 
     ExecResult result;
     try {
-      final r = await platform.runProcess(
-        executable,
-        arguments,
-        workingDirectory: workingDirectory,
-        environment: environment,
-      );
-      if (r != null) {
-        result = ExecResult(
-          exitCode: r.exitCode,
-          stdout: r.stdout,
-          stderr: r.stderr,
+      if (releaseTerminal) {
+        // Interactive child (editor, pager): inherit the real stdio so it
+        // can read stdin and write to the terminal. Output is not
+        // captured, so the result carries empty stdout/stderr.
+        final exitCode = await platform.runProcessInherited(
+          executable,
+          arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
         );
+        result = ExecResult(exitCode: exitCode, stdout: '', stderr: '');
       } else {
-        result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
+        final r = await platform.runProcess(
+          executable,
+          arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
+        );
+        if (r != null) {
+          result = ExecResult(
+            exitCode: r.exitCode,
+            stdout: r.stdout,
+            stderr: r.stderr,
+          );
+        } else {
+          result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
+        }
       }
     } catch (_) {
       result = const ExecResult(exitCode: -1, stdout: '', stderr: '');
@@ -3468,6 +3626,17 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Renders the current view.
   void _render({bool metricsOnly = false}) {
+    try {
+      _renderBody(metricsOnly: metricsOnly);
+    } catch (e, st) {
+      // view() runs on microtasks/timers outside _runWithPanicRecovery's
+      // try; apply the catchPanics policy here so a view fault restores
+      // the terminal instead of escaping uncaught.
+      if (!_capturePanic(e, st)) rethrow;
+    }
+  }
+
+  void _renderBody({bool metricsOnly = false}) {
     if (_model == null || _renderer == null) return;
     if (_terminalReleased) return;
     // Skip rendering during initialization phase to avoid visual flash
@@ -3649,15 +3818,52 @@ class Program<M extends Model> with HotReloadMixin {
   /// synchronously, call [_render] or [_forceRender] directly instead.
   void scheduleRender() => _scheduleRender();
 
-  void _scheduleRender({bool metricsOnly = false}) {
+  /// Frame budget for coalescing flood renders: one coalesceable
+  /// render per configured fps interval.
+  Duration get _frameBudget => Duration(
+    milliseconds:
+        (Duration.millisecondsPerSecond / (_config.fps <= 0 ? 60 : _config.fps))
+            .round(),
+  );
+
+  /// Whether a render triggered by [msg] may wait out the frame budget.
+  ///
+  /// Mouse motion and render-metrics refreshes arrive in floods that
+  /// do not need a paint per message. Everything else (keys, clicks,
+  /// stream/command results) renders immediately so input echo and
+  /// click feedback never wait on the budget.
+  bool _renderMayCoalesce(Msg msg) =>
+      msg is RenderMetricsMsg ||
+      (msg is MouseMsg && msg.action == MouseAction.motion);
+
+  void _scheduleRender({bool metricsOnly = false, bool coalesceable = false}) {
     if (_needsRender) {
       // Any real update in a coalesced batch makes this a real frame,
       // irrespective of whether the metrics refresh arrived first or last.
       _scheduledRenderIsMetricsOnly &= metricsOnly;
+      if (!coalesceable && _coalesceRenderTimer != null) {
+        // An immediate request upgrades a budget-deferred coalesced
+        // render: cancel the deferral and paint on the normal path.
+        _coalesceRenderTimer!.cancel();
+        _coalesceRenderTimer = null;
+        scheduleMicrotask(_flushRender);
+      }
       return;
     }
     _needsRender = true;
     _scheduledRenderIsMetricsOnly = metricsOnly;
+    if (coalesceable && _lastRenderElapsed != null) {
+      final remaining =
+          _frameBudget - (_renderClock.elapsed - _lastRenderElapsed!);
+      if (remaining > Duration.zero) {
+        _coalesceRenderTimer?.cancel();
+        _coalesceRenderTimer = Timer(remaining, () {
+          _coalesceRenderTimer = null;
+          _flushRender();
+        });
+        return;
+      }
+    }
     scheduleMicrotask(_flushRender);
   }
 
@@ -3666,13 +3872,17 @@ class Program<M extends Model> with HotReloadMixin {
   /// Clears [_needsRender] before calling [_render] so that a new
   /// [scheduleRender] during the render itself (e.g. from a command
   /// callback) schedules a fresh microtask rather than being swallowed.
+  /// While a coalesce deferral timer is active this is a no-op; the
+  /// timer clears itself before flushing at budget expiry.
   void _flushRender() {
     if (!_needsRender) return;
+    if (_coalesceRenderTimer != null) return;
     final metricsOnly = _scheduledRenderIsMetricsOnly;
     _needsRender = false;
     _scheduledRenderIsMetricsOnly = false;
     if (_model == null || _renderer == null) return;
     if (!_running || _backendShutdownRequested) return;
+    _lastRenderElapsed = _renderClock.elapsed;
     _render(metricsOnly: metricsOnly);
   }
 
@@ -3791,6 +4001,14 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Forces a re-render, bypassing the skip-if-unchanged optimization.
   void _forceRender() {
+    try {
+      _forceRenderBody();
+    } catch (e, st) {
+      if (!_capturePanic(e, st)) rethrow;
+    }
+  }
+
+  void _forceRenderBody() {
     if (_model == null || _renderer == null) return;
     if (_terminalReleased) return;
 
@@ -3798,6 +4016,9 @@ class Program<M extends Model> with HotReloadMixin {
     // synchronously so the scheduled microtask would be redundant.
     _needsRender = false;
     _scheduledRenderIsMetricsOnly = false;
+    _coalesceRenderTimer?.cancel();
+    _coalesceRenderTimer = null;
+    _lastRenderElapsed = _renderClock.elapsed;
     _renderer!.metrics?.metricsOnlyFrame = false;
 
     // Clear the renderer's cached view to force a full redraw without
@@ -3891,11 +4112,11 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Executes a command.
   Future<void> _executeCommand(Cmd cmd) async {
-    // Handle parallel command - execute each command through proper dispatch
+    // Handle parallel command - execute each command through proper dispatch.
+    // Awaiting completion lets sequence steps that embed a batch wait for
+    // every sub-command (each still delivers its own message via send()).
     if (cmd is ParallelCmd) {
-      for (final c in cmd.commands) {
-        unawaited(_executeCommand(c));
-      }
+      await Future.wait(cmd.commands.map(_executeCommand));
       return;
     }
 
@@ -3910,6 +4131,11 @@ class Program<M extends Model> with HotReloadMixin {
       _everyCommands.add(cmd);
       cmd.start(send);
       return;
+    }
+
+    // Track delayed timers so cleanup can cancel them (see DelayedCmd).
+    if (cmd is DelayedCmd) {
+      _delayedCommands.add(cmd);
     }
 
     // Execute regular command
@@ -3935,13 +4161,33 @@ class Program<M extends Model> with HotReloadMixin {
 
   /// Executes a [SequenceMsg] by running each command one at a time and
   /// forwarding each result via [send] as it completes.
+  ///
+  /// Every step goes through [_executeCommand], so batch, stream, every,
+  /// tick, and exec steps get their normal dispatch and panic policy
+  /// instead of a raw `execute()` call. Long-lived steps semantics: a
+  /// [StreamCmd]/[EveryCmd] step is started and the sequence moves on
+  /// without awaiting its lifetime (it keeps delivering messages for the
+  /// rest of the program); a batch step starts all sub-commands together
+  /// and the sequence waits for every one to finish delivering. The first
+  /// failing step stops the sequence.
   void _executeSequence(SequenceMsg msg) {
     // Run asynchronously to avoid blocking the message loop.
     unawaited(
       Future<void>(() async {
         for (final cmd in msg.commands) {
-          final result = await cmd.execute();
-          if (result != null) send(result);
+          if (!_running) return;
+          try {
+            await _executeCommand(cmd);
+          } catch (e, st) {
+            // _executeCommand only rethrows when catchPanics is disabled.
+            // Route through the cancellation slot so run() still cleans
+            // up and rethrows instead of stranding the program.
+            _cancellationError ??= e;
+            _cancellationStackTrace ??= st;
+            _runFailed = true;
+            _quit();
+            return;
+          }
         }
       }),
     );
@@ -3950,6 +4196,11 @@ class Program<M extends Model> with HotReloadMixin {
   /// Triggers program quit.
   void _quit() {
     if (!_running) return;
+    // Flush a budget-deferred coalesced frame so the final view is
+    // not lost when quit lands inside the coalesce window.
+    _coalesceRenderTimer?.cancel();
+    _coalesceRenderTimer = null;
+    if (_needsRender) _flushRender();
     _running = false; // Stop accepting new messages immediately
     _startupProbes?.abort();
     _deferredUntilAfterInitialRender.clear();
@@ -4209,9 +4460,14 @@ class Program<M extends Model> with HotReloadMixin {
       }
     }
 
+    // Every awaited cleanup step is bounded: a stuck flush, subscription
+    // cancel, or transport stop must record a timeout and let teardown
+    // proceed instead of blocking exit indefinitely.
+    const cleanupStepTimeout = Duration(seconds: 2);
+
     Future<void> tryAsync(Future<void> Function() operation) async {
       try {
-        await operation();
+        await operation().timeout(cleanupStepTimeout);
       } catch (e) {
         _cleanupErrors.add(e);
       }
@@ -4235,6 +4491,8 @@ class Program<M extends Model> with HotReloadMixin {
     _frameTickTimer = null;
     trySync(() => _resizeCoalesceTimer?.cancel());
     _resizeCoalesceTimer = null;
+    trySync(() => _coalesceRenderTimer?.cancel());
+    _coalesceRenderTimer = null;
     _pendingResizeWidth = null;
     _pendingResizeHeight = null;
     _frameNumber = 0;
@@ -4277,6 +4535,13 @@ class Program<M extends Model> with HotReloadMixin {
     }
     _everyCommands.clear();
 
+    // Cancel pending one-shot timers so they cannot keep the process
+    // alive after run() returns.
+    for (final cmd in _delayedCommands) {
+      trySync(cmd.cancel);
+    }
+    _delayedCommands.clear();
+
     // Clear key parser buffer
     trySync(() => _keyParser.clear());
     trySync(() => _uvInputParser.clear());
@@ -4291,6 +4556,7 @@ class Program<M extends Model> with HotReloadMixin {
 
     trySync(() {
       _resetProgressBarIfOverridden();
+      _resetCursorStyleOverride();
       _resetTerminalColorOverrides();
     });
 
@@ -4334,7 +4600,13 @@ class Program<M extends Model> with HotReloadMixin {
     _model = null;
     _programZone = null;
 
-    if (_config.shutdownSharedStdinOnExit && isSharedStdinStreamStarted) {
+    // A caller-owned terminal (ownsTerminal: false) keeps its stdin
+    // usable for the embedding app; only shut shared stdin down for
+    // bindings this program owned (or when there was no binding).
+    final ownsStdin = binding == null || binding.ownsTerminal;
+    if (ownsStdin &&
+        _config.shutdownSharedStdinOnExit &&
+        isSharedStdinStreamStarted) {
       await tryAsync(() async => shutdownSharedStdinStream());
     }
   }

@@ -1,6 +1,7 @@
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
+import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
 /// Sample unified diff for widget tests.
@@ -11,6 +12,7 @@ index abc1234..def5678 100644
 +++ b/lib/main.dart
 @@ -1,5 +1,6 @@
  import 'dart:io';
+import 'package:artisanal_widgets/testing.dart';
  
 -void main() {
 +void main(List<String> args) {
@@ -276,12 +278,9 @@ void main() {
     });
 
     test('renders with light theme', () async {
-      final tester = WidgetTester();
+      final tester = WidgetTester(initialHasDarkBackground: false);
       addTearDown(() => tester.dispose());
       final controller = GitDiffController();
-      final originalDarkBackground = hasDarkBackground;
-      addTearDown(() => setHasDarkBackground(originalDarkBackground));
-      setHasDarkBackground(false);
 
       await tester.pumpWidget(
         ThemeScope(
@@ -354,7 +353,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      // No ThemeScope wrapping — should fall back to currentTheme
+      // No ThemeScope wrapping — should fall back to adaptive theme
       await tester.pumpWidget(
         GitDiffViewer(diff: _sampleDiff, width: 80, height: 40),
       );
@@ -399,12 +398,9 @@ void main() {
     });
 
     test('comment range accepts custom theme styling', () async {
-      final tester = WidgetTester();
+      final tester = WidgetTester(initialHasDarkBackground: false);
       addTearDown(() => tester.dispose());
       final controller = GitDiffController();
-      final originalDarkBackground = hasDarkBackground;
-      addTearDown(() => setHasDarkBackground(originalDarkBackground));
-      setHasDarkBackground(false);
 
       const rangeBg = BasicColor('#cfe8ff');
       const rangeGutterBg = BasicColor('#9bc7ff');

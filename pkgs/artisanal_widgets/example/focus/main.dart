@@ -1,5 +1,5 @@
 //
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 // Run with: dart run example/focus/main.dart
 
 import 'package:artisanal/style.dart';
@@ -26,7 +26,7 @@ class _FocusDemoState extends w.State<FocusDemo> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     return w.FocusScope(
       controller: _controller,
       child: w.Container(
@@ -43,31 +43,31 @@ class _FocusDemoState extends w.State<FocusDemo> {
             trackUsesBackground: true,
             thumbUsesBackground: true,
             trackGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#2f363d')
                   : const BasicColor('#e3e7eb'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#1f252a')
                   : const BasicColor('#d3d9e0'),
             ),
             thumbGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#3fb2ff')
                   : const BasicColor('#2f7df6'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#7c5cff')
                   : const BasicColor('#6e55f5'),
             ),
             hoverThumbGradient: w.ScrollbarGradient.background(
-              start: w.hasDarkBackground
+              start: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#79ddff')
                   : const BasicColor('#4f93ff'),
-              end: w.hasDarkBackground
+              end: w.ThemeScope.of(context).hasDarkBackground
                   ? const BasicColor('#b18bff')
                   : const BasicColor('#836bff'),
             ),
             hoverThumbChar: ' ',
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: _scrollController,
               handleKeys: true,
               child: w.Column(

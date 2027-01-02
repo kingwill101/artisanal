@@ -76,5 +76,28 @@ void main() {
       expect(mayContainTerminalGraphics(c1Kitty), isTrue);
       expect(mayContainTerminalGraphics(c1Sixel), isTrue);
     });
+
+    test('prefilter rejects short and truncated inputs', () {
+      // No trigger fits in fewer than 2 code units.
+      expect(mayContainTerminalGraphics(''), isFalse);
+      expect(mayContainTerminalGraphics('a'), isFalse);
+      expect(mayContainTerminalGraphics('\x1b'), isFalse);
+      expect(mayContainTerminalGraphics('\x9f'), isFalse);
+      expect(mayContainTerminalGraphics('\x90'), isFalse);
+      // Length 2: only the C1 triggers can match.
+      expect(mayContainTerminalGraphics('\x9fG'), isTrue);
+      expect(mayContainTerminalGraphics('\x90q'), isTrue);
+      expect(mayContainTerminalGraphics('\x9fX'), isFalse);
+      expect(mayContainTerminalGraphics('\x90G'), isFalse);
+      expect(mayContainTerminalGraphics('\x1b_'), isFalse);
+      // Truncated triggers at the end of longer strings.
+      expect(mayContainTerminalGraphics('abc\x1b'), isFalse);
+      expect(mayContainTerminalGraphics('abc\x1b_'), isFalse);
+      expect(mayContainTerminalGraphics('abc\x9f'), isFalse);
+      // Common single-cell contents never match.
+      expect(mayContainTerminalGraphics('中'), isFalse);
+      expect(mayContainTerminalGraphics('\u{1F600}'), isFalse);
+      expect(mayContainTerminalGraphics('e\u0301'), isFalse);
+    });
   });
 }

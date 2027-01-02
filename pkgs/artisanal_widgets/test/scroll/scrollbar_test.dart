@@ -3,10 +3,11 @@ library;
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal/uv.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 Future<void> _pumpSmallRoot(WidgetTester tester, Widget child) =>
     tester.pumpWidget(LooseLayoutHost(child: child));
@@ -1332,7 +1333,7 @@ void main() {
     test(
       'scroll view in unbounded column renders content (no infinite size)',
       () async {
-        // Regression test: the scrollbar demo (Scrollbar > ScrollView > Column
+        // Regression test: the scrollbar demo (Scrollbar > SingleChildScrollView > Column
         // with no explicit height) used to panic with
         // "Unsupported operation: Infinity or NaN toInt" because
         // RenderSingleChildViewport reported constraints.maxHeight verbatim.
@@ -1346,7 +1347,7 @@ void main() {
                 Text('Header'),
                 Scrollbar(
                   controller: ctrl,
-                  child: ScrollView(
+                  child: SingleChildScrollView(
                     controller: ctrl,
                     child: Column(
                       children: List.generate(5, (i) => Text('Row $i')),

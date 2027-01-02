@@ -5,6 +5,7 @@ import '_component_foundation.dart';
 import '_picker_scroll_controller.dart';
 import 'frame.dart' as widget_frame;
 import 'fuzzy_search.dart';
+import 'picker_engine.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/runtime.dart';
@@ -249,12 +250,10 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   late final TextEditingController _searchController;
   final _focusController = FocusController();
   final _scroll = PickerScrollController();
-  var _searchQuery = '';
-  var _selectedIndex = 0;
+  late final PickerEngine<SettingsListItem<T>> _engine;
   var _busy = false;
   T? _pendingId;
   String? _error;
-  late List<SettingsListItem<T>> _filteredItems;
 
   String get _searchFocusId => '${widget.focusId}.search';
   String get _rowsFocusId => '${widget.focusId}.rows';
@@ -265,7 +264,23 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _filteredItems = const [];
+    _engine =
+        PickerEngine<SettingsListItem<T>>(
+            matchesQuery: (item, query) => item.matchesQuery(query),
+            searchScore: (item, query) => item.searchScore(query),
+            // Settings rows are never skipped during navigation.
+            isDisabled: (_) => false,
+            isSameItem: (left, right) => left.id == right.id,
+            preferredIndex: (items, {required bool preserveSelection}) {
+              if (preserveSelection) return -1;
+              final initial = widget.initialSelection;
+              return initial == null
+                  ? -1
+                  : items.indexWhere((item) => item.id == initial);
+            },
+          )
+          ..updateItems(widget.items)
+          ..filterThreshold = widget.filterThreshold;
     _recomputeItems(preserveSelection: false);
   }
 
@@ -274,6 +289,9 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.items, widget.items) ||
         oldWidget.filterThreshold != widget.filterThreshold) {
+      _engine
+        ..updateItems(widget.items)
+        ..filterThreshold = widget.filterThreshold;
       _recomputeItems(preserveSelection: true);
     }
     return null;
@@ -282,6 +300,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   @override
   void dispose() {
     _searchController.dispose();
+    _engine.dispose();
     super.dispose();
   }
 
@@ -289,73 +308,20 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     required bool preserveSelection,
     bool selectFirstMatch = false,
   }) {
-    final previousSelection =
-        preserveSelection &&
-            _selectedIndex >= 0 &&
-            _selectedIndex < _filteredItems.length
-        ? _filteredItems[_selectedIndex]
-        : null;
-    final threshold = widget.filterThreshold;
-    final nextItems = threshold == null || _searchQuery.trim().isEmpty
-        ? widget.items
-              .where((item) => item.matchesQuery(_searchQuery))
-              .toList(growable: false)
-        : _filterFuzzyItems(threshold);
-
-    var nextIndex = -1;
-    if (previousSelection != null) {
-      nextIndex = nextItems.indexWhere(
-        (item) => item.id == previousSelection.id,
-      );
-    } else if (!preserveSelection &&
-        !selectFirstMatch &&
-        widget.initialSelection != null) {
-      nextIndex = nextItems.indexWhere(
-        (item) => item.id == widget.initialSelection,
-      );
-    }
-    if (nextIndex < 0 && nextItems.isNotEmpty) {
-      nextIndex = selectFirstMatch
-          ? 0
-          : _selectedIndex.clamp(0, nextItems.length - 1);
-    }
-    _filteredItems = nextItems;
-    _selectedIndex = nextIndex < 0 ? 0 : nextIndex;
+    _engine.recompute(
+      preserveSelection: preserveSelection,
+      selectFirstMatch: selectFirstMatch,
+    );
     _scroll.revealSelection();
   }
 
-  List<SettingsListItem<T>> _filterFuzzyItems(double threshold) {
-    final rankedItems =
-        <({int index, double score, SettingsListItem<T> item})>[];
-    for (final (index, item) in widget.items.indexed) {
-      final score = item.searchScore(_searchQuery);
-      if (score >= threshold) {
-        rankedItems.add((index: index, score: score, item: item));
-      }
-    }
-    rankedItems.sort((left, right) {
-      final scoreOrder = right.score.compareTo(left.score);
-      return scoreOrder == 0 ? left.index.compareTo(right.index) : scoreOrder;
-    });
-    return rankedItems.map((entry) => entry.item).toList(growable: false);
-  }
-
-  void _moveSelection(int delta) {
-    if (_filteredItems.isEmpty) return;
-    setState(() {
-      _selectedIndex = (_selectedIndex + delta).clamp(
-        0,
-        _filteredItems.length - 1,
-      );
-      _error = null;
-    });
+  void _applyMove(bool applied) {
+    if (!applied) return;
+    setState(() => _error = null);
     _scroll.revealSelection();
   }
 
-  SettingsListItem<T>? get _selectedItem =>
-      _selectedIndex >= 0 && _selectedIndex < _filteredItems.length
-      ? _filteredItems[_selectedIndex]
-      : null;
+  SettingsListItem<T>? get _selectedItem => _engine.selectedItem;
 
   void _activateCurrent() {
     final item = _selectedItem;
@@ -415,30 +381,11 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   @override
   Cmd? handleIntercept(Msg msg) {
     if (msg is! KeyMsg) return null;
+    // Left/right adjust and tab focus switching stay intercepted before
+    // the navigation behavior; they own the search-caret contract.
     switch (msg.key.type) {
       case terminal_keys.KeyType.escape:
         return widget.onDismiss?.call();
-      case terminal_keys.KeyType.enter:
-        _activateCurrent();
-        return Cmd.none();
-      case terminal_keys.KeyType.up:
-        _moveSelection(-1);
-        return Cmd.none();
-      case terminal_keys.KeyType.down:
-        _moveSelection(1);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageUp:
-        _moveSelection(-10);
-        return Cmd.none();
-      case terminal_keys.KeyType.pageDown:
-        _moveSelection(10);
-        return Cmd.none();
-      case terminal_keys.KeyType.home:
-        _moveSelection(-_filteredItems.length);
-        return Cmd.none();
-      case terminal_keys.KeyType.end:
-        _moveSelection(_filteredItems.length);
-        return Cmd.none();
       case terminal_keys.KeyType.left:
         if (!_arrowsAdjust) return null;
         _adjust(-1);
@@ -448,14 +395,37 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
         _adjust(1);
         return Cmd.none();
       case terminal_keys.KeyType.tab:
-        _focusController.requestFocus(
-          _focusController.isFocused(_rowsFocusId)
-              ? _searchFocusId
-              : _rowsFocusId,
-        );
+        if (msg.key.shift) {
+          // Backwards traversal, like the FocusScope default. With the
+          // two current stops (search, rows) previous() wraps to the
+          // other stop — the same destination the toggle below picks —
+          // but it stays correct if stops are ever added between them.
+          _focusController.previous();
+        } else {
+          _focusController.requestFocus(
+            _focusController.isFocused(_rowsFocusId)
+                ? _searchFocusId
+                : _rowsFocusId,
+          );
+        }
         return Cmd.none();
       default:
-        return null;
+        // Typeahead is disabled in the engine behavior, so printable
+        // keys bubble through to the search field below.
+        final outcome = _engine.handleKey(
+          msg,
+          skipDisabled: false,
+          onActivate: _activateCurrent,
+        );
+        switch (outcome) {
+          case PickerKeyOutcome.bubble:
+            return null;
+          case PickerKeyOutcome.handled:
+            return Cmd.none();
+          case PickerKeyOutcome.moved:
+            _applyMove(true);
+            return Cmd.none();
+        }
     }
   }
 
@@ -538,9 +508,9 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
   }
 
   Widget _buildTitle(Theme theme, Color hintForeground) {
-    final titleStyle = copyStyle(theme.titleMedium)
+    final titleStyle = copyStyle(theme.titleMedium, hasDarkBackground: theme.hasDarkBackground)
       ..foreground(theme.onSurface);
-    final hintStyle = copyStyle(theme.bodySmall)..foreground(hintForeground);
+    final hintStyle = copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(hintForeground);
     return Padding(
       padding: const EdgeInsets.only(left: 2, right: 2, top: 1),
       child: Row(
@@ -566,7 +536,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
           children: [
             Text(
               '/',
-              style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
             ),
             SizedBox(width: 1),
             Expanded(
@@ -579,7 +549,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 autofocus: true,
                 onChanged: (value) {
                   setState(() {
-                    _searchQuery = value;
+                    _engine.query = value;
                     _recomputeItems(
                       preserveSelection: widget.filterThreshold == null,
                       selectFirstMatch: widget.filterThreshold != null,
@@ -602,22 +572,22 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
     Color headerForeground,
     Color defaultForeground,
   ) {
-    if (_filteredItems.isEmpty) {
+    if (_engine.filteredItems.isEmpty) {
       _scroll.selectedRow = null;
       return Padding(
         padding: const EdgeInsets.only(left: 1),
         child: Text(
-          _searchQuery.isEmpty
+          _engine.query.isEmpty
               ? 'No settings'
-              : 'No matches for "$_searchQuery"',
-          style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+              : 'No matches for "${_engine.query}"',
+          style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
         ),
       );
     }
 
     final rows = <Widget>[];
     String? lastCategory;
-    for (final (index, item) in _filteredItems.indexed) {
+    for (final (index, item) in _engine.filteredItems.indexed) {
       if (item.category != null && item.category != lastCategory) {
         lastCategory = item.category;
         rows.add(
@@ -625,14 +595,14 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
             padding: const EdgeInsets.only(top: 1),
             child: Text(
               item.category!,
-              style: copyStyle(theme.titleSmall)
+              style: copyStyle(theme.titleSmall, hasDarkBackground: theme.hasDarkBackground)
                 ..foreground(headerForeground)
                 ..bold(),
             ),
           ),
         );
       }
-      final selected = index == _selectedIndex;
+      final selected = index == _engine.selectedIndex;
       final interactive = item.isInteractive && !_busy;
       final rowForeground = !interactive
           ? theme.muted
@@ -650,7 +620,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
               children: [
                 Text(
                   selected ? '›' : ' ',
-                  style: copyStyle(theme.bodySmall)
+                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                     ..foreground(
                       selected
                           ? theme.listRowSelectedMarkerForeground
@@ -661,19 +631,19 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 Expanded(
                   child: Text(
                     item.label,
-                    style: copyStyle(theme.bodyMedium)
+                    style: copyStyle(theme.bodyMedium, hasDarkBackground: theme.hasDarkBackground)
                       ..foreground(rowForeground),
                   ),
                 ),
                 if ((_busy && item.id == _pendingId) || item.isBusy)
                   Text(
                     'Saving${EllipsisChars.horizontal}',
-                    style: copyStyle(theme.bodySmall)..foreground(theme.muted),
+                    style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)..foreground(theme.muted),
                   )
                 else if (item.value != null)
                   Text(
                     item.value!,
-                    style: copyStyle(theme.bodySmall)
+                    style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                       ..foreground(
                         selected
                             ? theme.listRowSelectedMutedForeground
@@ -687,7 +657,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
                 padding: const EdgeInsets.only(left: 3),
                 child: Text(
                   description,
-                  style: copyStyle(theme.bodySmall)
+                  style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
                     ..foreground(
                       selected
                           ? theme.listRowSelectedMutedForeground
@@ -704,7 +674,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
           onTap: item.isInteractive && !_busy
               ? () {
                   setState(() {
-                    _selectedIndex = index;
+                    _engine.selectedIndex = index;
                     _error = null;
                   });
                   _focusController.requestFocus(_rowsFocusId);
@@ -714,8 +684,8 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
               : null,
           child: MouseRegion(
             onEnter: (_) {
-              if (_selectedIndex != index) {
-                setState(() => _selectedIndex = index);
+              if (_engine.selectedIndex != index) {
+                setState(() => _engine.selectedIndex = index);
               }
               return null;
             },
@@ -761,7 +731,7 @@ class _SettingsListState<T> extends State<SettingsList<T>> {
       padding: const EdgeInsets.only(left: 2, right: 2, bottom: 1, top: 1),
       child: Text(
         message,
-        style: copyStyle(theme.bodySmall)
+        style: copyStyle(theme.bodySmall, hasDarkBackground: theme.hasDarkBackground)
           ..foreground(_error == null ? hintForeground : theme.error),
       ),
     );

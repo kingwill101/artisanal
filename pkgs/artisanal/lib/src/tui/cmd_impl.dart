@@ -262,11 +262,12 @@ class Cmd {
   static Future<Msg?> _quit() async => const QuitMsg();
 
   /// Sends a message after a delay.
+  ///
+  /// The pending timer is tracked by the program and cancelled when the
+  /// program exits, so it never keeps the process alive after `run()`
+  /// returns.
   static Cmd delayed(Duration duration, Msg? Function() callback) {
-    return Cmd(() async {
-      await Future<void>.delayed(duration);
-      return callback();
-    });
+    return DelayedCmd(duration, callback);
   }
 
   /// A command that forces a repaint of the view.
@@ -695,6 +696,13 @@ class Cmd {
   /// Set [releaseTerminal] to false for background helpers. Their output is
   /// captured and the TUI keeps processing input and rendering while they run.
   ///
+  /// With [releaseTerminal] true (the default) the child inherits the real
+  /// terminal stdio, so interactive programs (editors, pagers) can read
+  /// stdin and write to the terminal. That output is not captured: the
+  /// [ExecResult] delivered to [onComplete] has empty stdout/stderr. With
+  /// [releaseTerminal] false the child's output is captured into the
+  /// [ExecResult] instead.
+  ///
   /// ```dart
   /// // Open a file in the user's editor
   /// Cmd.exec(
@@ -814,10 +822,7 @@ class Cmd {
     DateTime Function()? nowProvider,
   }) {
     final resolveNow = nowProvider ?? _defaultNowProvider;
-    return Cmd(() async {
-      await Future<void>.delayed(duration);
-      return callback(resolveNow());
-    });
+    return DelayedCmd(duration, () => callback(resolveNow()));
   }
 
   /// Requests the terminal's foreground color.
@@ -883,6 +888,14 @@ class Cmd {
   ///
   /// Each command completes before the next starts. Each command's message is
   /// delivered as it completes, before the next command begins.
+  ///
+  /// Steps run through the program's normal command dispatch, so batch,
+  /// tick, exec, stream, and every steps behave as they would standalone.
+  /// Long-lived steps are started without awaiting their lifetime: a
+  /// [StreamCmd]/[EveryCmd] step begins delivering messages and the
+  /// sequence moves on. A batch step starts its sub-commands together and
+  /// the sequence waits for all of them. The first failing step stops the
+  /// sequence under the program's panic policy.
   ///
   /// ```dart
   /// return (newModel, Cmd.sequence([
@@ -976,6 +989,60 @@ final class ClearProgramStatusCmd extends Cmd {
   }
 }
 
+/// A one-shot command that fires its message after a delay.
+///
+/// Backs [Cmd.tick] and [Cmd.delayed]. Unlike a bare `Future.delayed`, the
+/// pending [Timer] is tracked: [cancel] stops the timer and completes the
+/// pending [execute] future with `null`. `Program` registers every started
+/// instance and cancels them during cleanup, so a far-future tick never
+/// keeps the process alive after the program exits.
+final class DelayedCmd extends Cmd {
+  /// Creates a delayed command firing [_fire] after [duration].
+  DelayedCmd(this.duration, this._fire) : super(_placeholder);
+
+  static Future<Msg?> _placeholder() async => null;
+
+  /// How long to wait before firing.
+  final Duration duration;
+
+  final Msg? Function() _fire;
+
+  Timer? _timer;
+  Completer<Msg?>? _pending;
+
+  /// Whether a fire is still pending.
+  bool get isActive => _timer?.isActive ?? false;
+
+  @override
+  Future<Msg?> execute() {
+    cancel();
+    final completer = Completer<Msg?>();
+    _pending = completer;
+    _timer = Timer(duration, () {
+      _timer = null;
+      _pending = null;
+      if (completer.isCompleted) return;
+      try {
+        completer.complete(_fire());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  /// Cancels the pending fire, completing [execute] with `null`.
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    final pending = _pending;
+    _pending = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(null);
+    }
+  }
+}
+
 /// A command that manages a stream subscription.
 ///
 /// Unlike regular [Cmd], a [StreamCmd] continues producing messages
@@ -1008,24 +1075,39 @@ class StreamCmd<T> extends Cmd {
   ///
   /// Messages are sent through the provided [sendMessage] callback.
   void start(void Function(Msg) sendMessage) {
-    _subscription = stream.listen(
+    // Restarting replaces the previous subscription instead of leaking it
+    // (which would deliver every event twice).
+    final previous = _subscription;
+    _subscription = null;
+    if (previous != null) previous.cancel().ignore();
+
+    late final StreamSubscription<T> subscription;
+    subscription = stream.listen(
       (data) {
         final msg = onData(data);
         if (msg != null) sendMessage(msg);
       },
       onError: (Object error, StackTrace stack) {
+        if (identical(_subscription, subscription)) {
+          _subscription = null;
+          subscription.cancel().ignore();
+        }
         if (onError != null) {
           final msg = onError!(error, stack);
           if (msg != null) sendMessage(msg);
         }
       },
       onDone: () {
+        if (identical(_subscription, subscription)) {
+          _subscription = null;
+        }
         if (onDone != null) {
           final msg = onDone!();
           if (msg != null) sendMessage(msg);
         }
       },
     );
+    _subscription = subscription;
   }
 
   /// Cancels the stream subscription.

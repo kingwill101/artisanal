@@ -2,7 +2,6 @@ import 'package:artisanal_widgets/app.dart' as app;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal/tui.dart' show View, WindowSizeMsg;
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
@@ -42,18 +41,14 @@ void main() {
   });
 
   test('HelpView app publishes the current theme as terminal background', () {
-    final initialDarkBackground = w.hasDarkBackground;
-    addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-    w.setHasDarkBackground(false);
-    final app = createHelpViewApp();
+    final app = createHelpViewApp(initialHasDarkBackground: false);
     app.update(const WindowSizeMsg(100, 32));
 
     final view = app.view();
     expect(view, isA<View>());
     expect((view as View).backgroundColor, equals(const BasicColor('#eeeeee')));
 
-    w.setHasDarkBackground(true);
+    app.hasDarkBackground = true;
     app.update(const WindowSizeMsg(100, 32));
     final darkView = app.view();
     expect(darkView, isA<View>());
@@ -88,10 +83,6 @@ void main() {
   test(
     'HelpView program resolves light background before first frame',
     () async {
-      final initialDarkBackground = w.hasDarkBackground;
-      addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-      w.setHasDarkBackground(true);
-
       final terminal = StringTerminal(terminalWidth: 100, terminalHeight: 32);
       final program = runtime.Program<app.WidgetApp>(
         createHelpViewApp(),

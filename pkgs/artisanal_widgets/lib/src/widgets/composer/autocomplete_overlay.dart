@@ -1,4 +1,4 @@
-/// Floating autocomplete list for prompt composers (OpenCode-style @ /).
+/// Floating autocomplete list for prompt composers (@ / triggers).
 library;
 
 import 'dart:math' as math;
@@ -64,7 +64,7 @@ final class AutocompleteQuery {
   final String query;
 }
 
-/// Scan [text] for a trailing `@…` or `/…` token (OpenCode-style).
+/// Scan [text] for a trailing `@…` or `/…` token.
 ///
 /// Only the token that ends at [cursor] (or end of string) is considered.
 AutocompleteQuery? detectAutocompleteQuery(String text, {int? cursor}) {

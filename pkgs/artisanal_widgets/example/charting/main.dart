@@ -1,5 +1,5 @@
 // Charting Widgets Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates all chart types: Sparkline, Line, Bar, Heatmap, Pie, and
 // Ribbon. Uses tabs to switch between charts. The Line chart tab also
@@ -140,7 +140,7 @@ class _ChartShowcaseState extends w.State<ChartShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final titleStyle = theme.titleLarge.copy()..foreground(theme.primary);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
 

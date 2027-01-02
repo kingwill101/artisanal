@@ -1,15 +1,16 @@
 import 'package:artisanal/terminal.dart' show KeyType;
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import 'package:opencode/src/opencode/widgets/prompt_input.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('opencode prompt click does not jump cursor to end', () async {
     final tester = WidgetTester();
     addTearDown(() => tester.dispose());
 
-    final ctrl = TextFieldController();
+    final ctrl = TextEditingController();
     await tester.pumpWidget(
       Container(
         width: 120,
@@ -42,7 +43,7 @@ void main() {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
 
-      final ctrl = TextFieldController();
+      final ctrl = TextEditingController();
       await tester.pumpWidget(
         Container(
           width: 120,

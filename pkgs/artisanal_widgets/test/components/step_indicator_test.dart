@@ -1,5 +1,6 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   group('StepItem', () {
@@ -241,6 +242,86 @@ void main() {
       expect(StepStatus.values, contains(StepStatus.completed));
       expect(StepStatus.values, contains(StepStatus.error));
       expect(StepStatus.values, contains(StepStatus.skipped));
+    });
+
+    test('active label pulses bold across the animation cycle', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        StepIndicator(
+          steps: [
+            StepItem(label: 'Active', status: StepStatus.active),
+            StepItem(label: 'Pending'),
+          ],
+        ),
+      );
+
+      expect(tester.find.text('●'), isTrue);
+      var sawBold = false;
+      var sawNormalAfterBold = false;
+      final deadline = DateTime.now().add(const Duration(seconds: 4));
+      while (DateTime.now().isBefore(deadline)) {
+        if (tester.view.contains('\x1b[1m')) {
+          sawBold = true;
+        } else if (sawBold) {
+          sawNormalAfterBold = true;
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        tester.pump();
+      }
+
+      expect(sawBold, isTrue);
+      expect(sawNormalAfterBold, isTrue);
+      // The glyph stays a filled circle throughout the pulse.
+      expect(tester.find.text('●'), isTrue);
+    });
+
+    test('no active step settles without a perpetual tick', () async {
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        StepIndicator(
+          steps: [
+            StepItem(label: 'Done', status: StepStatus.completed),
+            StepItem(label: 'Waiting'),
+          ],
+        ),
+      );
+
+      await tester.pumpAndSettle(
+        step: const Duration(milliseconds: 16),
+        timeout: const Duration(seconds: 2),
+      );
+      expect(tester.find.text('Waiting'), isTrue);
+    });
+
+    test('disableAnimations freezes the pulse with the label bold', () async {
+      final tester = WidgetTester(
+        screenWidth: 40,
+        screenHeight: 10,
+        disableAnimations: true,
+      );
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        StepIndicator(
+          current: 0,
+          steps: [
+            StepItem(label: 'Active'),
+            StepItem(label: 'Pending'),
+          ],
+        ),
+      );
+
+      await tester.pumpAndSettle(
+        step: const Duration(milliseconds: 16),
+        timeout: const Duration(seconds: 2),
+      );
+      expect(tester.find.text('●'), isTrue);
+      expect(tester.view, contains('\x1b[1m'));
     });
 
     test('has unique id', () {

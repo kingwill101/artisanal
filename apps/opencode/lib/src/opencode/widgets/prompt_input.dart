@@ -12,6 +12,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import 'left_accent_pane.dart';
 import 'state/open_code_ui_state.dart';
 import '../theme.dart';
+import './prompt_stash_panel.dart';
 
 /// Agent color lookup (matches OpenCode agent system).
 style.Color agentColor(String agent) {
@@ -476,7 +477,7 @@ class _PromptInputState extends w.State<PromptInput> {
                 ],
                 if (_stashOpen) ...[
                   w.SizedBox(height: 1),
-                  w.PromptStashPanel(
+                  PromptStashPanel(
                     entries: _stash.entries,
                     selectedIndex: _stashSelected,
                     onSelect: (storageIndex, entry) {

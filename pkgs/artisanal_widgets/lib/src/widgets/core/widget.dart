@@ -2,8 +2,11 @@
 ///
 /// Widget extends the Model pattern with:
 /// - Automatic message forwarding to children
-/// - Built-in theme access
 /// - Unique ID for identification
+///
+/// Widgets that need theme or brightness in `build()` read them from the
+/// build context (`ThemeScope.of(context)`, `MediaQuery.of(context)`);
+/// brightness is owned by `WidgetApp`, not by individual widgets.
 ///
 /// ```dart
 /// class MyWidget extends Widget {
@@ -15,7 +18,7 @@
 ///   @override
 ///   Object view() {
 ///     return Column(children: [
-///       Text('Enter name:', style: theme.labelStyle),
+///       Text('Enter name:'),
 ///       input,
 ///     ]);
 ///   }
@@ -25,15 +28,13 @@ library;
 
 import 'package:meta/meta.dart' show protected;
 
-import 'package:artisanal/runtime.dart'
-    show BackgroundColorMsg, Cmd, DegradationLevel, Msg, Model;
+import 'package:artisanal/runtime.dart' show Cmd, DegradationLevel, Msg, Model;
 
 import 'key.dart';
-import '../theme/theme.dart';
 
 /// Base class for composable TUI widgets.
 ///
-/// Widgets are Models with automatic child message forwarding and theme access.
+/// Widgets are Models with automatic child message forwarding.
 abstract class Widget implements Model {
   Widget({this.key});
 
@@ -73,13 +74,6 @@ abstract class Widget implements Model {
   /// Optional accessibility role.
   ///
   /// This defaults to the widget's runtime type and can be overridden to
-  /// provide a stable role for a11y tooling.
-  String get accessibilityRole => runtimeType.toString();
-
-  /// Optional accessibility label.
-  ///
-  /// Return `null` when the node should not expose a custom label.
-  String? get accessibilityLabel => null;
 
   /// Whether this widget can receive keyboard focus.
   bool get focusable => false;
@@ -134,11 +128,6 @@ abstract class Widget implements Model {
     return degradationLevel.index <= clamped;
   }
 
-  /// Access the current theme.
-  ///
-  /// Returns the global theme instance.
-  Theme get theme => currentTheme;
-
   /// Called once when the widget is first mounted.
   ///
   /// Default implementation queries terminal background color and collects
@@ -162,37 +151,24 @@ abstract class Widget implements Model {
   /// Override this instead of [init] for widget-specific initialization.
   Cmd? handleInit() => null;
 
-  /// Handles messages by forwarding to children then calling [handleUpdate].
+  /// Handles a message for this widget only.
   ///
-  /// Automatically updates theme state when terminal background is detected.
-  /// Do not override this method. Override [handleUpdate] instead.
+  /// Child-first dispatch, interception, and bubbling for widget trees are
+  /// the element tree's job (`Element.dispatch`); this plain-Model entry
+  /// point deliberately does not forward to [children] (it never invoked
+  /// [handleIntercept], which made the two paths disagree). Do not
+  /// override this method. Override [handleUpdate] instead.
   @override
   (Model, Cmd?) update(Msg msg) {
-    final cmds = <Cmd>[];
-    final current = this;
-
-    // Auto-detect terminal background and update theme state
-    if (msg is BackgroundColorMsg) {
-      updateThemeFromBackground(msg.hex);
-    }
-
-    // Forward to all children
-    for (final child in current.children) {
-      final (_, cmd) = child.update(msg);
-      if (cmd != null) cmds.add(cmd);
-    }
-
-    // Handle own messages
-    final (newWidget, cmd) = current.handleUpdate(msg);
-    if (cmd != null) cmds.add(cmd);
-
-    return (newWidget, cmds.isEmpty ? null : Cmd.batch(cmds));
+    // Plain (non-WidgetApp) models do not auto-detect terminal background;
+    // brightness is owned by WidgetApp. See WidgetApp.hasDarkBackground.
+    return (this, handleUpdate(msg));
   }
 
   /// Override this to handle messages before they reach children.
   ///
   /// Return a [Cmd] to intercept the message.
-  (Widget, Cmd?) handleIntercept(Msg msg) => (this, null);
+  Cmd? handleIntercept(Msg msg) => null;
 
   /// Override this to handle messages specific to this widget.
   ///
@@ -200,14 +176,14 @@ abstract class Widget implements Model {
   ///
   /// ```dart
   /// @override
-  /// (Widget, Cmd?) handleUpdate(Msg msg) {
+  /// Cmd? handleUpdate(Msg msg) {
   ///   return switch (msg) {
   ///     KeyMsg(key: Key(type: KeyType.enter)) => _submit(),
-  ///     _ => (this, null),
+  ///     _ => null,
   ///   };
   /// }
   /// ```
-  (Widget, Cmd?) handleUpdate(Msg msg) => (this, null);
+  Cmd? handleUpdate(Msg msg) => null;
 
   /// Renders the widget to a string or View.
   ///
@@ -225,13 +201,6 @@ abstract class Widget implements Model {
     _cachedView = result;
     _cachedViewKey = cacheKey;
     return result;
-  }
-
-  /// Clears any cached view for this widget.
-  @protected
-  void invalidateCachedView() {
-    _cachedView = null;
-    _cachedViewKey = null;
   }
 
   /// Transfers any cached view payload from [from] to [to].
@@ -291,14 +260,6 @@ String _keyToId(Key key) {
   return key.toString();
 }
 
-/// Returns a stable string ID for a possibly-null key.
-///
-/// When [key] is null, returns a hash-based fallback using [fallback].
-String keyToIdOrFallback(Key? key, Object fallback) {
-  if (key != null) return _keyToId(key);
-  return '[#${shortHash(fallback)}]';
-}
-
 /// A simple widget that wraps a static string or View.
 ///
 /// Useful for leaf content that doesn't need state or message handling.
@@ -350,26 +311,5 @@ class Budgeted<W extends Widget> extends Widget {
   @override
   Object view() {
     return child.view();
-  }
-}
-
-/// Mixin for widgets that need to track focus state.
-mixin FocusableWidget on Widget {
-  bool _focused = false;
-
-  /// Whether this widget currently has focus.
-  bool get focused => _focused;
-
-  @override
-  bool get focusable => true;
-
-  /// Called when the widget receives focus.
-  void onFocus() {
-    _focused = true;
-  }
-
-  /// Called when the widget loses focus.
-  void onBlur() {
-    _focused = false;
   }
 }

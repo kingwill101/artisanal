@@ -19,17 +19,17 @@ final class ReloadFileWatcher {
 
   ReloadController get controller => throw UnsupportedError('Not supported');
 
-  ReloadMode get mode => ReloadMode.reload;
+  ReloadMode get mode => throw UnsupportedError('Not supported');
 
-  Duration get debounce => Duration.zero;
+  Duration get debounce => throw UnsupportedError('Not supported');
 
-  bool get recursive => false;
+  bool get recursive => throw UnsupportedError('Not supported');
 
-  bool get ignoreHidden => false;
+  bool get ignoreHidden => throw UnsupportedError('Not supported');
 
-  List<String> get roots => <String>[];
+  List<String> get roots => throw UnsupportedError('Not supported');
 
-  List<String> get pendingPaths => <String>[];
+  List<String> get pendingPaths => throw UnsupportedError('Not supported');
 
   Future<void> dispose() async {}
 }

@@ -29,17 +29,11 @@ abstract class BuildContext {
   /// Dispatches [msg] to this context element's children,
   /// bypassing this element's own intercept phase — used to
   /// re-offer a message declined by an ancestor interceptor to
-  /// the subtree below it. No-op for unbound contexts.
-  void dispatchToSubtree(Msg msg) {}
-}
-
-@internal
-abstract class StateSetter {
-  /// Marks the owning element as needing rebuild.
-  void markNeedsBuild();
-
-  /// Queues a runtime command to be executed outside tree reconciliation.
-  void enqueueCommand(Cmd command);
+  /// the subtree below it. Returns the first non-null command
+  /// produced below (coalesced across children for non-key
+  /// messages), or null when nothing handled it. No-op (null)
+  /// for unbound contexts.
+  Cmd? dispatchToSubtree(Msg msg) => null;
 }
 
 /// A widget with a build method and no mutable state.
@@ -78,10 +72,11 @@ abstract class State<T extends StatefulWidget> {
 
   /// The build context for this state.
   late BuildContext context;
-  StateSetter? _element;
+  void Function()? _onMarkNeedsBuild;
+  void Function(Cmd)? _onEnqueueCommand;
 
   /// Whether this state is currently mounted in the element tree.
-  bool get mounted => _element != null;
+  bool get mounted => _onMarkNeedsBuild != null;
 
   /// Called when the state is inserted into the tree.
   @mustCallSuper
@@ -129,26 +124,33 @@ abstract class State<T extends StatefulWidget> {
   /// asynchronous completions and listenable callbacks.
   void setState(void Function() fn) {
     fn();
-    _element?.markNeedsBuild();
+    _onMarkNeedsBuild?.call();
   }
 
   /// Schedules a runtime effect from a lifecycle callback that cannot return a
   /// [Cmd], such as [didChangeDependencies]. The widget app executes the
   /// command through its normal event loop after reconciliation finishes.
   void schedule(Cmd command) {
-    _element?.enqueueCommand(command);
+    _onEnqueueCommand?.call(command);
   }
 
   @internal
-  void attach(StateSetter element, BuildContext context, T widget) {
-    _element = element;
+  void attach({
+    required void Function() markNeedsBuild,
+    void Function(Cmd)? enqueueCommand,
+    required BuildContext context,
+    required T widget,
+  }) {
+    _onMarkNeedsBuild = markNeedsBuild;
+    _onEnqueueCommand = enqueueCommand;
     this.context = context;
     this.widget = widget;
   }
 
   @internal
   void detach() {
-    _element = null;
+    _onMarkNeedsBuild = null;
+    _onEnqueueCommand = null;
   }
 }
 
@@ -191,5 +193,5 @@ class _FallbackBuildContext implements BuildContext {
   T? findRootAncestorStateOfType<T extends State>() => null;
 
   @override
-  void dispatchToSubtree(Msg msg) {}
+  Cmd? dispatchToSubtree(Msg msg) => null;
 }

@@ -1,4 +1,4 @@
-/// Auto which-key chrome driven by [KeymapHub] or [ChordController].
+/// Auto which-key chrome driven by a [tui.KeymapHub].
 library;
 
 import 'package:artisanal/style.dart' as style show Color, Style;
@@ -14,12 +14,11 @@ import '../layout/padding.dart';
 import '../layout/sized_box.dart';
 import '../layout/spacing.dart' show EdgeInsets;
 import '../layout/text.dart';
-import 'chord_controller.dart';
 import 'keymap_hub_scope.dart';
 
-/// Renders nothing when idle; when a sequence/chord is pending, paints a
-/// banner + [WhichKeyPanel] from the nearest [tui.KeymapHub] (preferred) or
-/// [ChordController].
+/// Renders nothing when idle; when a sequence is pending, paints a
+/// banner + [WhichKeyPanel] from the explicit hub or the nearest
+/// [KeymapHubScope].
 ///
 /// ```dart
 /// WhichKeySlot(
@@ -30,7 +29,6 @@ import 'keymap_hub_scope.dart';
 class WhichKeySlot extends StatelessWidget {
   WhichKeySlot({
     this.hub,
-    this.controller,
     this.showBanner = true,
     this.bannerColor,
     this.bannerForeground,
@@ -48,9 +46,6 @@ class WhichKeySlot extends StatelessWidget {
 
   /// Explicit hub; defaults to [KeymapHubScope.maybeOf].
   final tui.KeymapHub? hub;
-
-  /// Explicit chord controller (legacy); used if no hub pending state.
-  final ChordController? controller;
 
   /// Whether to paint the bright prefix banner above the panel.
   final bool showBanner;
@@ -72,25 +67,16 @@ class WhichKeySlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedHub = hub ?? KeymapHubScope.maybeOf(context);
-    if (resolvedHub != null && resolvedHub.isSequencePending) {
-      return _build(
-        prefixLabel: resolvedHub.pendingPrefixLabel,
-        entries: whichKeyEntriesFromContinuations(
-          resolvedHub.activeContinuations,
-        ),
-        bannerText: _hubBanner(resolvedHub),
-      );
-    }
-
-    final chord = controller ?? ChordController.maybeOf(context);
-    if (chord == null || !chord.isActive) {
+    if (resolvedHub == null || !resolvedHub.isSequencePending) {
       return SizedBox.shrink();
     }
 
     return _build(
-      prefixLabel: chord.prefixLabel,
-      entries: chord.entries,
-      bannerText: chord.whichKeyBanner(title: title),
+      prefixLabel: resolvedHub.pendingPrefixLabel,
+      entries: whichKeyEntriesFromContinuations(
+        resolvedHub.activeContinuations,
+      ),
+      bannerText: _hubBanner(resolvedHub),
     );
   }
 

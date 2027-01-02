@@ -213,9 +213,7 @@ final class MediaComposerModel implements tui.Model {
         }
       case tui.InterruptMsg():
         return (this, tui.Cmd.quit());
-      case b.TextAreaPasteMsg(:final content):
       case tui.PasteMsg(:final content):
-      case tui.PasteTextMsg(:final content):
         // Pastes and terminal file drops share one pipeline: image paths
         // become chips, anything else falls through to the textarea.
         return _handlePaste(content);

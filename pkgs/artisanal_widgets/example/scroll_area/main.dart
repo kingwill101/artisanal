@@ -1,8 +1,8 @@
-// ScrollArea & ScrollView Showcase
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+// ScrollArea & SingleChildScrollView Showcase
+import 'package:artisanal_widgets/widgets.dart';
 //
 // Demonstrates ScrollArea (simple scrollable container with optional
-// scrollbar), ScrollView, and SingleChildScrollView widgets.
+// scrollbar), SingleChildScrollView, and SingleChildScrollView widgets.
 //
 // Run with: dart run example/scroll_area/main.dart
 
@@ -30,7 +30,7 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final label = theme.labelSmall.copy()..foreground(theme.onBackground);
 
     return w.Container(
@@ -46,38 +46,38 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
         trackUsesBackground: true,
         thumbUsesBackground: true,
         trackGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#2f363d')
               : const BasicColor('#e3e7eb'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#1f252a')
               : const BasicColor('#d3d9e0'),
         ),
         thumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#3fb2ff')
               : const BasicColor('#2f7df6'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#7c5cff')
               : const BasicColor('#6e55f5'),
         ),
         hoverThumbGradient: w.ScrollbarGradient.background(
-          start: w.hasDarkBackground
+          start: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#79ddff')
               : const BasicColor('#4f93ff'),
-          end: w.hasDarkBackground
+          end: w.ThemeScope.of(context).hasDarkBackground
               ? const BasicColor('#b18bff')
               : const BasicColor('#836bff'),
         ),
         hoverThumbChar: ' ',
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _outerScrollController,
           handleKeys: true,
           child: w.Column(
             gap: 1,
             children: [
               w.Text(
-                'ScrollArea & ScrollView Showcase',
+                'ScrollArea & SingleChildScrollView Showcase',
                 style: theme.titleLarge,
               ),
               w.Text(
@@ -105,8 +105,11 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
               ),
               w.Divider(width: 60),
 
-              // -- ScrollView with controller --
-              w.Text('ScrollView (with controller)', style: theme.titleMedium),
+              // -- SingleChildScrollView with controller --
+              w.Text(
+                'SingleChildScrollView (with controller)',
+                style: theme.titleMedium,
+              ),
               w.Container(
                 width: 40,
                 height: 6,
@@ -121,31 +124,31 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
                   trackUsesBackground: true,
                   thumbUsesBackground: true,
                   trackGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#2f363d')
                         : const BasicColor('#e3e7eb'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#1f252a')
                         : const BasicColor('#d3d9e0'),
                   ),
                   thumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#3fb2ff')
                         : const BasicColor('#2f7df6'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#7c5cff')
                         : const BasicColor('#6e55f5'),
                   ),
                   hoverThumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#79ddff')
                         : const BasicColor('#4f93ff'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#b18bff')
                         : const BasicColor('#836bff'),
                   ),
                   hoverThumbChar: ' ',
-                  child: w.ScrollView(
+                  child: w.SingleChildScrollView(
                     controller: _scrollCtrl,
                     handleKeys: true,
                     child: w.Column(
@@ -153,7 +156,7 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
                       children: [
                         for (var i = 1; i <= 30; i++)
                           w.Text(
-                            'ScrollView line $i — some content here',
+                            'SingleChildScrollView line $i — some content here',
                             style: theme.bodySmall,
                           ),
                       ],
@@ -182,26 +185,26 @@ class _ScrollAreaShowcaseState extends w.State<ScrollAreaShowcase> {
                   trackUsesBackground: true,
                   thumbUsesBackground: true,
                   trackGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#2f363d')
                         : const BasicColor('#e3e7eb'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#1f252a')
                         : const BasicColor('#d3d9e0'),
                   ),
                   thumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#3fb2ff')
                         : const BasicColor('#2f7df6'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#7c5cff')
                         : const BasicColor('#6e55f5'),
                   ),
                   hoverThumbGradient: w.ScrollbarGradient.background(
-                    start: w.hasDarkBackground
+                    start: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#79ddff')
                         : const BasicColor('#4f93ff'),
-                    end: w.hasDarkBackground
+                    end: w.ThemeScope.of(context).hasDarkBackground
                         ? const BasicColor('#b18bff')
                         : const BasicColor('#836bff'),
                   ),

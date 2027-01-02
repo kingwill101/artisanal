@@ -8,6 +8,10 @@ import 'package:artisanal/style.dart' show Color;
 import '_component_foundation.dart';
 import '../navigation/animation_style.dart' show AnimationStyle;
 import '../navigation/dialog_route.dart' show showDialog;
+import 'dialog_alert.dart' show DialogAlert;
+import 'dialog_confirm.dart' show DialogConfirm;
+import 'dialog_prompt.dart' show DialogPrompt;
+
 import '../navigation/route_settings.dart' show RouteSettings;
 import 'frame.dart' as widget_frame;
 
@@ -181,6 +185,51 @@ class Dialog extends StatelessWidget {
       ),
     );
   }
+
+  /// Shows an alert dialog; completes when dismissed. See [DialogAlert.show].
+  static Future<void> showAlert(
+    BuildContext context, {
+    required String title,
+    String? message,
+    String buttonLabel = 'OK',
+  }) => DialogAlert.show(
+    context,
+    title: title,
+    message: message,
+    buttonLabel: buttonLabel,
+  );
+
+  /// Shows a confirmation dialog; completes `true` on confirm, `false` on
+  /// cancel, and `null` on barrier/Escape dismissal. See [DialogConfirm.show].
+  static Future<bool?> showConfirm(
+    BuildContext context, {
+    required String title,
+    String? message,
+    String confirmLabel = 'Confirm',
+    String cancelLabel = 'Cancel',
+  }) => DialogConfirm.show(
+    context,
+    title: title,
+    message: message,
+    confirmLabel: confirmLabel,
+    cancelLabel: cancelLabel,
+  );
+
+  /// Shows a text prompt dialog; completes with the submitted text or
+  /// `null` when cancelled. See [DialogPrompt.show].
+  static Future<String?> showPrompt(
+    BuildContext context, {
+    required String title,
+    Widget? description,
+    String? placeholder,
+    String? initialValue,
+  }) => DialogPrompt.show(
+    context,
+    title: title,
+    description: description,
+    placeholder: placeholder,
+    initialValue: initialValue,
+  );
 
   @override
   Widget build(BuildContext context) {

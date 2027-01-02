@@ -348,6 +348,9 @@ final class JsonTerminalBackend implements TerminalBackend {
   ({bool useTabs, bool useBackspace}) optimizeMovements() => movementCaps;
 
   @override
+  bool get isDisposed => _disposed;
+
+  @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -449,6 +452,9 @@ final class WebSocketTerminalBackend implements TerminalBackend {
   @override
   ({bool useTabs, bool useBackspace}) optimizeMovements() =>
       _delegate.optimizeMovements();
+
+  @override
+  bool get isDisposed => _delegate.isDisposed;
 
   @override
   void dispose() => _delegate.dispose();

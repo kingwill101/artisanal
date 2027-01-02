@@ -4,14 +4,19 @@ import 'package:artisanal/style.dart'
 import 'package:artisanal_widgets/src/widgets/components/frame.dart'
     as widget_frame;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
-import 'package:artisanal_widgets/src/widgets/framework.dart';
+
+import '../core/framework.dart';
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:artisanal_widgets/src/widgets/theme/theme.dart';
-import 'package:artisanal_widgets/src/widgets/theme_scope.dart';
+
+import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import '../focus/focus.dart';
+import 'tooltip.dart' show Tooltip;
 
 /// Visual style variants for [Button].
 enum ButtonVariant { primary, secondary, outline, ghost, danger }
@@ -50,6 +55,11 @@ class Button extends StatefulWidget {
     this.focusController,
     this.onKey,
     this.registerFocus = true,
+    this.isSelected = false,
+    this.background,
+    this.selectedBackground,
+    this.foreground,
+    this.selectedForeground,
     super.key,
   });
 
@@ -73,6 +83,22 @@ class Button extends StatefulWidget {
   /// Whether to register a keyboard focus stop. Set false when an enclosing
   /// group (for example `Tabs`) owns focus and arrow/activation keys.
   final bool registerFocus;
+
+  /// Whether this button is the currently selected choice in a group
+  /// (absorbs the former `ActionButton.isSelected`).
+  final bool isSelected;
+
+  /// Background color override for the unselected state.
+  final Color? background;
+
+  /// Background color override for the selected state.
+  final Color? selectedBackground;
+
+  /// Foreground (label) color override for the unselected state.
+  final Color? foreground;
+
+  /// Foreground (label) color override for the selected state.
+  final Color? selectedForeground;
 
   @override
   State createState() => _ButtonState();
@@ -113,7 +139,7 @@ class _ButtonState extends State<Button> {
 
   Cmd? _activate() {
     if (!_enabled) return null;
-    return widget.onPressed?.call();
+    return widget.onPressed!.call() ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {
@@ -125,7 +151,9 @@ class _ButtonState extends State<Button> {
         key.type == terminal_keys.KeyType.enter ||
         key.type == terminal_keys.KeyType.space ||
         key.char == ' ';
-    if (!isActivate) return null;
+    // Modified activation belongs to shortcuts (e.g. Ctrl+Enter), not the
+    // button: let it bubble instead of firing onPressed.
+    if (!isActivate || key.ctrl || key.alt || key.meta) return null;
     return _activate();
   }
 
@@ -139,8 +167,13 @@ class _ButtonState extends State<Button> {
     );
 
     var padding = widget.padding ?? _defaultPadding(widget.size);
-    final labelStyle = copyStyle(widget.textStyle ?? theme.labelMedium)
-      ..foreground(colors.foreground);
+    final fgOverride = widget.isSelected
+        ? (widget.selectedForeground ?? widget.foreground)
+        : widget.foreground;
+    final labelStyle = copyStyle(
+      widget.textStyle ?? theme.labelMedium,
+      hasDarkBackground: theme.hasDarkBackground,
+    )..foreground(fgOverride ?? colors.foreground);
 
     if (!_enabled) {
       labelStyle.dim();
@@ -153,7 +186,11 @@ class _ButtonState extends State<Button> {
     final label = widget.child ?? Text(widget.label ?? '', style: labelStyle);
     var frameBorder = colors.border;
     var frameBorderColor = colors.borderColor;
-    var background = colors.background;
+    var background =
+        (widget.isSelected
+            ? (widget.selectedBackground ?? widget.background)
+            : widget.background) ??
+        colors.background;
 
     // Child widgets own their styling. Draw focus on the frame, reusing
     // existing border or padding cells so focus never moves the content.
@@ -175,7 +212,7 @@ class _ButtonState extends State<Button> {
         background ?? theme.background,
         colors.foreground,
         _pressed ? 0.25 : 0.12,
-        hasDarkBackground: hasDarkBackground,
+        hasDarkBackground: theme.hasDarkBackground,
       );
     }
 
@@ -440,6 +477,7 @@ class IconButton extends StatelessWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.tooltip,
     super.key,
   });
 
@@ -452,9 +490,14 @@ class IconButton extends StatelessWidget {
   final String? focusId;
   final FocusController? focusController;
 
+  /// Hover tooltip text, shown via [Tooltip] when non-null. Icon-only
+  /// buttons have no visible label, so this is their accessible name
+  /// for sighted hover users.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
-    return Button(
+    final button = Button(
       child: icon,
       onPressed: onPressed,
       variant: ButtonVariant.ghost,
@@ -465,6 +508,8 @@ class IconButton extends StatelessWidget {
       focusId: focusId,
       focusController: focusController,
     );
+    final tip = tooltip;
+    return tip == null ? button : Tooltip(message: tip, child: button);
   }
 }
 

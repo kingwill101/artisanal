@@ -199,12 +199,6 @@ List<tui.ShortcutBinding> openCodeAgentBindings() => [
   tui.ShortcutBinding.help(),
 ];
 
-/// Legacy chord list (tests / [tui.KeyChordInterceptor] bridges).
-List<tui.KeyChordBinding> openCodeChordBindings() => [
-  for (final b in openCodeSessionBindings())
-    if (b.toChordBinding() != null) b.toChordBinding()!,
-];
-
 /// Shared OpenCode [tui.KeymapHub] (program interceptor + surface stack).
 ///
 /// Pass [innerInterceptor] for replay/dev tooling as a **base** layer.

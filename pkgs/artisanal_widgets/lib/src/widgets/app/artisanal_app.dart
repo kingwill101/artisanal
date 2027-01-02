@@ -15,7 +15,8 @@ import '../navigation/navigation.dart'
         PopBehavior,
         RouteFactory,
         RouteWidgetBuilder;
-import '../theme/theme.dart' show Theme, hasDarkBackground;
+import '../media/media_query.dart' show MediaQuery;
+import '../theme/theme.dart' show Theme;
 import '../theme/theme_scope.dart' show ThemeScope;
 import 'widget_app.dart';
 
@@ -67,9 +68,11 @@ final class ArtisanalApp extends WidgetApp {
     this.debugConsoleHeight = 8,
     this.debugConsoleCapturePrint = false,
     this.debugConsoleCaptureErrors = false,
-    super.scanZones = false,
     super.useHitTesting = true,
     super.handleFrameTick = false,
+    super.quitOnCtrlC = true,
+    super.disableAnimations = false,
+    super.initialHasDarkBackground = true,
     super.enableRenderMetrics = true,
     super.enableRenderMetricsInjection = true,
     super.textSelectionMode = TextSelectionMode.scopedOnly,
@@ -108,11 +111,12 @@ final class ArtisanalApp extends WidgetApp {
            debugConsoleController: debugConsoleController,
            debugConsoleHeight: debugConsoleHeight,
          ),
-         backgroundColorBuilder: () => _resolveArtisanalTheme(
+         backgroundColorBuilder: (dark) => _resolveArtisanalTheme(
            theme: theme,
            darkTheme: darkTheme,
            themeMode: themeMode,
            themeBuilder: themeBuilder,
+           hasDarkBackground: dark,
          ).background,
        );
 
@@ -179,13 +183,25 @@ final class ArtisanalApp extends WidgetApp {
   /// attached [debugConsoleController].
   final bool debugConsoleCaptureErrors;
 
+  // Wrapper View cache keyed on the base view identity. [title] is final,
+  // so a base identity hit never needs a title re-check. Returning the same
+  // wrapper instance lets Program's identity-based render skip fire.
+  Object? _cachedBaseView;
+  View? _cachedWrapperView;
+
   @override
   Object view() {
     final base = super.view();
     if (title == null || title!.isEmpty) return base;
 
+    final cachedWrapper = _cachedWrapperView;
+    if (cachedWrapper != null && identical(base, _cachedBaseView)) {
+      return cachedWrapper;
+    }
+
+    View? wrapper;
     if (base is View) {
-      return View(
+      wrapper = View(
         content: base.content,
         onMouse: base.onMouse,
         cursor: base.cursor,
@@ -199,13 +215,14 @@ final class ArtisanalApp extends WidgetApp {
         mouseMode: base.mouseMode,
         keyboardEnhancements: base.keyboardEnhancements,
       );
+    } else if (base is String) {
+      wrapper = View(content: base, windowTitle: title);
     }
 
-    if (base is String) {
-      return View(content: base, windowTitle: title);
-    }
-
-    return base;
+    if (wrapper == null) return base;
+    _cachedBaseView = base;
+    _cachedWrapperView = wrapper;
+    return wrapper;
   }
 }
 
@@ -249,6 +266,7 @@ final class _ArtisanalAppRoot extends StatelessWidget {
       darkTheme: darkTheme,
       themeMode: themeMode,
       themeBuilder: themeBuilder,
+      hasDarkBackground: MediaQuery.maybeOf(context)?.hasDarkBackground ?? true,
     );
     var root =
         child ??
@@ -280,6 +298,7 @@ Theme _resolveArtisanalTheme({
   Theme? darkTheme,
   required ThemeMode themeMode,
   Theme Function()? themeBuilder,
+  required bool hasDarkBackground,
 }) {
   final builtTheme = themeBuilder?.call();
   if (builtTheme != null) return builtTheme;
@@ -288,7 +307,7 @@ Theme _resolveArtisanalTheme({
     ThemeMode.light => theme ?? darkTheme ?? Theme.light(),
     ThemeMode.dark => darkTheme ?? theme ?? Theme.dark(),
     ThemeMode.system => switch ((theme, darkTheme)) {
-      (null, null) => Theme.adaptive(),
+      (null, null) => Theme.adaptive(hasDarkBackground: hasDarkBackground),
       _ =>
         hasDarkBackground
             ? darkTheme ?? theme ?? Theme.dark()

@@ -1,6 +1,6 @@
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
-import 'package:artisanal_widgets/artisanal_widgets.dart' show WidgetTester;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 void main() {
   test('WidgetApp reassemble invalidates view cache and rebuilds', () {

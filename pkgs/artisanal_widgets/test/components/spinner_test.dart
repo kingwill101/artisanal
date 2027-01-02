@@ -2,8 +2,9 @@ library;
 
 import 'package:artisanal/tui.dart' show Cmd, KeyMsg, Msg;
 import 'package:artisanal/artisanal.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 class _DelayedSpinnerMountHost extends StatefulWidget {
   _DelayedSpinnerMountHost();
@@ -24,6 +25,34 @@ class _ToggleSpinnerHost extends StatefulWidget {
 
   @override
   State createState() => _ToggleSpinnerHostState();
+}
+
+class _MotionToggleSpinnerHost extends StatefulWidget {
+  _MotionToggleSpinnerHost();
+
+  @override
+  State createState() => _MotionToggleSpinnerHostState();
+}
+
+class _MotionToggleSpinnerHostState extends State<_MotionToggleSpinnerHost> {
+  var _motionEnabled = true;
+
+  @override
+  Cmd? handleUpdate(Msg msg) {
+    if (msg is KeyMsg && msg.key.char == 'm') {
+      setState(() => _motionEnabled = !_motionEnabled);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => MotionScope(
+    enabled: _motionEnabled,
+    child: SpinnerIndicator(
+      frames: const ['A', 'B', 'C'],
+      interval: const Duration(milliseconds: 35),
+    ),
+  );
 }
 
 class _ToggleSpinnerHostState extends State<_ToggleSpinnerHost> {
@@ -587,10 +616,50 @@ void main() {
           ),
         );
         final resumed = await _waitForSpinnerFrame(tester, frames, except: 'A');
-        expect(resumed, isNotEmpty);
+        // _waitForSpinnerFrame returns the current frame on timeout, so
+        // asserting non-empty alone would pass even if the spinner froze.
+        expect(resumed, isNot('A'));
       } finally {
         await tester.dispose();
       }
     });
+
+    test(
+      'MotionScope toggled off and back on mid-run resumes ticking',
+      () async {
+        const frames = ['A', 'B', 'C'];
+        final tester = WidgetTester(screenWidth: 20, screenHeight: 5);
+        try {
+          await tester.pumpWidget(_MotionToggleSpinnerHost());
+          final initial = _visibleSpinnerFrame(tester, frames);
+          expect(initial, isNotEmpty);
+          final ticking = await _waitForSpinnerFrame(
+            tester,
+            frames,
+            except: initial,
+          );
+          expect(ticking, isNotEmpty);
+
+          tester.sendKey('m');
+          final paused = _visibleSpinnerFrame(tester, frames);
+          expect(paused, isNotEmpty);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          tester.pump();
+          expect(_visibleSpinnerFrame(tester, frames), paused);
+
+          tester.sendKey('m');
+          final resumed = await _waitForSpinnerFrame(
+            tester,
+            frames,
+            except: paused,
+          );
+          // Timeout returns the still-visible frame, so non-empty alone
+          // would pass even when frozen on `paused`.
+          expect(resumed, isNot(paused));
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
   });
 }

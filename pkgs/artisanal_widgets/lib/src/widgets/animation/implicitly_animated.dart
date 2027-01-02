@@ -11,7 +11,9 @@ library;
 
 import 'package:artisanal/runtime.dart' show Cmd, Motion;
 
-import '../core/framework.dart' show StatefulWidget, State;
+import '../core/framework.dart' show BuildContext, StatefulWidget, State;
+import '../core/widget.dart' show Widget;
+import '../layout/opacity.dart' show Opacity;
 import 'animation_controller.dart';
 import 'animation_mixin.dart';
 import 'curves.dart';
@@ -127,6 +129,9 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
   @override
   Cmd? didUpdateWidget(T oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_controller.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (_shouldAnimate(oldWidget)) {
       _updateTweens();
       final cmd = _startAnimation();
@@ -142,7 +147,10 @@ abstract class AnimatedWidgetBaseState<T extends ImplicitlyAnimatedWidget>
   Cmd _startAnimation() {
     final motionFactory = widget.motion;
     if (motionFactory == null) {
-      return _controller.forward(from: 0.0);
+      return _controller.forward(
+        from: 0.0,
+        curve: widget.curve ?? Curves.linear,
+      );
     }
     // Normalize the simulation to the controller's 0→1 progress domain. The
     // tweens already carry begin (current displayed value) and end (new
@@ -216,3 +224,51 @@ typedef TweenVisitor = Tween<dynamic>? Function(
 
 /// Callback type for constructing a new [Tween] from a target value.
 typedef TweenConstructor = Tween<dynamic> Function(dynamic value);
+
+/// An opacity that animates toward [opacity] whenever it changes.
+///
+/// The concrete implicit-animation widget behind most fade transitions.
+/// When animations are disabled the opacity snaps to its target.
+class AnimatedOpacity extends ImplicitlyAnimatedWidget {
+  /// Creates an animated opacity transition toward [opacity].
+  AnimatedOpacity({
+    required this.opacity,
+    required this.child,
+    required super.duration,
+    super.curve,
+    super.motion,
+    super.key,
+  });
+
+  /// The target opacity (clamped to `[0, 1]` when rendered).
+  final double opacity;
+
+  /// The child painted at [opacity].
+  final Widget child;
+
+  @override
+  AnimatedWidgetBaseState<AnimatedOpacity> createState() =>
+      _AnimatedOpacityState();
+}
+
+class _AnimatedOpacityState extends AnimatedWidgetBaseState<AnimatedOpacity> {
+  Tween<double>? _opacity;
+
+  @override
+  void forEachTween(TweenVisitor visitor) {
+    _opacity = visitor(
+      _opacity,
+      widget.opacity,
+      (value) => Tween<double>(begin: value as double, end: value),
+    ) as Tween<double>?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = (_opacity?.evaluate(controller) ?? widget.opacity).clamp(
+      0.0,
+      1.0,
+    );
+    return Opacity(opacity: value, child: widget.child);
+  }
+}

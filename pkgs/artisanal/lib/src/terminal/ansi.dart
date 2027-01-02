@@ -1,8 +1,6 @@
 library;
 
-import 'package:characters/characters.dart';
 import 'package:ultraviolet/ultraviolet.dart' as uv show Ansi;
-import 'package:ultraviolet/unicode.dart';
 
 /// Unified ANSI escape sequence constants and utilities.
 ///
@@ -52,60 +50,10 @@ abstract final class Ansi {
   /// Supported:
   /// - CSI: `ESC [ ... <final>`
   /// - OSC: `ESC ] ... (BEL|ST)`
-  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... ST`
+  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... (BEL|ST)`
   /// - 2-byte ESC sequences (fallback)
-  static int consumeEscapeSequence(String text, int index) {
-    if (index < 0 || index >= text.length) return index;
-    if (text.codeUnitAt(index) != 0x1b) return index;
-    if (index + 1 >= text.length) return index + 1;
-
-    final next = text.codeUnitAt(index + 1);
-
-    // CSI: ESC [
-    if (next == 0x5b) {
-      var j = index + 2;
-      while (j < text.length) {
-        final cu = text.codeUnitAt(j);
-        if (cu >= 0x40 && cu <= 0x7e) return j + 1;
-        j++;
-      }
-      return text.length;
-    }
-
-    // OSC: ESC ] ... (BEL or ST terminator)
-    if (next == 0x5d) {
-      var j = index + 2;
-      while (j < text.length) {
-        final cu = text.codeUnitAt(j);
-        if (cu == 0x07) return j + 1; // BEL
-        if (cu == 0x1b &&
-            j + 1 < text.length &&
-            text.codeUnitAt(j + 1) == 0x5c) {
-          return j + 2; // ST (ESC \)
-        }
-        j++;
-      }
-      return text.length;
-    }
-
-    // DCS/APC/PM/SOS: ESC P / ESC _ / ESC ^ / ESC X ... ST
-    if (next == 0x50 || next == 0x5f || next == 0x5e || next == 0x58) {
-      var j = index + 2;
-      while (j < text.length) {
-        final cu = text.codeUnitAt(j);
-        if (cu == 0x1b &&
-            j + 1 < text.length &&
-            text.codeUnitAt(j + 1) == 0x5c) {
-          return j + 2; // ST
-        }
-        j++;
-      }
-      return text.length;
-    }
-
-    // Simple 2-byte ESC sequences.
-    return (index + 2).clamp(0, text.length);
-  }
+  static int consumeEscapeSequence(String text, int index) =>
+      uv.Ansi.consumeEscapeSequence(text, index);
 
   /// Request primary device attributes (DA1).
   ///
@@ -748,360 +696,32 @@ abstract final class Ansi {
 
   /// Pattern matching all ANSI escape sequences.
   ///
-  /// Supports CSI, OSC, DCS, and common control sequences.
-  static final ansiPattern = RegExp(
-    r'(?:'
-    // 7-bit CSI: ESC [ ... <final>
-    r'\x1b\[[0-9;:]*[ -/]*[@-~]'
-    r'|'
-    // 8-bit CSI: CSI ... <final> (0x9B)
-    r'\x9b[0-9;:]*[ -/]*[@-~]'
-    r'|'
-    // 7-bit OSC: ESC ] ... (BEL | ST)
-    r'\x1b\].*?(?:\x07|\x1b\\)'
-    r'|'
-    // 8-bit OSC: OSC ... (BEL | ST) (0x9D ... 0x9C)
-    r'\x9d.*?(?:\x07|\x9c)'
-    r'|'
-    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... ST
-    r'\x1b(?:P|X|\^|_).*?\x1b\\'
-    r'|'
-    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... ST (0x9C)
-    r'[\x90\x98\x9e\x9f].*?\x9c'
-    r'|'
-    // Character set selection (ESC ( or ESC ) ...)
-    r'\x1b[()][AB012]'
-    r'|'
-    // DEC cursor save/restore (ESC 7 / ESC 8)
-    r'\x1b[78]'
-    r')',
-    dotAll: true,
-  );
+  /// Supports CSI, OSC, DCS, and common control sequences. Delegates to
+  /// Ultraviolet's pattern, which consumes CSI spans (including
+  /// private-mode prefixes) to the first final byte.
+  static final ansiPattern = uv.Ansi.ansiPattern;
 
   /// Strips all ANSI escape sequences from a string.
-  static String stripAnsi(String text) {
-    // Fast path: the pattern only matches ESC- or C1-started
-    // sequences, so strings with neither (the common case in
-    // render-hot measurement loops) skip the regex entirely.
-    var needsStrip = false;
-    for (var i = 0; i < text.length; i++) {
-      final cu = text.codeUnitAt(i);
-      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
-        needsStrip = true;
-        break;
-      }
-    }
-    if (!needsStrip) return text;
-    return text.replaceAll(ansiPattern, '');
-  }
+  static String stripAnsi(String text) => uv.Ansi.stripAnsi(text);
 
   /// Calculates the visible width of a string (excluding ANSI sequences).
-  static int visibleLength(String text) {
-    final stripped = _stringForVisibleMeasurement(text);
-    return maxLineWidth(stripped);
-  }
-
-  static String _stringForVisibleMeasurement(String text) {
-    final out = StringBuffer();
-    var visibleStart = 0;
-    var index = 0;
-
-    void consume(int end, {int displayWidth = 0}) {
-      if (visibleStart < index) {
-        out.write(text.substring(visibleStart, index));
-      }
-      if (displayWidth > 0) out.write(' ' * displayWidth);
-      index = end;
-      visibleStart = end;
-    }
-
-    while (index < text.length) {
-      final codeUnit = text.codeUnitAt(index);
-      if (codeUnit == 0x1b && index + 1 < text.length) {
-        final next = text.codeUnitAt(index + 1);
-        if (next == 0x5b) {
-          final end = _consumeCsi(text, index + 2);
-          if (end != index + 2) {
-            consume(end);
-            continue;
-          }
-        } else if (next == 0x5d) {
-          final end = _consumeSevenBitOsc(text, index + 2);
-          if (end != index + 2) {
-            consume(end);
-            continue;
-          }
-        } else if (next == 0x50 ||
-            next == 0x58 ||
-            next == 0x5e ||
-            next == 0x5f) {
-          final end = _consumeSevenBitControlString(text, index + 2);
-          if (end != index + 2) {
-            final width = (next == 0x50 || next == 0x5f)
-                ? _displayControlWidth(text.substring(index, end))
-                : 0;
-            consume(end, displayWidth: width);
-            continue;
-          }
-        } else if ((next == 0x28 || next == 0x29) &&
-            index + 2 < text.length &&
-            _isCharacterSetDesignator(text.codeUnitAt(index + 2))) {
-          consume(index + 3);
-          continue;
-        } else if (next == 0x37 || next == 0x38) {
-          consume(index + 2);
-          continue;
-        }
-      } else if (codeUnit == 0x9b) {
-        final end = _consumeCsi(text, index + 1);
-        if (end != index + 1) {
-          consume(end);
-          continue;
-        }
-      } else if (codeUnit == 0x9d) {
-        final end = _consumeEightBitOsc(text, index + 1);
-        if (end != index + 1) {
-          consume(end);
-          continue;
-        }
-      } else if (codeUnit == 0x90 ||
-          codeUnit == 0x98 ||
-          codeUnit == 0x9e ||
-          codeUnit == 0x9f) {
-        final end = _consumeEightBitControlString(text, index + 1);
-        if (end != index + 1) {
-          final width = (codeUnit == 0x90 || codeUnit == 0x9f)
-              ? _displayControlWidth(text.substring(index, end))
-              : 0;
-          consume(end, displayWidth: width);
-          continue;
-        }
-      }
-      index++;
-    }
-
-    if (visibleStart == 0) return text;
-    if (visibleStart < text.length) {
-      out.write(text.substring(visibleStart));
-    }
-    return out.toString();
-  }
-
-  static int _consumeCsi(String text, int start) {
-    for (var index = start; index < text.length; index++) {
-      final codeUnit = text.codeUnitAt(index);
-      if (codeUnit >= 0x40 && codeUnit <= 0x7e) return index + 1;
-    }
-    return start;
-  }
-
-  static int _consumeSevenBitOsc(String text, int start) {
-    for (var index = start; index < text.length; index++) {
-      final codeUnit = text.codeUnitAt(index);
-      if (codeUnit == 0x07) return index + 1;
-      if (codeUnit == 0x1b &&
-          index + 1 < text.length &&
-          text.codeUnitAt(index + 1) == 0x5c) {
-        return index + 2;
-      }
-    }
-    return start;
-  }
-
-  static int _consumeEightBitOsc(String text, int start) {
-    for (var index = start; index < text.length; index++) {
-      final codeUnit = text.codeUnitAt(index);
-      if (codeUnit == 0x07 || codeUnit == 0x9c) return index + 1;
-    }
-    return start;
-  }
-
-  static int _consumeSevenBitControlString(String text, int start) {
-    for (var index = start; index + 1 < text.length; index++) {
-      if (text.codeUnitAt(index) == 0x1b &&
-          text.codeUnitAt(index + 1) == 0x5c) {
-        return index + 2;
-      }
-    }
-    return start;
-  }
-
-  static int _consumeEightBitControlString(String text, int start) {
-    for (var index = start; index < text.length; index++) {
-      if (text.codeUnitAt(index) == 0x9c) return index + 1;
-    }
-    return start;
-  }
-
-  static bool _isCharacterSetDesignator(int codeUnit) {
-    return codeUnit == 0x41 ||
-        codeUnit == 0x42 ||
-        codeUnit == 0x30 ||
-        codeUnit == 0x31 ||
-        codeUnit == 0x32;
-  }
-
-  static int _displayControlWidth(String sequence) {
-    if (sequence.length < 2) return 0;
-
-    final first = sequence.codeUnitAt(0);
-    final second = sequence.codeUnitAt(1);
-    if (first == 0x1b) {
-      if (sequence.length < 3) return 0;
-      final third = sequence.codeUnitAt(2);
-      if (second == 0x5f && third == 0x47) {
-        return _kittyGraphicsDisplayWidth(sequence);
-      }
-      if (second == 0x50 && third == 0x71) {
-        return _sixelDisplayWidth(sequence);
-      }
-      return 0;
-    }
-    if (first == 0x9f && second == 0x47) {
-      return _kittyGraphicsDisplayWidth(sequence);
-    }
-    if (first == 0x90 && second == 0x71) {
-      return _sixelDisplayWidth(sequence);
-    }
-    return 0;
-  }
-
-  static int _kittyGraphicsDisplayWidth(String sequence) {
-    final parameters = _kittyGraphicsParameters(sequence);
-    if (parameters == null || parameters.isEmpty) return 0;
-
-    String? action;
-    int? columns;
-    for (final parameter in parameters.split(',')) {
-      if (parameter.isEmpty) continue;
-      final equals = parameter.indexOf('=');
-      if (equals <= 0) continue;
-      final key = parameter.substring(0, equals);
-      final value = parameter.substring(equals + 1);
-      switch (key) {
-        case 'a':
-          action = value;
-        case 'c':
-          columns = int.tryParse(value);
-      }
-    }
-
-    final displaysImage = action == 'T' || action == 'p';
-    return displaysImage ? (columns ?? 0) : 0;
-  }
-
-  static String? _kittyGraphicsParameters(String sequence) {
-    late final int start;
-    late final int end;
-
-    if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x1b\\')) {
-      start = 3;
-      end = sequence.length - 2;
-    } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x9c')) {
-      start = 2;
-      end = sequence.length - 1;
-    } else {
-      return null;
-    }
-
-    if (end <= start) return null;
-    final body = sequence.substring(start, end);
-    final parameterEnd = body.indexOf(';');
-    return parameterEnd == -1 ? body : body.substring(0, parameterEnd);
-  }
-
-  static int _sixelDisplayWidth(String sequence) {
-    if (sequence.startsWith('\x1bPq') && sequence.endsWith('\x1b\\')) {
-      return 1;
-    }
-    if (sequence.startsWith('\x90q') && sequence.endsWith('\x9c')) {
-      return 1;
-    }
-    return 0;
-  }
+  static int visibleLength(String text) => uv.Ansi.visibleLength(text);
 
   /// Wraps text in ANSI sequences that will be stripped by [stripAnsi].
   ///
   /// Useful for applying styles that can be conditionally removed.
-  static String wrap(String text, String startSeq, String endSeq) {
-    return '$startSeq$text$endSeq';
-  }
+  static String wrap(String text, String startSeq, String endSeq) =>
+      uv.Ansi.wrap(text, startSeq, endSeq);
 
   /// Cuts a string at given character indices, preserving ANSI state.
   ///
   /// [start] and [end] are indices into the *stripped* version of the string.
   ///
-  static String cut(String text, int start, int end) {
-    if (start < 0) start = 0;
-    final stripped = stripAnsi(text);
-    final strippedChars = stripped.characters;
-    if (start >= strippedChars.length) return '';
-    if (end > strippedChars.length) end = strippedChars.length;
-    if (start >= end) return '';
-
-    final result = StringBuffer();
-    final matches = ansiPattern.allMatches(text).toList();
-
-    var currentVisibleIdx = 0;
-    var lastTextIdx = 0;
-
-    // Track active ANSI sequences to prepend them if we start in the middle.
-    final activeAnsi = <String>[];
-
-    for (final match in matches) {
-      final textBefore = text.substring(lastTextIdx, match.start);
-      final charsBefore = textBefore.characters;
-
-      for (final char in charsBefore) {
-        if (currentVisibleIdx >= start && currentVisibleIdx < end) {
-          if (currentVisibleIdx == start) {
-            for (final seq in activeAnsi) {
-              result.write(seq);
-            }
-          }
-          result.write(char);
-        }
-        currentVisibleIdx++;
-      }
-
-      final ansiSeq = match.group(0)!;
-      if (currentVisibleIdx >= start && currentVisibleIdx < end) {
-        result.write(ansiSeq);
-      } else if (currentVisibleIdx < start) {
-        // Track stateful sequences (SGR, OSC 8, etc.)
-        if (ansiSeq.startsWith(csi) || ansiSeq.startsWith(osc)) {
-          activeAnsi.add(ansiSeq);
-        }
-      }
-
-      lastTextIdx = match.end;
-    }
-
-    final remainingText = text.substring(lastTextIdx);
-    final remainingChars = remainingText.characters;
-    for (final char in remainingChars) {
-      if (currentVisibleIdx >= start && currentVisibleIdx < end) {
-        if (currentVisibleIdx == start) {
-          for (final seq in activeAnsi) {
-            result.write(seq);
-          }
-        }
-        result.write(char);
-      }
-      currentVisibleIdx++;
-    }
-
-    return result.toString();
-  }
+  static String cut(String text, int start, int end) =>
+      uv.Ansi.cut(text, start, end);
 
   /// Truncates a string from the left by [n] characters, preserving ANSI state.
   ///
-  static String truncateLeft(String text, int n, [String replacement = '']) {
-    final stripped = stripAnsi(text);
-    final strippedChars = stripped.characters;
-    if (n <= 0) return text;
-    if (n >= strippedChars.length) return replacement;
-
-    return replacement + cut(text, n, strippedChars.length);
-  }
+  static String truncateLeft(String text, int n, [String replacement = '']) =>
+      uv.Ansi.truncateLeft(text, n, replacement);
 }

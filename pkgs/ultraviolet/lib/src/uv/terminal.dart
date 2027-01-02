@@ -72,6 +72,7 @@ export 'event.dart';
 export 'geometry.dart';
 export 'screen.dart';
 export 'drawable.dart';
+export 'stdin_stream.dart';
 export 'styled_string.dart';
 export 'kitty_drawable.dart';
 export 'iterm2_drawable.dart';
@@ -230,7 +231,11 @@ class Terminal
   /// Stops the terminal session and restores the original state.
   ///
   /// This restores terminal modes, exits the alternate screen if active,
-  /// and cleans up event subscriptions.
+  /// cleans up event subscriptions, and (when input is the default/shared
+  /// stdin) shuts shared input down so the process can exit. On POSIX,
+  /// dart:io stdin cannot be re-listened to after that shutdown, so a
+  /// later Terminal with default input throws; on Windows a fresh native
+  /// reader is spawned.
   Future<void> stop() async {
     if (!_running) return;
     _running = false;
@@ -272,6 +277,14 @@ class Terminal
     _sigintSubscription = null;
     await _winch.stop();
     await _reader.close();
+
+    // Release process stdin / the Windows CONIN$ worker so the process
+    // can exit and a later Terminal does not inherit a dead input.
+    if (isStdin(_input)) {
+      try {
+        await shutdownInput();
+      } catch (_) {}
+    }
 
     // Close the event controller to release any listeners.
     if (!_eventController.isClosed) {

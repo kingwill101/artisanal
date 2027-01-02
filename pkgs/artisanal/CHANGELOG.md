@@ -1,10 +1,45 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2027-01-02
+
+- Startup emoji probe now also measures multi-codepoint cluster shaping
+  (ZWJ sequence advance) and sets ultraviolet's `emojiClusterShaping`;
+  `VTE_VERSION` in the environment fast-paths GNOME/VTE terminals to
+  non-shaping, and `UV_EMOJI_CLUSTER_SHAPING` overrides. VS16/ZWJ/modifier
+  emoji now stay aligned in both GNOME Terminal and shaping terminals.
+- Breaking: `TerminalBackend` gained a required `isDisposed` getter —
+  external implementers must add it. `ProgramHost.backend`/`bridge`
+  bindings are single-use (only `stdio` is reusable): binding a
+  disposed backend/bridge now throws `StateError` instead of silently
+  producing a dead session. `TerminalBridge.dispose()` now also
+  disposes its terminal; shared stdin is no longer shut down when the
+  binding does not own the terminal.
+- Fixed TUI programs hanging on exit: `_setupSignalHandlers` installed
+  SIGTERM/SIGHUP watches twice on the stdio path, overwriting the
+  subscription fields and leaking the first watches. A leaked signal
+  watch keeps the event loop alive after `Cmd.quit()`, so apps needed
+  `^C` to exit. Watches are now installed exactly once.
+
+- Added composed motion primitives to the core motion system:
+  `DelayedMotion`, `SequenceMotion`, `ParallelMotion`, and `PingPongMotion`.
+  Additive; the widget framework's timeline builds on them.
 
 - Plain (non-TTY) `Console` prompts now write their questions and options
   to stderr instead of stdout, so piped or redirected stdout stays
   machine-readable. Validation errors already went to stderr.
+
+- `Ansi.visibleLength`/`stripAnsi` (and `Layout`/`Style` width helpers built
+  on them) now treat BEL as a terminator for DCS/SOS/PM/APC spans, 7-bit and
+  8-bit, measuring them exactly like their ST-terminated forms; Kitty `c=`
+  and Sixel display widths are preserved under BEL termination. Unterminated
+  spans and bare BEL characters are unchanged.
+
+- `Ansi` has a single implementation in Ultraviolet; artisanal's `Ansi`
+  delegates (`ansiPattern`, `stripAnsi`, `visibleLength`, `cut`,
+  `truncateLeft`, `wrap`, `consumeEscapeSequence`) and keeps only its
+  additional builders. Ultraviolet CSI spans now end at the first final
+  byte, so private-mode CSI is consumed by measurement/stripping exactly
+  like the former artisanal scanner; output is otherwise unchanged.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

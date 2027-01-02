@@ -7,7 +7,7 @@ export 'package:artisanal/runtime.dart'
     show KeyBinding, KeyMap, Spinner, Spinners, ZoneInBoundsMsg;
 
 export '../animation/animations.dart';
-export '../core/framework.dart' hide StateSetter;
+export '../core/framework.dart';
 export '../core/key.dart';
 export '../core/widget.dart';
 export '../focus/focus.dart';
@@ -20,10 +20,10 @@ export '../layout/_layout_core.dart';
 export '../layout/block_focus.dart';
 export '../layout/keyboard_listener.dart';
 export '../media/media_query.dart';
-export '../render_object.dart';
+export '../rendering/render_object.dart';
 export '../rendering/rendering.dart';
 export '../scroll/scroll_widgets.dart';
 export '../theme/theme.dart';
 export '../theme/theme_scope.dart';
 export 'component_style.dart';
-export 'overlay.dart';
+export '../navigation/overlay.dart';

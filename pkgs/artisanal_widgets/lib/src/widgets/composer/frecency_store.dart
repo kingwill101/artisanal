@@ -1,4 +1,4 @@
-/// In-memory frecency ranking (OpenCode-style frequency / recency).
+/// In-memory frecency ranking (frequency / recency).
 ///
 /// Score = frequency / (1 + ageInDays). Higher is better.
 library;

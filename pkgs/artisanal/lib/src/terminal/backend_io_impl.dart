@@ -17,9 +17,10 @@ import 'terminal_base.dart';
 class StdioTerminalBackend implements TerminalBackend {
   StdioTerminalBackend({io.Stdout? stdout, io.Stdin? stdin})
     : _stdout = stdout ?? io.stdout,
-      _stdin = stdin ?? io.stdin {
-    _initializeSignalHandling();
-  }
+      _stdin = stdin ?? io.stdin;
+  // Signal watches start lazily in _ensureSignalHandling (first
+  // resize/shutdown stream access or raw-mode enable), so a backend
+  // that is constructed but never bound does not pin the event loop.
 
   final io.Stdout _stdout;
   final io.Stdin _stdin;
@@ -29,6 +30,8 @@ class StdioTerminalBackend implements TerminalBackend {
   int _stdoutPendingLen = 0;
 
   bool _rawModeEnabled = false;
+  bool _disposed = false;
+  bool _signalHandlingStarted = false;
   bool? _originalEchoMode;
   bool? _originalLineMode;
   String? _savedFlowControl;
@@ -156,7 +159,9 @@ class StdioTerminalBackend implements TerminalBackend {
     }
   }
 
-  void _initializeSignalHandling() {
+  void _ensureSignalHandling() {
+    if (_signalHandlingStarted || _disposed) return;
+    _signalHandlingStarted = true;
     if (!(io.Platform.isLinux || io.Platform.isMacOS)) return;
 
     _resizeController = StreamController<TerminalDimensions>.broadcast();
@@ -239,13 +244,20 @@ class StdioTerminalBackend implements TerminalBackend {
   }
 
   @override
-  Stream<TerminalDimensions>? get resizeStream => _resizeController?.stream;
+  Stream<TerminalDimensions>? get resizeStream {
+    _ensureSignalHandling();
+    return _resizeController?.stream;
+  }
 
   @override
-  Stream<void>? get shutdownStream => _shutdownController?.stream;
+  Stream<void>? get shutdownStream {
+    _ensureSignalHandling();
+    return _shutdownController?.stream;
+  }
 
   @override
   RawModeGuard enableRawMode() {
+    _ensureSignalHandling();
     var wasEchoMode = true;
     var wasLineMode = true;
 
@@ -298,7 +310,11 @@ class StdioTerminalBackend implements TerminalBackend {
   }
 
   @override
+  bool get isDisposed => _disposed;
+
+  @override
   void dispose() {
+    _disposed = true;
     if (_rawModeEnabled) {
       disableRawMode();
     }
@@ -507,6 +523,9 @@ class SocketTerminalBackend implements TerminalBackend {
     }
     return true;
   }
+
+  @override
+  bool get isDisposed => _disposed;
 
   @override
   void dispose() {

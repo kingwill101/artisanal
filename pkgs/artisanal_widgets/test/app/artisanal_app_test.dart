@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:artisanal/style.dart' show Layout;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal/tui.dart'
     show BackgroundColorMsg, KeyMsg, View, WindowSizeMsg;
@@ -26,6 +26,36 @@ void main() {
     expect(Layout.stripAnsi(view.content), contains('Home screen'));
   });
 
+  test('titled ArtisanalApp returns identical wrapper View until base changes', () {
+    final lightTheme = w.Theme.light();
+    final darkTheme = w.Theme.dark();
+    final app = w.ArtisanalApp(
+      title: 'Docs',
+      initialHasDarkBackground: true,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: w.ThemeMode.system,
+      child: _ThemeModeProbe(
+        lightBackground: lightTheme.background,
+        darkBackground: darkTheme.background,
+      ),
+    );
+
+    app.update(const WindowSizeMsg(30, 8));
+    final first = app.view();
+    final second = app.view();
+    expect(identical(first, second), isTrue);
+    expect((first as View).windowTitle, 'Docs');
+    expect(Layout.stripAnsi(first.content), contains('dark theme'));
+
+    app.update(const BackgroundColorMsg(hex: '#ffffff'));
+    final changed = app.view() as View;
+    expect(identical(first, changed), isFalse);
+    expect(changed.windowTitle, 'Docs');
+    expect(Layout.stripAnsi(changed.content), contains('light theme'));
+    expect(identical(changed, app.view()), isTrue);
+  });
+
   test('ArtisanalApp scopes the provided theme for child trees', () {
     final theme = w.Theme.dark();
     final app = w.ArtisanalApp(
@@ -40,13 +70,10 @@ void main() {
   });
 
   test('ArtisanalApp themeMode.light forces the light theme', () {
-    final initialDarkBackground = w.hasDarkBackground;
-    addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-    w.setHasDarkBackground(true);
     final lightTheme = w.Theme.light();
     final darkTheme = w.Theme.dark();
     final app = w.ArtisanalApp(
+      initialHasDarkBackground: true,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: w.ThemeMode.light,
@@ -61,13 +88,10 @@ void main() {
   });
 
   test('ArtisanalApp themeMode.dark forces the dark theme', () {
-    final initialDarkBackground = w.hasDarkBackground;
-    addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-    w.setHasDarkBackground(false);
     final lightTheme = w.Theme.light();
     final darkTheme = w.Theme.dark();
     final app = w.ArtisanalApp(
+      initialHasDarkBackground: false,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: w.ThemeMode.dark,
@@ -84,13 +108,10 @@ void main() {
   test(
     'ArtisanalApp themeMode.system switches between light and dark themes',
     () {
-      final initialDarkBackground = w.hasDarkBackground;
-      addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-      w.setHasDarkBackground(true);
       final lightTheme = w.Theme.light();
       final darkTheme = w.Theme.dark();
       final app = w.ArtisanalApp(
+        initialHasDarkBackground: true,
         theme: lightTheme,
         darkTheme: darkTheme,
         themeMode: w.ThemeMode.system,
@@ -115,11 +136,8 @@ void main() {
   test(
     'ArtisanalApp rebuilds immediately when terminal background changes',
     () {
-      final initialDarkBackground = w.hasDarkBackground;
-      addTearDown(() => w.setHasDarkBackground(initialDarkBackground));
-
-      w.setHasDarkBackground(true);
       final app = w.ArtisanalApp(
+        initialHasDarkBackground: true,
         theme: w.Theme.adaptive(),
         home: _BackgroundModeProbe(),
       );
@@ -286,7 +304,11 @@ final class _DisposeProbeState extends w.State<_DisposeProbe> {
 final class _BackgroundModeProbe extends w.StatelessWidget {
   @override
   w.Widget build(w.BuildContext context) {
-    return w.Text(w.hasDarkBackground ? 'dark background' : 'light background');
+    return w.Text(
+      w.ThemeScope.of(context).hasDarkBackground
+          ? 'dark background'
+          : 'light background',
+    );
   }
 }
 

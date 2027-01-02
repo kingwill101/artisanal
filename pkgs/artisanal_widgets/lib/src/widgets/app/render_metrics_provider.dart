@@ -4,13 +4,11 @@
 /// [RenderMetricsMsg] arrives. Widgets like [DebugOverlay] read from
 /// the holder lazily via [RenderMetricsProvider.maybeOf] when they
 /// rebuild for other reasons.
-@experimental
 library;
 
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:meta/meta.dart' show experimental;
 
 import 'package:artisanal/runtime.dart'
     show

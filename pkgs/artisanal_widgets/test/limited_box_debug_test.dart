@@ -1,5 +1,5 @@
 import 'package:artisanal/style.dart' hide Padding, Align;
-import 'package:artisanal_widgets/artisanal_widgets.dart' as w;
+import 'package:artisanal_widgets/widgets.dart' as w;
 import 'package:artisanal_widgets/testing.dart';
 import 'package:test/test.dart';
 
@@ -34,7 +34,7 @@ void main() {
       expect(pos.y, equals(2));
     });
 
-    test('padded Container with Scrollbar+ScrollView fits viewport', () async {
+    test('padded Container with Scrollbar+SingleChildScrollView fits viewport', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 15);
       addTearDown(() => tester.dispose());
 
@@ -47,7 +47,7 @@ void main() {
             controller: controller,
             thickness: 1,
             gap: 1,
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: controller,
               child: w.Column(
                 gap: 1,
@@ -140,7 +140,7 @@ void main() {
             controller: controller,
             thickness: 1,
             gap: 1,
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: controller,
               child: w.Column(
                 gap: 1,
@@ -216,7 +216,7 @@ void main() {
             controller: controller,
             thickness: 1,
             gap: 1,
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: controller,
               child: w.Column(
                 gap: 1,
@@ -275,7 +275,7 @@ void main() {
             controller: controller,
             thickness: 1,
             gap: 1,
-            child: w.ScrollView(
+            child: w.SingleChildScrollView(
               controller: controller,
               child: w.Column(
                 gap: 1,

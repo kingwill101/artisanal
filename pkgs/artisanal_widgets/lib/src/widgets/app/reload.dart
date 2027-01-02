@@ -42,8 +42,6 @@ final class ReloadSignal {
 final class ReloadController {
   final StreamController<ReloadSignal> _events =
       StreamController<ReloadSignal>.broadcast(sync: true);
-  final Set<void Function(ReloadSignal signal)> _listeners =
-      <void Function(ReloadSignal signal)>{};
   int _revision = 0;
 
   /// Current revision number.
@@ -51,16 +49,6 @@ final class ReloadController {
 
   /// Stream of reload signals.
   Stream<ReloadSignal> get stream => _events.stream;
-
-  /// Adds a synchronous listener for reload events.
-  void addListener(void Function(ReloadSignal signal) listener) {
-    _listeners.add(listener);
-  }
-
-  /// Removes a previously added listener.
-  void removeListener(void Function(ReloadSignal signal) listener) {
-    _listeners.remove(listener);
-  }
 
   /// Rebuilds the subtree while preserving compatible state.
   void reload() {
@@ -76,9 +64,6 @@ final class ReloadController {
 
   void _emit(ReloadSignal signal) {
     _events.add(signal);
-    for (final listener in List<void Function(ReloadSignal)>.from(_listeners)) {
-      listener(signal);
-    }
   }
 
   /// Closes the controller stream.

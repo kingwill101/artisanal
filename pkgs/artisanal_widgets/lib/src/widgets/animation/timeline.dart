@@ -1,4 +1,5 @@
-import 'package:artisanal/runtime.dart' show Cmd, Msg;
+import 'package:artisanal/runtime.dart'
+    show Cmd, Motion, Msg, PingPongMotion, TransitionMotion, linear;
 
 import 'animation_controller.dart';
 import 'animation_tick.dart';
@@ -52,6 +53,21 @@ abstract class AnimationTimelineStep {
     Curve curve,
     Curve? reverseCurve,
   }) = _ControllerForwardStep;
+
+  /// Runs an [AnimationController] driven by a core [Motion] simulation.
+  ///
+  /// [create] builds the motion for forward playback; [reverseCreate]
+  /// builds it for reverse playback (defaults to [create]). The motion is
+  /// targeted at the controller's upper bound in forward direction and its
+  /// lower bound in reverse. Use this with composed motions such as
+  /// `PingPongMotion`, `SequenceMotion`, `ParallelMotion`, and
+  /// `DelayedMotion` from the core motion system.
+  factory AnimationTimelineStep.motion(
+    AnimationController controller,
+    Motion Function() create, {
+    String? label,
+    Motion Function()? reverseCreate,
+  }) = _MotionStep;
 
   /// Runs an [AnimationController] toward its lower bound.
   ///
@@ -278,19 +294,33 @@ final class AnimationTimeline {
     )?
     onStepComplete,
   }) {
+    // One motion step: PingPongMotion owns the out/hold/back/rest cycle.
+    // (holdLabel/reverseLabel/restLabel are retained for API compatibility;
+    // the cycle is a single step now, so [forwardLabel] labels it.)
     final steps = <AnimationTimelineStep>[
-      AnimationTimelineStep.forward(
+      AnimationTimelineStep.motion(
         controller,
-        label: forwardLabel ?? 'pulse-in',
+        () => PingPongMotion(
+          TransitionMotion(
+            duration: controller.duration ?? Duration.zero,
+            easing: linear,
+          ),
+          hold: hold,
+          rest: rest,
+        ),
+        reverseCreate: () => PingPongMotion(
+          TransitionMotion(
+            duration:
+                controller.reverseDuration ??
+                controller.duration ??
+                Duration.zero,
+            easing: linear,
+          ),
+          hold: hold,
+          rest: rest,
+        ),
+        label: forwardLabel ?? 'pulse',
       ),
-      if (hold > Duration.zero)
-        AnimationTimelineStep.delay(hold, label: holdLabel ?? 'hold'),
-      AnimationTimelineStep.reverse(
-        controller,
-        label: reverseLabel ?? 'pulse-out',
-      ),
-      if (rest > Duration.zero)
-        AnimationTimelineStep.delay(rest, label: restLabel ?? 'rest'),
     ];
 
     return AnimationTimeline(
@@ -1071,6 +1101,57 @@ final class AnimationTimeline {
   int _currentStepIndex = -1;
   int _completedCycles = 0;
   bool _isRunning = false;
+  bool _disableAnimations = false;
+
+  /// Whether reduced motion is currently applied to this timeline.
+  ///
+  /// Delay steps complete immediately while disabled, and controllers
+  /// snap/freeze per [AnimationController.setMotionPolicy]. Hosts using
+  /// `AnimationMixin.registerAnimationTimeline` get this from
+  /// `MediaQuery.disableAnimationsOf` automatically.
+  bool get disableAnimations => _disableAnimations;
+
+  /// Applies a reduced-motion policy to the active step and future steps.
+  ///
+  /// Returns a command resuming a suspended repeating controller when
+  /// motion is re-enabled, or null.
+  Cmd? setMotionPolicy(bool disabled) {
+    _disableAnimations = disabled;
+    final cmd = _activeStep?.setMotionPolicy(disabled);
+    // A step that completes synchronously under the new policy (a delay
+    // finishing early, a controller snapping to its target) has no tick
+    // left to drive handleMessage, so advance here or playback stalls.
+    if (!_isRunning || _activeStep == null || !_activeStep!.isComplete) {
+      return cmd;
+    }
+    if (!disabled) {
+      return _advancePastCompletedStep(cmd);
+    }
+    // Disabled: every step completes instantly, so advancing would loop
+    // forever on repeating timelines. Advance through the current cycle
+    // (discarding start commands so no tick is scheduled), then freeze
+    // at the cycle boundary until motion is re-enabled.
+    var guard = _steps.length + 1;
+    while (_isRunning &&
+        _activeStep != null &&
+        _activeStep!.isComplete &&
+        guard-- > 0) {
+      _advancePastCompletedStep(null);
+      if (_currentStepIndex == 0) break; // wrapped: freeze at cycle start
+    }
+    return cmd;
+  }
+
+  Cmd? _advancePastCompletedStep(Cmd? leading) {
+    onStepComplete?.call(
+      _currentStepIndex,
+      _steps[_currentStepIndex],
+      _direction,
+    );
+    _currentStepIndex += 1;
+    return _mergeSequential(leading, _startCurrentStep());
+  }
+
   TimelineDirection _direction = TimelineDirection.forward;
   _TimelineStepRuntime? _activeStep;
 
@@ -1136,21 +1217,15 @@ final class AnimationTimeline {
       return next;
     }
 
-    onStepComplete?.call(
-      _currentStepIndex,
-      _steps[_currentStepIndex],
-      _direction,
-    );
-
-    _currentStepIndex += 1;
-    final advance = _startCurrentStep();
-    return _mergeSequential(next, advance);
+    return _advancePastCompletedStep(next);
   }
 
   Cmd? _startCurrentStep() {
+    var wrappedThisCall = false;
     while (_isRunning) {
       if (_currentStepIndex >= _steps.length) {
         _completedCycles += 1;
+        wrappedThisCall = true;
         if (!repeat) {
           stop();
           return null;
@@ -1168,6 +1243,7 @@ final class AnimationTimeline {
         _id,
         _direction,
       );
+      runtime.setMotionPolicy(_disableAnimations);
       _activeStep = runtime;
       onStepStart?.call(
         _currentStepIndex,
@@ -1177,6 +1253,12 @@ final class AnimationTimeline {
       final cmd = runtime.start();
       if (!runtime.isComplete) {
         return cmd;
+      }
+      // Repeating timeline under reduced motion: every step completes
+      // instantly on start, so freeze at the cycle start (discard the
+      // tick) instead of looping through cycles forever.
+      if (wrappedThisCall && _disableAnimations) {
+        return null;
       }
 
       _currentStepIndex += 1;
@@ -1208,6 +1290,7 @@ _TimelineStepRuntime _createRuntime(
     _DelayStep() => step.createRuntime(timelineId, direction),
     _ParallelStep() => step.createRuntime(timelineId, direction),
     _CallbackStep() => step.createRuntime(timelineId, direction),
+    _MotionStep() => step.createRuntime(timelineId, direction),
     _ => throw StateError('Unsupported timeline step: ${step.runtimeType}'),
   };
 }
@@ -1218,6 +1301,46 @@ abstract class _TimelineStepRuntime {
   Cmd? start();
 
   Cmd? handleMessage(Msg msg);
+
+  /// Applies a reduced-motion policy before/during this step.
+  ///
+  /// Returns a command to resume suspended work when motion is re-enabled.
+  Cmd? setMotionPolicy(bool disabled) => null;
+}
+
+final class _MotionStep extends AnimationTimelineStep {
+  const _MotionStep(
+    this.controller,
+    this.create, {
+    this.label,
+    this.reverseCreate,
+  });
+
+  final AnimationController controller;
+  final Motion Function() create;
+  final Motion Function()? reverseCreate;
+  @override
+  final String? label;
+
+  _TimelineStepRuntime createRuntime(
+    Object timelineId,
+    TimelineDirection direction,
+  ) {
+    return _ControllerRuntime(
+      controller,
+      start: () {
+        final motion = (direction == TimelineDirection.forward
+            ? create
+            : (reverseCreate ?? create))();
+        motion.to(
+          direction == TimelineDirection.forward
+              ? controller.upperBound
+              : controller.lowerBound,
+        );
+        return controller.animateWith(motion);
+      },
+    );
+  }
 }
 
 final class _ControllerForwardStep extends AnimationTimelineStep {
@@ -1421,12 +1544,35 @@ final class _ControllerRuntime implements _TimelineStepRuntime {
   final AnimationController controller;
   final Cmd Function() _start;
   bool _isComplete = false;
+  bool _started = false;
 
   @override
   bool get isComplete => _isComplete;
 
   @override
-  Cmd? start() => _start();
+  Cmd? start() {
+    _started = true;
+    final cmd = _start();
+    // A controller under reduced motion completes synchronously inside
+    // _start() (snapped, no tick will ever arrive), so completion must be
+    // observable immediately or the sequencer stalls forever.
+    if (!controller.isAnimating) {
+      _isComplete = true;
+    }
+    return cmd;
+  }
+
+  @override
+  Cmd? setMotionPolicy(bool disabled) {
+    final cmd = controller.setMotionPolicy(disabled);
+    // Disabling mid-flight snaps the controller to its target and
+    // invalidates its ticks; mirror that completion here (only once
+    // started — pre-start policy application must not skip the step).
+    if (_started && !controller.isAnimating) {
+      _isComplete = true;
+    }
+    return cmd;
+  }
 
   @override
   Cmd? handleMessage(Msg msg) {
@@ -1457,13 +1603,24 @@ final class _DelayRuntime implements _TimelineStepRuntime {
   final Duration duration;
   final Object _token = Object();
   bool _isComplete = false;
+  bool _disabled = false;
+
+  @override
+  Cmd? setMotionPolicy(bool disabled) {
+    _disabled = disabled;
+    // Mid-delay toggle: complete now instead of waiting for the tick Cmd
+    // (whose TimelineDelayMsg is ignored once complete). The timeline
+    // advances in its own setMotionPolicy when it sees isComplete.
+    if (disabled) _isComplete = true;
+    return null;
+  }
 
   @override
   bool get isComplete => _isComplete;
 
   @override
   Cmd? start() {
-    if (duration <= Duration.zero) {
+    if (duration <= Duration.zero || _disabled) {
       _isComplete = true;
       return null;
     }
@@ -1498,6 +1655,20 @@ final class _ParallelRuntime implements _TimelineStepRuntime {
 
   @override
   bool get isComplete => _isComplete;
+
+  @override
+  Cmd? setMotionPolicy(bool disabled) {
+    final commands = <Cmd>[];
+    for (final child in children) {
+      final cmd = child.setMotionPolicy(disabled);
+      if (cmd != null) commands.add(cmd);
+    }
+    // A child may have completed synchronously under the new policy.
+    _refreshCompletion();
+    if (commands.isEmpty) return null;
+    if (commands.length == 1) return commands.single;
+    return Cmd.batch(commands);
+  }
 
   @override
   Cmd? start() {
@@ -1544,6 +1715,9 @@ final class _CallbackRuntime implements _TimelineStepRuntime {
 
   final Cmd? Function() _callback;
   bool _isComplete = false;
+
+  @override
+  Cmd? setMotionPolicy(bool disabled) => null;
 
   @override
   bool get isComplete => _isComplete;

@@ -1,5 +1,5 @@
 import 'package:artisanal/tui.dart';
-import 'package:artisanal_widgets/artisanal_widgets.dart';
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -78,38 +78,22 @@ void main() {
       );
     });
 
-    test(
-      'focus boosts visibility while standard-priority subtree is focused',
-      () {
-        final focused = _FocusableText('focused');
-        final tree = ElementTree(
-          Budgeted(
-            priority: WidgetDegradationPriority.standard,
-            focusBoost: true,
-            child: focused,
-          ),
-        );
-        addTearDown(tree.unmount);
+    test('stale decorative still renders at full fidelity', () {
+      final app = WidgetApp(
+        Budgeted(
+          priority: WidgetDegradationPriority.decorative,
+          stale: true,
+          child: Text('stale-decorative'),
+        ),
+      );
 
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.skeleton),
-          equals(''),
-        );
+      app.update(RenderBudgetMsg(_budgetState(DegradationLevel.full)));
+      expect(app.view(), contains('stale-decorative'));
 
-        focused.onFocus();
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.essentialOnly),
-          contains('focused'),
-        );
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.skeleton),
-          equals(''),
-        );
-      },
-    );
-  });
+      app.update(RenderBudgetMsg(_budgetState(DegradationLevel.simpleBorders)));
+      expect(app.view(), isNot(contains('stale-decorative')));
+    });
 
-  group('WidgetApp budget-aware rendering', () {
     test('RenderBudgetMsg updates tree degradation level without restart', () {
       final app = WidgetApp(
         Column(
@@ -184,17 +168,6 @@ void main() {
       );
     });
   });
-}
-
-class _FocusableText extends StatelessWidget with FocusableWidget {
-  _FocusableText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(text);
-  }
 }
 
 RenderBudgetState _budgetState(DegradationLevel level) {

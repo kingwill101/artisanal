@@ -280,11 +280,13 @@ List<_Token> _tokenizeAnsi(String input) {
       }
     }
 
-    // C1 device-control strings: 0x90/0x98/0x9E/0x9F ... 0x9C.
+    // C1 device-control strings: 0x90/0x98/0x9E/0x9F ... (BEL | 0x9C).
     if ((cu == 0x90 || cu == 0x98 || cu == 0x9E || cu == 0x9F) &&
         i + 1 < input.length) {
       var end = i + 1;
-      while (end < input.length && input.codeUnitAt(end) != 0x9C) {
+      while (end < input.length &&
+          input.codeUnitAt(end) != 0x9C &&
+          input.codeUnitAt(end) != 0x07) {
         end++;
       }
       if (end < input.length) end++;
@@ -377,7 +379,8 @@ String? _kittyDeviceParams(String raw) {
     body = raw.endsWith(Ansi.bel)
         ? raw.substring(3, raw.length - 1)
         : raw.substring(3, raw.length - 2);
-  } else if (raw.startsWith('\x9fG') && raw.endsWith('\x9c')) {
+  } else if (raw.startsWith('\x9fG') &&
+      (raw.endsWith('\x9c') || raw.endsWith('\x07'))) {
     body = raw.substring(3, raw.length - 1);
   } else {
     return null;

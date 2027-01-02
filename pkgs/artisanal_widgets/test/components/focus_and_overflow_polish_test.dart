@@ -6,9 +6,10 @@ library;
 
 import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/bubbles.dart' show TextInputModel;
-import 'package:artisanal/tui.dart' show Cmd, Key, KeyMsg;
-import 'package:artisanal_widgets/artisanal_widgets.dart' hide Key;
+import 'package:artisanal/tui.dart' show Cmd, CommandPaletteItem, Key, KeyMsg;
+import 'package:artisanal_widgets/widgets.dart' hide Key;
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/testing.dart';
 
 /// Hover, then keyboard-focus [id]; focus must differ from hover, keep
 /// [label] in place, and clearing focus must restore the hover frame.
@@ -172,9 +173,13 @@ void main() {
       focus.requestFocus('accordion-header');
       tester.pump();
       tester.sendSpecialKey(KeyType.enter);
+      // Content height animates in (measured reveal); settle before
+      // asserting painted output, as in expandable_test.
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(tester.find.text('Body text'), isTrue);
 
       tester.sendSpecialKey(KeyType.enter);
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(tester.find.text('Body text'), isFalse);
     });
   });
@@ -691,14 +696,14 @@ void main() {
       expect(toggledTo, isTrue);
     });
 
-    test('ActionButton activates from the keyboard when focused', () async {
+    test('Button activates from the keyboard when focused', () async {
       final tester = WidgetTester();
       addTearDown(tester.dispose);
       var taps = 0;
       await tester.pumpWidget(
-        ActionButton(
+        Button(
           label: 'Allow once',
-          onTap: () {
+          onPressed: () {
             taps++;
             return null;
           },
@@ -706,10 +711,10 @@ void main() {
       );
       final idle = tester.view;
       await tester.pumpWidget(
-        ActionButton(
+        Button(
           label: 'Allow once',
           autofocus: true,
-          onTap: () {
+          onPressed: () {
             taps++;
             return null;
           },
@@ -757,28 +762,6 @@ void main() {
       },
     );
 
-    test('SubagentRow opens with the keyboard when focused', () async {
-      final tester = WidgetTester();
-      addTearDown(tester.dispose);
-      var opens = 0;
-      await tester.pumpWidget(
-        SubagentRow(title: 'Refactor auth middleware', onOpen: () => opens++),
-      );
-      final idle = tester.view;
-      await tester.pumpWidget(
-        SubagentRow(
-          title: 'Refactor auth middleware',
-          autofocus: true,
-          onOpen: () => opens++,
-        ),
-      );
-      expect(tester.view, isNot(idle), reason: 'focus should be visible');
-      tester.sendSpecialKey(KeyType.enter);
-      expect(opens, 1);
-      tester.sendSpecialKey(KeyType.space);
-      expect(opens, 2);
-    });
-
     test(
       'TextField refreshes completion when suggestion selection moves',
       () async {
@@ -801,7 +784,7 @@ void main() {
       addTearDown(tester.dispose);
       await tester.pumpWidget(
         TextField(
-          controller: TextFieldController()..text = 'a',
+          controller: TextEditingController()..text = 'a',
           autofocus: true,
           suggestions: const ['alpha', 'alpine'],
         ),
@@ -1318,91 +1301,32 @@ void main() {
       addTearDown(tester.dispose);
       String? submitted;
       await tester.pumpWidget(
-        DialogPrompt(
-          title: 'Rename file',
-          placeholder: 'new name',
-          onSubmit: (value) {
-            submitted = value;
-          },
+        Navigator(
+          home: Builder(
+            builder: (context) => Focusable(
+              autofocus: true,
+              onKey: (msg) {
+                if (msg.key.type == KeyType.enter) {
+                  Dialog.showPrompt(
+                    context,
+                    title: 'Rename file',
+                    placeholder: 'new name',
+                  ).then((value) => submitted = value);
+                  return Cmd.none();
+                }
+                return null;
+              },
+              child: Text('open'),
+            ),
+          ),
         ),
       );
+      tester.sendSpecialKey(KeyType.enter);
       tester.typeText('hello');
       tester.sendSpecialKey(KeyType.enter);
-      expect(submitted, 'hello');
-      expect(plain(tester.view), contains('Rename file'));
-    });
-
-    test('StatusSection header toggles from the keyboard', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 10);
-      addTearDown(tester.dispose);
-      final focus = FocusController();
-      await tester.pumpWidget(_StatusSectionHost(focus: focus));
-      expect(plain(tester.view), contains('row one'));
-      focus.requestFocus('ss-header');
+      await Future<void>.delayed(Duration.zero);
       tester.pump();
-      tester.sendSpecialKey(KeyType.enter);
-      expect(plain(tester.view), isNot(contains('row one')));
-      tester.sendSpecialKey(KeyType.space);
-      expect(plain(tester.view), contains('row one'));
-      // Long titles ellipsize inside the row instead of painting past it.
-      for (final line in plain(tester.view).split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-      expect(plain(tester.view), contains('Connected servers an...'));
-    });
-
-    test('PermissionDock fits narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 18);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PermissionDock(
-          title: 'Run command in project directory',
-          detail: 'Allows executing shell commands',
-          selectedAction: PermissionAction.allow,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Run comm...'));
-      expect(
-        plainView,
-        contains('reject'),
-        reason: 'chips must wrap, not clip',
-      );
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-    });
-
-    test('ToolCard heading survives a long file path', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 12);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ToolCard(
-          toolName: 'bash',
-          title: 'Running the long deployment script now',
-          filePath: '/home/user/project/scripts/deploy-production.sh',
-          body: Text('some output line here'),
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Running the'));
-      expect(plainView, contains('/hom...'));
-    });
-
-    test('ToolCardInline ellipsizes at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 24, screenHeight: 6);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ToolCardInline(
-          toolName: 'read-file',
-          filePath: '/home/user/project/lib/some/deep/file.dart',
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('read-file'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(24), reason: line);
-      }
+      expect(submitted, 'hello');
     });
 
     test('deletable Chip deletes from the keyboard', () async {
@@ -1426,9 +1350,13 @@ void main() {
       );
       focus.requestFocus('chip');
       tester.pump();
+      // Enter/Space are the main action, not delete (mirrors InputChip);
+      // with no onTap they bubble without deleting.
       tester.sendSpecialKey(KeyType.enter);
-      expect(deletes, 1);
+      expect(deletes, 0);
       tester.sendSpecialKey(KeyType.delete);
+      expect(deletes, 1);
+      tester.sendSpecialKey(KeyType.backspace);
       expect(deletes, 2);
     });
 
@@ -1463,59 +1391,6 @@ void main() {
         ),
       );
       expect(plain(tester.view), contains('Open the comma…'));
-    });
-
-    test('SubagentRow ellipsizes title and detail', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 8);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        SubagentRow(
-          title: 'Refactoring the authentication middleware layer',
-          detail: 'Working on token refresh handling',
-          onOpen: () {},
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Refactoring the aut...'));
-      expect(plainView, contains('Working on token re...'));
-    });
-
-    test('ConnectionBadge ellipsizes label and status', () async {
-      final tester = WidgetTester(screenWidth: 20, screenHeight: 6);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ConnectionBadge(
-          label: 'Production cluster primary',
-          status: ConnectionStatus.connected,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Produ...'));
-      expect(plainView, contains('Conne...'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(20), reason: line);
-      }
-    });
-
-    test('PromptStashPanel ellipsizes entries at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PromptStashPanel(
-          entries: [
-            PromptStashEntry(
-              input: 'a very long stashed prompt that keeps going',
-              timestamp: DateTime(2026, 1, 1),
-            ),
-          ],
-          selectedIndex: 0,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('a very long sta...'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(24), reason: line);
-      }
     });
 
     test('CommandPalette description ellipsizes, shortcut stays', () async {
@@ -1596,7 +1471,7 @@ void main() {
       expect(deletes, 0, reason: 'nested activation must not delete');
       focus.requestFocus('chip');
       tester.pump();
-      tester.sendSpecialKey(KeyType.enter);
+      tester.sendSpecialKey(KeyType.delete);
       expect(deletes, 1);
     });
 
@@ -1676,29 +1551,6 @@ void main() {
       }
     });
 
-    test('DiffReviewPane paths ellipsize at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 40, screenHeight: 14);
-      addTearDown(tester.dispose);
-      String diffFor(String name) =>
-          'diff --git a/$name b/$name\n--- a/$name\n+++ b/$name\n@@ -1,1 +1,1 @@\n+added $name\n';
-      await tester.pumpWidget(
-        DiffReviewPane(
-          files: [
-            DiffReviewFile(
-              path: 'lib/features/authentication/session/token_refresh_service.dart',
-              diff: diffFor('token_refresh_service.dart'),
-              additions: 120,
-              deletions: 45,
-            ),
-          ],
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('lib/features/...'));
-      expect(plainView, contains('token_refresh_servic...'));
-      expect(plainView, contains('+120'));
-    });
-
     test('Drawer dismisses with Escape', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       addTearDown(tester.dispose);
@@ -1772,33 +1624,6 @@ void main() {
       expect(plain(tester.view), contains('SideContent'));
     });
 
-    test('PromptFooterBar drops unfittable hints', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 8);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PromptFooterBar(
-          actions: [
-            Button(label: 'Send', size: ButtonSize.small),
-            Button(label: 'Attach', size: ButtonSize.small),
-          ],
-          hints: [
-            (key: 'ctrl+s', description: 'save'),
-            (key: 'ctrl+c', description: 'cancel'),
-          ],
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Send'));
-      expect(
-        plainView,
-        isNot(contains('ct ')),
-        reason: 'no clipped key labels',
-      );
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-    });
-
     test('DebugConsole ellipsizes long log lines', () async {
       final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
       addTearDown(tester.dispose);
@@ -1812,86 +1637,19 @@ void main() {
       }
     });
 
-    test('FadeModalBarrier dismisses with unconsumed Escape', () async {
-      final tester = WidgetTester(screenWidth: 30, screenHeight: 10);
-      addTearDown(tester.dispose);
-      var dismissed = 0;
-      await tester.pumpWidget(
-        FadeModalBarrier(
-          visible: true,
-          onDismiss: () {
-            dismissed++;
-            return null;
-          },
-          child: Center(child: Text('DialogBody')),
-        ),
-      );
-      tester.sendSpecialKey(KeyType.escape);
-      expect(dismissed, 1);
-    });
-
-    test('DialogStack Escape reaches the dialog before popping', () async {
-      final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
-      addTearDown(tester.dispose);
-      var cancelled = 0;
-      await tester.pumpWidget(
-        DialogStack(
-          child: Builder(
-            builder: (context) => Focusable(
-              focusId: 'pusher',
-              autofocus: true,
-              onKey: (msg) {
-                if (msg.key.type == KeyType.enter) {
-                  DialogStack.of(context).push(
-                    DialogConfirm(
-                      title: 'Delete item?',
-                      onConfirm: () => null,
-                      onCancel: () {
-                        cancelled++;
-                        return null;
-                      },
-                    ),
-                  );
-                  return Cmd.none();
-                }
-                return null;
-              },
-              child: Text('PressEnter'),
-            ),
+    test('treeModelFromNodes without node values fails with guidance', () {
+      expect(
+        () => treeModelFromNodes<String>([TreeViewNode(label: 'Root')]),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('TreeViewNode.value must be provided'),
           ),
         ),
       );
-      tester.sendSpecialKey(KeyType.enter);
-      expect(plain(tester.view), contains('Delete item?'));
-      tester.sendSpecialKey(KeyType.escape);
-      expect(cancelled, 1, reason: 'dialog’s own Escape handler runs first');
-      expect(plain(tester.view), isNot(contains('Delete item?')));
-    });
-
-    test('TreeView without node values fails with guidance', () async {
-      final tester = WidgetTester();
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        TreeView<String>(nodes: [TreeViewNode(label: 'Root')]),
-      );
-      final plain = tester.view
-          .replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '')
-          .replaceAll(RegExp(r'\s+'), ' ');
-      expect(plain, contains('TreeViewNode.value must be provided'));
     });
   });
-  test('PromptFooterBar renders a short hint that exactly fits', () async {
-    final tester = WidgetTester(screenWidth: 5, screenHeight: 3);
-    addTearDown(tester.dispose);
-    await tester.pumpWidget(
-      PromptFooterBar(
-        padding: EdgeInsets.zero,
-        hints: [(key: 'Q', description: 'yes')],
-      ),
-    );
-    expect(plain(tester.view), contains('Q yes'));
-  });
-
   test('Tab stays in the focused sibling controller', () async {
     final tester = WidgetTester(screenWidth: 30, screenHeight: 8);
     addTearDown(tester.dispose);
@@ -1934,77 +1692,6 @@ void main() {
     );
   });
 
-  test('DialogStack callback pop is not doubled by the fallback', () async {
-    final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
-    addTearDown(tester.dispose);
-    var cancelled = 0;
-    await tester.pumpWidget(
-      DialogStack(
-        child: Builder(
-          builder: (context) => Focusable(
-            focusId: 'pusher',
-            autofocus: true,
-            onKey: (msg) {
-              if (msg.key.type == KeyType.enter) {
-                final stack = DialogStack.of(context);
-                stack.push(Text('DialogA'));
-                stack.push(
-                  Builder(
-                    builder: (ctx) => DialogConfirm(
-                      title: 'DialogB',
-                      onConfirm: () => null,
-                      onCancel: () {
-                        cancelled++;
-                        DialogStack.of(ctx).pop();
-                        return null;
-                      },
-                    ),
-                  ),
-                );
-                return Cmd.none();
-              }
-              return null;
-            },
-            child: Text('PressEnter'),
-          ),
-        ),
-      ),
-    );
-    tester.sendSpecialKey(KeyType.enter);
-    expect(plain(tester.view), contains('DialogB'));
-    tester.sendSpecialKey(KeyType.escape);
-    expect(cancelled, 1);
-    expect(plain(tester.view), isNot(contains('DialogB')));
-    expect(
-      plain(tester.view),
-      contains('DialogA'),
-      reason: 'one Escape removes only the top dialog',
-    );
-  });
-
-  test('Modal Escape never reaches the frozen background', () async {
-    final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
-    addTearDown(tester.dispose);
-    var bgKeys = 0;
-    await tester.pumpWidget(
-      Modal(
-        open: true,
-        dialog: Text('DLG'),
-        onDismiss: () => null,
-        child: KeyboardListener(
-          onKey: (msg) {
-            bgKeys++;
-            return Cmd.none();
-          },
-          child: Text('BG'),
-        ),
-      ),
-    );
-    tester.sendSpecialKey(KeyType.escape);
-    expect(bgKeys, 0, reason: 'background is shielded while modal open');
-    expect(plain(tester.view), contains('DLG'));
-  });
-
   test('nested Drawers: Escape dismisses only the visible drawer', () async {
     final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
     addTearDown(tester.dispose);
@@ -2035,30 +1722,6 @@ void main() {
     expect(view, contains('[Y]'));
     expect(view, isNot(contains('A very long pan')));
   });
-  test('PromptFooterBar keeps early hints whole at moderate widths', () async {
-    final tester = WidgetTester(screenWidth: 60, screenHeight: 6);
-    addTearDown(tester.dispose);
-    await tester.pumpWidget(
-      PromptFooterBar(
-        hints: [
-          (key: '↑↓/j/k', description: 'move'),
-          (key: 'pg/ctrl+d/u', description: 'page'),
-          (key: 'n', description: 'more'),
-          (key: 'enter', description: 'focus/run'),
-          (key: 'p', description: 'palette'),
-          (key: 'q', description: 'quit'),
-        ],
-      ),
-    );
-    final view = plain(tester.view);
-    expect(view, contains('enter focus/run'));
-    expect(
-      view,
-      isNot(contains('palette')),
-      reason: 'later hints drop whole instead of fragmenting',
-    );
-  });
-
   test('LayoutBuilder children render inside Row and Column', () async {
     final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
     addTearDown(tester.dispose);
@@ -2197,35 +1860,6 @@ class _ToggleTextFieldHost extends StatelessWidget {
             TextField(focusController: focus, focusId: 'fc', width: 12),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StatusSectionHost extends StatefulWidget {
-  _StatusSectionHost({required this.focus});
-
-  final FocusController focus;
-
-  @override
-  State createState() => _StatusSectionHostState();
-}
-
-class _StatusSectionHostState extends State<_StatusSectionHost> {
-  bool _expanded = true;
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusScope(
-      controller: widget.focus,
-      child: StatusSection(
-        title: 'Connected servers and tools',
-        count: 12,
-        expanded: _expanded,
-        focusController: widget.focus,
-        focusId: 'ss-header',
-        onToggle: () => setState(() => _expanded = !_expanded),
-        items: [Text('row one')],
       ),
     );
   }

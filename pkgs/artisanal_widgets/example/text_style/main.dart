@@ -33,7 +33,7 @@ class _TextStyleShowcaseState extends w.State<TextStyleShowcase> {
 
   @override
   w.Widget build(w.BuildContext context) {
-    final theme = widget.theme;
+    final theme = w.ThemeScope.of(context);
     final labelStyle = theme.labelSmall.copy()..foreground(theme.onBackground);
     final sectionStyle = theme.titleMedium.copy()
       ..foreground(theme.onBackground);
@@ -63,7 +63,7 @@ class _TextStyleShowcaseState extends w.State<TextStyleShowcase> {
         thickness: 1,
         gap: 1,
         enableHover: true,
-        child: w.ScrollView(
+        child: w.SingleChildScrollView(
           controller: _scrollController,
           handleKeys: true,
           child: w.Column(
