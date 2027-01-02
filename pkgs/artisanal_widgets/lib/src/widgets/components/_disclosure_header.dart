@@ -72,6 +72,11 @@ class DisclosureHeader extends StatefulWidget {
 class _DisclosureHeaderState extends State<DisclosureHeader> {
   bool _focused = false;
 
+  late final String _generatedFocusId =
+      'disclosure-header-${identityHashCode(this)}';
+
+  String get _effectiveFocusId => widget.focusId ?? _generatedFocusId;
+
   void _setFocused(bool value) {
     if (_focused == value) return;
     setState(() => _focused = value);
@@ -81,8 +86,15 @@ class _DisclosureHeaderState extends State<DisclosureHeader> {
     final key = msg.key;
     final isActivate =
         key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate) return null;
-    return widget.onToggle?.call();
+    if (!isActivate || widget.onToggle == null) return null;
+    // Only the header itself (primary focus) toggles. When a nested
+    // control in the leading slot holds focus, Enter/Space belong to
+    // it (same guard as ListTile/Chip).
+    final controller = widget.focusController ?? FocusScope.of(context);
+    if (controller != null && !controller.isFocused(_effectiveFocusId)) {
+      return null;
+    }
+    return widget.onToggle!.call() ?? Cmd.none();
   }
 
   @override
@@ -111,7 +123,7 @@ class _DisclosureHeaderState extends State<DisclosureHeader> {
     if (widget.wrapFocusable) {
       header = Focusable(
         controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
+        focusId: _effectiveFocusId,
         autofocus: widget.autofocus,
         onKey: _handleKey,
         onFocusChange: _setFocused,

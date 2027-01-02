@@ -259,8 +259,9 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _scrollController.disableAnimations =
-        MediaQuery.disableAnimationsOf(context);
+    _scrollController.disableAnimations = MediaQuery.disableAnimationsOf(
+      context,
+    );
   }
 
   @override
@@ -326,7 +327,9 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
       }
     }
     if (toggledId != null) _restartChevron(toggledId, toggledWasExpanded);
+    var activated = false;
     if (isActivation && selectedAfter != null && widget.onActivated != null) {
+      activated = true;
       callbackCommands.add(widget.onActivated!(selectedAfter));
     }
     // Keyboard navigation scrolls inside the model, bypassing the
@@ -334,16 +337,25 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
     _scrollController._cancelAnimation();
     setState(() {});
     _scrollController.notify();
-    return _batch(callbackCommands);
+    final batched = _batch(callbackCommands);
+    if (batched != null) return batched;
+    // The key moved selection/expansion (or fired activation) but no
+    // callback produced a command: still consumed. Nothing changed
+    // (e.g. at a navigation boundary) keeps bubbling.
+    final changed =
+        selectedAfter?.id != selectedBefore || toggledId != null || activated;
+    return changed ? runtime.Cmd.none() : null;
   }
 
   runtime.Cmd? _handleTap(bubbles.TreeRow<T> row) {
     final changedSelection = _model.select(row.item.id);
     runtime.Cmd? action;
+    var changedToggle = false;
+    var activated = false;
     if (row.item.hasChildren) {
       final wasExpanded = row.isExpanded;
-      final changed = _model.toggle(row.item.id);
-      if (changed) {
+      changedToggle = _model.toggle(row.item.id);
+      if (changedToggle) {
         _restartChevron(row.item.id, wasExpanded);
         action = widget.onToggle?.call(
           row.item,
@@ -351,14 +363,18 @@ class _TreeViewState<T> extends State<TreeView<T>> with AnimationMixin {
         );
       }
     } else {
+      activated = widget.onActivated != null;
       action = widget.onActivated?.call(row.item);
     }
     setState(() {});
     _scrollController.notify();
-    return _batch([
+    final batched = _batch([
       if (changedSelection) widget.onSelected?.call(row.item),
       action,
     ]);
+    if (batched != null) return batched;
+    final changed = changedSelection || changedToggle || activated;
+    return changed ? runtime.Cmd.none() : null;
   }
 
   @override
@@ -624,7 +640,8 @@ final class _TreeModelScrollController<T> extends ScrollController {
   runtime.Cmd _scheduleAnimateTick(int generation) {
     return runtime.Cmd.tick(
       const Duration(milliseconds: 16),
-      (time) => _TreeScrollAnimateTickMsg<T>(this, time, generation: generation),
+      (time) =>
+          _TreeScrollAnimateTickMsg<T>(this, time, generation: generation),
     );
   }
 

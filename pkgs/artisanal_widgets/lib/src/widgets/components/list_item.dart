@@ -134,7 +134,8 @@ class _ListTileState extends State<ListTile> {
     if (controller != null && !controller.isFocused(_effectiveFocusId)) {
       return null;
     }
-    return widget.onTap?.call();
+    if (widget.onTap == null) return null;
+    return widget.onTap!.call() ?? Cmd.none();
   }
 
   @override
@@ -494,7 +495,7 @@ class _ExpansionTileState extends State<ExpansionTile> {
         _expanded = nextExpanded;
       });
     }
-    return widget.onExpansionChanged?.call(nextExpanded);
+    return widget.onExpansionChanged?.call(nextExpanded) ?? Cmd.none();
   }
 
   @override

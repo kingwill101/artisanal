@@ -81,7 +81,7 @@ class _SwitchState extends State<Switch> with AnimationMixin {
 
   Cmd? _toggle() {
     if (!_enabled) return null;
-    return widget.onChanged?.call(!widget.value);
+    return widget.onChanged!.call(!widget.value) ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {

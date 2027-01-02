@@ -86,7 +86,7 @@ class _RadioState<T> extends State<Radio<T>> with AnimationMixin {
 
   Cmd? _select() {
     if (!_enabled || _selected) return null;
-    return widget.onChanged?.call(widget.value);
+    return widget.onChanged!.call(widget.value) ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {

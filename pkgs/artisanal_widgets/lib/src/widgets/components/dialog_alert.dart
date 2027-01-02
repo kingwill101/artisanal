@@ -82,7 +82,9 @@ class _DialogAlertState extends State<DialogAlert> {
 
     if (key.type == terminal_keys.KeyType.escape ||
         key.type == terminal_keys.KeyType.enter) {
-      return widget.onDismiss?.call();
+      final onDismiss = widget.onDismiss;
+      if (onDismiss == null) return null;
+      return onDismiss.call() ?? Cmd.none();
     }
     return null;
   }

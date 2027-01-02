@@ -606,6 +606,7 @@ class _GitDiffViewerState extends State<GitDiffViewer> {
     if (!identical(prev, next)) {
       _syncExternalOffsetFromModel();
       setState(() {});
+      return cmd ?? Cmd.none();
     }
     return cmd;
   }

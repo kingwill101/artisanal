@@ -106,7 +106,9 @@ class _DialogPromptState extends State<DialogPrompt> {
 
     switch (key.type) {
       case terminal_keys.KeyType.escape:
-        return widget.onCancel?.call();
+        final onCancel = widget.onCancel;
+        if (onCancel == null) return null;
+        return onCancel.call() ?? Cmd.none();
       case terminal_keys.KeyType.enter:
         widget.onSubmit?.call(_controller.text);
         return Cmd.none();

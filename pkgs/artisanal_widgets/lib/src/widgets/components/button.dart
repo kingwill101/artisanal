@@ -138,7 +138,7 @@ class _ButtonState extends State<Button> {
 
   Cmd? _activate() {
     if (!_enabled) return null;
-    return widget.onPressed?.call();
+    return widget.onPressed!.call() ?? Cmd.none();
   }
 
   Cmd? _handleKey(KeyMsg msg) {

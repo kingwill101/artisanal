@@ -95,11 +95,15 @@ class _DialogConfirmState extends State<DialogConfirm> {
 
     switch (key.type) {
       case terminal_keys.KeyType.escape:
-        return widget.onCancel?.call();
+        final onCancel = widget.onCancel;
+        if (onCancel == null) return null;
+        return onCancel.call() ?? Cmd.none();
       case terminal_keys.KeyType.enter:
-        return _selectedIndex == 1
-            ? widget.onConfirm?.call()
-            : widget.onCancel?.call();
+        final callback = _selectedIndex == 1
+            ? widget.onConfirm
+            : widget.onCancel;
+        if (callback == null) return null;
+        return callback.call() ?? Cmd.none();
       case terminal_keys.KeyType.left:
         setState(() => _selectedIndex = 0);
         return Cmd.none();

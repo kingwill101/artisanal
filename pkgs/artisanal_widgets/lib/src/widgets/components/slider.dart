@@ -260,7 +260,7 @@ class _SliderState extends State<Slider> with AnimationMixin {
           cmds.add(command);
       }
     }
-    if (cmds.isEmpty) return null;
+    if (cmds.isEmpty) return Cmd.none();
     return cmds.length == 1 ? cmds.single : Cmd.batch(cmds);
   }
 

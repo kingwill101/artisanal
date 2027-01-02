@@ -1350,9 +1350,13 @@ void main() {
       );
       focus.requestFocus('chip');
       tester.pump();
+      // Enter/Space are the main action, not delete (mirrors InputChip);
+      // with no onTap they bubble without deleting.
       tester.sendSpecialKey(KeyType.enter);
-      expect(deletes, 1);
+      expect(deletes, 0);
       tester.sendSpecialKey(KeyType.delete);
+      expect(deletes, 1);
+      tester.sendSpecialKey(KeyType.backspace);
       expect(deletes, 2);
     });
 
@@ -1467,7 +1471,7 @@ void main() {
       expect(deletes, 0, reason: 'nested activation must not delete');
       focus.requestFocus('chip');
       tester.pump();
-      tester.sendSpecialKey(KeyType.enter);
+      tester.sendSpecialKey(KeyType.delete);
       expect(deletes, 1);
     });
 

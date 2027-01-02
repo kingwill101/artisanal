@@ -429,7 +429,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     if (overlayState != null) {
       _insertFloatingEntry(overlayState);
     }
-    return null;
+    return Cmd.none();
   }
 
   Cmd? _closeMenu({bool canceled = false}) {
@@ -441,9 +441,9 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
       _highlightedIndex = -1;
     });
     if (canceled) {
-      return widget.onCanceled?.call();
+      return widget.onCanceled?.call() ?? Cmd.none();
     }
-    return null;
+    return Cmd.none();
   }
 
   Cmd? _toggleMenu() {
@@ -464,7 +464,7 @@ class _PopupMenuButtonState<T> extends State<PopupMenuButton<T>> {
     _currentValue = entry.value;
     _closeMenu();
 
-    if (cmds.isEmpty) return null;
+    if (cmds.isEmpty) return Cmd.none();
     if (cmds.length == 1) return cmds.first;
     return Cmd.batch(cmds);
   }
