@@ -14,7 +14,7 @@ import 'package:artisanal/editor_core.dart'
         TextDocument,
         TextDocumentChange,
         computeTextDocumentChangeForDocuments,
-        textPatternDiagnostics,
+        textPatternDiagnosticsForDocument,
         TextPosition,
         TextPatternDiagnosticRule,
         TextPositionDiagnosticRange,
@@ -22,6 +22,7 @@ import 'package:artisanal/editor_core.dart'
 import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal_widgets/editors.dart'
     show TextAreaController, TextPositionDiagnosticsSource;
+import 'package:artisanal_widgets/widgets.dart' show ValueNotifier;
 import 'package:path/path.dart' as p;
 
 import '../lsp/editor_language_service.dart';
@@ -144,6 +145,11 @@ final class _LanguageCompletionProvider implements EditorCompletionProvider {
 /// native-search fast path rescans the whole text per keystroke.
 const _patternDiagnosticsMaxChars = 8000000;
 
+/// Settle delay for pattern diagnostics, matching the syntax
+/// highlight debounce: a keystroke burst rescans once, not per
+/// keystroke.
+const _patternDiagnosticsDebounce = Duration(milliseconds: 120);
+
 TextDocumentChange _noopDocumentChange(TextDocument document) {
   final end = document.length;
   final position = document.positionForOffset(end);
@@ -169,20 +175,80 @@ final class _EditorDiagnostics {
         ? TextAreaController()
         : null;
     _disabledText = disabled;
+    // Debounce above the source: it only ever sees the settled
+    // snapshot, so its per-text-change sync (and whole-text scan)
+    // runs once per edit burst instead of per keystroke. The
+    // snapshot is seeded with the initial text so opening a file
+    // still publishes pattern diagnostics immediately.
+    final patternText = disabled == null
+        ? ValueNotifier<String>(_controller.text)
+        : null;
+    _patternText = patternText;
+    if (patternText != null) {
+      final document = _controller.document;
+      _patternIdentity = document.storageIdentity;
+      _patternRevision = document.revision;
+    }
     _patterns = TextPositionDiagnosticsSource(
-      text: disabled ?? _controller,
-      buildDiagnostics: (text) => text.length > _patternDiagnosticsMaxChars
-          ? const []
-          : textPatternDiagnostics(text: text, rules: editorDiagnosticRules),
+      text: disabled ?? patternText!,
+      buildDiagnostics: (text) {
+        if (disabled != null || text.length > _patternDiagnosticsMaxChars) {
+          return const [];
+        }
+        // The snapshot text is the controller's text at settle
+        // time, so its existing document is that same text and
+        // scanning it avoids a fresh TextDocument re-split.
+        return textPatternDiagnosticsForDocument(
+          document: _controller.document,
+          rules: editorDiagnosticRules,
+        );
+      },
     );
     _patterns.addListener(_sync);
+    if (patternText != null) {
+      _controller.addListener(_schedulePatternSync);
+    }
     _sync();
   }
 
   final EditorTextController _controller;
   late final TextPositionDiagnosticsSource _patterns;
   late final TextAreaController? _disabledText;
+  late final ValueNotifier<String>? _patternText;
   List<TextPositionDiagnosticRange> _language = const [];
+  Timer? _patternDebounce;
+  Object? _patternIdentity;
+  int _patternRevision = -1;
+
+  /// Whether the document changed since the last settled pattern
+  /// snapshot. Cursor/selection notifications do not change the
+  /// document, so they neither schedule nor join the text.
+  bool get _patternStale {
+    final document = _controller.document;
+    return !identical(document.storageIdentity, _patternIdentity) ||
+        document.revision != _patternRevision;
+  }
+
+  void _schedulePatternSync() {
+    if (!_patternStale) return;
+    _patternDebounce?.cancel();
+    _patternDebounce = Timer(_patternDiagnosticsDebounce, _runPatternSync);
+  }
+
+  void _runPatternSync() {
+    _patternDebounce = null;
+    final patternText = _patternText;
+    if (patternText == null) return;
+    // Record the snapshot revision first: publishing diagnostics
+    // below notifies controller listeners, which must not
+    // reschedule for the text just synced.
+    final document = _controller.document;
+    _patternIdentity = document.storageIdentity;
+    _patternRevision = document.revision;
+    // Equal text (edit burst netted out) is a no-op in both the
+    // notifier and the source's last-text guard.
+    patternText.value = _controller.text;
+  }
 
   void setLanguage(Iterable<TextPositionDiagnosticRange> diagnostics) {
     _language = diagnostics.toList(growable: false);
@@ -249,9 +315,12 @@ final class _EditorDiagnostics {
   }
 
   void dispose() {
+    _patternDebounce?.cancel();
+    _controller.removeListener(_schedulePatternSync);
     _patterns
       ..removeListener(_sync)
       ..dispose();
+    _patternText?.dispose();
     _disabledText?.dispose();
   }
 }

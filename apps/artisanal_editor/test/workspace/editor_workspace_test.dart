@@ -58,6 +58,65 @@ void main() {
     expect(await File(firstPath).readAsString(), contains('// changed'));
   });
 
+  test('pattern diagnostics settle once after a rapid edit burst', () async {
+    final path = p.join(sandbox.path, 'main.dart');
+    await File(path).writeAsString('clean\n');
+    final files = await repository.discover(sandbox.path);
+    final workspace = EditorWorkspace(
+      root: sandbox.path,
+      files: files,
+      repository: repository,
+    );
+    addTearDown(workspace.dispose);
+
+    final buffer = await workspace.open(files.single);
+    expect(buffer.controller.diagnostics, isEmpty);
+
+    // Rapid successive edits with no settle in between: pattern
+    // diagnostics stay at the previous state synchronously instead
+    // of rescanning the whole text per keystroke.
+    buffer.controller.text = 'clean\n// TODO one\n';
+    buffer.controller.text = 'clean\n// TODO one\n// FIXME two\n';
+    buffer.controller.text =
+        'clean\n// TODO one\n// FIXME two\n// HACK three\n';
+    expect(buffer.controller.diagnostics, isEmpty);
+
+    // After the debounce settles, diagnostics match a direct scan
+    // of the final text.
+    final expectedText = buffer.controller.text;
+    final expected = [
+      for (final pattern in ['TODO', 'FIXME', 'HACK'])
+        (
+          code: pattern,
+          start: expectedText.indexOf(pattern),
+          end: expectedText.indexOf(pattern) + pattern.length,
+        ),
+    ];
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (true) {
+      final actual = [
+        for (final d in buffer.controller.diagnostics)
+          (code: d.code, start: d.startOffset, end: d.endOffset),
+      ];
+      if (actual.length == expected.length &&
+          actual.every((d) => expected.contains(d))) {
+        break;
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        fail('Pattern diagnostics did not settle: $actual != $expected');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(
+      buffer.controller.diagnostics.map((d) => d.severity).toList(),
+      [
+        TextDiagnosticSeverity.warning,
+        TextDiagnosticSeverity.error,
+        TextDiagnosticSeverity.info,
+      ],
+    );
+  });
+
   test('opening a file does not create an undo step', () async {
     final path = p.join(sandbox.path, 'main.dart');
     const contents = 'void main() {}\n';
