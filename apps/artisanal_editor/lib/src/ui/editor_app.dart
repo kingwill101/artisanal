@@ -1031,6 +1031,15 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = w.MediaQuery.disableAnimationsOf(context);
+    for (final controller in _editorScrollControllers.values) {
+      controller.disableAnimations = disableAnimations;
+    }
+  }
+
+  @override
   runtime.Cmd? handleInit() {
     return runtime.Cmd.listen<EditorWorkspaceEvent>(
       _workspace.events,
@@ -1649,6 +1658,10 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   @override
   runtime.Cmd? handleUpdate(runtime.Msg message) {
+    if (message is _EditorAnimateTickMsg &&
+        _editorScrollControllers.values.contains(message.controller)) {
+      return message.controller.handleAnimateTick(message);
+    }
     if (message is runtime.MouseMsg && _signatureHelp != null) {
       setState(() => _signatureHelp = null);
     }
@@ -7452,7 +7465,9 @@ class _EditorScreenState extends w.State<EditorScreen> {
     final editorScroll = _editorScrollControllers.putIfAbsent(
       leafBuffer.file.path,
       () => _EditorScrollController(leafBuffer),
-    )..viewportExtent = (contentHeight - 3).clamp(1, contentHeight);
+    )
+      ..viewportExtent = (contentHeight - 3).clamp(1, contentHeight)
+      ..disableAnimations = w.MediaQuery.disableAnimationsOf(context);
 
     return w.Column(
       gap: 0,
@@ -9544,11 +9559,51 @@ List<String> _wrapSignatureDoc(String text, int width) {
   return lines;
 }
 
+/// Message delivered on each frame of a [_EditorScrollController.animateTo]
+/// animation.
+final class _EditorAnimateTickMsg extends runtime.Msg {
+  const _EditorAnimateTickMsg(
+    this.controller,
+    this.time, {
+    required this.generation,
+  });
+
+  final _EditorScrollController controller;
+  final DateTime time;
+  final int generation;
+}
+
+/// In-flight [_EditorScrollController.animateTo] animation state.
+final class _EditorScrollAnimation {
+  _EditorScrollAnimation({
+    required this.from,
+    required this.to,
+    required this.generation,
+    required this.duration,
+    required this.curve,
+  });
+
+  final int from;
+  final int to;
+  final int generation;
+  final Duration duration;
+  final w.Curve curve;
+  DateTime? start;
+}
+
 final class _EditorScrollController extends w.ScrollController {
   _EditorScrollController(this.buffer);
 
   final EditorBuffer buffer;
   final Set<void Function()> _listeners = {};
+
+  /// When true, [animateTo] snaps instantly instead of animating.
+  ///
+  /// The host sets this from the ambient reduced-motion policy.
+  bool disableAnimations = false;
+
+  _EditorScrollAnimation? _animation;
+  int _animationGeneration = 0;
   @override
   int viewportExtent = 1;
 
@@ -9570,6 +9625,11 @@ final class _EditorScrollController extends w.ScrollController {
 
   @override
   bool jumpTo(int offset) {
+    _cancelAnimation();
+    return _jumpToInternal(offset);
+  }
+
+  bool _jumpToInternal(int offset) {
     final target = offset.clamp(0, maxOffset);
     final model = buffer.controller.model;
     if (target == model.viewportStartRow) return false;
@@ -9601,6 +9661,71 @@ final class _EditorScrollController extends w.ScrollController {
   @override
   bool scrollBy(int delta) => jumpTo(offset + delta);
 
+  /// Animates the offset to [target], clamped to the scroll range.
+  ///
+  /// Returns the first tick [runtime.Cmd] to schedule, or null when the
+  /// offset snaps immediately. A host must forward [_EditorAnimateTickMsg]s
+  /// to [handleAnimateTick] for the animation to advance.
+  @override
+  runtime.Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    w.Curve curve = w.Curves.easeOut,
+  }) {
+    final clamped = target.clamp(0, maxOffset);
+    if (disableAnimations || duration <= Duration.zero || clamped == offset) {
+      jumpTo(clamped);
+      return null;
+    }
+    final generation = ++_animationGeneration;
+    _animation = _EditorScrollAnimation(
+      from: offset,
+      to: clamped,
+      generation: generation,
+      duration: duration,
+      curve: curve,
+    );
+    return _scheduleAnimateTick(generation);
+  }
+
+  /// Advances an in-flight [animateTo] animation for [msg].
+  runtime.Cmd? handleAnimateTick(_EditorAnimateTickMsg msg) {
+    final animation = _animation;
+    if (animation == null ||
+        !identical(msg.controller, this) ||
+        msg.generation != animation.generation) {
+      return null;
+    }
+    final start = animation.start ??= msg.time;
+    final progress = animation.duration == Duration.zero
+        ? 1.0
+        : (msg.time.difference(start).inMicroseconds /
+                  animation.duration.inMicroseconds)
+              .clamp(0.0, 1.0);
+    final value = progress >= 1.0
+        ? animation.to
+        : (animation.from +
+                  (animation.to - animation.from) *
+                      animation.curve.transform(progress))
+              .round();
+    _jumpToInternal(value);
+    if (progress < 1.0) return _scheduleAnimateTick(animation.generation);
+    _animation = null;
+    return null;
+  }
+
+  runtime.Cmd _scheduleAnimateTick(int generation) {
+    return runtime.Cmd.tick(
+      const Duration(milliseconds: 16),
+      (time) => _EditorAnimateTickMsg(this, time, generation: generation),
+    );
+  }
+
+  void _cancelAnimation() {
+    _animation = null;
+    _animationGeneration++;
+  }
+
   @override
   void addListener(void Function() listener) {
     _listeners.add(listener);
@@ -9612,6 +9737,7 @@ final class _EditorScrollController extends w.ScrollController {
   }
 
   void dispose() {
+    _cancelAnimation();
     _listeners.clear();
   }
 }

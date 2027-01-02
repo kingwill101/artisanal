@@ -29,11 +29,21 @@ class _TerminalViewState extends State<TerminalView> {
   late _TerminalScrollController _scrollController = _TerminalScrollController(
     widget.terminal,
   );
+  bool _disableAnimations = false;
 
   @override
   void initState() {
     super.initState();
     widget.terminal.addListener(_changed);
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _scrollController.disableAnimations = _disableAnimations;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _scrollController.disableAnimations = _disableAnimations;
   }
 
   @override
@@ -41,7 +51,8 @@ class _TerminalViewState extends State<TerminalView> {
     if (!identical(oldWidget.terminal, widget.terminal)) {
       oldWidget.terminal.removeListener(_changed);
       widget.terminal.addListener(_changed);
-      _scrollController = _TerminalScrollController(widget.terminal);
+      _scrollController = _TerminalScrollController(widget.terminal)
+        ..disableAnimations = _disableAnimations;
     }
     return super.didUpdateWidget(oldWidget);
   }
@@ -91,6 +102,10 @@ class _TerminalViewState extends State<TerminalView> {
 
   @override
   runtime.Cmd? handleUpdate(runtime.Msg msg) {
+    if (msg is _TerminalAnimateTickMsg &&
+        identical(msg.controller, _scrollController)) {
+      return _scrollController.handleAnimateTick(msg);
+    }
     if (msg case runtime.HitTestMouseMsg(
       :final event,
       :final localX,
@@ -114,10 +129,50 @@ class _TerminalViewState extends State<TerminalView> {
   }
 }
 
+/// Message delivered on each frame of a [_TerminalScrollController.animateTo]
+/// animation.
+final class _TerminalAnimateTickMsg extends runtime.Msg {
+  const _TerminalAnimateTickMsg(
+    this.controller,
+    this.time, {
+    required this.generation,
+  });
+
+  final _TerminalScrollController controller;
+  final DateTime time;
+  final int generation;
+}
+
+/// In-flight [_TerminalScrollController.animateTo] animation state.
+final class _TerminalScrollAnimation {
+  _TerminalScrollAnimation({
+    required this.from,
+    required this.to,
+    required this.generation,
+    required this.duration,
+    required this.curve,
+  });
+
+  final int from;
+  final int to;
+  final int generation;
+  final Duration duration;
+  final Curve curve;
+  DateTime? start;
+}
+
 final class _TerminalScrollController extends ScrollController {
-  const _TerminalScrollController(this.terminal);
+  _TerminalScrollController(this.terminal);
 
   final VirtualTerminal terminal;
+
+  /// When true, [animateTo] snaps instantly instead of animating.
+  ///
+  /// The host sets this from the ambient reduced-motion policy.
+  bool disableAnimations = false;
+
+  _TerminalScrollAnimation? _animation;
+  int _animationGeneration = 0;
 
   @override
   int get offset => maxOffset - terminal.scrollOffset;
@@ -136,6 +191,11 @@ final class _TerminalScrollController extends ScrollController {
 
   @override
   bool jumpTo(int offset) {
+    _cancelAnimation();
+    return _jumpToInternal(offset);
+  }
+
+  bool _jumpToInternal(int offset) {
     if (terminal.mouseTracking != TerminalMouseTracking.none) return false;
     final target = offset.clamp(0, maxOffset);
     return terminal.scrollBy(maxOffset - target - terminal.scrollOffset);
@@ -143,6 +203,71 @@ final class _TerminalScrollController extends ScrollController {
 
   @override
   bool scrollBy(int delta) => jumpTo(offset + delta);
+
+  /// Animates the offset to [target], clamped to the scroll range.
+  ///
+  /// Returns the first tick [runtime.Cmd] to schedule, or null when the
+  /// offset snaps immediately. A host must forward [_TerminalAnimateTickMsg]s
+  /// to [handleAnimateTick] for the animation to advance.
+  @override
+  runtime.Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    Curve curve = Curves.easeOut,
+  }) {
+    final clamped = target.clamp(0, maxOffset);
+    if (disableAnimations || duration <= Duration.zero || clamped == offset) {
+      jumpTo(clamped);
+      return null;
+    }
+    final generation = ++_animationGeneration;
+    _animation = _TerminalScrollAnimation(
+      from: offset,
+      to: clamped,
+      generation: generation,
+      duration: duration,
+      curve: curve,
+    );
+    return _scheduleAnimateTick(generation);
+  }
+
+  /// Advances an in-flight [animateTo] animation for [msg].
+  runtime.Cmd? handleAnimateTick(_TerminalAnimateTickMsg msg) {
+    final animation = _animation;
+    if (animation == null ||
+        !identical(msg.controller, this) ||
+        msg.generation != animation.generation) {
+      return null;
+    }
+    final start = animation.start ??= msg.time;
+    final progress = animation.duration == Duration.zero
+        ? 1.0
+        : (msg.time.difference(start).inMicroseconds /
+                  animation.duration.inMicroseconds)
+              .clamp(0.0, 1.0);
+    final value = progress >= 1.0
+        ? animation.to
+        : (animation.from +
+                  (animation.to - animation.from) *
+                      animation.curve.transform(progress))
+              .round();
+    _jumpToInternal(value);
+    if (progress < 1.0) return _scheduleAnimateTick(animation.generation);
+    _animation = null;
+    return null;
+  }
+
+  runtime.Cmd _scheduleAnimateTick(int generation) {
+    return runtime.Cmd.tick(
+      const Duration(milliseconds: 16),
+      (time) => _TerminalAnimateTickMsg(this, time, generation: generation),
+    );
+  }
+
+  void _cancelAnimation() {
+    _animation = null;
+    _animationGeneration++;
+  }
 
   @override
   void addListener(void Function() listener) => terminal.addListener(listener);
