@@ -8,6 +8,8 @@ import 'package:artisanal/tui.dart'
         KeyType,
         Msg,
         QuitMsg,
+        RenderMetrics,
+        RenderMetricsMsg,
         View,
         WindowSizeMsg;
 import 'package:artisanal_widgets/widgets.dart' as w;
@@ -120,6 +122,15 @@ void main() {
       expect(cmd, isNotNull);
       // Cmd.none(): the consumer handled the key without quitting.
       expect(await cmd!.execute(), isNull);
+    });
+
+    test('needsRenderAfterMetrics tracks manual overlay dirtiness', () async {
+      final app = w.WidgetApp(w.DebugOverlay(child: w.Text('x')));
+      app.view();
+      expect(app.needsRenderAfterMetrics, isFalse);
+
+      app.update(RenderMetricsMsg(RenderMetrics()));
+      expect(app.needsRenderAfterMetrics, isTrue);
     });
 
     test('quitOnCtrlC false opts out of the default', () async {

@@ -2869,6 +2869,13 @@ class Program<M extends Model> with HotReloadMixin {
             tag: TraceTag.render,
           );
         }
+      } else if (msg is RenderMetricsMsg &&
+          _model is MetricsRenderQuery &&
+          !(_model as MetricsRenderQuery).needsRenderAfterMetrics &&
+          !(_programDevTools?.visible ?? false)) {
+        // Metrics holders/diagnostics are updated, but nothing visible
+        // consumes them: skip the repaint. Manual overlays and the
+        // devtools overlay report dirty/visible above and still render.
       } else {
         _scheduleRender(
           metricsOnly: msg is RenderMetricsMsg,

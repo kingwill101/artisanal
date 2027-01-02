@@ -231,6 +231,23 @@ abstract class RenderMetricsModel {
   bool get wantsRenderMetrics;
 }
 
+/// Optional interface for models that can report whether a metrics
+/// update needs a repaint.
+///
+/// When implemented and this returns false (and the devtools overlay
+/// is hidden), the runtime updates metrics holders/diagnostics for a
+/// `RenderMetricsMsg` without scheduling a render. Models that render
+/// metrics in their own `view()` should return true here or simply not
+/// implement this interface, which preserves schedule-always behavior.
+/// This follows the same opt-in pattern as [FrameTickModel] and
+/// [RenderMetricsModel]. `WidgetApp` implements this interface so
+/// manual debug overlays stay live without repainting idle trees on
+/// every metrics tick.
+abstract class MetricsRenderQuery {
+  /// Whether the latest metrics injection left visible work dirty.
+  bool get needsRenderAfterMetrics;
+}
+
 /// Optional interface for models that support hot-reload reassembly.
 ///
 /// When a model implements [ReassemblableModel], [Program.performReassemble]

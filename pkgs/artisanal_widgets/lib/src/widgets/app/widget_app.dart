@@ -34,6 +34,7 @@ import 'package:artisanal/runtime.dart'
         ParallelCmd,
         PrimaryDeviceAttributesMsg,
         ReassemblableModel,
+        MetricsRenderQuery,
         RenderMetrics,
         RenderMetricsModel,
         RenderMetricsMsg,
@@ -115,7 +116,12 @@ bool _isCtrlCKey(KeyMsg msg) {
 /// Runs a widget tree using an element hierarchy.
 ///
 class WidgetApp
-    implements Model, FrameTickModel, RenderMetricsModel, ReassemblableModel {
+    implements
+        Model,
+        FrameTickModel,
+        MetricsRenderQuery,
+        RenderMetricsModel,
+        ReassemblableModel {
   WidgetApp(
     this.root, {
     this.backgroundColor,
@@ -391,6 +397,10 @@ class WidgetApp
 
   @override
   bool get wantsRenderMetrics => enableRenderMetrics;
+
+  @override
+  bool get needsRenderAfterMetrics =>
+      _dirty || _tree.hasDirty || _tree.hasPaintDirty;
 
   /// The most recent [RenderMetrics] from the TUI runtime, or `null` if
   /// none has been received yet.
