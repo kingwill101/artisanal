@@ -133,8 +133,10 @@ jobs:
         working-directory: website
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          # Create the Pages project on first deploy; harmless if it exists.
+          wrangler pages project create artisanal --production-branch=artisanal 2>/dev/null || true
           BRANCH="${GITHUB_REF_NAME}"
           if [ "$BRANCH" = "artisanal" ]; then
             wrangler pages deploy build/jaspr --project-name=artisanal --branch=artisanal --commit-dirty=true
