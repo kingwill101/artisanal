@@ -197,20 +197,20 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         await Future<void>.delayed(Duration.zero);
         final metrics = renderer.metrics!;
-        final frames = metrics.frameCount;
+        final viewsAtStart = model.views;
 
         program.send(RenderMetricsMsg(metrics));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
         await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
-        expect(metrics.frameCount, frames);
+        expect(model.views, viewsAtStart);
 
         model.needsRender = true;
         program.send(RenderMetricsMsg(metrics));
         // Metrics renders are coalesced to the frame budget; poll for it.
-        for (var i = 0; i < 10 && metrics.frameCount == frames; i++) {
+        for (var i = 0; i < 10 && model.views == viewsAtStart; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-        expect(metrics.frameCount, greaterThan(frames));
+        expect(model.views, greaterThan(viewsAtStart));
       } finally {
         program.quit();
         await run;
@@ -231,6 +231,7 @@ class _MetricsGateModel implements Model, MetricsRenderQuery {
   _MetricsGateModel({required this.needsRender});
 
   bool needsRender;
+  int views = 0;
 
   @override
   bool get needsRenderAfterMetrics => needsRender;
@@ -242,7 +243,10 @@ class _MetricsGateModel implements Model, MetricsRenderQuery {
   (Model, Cmd?) update(Msg msg) => (this, null);
 
   @override
-  Object view() => View(content: 'gate');
+  Object view() {
+    views++;
+    return View(content: 'gate');
+  }
 }
 
 class _Model implements Model, FrameTickModel {
