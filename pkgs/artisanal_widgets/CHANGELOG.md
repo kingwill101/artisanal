@@ -38,6 +38,34 @@
   harness-artifact tooling (kept in `src/widgets/testing/` for this repo's
   own tests). The public testing surface is `WidgetTester`, `Finder`,
   `testWidgets`, and `ManualClock`.
+- Added composed core motions (`DelayedMotion`, `SequenceMotion`,
+  `ParallelMotion`, `PingPongMotion` in `package:artisanal/runtime.dart`)
+  and rewired `AnimationTimeline` onto them (new
+  `AnimationTimelineStep.motion`); timelines honor reduced motion instead
+  of stalling. `example/motions` demonstrates every builtin motion.
+- Extracted OpenCode-specific widgets (`SubagentRow`, `DecisionCard`,
+  `PromptStashPanel`, `PromptFooterBar`, `DiffReviewPane`, `StatusSection`)
+  to the opencode app; deleted framework `ToolCard`/`PermissionDock`
+  duplicates. OpenCode themes moved behind `package:artisanal_widgets/themes.dart`.
+- Merged `ActionButton` into `Button` (`isSelected` + color overrides),
+  `Toast` into `AlertBox.toast`, `ProgramStatusBar` into `status_line.dart`;
+  `SpinnerIndicator` runs on `AnimationController` and `CircularProgressIndicator`
+  moved to `progress_indicator.dart`. Framework `SpinnerController` removed
+  (opencode keeps a local `ScannerController`).
+- `Overlay`/`OverlayEntry` moved from components to navigation;
+  `Dialog.showAlert`/`showConfirm`/`showPrompt` are the canonical dialog
+  helpers (standalone `DialogAlert`/`DialogConfirm`/`DialogPrompt` widgets
+  left the public barrel). `widgets.dart` no longer re-exports
+  `ZoneInBoundsMsg`/`KeyBinding`/`KeyMap`/`Spinner`/`Spinners` from artisanal.
+- Core: plain `Widget.update` no longer forwards to children (element
+  dispatch is the only tree dispatch), accessibility-tree stub and
+  `FocusableWidget` mixin removed, `ReloadController` is stream-only,
+  duplicated `Render*` alignment enums merged into layout enums.
+- Widget animations: DialogRoute panel fade, Drawer slide-in, PopupMenu
+  and CommandPalette fade-ins, Tooltip hover delay + fade, animated
+  Switch/Checkbox/Radio/Accordion/Tabs/Slider/Wizard transitions, concrete
+  `AnimatedOpacity`, and `StatusItem.animatedSpinner()` — all gated by the
+  framework-wide `disableAnimations` policy.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

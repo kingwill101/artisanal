@@ -58,7 +58,7 @@ lib/src/widgets/
                    # reload.dart + reload_watcher.dart, render_metrics_provider.dart
   components/      # 70+ widgets: button, chip, card, checkbox, radio, switch,
                    # tabs, tree_view, data_table, slider, dropdown/popup menu,
-                   # dialog/modal/drawer, tooltip, toast, wizard, command_palette,
+                   # dialog/drawer, tooltip, wizard, command_palette,
                    # scroll_area, split_view, status_bar, help_view, text/code/
                    # markdown editors, file_picker, git_diff, monthly_calendar, ...
   input/           # input_widgets, text diagnostics + decoration bindings
