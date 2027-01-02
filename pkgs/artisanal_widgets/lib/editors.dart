@@ -50,5 +50,5 @@ export 'package:artisanal/text_editing.dart'
         textPatternDiagnostics;
 
 export 'src/widgets/components/text_editor.dart' show TextEditor;
-export 'src/widgets/components/code_editor.dart' show CodeEditor;
+export 'src/widgets/components/code_editor.dart' show CodeEditor, codeKeyHandler;
 export 'src/widgets/components/markdown_editor.dart' show MarkdownEditor;
