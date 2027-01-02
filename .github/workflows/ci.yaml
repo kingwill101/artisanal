@@ -7,12 +7,14 @@ on:
       - main
       - master
       - 'feat/**'
+      - '1.0.0-w.i.p'
   pull_request:
     branches:
       - artisanal
       - main
       - master
       - 'feat/**'
+      - '1.0.0-w.i.p'
   workflow_dispatch:
 
 permissions:
