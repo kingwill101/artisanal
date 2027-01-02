@@ -1950,7 +1950,7 @@ try {
   await navigate('/docs/examples');
   const gallery = await evaluate(`Array.from(document.querySelectorAll('#showcase .showpiece [data-live-demo]'), el => el.dataset.liveDemo)`);
   const ports = registry.entries.filter(e => e.browser?.port);
-  const expectedPorts = 'agent agent-chat assistant chat components dashboard deploy desktop disk driven earth ember events finder fireworks fluid glide globe graph hello image ink keys koi layout logs markdown maze million motion picker prompt prompts radar regions rendering ridgeline rollout runner selection shader shooter table trace unicode';
+  const expectedPorts = 'agent agent-chat assistant chat components dashboard deploy desktop disk driven earth ember events finder fireworks fluid glide globe graph hello image ink keys koi layout logs markdown maze million motion picker prompt prompts radar regions rendering ridgeline rollout runner selection shader shooter table trace unicode uv-filters';
   assert(ports.map(e => e.browser.port).sort().join(' ') === expectedPorts, 'TUI port inventory mismatch');
   assert(new Set(gallery).size === 17, 'incomplete TUI gallery');
   const links = await evaluate(`Array.from(document.querySelectorAll('.port-links a'), a => a.pathname)`);
