@@ -4,7 +4,6 @@ import 'package:artisanal/artisanal.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
-import 'package:artisanal_widgets/src/widgets/components/text_editor.dart'
     show TextSyntaxBinding;
 
 void main() {
