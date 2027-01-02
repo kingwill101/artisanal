@@ -409,6 +409,49 @@ void main() {
       expect(tester.find.text('main.dart'), isFalse);
     });
 
+    test('chevron holds pre-toggle glyph until animation settles', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+      final model = bubbles.TreeModel<String>(
+        items: [
+          bubbles.TreeItem(
+            id: 'lib',
+            label: 'lib',
+            value: 'lib',
+            children: [
+              bubbles.TreeItem(
+                id: 'lib/main.dart',
+                label: 'main.dart',
+                value: 'lib/main.dart',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(TreeView<String>.model(model: model));
+      expect(tester.view, contains('▾'));
+
+      final location = tester.locateText('lib');
+      expect(location, isNotNull);
+      tester.tapAt(location!.x, location.y);
+
+      // The toggle dispatched immediately, but the shared 120ms chevron
+      // controller still shows the pre-toggle glyph.
+      expect(model.isExpanded('lib'), isFalse);
+      expect(tester.view, contains('▾'));
+      expect(tester.view, isNot(contains('▸')));
+
+      // pumpAndSettle alone false-settles: its stable window is shorter
+      // than the 120ms controller, and the glyph only flips at value 0.5.
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(tester.view, contains('▸'));
+      expect(tester.view, isNot(contains('▾')));
+    });
+
     test('model constructor activates leaves from pointer input', () async {
       final tester = WidgetTester();
       addTearDown(() => tester.dispose());
