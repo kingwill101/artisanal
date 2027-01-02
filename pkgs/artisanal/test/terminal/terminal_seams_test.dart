@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:artisanal/src/terminal/backend.dart';
+import 'package:artisanal/src/terminal/terminal.dart' show StringTerminal;
+import 'package:artisanal/src/tui/cmd.dart';
+import 'package:artisanal/src/tui/model.dart';
+import 'package:artisanal/src/tui/msg.dart';
 import 'package:artisanal/src/tui/program.dart';
-import 'package:artisanal/src/tui/program_option.dart' show ProgramConfig;
+import 'package:artisanal/src/tui/program_option.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -60,15 +64,52 @@ void main() {
     });
   });
 
-  // NOTE(default shutdown path): two sequential sessions through the
-  // default shutdown path cannot work today. shutdownSharedStdinStream
-  // cancels the dart:io stdin subscription (a paused subscription still
-  // pins the event loop on pipe and TTY alike, measured), and cancelled
-  // stdin cannot be re-listened to. This probe therefore exercises the
-  // supported paths: a caller-owned terminal (ownsTerminal: false must
-  // skip shutdown) followed by keepStdinOpen.
+  group('split host backend lifecycle', () {
+    test(
+      'split host with backend control receives resize and shutdown',
+      () async {
+        final backend = EmbeddedTerminalBackend(output: (_) {});
+        final control = BackendTerminal(backend);
+        final output = StringTerminal();
+        final received = <Msg>[];
+        var initialized = false;
+
+        final model = _RecordingModel((msg) {
+          received.add(msg);
+          if (msg is WindowSizeMsg) initialized = true;
+          if (msg is InterruptMsg) return Cmd.quit();
+          return null;
+        });
+
+        final runFuture = runProgram(
+          model,
+          options: [.inline(), .signalHandlers(false)],
+          host: ProgramHost.split(control: control, output: output),
+        );
+
+        await _waitUntil(() => initialized);
+        backend.notifySizeChanged((width: 120, height: 33));
+        await _waitUntil(
+          () => received.any(
+            (msg) =>
+                msg is WindowSizeMsg && msg.width == 120 && msg.height == 33,
+          ),
+        );
+
+        backend.requestShutdown();
+        await runFuture.timeout(const Duration(seconds: 5));
+
+        expect(received.whereType<InterruptMsg>(), isNotEmpty);
+      },
+    );
+  });
+
+  // Both sessions use the default shutdown path: session 1's cleanup
+  // shuts shared stdin down, session 2 must restart it (the UV shared
+  // stream spawns a fresh stdin worker isolate; the main isolate never
+  // listens to dart:io stdin itself).
   test(
-    'sequential stdio sessions: caller-owned then keepStdinOpen',
+    'sequential stdio sessions both restart shared stdin',
     () async {
       io.File? script;
       var dir = io.Directory.current;
@@ -170,4 +211,29 @@ void main() {
         ? 'subprocess stdio probe; POSIX stdin semantics under test'
         : false,
   );
+}
+
+Future<void> _waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out waiting for test condition');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+class _RecordingModel extends Model {
+  _RecordingModel(this._onUpdate);
+
+  final Cmd? Function(Msg msg) _onUpdate;
+
+  @override
+  (Model, Cmd?) update(Msg msg) => (this, _onUpdate(msg));
+
+  @override
+  String view() => 'split probe';
 }

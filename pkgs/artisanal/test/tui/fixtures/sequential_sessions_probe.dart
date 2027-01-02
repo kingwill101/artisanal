@@ -1,16 +1,15 @@
 import 'dart:io';
 
-import 'package:artisanal/terminal.dart';
 import 'package:artisanal/tui.dart' as tui;
 
 /// Probe for terminal_seams_test: two sequential stdio sessions in one
-/// process, both quitting on `q`.
+/// process, both quitting on `q`, both through the default shutdown
+/// path (no caller-owned terminal, no keepStdinOpen).
 ///
-/// Session 1 supplies a caller-owned terminal (`ownsTerminal: false`),
-/// so program cleanup must not shut shared stdin down. Session 2 uses
-/// `keepStdinOpen`. The child exits explicitly at the end because the
-/// shared stdin subscription is intentionally still alive (pausing it
-/// does not release the event loop; see terminal_seams_test).
+/// Session 1's cleanup shuts shared stdin down; session 2 must restart
+/// it and read `q` again. The child does not call exit(): after
+/// session 2's shutdown the process must be able to exit on its own
+/// (a leaked stdin subscription or worker isolate would pin it).
 class _Probe extends tui.Model {
   @override
   (tui.Model, tui.Cmd?) update(tui.Msg msg) {
@@ -25,16 +24,11 @@ class _Probe extends tui.Model {
 }
 
 Future<void> main() async {
-  await tui.runProgram(
-    _Probe(),
-    host: tui.ProgramHost.terminal(StdioTerminal(), ownsTerminal: false),
-    options: [.fullScreen()],
-  );
+  await tui.runProgram(_Probe(), options: [.fullScreen()]);
   stderr.writeln('SESSION1_DONE');
   await stderr.flush();
 
-  await tui.runProgram(_Probe(), options: [.fullScreen(), .keepStdinOpen()]);
+  await tui.runProgram(_Probe(), options: [.fullScreen()]);
   stderr.writeln('SESSION2_DONE');
   await stderr.flush();
-  exit(0);
 }

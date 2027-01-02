@@ -11,7 +11,10 @@ Future<void> _pump() async {
   }
 }
 
-Future<io.ProcessResult> _runProbe(String relPath) async {
+Future<io.ProcessResult> _runProbe(
+  String relPath, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
   io.File? script;
   var dir = io.Directory.current;
   for (var depth = 0; depth < 4 && script == null; depth++) {
@@ -48,9 +51,7 @@ Future<io.ProcessResult> _runProbe(String relPath) async {
         .catchError((_) {}),
   );
   try {
-    final exitCode = await process.exitCode.timeout(
-      const Duration(seconds: 20),
-    );
+    final exitCode = await process.exitCode.timeout(timeout);
     return io.ProcessResult(
       process.pid,
       exitCode,
@@ -144,4 +145,24 @@ void main() {
     expect(result.exitCode, 0);
     expect(result.stderr, contains('TERMINAL_STOP_DONE'));
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test(
+    'default Terminal starts twice sequentially after stop',
+    () async {
+      // Generous: JIT compile plus two worker-isolate spawns.
+      final result = await _runProbe(
+        'terminal_sequential_probe.dart',
+        timeout: const Duration(seconds: 90),
+      );
+      expect(result.exitCode, 0);
+      expect(result.stderr, contains('TERMINAL_SESSION1_DONE'));
+      expect(result.stderr, contains('TERMINAL_SESSION2_DONE'));
+      expect(result.stderr, contains('TERMINAL_SEQUENTIAL_DONE'));
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+    skip: io.Platform.isWindows
+        ? 'POSIX stdin restart semantics under test; Windows rides the '
+              'native CONIN reader instead'
+        : false,
+  );
 }

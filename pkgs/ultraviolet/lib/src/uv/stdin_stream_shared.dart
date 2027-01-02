@@ -15,7 +15,14 @@ import 'dart:async';
 /// subscription and closes the broadcast stream, after which this instance
 /// cannot be used again. (Pausing instead of cancelling does not release the
 /// event loop for dart:io stdin, and a cancelled single-subscription stdin
-/// cannot be re-listened to, so shutdown is terminal for this instance.)
+/// cannot be re-listened to, so shutdown is terminal for this generic
+/// instance.)
+///
+/// The process-wide `sharedStdinStream` singleton is deliberately not this
+/// wrapper on native platforms: `stdin_stream_io.dart` owns its source in a
+/// spawned worker isolate (POSIX) or the shared CONIN$ reader (Windows) and
+/// recreates its broadcast controller on shutdown, so sequential sessions
+/// in one process can start, shut down, and start again.
 class SharedInputStream {
   SharedInputStream(this._source);
 

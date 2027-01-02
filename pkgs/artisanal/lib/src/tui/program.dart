@@ -1627,7 +1627,12 @@ class Program<M extends Model> with HotReloadMixin {
   }
 
   void _setupBackendLifecycleListeners() {
-    final terminal = _terminal;
+    // A split host puts the backend behind SplitTerminal.control (which
+    // may itself be split); unwrap to find the BackendTerminal, if any.
+    var terminal = _terminal;
+    while (terminal is SplitTerminal) {
+      terminal = terminal.control;
+    }
     if (terminal is! BackendTerminal) return;
 
     final resizeStream = terminal.resizeStream;
@@ -1853,10 +1858,6 @@ class Program<M extends Model> with HotReloadMixin {
         'kind': 'window_size',
         'width': width,
         'height': height,
-      },
-      PasteTextMsg(:final content) => <String, Object?>{
-        'kind': 'paste_text',
-        'length': content.length,
       },
       PasteMsg(:final content) => <String, Object?>{
         'kind': 'paste',

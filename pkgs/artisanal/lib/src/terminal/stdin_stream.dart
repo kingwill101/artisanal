@@ -9,10 +9,12 @@ import 'package:ultraviolet/terminal.dart' as uv;
 /// so two wrappers over it cannot both listen: delegating is what lets a
 /// UV `Terminal` and an artisanal session coexist in one process.
 ///
-/// Important: By design, the underlying source subscription stays alive once
-/// started. This enables re-listening within the same process, but it can also
-/// keep the Dart event loop alive on real TTYs. Call [shutdownSharedStdinStream]
-/// when the process should be allowed to exit cleanly.
+/// On native platforms the underlying source subscription stays alive once
+/// started, in a worker isolate owned by ultraviolet's shared stream, so
+/// it does not pin main-isolate exit. Call [shutdownSharedStdinStream]
+/// when a session ends; unlike the generic [SharedInputStream] wrapper,
+/// the shared singleton is restartable afterwards (next access spawns a
+/// fresh worker), so sequential sessions in one process work.
 typedef SharedInputStream = uv.SharedInputStream;
 
 /// Shared broadcast stream for stdin to allow multiple listeners and restarts.
@@ -23,8 +25,9 @@ bool get isSharedStdinStreamStarted => uv.isSharedStdinStreamStarted;
 
 /// Shuts down the shared stdin stream so the process can exit cleanly.
 ///
-/// This cancels the underlying subscription to stdin. After this is called,
-/// [sharedStdinStream] should not be used again within the same process:
-/// dart:io stdin cannot be re-listened to, and a paused subscription
-/// still pins the event loop.
+/// On POSIX this kills ultraviolet's stdin worker isolate (the main
+/// isolate never listens to dart:io stdin itself, so nothing is poisoned)
+/// and closes the broadcast stream. The shared singleton is restartable:
+/// the next [sharedStdinStream] access spawns a fresh worker. On Windows
+/// it detaches from the shared CONIN$ reader's broadcast stream.
 Future<void> shutdownSharedStdinStream() => uv.shutdownSharedStdinStream();
