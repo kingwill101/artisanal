@@ -444,9 +444,9 @@ void main() {
 
       // pumpAndSettle alone false-settles: its stable window is shorter
       // than the 120ms controller, and the glyph only flips at value 0.5.
-      await Future<void>.delayed(const Duration(milliseconds: 180));
-      tester.pump();
-      await tester.pumpAndSettle();
+      // Poll until the flipped glyph renders instead of sleeping a fixed
+      // window that CI load can outrun.
+      await _pumpUntil(tester, () => tester.view.contains('▸'));
 
       expect(tester.view, contains('▸'));
       expect(tester.view, isNot(contains('▾')));
@@ -650,7 +650,9 @@ void main() {
       final firstTick = await cmd!.execute();
       expect(firstTick, isNotNull);
       tester.sendMsg(firstTick!);
-      await tester.pumpAndSettle();
+      // pumpAndSettle false-settles inside the 96ms tick chain; poll
+      // until the offset actually lands.
+      await _pumpUntil(tester, () => model.offset == 6);
 
       expect(model.offset, 6);
     });
@@ -710,6 +712,26 @@ void main() {
       expect(model.offset, 4);
     });
   });
+}
+
+/// Pumps [tester] on a short real-time cadence until [condition] holds
+/// or [timeout] passes, whichever comes first.
+///
+/// Animation ticks in these tests ride real-time `Cmd.tick` timers, so
+/// neither a fixed sleep nor `pumpAndSettle` (whose stable window is
+/// shorter than the animations) guarantees the end state under CI load.
+/// Callers assert the end state after this returns, so a deadline expiry
+/// fails on the behavioral expect with the actual value.
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition() && DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+    tester.pump();
+  }
 }
 
 /// The controller [TreeView] hands to its internal [ScrollArea], reached
