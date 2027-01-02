@@ -250,8 +250,12 @@ int _graphemeWidth(String g) {
 /// [ambiguousWidth] (1 by default, 2 for CJK-configured terminals). All others
 /// return 1.
 int runeWidth(int rune) {
+  // ASCII fast path: controls/DEL are 0, printables are 1. No ASCII code
+  // point appears in any width table below, so this is exact.
+  if (rune < 0x80) return (rune >= 0x20 && rune != 0x7F) ? 1 : 0;
+
   // Control characters and null
-  if (rune < 32 || (rune >= 0x7F && rune < 0xA0)) {
+  if (rune >= 0x7F && rune < 0xA0) {
     return 0;
   }
 
@@ -320,10 +324,20 @@ bool _isPictographic(int r) => _inRanges(r, pictographicRanges);
 bool _isEastAsianAmbiguous(int r) => _inRanges(r, ambiguousRanges);
 
 bool _inRanges(int r, List<int> ranges) {
-  for (var i = 0; i < ranges.length; i += 2) {
-    final start = ranges[i];
-    if (r < start) return false;
-    if (r <= ranges[i + 1]) return true;
+  // Tables are sorted, merged, non-overlapping (start, end) pairs; see
+  // unicode_generated_tables_test.dart. Binary search keeps inclusive ends.
+  var lo = 0;
+  var hi = ranges.length ~/ 2;
+  while (lo < hi) {
+    final mid = (lo + hi) ~/ 2;
+    final start = ranges[mid * 2];
+    if (r < start) {
+      hi = mid;
+    } else if (r > ranges[mid * 2 + 1]) {
+      lo = mid + 1;
+    } else {
+      return true;
+    }
   }
   return false;
 }
