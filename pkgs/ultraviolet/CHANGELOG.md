@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2027-01-02
 
 - `Ansi.visibleLength` (and `Ansi.stripAnsi`/`Ansi.cut`, which share
   `ansiPattern`) now terminates DCS/SOS/PM/APC spans at BEL as well as ST,
@@ -13,6 +13,23 @@
   terminal-graphics parser accept BEL terminators the same way, so
   BEL-ended device strings parse atomically instead of leaking payload
   bytes as visible cells.
+
+- Added `padToSize(content, width, height)`, exported from `core.dart` and
+  `ultraviolet.dart`: pads each kept line to a visible width and truncates
+  only extra lines (a wider line is never truncated). Measurement ignores
+  ANSI spans including private-mode CSI and BEL-terminated control strings
+  (Kitty/Sixel display widths preserved); bare control characters in an
+  ESC-free ASCII line count one cell each.
+
+- Added styled-string composition helpers `canComposeStyledStringDirectly`,
+  `needsCanvasComposition`, and `drawStyledString`, exported from
+  `core.dart`, `ultraviolet.dart`, and `uv.dart`. Widgets layout/scrollbar
+  painting delegates to them; the `paint(): String` contract is unchanged.
+
+- `Ansi.ansiPattern` CSI branches now end at the first final byte, so
+  private-mode CSI (for example `ESC[?25h`) is consumed by
+  `stripAnsi`/`visibleLength`/`cut` instead of surviving as visible text.
+  `stripAnsi` fast-paths strings containing neither ESC nor C1 bytes.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

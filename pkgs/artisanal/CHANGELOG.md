@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2027-01-02
 
 - Fixed TUI programs hanging on exit: `_setupSignalHandlers` installed
   SIGTERM/SIGHUP watches twice on the stdio path, overwriting the
@@ -21,6 +21,13 @@
   8-bit, measuring them exactly like their ST-terminated forms; Kitty `c=`
   and Sixel display widths are preserved under BEL termination. Unterminated
   spans and bare BEL characters are unchanged.
+
+- `Ansi` has a single implementation in Ultraviolet; artisanal's `Ansi`
+  delegates (`ansiPattern`, `stripAnsi`, `visibleLength`, `cut`,
+  `truncateLeft`, `wrap`, `consumeEscapeSequence`) and keeps only its
+  additional builders. Ultraviolet CSI spans now end at the first final
+  byte, so private-mode CSI is consumed by measurement/stripping exactly
+  like the former artisanal scanner; output is otherwise unchanged.
 
 ## 1.0.0-dev.1 - 2027-01-02
 

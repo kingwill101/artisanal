@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2027-01-02
 
 1.0.0 cleanup (breaking):
 
@@ -87,6 +87,46 @@
   Switch/Checkbox/Radio/Accordion/Tabs/Slider/Wizard transitions, concrete
   `AnimatedOpacity`, and `StatusItem.animatedSpinner()` — all gated by the
   framework-wide `disableAnimations` policy.
+- **Breaking** — `Widget.handleUpdate`/`handleIntercept` now return `Cmd?`
+  like `State`; tuple-style overrides no longer compile. `RenderRow` and
+  `RenderColumn` merged into `RenderFlex` behind thin subclasses (public
+  API unchanged), and flex direction flips now take effect.
+- Added public `Expandable`, a hybrid controlled/uncontrolled disclosure
+  widget (`initiallyExpanded` seed, `expanded`/`onChanged` controlled
+  mode), with a 120ms chevron and measured height-reveal animation:
+  content stays mounted while collapsing and unmounts at zero, with no
+  blank row at progress 0. `Accordion` is now a thin controlled wrapper
+  with unchanged public API.
+- `ScrollController` gains a member `animateTo(target, {duration, curve})`
+  (default snaps via `jumpTo`). `WidgetScrollController` and the TreeView,
+  terminal, and editor scroll controllers override it with
+  generation-guarded tick animations; `jumpTo`/`scrollBy` cancel in-flight
+  animations. **Breaking** for external `implements ScrollController`
+  classes, which must add `animateTo` or switch to `extends`.
+- Leaf widgets (`Text`, `Icon`, `RichText`, `Tint`, `ColoredBox`, `Shadow`,
+  `MarkdownText`, `Frame`, `Container`) accept optional
+  `hasDarkBackground` overrides for detached rendering, resolved as
+  override > ancestor chain > dark default. `Frame` forwards its override
+  to its `Container` and `Tint`; tooltip measurement passes theme
+  brightness through.
+- `RangeSlider` thumb glides like `Slider` (snapping on drag/rebind), and
+  `StepIndicator` pulses its active label (freezing bold under reduced
+  motion).
+- `TextEditor` gains a `belowBody` slot, and `TextSyntaxBinding` owns the
+  syntax-session lifecycle. `CodeEditor` and `MarkdownEditor` are now thin
+  presets on `TextEditor` with unchanged public APIs; the CodeEditor
+  preview renders via `belowBody` and its key logic is exposed as the
+  public `codeKeyHandler(controller)` factory.
+- Picker keyboard handling now runs on core `ListNavigationBehavior`:
+  `DialogSelect`/`SettingsList` Page/End land on the nearest enabled row
+  over disabled tails, and `CommandPalette` gains
+  PageUp/PageDown/Home/End (Ctrl+arrows are trapped as no-ops). Added
+  additive `DialogSelect.onDelete`, fired by Delete on the selected
+  non-disabled item.
+- Fixed animations started from `didUpdateWidget` stalling until the next
+  input dispatch (forward commands are now scheduled), and floored the
+  DialogRoute panel fade at 0.01 opacity so content stays findable during
+  fade-in.
 
 ## 1.0.0-dev.1 - 2027-01-02
 
