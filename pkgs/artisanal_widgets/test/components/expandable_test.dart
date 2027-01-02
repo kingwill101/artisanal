@@ -326,6 +326,125 @@ void main() {
     });
   });
 
+  group('Expandable reveal edges', () {
+    Widget revealChild() =>
+        Column(children: [for (var i = 1; i <= 8; i++) Text('Reveal$i')]);
+
+    test('first expanding frame occupies zero rows at progress 0', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      await tester.pumpWidget(
+        Column(
+          children: [
+            Expandable(title: 'Section', child: revealChild()),
+            Text('After'),
+          ],
+        ),
+      );
+      final header = tester.locateText('Section');
+      final after = tester.locateText('After');
+      expect(header, isNotNull);
+      expect(after, isNotNull);
+      expect(after!.y - header!.y, 1);
+
+      tester.tapAt(header.x, header.y);
+      // No pump or settle: this is the tap frame, where expanded has
+      // flipped but the animation value is still 0.
+      expect(tester.find.text('Reveal1'), isFalse);
+      final headerAfterTap = tester.locateText('Section');
+      final afterAfterTap = tester.locateText('After');
+      expect(headerAfterTap, isNotNull);
+      expect(afterAfterTap, isNotNull);
+      expect(afterAfterTap!.y - headerAfterTap!.y, 1);
+    });
+
+    test('minHeight parent forces height beyond revealed rows', () async {
+      final tester = WidgetTester();
+      addTearDown(tester.dispose);
+      Widget tree(bool expanded) => Column(
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: 6),
+            child: Expandable(
+              title: 'Section',
+              expanded: expanded,
+              onChanged: (_) => null,
+              child: revealChild(),
+            ),
+          ),
+          Text('After'),
+        ],
+      );
+
+      await tester.pumpWidget(tree(false));
+      var header = tester.locateText('Section');
+      var after = tester.locateText('After');
+      expect(header, isNotNull);
+      expect(after, isNotNull);
+      expect(after!.y - header!.y, 6);
+
+      // Flip to expanded: on the progress-0 frame nothing is revealed,
+      // but the parent minimum still forces the box to 6 rows.
+      await tester.pumpWidget(tree(true));
+      header = tester.locateText('Section');
+      after = tester.locateText('After');
+      expect(header, isNotNull);
+      expect(after, isNotNull);
+      expect(after!.y - header!.y, 6);
+    });
+
+    test(
+      'mid-animation sibling offset matches revealed lines for multiline text',
+      () async {
+        final tester = WidgetTester();
+        addTearDown(tester.dispose);
+        await tester.pumpWidget(
+          Column(
+            children: [
+              Expandable(
+                title: 'Section',
+                child: Text(
+                  [for (var i = 1; i <= 8; i++) 'Reveal$i'].join('\n'),
+                ),
+              ),
+              Text('After'),
+            ],
+          ),
+        );
+        final loc = tester.locateText('Section');
+        expect(loc, isNotNull);
+        tester.tapAt(loc!.x, loc.y);
+
+        var foundPartial = false;
+        for (var i = 0; i < 100; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 8));
+          tester.pump();
+          final visible = [
+            for (var line = 1; line <= 8; line++)
+              if (tester.find.text('Reveal$line')) line,
+          ];
+          if (visible.isEmpty || visible.length >= 8) continue;
+          final header = tester.locateText('Section');
+          final after = tester.locateText('After');
+          expect(header, isNotNull);
+          expect(after, isNotNull);
+          // Header row, one gap row, then exactly the revealed lines.
+          expect(after!.y - header!.y, 2 + visible.length);
+          foundPartial = true;
+          break;
+        }
+        expect(foundPartial, isTrue);
+
+        await tester.pumpAndSettle(stableFrames: 20);
+        final header = tester.locateText('Section');
+        final after = tester.locateText('After');
+        expect(header, isNotNull);
+        expect(after, isNotNull);
+        expect(after!.y - header!.y, 10);
+      },
+    );
+  });
+
   test('leading renders beside title', () async {
     final tester = WidgetTester();
     addTearDown(tester.dispose);

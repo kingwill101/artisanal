@@ -148,10 +148,12 @@ class _ExpandableState extends State<Expandable> with AnimationMixin {
     )..foreground(theme.muted);
     if (!widget.enabled) chevronStyle.dim();
 
-    final expanded = _isExpanded;
-    // Content stays mounted while a collapse animation is still shrinking
-    // it; once the controller reaches 0 it unmounts on this rebuild.
-    final showContent = expanded || _anim.value > 0;
+    // Content mounts only once the reveal has a positive fraction.
+    // At progress 0 the reveal correctly reports zero height, but a
+    // mounted Padding would still measure one row (Layout.getHeight('')
+    // is 1) and the column gap would add another, leaving blank rows
+    // below the header until the first animation tick.
+    final showContent = _anim.value > 0;
     final interactive =
         widget.enabled && (widget.expanded == null || widget.onChanged != null);
     final header = DisclosureHeader(
