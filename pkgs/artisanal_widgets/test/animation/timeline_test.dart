@@ -348,36 +348,61 @@ void main() {
 
       final initial = timeline.start();
       expect(initial, isA<Cmd>());
-      expect(timeline.currentStepLabel, 'pulse-in');
+      // Pulse is one PingPongMotion step: out leg, back leg, done.
+      expect(timeline.currentStepLabel, 'pulse');
       expect(controller.status, AnimationStatus.forward);
 
       timeline.handleMessage(AnimationTickMsg(controller.id, start));
-      final afterForward = timeline.handleMessage(
+      final afterOut = timeline.handleMessage(
         AnimationTickMsg(
           controller.id,
           start.add(const Duration(milliseconds: 100)),
         ),
       );
-      expect(afterForward, isA<Cmd>());
-      expect(timeline.currentStepLabel, 'pulse-out');
-      expect(controller.status, AnimationStatus.reverse);
+      expect(afterOut, isA<Cmd>());
+      expect(timeline.currentStepLabel, 'pulse');
+      expect(controller.value, 1.0);
 
-      timeline.handleMessage(
-        AnimationTickMsg(
-          controller.id,
-          start.add(const Duration(milliseconds: 101)),
-        ),
-      );
       final afterReverse = timeline.handleMessage(
         AnimationTickMsg(
           controller.id,
-          start.add(const Duration(milliseconds: 201)),
+          start.add(const Duration(milliseconds: 200)),
         ),
       );
       expect(afterReverse, isNull);
+      expect(controller.value, 0.0);
       expect(timeline.isRunning, isFalse);
-      expect(started, ['pulse-in', 'pulse-out']);
-      expect(completed, ['pulse-in', 'pulse-out']);
+      expect(started, ['pulse']);
+      expect(completed, ['pulse']);
+    });
+
+    test('reduced motion completes steps and delays without ticks', () {
+      final first = AnimationController(
+        duration: const Duration(milliseconds: 100),
+      );
+      final second = AnimationController(
+        duration: const Duration(milliseconds: 100),
+      );
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      first.setMotionPolicy(true);
+      second.setMotionPolicy(true);
+
+      final timeline = AnimationTimeline(
+        steps: [
+          AnimationTimelineStep.forward(first),
+          AnimationTimelineStep.delay(const Duration(seconds: 5)),
+          AnimationTimelineStep.forward(second),
+        ],
+      )..setMotionPolicy(true);
+
+      // Regression: snapped controllers complete synchronously and delay
+      // steps elapse immediately, so start() cascades to completion
+      // instead of stalling on a tick that will never arrive.
+      timeline.start();
+      expect(timeline.isRunning, isFalse);
+      expect(first.value, 1.0);
+      expect(second.value, 1.0);
     });
 
     test(

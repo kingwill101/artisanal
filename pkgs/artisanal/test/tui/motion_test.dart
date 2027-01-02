@@ -2,7 +2,11 @@ import 'dart:math' as math;
 
 import 'package:artisanal/tui.dart'
     show
+        DelayedMotion,
         Motion,
+        ParallelMotion,
+        PingPongMotion,
+        SequenceMotion,
         Spring,
         SpringMotion,
         TransitionMotion,
@@ -338,6 +342,142 @@ void main() {
           previous = current;
         }
       }
+    });
+  });
+  group('DelayedMotion', () {
+    test('gates the inner motion until the delay elapses', () {
+      final motion = DelayedMotion(
+        TransitionMotion(
+          duration: const Duration(milliseconds: 100),
+          easing: linear,
+        ),
+        delay: const Duration(milliseconds: 50),
+      )..to(1.0);
+      expect(motion.moving, isTrue);
+      expect(motion.update(const Duration(milliseconds: 25)), isTrue);
+      expect(motion.value, 0.0);
+      expect(motion.remainingDelay, const Duration(milliseconds: 25));
+      motion.update(const Duration(milliseconds: 25));
+      expect(motion.value, 0.0);
+      motion.update(const Duration(milliseconds: 50));
+      expect(motion.value, 0.5);
+      expect(motion.update(const Duration(milliseconds: 50)), isFalse);
+      expect(motion.value, 1.0);
+    });
+
+    test('set clears the pending delay', () {
+      final motion = DelayedMotion(
+        TransitionMotion(duration: const Duration(milliseconds: 100)),
+        delay: const Duration(seconds: 5),
+      )..to(1.0);
+      motion.set(0.25);
+      expect(motion.remainingDelay, Duration.zero);
+      expect(motion.value, 0.25);
+      expect(motion.moving, isFalse);
+    });
+  });
+
+  group('SequenceMotion', () {
+    TransitionMotion step() => TransitionMotion(
+      duration: const Duration(milliseconds: 100),
+      easing: linear,
+    );
+
+    test('runs steps in order and reports the current index', () {
+      final motion = SequenceMotion([step(), step()])..to(1.0);
+      expect(motion.currentIndex, 0);
+      motion.update(const Duration(milliseconds: 100));
+      expect(motion.values, [1.0, 0.0]);
+      expect(motion.currentIndex, 1);
+      expect(motion.update(const Duration(milliseconds: 100)), isFalse);
+      expect(motion.values, [1.0, 1.0]);
+      expect(motion.currentIndex, 2);
+    });
+
+    test('repeat wraps to the first step with initial targets', () {
+      final motion = SequenceMotion([step()], repeat: true)..to(1.0);
+      motion.update(const Duration(milliseconds: 100));
+      // The completed cycle wraps immediately: the step restarts from its
+      // initial value toward its target within the same update.
+      expect(motion.moving, isTrue);
+      expect(motion.currentIndex, 0);
+      expect(motion.value, 0.0);
+      motion.update(const Duration(milliseconds: 50));
+      expect(motion.value, 0.5);
+    });
+
+    test('set rewinds every step', () {
+      final motion = SequenceMotion([step(), step()])..to(1.0);
+      motion.update(const Duration(milliseconds: 100));
+      motion.set(0.0);
+      expect(motion.currentIndex, 0);
+      expect(motion.values, [0.0, 0.0]);
+      expect(motion.moving, isFalse);
+    });
+  });
+
+  group('ParallelMotion', () {
+    test('advances all children together', () {
+      final motion = ParallelMotion([
+        TransitionMotion(
+          duration: const Duration(milliseconds: 100),
+          easing: linear,
+        ),
+        TransitionMotion(
+          duration: const Duration(milliseconds: 200),
+          easing: linear,
+        ),
+      ])..to(1.0);
+      expect(motion.update(const Duration(milliseconds: 100)), isTrue);
+      expect(motion.values, [1.0, 0.5]);
+      expect(motion.update(const Duration(milliseconds: 100)), isFalse);
+      expect(motion.values, [1.0, 1.0]);
+    });
+  });
+
+  group('PingPongMotion', () {
+    PingPongMotion pingPong({bool repeat = false}) => PingPongMotion(
+      TransitionMotion(
+        duration: const Duration(milliseconds: 100),
+        easing: linear,
+      ),
+      hold: const Duration(milliseconds: 50),
+      rest: const Duration(milliseconds: 50),
+      repeat: repeat,
+    )..to(1.0);
+
+    test('runs out, holds, returns, rests, then ends at the origin', () {
+      final motion = pingPong();
+      motion.update(const Duration(milliseconds: 100));
+      expect(motion.value, 1.0);
+      expect(motion.moving, isTrue);
+      motion.update(const Duration(milliseconds: 50));
+      expect(motion.value, 1.0);
+      motion.update(const Duration(milliseconds: 100));
+      expect(motion.value, 0.0);
+      expect(motion.update(const Duration(milliseconds: 50)), isFalse);
+      expect(motion.value, 0.0);
+      expect(motion.moving, isFalse);
+    });
+
+    test('repeat cycles back to the destination', () {
+      final motion = pingPong(repeat: true);
+      motion.update(const Duration(milliseconds: 100));
+      motion.update(const Duration(milliseconds: 50));
+      motion.update(const Duration(milliseconds: 100));
+      motion.update(const Duration(milliseconds: 50));
+      expect(motion.moving, isTrue);
+      motion.update(const Duration(milliseconds: 50));
+      expect(motion.value, 0.5);
+    });
+
+    test('set snaps to rest immediately', () {
+      final motion = pingPong();
+      motion.update(const Duration(milliseconds: 50));
+      motion.set(0.75);
+      expect(motion.value, 0.75);
+      expect(motion.moving, isFalse);
+      expect(motion.update(const Duration(milliseconds: 100)), isFalse);
     });
   });
 }

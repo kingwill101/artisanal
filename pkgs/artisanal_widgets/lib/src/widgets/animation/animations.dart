@@ -47,7 +47,11 @@ library;
 // Shared clock-free motion core from `artisanal`.
 export 'package:artisanal/runtime.dart'
     show
+        DelayedMotion,
         Motion,
+        ParallelMotion,
+        PingPongMotion,
+        SequenceMotion,
         SpringMotion,
         TransitionMotion,
         linear,
@@ -63,6 +67,7 @@ export 'animation_mixin.dart';
 export 'animation_tick.dart';
 export 'animated_builder.dart';
 export 'curves.dart';
+
 export 'package:listen/listen.dart'
     show
         ChangeNotifier,
@@ -70,6 +75,7 @@ export 'package:listen/listen.dart'
         ValueListenable,
         ValueNotifier,
         VoidCallback;
+
 export 'tween.dart';
 export 'implicitly_animated.dart';
 export 'timeline.dart';

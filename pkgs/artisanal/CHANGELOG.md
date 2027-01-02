@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added composed motion primitives to the core motion system:
+  `DelayedMotion`, `SequenceMotion`, `ParallelMotion`, and `PingPongMotion`.
+  Additive; the widget framework's timeline builds on them.
+
 - Plain (non-TTY) `Console` prompts now write their questions and options
   to stderr instead of stdout, so piped or redirected stdout stays
   machine-readable. Validation errors already went to stderr.
