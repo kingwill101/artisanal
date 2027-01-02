@@ -66,48 +66,7 @@ int _visibleWidth(String line) {
     }
   }
   if (ascii) return line.length;
-  return Ansi.visibleLength(_withoutCsi(line));
-}
-
-String _withoutCsi(String line) {
-  // Ansi.ansiPattern's CSI parameter class excludes private bytes
-  // (0x3C-0x3F), so ESC[?25h measures as text. Drop every CSI span
-  // (consumed to the first final byte 0x40-0x7E, as the old hand
-  // scanner did) before measuring; spans the regex already matched
-  // are zero-width either way, and an unterminated CSI stays text.
-  final out = StringBuffer();
-  var segmentStart = 0;
-  var i = 0;
-  var dropped = false;
-  while (i < line.length) {
-    final cu = line.codeUnitAt(i);
-    final int paramStart;
-    if (cu == 0x1B &&
-        i + 1 < line.length &&
-        line.codeUnitAt(i + 1) == 0x5B) {
-      paramStart = i + 2;
-    } else if (cu == 0x9B) {
-      paramStart = i + 1;
-    } else {
-      i++;
-      continue;
-    }
-    var end = paramStart;
-    while (end < line.length) {
-      final p = line.codeUnitAt(end);
-      if (p >= 0x40 && p <= 0x7E) break;
-      end++;
-    }
-    if (end >= line.length) {
-      i++;
-      continue;
-    }
-    out.write(line.substring(segmentStart, i));
-    segmentStart = end + 1;
-    i = segmentStart;
-    dropped = true;
-  }
-  if (!dropped) return line;
-  out.write(line.substring(segmentStart));
-  return out.toString();
+  // Ansi.ansiPattern consumes CSI spans to the first final byte
+  // (private-mode sequences included), so no pre-strip is needed.
+  return Ansi.visibleLength(line);
 }
