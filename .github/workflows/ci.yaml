@@ -6,11 +6,13 @@ on:
       - artisanal
       - main
       - master
+      - 'feat/**'
   pull_request:
     branches:
       - artisanal
       - main
       - master
+      - 'feat/**'
   workflow_dispatch:
 
 permissions:
@@ -51,6 +53,38 @@ jobs:
 
       - name: Validate shell completion compilation and protocol
         run: bash tool/check_shell_completion.sh
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Jaspr CLI
+        run: |
+          dart pub global activate jaspr_cli 0.24.0-beta.3
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Get dependencies
+        working-directory: website
+        run: dart pub get
+
+      - name: Analyze website
+        working-directory: website
+        run: dart analyze
+
+      - name: Check snippets
+        working-directory: website
+        run: dart run tool/check_snippets.dart
+
+      - name: Build website
+        working-directory: website
+        run: dart run tool/build.dart
 
   test:
     runs-on: ${{ matrix.os }}

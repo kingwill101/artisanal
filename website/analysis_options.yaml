@@ -21,6 +21,10 @@ analyzer:
     # packages.
     - lib/native_demos_src/**
     - lib/native_widgets_src/**
+    # Standalone shell example package with its own pubspec; its generated
+    # *.options.dart files are gitignored, so a fresh checkout cannot
+    # analyze it as part of the website package.
+    - docs_site/example/**
 
 # Jaspr has a custom analyzer plugin 'jaspr_lints', which is enabled here.
 #
