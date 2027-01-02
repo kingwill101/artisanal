@@ -84,8 +84,6 @@ abstract class Widget implements Model {
   /// Whether this widget can receive keyboard focus.
   bool get focusable => false;
 
-  /// Access the current theme.
-  Theme get theme => currentTheme;
 }
 ```
 
@@ -687,46 +685,37 @@ final theme = Theme.adaptive();
 
 Automatically switches between light and dark based on terminal background detection. Uses `AdaptiveColor` for all color slots.
 
-#### OpenCode theme presets (`themes.dart`)
+#### Theme presets (`themes.dart`)
 
-Generated OpenCode color presets live behind their own entrypoint,
+Generated color presets live behind their own entrypoint,
 `package:artisanal_widgets/themes.dart`, deliberately outside the main
 `widgets.dart` surface:
 
 ```dart
 import 'package:artisanal_widgets/themes.dart';
 
-final theme = OpenCodeThemes.dracula();
+final theme = PresetThemes.dracula();
 ```
 
 Pass the result anywhere a `Theme` is accepted (for example `ArtisanalApp`
 or `ThemeScope`).
 
-### Global Theme State
+### Reading and Providing the Theme
 
-```dart
-// Get the current theme
-Theme get currentTheme;
-
-// Check if terminal has dark background
-bool get hasDarkBackground;
-
-// Set a custom theme
-void setTheme(Theme theme);
-
-// Update dark background state manually
-void setHasDarkBackground(bool value);
-
-// Update from hex color (automatic luminance detection)
-void updateThemeFromBackground(String? hex);
-```
+There are no global theme variables. Read the ambient theme in `build`
+with `ThemeScope.of(context)` (falling back to `Theme.adaptive()`), and
+pass a custom theme at the app root with `ThemeScope` or `ArtisanalApp`
+(`theme:` / `darkTheme:` / `themeBuilder:`). Dark-background detection is
+owned by `WidgetApp`: pass `initialHasDarkBackground:` to seed it, and
+the app updates it from the terminal background thereafter.
 
 ### Accessing Theme in Widgets
 
 ```dart
-class MyWidget extends Widget {
+class MyWidget extends StatelessWidget {
   @override
-  Object view() {
+  Widget build(BuildContext context) {
+    final theme = ThemeScope.of(context);
     return Column(children: [
       Text('Title', style: theme.titleLarge),
       Text('Subtitle', style: theme.titleSmall),
@@ -740,20 +729,11 @@ class MyWidget extends Widget {
 
 ### Terminal Background Detection
 
-Widgets automatically handle `BackgroundColorMsg` to update the theme state:
-
-```dart
-// In Widget.update() (automatic):
-if (msg is BackgroundColorMsg) {
-  updateThemeFromBackground(msg.hex);
-}
-```
-
-The luminance calculation uses the standard formula:
-```dart
-final lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
-_hasDarkBackground = lum < 0.5;
-```
+`WidgetApp` handles `BackgroundColorMsg`: it derives luminance from the
+reported hex color and flips its dark-background state, which rebuilds
+the media and theme scopes. Seed the initial state with
+`WidgetApp(initialHasDarkBackground: …)`; there is no app-side update
+call to make.
 
 ### AdaptiveColor
 
@@ -778,7 +758,8 @@ final customTheme = Theme.dark().copyWith(
   titleLarge: Style().bold().foreground(BasicColor('#ff5500')),
 );
 
-setTheme(customTheme);
+// Pass it at the app root: ThemeScope(theme: customTheme, child: …)
+// or ArtisanalApp(theme: customTheme, home: …).
 ```
 
 ---
@@ -2211,11 +2192,11 @@ Implemented component widgets and companion types include:
 - **Buttons/actions:** `Button`, `ElevatedButton`, `FilledButton`,
   `TextButton`, `OutlinedButton`, `IconButton`, `KeyHint`, `HelpView`,
   `DebugConsole`, `Wizard`, `WizardFormStep`, `FilePicker`, `CommandPalette`,
-  `CommandPaletteItem`, `CommandPaletteMatch`, `CommandPaletteController`,
+  `core.CommandPaletteItem`, `CommandPaletteMatch`, `core.CommandPaletteController`,
   `DialogSelect`, `DialogSelectItem`, `SettingsList`, `SettingsListItem`,
   `SettingsListResult`
 - **Surfaces/feedback:** `Frame`, `Card`, `PanelBox`, `AccentPanel`,
-  `StatusBar`, `AlertBox`, `Toast`, `Badge`
+  `StatusBar`, `AlertBox`, `Badge`
 - **Navigation/layout components:** `Tabs`, `TabItem`, `Tooltip`,
   `Drawer`, `Sidebar`, `SplitView`, `ScrollArea`
 - **Selection/form rows:** `ListTile`, `CheckboxListTile`, `SwitchListTile`,
@@ -2330,7 +2311,7 @@ PanelBox(
 )
 ```
 
-### AlertBox and Toast
+### AlertBox
 
 ```dart
 AlertBox(
@@ -2339,7 +2320,8 @@ AlertBox(
   variant: AlertVariant.warning,
 )
 
-Toast(message: 'Saved', variant: AlertVariant.success)
+// Rounded preset for a brief confirmation:
+AlertBox.toast(message: 'Saved', variant: AlertVariant.success)
 ```
 
 ### Tabs
@@ -2386,8 +2368,7 @@ Drawer(
 
 For dialogs that must be answered before continuing, use the
 `Dialog.showAlert` / `Dialog.showConfirm` / `Dialog.showPrompt` convenience
-statics (they delegate to `DialogAlert.show`, `DialogConfirm.show`, and
-`DialogPrompt.show`), or `Dialog.show` for a custom `Dialog` panel presented
+statics, or `Dialog.show` for a custom `Dialog` panel presented
 as a route. See [dialogs.md](../widgets/dialogs.md) for the full dialog and
 overlay API:
 
@@ -2452,7 +2433,7 @@ ScrollArea(height: 6, showScrollbar: true, child: longContent)
 Navigation is provided by a Flutter-like route stack API:
 
 - `Navigator` and `NavigatorState`
-- `Route`, `PageRoute`, `ModalRoute`, `RouteSettings`
+- `Route`, `PageRoute`, `DialogRoute`, `RouteSettings`
 - `NavigatorObserver`, `LoggingNavigatorObserver`
 - `PopBehavior` for keyboard-driven pop behavior
 
@@ -2940,11 +2921,6 @@ the `Cmd?` to schedule (or `null` for none) — widget state mutates in place:
 ```dart
 // In Widget.update() (simplified):
 (Model, Cmd?) update(Msg msg) {
-  // Handle background color detection
-  if (msg is BackgroundColorMsg) {
-    updateThemeFromBackground(msg.hex);
-  }
-
   // The element tree has already dispatched to children; handle this
   // widget's own message and return its command.
   return (this, handleUpdate(msg));
@@ -2980,60 +2956,22 @@ When a `KeyMsg` arrives:
 
 ## Focus Management
 
-### FocusableWidget Mixin
+### Focusable
+
+Wrap a focusable subtree in `Focusable(child: …, autofocus: …, onKey: …)`.
+It owns its focused state and reports key messages while focused through
+`onKey`, focus changes through `onFocusChange`, and gains/losses through
+`onFocus`/`onBlur`. Pass a shared `FocusController` and `focusId` when
+several focusables are managed together:
 
 ```dart
-class TextInput extends Widget with FocusableWidget {
-  String value = '';
-
-  @override
-  void onFocus() {
-    super.onFocus();
-    // Input received focus
-  }
-
-  @override
-  void onBlur() {
-    super.onBlur();
-    // Input lost focus
-  }
-
-  @override
-  Cmd? handleUpdate(Msg msg) {
-    if (!focused) return null;
-
-    switch (msg) {
-      case KeyMsg(key: Key(type: KeyType.runes, :final runes)):
-        value += String.fromCharCodes(runes);
-      case KeyMsg(key: Key(type: KeyType.backspace)) when value.isNotEmpty:
-        value = value.substring(0, value.length - 1);
-    }
-    return null;
-  }
-
-  @override
-  Object view() {
-    final style = focused 
-        ? Style().foreground(theme.primary) 
-        : Style().foreground(theme.muted);
-    return Text('> $value${focused ? '█' : ''}', style: style);
-  }
-}
+Focusable(
+  autofocus: true,
+  onKey: (msg) { /* handle keys while focused */ return null; },
+  onFocusChange: (focused) { /* rebuild with focused styling */ },
+  child: Text('> input'),
+)
 ```
-
-### FocusableWidget Properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `focused` | `bool` | Whether widget has focus |
-| `focusable` | `bool` | Always `true` when using mixin |
-
-### FocusableWidget Methods
-
-| Method | Description |
-|--------|-------------|
-| `onFocus()` | Called when widget receives focus |
-| `onBlur()` | Called when widget loses focus |
 
 ---
 

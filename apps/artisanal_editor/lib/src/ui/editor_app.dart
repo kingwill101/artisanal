@@ -55,7 +55,7 @@ import '../navigation/editor_router.dart';
 import '../navigation/editor_shortcuts.dart';
 import '../workspace/editor_file_repository.dart';
 import '../workspace/editor_workspace.dart';
-import 'package:artisanal_widgets/themes.dart' show OpenCodeThemes;
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 
 Future<void> runEditorApp(EditorWorkspace workspace) {
   final hub = runtime.KeymapHub();
@@ -63,7 +63,7 @@ Future<void> runEditorApp(EditorWorkspace workspace) {
     app.ArtisanalApp(
       title: 'Artisanal Editor',
       home: EditorScreen(workspace: workspace, hub: hub),
-      theme: OpenCodeThemes.ayu(),
+      theme: PresetThemes.ayu(),
     ),
     options: [
       .filter(_editorInputFilter),
@@ -4583,7 +4583,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
         final next = !_settings.showInlayHints;
         return _setInlayHintsEnabled(next);
       case 2:
-        final names = OpenCodeThemes.names;
+        final names = PresetThemes.names;
         final current = names.indexWhere(
           (name) => name.toLowerCase() == _settings.theme.toLowerCase(),
         );
@@ -4958,7 +4958,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     }
     if (arg.startsWith('theme ')) {
       final name = arg.substring(6).trim();
-      final canonical = OpenCodeThemes.names.where(
+      final canonical = PresetThemes.names.where(
         (candidate) => candidate.toLowerCase() == name.toLowerCase(),
       );
       if (canonical.isEmpty) {
@@ -6969,7 +6969,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
     // workbench, stealing focus back to the editor's autofocus and
     // re-subscribing the terminal view to its PTY stream.
     return w.ThemeScope(
-      theme: OpenCodeThemes.byName(_settings.theme),
+      theme: PresetThemes.byName(_settings.theme),
       child: w.ShortcutSurfaceScope(
         surfaceId: 'editor-terminal',
         bindings: _terminalHasFocus ? editorTerminalBindings : const [],

@@ -22,7 +22,7 @@ final List<String> _playgroundThemePresetNames = <String>[
   'adaptive',
   'dark',
   'light',
-  ...OpenCodeThemes.names,
+  ...PresetThemes.names,
 ];
 const List<b.TextPatternDiagnosticRule> _playgroundDiagnosticRules =
     <b.TextPatternDiagnosticRule>[
@@ -435,7 +435,7 @@ class _EditorCorePlaygroundScreenState
       'adaptive' => w.Theme.adaptive(),
       'dark' => w.Theme.dark(),
       'light' => w.Theme.light(),
-      _ => OpenCodeThemes.byName(_themePresetName),
+      _ => PresetThemes.byName(_themePresetName),
     };
   }
 
@@ -444,7 +444,7 @@ class _EditorCorePlaygroundScreenState
       'adaptive' => 'Adaptive core',
       'dark' => 'Dark core',
       'light' => 'Light core',
-      _ => 'OpenCode ${_themePresetDisplayName(preset)}',
+      _ => _themePresetDisplayName(preset),
     };
   }
 

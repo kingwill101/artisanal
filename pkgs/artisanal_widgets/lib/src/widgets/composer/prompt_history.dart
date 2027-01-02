@@ -1,4 +1,4 @@
-/// Ring-buffer prompt history (OpenCode-style up/down recall).
+/// Ring-buffer prompt history (up/down recall).
 library;
 
 /// Stores recent prompt submissions for arrow-key recall.
@@ -59,10 +59,10 @@ class PromptHistory {
     }
 
     // While browsing, only move if field still matches the recalled entry
-    // (OpenCode: abort browse if user edited the line).
+    // Abort browse if the user edited the line.
     final expected = _entries[_entries.length - 1 - _browseIndex];
     if (currentInput != expected && currentInput != _draft) {
-      // User edited — stay on current index but sync? OpenCode aborts.
+      // User edited: stay on current index but sync.
       // We re-anchor from draft if they typed something else.
       if (currentInput.isNotEmpty && currentInput != expected) {
         return null;

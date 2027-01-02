@@ -5,10 +5,10 @@ for floating content that can coexist with the screen below. The dialog
 helpers need a `BuildContext` below a `Navigator`; `ArtisanalApp(home: …)`
 provides one for the home widget.
 
-## DialogAlert and DialogConfirm
+## Dialog.showAlert and Dialog.showConfirm
 
-`DialogAlert.show(context, title: …, message: …)` waits for acknowledgement.
-**Enter** and **Esc** both close it. Use `DialogConfirm.show` when the
+`Dialog.showAlert(context, title: …, message: …)` waits for acknowledgement.
+**Enter** and **Esc** both close it. Use `Dialog.showConfirm` when the
 answer changes what happens next. Only `true` means approval: a cancellation
 or dismissal can return `false` or `null`.
 
@@ -31,7 +31,7 @@ class _PublishDemoState extends State<PublishDemo> {
   String status = 'Ready';
 
   Future<void> confirm(BuildContext context) async {
-    final approved = await DialogConfirm.show(
+    final approved = await Dialog.showConfirm(
       context,
       title: 'Publish this draft?',
       confirmLabel: 'Publish',
@@ -63,10 +63,10 @@ Future<void> main() async {
 }
 ```
 
-## DialogPrompt
+## Dialog.showPrompt
 
 Use `initialValue` for editable text and `placeholder` for the field's
-prompt. `DialogPrompt.show` returns the submitted string or `null`
+prompt. `Dialog.showPrompt` returns the submitted string or `null`
 on cancellation. Decide separately what an empty answer means.
 
 Click **Rename**, type a name and press **Enter**. Reopen the prompt to
@@ -87,7 +87,7 @@ class _RenameDemoState extends State<RenameDemo> {
   String name = 'Untitled';
 
   Future<void> rename(BuildContext context) async {
-    final answer = await DialogPrompt.show(
+    final answer = await Dialog.showPrompt(
       context,
       title: 'Project name',
       initialValue: name,
@@ -134,11 +134,10 @@ for a preview rather than committing changes as the cursor moves.
 
 ## Custom Dialog panels and stacked routes
 
-For the common shapes, `Dialog` also exposes one-line convenience statics
-that delegate to the widgets above: `Dialog.showAlert(context, title: …)`
-for `DialogAlert`, `Dialog.showConfirm(context, title: …)` for
-`DialogConfirm`, and `Dialog.showPrompt(context, title: …)` for
-`DialogPrompt`, with the same result conventions.
+For the common shapes, use the `Dialog` convenience statics directly:
+`Dialog.showAlert(context, title: …)`, `Dialog.showConfirm(context, title: …)`,
+and `Dialog.showPrompt(context, title: …)`, with the result conventions
+above.
 
 `Dialog` draws a panel. `Dialog.show<T>` presents it as a `DialogRoute<T>`
 with a backdrop, trapped focus and a result. Supply `titleBuilder`,

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:artisanal_widgets/themes.dart' show OpenCodeThemes;
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 import 'package:path/path.dart' as p;
 
 /// Per-language tool overrides (`languages.<id>` in JSON).
@@ -80,7 +80,7 @@ final class EditorSettings {
   final bool showLineNumbers;
   final bool softWrap;
 
-  /// Theme name from [OpenCodeThemes.names].
+  /// Theme name from [PresetThemes.names].
   final String theme;
 
   /// Debug adapter command line (whitespace-split) for DAP sessions.
@@ -145,9 +145,9 @@ final class EditorSettings {
     final themeValue = json['theme'];
     final theme =
         themeValue is String &&
-            OpenCodeThemes.names
+            PresetThemes.names
                 .any((name) => name.toLowerCase() == themeValue.toLowerCase())
-        ? OpenCodeThemes.names.firstWhere(
+        ? PresetThemes.names.firstWhere(
             (name) => name.toLowerCase() == themeValue.toLowerCase(),
           )
         : 'ayu';

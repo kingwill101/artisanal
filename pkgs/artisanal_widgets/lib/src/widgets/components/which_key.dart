@@ -210,7 +210,7 @@ class WhichKeyPanel extends StatelessWidget {
             ? constraints.maxWidth.toInt()
             : (MediaQuery.maybeOf(context)?.size.width.toInt() ?? 80);
 
-        // Aim for ~28–36 char columns like OpenCode which-key.
+        // Aim for ~28-36 char columns.
         const minCol = 28;
         final cols = math.max(1, math.min(3, maxW ~/ (minCol + columnGap)));
 

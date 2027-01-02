@@ -1,14 +1,14 @@
-/// OpenCode theme presets (the `themes.dart` entrypoint).
-/// Generated OpenCode themes for the artisanal widget system.
+/// Theme presets (the `themes.dart` entrypoint).
+/// Generated preset themes for the artisanal widget system.
 ///
-/// These themes are auto-generated from the OpenCode TUI theme JSON files.
+/// These themes are auto-generated from JSON theme definitions.
 /// Each theme provides both dark and light color variants using [AdaptiveColor].
 ///
 /// To use a specific theme:
 /// ```dart
 /// import 'package:artisanal_widgets/widgets.dart';
 ///
-/// ThemeScope(theme: OpenCodeThemes.dracula(), child: ...)
+/// ThemeScope(theme: PresetThemes.dracula(), child: ...)
 /// ```
 library;
 
@@ -16,12 +16,12 @@ import 'package:artisanal/style.dart';
 
 import 'theme.dart';
 
-/// All 33 OpenCode themes, ported from the official JSON definitions.
+/// All 33 preset themes.
 ///
 /// Each factory method returns a [Theme] with [AdaptiveColor] values
 /// that automatically adjust for light/dark terminal backgrounds.
-class OpenCodeThemes {
-  OpenCodeThemes._();
+class PresetThemes {
+  PresetThemes._();
 
   /// All available theme names.
   static const names = [
@@ -47,7 +47,7 @@ class OpenCodeThemes {
     'nightowl',
     'nord',
     'oneDark',
-    'opencode',
+    'default',
     'orng',
     'osakaJade',
     'palenight',
@@ -62,7 +62,7 @@ class OpenCodeThemes {
 
   /// Get a theme by name (case-insensitive).
   ///
-  /// Returns [opencode] if name is not found.
+  /// Returns [defaultPreset] if name is not found.
   static Theme byName(String name) {
     final lower = name.toLowerCase();
     switch (lower) {
@@ -110,8 +110,8 @@ class OpenCodeThemes {
         return nord();
       case 'onedark':
         return oneDark();
-      case 'opencode':
-        return opencode();
+      case 'default':
+        return defaultPreset();
       case 'orng':
         return orng();
       case 'osakajade':
@@ -133,7 +133,7 @@ class OpenCodeThemes {
       case 'zenburn':
         return zenburn();
       default:
-        return opencode();
+        return defaultPreset();
     }
   }
 
@@ -1658,8 +1658,8 @@ class OpenCodeThemes {
     );
   }
 
-  /// opencode theme.
-  static Theme opencode() {
+  /// Default preset theme.
+  static Theme defaultPreset() {
     const primary = AdaptiveColor(
       dark: BasicColor('#fab283'),
       light: BasicColor('#3b7dd8'),
@@ -2503,7 +2503,7 @@ class OpenCodeThemes {
     );
   }
 
-  /// Builds a [Theme] from OpenCode semantic color tokens.
+  /// Builds a [Theme] from semantic color tokens.
   static Theme _buildTheme({
     required Color primary,
     required Color secondary,

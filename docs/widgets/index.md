@@ -30,7 +30,7 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 ## Take input
 
 - [Run an action](controls.md#trigger-an-action) — `Button`, `ElevatedButton`,
-  `FilledButton`, `OutlinedButton`, `TextButton`, `IconButton`, `ActionButton`.
+  `FilledButton`, `OutlinedButton`, `TextButton`, `IconButton`.
 - [Tag and filter](controls.md#represent-tags-and-filters) — `Chip`,
   `ActionChip`, `ChoiceChip`, `FilterChip`, `InputChip`.
 - [Choose values](controls.md#choose-one-option-or-several) — `Checkbox`,
@@ -48,8 +48,8 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
   `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`,
   `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
   `CommandPalette`.
-- [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogAlert`,
-  `DialogConfirm`, `DialogPrompt`, `DialogSelect`, `Overlay`.
+- [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogSelect`,
+  `Overlay`.
 
 ## Browse and navigate
 
@@ -67,19 +67,17 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 
 ## Show results
 
-- [Report status](feedback.md) — `Badge`, `ConnectionBadge`, `AlertBox`,
-  `Toast`, `Tooltip`, `MetricDisplay`, `StatusBar`, `StatusLine`,
-  `StatusSection`, `ProgramStatusBar`.
+- [Report status](feedback.md) — `Badge`, `AlertBox`, `Tooltip`,
+  `MetricDisplay`, `StatusBar`, `StatusLine`, `ProgramStatusBar`.
 - [Track progress](feedback.md#show-work-in-progress) — `ProgressIndicator`,
   `LinearProgressIndicator`, `CircularProgressIndicator`, `SpinnerIndicator`.
 - [Visualize data](charts.md) — `SparklineChart`, `LineChart`, `BarChart`,
   `HeatmapChart`, `PieChart`, `RibbonChart`, `SequenceDiagramChart`,
   `ChartBuilder`, `CustomChart`.
 - [Edit and review changes](editors.md) — `TextEditor`, `CodeEditor`,
-  `MarkdownEditor`, `GitDiffViewer`, `DiffReviewPane`, `DiffReviewViewport`.
+  `MarkdownEditor`, `GitDiffViewer`, `DiffReviewViewport`.
 - [Compose prompts and review actions](workflows.md) — `AutocompleteOverlay`,
-  `PromptStashPanel`, `PromptFooterBar`, `ToolCard`, `ToolCardInline`,
-  `SubagentRow`, `PermissionDock`, `DecisionCard`.
+  `PromptStash`, `PromptHistory`.
 - [Inspect history](workflows.md#replayeventpanel-inspect-one-event) —
   `ReplayEventPanel`, `ReplayEventHistoryBrowser`, `ReplayEventHistoryPanel`,
   `HistoryPanel`.

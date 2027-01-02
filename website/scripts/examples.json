@@ -985,14 +985,6 @@
       }
     },
     {
-      "slug": "opencode",
-      "title": "OpenCode Chat UI \u2014 Widget",
-      "tagline": "Demonstrates an OpenCode-style chat interface built with artisanal_widgets: session header, scrollable message body with text/tool/reasoning parts, prompt in...",
-      "category": "widgets",
-      "source": "apps/opencode/bin/opencode.dart",
-      "order": 68
-    },
-    {
       "slug": "overflow_box",
       "title": "OverflowBox & SizedOverflowBox",
       "tagline": "Demonstrates how OverflowBox overrides child constraints and how SizedOverflowBox provides a fixed size while allowing children to overflow.",

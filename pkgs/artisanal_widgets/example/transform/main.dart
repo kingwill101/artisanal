@@ -30,6 +30,32 @@ class _TransformDemoState extends w.State<TransformDemo> {
   int _translateX = 0;
   int _translateY = 0;
 
+  // Intercept arrows before the scroll view sees them: the scroll view
+  // scrolls on arrows but lets them bubble, so without this the page
+  // scrolls at the same time as the transform translates.
+  @override
+  tui.Cmd? handleIntercept(tui.Msg msg) {
+    if (msg is tui.KeyMsg) {
+      if (msg.key.type == tui.KeyType.right) {
+        setState(() => _translateX = (_translateX + 1).clamp(0, 20));
+        return tui.Cmd.none();
+      }
+      if (msg.key.type == tui.KeyType.left) {
+        setState(() => _translateX = (_translateX - 1).clamp(0, 20));
+        return tui.Cmd.none();
+      }
+      if (msg.key.type == tui.KeyType.down) {
+        setState(() => _translateY = (_translateY + 1).clamp(0, 10));
+        return tui.Cmd.none();
+      }
+      if (msg.key.type == tui.KeyType.up) {
+        setState(() => _translateY = (_translateY - 1).clamp(0, 10));
+        return tui.Cmd.none();
+      }
+    }
+    return null;
+  }
+
   @override
   tui.Cmd? handleUpdate(tui.Msg msg) {
     if (msg is tui.KeyMsg) {
@@ -47,18 +73,6 @@ class _TransformDemoState extends w.State<TransformDemo> {
           _translateX = 0;
           _translateY = 0;
         });
-      }
-      if (msg.key.type == tui.KeyType.right) {
-        setState(() => _translateX = (_translateX + 1).clamp(0, 20));
-      }
-      if (msg.key.type == tui.KeyType.left) {
-        setState(() => _translateX = (_translateX - 1).clamp(0, 20));
-      }
-      if (msg.key.type == tui.KeyType.down) {
-        setState(() => _translateY = (_translateY + 1).clamp(0, 10));
-      }
-      if (msg.key.type == tui.KeyType.up) {
-        setState(() => _translateY = (_translateY - 1).clamp(0, 10));
       }
     }
     return null;

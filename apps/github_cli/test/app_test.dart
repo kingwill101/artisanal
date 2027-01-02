@@ -2212,7 +2212,7 @@ void main() {
 
     await _pumpUntil(tester, () => tester.find.text('kingwill101/artisanal'));
 
-    expect(tester.view, contains('opencode'));
+    expect(tester.view, contains('default'));
 
     tester.sendKey('t');
     expect(tester.view, contains('github'));
@@ -2310,7 +2310,11 @@ void main() {
 
   test(
     'detail pane renders GitHub HTML bodies through MarkdownText',
-    skip: true,
+    // Re-enabled 2027-01-02 for cleanup lane: still fails. After '3'
+    // (with or without Enter) the PR body 'Test plan' section never
+    // appears in the detail pane within _pumpUntil's timeout, so the
+    // MarkdownText checklist assertions cannot run.
+    skip: 'detail pane never renders the PR body Test plan section (MarkdownText checklist path); _pumpUntil times out after 3/Enter',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 36);
       addTearDown(() => tester.dispose());
@@ -3549,7 +3553,10 @@ Generated tests are ready.
 
   test(
     'focused view gives the selected PR full-width scrollable diff',
-    skip: true,
+    // Re-enabled 2027-01-02 for cleanup lane: still fails. Left-arrow
+    // panel cycling from the diff view never reaches the
+    // 'Review comments PR #9' panel; _pumpUntil times out.
+    skip: 'left-arrow cycling from focused diff view does not reach Review comments panel; _pumpUntil times out',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
       addTearDown(() => tester.dispose());
@@ -3629,7 +3636,10 @@ Generated tests are ready.
 
   test(
     'v, m, and b load PR review comments, merge info, and labels',
-    skip: true,
+    // Re-enabled 2027-01-02 for cleanup lane: still fails. Pressing
+    // 'v' never shows the seeded inline review note in this flow;
+    // _pumpUntil times out waiting for 'Inline review note.'.
+    skip: "'v' does not load/show seeded inline review comments in this flow; _pumpUntil times out",
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
       addTearDown(() => tester.dispose());

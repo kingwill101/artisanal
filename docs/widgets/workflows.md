@@ -69,7 +69,7 @@ insertion. To favor frequent and recent choices, keep a `FrecencyStore`,
 call `store.touch(item.id)` on acceptance and pass `frecency: store`
 when filtering.
 
-## PromptHistory and PromptStashPanel: recall or resume
+## PromptHistory and PromptStash: recall or resume
 
 Keep a `PromptHistory` and call `history.push(input)` on submission. Bind **Up** to
 `history.move(-1, currentInput)` and **Down** to `history.move(1, currentInput)`.
@@ -77,33 +77,29 @@ Replace the field only for a non-null result. Moving past the newest entry
 restores the draft you were typing.
 
 For unfinished work, call `stash.push(input, label: 'Release')` on a
-`PromptStash` and pass `stash.entries` to `PromptStashPanel`. The panel
-shows newest first, so `selectedIndex: 0` highlights the newest draft.
-Both `onSelect` and `onRemove` receive the **storage** index and entry.
-Restore `entry.input` or call `stash.removeAt(storageIndex)` and rebuild.
-Both stores are in memory.
+`PromptStash` and render `stash.entries` yourself, newest first. Restore
+`entry.input` or call `stash.removeAt(storageIndex)` and rebuild. Both
+stores are in memory.
 
-## PromptFooterBar: show available actions
+## Prompt footer: show available actions
 
-Pass buttons in `actions` and shortcut records such as
-`(key: 'enter', description: 'confirm')` in `hints`. The footer places
-actions on the left and hints on the right. Wire the advertised keys in
-the parent; a hint alone doesn't register a shortcut.
+Place your action `Button`s on the left of a footer row and shortcut
+hints such as `(key: 'enter', description: 'confirm')` as text on the
+right. Wire the advertised keys in the parent; a hint alone doesn't
+register a shortcut.
 
-## ToolCard, ToolCardInline and SubagentRow: report progress
+## Tool progress
 
-Use `ToolCardInline` for a one-line invocation such as reading a file.
-Switch to `ToolCard` when the result needs a `body`, such as a
-[`GitDiffViewer`](editors.md#gitdiffviewer-read-a-patch). Set `toolName`,
-`filePath` and `status` from the operation, and supply `error` on failure.
-Neither card executes the tool.
+Report a tool invocation with your app's own state: a one-line `Text`
+label for the call, expanding to detail such as a
+[`GitDiffViewer`](editors.md#gitdiffviewer-read-a-patch) in a `Card` or
+`Frame` once a result exists. The presentation does not execute the tool.
 
-Use `SubagentRow` for a nested task that can be opened separately. Give
-it a `title`, `SubagentStatus` and `onOpen` callback. When focused, the
-row responds to **Enter** or **Space**. Use `detail` for the current step
-and `agentLabel` to identify the worker.
+## Request approval with buttons and keys
 
-## PermissionDock: request approval
+Build the prompt from `Button`s and a `KeyboardListener`: the host owns
+the choice type, the keyboard hints, and enforcing the decision. The demo
+below defines its own choice enum.
 
 Click an action or press **y** to allow, **a** to always allow, or **n**
 to reject. This demo only displays your choice. It reads no files and
@@ -113,6 +109,8 @@ doesn't save permissions, even if you choose **always**.
 import 'package:artisanal_widgets/app.dart';
 import 'package:artisanal_widgets/widgets.dart';
 
+enum ApprovalChoice { allow, always, reject }
+
 class Approval extends StatefulWidget {
   Approval({super.key});
 
@@ -121,9 +119,9 @@ class Approval extends StatefulWidget {
 }
 
 class _ApprovalState extends State<Approval> {
-  PermissionAction? choice;
+  ApprovalChoice? choice;
 
-  void choose(PermissionAction action) => setState(() => choice = action);
+  void choose(ApprovalChoice value) => setState(() => choice = value);
 
   @override
   Widget build(BuildContext context) {
@@ -132,16 +130,23 @@ class _ApprovalState extends State<Approval> {
     return KeyboardListener(
       onKey: (msg) {
         switch (msg.key.char) {
-          case 'y': choose(PermissionAction.allow);
-          case 'a': choose(PermissionAction.always);
-          case 'n': choose(PermissionAction.reject);
+          case 'y': choose(ApprovalChoice.allow);
+          case 'a': choose(ApprovalChoice.always);
+          case 'n': choose(ApprovalChoice.reject);
         }
         return null;
       },
-      child: PermissionDock(
-        title: 'Read CHANGELOG.md?',
-        detail: 'Demo only. No permissions saved.',
-        onAction: choose,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Read CHANGELOG.md?'),
+          Text('Demo only. No permissions saved.'),
+          Row(children: [
+            Button(label: 'Allow (y)', onPressed: () { choose(ApprovalChoice.allow); return null; }),
+            Button(label: 'Always (a)', onPressed: () { choose(ApprovalChoice.always); return null; }),
+            Button(label: 'Reject (n)', onPressed: () { choose(ApprovalChoice.reject); return null; }),
+          ]),
+        ],
       ),
     );
   }
@@ -160,22 +165,15 @@ Future<void> main() async {
 }
 ```
 
-Use `body` to show what would change. The dock reports taps through
-`onAction`; the host must handle keyboard hints and enforce the decision.
-Only offer `PermissionAction.always` if your app can remember and enforce
-the intended scope of approval.
+Show what would change above the buttons. Only offer an **always** action
+if your app can remember and enforce the intended scope of approval.
 
-## DecisionCard: explain a recommendation
+## Explain a recommendation
 
-Unlike an approval prompt, `DecisionCard` explains an outcome. Give it
-`DecisionData` with a `signal` and `actionLabel`. Increase `level` to
-reveal an explanation, supporting or opposing `EvidenceTerm` values,
-then quantitative `DecisionDetails`.
-
-Scroll through the four disclosure levels and compare what a reader can
-learn from the badge alone versus the full breakdown.
-
-<ExampleEmbed category="widgets" slug="decision_card" />
+Explain a recommendation with your own disclosure state:
+a summary line first, then supporting detail revealed by a level or
+toggle your app controls. Compare what a reader learns from the summary
+alone versus the full breakdown.
 
 ## ReplayEventPanel: inspect one event
 

@@ -187,7 +187,7 @@ provides the hub to descendants, so they can read live pending state with
 ## CommandPalette
 
 Use `CommandPalette` when users know an action by name but not its shortcut.
-Wrap the screen in `child`, supply `CommandPaletteItem` entries with labels
+Wrap the screen in `child`, supply `core.CommandPaletteItem` entries (from `package:artisanal/tui.dart`) with labels
 and optional tags, and control `open` from state. Close it in `onDismiss`
 and after dispatching `onSelect`. A palette-level handler takes precedence
 over item callbacks.

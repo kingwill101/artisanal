@@ -549,7 +549,7 @@ class Spinners {
   /// - [holdStart] — Frames to hold at the start position (default 30).
   /// - [holdEnd] — Frames to hold at the end position (default 9).
   /// - [trailSteps] — Number of gradient steps in the trail (default 6).
-  /// - [fps] — Frame interval duration (default 40ms, matching opencode).
+  /// - [fps] — Frame interval duration (default 40ms).
   static Spinner scanner({
     Color? color,
     int width = 8,

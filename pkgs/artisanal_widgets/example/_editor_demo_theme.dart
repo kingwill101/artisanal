@@ -6,7 +6,7 @@ final List<String> editorDemoThemePresetNames = <String>[
   'adaptive',
   'dark',
   'light',
-  ...OpenCodeThemes.names,
+  ...PresetThemes.names,
 ];
 
 w.Theme resolveEditorDemoTheme(String preset) {
@@ -14,7 +14,7 @@ w.Theme resolveEditorDemoTheme(String preset) {
     'adaptive' => w.Theme.adaptive(),
     'dark' => w.Theme.dark(),
     'light' => w.Theme.light(),
-    _ => OpenCodeThemes.byName(preset),
+    _ => PresetThemes.byName(preset),
   };
 }
 
@@ -23,7 +23,7 @@ String editorDemoThemeLabel(String preset) {
     'adaptive' => 'Adaptive core',
     'dark' => 'Dark core',
     'light' => 'Light core',
-    _ => 'OpenCode ${_editorDemoThemeDisplayName(preset)}',
+    _ => _editorDemoThemeDisplayName(preset),
   };
 }
 

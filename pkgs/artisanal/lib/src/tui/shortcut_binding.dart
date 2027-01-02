@@ -6,7 +6,7 @@ import 'key_binding.dart' show Help, KeyBinding, KeyMap, keyMatchesSingle;
 import 'key.dart' show Key;
 import 'key_chord.dart' show KeyChordBinding;
 
-/// Default action id for “show shortcuts for this view” (OpenCode `help_show`).
+/// Default action id for “show shortcuts for this view” (`help_show`).
 const String shortcutHelpActionId = 'help_show';
 
 /// A named action bound to a key sequence of length ≥ 1.
@@ -72,7 +72,7 @@ final class ShortcutBinding {
     );
   }
 
-  /// Two-key leader chord (OpenCode-style `ctrl+x` then letter).
+  /// Two-key leader chord (`ctrl+x` then letter).
   factory ShortcutBinding.chord({
     required String id,
     required String leader,
@@ -110,7 +110,7 @@ final class ShortcutBinding {
     );
   }
 
-  /// Stable action id (e.g. `sidebar_toggle`, OpenCode keybind names).
+  /// Stable action id (e.g. `sidebar_toggle`, keybind names).
   final String id;
 
   /// Ordered key specs (`ctrl+x`, `b`, …). Length 1 = single; 2+ = sequence.

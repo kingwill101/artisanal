@@ -21,7 +21,7 @@ import 'package:artisanal_widgets/widgets.dart'
 import 'package:path/path.dart' as p;
 import 'package:pty2/pty2.dart' show PseudoTerminal;
 import 'package:test/test.dart';
-import 'package:artisanal_widgets/themes.dart' show OpenCodeThemes;
+import 'package:artisanal_widgets/themes.dart' show PresetThemes;
 
 bool _dartDebugAdapterAvailable() {
   try {
@@ -582,7 +582,7 @@ void main() {
     addTearDown(tester.dispose);
     await tester.pumpWidget(
       ThemeScope(
-        theme: OpenCodeThemes.ayu(),
+        theme: PresetThemes.ayu(),
         child: Navigator(home: EditorScreen(workspace: workspace)),
       ),
     );
@@ -2008,8 +2008,13 @@ void main() {
     }
     expect(tester.view, contains('created.dart'));
     tester.sendSpecialKey(KeyType.enter);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    tester.pump();
+    // File creation is async: poll until the buffer is activated
+    // instead of asserting after a fixed 10ms (which raced FS latency).
+    for (var attempt = 0; attempt < 30; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      tester.pump();
+      if (workspace.activeBuffer?.file.name == 'created.dart') break;
+    }
 
     expect(workspace.activeBuffer?.file.name, 'created.dart');
     expect(
@@ -2213,6 +2218,11 @@ void main() {
 
     // `:q` with buffers remaining closes the active one only.
     await runEx('q');
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (workspace.openBuffers.length == 1) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      tester.pump();
+    }
     expect(workspace.openBuffers.length, 1);
     expect(workspace.activeBuffer?.file.name, 'main.dart');
 

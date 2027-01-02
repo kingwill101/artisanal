@@ -1,4 +1,4 @@
-/// Labeled prompt draft stash (OpenCode-style save/restore).
+/// Labeled prompt draft stash (save/restore).
 library;
 
 import 'package:artisanal/style.dart' show EllipsisChars;

@@ -93,16 +93,12 @@ Try **j** and **k** to scroll the sample patch, then switch views with
 
 <ExampleEmbed category="widgets" slug="git-diff" />
 
-## DiffReviewPane: choose a file
+## Choosing a file to review
 
-Give `DiffReviewPane` a `files` list with one `DiffReviewFile` per path.
-Supply `diff` for the patch and `additions` and `deletions` for the counts.
-Use **Up** and **Down** to change files. Below `narrowBreakpoint` (90
-columns by default), the list moves above the patch.
-
-The pane tracks selection locally unless you supply
-`onSelectedIndexChanged`. In that case, store the reported index and pass
-it back as `selectedIndex` on rebuild.
+Keep the file list in your app state: one entry per path with its patch
+text and change counts. Highlight the selected file, and pass the
+selected patch to `GitDiffViewer(diff: …)`. Use **Up** and **Down** to
+change files, and stack the list above the patch on narrow terminals.
 
 ## DiffReviewViewport: read inline discussions
 

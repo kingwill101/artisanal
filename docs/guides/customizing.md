@@ -136,7 +136,7 @@ a theme edit rather than a per-instance map.
 
 ## Panels, dialogs, scroll areas
 
-`Dialog`/`DialogAlert`/`DialogConfirm` draw a bordered box and trap focus
+`Dialog` (via `Dialog.showAlert` / `Dialog.showConfirm`) draws a bordered box and traps focus
 inside it; center one with `Align` inside a `Stack` and keep one cell of
 padding inside the border. `DataTable` aligns rows and columns and handles
 the keyboard — right-align numeric columns in your column definitions.

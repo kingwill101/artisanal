@@ -6,6 +6,9 @@ vars:
   editor_dir: ./apps/artisanal_editor
   widgets_dir: ./pkgs/artisanal_widgets
   uv_dir: ./pkgs/ultraviolet
+  signals_dir: ./pkgs/artisanal_signals
+  capture_dir: ./pkgs/artisanal_capture
+  flutter_dir: ./pkgs/flutter_artisanal
 
 tasks:
   default:
@@ -57,6 +60,24 @@ tasks:
     dir: "{{.uv_dir}}"
     cmds:
       - dart test
+
+  test-signals:
+    desc: Run tests for artisanal_signals
+    dir: "{{.signals_dir}}"
+    cmds:
+      - dart test
+
+  test-capture:
+    desc: Run tests for artisanal_capture
+    dir: "{{.capture_dir}}"
+    cmds:
+      - dart test
+
+  test-flutter:
+    desc: Run tests for flutter_artisanal (from its own directory)
+    dir: "{{.flutter_dir}}"
+    cmds:
+      - flutter test -r compact
 
   benchmark-uv:
     desc: Run the repeatable Ultraviolet AOT performance baseline
