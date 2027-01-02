@@ -20,7 +20,7 @@ export 'package:artisanal/git_diff.dart'
         GitDiffModel;
 
 export 'component_style.dart';
-export 'text_editor.dart' show TextEditor;
+export 'text_editor.dart' show TextEditor, TextSyntaxBinding;
 export 'code_editor.dart' show CodeEditor;
 export 'markdown_editor.dart' show MarkdownEditor;
 

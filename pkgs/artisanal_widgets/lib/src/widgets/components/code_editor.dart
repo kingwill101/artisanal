@@ -8,7 +8,6 @@ import 'package:artisanal/text_editing.dart'
         TextDecorationRange,
         TextSyntaxBuildResult,
         TextSyntaxDecorationPatch,
-        TextSyntaxSession,
         TextSyntaxSnapshot,
         TextSyntaxProvider,
         TextDocument,
@@ -20,9 +19,7 @@ import 'package:artisanal/text_editing.dart'
         codeInsertIndentedNewline,
         codeToggleBlockComments,
         resolveCodeLanguageProfile,
-        textSyntaxChangeWindow,
-        textSyntaxDecorationLayerKey,
-        textSyntaxDecorationLayerPriority;
+        textSyntaxChangeWindow;
 
 import '_component_foundation.dart';
 import 'frame.dart';
@@ -478,7 +475,11 @@ final class _CodeKeyHandler {
 
 class _CodeEditorState extends State<CodeEditor> {
   TextAreaController? _internalController;
-  late final TextSyntaxSession<void> _syntaxSession;
+
+  /// Stable provider instance handed to `TextEditor`'s syntax slot;
+  /// keeping it identical across builds lets the editor retain its
+  /// session (and incremental highlighting) between rebuilds.
+  final _CodeEditorSyntaxProvider _syntaxProvider = _CodeEditorSyntaxProvider();
   TextAreaController get _controller =>
       widget.controller ??
       (_internalController ??= TextAreaController(model: widget.model));
@@ -486,13 +487,9 @@ class _CodeEditorState extends State<CodeEditor> {
   @override
   void initState() {
     super.initState();
-    _syntaxSession = TextSyntaxSession<void>(
-      provider: _CodeEditorSyntaxProvider(),
-    );
+    // Rebuilds the preview pane on controller changes; the syntax
+    // layer itself is synced by TextEditor's syntax slot.
     _controller.addListener(_handleControllerChanged);
-    if (widget.syntaxHighlightingEnabled) {
-      _syncSyntaxDecorations();
-    }
   }
 
   @override
@@ -501,23 +498,10 @@ class _CodeEditorState extends State<CodeEditor> {
     if (oldWidget.controller != widget.controller) {
       final oldController = oldWidget.controller ?? _internalController;
       oldController?.removeListener(_handleControllerChanged);
-      if (!identical(oldController, _controller)) {
-        oldController?.clearDecorationLayer(textSyntaxDecorationLayerKey);
-      }
       _controller.addListener(_handleControllerChanged);
     }
     if (oldWidget.model != widget.model && widget.model != null) {
       _controller.model = widget.model!;
-    }
-    if (!widget.syntaxHighlightingEnabled) {
-      _syntaxSession.clear();
-      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
-    } else if (oldWidget.controller != widget.controller ||
-        oldWidget.model != widget.model ||
-        oldWidget.language != widget.language ||
-        !oldWidget.syntaxHighlightingEnabled) {
-      _syntaxSession.clear();
-      _syncSyntaxDecorations();
     }
     return null;
   }
@@ -526,35 +510,12 @@ class _CodeEditorState extends State<CodeEditor> {
   void dispose() {
     final controller = widget.controller ?? _internalController;
     controller?.removeListener(_handleControllerChanged);
-    controller?.clearDecorationLayer(textSyntaxDecorationLayerKey);
     _internalController?.dispose();
     super.dispose();
   }
 
-  /// Syncs the built-in syntax layer from the session. This
-  /// intentionally bypasses the string-based decoration binding:
-  /// the session already identity-checks the document storage,
-  /// while the binding materialized the whole text (join) on
-  /// every notification just to compare it — seconds per
-  /// keystroke on multi-MB documents.
-  void _syncSyntaxDecorations() {
-    final decorations = _buildSyntaxDecorations('');
-    if (decorations.isEmpty) {
-      _controller.clearDecorationLayer(textSyntaxDecorationLayerKey);
-      return;
-    }
-    _controller.setDecorationLayer(
-      textSyntaxDecorationLayerKey,
-      decorations,
-      priority: textSyntaxDecorationLayerPriority,
-    );
-  }
-
   void _handleControllerChanged() {
     if (!mounted) return;
-    if (widget.syntaxHighlightingEnabled) {
-      _syncSyntaxDecorations();
-    }
     setState(() {});
   }
 
@@ -593,16 +554,6 @@ class _CodeEditorState extends State<CodeEditor> {
         },
       ),
     );
-  }
-
-  List<TextDecorationRange> _buildSyntaxDecorations(String _) {
-    return _syntaxSession
-        .syncDocument(
-          _controller.document,
-          language: widget.language,
-          change: _controller.consumeLastDocumentChange(),
-        )
-        .decorations;
   }
 
   String _highlightedPreview() {
@@ -718,6 +669,11 @@ class _CodeEditorState extends State<CodeEditor> {
       belowBody: widget.showPreview
           ? _buildPreviewPane(theme, previewTitle)
           : null,
+      syntaxBinding: TextSyntaxBinding(
+        provider: _syntaxProvider,
+        language: widget.language,
+        enabled: widget.syntaxHighlightingEnabled,
+      ),
     );
   }
 }
