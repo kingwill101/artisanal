@@ -2310,32 +2310,13 @@ void main() {
 
   test(
     'detail pane renders GitHub HTML bodies through MarkdownText',
-    // Re-enabled 2027-01-02 for cleanup lane: still fails. After '3'
-    // (with or without Enter) the PR body 'Test plan' section never
-    // appears in the detail pane within _pumpUntil's timeout, so the
-    // MarkdownText checklist assertions cannot run.
-    skip: 'detail pane never renders the PR body Test plan section (MarkdownText checklist path); _pumpUntil times out after 3/Enter',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 36);
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
         GithubCliDashboard(
-          client: _FakeGithubClient(
-            _sampleDashboard(),
-            reviewComments: const [
-              GithubPullRequestReviewComment(
-                id: 'review-1',
-                path: 'lib/main.dart',
-                line: 2,
-                side: 'RIGHT',
-                author: 'reviewer',
-                body: 'Inline review note.',
-                url: 'https://example.test/review/1',
-                createdAt: null,
-              ),
-            ],
-          ),
+          client: _FakeGithubClient(_dashboardWithTaskListBody()),
           repository: 'kingwill101/artisanal',
         ),
       );
@@ -3553,10 +3534,6 @@ Generated tests are ready.
 
   test(
     'focused view gives the selected PR full-width scrollable diff',
-    // Re-enabled 2027-01-02 for cleanup lane: still fails. Left-arrow
-    // panel cycling from the diff view never reaches the
-    // 'Review comments PR #9' panel; _pumpUntil times out.
-    skip: 'left-arrow cycling from focused diff view does not reach Review comments panel; _pumpUntil times out',
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 24);
       addTearDown(() => tester.dispose());
@@ -3587,25 +3564,40 @@ Generated tests are ready.
       expect(tester.view, contains('long change line 001'));
       expect(tester.view, isNot(contains('long change line 040')));
 
+      // Tab order: All comments (0), Commits (1), Files changed (2),
+      // Review comments (3). Left decrements, Right increments.
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      // The Conversation tab renders the body card first; the
+      // 'All comments' heading sits below the fold at this height.
+      // Scroll down in bounded steps until it is revealed.
+      for (var i = 0; i < 15; i++) {
+        tester.pump();
+        if (tester.view.contains('All comments PR #9')) break;
+        tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.down)));
+      }
+      await _pumpUntil(
+        tester,
+        () => tester.view.contains('All comments PR #9'),
+      );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
       await _pumpUntil(
         tester,
         () => tester.view.contains('Review comments PR #9'),
       );
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
-      await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.left)));
+      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
+      for (var i = 0; i < 15; i++) {
+        tester.pump();
+        if (tester.view.contains('All comments PR #9')) break;
+        tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.down)));
+      }
       await _pumpUntil(
         tester,
         () => tester.view.contains('All comments PR #9'),
       );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
       await _pumpUntil(tester, () => tester.view.contains('Commits PR #9'));
-      tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
-      await _pumpUntil(
-        tester,
-        () => tester.view.contains('Review comments PR #9'),
-      );
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.right)));
       await _pumpUntil(
         tester,
@@ -3636,17 +3628,27 @@ Generated tests are ready.
 
   test(
     'v, m, and b load PR review comments, merge info, and labels',
-    // Re-enabled 2027-01-02 for cleanup lane: still fails. Pressing
-    // 'v' never shows the seeded inline review note in this flow;
-    // _pumpUntil times out waiting for 'Inline review note.'.
-    skip: "'v' does not load/show seeded inline review comments in this flow; _pumpUntil times out",
     () async {
       final tester = WidgetTester(screenWidth: 120, screenHeight: 38);
       addTearDown(() => tester.dispose());
 
       await tester.pumpWidget(
         GithubCliDashboard(
-          client: _FakeGithubClient(_sampleDashboard()),
+          client: _FakeGithubClient(
+            _sampleDashboard(),
+            reviewComments: const [
+              GithubPullRequestReviewComment(
+                id: 'review-1',
+                path: 'lib/main.dart',
+                line: 2,
+                side: 'RIGHT',
+                author: 'reviewer',
+                body: 'Inline review note.',
+                url: 'https://example.test/review/1',
+                createdAt: null,
+              ),
+            ],
+          ),
           repository: 'kingwill101/artisanal',
         ),
       );
@@ -3667,6 +3669,9 @@ Generated tests are ready.
       expect(tester.view, contains('manual'));
 
       tester.sendMsg(const tui.KeyMsg(tui.Key(tui.KeyType.escape)));
+      // DialogRoute dismissal completes on the next tick; wait for the
+      // merge pane to pop before sending the next shortcut.
+      await _pumpUntil(tester, () => !tester.view.contains('Merge  #9'));
       tester.sendKey('b');
       await _pumpUntil(tester, () => tester.view.contains('enhancement'));
       expect(tester.view, contains('Labels  PR #9'));
