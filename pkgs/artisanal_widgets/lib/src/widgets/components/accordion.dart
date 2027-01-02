@@ -1,6 +1,6 @@
 import '../animation/animations.dart' show AnimationController, AnimationMixin;
 
-import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
+import 'package:artisanal/runtime.dart' show Cmd;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/focus/focus.dart';
 
@@ -11,6 +11,8 @@ import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import '../theme/theme_scope.dart';
 
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
+
+import '_disclosure_header.dart';
 
 /// An expandable/collapsible section with a header.
 ///
@@ -68,7 +70,6 @@ class Accordion extends StatefulWidget {
 
 class _AccordionState extends State<Accordion> with AnimationMixin {
   late final AnimationController _anim;
-  bool _focused = false;
 
   @override
   void initState() {
@@ -92,53 +93,32 @@ class _AccordionState extends State<Accordion> with AnimationMixin {
     return null;
   }
 
-  void _setFocused(bool value) {
-    if (_focused == value) return;
-    setState(() => _focused = value);
-  }
-
-  Cmd? _handleKey(KeyMsg msg) {
-    final key = msg.key;
-    final isActivate =
-        key.type == .enter || key.type == .space || key.char == ' ';
-    if (!isActivate) return null;
-    return widget.onChanged?.call(!widget.expanded);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = ThemeScope.of(context);
     final titleStyle = copyStyle(theme.bodyMedium)
       ..foreground(theme.onSurface)
       ..bold();
-    if (_focused) titleStyle.underline();
     if (!widget.enabled) titleStyle.dim();
     final chevronStyle = copyStyle(theme.labelMedium)..foreground(theme.muted);
     if (!widget.enabled) chevronStyle.dim();
 
-    Widget header = Row(
-      gap: 1,
-      children: [
-        Text(_anim.value >= 0.5 ? '▾' : '▸', style: chevronStyle),
-        ?widget.leading,
-        Text(widget.title, style: titleStyle),
-      ],
+    final interactive = widget.enabled && widget.onChanged != null;
+    final header = DisclosureHeader(
+      glyph: _anim.value >= 0.5 ? '▾' : '▸',
+      title: widget.title,
+      titleStyle: titleStyle,
+      chevronStyle: chevronStyle,
+      leading: widget.leading,
+      tappable: interactive,
+      wrapFocusable: interactive,
+      onToggle: interactive
+          ? () => widget.onChanged!.call(!widget.expanded)
+          : null,
+      autofocus: widget.autofocus,
+      focusId: widget.focusId,
+      focusController: widget.focusController,
     );
-
-    if (widget.enabled && widget.onChanged != null) {
-      header = GestureDetector(
-        onTap: () => widget.onChanged?.call(!widget.expanded),
-        child: header,
-      );
-      header = Focusable(
-        controller: widget.focusController ?? FocusScope.of(context),
-        focusId: widget.focusId,
-        autofocus: widget.autofocus,
-        onKey: _handleKey,
-        onFocusChange: _setFocused,
-        child: header,
-      );
-    }
 
     final content = Column(
       gap: widget.expanded ? 1 : 0,
