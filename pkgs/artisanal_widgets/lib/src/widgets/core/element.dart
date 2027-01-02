@@ -28,8 +28,7 @@ import 'framework.dart';
 import 'key.dart';
 import '../layout/geometry.dart' show BoxConstraints, HitTestResult;
 import '../rendering/render_object.dart';
-import '../rendering/render_layout.dart'
-    show RenderRow, RenderColumn, FlexParentData;
+import '../rendering/render_layout.dart' show RenderFlex, FlexParentData;
 import '../layout/enums.dart' show FlexFit;
 import '../layout/error_widget.dart' show TUIErrorWidget;
 import '../layout/flexible.dart' show Flexible;
@@ -474,11 +473,7 @@ abstract class Element {
     if (this is StatefulElement) {
       interceptCmd = (this as StatefulElement).state.handleIntercept(msg);
     } else {
-      final (newWidget, cmd) = widget.handleIntercept(msg);
-      if (!identical(newWidget, widget)) {
-        update(newWidget);
-      }
-      interceptCmd = cmd;
+      interceptCmd = widget.handleIntercept(msg);
     }
     if (interceptCmd != null) return interceptCmd;
 
@@ -500,11 +495,7 @@ abstract class Element {
     if (this is StatefulElement) {
       selfCmd = (this as StatefulElement).state.handleUpdate(msg);
     } else {
-      final (newWidget, cmd) = widget.handleUpdate(msg);
-      if (!identical(newWidget, widget)) {
-        update(newWidget);
-      }
-      selfCmd = cmd;
+      selfCmd = widget.handleUpdate(msg);
     }
 
     if (selfCmd != null) {
@@ -1236,7 +1227,7 @@ class RenderObjectElement extends Element {
   }
 
   void _syncRenderChildren({required DegradationLevel degradationLevel}) {
-    if (renderObject is RenderRow || renderObject is RenderColumn) {
+    if (renderObject is RenderFlex) {
       final flexChildren = <RenderObject>[];
       final flexData = <RenderObject, FlexParentData>{};
 

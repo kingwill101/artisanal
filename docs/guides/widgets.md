@@ -487,7 +487,7 @@ class _CounterState extends State<Counter> {
 | Feature | TEA `Model` | `Widget` / `StatefulWidget` |
 |---------|-------------|-----------------------------|
 | Message handling | Override `update(Msg)` directly | Override `handleUpdate(Msg)`; base `update()` fans out to children automatically |
-| State update | Return a new model instance | Return `(this, null)` from `handleUpdate`; for `StatefulWidget`, call `setState(() { ... })` |
+| State update | Return a new model instance | Return `null` from `handleUpdate` (mutate in place); for `StatefulWidget`, call `setState(() { ... })` |
 | Runner | `runProgram(model)` | `runWidgetApp(WidgetApp(root))` or `runWidgetApp(ArtisanalApp(...))` |
 | `view()` return type | `String` or `View` (ANSI output) | `Widget` subtree (further traversed by element tree); `StatelessWidget.build()` returns a `Widget` |
 | Theme access | Manual | Built-in `theme` getter; `BuildContext` for `InheritedWidget` ancestors |
@@ -567,23 +567,23 @@ class MyWidget extends Widget {
   int count = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     return switch (msg) {
       KeyMsg(key: Key(type: KeyType.up)) => _increment(),
       KeyMsg(key: Key(type: KeyType.down)) => _decrement(),
-      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => (this, Cmd.quit()),
-      _ => (this, null),
+      KeyMsg(key: Key(type: KeyType.runes, runes: [0x71])) => Cmd.quit(),
+      _ => null,
     };
   }
 
-  (Widget, Cmd?) _increment() {
+  Cmd? _increment() {
     count++;
-    return (this, null);
+    return null;
   }
 
-  (Widget, Cmd?) _decrement() {
+  Cmd? _decrement() {
     count--;
-    return (this, null);
+    return null;
   }
 }
 ```
@@ -2695,12 +2695,14 @@ class Counter extends Widget {
   int count = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    return switch (msg) {
-      KeyMsg(key: Key(type: KeyType.up)) => (this..count++, null),
-      KeyMsg(key: Key(type: KeyType.down)) => (this..count--, null),
-      _ => (this, null),
-    };
+  Cmd? handleUpdate(Msg msg) {
+    switch (msg) {
+      case KeyMsg(key: Key(type: KeyType.up)):
+        count++;
+      case KeyMsg(key: Key(type: KeyType.down)):
+        count--;
+    }
+    return null;
   }
 
   @override
@@ -2932,10 +2934,10 @@ class Parent extends Widget {
   List<Widget> get children => [child1, child2];
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     // This runs AFTER child1 and child2 have handled the message
     print('Parent handling: $msg');
-    return (this, null);
+    return null;
   }
 }
 ```
@@ -2969,20 +2971,16 @@ class TextInput extends Widget with FocusableWidget {
   }
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    if (!focused) return (this, null);
+  Cmd? handleUpdate(Msg msg) {
+    if (!focused) return null;
 
-    return switch (msg) {
-      KeyMsg(key: Key(type: KeyType.runes, :final runes)) => (
-        this..value += String.fromCharCodes(runes),
-        null,
-      ),
-      KeyMsg(key: Key(type: KeyType.backspace)) when value.isNotEmpty => (
-        this..value = value.substring(0, value.length - 1),
-        null,
-      ),
-      _ => (this, null),
-    };
+    switch (msg) {
+      case KeyMsg(key: Key(type: KeyType.runes, :final runes)):
+        value += String.fromCharCodes(runes);
+      case KeyMsg(key: Key(type: KeyType.backspace)) when value.isNotEmpty:
+        value = value.substring(0, value.length - 1);
+    }
+    return null;
   }
 
   @override
@@ -3070,7 +3068,7 @@ Widgets commonly handle these message types:
 
 ```dart
 @override
-(Widget, Cmd?) handleUpdate(Msg msg) {
+Cmd? handleUpdate(Msg msg) {
   return switch (msg) {
     // Keyboard
     KeyMsg(key: Key(type: KeyType.enter)) => _submit(),
@@ -3079,7 +3077,7 @@ Widgets commonly handle these message types:
     KeyMsg(key: Key(type: KeyType.down)) => _moveDown(),
     
     // Runtime interrupt
-    InterruptMsg() => (this, Cmd.quit()),
+    InterruptMsg() => Cmd.quit(),
     
     // Window resize
     WindowSizeMsg(:final width, :final height) => _resize(width, height),
@@ -3093,7 +3091,7 @@ Widgets commonly handle these message types:
     // Background color detected
     BackgroundColorMsg(:final hex) => _updateTheme(hex),
     
-    _ => (this, null),
+    _ => null,
   };
 }
 ```
@@ -3232,7 +3230,7 @@ class MyWidget extends Widget {
   Cmd? handleInit() => null;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) => (this, null);
+  Cmd? handleUpdate(Msg msg) => null;
 
   @override
   Object view() => '';

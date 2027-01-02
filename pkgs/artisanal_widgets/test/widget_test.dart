@@ -29,16 +29,19 @@ void main() {
   });
 
   group('Widget message forwarding', () {
-    test('plain update does not forward to children (element dispatch owns it)', () {
-      final child = _CounterWidget();
-      final parent = _ParentWidget(children: [child]);
+    test(
+      'plain update does not forward to children (element dispatch owns it)',
+      () {
+        final child = _CounterWidget();
+        final parent = _ParentWidget(children: [child]);
 
-      expect(child.updateCount, equals(0));
+        expect(child.updateCount, equals(0));
 
-      parent.update(const _TestMsg());
+        parent.update(const _TestMsg());
 
-      expect(child.updateCount, equals(0));
-    });
+        expect(child.updateCount, equals(0));
+      },
+    );
 
     test('plain update returns only own handler command', () {
       final child = _CmdWidget();
@@ -316,9 +319,9 @@ class _CounterWidget extends Widget {
   int updateCount = 0;
 
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
+  Cmd? handleUpdate(Msg msg) {
     updateCount++;
-    return (this, null);
+    return null;
   }
 
   @override
@@ -327,8 +330,8 @@ class _CounterWidget extends Widget {
 
 class _CmdWidget extends Widget {
   @override
-  (Widget, Cmd?) handleUpdate(Msg msg) {
-    return (this, Cmd.none());
+  Cmd? handleUpdate(Msg msg) {
+    return Cmd.none();
   }
 
   @override

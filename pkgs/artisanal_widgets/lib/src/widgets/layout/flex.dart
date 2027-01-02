@@ -28,42 +28,24 @@ class Flex extends MultiChildRenderObjectWidget {
   final int? mainAxisExtent;
   final int? crossAxisExtent;
 
-  bool get _isRow => direction == Axis.horizontal;
-
   @override
   RenderObject createRenderObject() {
-    return _isRow
-        ? RenderRow(
-            gap: gap,
-            mainAxisAlignment: mainAxisAlignment,
-            crossAxisAlignment: crossAxisAlignment,
-            mainAxisSize: mainAxisSize,
-            mainAxisExtent: mainAxisExtent,
-            crossAxisExtent: crossAxisExtent,
-          )
-        : RenderColumn(
-            gap: gap,
-            mainAxisAlignment: mainAxisAlignment,
-            crossAxisAlignment: crossAxisAlignment,
-            mainAxisSize: mainAxisSize,
-            mainAxisExtent: mainAxisExtent,
-            crossAxisExtent: crossAxisExtent,
-          );
+    return RenderFlex(
+      direction: direction,
+      gap: gap,
+      mainAxisAlignment: mainAxisAlignment,
+      crossAxisAlignment: crossAxisAlignment,
+      mainAxisSize: mainAxisSize,
+      mainAxisExtent: mainAxisExtent,
+      crossAxisExtent: crossAxisExtent,
+    );
   }
 
   @override
   void updateRenderObject(RenderObject renderObject) {
-    if (renderObject is RenderRow) {
+    if (renderObject is RenderFlex) {
       renderObject
-        ..gap = gap
-        ..mainAxisAlignment = mainAxisAlignment
-        ..crossAxisAlignment = crossAxisAlignment
-        ..mainAxisSize = mainAxisSize
-        ..mainAxisExtent = mainAxisExtent
-        ..crossAxisExtent = crossAxisExtent;
-    }
-    if (renderObject is RenderColumn) {
-      renderObject
+        ..direction = direction
         ..gap = gap
         ..mainAxisAlignment = mainAxisAlignment
         ..crossAxisAlignment = crossAxisAlignment

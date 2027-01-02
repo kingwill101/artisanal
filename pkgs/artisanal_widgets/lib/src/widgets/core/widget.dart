@@ -168,13 +168,13 @@ abstract class Widget implements Model {
     if (msg is BackgroundColorMsg) {
       updateThemeFromBackground(msg.hex);
     }
-    return handleUpdate(msg);
+    return (this, handleUpdate(msg));
   }
 
   /// Override this to handle messages before they reach children.
   ///
   /// Return a [Cmd] to intercept the message.
-  (Widget, Cmd?) handleIntercept(Msg msg) => (this, null);
+  Cmd? handleIntercept(Msg msg) => null;
 
   /// Override this to handle messages specific to this widget.
   ///
@@ -182,14 +182,14 @@ abstract class Widget implements Model {
   ///
   /// ```dart
   /// @override
-  /// (Widget, Cmd?) handleUpdate(Msg msg) {
+  /// Cmd? handleUpdate(Msg msg) {
   ///   return switch (msg) {
   ///     KeyMsg(key: Key(type: KeyType.enter)) => _submit(),
-  ///     _ => (this, null),
+  ///     _ => null,
   ///   };
   /// }
   /// ```
-  (Widget, Cmd?) handleUpdate(Msg msg) => (this, null);
+  Cmd? handleUpdate(Msg msg) => null;
 
   /// Renders the widget to a string or View.
   ///
