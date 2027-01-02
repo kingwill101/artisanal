@@ -31,6 +31,7 @@ class Frame extends StatelessWidget {
     this.border,
     this.borderColor,
     this.style,
+    this.hasDarkBackground,
     super.key,
   });
 
@@ -42,6 +43,14 @@ class Frame extends StatelessWidget {
   final Border? border;
   final Color? borderColor;
   final Style? style;
+
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
 
   @override
   List<Widget> get children => [child];
@@ -66,7 +75,11 @@ class Frame extends StatelessWidget {
 
     Widget content = child;
     if (effectiveForeground != null) {
-      content = Tint(color: effectiveForeground, child: content);
+      content = Tint(
+        color: effectiveForeground,
+        hasDarkBackground: hasDarkBackground,
+        child: content,
+      );
     }
 
     return Container(
@@ -74,6 +87,7 @@ class Frame extends StatelessWidget {
       margin: margin ?? styleMargin,
       decoration: decoration,
       foreground: effectiveBorderColor,
+      hasDarkBackground: hasDarkBackground,
       child: content,
     );
   }

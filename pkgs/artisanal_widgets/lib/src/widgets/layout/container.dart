@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/runtime.dart';
 
+import '../core/element.dart' show elementOf;
 import '../rendering/render_object.dart';
 import '_layout_utils.dart';
 import 'geometry.dart';
@@ -66,6 +67,7 @@ class RenderContainer extends RenderBox {
     this.alignment,
     this.align = HorizontalAlign.left,
     this.verticalAlign = VerticalAlign.top,
+    this.hasDarkBackground,
   });
 
   EdgeInsets? padding;
@@ -80,6 +82,12 @@ class RenderContainer extends RenderBox {
   Alignment? alignment;
   HorizontalAlign align;
   VerticalAlign verticalAlign;
+  bool? hasDarkBackground;
+
+  bool get _resolvedHasDarkBackground => resolveHasDarkBackground(
+    override: hasDarkBackground,
+    renderObject: this,
+  );
 
   String? _lastPaint;
   Object? _lastPaintKey;
@@ -284,7 +292,7 @@ class RenderContainer extends RenderBox {
       alignment,
       align,
       verticalAlign,
-      brightnessOf(this),
+      _resolvedHasDarkBackground,
     );
 
     final cached = _lastPaint;
@@ -304,7 +312,7 @@ class RenderContainer extends RenderBox {
       alignment: alignment,
       align: align,
       verticalAlign: verticalAlign,
-      hasDarkBackground: brightnessOf(this),
+      hasDarkBackground: _resolvedHasDarkBackground,
     );
     _lastPaint = rendered;
     _lastPaintKey = key;
@@ -328,6 +336,7 @@ class Container extends SingleChildRenderObjectWidget {
     this.alignment,
     this.align = HorizontalAlign.left,
     this.verticalAlign = VerticalAlign.top,
+    this.hasDarkBackground,
   });
 
   final EdgeInsets? padding;
@@ -342,6 +351,14 @@ class Container extends SingleChildRenderObjectWidget {
   final Alignment? alignment;
   final HorizontalAlign align;
   final VerticalAlign verticalAlign;
+
+  /// Explicit ambient brightness override for adaptive colors.
+  ///
+  /// When null (the default), brightness resolves from the element
+  /// chain at layout/paint time, falling back to dark when detached.
+  /// Set this when rendering detached via [view] (no element tree)
+  /// under a known light background.
+  final bool? hasDarkBackground;
 
   @override
   RenderObject createRenderObject() {
@@ -358,6 +375,7 @@ class Container extends SingleChildRenderObjectWidget {
       alignment: alignment,
       align: align,
       verticalAlign: verticalAlign,
+      hasDarkBackground: hasDarkBackground,
     );
   }
 
@@ -376,7 +394,8 @@ class Container extends SingleChildRenderObjectWidget {
       ..foregroundDecoration = foregroundDecoration
       ..alignment = alignment
       ..align = align
-      ..verticalAlign = verticalAlign;
+      ..verticalAlign = verticalAlign
+      ..hasDarkBackground = hasDarkBackground;
   }
 
   @override
@@ -398,6 +417,10 @@ class Container extends SingleChildRenderObjectWidget {
       alignment: alignment,
       align: align,
       verticalAlign: verticalAlign,
+      hasDarkBackground: resolveHasDarkBackground(
+        override: hasDarkBackground,
+        element: elementOf(this),
+      ),
     );
   }
 }
