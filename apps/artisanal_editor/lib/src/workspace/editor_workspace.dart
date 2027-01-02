@@ -364,6 +364,7 @@ final class EditorBuffer {
     final start = change.startOffset;
     final oldEnd = change.oldEndOffset;
     final shifted = <TextDecorationRange>[];
+    var unchanged = true;
     for (final range in current) {
       final s = range.startOffset;
       final e = range.endOffset;
@@ -380,15 +381,25 @@ final class EditorBuffer {
         newEnd = e > oldEnd ? e + delta : start + change.insertedLength;
       }
       if (newEnd > newStart) {
-        shifted.add(
-          TextDecorationRange(
-            startOffset: newStart,
-            endOffset: newEnd,
-            styleKey: range.styleKey,
-          ),
-        );
+        // Ranges are immutable; reuse the instance when the edit
+        // does not move it so unchanged prefixes cost no allocation.
+        if (newStart == s && newEnd == e) {
+          shifted.add(range);
+        } else {
+          unchanged = false;
+          shifted.add(
+            TextDecorationRange(
+              startOffset: newStart,
+              endOffset: newEnd,
+              styleKey: range.styleKey,
+            ),
+          );
+        }
+      } else {
+        unchanged = false;
       }
     }
+    if (unchanged) return;
     controller.setDecorationLayer(
       _treeSitterDecorationLayer,
       shifted,

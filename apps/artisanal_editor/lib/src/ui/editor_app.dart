@@ -5606,6 +5606,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
   }
 
   runtime.Cmd _dismissPalette() {
+    _palettePreviewCache.clear();
     _updateConfig(_config.copyWith(paletteOpen: false));
     setState(() => _activity = 'Ready');
     _focus.requestFocus('editor');
@@ -5614,6 +5615,7 @@ class _EditorScreenState extends w.State<EditorScreen> {
 
   runtime.Cmd? _selectPaletteItem(CommandPaletteItem item) {
     final payload = item.payload;
+    _palettePreviewCache.clear();
     _updateConfig(_config.copyWith(paletteOpen: false));
     _focus.requestFocus('editor');
     return switch (payload) {

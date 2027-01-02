@@ -1486,6 +1486,35 @@ void main() {
         expect(fifth, contains('\x1b[38;5;10mz'));
       });
 
+      test('in-range decoration clamp returns the same instance', () {
+        final range = TextDecorationRange(
+          startOffset: 2,
+          endOffset: 5,
+          styleKey: 'syntax',
+        );
+        expect(range.normalized(), same(range));
+        expect(range.clamp(10), same(range));
+
+        final clamped =
+            TextDecorationRange(
+              startOffset: 2,
+              endOffset: 50,
+              styleKey: 'syntax',
+            ).clamp(10);
+        expect(clamped.startOffset, 2);
+        expect(clamped.endOffset, 10);
+
+        final reversed = TextDecorationRange(
+          startOffset: 5,
+          endOffset: 2,
+          styleKey: 'syntax',
+        );
+        expect(reversed.normalized().startOffset, 2);
+        expect(reversed.normalized().endOffset, 5);
+        expect(reversed.clamp(10).startOffset, 2);
+        expect(reversed.clamp(10).endOffset, 5);
+      });
+
       test(
         'renders configured whole-line decorations and active-line layer',
         () {

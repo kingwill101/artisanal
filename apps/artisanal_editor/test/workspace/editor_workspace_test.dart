@@ -207,6 +207,83 @@ void main() {
       expect(buffer.controller.diagnostics, hasLength(1));
     },
   );
+  test(
+    'edits keep unchanged prefix decoration ranges identical when shifting',
+    () async {
+      final path = p.join(sandbox.path, 'main.dart');
+      await File(path).writeAsString('void main() { foo(); }\n');
+      final files = await repository.discover(sandbox.path);
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: const _TwoRangeSyntaxHighlighter(),
+      );
+      addTearDown(workspace.dispose);
+
+      final buffer = await workspace.open(files.single);
+      await Future<void>.delayed(Duration.zero);
+      final before = buffer.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(before, hasLength(2));
+
+      // Insert between the ranges: the first (0..4) is before the
+      // edit and keeps its instance; the second shifts by +2.
+      buffer.controller.setCursor(0, 10);
+      buffer.controller.dispatch(EditorCommandIds.insertText, argument: 'ab');
+      final after = buffer.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(after, hasLength(2));
+      expect(after[0], same(before[0]));
+      expect(after[0].startOffset, 0);
+      expect(after[0].endOffset, 4);
+      expect(after[1], isNot(same(before[1])));
+      expect(after[1].startOffset, 16);
+      expect(after[1].endOffset, 19);
+    },
+  );
+
+  test(
+    'edits after every decoration range leave all instances identical',
+    () async {
+      final path = p.join(sandbox.path, 'main.dart');
+      await File(path).writeAsString('void main() { foo(); }\n');
+      final files = await repository.discover(sandbox.path);
+      final workspace = EditorWorkspace(
+        root: sandbox.path,
+        files: files,
+        repository: repository,
+        syntaxHighlighter: const _TwoRangeSyntaxHighlighter(),
+      );
+      addTearDown(workspace.dispose);
+
+      final buffer = await workspace.open(files.single);
+      await Future<void>.delayed(Duration.zero);
+      final before = buffer.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(before, hasLength(2));
+
+      // Insert after both ranges: nothing shifts, so the layer is
+      // left with the very same range instances.
+      buffer.controller.setCursor(0, 20);
+      buffer.controller.dispatch(EditorCommandIds.insertText, argument: 'ab');
+      final after = buffer.controller.decorationsForLayer(
+        'artisanal-editor.tree-sitter',
+      );
+      expect(after, hasLength(2));
+      for (var i = 0; i < before.length; i++) {
+        expect(after[i], same(before[i]));
+      }
+      expect(after.map((r) => (r.startOffset, r.endOffset)).toList(), [
+        (0, 4),
+        (14, 17),
+      ]);
+    },
+  );
+
   test('createFile creates nested files and refreshes discovery', () async {
     final path = p.join(sandbox.path, 'main.dart');
     await File(path).writeAsString('void main() {}\n');
@@ -390,6 +467,32 @@ final class _FakeSyntaxHighlighter implements EditorSyntaxHighlighter {
         startOffset: 0,
         endOffset: 4,
         styleKey: 'syntax.keyword',
+      ),
+    ];
+  }
+}
+
+final class _TwoRangeSyntaxHighlighter implements EditorSyntaxHighlighter {
+  const _TwoRangeSyntaxHighlighter();
+
+  @override
+  bool supports(String languageId) => languageId == 'dart';
+
+  @override
+  Future<List<TextDecorationRange>> highlight({
+    required String languageId,
+    required TextDocument document,
+  }) async {
+    return const [
+      TextDecorationRange(
+        startOffset: 0,
+        endOffset: 4,
+        styleKey: 'syntax.keyword',
+      ),
+      TextDecorationRange(
+        startOffset: 14,
+        endOffset: 17,
+        styleKey: 'syntax.function',
       ),
     ];
   }
