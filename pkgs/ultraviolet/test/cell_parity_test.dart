@@ -151,6 +151,22 @@ void main() {
       expect(second.content, '\u0075\u0304');
     });
 
+    test('releasing the last grapheme reference drops the slot payload', () {
+      final cell = Cell(content: '\u0061\u0308', width: 1);
+      final id = cell.pooledContentId!;
+
+      expect(debugGraphemePayload(id), '\u0061\u0308');
+
+      cell.dispose();
+      expect(debugGraphemeRefCount(id), 0);
+      expect(debugGraphemePayload(id), isEmpty);
+
+      final second = Cell(content: '\u0075\u0304', width: 1);
+      addTearDown(second.dispose);
+      expect(debugGraphemePayload(id), isEmpty);
+      expect(debugGraphemePayload(second.pooledContentId!), '\u0075\u0304');
+    });
+
     test('encodes grapheme width in pooled ids', () {
       final wide = Cell(content: '👩‍💻', width: 2);
       final combining = Cell(content: '\u0065\u0301', width: 1);

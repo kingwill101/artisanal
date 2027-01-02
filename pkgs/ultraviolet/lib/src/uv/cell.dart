@@ -200,19 +200,34 @@ final class UvStyle {
     this.underlineColor,
     this.underline = UnderlineStyle.none,
     this.attrs = 0,
-  });
+  }) : _cachedPackedKey = null;
+
+  // copyWith precomputes the fingerprint (the SGR-parsing hot path);
+  // styles from the const constructor above compute it on demand.
+  // A lazy field cannot back this cache: a late final field is not
+  // allowed in a class with a const constructor, and the public const
+  // constructor (used in default values everywhere) must stay const.
+  const UvStyle._withPackedKey({
+    this.fg,
+    this.bg,
+    this.underlineColor,
+    this.underline = UnderlineStyle.none,
+    this.attrs = 0,
+    required int packedKey,
+  }) : _cachedPackedKey = packedKey;
 
   final UvColor? fg;
   final UvColor? bg;
   final UvColor? underlineColor;
   final UnderlineStyle underline;
   final int attrs;
+  final int? _cachedPackedKey;
 
   /// A compact metadata fingerprint for this style.
   ///
   /// Hash collisions are possible, so callers using this as a cache key must
   /// still validate [UvStyle] equality before reusing a value.
-  int get packedKey => _styleFingerprint(this);
+  int get packedKey => _cachedPackedKey ?? _styleFingerprint(this);
 
   /// Whether this style has no attributes or colors set.
   bool get isZero =>
@@ -233,14 +248,26 @@ final class UvStyle {
     UnderlineStyle? underline,
     int? attrs,
   }) {
-    return UvStyle(
-      fg: clearFg ? null : (fg ?? this.fg),
-      bg: clearBg ? null : (bg ?? this.bg),
-      underlineColor: clearUnderlineColor
-          ? null
-          : (underlineColor ?? this.underlineColor),
-      underline: underline ?? this.underline,
-      attrs: attrs ?? this.attrs,
+    final resolvedFg = clearFg ? null : (fg ?? this.fg);
+    final resolvedBg = clearBg ? null : (bg ?? this.bg);
+    final resolvedUnderlineColor = clearUnderlineColor
+        ? null
+        : (underlineColor ?? this.underlineColor);
+    final resolvedUnderline = underline ?? this.underline;
+    final resolvedAttrs = attrs ?? this.attrs;
+    return UvStyle._withPackedKey(
+      fg: resolvedFg,
+      bg: resolvedBg,
+      underlineColor: resolvedUnderlineColor,
+      underline: resolvedUnderline,
+      attrs: resolvedAttrs,
+      packedKey: _styleFingerprintOf(
+        resolvedFg,
+        resolvedBg,
+        resolvedUnderlineColor,
+        resolvedUnderline,
+        resolvedAttrs,
+      ),
     );
   }
 
@@ -884,7 +911,16 @@ final class _GraphemePool {
     entry.refCount--;
     if (entry.refCount > 0) return;
     final slotIndex = _decodeSlotIndex(id);
-    _idsByKey.remove((value: entry.value, width: entry.width));
+    final releasedValue = entry.value;
+    if (releasedValue != null) {
+      _idsByKey.remove((value: releasedValue, width: entry.width));
+    }
+    // Keep only the identity needed to reject stale ids and to continue
+    // the slot generation sequence on reuse (mirrors
+    // _LinkRegistry.release). The string can be large and must not
+    // remain reachable through an idle slot; _entryForId already
+    // rejects refCount <= 0, and intern overwrites the slot anyway.
+    entry.value = null;
     _slots[slotIndex] = entry;
     _freeSlots.add(slotIndex);
   }
@@ -933,7 +969,8 @@ final class _GraphemeEntry {
     required this.refCount,
   });
 
-  final String value;
+  // Null once the last reference is released; see _GraphemePool.release.
+  String? value;
   final int width;
   final int generation;
   int refCount;
@@ -1178,6 +1215,23 @@ int debugGraphemeGeneration(int id) => _graphemePool.generation(id);
 /// Returns the encoded grapheme width for [id].
 int debugGraphemeWidth(int id) => _graphemePool.encodedWidth(id);
 
+/// Returns the payload still held by the slot for [id], or an empty string.
+///
+/// Unlike live resolution, this inspects released entries too, so
+/// regression tests can detect payloads retained after the last release
+/// (mirrors [debugLinkPayload]).
+String debugGraphemePayload(int id) {
+  final slot = _graphemePool.slot(id);
+  if (slot < 0 || slot >= _graphemePool._slots.length) return '';
+  final entry = _graphemePool._slots[slot];
+  if (entry == null) return '';
+  if (entry.generation != _graphemePool.generation(id) ||
+      entry.width != _graphemePool.encodedWidth(id)) {
+    return '';
+  }
+  return entry.value ?? '';
+}
+
 /// Returns the pooled link refcount for [id].
 ///
 /// This is exposed for targeted regression tests.
@@ -1263,10 +1317,24 @@ int? _trySingleScalar(String value) {
 
 int _mixHash(int a, int b) => 0x1fffffff & (a * 31 + b);
 
-int _styleFingerprint(UvStyle style) {
-  var hash = _mixHash(0, style.fg?.hashCode ?? 0);
-  hash = _mixHash(hash, style.bg?.hashCode ?? 0);
-  hash = _mixHash(hash, style.underlineColor?.hashCode ?? 0);
-  hash = _mixHash(hash, style.underline.index);
-  return _mixHash(hash, style.attrs);
+int _styleFingerprint(UvStyle style) => _styleFingerprintOf(
+  style.fg,
+  style.bg,
+  style.underlineColor,
+  style.underline,
+  style.attrs,
+);
+
+int _styleFingerprintOf(
+  UvColor? fg,
+  UvColor? bg,
+  UvColor? underlineColor,
+  UnderlineStyle underline,
+  int attrs,
+) {
+  var hash = _mixHash(0, fg?.hashCode ?? 0);
+  hash = _mixHash(hash, bg?.hashCode ?? 0);
+  hash = _mixHash(hash, underlineColor?.hashCode ?? 0);
+  hash = _mixHash(hash, underline.index);
+  return _mixHash(hash, attrs);
 }

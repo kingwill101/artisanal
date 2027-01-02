@@ -799,8 +799,37 @@ abstract final class Ansi {
 
   /// Calculates the visible width of a string (excluding ANSI sequences).
   static int visibleLength(String text) {
-    final stripped = _stringForVisibleMeasurement(text);
-    return maxLineWidth(stripped);
+    // Fast path: every ansiPattern alternative starts with ESC or a C1
+    // introducer, so with neither present the regex replacement below is
+    // the identity (Kitty/Sixel display widths also start with ESC/C1).
+    // Pure ASCII then reduces to counting printable units per line:
+    // stringWidth counts 0x20-0x7E as 1 and all other ASCII (tab, CR,
+    // BEL, DEL, ...) as 0, and maxLineWidth only splits on '\n' (a lone
+    // '\r' stays in its line at width 0, so CRLF normalization cannot
+    // change the maximum). Non-ASCII without ESC/C1 delegates to the
+    // same maxLineWidth the regex path feeds, preserving grapheme
+    // widths (CJK, ZWJ emoji, combining marks) exactly.
+    var maxWidth = 0;
+    var lineWidth = 0;
+    var isAscii = true;
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu == 0x1b || (cu >= 0x80 && cu <= 0x9f)) {
+        return maxLineWidth(_stringForVisibleMeasurement(text));
+      }
+      if (cu >= 0x80) {
+        isAscii = false;
+        continue;
+      }
+      if (cu == 0x0a) {
+        if (lineWidth > maxWidth) maxWidth = lineWidth;
+        lineWidth = 0;
+      } else if (cu >= 0x20 && cu < 0x7f) {
+        lineWidth++;
+      }
+    }
+    if (!isAscii) return maxLineWidth(text);
+    return lineWidth > maxWidth ? lineWidth : maxWidth;
   }
 
   static String _stringForVisibleMeasurement(String text) {
