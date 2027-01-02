@@ -1498,6 +1498,25 @@ class _AppWidgetState extends tui.State<AppWidget> {
     });
   }
 
+  // Page keys scroll the gallery body even when an embedded editor
+  // could consume them for its own paging: intercept before children
+  // so nested scrollables don't starve the outer gallery scroll.
+  @override
+  runtime.Cmd? handleIntercept(runtime.Msg msg) {
+    if (msg is runtime.KeyMsg && !_paletteOpen) {
+      final viewport = _bodyScroll.viewportExtent;
+      if (msg.key.type == runtime.KeyType.pageDown) {
+        _bodyScroll.jumpTo(_bodyScroll.offset + viewport);
+        return runtime.Cmd.none();
+      }
+      if (msg.key.type == runtime.KeyType.pageUp) {
+        _bodyScroll.jumpTo(_bodyScroll.offset - viewport);
+        return runtime.Cmd.none();
+      }
+    }
+    return null;
+  }
+
   @override
   runtime.Cmd? handleUpdate(runtime.Msg msg) {
     if (msg is runtime.KeyMsg) {

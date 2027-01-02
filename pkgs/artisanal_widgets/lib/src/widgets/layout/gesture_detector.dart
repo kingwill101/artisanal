@@ -198,7 +198,10 @@ class _GestureDetectorState extends State<GestureDetector> {
 
   void _captureMouse() {
     if (!widget.captureMouse) return;
-    elementOf(widget)?.captureMouse();
+    // First capture wins (innermost detector keeps the release feed,
+    // so ancestor tap detectors stay silent); drag detectors steal
+    // so move/release routing reaches their recognizers.
+    elementOf(widget)?.captureMouse(steal: _hasDragCallbacks);
   }
 
   void _releaseMouse() {
@@ -440,16 +443,16 @@ class _GestureDetectorState extends State<GestureDetector> {
         break;
     }
 
-    // Press/release consumption stops bubbling; motion (hover, drag
-    // updates) and wheel keep returning null so they still propagate.
-    // Non-capturing detectors (e.g. the transparent wrapper Focusable
-    // installs for keyboard focus) never claim the gesture, so an
-    // ancestor detector still receives its pointer feeds.
+    // Release consumption stops bubbling; press must NOT consume:
+    // ancestors still need the press feed (Focusable tap-to-focus,
+    // drag start). Consuming press here starved the outer Focusable
+    // wrapper around Button, so taps stopped focusing buttons.
+    // Motion (hover, drag updates) and wheel keep returning null so
+    // they still propagate. Non-capturing detectors (e.g. the
+    // transparent wrapper Focusable installs) never claim the gesture.
     final handled = _takeHandled();
     final consumptionHandled =
-        widget.captureMouse &&
-        (event.action == MouseAction.press ||
-            event.action == MouseAction.release);
+        widget.captureMouse && event.action == MouseAction.release;
     return _batchCmds(cmds, handled: consumptionHandled && handled);
   }
 

@@ -204,8 +204,8 @@ abstract class Element {
   }
 
   /// Captures mouse events for this element subtree.
-  void captureMouse() {
-    _owner?.captureMouse(this);
+  void captureMouse({bool steal = false}) {
+    _owner?.captureMouse(this, steal: steal);
   }
 
   /// Releases mouse capture for this element subtree.

@@ -169,7 +169,17 @@ class BuildOwner {
   }
 
   /// Routes subsequent mouse messages to [element].
-  void captureMouse(Element element) {
+  ///
+  /// First capture wins while a capture is active, so the innermost
+  /// detector on a press keeps the release feed; pass [steal] when the
+  /// caller is a drag detector that must own the gesture even if an
+  /// inner tap-only detector captured first.
+  void captureMouse(Element element, {bool steal = false}) {
+    if (_mouseCapture != null &&
+        !identical(_mouseCapture, element) &&
+        !steal) {
+      return;
+    }
     _mouseCapture = element;
   }
 
