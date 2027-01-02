@@ -173,9 +173,13 @@ void main() {
       focus.requestFocus('accordion-header');
       tester.pump();
       tester.sendSpecialKey(KeyType.enter);
+      // Content height animates in (measured reveal); settle before
+      // asserting painted output, as in expandable_test.
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(tester.find.text('Body text'), isTrue);
 
       tester.sendSpecialKey(KeyType.enter);
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(tester.find.text('Body text'), isFalse);
     });
   });
