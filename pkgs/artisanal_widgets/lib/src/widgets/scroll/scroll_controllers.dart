@@ -30,6 +30,86 @@ abstract class ScrollController {
   void removeListener(void Function() listener);
 }
 
+/// Default [ScrollController.animateTo] behavior: instant.
+///
+/// This is an extension rather than a concrete method on [ScrollController]
+/// because [ScrollController] implementers outside this library must keep
+/// compiling unchanged. [WidgetScrollController] declares an instance
+/// `animateTo` with the same signature, which shadows this extension for
+/// receivers statically typed as [WidgetScrollController]; callers holding
+/// the controller as [ScrollController] get the instant fallback.
+extension ScrollControllerAnimateTo on ScrollController {
+  /// Jumps instantly to [target], clamped to the scroll range.
+  ///
+  /// Returns null: no animation is scheduled.
+  Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    Curve curve = Curves.easeOut,
+  }) {
+    jumpTo(target.clamp(0, maxOffset));
+    return null;
+  }
+}
+
+/// Message delivered on each frame of a [WidgetScrollController.animateTo]
+/// animation.
+///
+/// Carries the controller identity and a generation tag so stale ticks from
+/// a cancelled or replaced animation are ignored. Hosts forward matching
+/// ticks to [WidgetScrollController.handleAnimateTick] from `handleUpdate`.
+class ScrollAnimateTickMsg extends Msg {
+  const ScrollAnimateTickMsg(
+    this.controller,
+    this.time, {
+    required this.generation,
+  });
+
+  /// The controller whose animation this tick belongs to.
+  final WidgetScrollController controller;
+
+  /// Wall-clock time of the tick, used to compute animation progress.
+  final DateTime time;
+
+  /// Identifies the animation run that scheduled this tick.
+  ///
+  /// Ticks with an obsolete generation are ignored after an animation is
+  /// cancelled or replaced.
+  final int generation;
+
+  @override
+  String toString() => 'ScrollAnimateTickMsg($controller, $time, $generation)';
+}
+
+/// In-flight [WidgetScrollController.animateTo] animation state.
+class _ScrollAnimation {
+  _ScrollAnimation({
+    required this.from,
+    required this.to,
+    required this.generation,
+    required this.duration,
+    required this.curve,
+  });
+
+  /// Offset the animation started from.
+  final int from;
+
+  /// Clamped target offset.
+  final int to;
+
+  /// Generation tag carried by this animation's ticks.
+  final int generation;
+
+  /// Total animation duration.
+  final Duration duration;
+
+  /// Easing curve applied to elapsed progress.
+  final Curve curve;
+
+  /// Time of the first tick; null until that tick arrives.
+  DateTime? start;
+}
+
 /// A simple [ScrollController] for use with [SingleChildScrollView],
 /// [SingleChildScrollView], and [ListView].
 ///
@@ -67,6 +147,15 @@ class WidgetScrollController implements ScrollController {
   /// When true, scrolls to the bottom (maxOffset) on the next updateMetrics
   /// call that has non-zero content. Auto-cleared after the jump.
   bool autoScrollToBottom = false;
+
+  /// When true, [animateTo] snaps instantly instead of animating.
+  ///
+  /// Hosts set this from the ambient reduced-motion policy; users may also
+  /// set it directly.
+  bool disableAnimations = false;
+
+  _ScrollAnimation? _animation;
+  int _animationGeneration = 0;
 
   // ---- Selection state ----
 
@@ -243,6 +332,11 @@ class WidgetScrollController implements ScrollController {
 
   @override
   bool scrollBy(int delta) {
+    _cancelAnimation();
+    return _scrollByInternal(delta);
+  }
+
+  bool _scrollByInternal(int delta) {
     if (delta == 0) return false;
     final before = _scroll.offset;
     if (!_scroll.scrollBy(delta)) {
@@ -262,6 +356,11 @@ class WidgetScrollController implements ScrollController {
 
   @override
   bool jumpTo(int offset) {
+    _cancelAnimation();
+    return _jumpToInternal(offset);
+  }
+
+  bool _jumpToInternal(int offset) {
     final before = _scroll.offset;
     if (!_scroll.jumpTo(offset)) {
       _traceScroll(
@@ -276,6 +375,80 @@ class WidgetScrollController implements ScrollController {
       'target=$offset from=$before to=${_scroll.offset} max=$maxOffset',
     );
     return true;
+  }
+
+  /// Animates the offset to [target], clamped to the scroll range.
+  ///
+  /// Returns the first tick [Cmd] to schedule, or null when the offset snaps
+  /// immediately: [disableAnimations] is set, [duration] is not positive, or
+  /// the controller is already at [target]. Callers return the [Cmd] from
+  /// their update handler; a host must forward [ScrollAnimateTickMsg]s to
+  /// [handleAnimateTick] for the animation to advance.
+  ///
+  /// This instance method shadows the instant
+  /// [ScrollControllerAnimateTo.animateTo] extension for receivers statically
+  /// typed as [WidgetScrollController].
+  Cmd? animateTo(
+    int target, {
+    Duration duration = const Duration(milliseconds: 200),
+    Curve curve = Curves.easeOut,
+  }) {
+    final clamped = target.clamp(0, maxOffset);
+    if (disableAnimations || duration <= Duration.zero || clamped == offset) {
+      jumpTo(clamped);
+      return null;
+    }
+    final generation = ++_animationGeneration;
+    _animation = _ScrollAnimation(
+      from: offset,
+      to: clamped,
+      generation: generation,
+      duration: duration,
+      curve: curve,
+    );
+    return _scheduleAnimateTick(generation);
+  }
+
+  /// Advances an in-flight [animateTo] animation for [msg].
+  ///
+  /// Returns the next tick [Cmd] while the animation is running, or null
+  /// when it settles or [msg] is stale (wrong controller or an obsolete
+  /// generation after cancellation or replacement).
+  Cmd? handleAnimateTick(ScrollAnimateTickMsg msg) {
+    final animation = _animation;
+    if (animation == null ||
+        !identical(msg.controller, this) ||
+        msg.generation != animation.generation) {
+      return null;
+    }
+    final start = animation.start ??= msg.time;
+    final progress = animation.duration == Duration.zero
+        ? 1.0
+        : (msg.time.difference(start).inMicroseconds /
+                  animation.duration.inMicroseconds)
+              .clamp(0.0, 1.0);
+    final value = progress >= 1.0
+        ? animation.to
+        : (animation.from +
+                  (animation.to - animation.from) *
+                      animation.curve.transform(progress))
+              .round();
+    _jumpToInternal(value);
+    if (progress < 1.0) return _scheduleAnimateTick(animation.generation);
+    _animation = null;
+    return null;
+  }
+
+  Cmd _scheduleAnimateTick(int generation) {
+    return Cmd.tick(
+      const Duration(milliseconds: 16),
+      (time) => ScrollAnimateTickMsg(this, time, generation: generation),
+    );
+  }
+
+  void _cancelAnimation() {
+    _animation = null;
+    _animationGeneration++;
   }
 
   @override

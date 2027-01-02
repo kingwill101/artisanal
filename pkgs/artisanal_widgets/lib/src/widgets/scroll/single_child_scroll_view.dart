@@ -81,6 +81,7 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
   final _wheel = _ScrollWheelHandler();
   WidgetScrollController? _ownController;
   MouseMsg? _lastSelectionHitMouse;
+  bool _disableAnimations = false;
 
   ScrollController get _effectiveController =>
       widget.controller ?? (_ownController ??= WidgetScrollController());
@@ -103,8 +104,23 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
         _ownController = null;
       }
       _effectiveController.addListener(_markNeedsPaintScrollOnly);
+      _applyDisableAnimations();
     }
     return null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _applyDisableAnimations();
+  }
+
+  void _applyDisableAnimations() {
+    final controller = _effectiveController;
+    if (controller is WidgetScrollController) {
+      controller.disableAnimations = _disableAnimations;
+    }
   }
 
   @override
@@ -170,6 +186,12 @@ class _SingleChildScrollViewState extends State<SingleChildScrollView> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    final controller = _effectiveController;
+    if (msg is ScrollAnimateTickMsg &&
+        identical(msg.controller, controller) &&
+        controller is WidgetScrollController) {
+      return controller.handleAnimateTick(msg);
+    }
     final selectionEnabled =
         widget.enableSelection && !textSelectionDisabledFor(context);
     // Render-tree hit-test dispatch (mouse wheel + selection).

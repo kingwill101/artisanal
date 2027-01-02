@@ -141,6 +141,7 @@ class _VirtualListViewState extends State<VirtualListView> {
   late ScrollController _controller;
   bool _controllerAttached = false;
   MouseMsg? _lastSelectionHitMouse;
+  bool _disableAnimations = false;
 
   String get _zoneId => widget.zoneId ?? 'listview-${widget.id}';
 
@@ -166,6 +167,21 @@ class _VirtualListViewState extends State<VirtualListView> {
     _controller = controller ?? ListViewController();
     _controller.addListener(_markNeedsPaintScrollOnly);
     _controllerAttached = true;
+    _applyDisableAnimations();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+    _applyDisableAnimations();
+  }
+
+  void _applyDisableAnimations() {
+    final controller = _controller;
+    if (controller is WidgetScrollController) {
+      controller.disableAnimations = _disableAnimations;
+    }
   }
 
   @override
@@ -272,6 +288,12 @@ class _VirtualListViewState extends State<VirtualListView> {
 
   @override
   Cmd? handleUpdate(Msg msg) {
+    final controller = _controller;
+    if (msg is ScrollAnimateTickMsg &&
+        identical(msg.controller, controller) &&
+        controller is WidgetScrollController) {
+      return controller.handleAnimateTick(msg);
+    }
     Cmd? cmd;
     final selectionEnabled =
         widget.enableSelection && !textSelectionDisabledFor(context);
