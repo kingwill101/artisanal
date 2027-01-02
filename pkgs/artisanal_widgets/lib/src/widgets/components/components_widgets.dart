@@ -48,6 +48,7 @@ export 'navigation_list.dart';
 export 'breadcrumbs.dart';
 export 'pagination.dart';
 export 'accordion.dart';
+export 'expandable.dart';
 export 'split_view.dart';
 export 'sidebar.dart';
 export 'drawer.dart';
