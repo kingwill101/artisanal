@@ -842,24 +842,51 @@ final class _StyleRegistry {
   // PackedCell snapshots may outlive their source Cell, so canonical style
   // ids are stable for the isolate lifetime and are never recycled.
   int intern(UvStyle style) {
-    if (identical(style, _lastStyle)) return _lastId;
+    final lastStyle = _lastStyle;
+    if (lastStyle != null) {
+      if (identical(style, lastStyle)) return _lastId;
+      // Value hit: consecutive cells in a styled run often carry
+      // equal-but-distinct instances, and probing the map would hash the
+      // full style per character. The packedKey pre-check plus field
+      // compare below is exactly UvStyle.== (keep the field list in sync
+      // with it), so a hit returns the same id the map would — including
+      // packedKey collisions such as basic16(5) vs indexed256(5), which
+      // differ in fg and therefore miss here. Checking the stored
+      // packedKey int first also avoids recomputing the last style's
+      // fingerprint per call. The registry never evicts, so unlike the
+      // grapheme/link pools the memo needs no revalidation on release.
+      if (style.packedKey == _lastPackedKey &&
+          style.fg == lastStyle.fg &&
+          style.bg == lastStyle.bg &&
+          style.underlineColor == lastStyle.underlineColor &&
+          style.underline == lastStyle.underline &&
+          style.attrs == lastStyle.attrs) {
+        _lastStyle = style;
+        return _lastId;
+      }
+    }
 
     final existing = _idsByStyle[style];
     if (existing != null) {
-      _lastStyle = style;
-      _lastId = existing;
+      _cacheLast(style, existing);
       return existing;
     }
 
     final id = _nextId++;
     _idsByStyle[style] = id;
-    _lastStyle = style;
-    _lastId = id;
+    _cacheLast(style, id);
     return id;
+  }
+
+  void _cacheLast(UvStyle style, int id) {
+    _lastStyle = style;
+    _lastPackedKey = style.packedKey;
+    _lastId = id;
   }
 
   final Map<UvStyle, int> _idsByStyle = <UvStyle, int>{};
   UvStyle? _lastStyle;
+  int _lastPackedKey = 0;
   int _lastId = 0;
   int _nextId = 1;
 }

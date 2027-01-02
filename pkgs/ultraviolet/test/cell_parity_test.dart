@@ -390,6 +390,86 @@ void main() {
       indexed.dispose();
     });
 
+    test('style interning returns one id for equal-but-distinct styles', () {
+      UvStyle fresh() =>
+          UvStyle(fg: const UvRgb(10, 20, 30), attrs: Attr.bold);
+      UvStyle freshCopy() => const UvStyle().copyWith(
+        fg: const UvRgb(10, 20, 30),
+        attrs: Attr.bold,
+      );
+
+      final first = Cell.asciiStyled(65, style: fresh());
+      // Interleave a different style so the id cannot come from a stale
+      // last-entry slot.
+      final other = Cell.asciiStyled(
+        65,
+        style: UvStyle(fg: const UvRgb(99, 0, 0)),
+      );
+      final second = Cell.asciiStyled(65, style: fresh());
+      final third = Cell.asciiStyled(65, style: freshCopy());
+
+      expect(second.styleId, first.styleId);
+      expect(third.styleId, first.styleId);
+      expect(other.styleId, isNot(first.styleId));
+      expect(Cell.asciiStyled(65).styleId, 0);
+      expect(Cell.ascii(65).styleId, 0);
+    });
+
+    test('style interning stays correct across interleaved styles', () {
+      UvStyle styleA() => UvStyle(fg: const UvRgb(1, 1, 1), attrs: Attr.bold);
+      UvStyle styleB() => UvStyle(bg: const UvRgb(2, 2, 2));
+
+      final a1 = Cell.asciiStyled(65, style: styleA());
+      final b1 = Cell.asciiStyled(65, style: styleB());
+      final a2 = Cell.asciiStyled(66, style: styleA());
+      final b2 = Cell.asciiStyled(66, style: styleB());
+      final a3 = Cell.asciiStyled(67, style: styleA());
+
+      expect(a1.styleId, isNot(b1.styleId));
+      expect(a2.styleId, a1.styleId);
+      expect(b2.styleId, b1.styleId);
+      expect(a3.styleId, a1.styleId);
+    });
+
+    test('style memo does not conflate packedKey-colliding styles', () {
+      UvStyle basic() => UvStyle(fg: UvColor.basic16(5));
+      UvStyle indexed() => UvStyle(fg: UvColor.indexed256(5));
+      expect(basic().packedKey, indexed().packedKey);
+
+      final basicFirst = Cell.asciiStyled(65, style: basic());
+      final indexedFirst = Cell.asciiStyled(65, style: indexed());
+      final basicSecond = Cell.asciiStyled(65, style: basic());
+      final indexedSecond = Cell.asciiStyled(65, style: indexed());
+
+      expect(basicFirst.styleId, isNot(indexedFirst.styleId));
+      expect(basicSecond.styleId, basicFirst.styleId);
+      expect(indexedSecond.styleId, indexedFirst.styleId);
+      expect(basicSecond, isNot(indexedSecond));
+    });
+
+    test('asciiStyled run shares one style id and equals plain cells', () {
+      UvStyle runStyle() =>
+          UvStyle(fg: const UvRgb(200, 100, 50), attrs: Attr.italic);
+
+      final cells = <Cell>[
+        for (var codeUnit = 65; codeUnit <= 68; codeUnit++)
+          Cell.asciiStyled(codeUnit, style: runStyle()),
+      ];
+
+      for (final cell in cells) {
+        expect(cell.styleId, cells.first.styleId);
+      }
+      for (var i = 0; i < cells.length; i++) {
+        final expected = Cell(
+          content: String.fromCharCode(65 + i),
+          width: 1,
+          style: runStyle(),
+        );
+        expect(cells[i], expected);
+        expect(cells[i].packed, expected.packed);
+      }
+    });
+
     test('empty keeps style and link while rewriting content to space', () {
       final cell = Cell(
         content: 'X',
