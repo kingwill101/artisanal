@@ -73,13 +73,6 @@ abstract class Widget implements Model {
   /// Optional accessibility role.
   ///
   /// This defaults to the widget's runtime type and can be overridden to
-  /// provide a stable role for a11y tooling.
-  String get accessibilityRole => runtimeType.toString();
-
-  /// Optional accessibility label.
-  ///
-  /// Return `null` when the node should not expose a custom label.
-  String? get accessibilityLabel => null;
 
   /// Whether this widget can receive keyboard focus.
   bool get focusable => false;
@@ -162,31 +155,20 @@ abstract class Widget implements Model {
   /// Override this instead of [init] for widget-specific initialization.
   Cmd? handleInit() => null;
 
-  /// Handles messages by forwarding to children then calling [handleUpdate].
+  /// Handles a message for this widget only.
   ///
-  /// Automatically updates theme state when terminal background is detected.
-  /// Do not override this method. Override [handleUpdate] instead.
+  /// Child-first dispatch, interception, and bubbling for widget trees are
+  /// the element tree's job (`Element.dispatch`); this plain-Model entry
+  /// point deliberately does not forward to [children] (it never invoked
+  /// [handleIntercept], which made the two paths disagree). Do not
+  /// override this method. Override [handleUpdate] instead.
   @override
   (Model, Cmd?) update(Msg msg) {
-    final cmds = <Cmd>[];
-    final current = this;
-
     // Auto-detect terminal background and update theme state
     if (msg is BackgroundColorMsg) {
       updateThemeFromBackground(msg.hex);
     }
-
-    // Forward to all children
-    for (final child in current.children) {
-      final (_, cmd) = child.update(msg);
-      if (cmd != null) cmds.add(cmd);
-    }
-
-    // Handle own messages
-    final (newWidget, cmd) = current.handleUpdate(msg);
-    if (cmd != null) cmds.add(cmd);
-
-    return (newWidget, cmds.isEmpty ? null : Cmd.batch(cmds));
+    return handleUpdate(msg);
   }
 
   /// Override this to handle messages before they reach children.
@@ -335,26 +317,5 @@ class Budgeted<W extends Widget> extends Widget {
   @override
   Object view() {
     return child.view();
-  }
-}
-
-/// Mixin for widgets that need to track focus state.
-mixin FocusableWidget on Widget {
-  bool _focused = false;
-
-  /// Whether this widget currently has focus.
-  bool get focused => _focused;
-
-  @override
-  bool get focusable => true;
-
-  /// Called when the widget receives focus.
-  void onFocus() {
-    _focused = true;
-  }
-
-  /// Called when the widget loses focus.
-  void onBlur() {
-    _focused = false;
   }
 }

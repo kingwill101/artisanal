@@ -29,7 +29,7 @@ void main() {
   });
 
   group('Widget message forwarding', () {
-    test('update forwards to children', () {
+    test('plain update does not forward to children (element dispatch owns it)', () {
       final child = _CounterWidget();
       final parent = _ParentWidget(children: [child]);
 
@@ -37,16 +37,16 @@ void main() {
 
       parent.update(const _TestMsg());
 
-      expect(child.updateCount, equals(1));
+      expect(child.updateCount, equals(0));
     });
 
-    test('update collects commands from children', () {
+    test('plain update returns only own handler command', () {
       final child = _CmdWidget();
       final parent = _ParentWidget(children: [child]);
 
       final (_, cmd) = parent.update(const _TestMsg());
 
-      expect(cmd, isNotNull);
+      expect(cmd, isNull);
     });
 
     test('init collects commands from children', () {

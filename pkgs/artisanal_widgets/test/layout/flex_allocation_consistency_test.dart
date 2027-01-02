@@ -5,9 +5,9 @@ import 'package:test/test.dart';
 void main() {
   test('mixed tight and loose row reserves the loose share', () {
     final tight = RenderText(text: 'ABCDE')
-      ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.tight);
+      ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
     final loose = RenderText(text: 'x')
-      ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.loose);
+      ..parentData = FlexParentData(flex: 1, fit: FlexFit.loose);
     final row = RenderRow()
       ..attach(tight)
       ..attach(loose);
@@ -26,9 +26,9 @@ void main() {
     'mixed tight and loose column uses measured sizes for offsets and paint',
     () {
       final tight = RenderText(text: 'A\nB\nC\nD\nE\nF')
-        ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.tight);
+        ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
       final loose = RenderText(text: 'x')
-        ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.loose);
+        ..parentData = FlexParentData(flex: 1, fit: FlexFit.loose);
       final column = RenderColumn()
         ..attach(tight)
         ..attach(loose);
@@ -46,11 +46,11 @@ void main() {
 
   test('explicit row extent is applied before flex allocation', () {
     final left = RenderText(text: 'A')
-      ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.tight);
+      ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
     final right = RenderText(text: 'B')
-      ..parentData = FlexParentData(flex: 2, fit: RenderFlexFit.tight);
+      ..parentData = FlexParentData(flex: 2, fit: FlexFit.tight);
     final row =
-        RenderRow(mainAxisExtent: 20, mainAxisSize: RenderMainAxisSize.max)
+        RenderRow(mainAxisExtent: 20, mainAxisSize: MainAxisSize.max)
           ..attach(left)
           ..attach(right);
     row.layout(BoxConstraints(maxWidth: 80, maxHeight: 24));
@@ -64,11 +64,11 @@ void main() {
 
   test('explicit column extent is applied before flex allocation', () {
     final top = RenderText(text: 'A')
-      ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.tight);
+      ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
     final bottom = RenderText(text: 'B')
-      ..parentData = FlexParentData(flex: 1, fit: RenderFlexFit.tight);
+      ..parentData = FlexParentData(flex: 1, fit: FlexFit.tight);
     final column =
-        RenderColumn(mainAxisExtent: 10, mainAxisSize: RenderMainAxisSize.max)
+        RenderColumn(mainAxisExtent: 10, mainAxisSize: MainAxisSize.max)
           ..attach(top)
           ..attach(bottom);
     column.layout(BoxConstraints(maxWidth: 80, maxHeight: 24));

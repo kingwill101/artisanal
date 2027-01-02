@@ -91,7 +91,6 @@ import '../core/key.dart';
 import '../core/mouse_input_claim.dart' show MouseInputClaimant;
 import '../media/media_query.dart' show MediaQuery, MediaQueryData;
 import '../core/widget.dart';
-import '../core/accessibility.dart';
 import '../components/button.dart' show Button;
 import '../components/component_style.dart' show CmdCallback;
 import '../components/debug_overlay.dart' show DebugOverlay, PerformanceOverlay;
@@ -1357,11 +1356,6 @@ class WidgetApp
   /// Intended for test/debug tooling.
   List<Element> debugElementsWhere(bool Function(Element element) predicate) {
     return debugElements().where(predicate).toList(growable: false);
-  }
-
-  /// Builds and returns the current accessibility tree snapshot.
-  A11yTree buildAccessibilityTree() {
-    return _tree.buildA11yTree();
   }
 
   void _recordKeyTimestamp() {

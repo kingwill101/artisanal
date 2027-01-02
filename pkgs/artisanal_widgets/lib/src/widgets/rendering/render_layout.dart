@@ -1,10 +1,11 @@
 /// Minimal render objects for layout/pipeline experimentation.
 library;
 
-
 import 'dart:math' as math;
 
 import 'render_object.dart';
+import '../layout/enums.dart'
+    show CrossAxisAlignment, FlexFit, MainAxisAlignment, MainAxisSize;
 import '../layout/geometry.dart' show BoxConstraints, Size, Offset;
 
 import 'package:artisanal/style.dart'
@@ -13,25 +14,6 @@ import 'package:artisanal/runtime.dart' show TuiTrace, TraceTag;
 
 /// Produces text after accounting for the width available during layout.
 typedef ConstrainedTextBuilder = String Function(int maxWidth);
-
-/// Horizontal/vertical alignment policy along the main axis for flex layouts.
-enum RenderMainAxisAlignment {
-  start,
-  end,
-  center,
-  spaceBetween,
-  spaceAround,
-  spaceEvenly,
-}
-
-/// Alignment policy along the cross axis for flex layouts.
-enum RenderCrossAxisAlignment { start, end, center, stretch }
-
-/// Fit behavior for flex children.
-enum RenderFlexFit { tight, loose }
-
-/// How much space a flex layout should consume on its main axis.
-enum RenderMainAxisSize { min, max }
 
 class _RenderChildPaintCache {
   const _RenderChildPaintCache({required this.text, required this.size});
@@ -126,9 +108,9 @@ class RenderRow extends RenderBox {
   /// Creates a horizontal flex render object.
   RenderRow({
     this.gap = 0,
-    this.mainAxisAlignment = RenderMainAxisAlignment.start,
-    this.crossAxisAlignment = RenderCrossAxisAlignment.start,
-    this.mainAxisSize = RenderMainAxisSize.min,
+    this.mainAxisAlignment = MainAxisAlignment.start,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.mainAxisSize = MainAxisSize.min,
     this.mainAxisExtent,
     this.crossAxisExtent,
   });
@@ -137,13 +119,13 @@ class RenderRow extends RenderBox {
   int gap;
 
   /// Main-axis alignment used when there is remaining space.
-  RenderMainAxisAlignment mainAxisAlignment;
+  MainAxisAlignment mainAxisAlignment;
 
   /// Cross-axis alignment for child placement.
-  RenderCrossAxisAlignment crossAxisAlignment;
+  CrossAxisAlignment crossAxisAlignment;
 
   /// Whether to use intrinsic width or fill available width.
-  RenderMainAxisSize mainAxisSize;
+  MainAxisSize mainAxisSize;
 
   /// Optional explicit width override on the main axis.
   int? mainAxisExtent;
@@ -197,7 +179,7 @@ class RenderRow extends RenderBox {
     var width = 0.0;
     var height = 0.0;
 
-    final isStretch = crossAxisAlignment == RenderCrossAxisAlignment.stretch;
+    final isStretch = crossAxisAlignment == CrossAxisAlignment.stretch;
 
     // --- Two-pass flex layout (mirrors Flutter's RenderFlex) ---
     //
@@ -241,7 +223,7 @@ class RenderRow extends RenderBox {
         final data = flexData[i];
         if (data.flex <= 0) continue;
         final allocInt = allocations[i].toDouble();
-        final childConstraints = data.fit == RenderFlexFit.tight
+        final childConstraints = data.fit == FlexFit.tight
             ? BoxConstraints(
                 minWidth: allocInt,
                 maxWidth: allocInt,
@@ -309,7 +291,7 @@ class RenderRow extends RenderBox {
     final contentWidth = width;
     final contentHeight = isStretch ? crossSize : height;
 
-    final resolvedWidth = mainAxisSize == RenderMainAxisSize.max
+    final resolvedWidth = mainAxisSize == MainAxisSize.max
         ? (mainAxisExtent?.toDouble() ??
               (constraints.hasBoundedWidth
                   ? constraints.maxWidth
@@ -356,10 +338,10 @@ class RenderRow extends RenderBox {
       final childHeight = child.size.height;
 
       final crossOffset = switch (crossAxisAlignment) {
-        RenderCrossAxisAlignment.start => 0.0,
-        RenderCrossAxisAlignment.end => maxCross - childHeight,
-        RenderCrossAxisAlignment.center => (maxCross - childHeight) / 2,
-        RenderCrossAxisAlignment.stretch => 0.0,
+        CrossAxisAlignment.start => 0.0,
+        CrossAxisAlignment.end => maxCross - childHeight,
+        CrossAxisAlignment.center => (maxCross - childHeight) / 2,
+        CrossAxisAlignment.stretch => 0.0,
       };
 
       child.offset = Offset(x, crossOffset);
@@ -402,7 +384,7 @@ class RenderRow extends RenderBox {
     if (totalFlex > 0) {
       for (var i = 0; i < adjusted.length; i++) {
         final data = flexData[i];
-        if (data.flex <= 0 || data.fit == RenderFlexFit.loose) continue;
+        if (data.flex <= 0 || data.fit == FlexFit.loose) continue;
 
         final target = childWidths[i];
         var block = adjusted[i];
@@ -423,10 +405,10 @@ class RenderRow extends RenderBox {
 
     final aligned = <String>[];
     final vAlign = switch (crossAxisAlignment) {
-      RenderCrossAxisAlignment.start => VerticalAlign.top,
-      RenderCrossAxisAlignment.center => VerticalAlign.center,
-      RenderCrossAxisAlignment.end => VerticalAlign.bottom,
-      RenderCrossAxisAlignment.stretch => VerticalAlign.top,
+      CrossAxisAlignment.start => VerticalAlign.top,
+      CrossAxisAlignment.center => VerticalAlign.center,
+      CrossAxisAlignment.end => VerticalAlign.bottom,
+      CrossAxisAlignment.stretch => VerticalAlign.top,
     };
 
     for (var i = 0; i < adjusted.length; i++) {
@@ -478,9 +460,9 @@ class RenderColumn extends RenderBox {
   /// Creates a vertical flex render object.
   RenderColumn({
     this.gap = 0,
-    this.mainAxisAlignment = RenderMainAxisAlignment.start,
-    this.crossAxisAlignment = RenderCrossAxisAlignment.start,
-    this.mainAxisSize = RenderMainAxisSize.min,
+    this.mainAxisAlignment = MainAxisAlignment.start,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.mainAxisSize = MainAxisSize.min,
     this.mainAxisExtent,
     this.crossAxisExtent,
   });
@@ -489,13 +471,13 @@ class RenderColumn extends RenderBox {
   int gap;
 
   /// Main-axis alignment used when there is remaining space.
-  RenderMainAxisAlignment mainAxisAlignment;
+  MainAxisAlignment mainAxisAlignment;
 
   /// Cross-axis alignment for child placement.
-  RenderCrossAxisAlignment crossAxisAlignment;
+  CrossAxisAlignment crossAxisAlignment;
 
   /// Whether to use intrinsic height or fill available height.
-  RenderMainAxisSize mainAxisSize;
+  MainAxisSize mainAxisSize;
 
   /// Optional explicit height override on the main axis.
   int? mainAxisExtent;
@@ -549,7 +531,7 @@ class RenderColumn extends RenderBox {
     var width = 0.0;
     var height = 0.0;
 
-    final isStretch = crossAxisAlignment == RenderCrossAxisAlignment.stretch;
+    final isStretch = crossAxisAlignment == CrossAxisAlignment.stretch;
 
     // --- Two-pass flex layout (mirrors Flutter's RenderFlex) ---
 
@@ -558,7 +540,7 @@ class RenderColumn extends RenderBox {
     final totalFlex = flexData.fold<int>(0, (sum, f) => sum + f.flex);
     assert(() {
       final hasTightFlex = flexData.any(
-        (f) => f.flex > 0 && f.fit == RenderFlexFit.tight,
+        (f) => f.flex > 0 && f.fit == FlexFit.tight,
       );
       if (hasTightFlex && !constraints.hasBoundedHeight) {
         throw AssertionError(
@@ -604,7 +586,7 @@ class RenderColumn extends RenderBox {
         final data = flexData[i];
         if (data.flex <= 0) continue;
         final allocInt = allocations[i].toDouble();
-        final childConstraints = data.fit == RenderFlexFit.tight
+        final childConstraints = data.fit == FlexFit.tight
             ? BoxConstraints(
                 minWidth: 0,
                 maxWidth: constraints.maxWidth,
@@ -671,7 +653,7 @@ class RenderColumn extends RenderBox {
     final contentWidth = isStretch ? crossSize : width;
     final contentHeight = height;
 
-    final resolvedHeight = mainAxisSize == RenderMainAxisSize.max
+    final resolvedHeight = mainAxisSize == MainAxisSize.max
         ? (mainAxisExtent?.toDouble() ??
               (constraints.hasBoundedHeight
                   ? constraints.maxHeight
@@ -717,10 +699,10 @@ class RenderColumn extends RenderBox {
       final childWidth = child.size.width;
 
       final crossOffset = switch (crossAxisAlignment) {
-        RenderCrossAxisAlignment.start => 0.0,
-        RenderCrossAxisAlignment.end => maxCross - childWidth,
-        RenderCrossAxisAlignment.center => (maxCross - childWidth) / 2,
-        RenderCrossAxisAlignment.stretch => 0.0,
+        CrossAxisAlignment.start => 0.0,
+        CrossAxisAlignment.end => maxCross - childWidth,
+        CrossAxisAlignment.center => (maxCross - childWidth) / 2,
+        CrossAxisAlignment.stretch => 0.0,
       };
 
       child.offset = Offset(crossOffset, y);
@@ -775,7 +757,7 @@ class RenderColumn extends RenderBox {
     if (totalFlex > 0) {
       for (var i = 0; i < adjusted.length; i++) {
         final data = flexData[i];
-        if (data.flex <= 0 || data.fit == RenderFlexFit.loose) continue;
+        if (data.flex <= 0 || data.fit == FlexFit.loose) continue;
 
         final target = childHeights[i];
         var block = adjusted[i];
@@ -796,10 +778,10 @@ class RenderColumn extends RenderBox {
 
     final aligned = <String>[];
     final hAlign = switch (crossAxisAlignment) {
-      RenderCrossAxisAlignment.start => HorizontalAlign.left,
-      RenderCrossAxisAlignment.center => HorizontalAlign.center,
-      RenderCrossAxisAlignment.end => HorizontalAlign.right,
-      RenderCrossAxisAlignment.stretch => HorizontalAlign.left,
+      CrossAxisAlignment.start => HorizontalAlign.left,
+      CrossAxisAlignment.center => HorizontalAlign.center,
+      CrossAxisAlignment.end => HorizontalAlign.right,
+      CrossAxisAlignment.stretch => HorizontalAlign.left,
     };
 
     for (var i = 0; i < adjusted.length; i++) {
@@ -870,8 +852,7 @@ List<int> _allocateFlexSpace(int available, List<FlexParentData> data) {
   final totalFlex = data.fold<int>(
     0,
     (sum, item) =>
-        sum +
-        (item.flex > 0 && item.fit == RenderFlexFit.tight ? item.flex : 0),
+        sum + (item.flex > 0 && item.fit == FlexFit.tight ? item.flex : 0),
   );
   final allFlex = data.fold<int>(
     0,
@@ -881,7 +862,7 @@ List<int> _allocateFlexSpace(int available, List<FlexParentData> data) {
   var looseBudget = 0;
   for (var i = 0; i < data.length; i++) {
     final item = data[i];
-    if (item.flex > 0 && item.fit == RenderFlexFit.loose) {
+    if (item.flex > 0 && item.fit == FlexFit.loose) {
       allocations[i] = available * item.flex ~/ allFlex;
       looseBudget += allocations[i];
     }
@@ -894,7 +875,7 @@ List<int> _allocateFlexSpace(int available, List<FlexParentData> data) {
   var lastTight = -1;
   for (var i = 0; i < data.length; i++) {
     final item = data[i];
-    if (item.flex <= 0 || item.fit != RenderFlexFit.tight) continue;
+    if (item.flex <= 0 || item.fit != FlexFit.tight) continue;
     lastTight = i;
     cumulativeFlex += item.flex;
     final boundary = (tightBudget * cumulativeFlex / totalFlex).round();
@@ -915,13 +896,13 @@ class FlexParentData {
   final int flex;
 
   /// Fit behavior when a positive [flex] is provided.
-  final RenderFlexFit fit;
+  final FlexFit fit;
 }
 
 FlexParentData _flexDataFor(RenderObject child) {
   final data = child.parentData;
   if (data is FlexParentData) return data;
-  return const FlexParentData(flex: 0, fit: RenderFlexFit.loose);
+  return const FlexParentData(flex: 0, fit: FlexFit.loose);
 }
 
 class _FlexSpacing {
@@ -936,21 +917,21 @@ _FlexSpacing _computeSpacing(
   int count,
   int baseGap,
   int extra,
-  RenderMainAxisAlignment alignment,
+  MainAxisAlignment alignment,
 ) {
   if (count <= 1) {
     return _FlexSpacing(0, const [], 0);
   }
 
   switch (alignment) {
-    case RenderMainAxisAlignment.start:
+    case MainAxisAlignment.start:
       return _FlexSpacing(0, List.filled(count - 1, baseGap), 0);
-    case RenderMainAxisAlignment.end:
+    case MainAxisAlignment.end:
       return _FlexSpacing(extra, List.filled(count - 1, baseGap), 0);
-    case RenderMainAxisAlignment.center:
+    case MainAxisAlignment.center:
       final lead = extra ~/ 2;
       return _FlexSpacing(lead, List.filled(count - 1, baseGap), extra - lead);
-    case RenderMainAxisAlignment.spaceBetween:
+    case MainAxisAlignment.spaceBetween:
       final total = baseGap * (count - 1) + extra;
       final base = count > 1 ? total ~/ (count - 1) : 0;
       final leftover = count > 1 ? total % (count - 1) : 0;
@@ -959,7 +940,7 @@ _FlexSpacing _computeSpacing(
         (i) => base + (i < leftover ? 1 : 0),
       );
       return _FlexSpacing(0, gaps, 0);
-    case RenderMainAxisAlignment.spaceAround:
+    case MainAxisAlignment.spaceAround:
       final total = baseGap * (count - 1) + extra;
       final base = total ~/ count;
       final leftover = total % count;
@@ -970,7 +951,7 @@ _FlexSpacing _computeSpacing(
         (i) => base + (i < leftover ? 1 : 0),
       );
       return _FlexSpacing(leading, gaps, trailing);
-    case RenderMainAxisAlignment.spaceEvenly:
+    case MainAxisAlignment.spaceEvenly:
       final total = baseGap * (count - 1) + extra;
       final base = total ~/ (count + 1);
       final leftover = total % (count + 1);

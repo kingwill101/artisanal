@@ -1,7 +1,6 @@
 import 'package:artisanal/tui.dart';
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
-import 'package:artisanal_widgets/src/widgets/core/element.dart';
 
 void main() {
   group('Widget degradation policies', () {
@@ -79,38 +78,6 @@ void main() {
       );
     });
 
-    test(
-      'focus boosts visibility while standard-priority subtree is focused',
-      () {
-        final focused = _FocusableText('focused');
-        final tree = ElementTree(
-          Budgeted(
-            priority: WidgetDegradationPriority.standard,
-            focusBoost: true,
-            child: focused,
-          ),
-        );
-        addTearDown(tree.unmount);
-
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.skeleton),
-          equals(''),
-        );
-
-        focused.onFocus();
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.essentialOnly),
-          contains('focused'),
-        );
-        expect(
-          tree.root.render(degradationLevel: DegradationLevel.skeleton),
-          equals(''),
-        );
-      },
-    );
-  });
-
-  group('WidgetApp budget-aware rendering', () {
     test('RenderBudgetMsg updates tree degradation level without restart', () {
       final app = WidgetApp(
         Column(
@@ -185,17 +152,6 @@ void main() {
       );
     });
   });
-}
-
-class _FocusableText extends StatelessWidget with FocusableWidget {
-  _FocusableText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(text);
-  }
 }
 
 RenderBudgetState _budgetState(DegradationLevel level) {

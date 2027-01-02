@@ -29,7 +29,7 @@ import 'key.dart';
 import '../layout/geometry.dart' show BoxConstraints, HitTestResult;
 import '../rendering/render_object.dart';
 import '../rendering/render_layout.dart'
-    show RenderRow, RenderColumn, FlexParentData, RenderFlexFit;
+    show RenderRow, RenderColumn, FlexParentData;
 import '../layout/enums.dart' show FlexFit;
 import '../layout/error_widget.dart' show TUIErrorWidget;
 import '../layout/flexible.dart' show Flexible;
@@ -39,7 +39,6 @@ import '../layout/stack.dart' show RenderStack, StackParentData;
 import '../theme/theme.dart' show updateThemeFromBackground;
 import 'widget.dart';
 import '../app/performance.dart';
-import 'accessibility.dart';
 
 const int _elementTreeRenderTraceThresholdUs = 5000;
 
@@ -309,9 +308,6 @@ abstract class Element {
   }
 
   bool _computeSubtreeHasFocusedWidget() {
-    if (widget is FocusableWidget && (widget as FocusableWidget).focused) {
-      return true;
-    }
     for (final child in _children) {
       if (child._subtreeHasFocusedWidget()) {
         return true;
@@ -842,8 +838,7 @@ class BuildOwner {
     final keyLabel = key is ValueKey<Object?>
         ? key.value.toString()
         : key.toString();
-    // ignore: avoid_print
-    print('BuildOwner: rebuild $label($keyLabel)');
+    TuiTrace.log('BuildOwner: rebuild $label($keyLabel)');
   }
 
   bool _hasDirtyAncestor(Element element, Set<Element> dirty) {
@@ -1268,7 +1263,7 @@ class RenderObjectElement extends Element {
       for (final renderChild in flexChildren) {
         renderChild.parentData =
             flexData[renderChild] ??
-            const FlexParentData(flex: 0, fit: RenderFlexFit.loose);
+            const FlexParentData(flex: 0, fit: FlexFit.loose);
         renderObject.attach(renderChild);
       }
       return;
@@ -1336,8 +1331,7 @@ class RenderObjectElement extends Element {
     for (var i = 0; i < currentChildren.length; i++) {
       final child = currentChildren[i];
       final nextParentData =
-          nextData[child] ??
-          const FlexParentData(flex: 0, fit: RenderFlexFit.loose);
+          nextData[child] ?? const FlexParentData(flex: 0, fit: FlexFit.loose);
       if (!_sameFlexParentData(child.parentData, nextParentData)) {
         child.parentData = nextParentData;
       }
@@ -1440,15 +1434,10 @@ class RenderObjectElement extends Element {
 
   FlexParentData? _flexInfoFor(Widget widget) {
     if (widget is Flexible) {
-      return FlexParentData(
-        flex: widget.flex,
-        fit: widget.fit == FlexFit.tight
-            ? RenderFlexFit.tight
-            : RenderFlexFit.loose,
-      );
+      return FlexParentData(flex: widget.flex, fit: widget.fit);
     }
     if (widget is Spacer && widget.flex != null) {
-      return FlexParentData(flex: widget.flex!, fit: RenderFlexFit.tight);
+      return FlexParentData(flex: widget.flex!, fit: FlexFit.tight);
     }
     return null;
   }
@@ -1969,66 +1958,6 @@ class ElementTree {
 
   /// Unmounts the entire element tree.
   void unmount() => _root.unmount();
-
-  /// Builds a deterministic accessibility tree from the current widget tree.
-  ///
-  /// Returns a best-effort snapshot used for diagnostics and parity testing.
-  A11yTree buildA11yTree() {
-    if (_owner.hasDirty) {
-      _owner.buildScope(_root);
-    }
-
-    final nodes = <int, A11yNode>{};
-    final widgetToNodeId = <Widget, int>{};
-
-    int build(Element element, int? parentId, int childIndex, int depth) {
-      final local = _a11yDescriptor(element.widget, childIndex);
-      final id = _computeA11yId(
-        parentId: parentId ?? -1,
-        token: local,
-        depth: depth,
-      );
-
-      final childIds = <int>[];
-      for (var i = 0; i < element._children.length; i++) {
-        final childId = build(element._children[i], id, i, depth + 1);
-        childIds.add(childId);
-      }
-
-      final node = A11yNode(
-        id: id,
-        widget: element.widget,
-        parentId: parentId,
-        children: childIds,
-        role: element.widget.accessibilityRole,
-        label: element.widget.accessibilityLabel,
-      );
-      nodes[id] = node;
-      widgetToNodeId[element.widget] = id;
-      return id;
-    }
-
-    final rootId = build(_root, null, 0, 0);
-    return A11yTree(
-      rootId: rootId,
-      nodes: Map<int, A11yNode>.unmodifiable(nodes),
-      widgetToNodeId: Map<Widget, int>.unmodifiable(widgetToNodeId),
-    );
-  }
-}
-
-String _a11yDescriptor(Widget widget, int siblingIndex) {
-  final key = widget.key;
-  final keyPart = key == null ? 'idx:$siblingIndex' : 'key:$key';
-  return '${widget.runtimeType}#$keyPart';
-}
-
-int _computeA11yId({
-  required int parentId,
-  required String token,
-  required int depth,
-}) {
-  return fnv1a32('depth=$depth|parent=$parentId|$token');
 }
 
 /// Result of an element-level hit test — pairs an [Element] with the
