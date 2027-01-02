@@ -14,7 +14,8 @@ import 'package:artisanal/uv.dart'
         UvAnsi,
         canComposeStyledStringDirectly,
         drawStyledString,
-        needsCanvasComposition;
+        needsCanvasComposition,
+        padToSize;
 
 // Re-exported so scroll painting (a part of a library that imports this one)
 // can compose styled strings through the same UV entrypoint.
@@ -148,28 +149,11 @@ String constrainContent(String content, {int? width, int? height}) {
   );
 }
 
-String padToWidth(String content, int targetWidth, int targetHeight) {
-  if (targetHeight <= 0) return '';
-  final lines = content.split('\n');
-  var changed = lines.length != targetHeight;
-  final count = math.min(lines.length, targetHeight);
-  for (var i = 0; i < count; i++) {
-    final line = lines[i];
-    final gap = targetWidth - Layout.visibleLength(line);
-    if (gap > 0) {
-      lines[i] = '$line${' ' * gap}';
-      changed = true;
-    }
-  }
-  if (!changed) return content;
-  if (targetHeight < lines.length) return lines.take(targetHeight).join('\n');
-  if (targetHeight == lines.length) return lines.join('\n');
-  final blank = ' ' * math.max(0, targetWidth);
-  return lines.join('\n') + '\n$blank' * (targetHeight - lines.length);
-}
+String padToWidth(String content, int targetWidth, int targetHeight) =>
+    padToSize(content, targetWidth, targetHeight);
 
 String padToStackSize(String content, int targetWidth, int targetHeight) =>
-    padToWidth(content, targetWidth, targetHeight);
+    padToSize(content, targetWidth, targetHeight);
 
 String renderPlainContainerContent({
   required String content,

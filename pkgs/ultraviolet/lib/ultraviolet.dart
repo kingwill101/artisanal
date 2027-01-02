@@ -76,6 +76,7 @@ export 'src/uv/ansi_compose.dart'
         canComposeStyledStringDirectly,
         needsCanvasComposition,
         drawStyledString;
+export 'src/uv/string_padding.dart' show padToSize;
 export 'src/uv/chart.dart'
     show BrailleChartSeries, ChartValueFormatter, drawBrailleChart;
 export 'src/uv/meter.dart' show drawMeter;

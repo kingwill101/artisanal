@@ -11,6 +11,7 @@ export 'src/uv/ansi_compose.dart'
         canComposeStyledStringDirectly,
         needsCanvasComposition,
         drawStyledString;
+export 'src/uv/string_padding.dart' show padToSize;
 export 'src/uv/border.dart';
 export 'src/uv/buffer.dart' show Buffer, Line, LineData, ScreenBuffer;
 export 'src/uv/canvas.dart' show Canvas;
