@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3-dev.1 - 2027-01-02
 
 - `TerminalInputEncoder` now derives xterm key sequences by reverse lookup from
   Ultraviolet's decoder key table (direct `ultraviolet` dependency) and uses

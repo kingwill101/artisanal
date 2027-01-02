@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-dev.1 - 2027-01-02
 
 - Replaced remaining hardcoded escape literals in scroll and selection ANSI
   checks with canonical `Ansi`/`UvAnsi` constants and builders; output unchanged.

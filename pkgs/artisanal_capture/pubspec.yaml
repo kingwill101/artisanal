@@ -1,6 +1,6 @@
 name: artisanal_capture
 description: Deterministic terminal frame capture and native image export for Artisanal.
-version: 0.1.1
+version: 0.1.2-dev.1
 repository: https://github.com/kingwill101/artisanal
 resolution: workspace
 
@@ -11,10 +11,10 @@ executables:
   artisanal_capture:
 
 dependencies:
-  artisanal: ^0.7.0
-  artisanal_widgets: ^0.5.0
+  artisanal: ^1.0.0-dev.1
+  artisanal_widgets: ^1.0.0-dev.1
   image: ^4.7.1
-  ultraviolet: ^0.7.0
+  ultraviolet: ^1.0.0-dev.1
 
 dev_dependencies:
   crypto: ^3.0.7

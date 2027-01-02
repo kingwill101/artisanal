@@ -11,7 +11,7 @@ dependencies:
   matcher: ^0.12.18
   pty2:
     ^0.5.4
-  ultraviolet: ^0.7.0
+  ultraviolet: ^1.0.0-dev.1
 
 dev_dependencies:
   lints: ^6.0.0

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-dev.1 - 2027-01-02
 
 - Added canonical ANSI builders for OSC 8 ST hyperlinks, OSC 4/10/11/12 color
   queries and setters/resets, OSC 52 clipboard, window and mode reports, DCS/APC

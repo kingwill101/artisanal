@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-dev.1 - 2027-01-02
 
 - `Ansi` gained additive builders backed by Ultraviolet for OSC 4/10/11/12
   colors, OSC 52 clipboard, device/window/mode queries, DCS/OSC/SGR helpers,

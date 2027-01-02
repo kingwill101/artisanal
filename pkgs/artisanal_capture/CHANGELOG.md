@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2-dev.1 - 2027-01-02
 
 - Internal cleanup: CLI dimension limits and help text derive from the shared
   capture limits and separator dots use `DotChars.middle`; output is unchanged.
