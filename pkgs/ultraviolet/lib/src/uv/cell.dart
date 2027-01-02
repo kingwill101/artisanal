@@ -870,13 +870,35 @@ final class _GraphemePool {
   final List<_GraphemeEntry?> _slots = <_GraphemeEntry?>[];
   final List<int> _freeSlots = <int>[];
 
+  // Single-entry memo for consecutive repeats of the same grapheme, the
+  // same pattern _LinkRegistry uses for links. Content equality (not
+  // identity) is checked because callers pass freshly segmented
+  // substrings; equality on these short strings is cheaper than the
+  // record-keyed map probe it replaces on a hit. The memo is revalidated
+  // through _entryForId and cleared when its entry is fully released, so
+  // refcounts, generations, and slot reuse are unchanged.
+  String? _lastValue;
+  int _lastWidth = 0;
+  int _lastId = 0;
+
   int intern(String value, int width) {
+    final lastId = _lastId;
+    if (lastId != 0 && _lastWidth == width && value == _lastValue) {
+      final entry = _entryForId(lastId);
+      if (entry != null) {
+        entry.refCount++;
+        return lastId;
+      }
+      _clearLast();
+    }
+
     final key = (value: value, width: width);
     final existing = _idsByKey[key];
     if (existing != null) {
       final entry = _entryForId(existing);
       if (entry != null) {
         entry.refCount++;
+        _cacheLast(value, width, existing);
         return existing;
       }
       _idsByKey.remove(key);
@@ -896,7 +918,20 @@ final class _GraphemePool {
     );
     _slots[slotIndex] = entry;
     _idsByKey[key] = id;
+    _cacheLast(value, width, id);
     return id;
+  }
+
+  void _cacheLast(String value, int width, int id) {
+    _lastValue = value;
+    _lastWidth = width;
+    _lastId = id;
+  }
+
+  void _clearLast() {
+    _lastValue = null;
+    _lastWidth = 0;
+    _lastId = 0;
   }
 
   void retain(int id) {
@@ -915,6 +950,7 @@ final class _GraphemePool {
     if (releasedValue != null) {
       _idsByKey.remove((value: releasedValue, width: entry.width));
     }
+    if (_lastId == id) _clearLast();
     // Keep only the identity needed to reject stale ids and to continue
     // the slot generation sequence on reuse (mirrors
     // _LinkRegistry.release). The string can be large and must not

@@ -59,6 +59,29 @@ void setAmbiguousWidth(int width) {
   _unicodeStringWidthCache.clear();
 }
 
+/// Whether the terminal shapes multi-codepoint emoji clusters (ZWJ
+/// sequences, skin-tone modifiers, keycaps, VS16) into a single glyph.
+///
+/// Shaping terminals (Kitty, Ghostty, foot) advance a whole cluster by
+/// [emojiPresentationWidth]. Non-shaping terminals (VTE/GNOME Terminal)
+/// advance each codepoint separately: VS16 adds 0, a skin-tone modifier
+/// adds its own emoji width, and ZWJ sequences add per component (a family
+/// sequence advances 6 columns). Measured via cursor-position probes:
+/// GNOME/VTE advances ❤️ by 1 and 👨‍👩‍👧 by 6; Kitty/Ghostty advance both by 2.
+///
+/// Default is true. Changing this clears the string width cache.
+bool get emojiClusterShaping => _emojiClusterShaping;
+
+set emojiClusterShaping(bool shaping) => setEmojiClusterShaping(shaping);
+
+bool _emojiClusterShaping = true;
+
+void setEmojiClusterShaping(bool shaping) {
+  if (_emojiClusterShaping == shaping) return;
+  _emojiClusterShaping = shaping;
+  _unicodeStringWidthCache.clear();
+}
+
 /// Maximum number of entries in [_unicodeStringWidthCache].
 const _unicodeStringWidthCacheLimit = 2048;
 const _unicodeStringWidthCacheMaxLength = 4096;
@@ -198,12 +221,27 @@ bool _requiresGraphemeFallback(int unit) {
 /// two-column flag cluster. Text/emoji variation selectors switch a
 /// pictographic base between 1 and [emojiPresentationWidth].
 int _graphemeWidth(String g) {
-  final cps = g.runes.toList(growable: false);
-  if (cps.isEmpty) return 0;
-  final first = cps.first;
+  if (!_emojiClusterShaping) {
+    // Non-shaping terminal: codepoints advance independently (VS16 and
+    // ZWJ are zero-width runes; modifiers/joined components count fully).
+    var width = 0;
+    for (final rune in g.runes) {
+      // VTE advances a regional indicator by 1 (a pair totals 2),
+      // where runeWidth counts it wide.
+      width += _isRegionalIndicator(rune) ? 1 : runeWidth(rune);
+    }
+    return width;
+  }
+  // Iterate runes in place instead of materializing a list per cluster:
+  // this runs once per grapheme on every whole-string cache miss, and the
+  // list (plus its growable backing) dominated that path in profiles.
+  // The ZWJ branch needs one rune of lookahead, held in [cp]/[hasCp].
+  final runes = g.runes.iterator;
+  if (!runes.moveNext()) return 0;
+  final first = runes.current;
 
   if (_isRegionalIndicator(first)) {
-    if (cps.length > 1 && _isRegionalIndicator(cps[1])) {
+    if (runes.moveNext() && _isRegionalIndicator(runes.current)) {
       return emojiPresentationWidth;
     }
     return runeWidth(first);
@@ -211,9 +249,9 @@ int _graphemeWidth(String g) {
 
   var width = runeWidth(first);
   final pictographic = _isPictographic(first);
-  var i = 1;
-  while (i < cps.length) {
-    final cp = cps[i];
+  var hasCp = runes.moveNext();
+  var cp = hasCp ? runes.current : 0;
+  while (hasCp) {
     if (cp == 0xFE0F) {
       // VS16 upgrades bases carrying the Unicode Emoji property (plus the
       // compatibility U+2713 CHECK MARK pinned by width tests) to wide;
@@ -226,18 +264,27 @@ int _graphemeWidth(String g) {
     } else if (cp == 0x20E3) {
       if (_isKeycapBase(first)) width = emojiPresentationWidth;
     } else if (cp == 0x200D) {
-      final joined = i + 1 < cps.length ? cps[i + 1] : 0;
-      if (pictographic && _isPictographic(joined)) {
+      final hasJoined = runes.moveNext();
+      final joined = hasJoined ? runes.current : 0;
+      if (pictographic && hasJoined && _isPictographic(joined)) {
         // A joined pictographic sequence is one glyph, even when neither
-        // BMP partner is emoji-presentation by itself.
+        // BMP partner is emoji-presentation by itself. Consume the joined
+        // rune without reprocessing it, exactly as the indexed loop did.
         width = emojiPresentationWidth;
-        i += 2;
+        hasCp = runes.moveNext();
+        cp = hasCp ? runes.current : 0;
         continue;
       }
+      // Not joined-pictographic: the joined rune (if any) is processed as
+      // the next cp, matching the old i++ step onto it.
+      cp = joined;
+      hasCp = hasJoined;
+      continue;
     } else if (_isSkinToneModifier(cp)) {
       if (pictographic) width = emojiPresentationWidth;
     }
-    i++;
+    hasCp = runes.moveNext();
+    if (hasCp) cp = runes.current;
   }
   return width;
 }
@@ -311,8 +358,16 @@ bool _isRegionalIndicator(int r) => r >= 0x1F1E6 && r <= 0x1F1FF;
 bool _isSkinToneModifier(int r) => r >= 0x1F3FB && r <= 0x1F3FF;
 
 bool _isSingleRegionalIndicator(String g) {
-  final runes = g.runes;
-  return runes.length == 1 && _isRegionalIndicator(runes.first);
+  // A single regional indicator is exactly one surrogate pair, so any
+  // other length (multi-rune clusters, BMP runes) cannot qualify and
+  // skips the rune iteration entirely.
+  if (g.length != 2) return false;
+  final hi = g.codeUnitAt(0);
+  if (hi < 0xD800 || hi > 0xDBFF) return false;
+  final lo = g.codeUnitAt(1);
+  if (lo < 0xDC00 || lo > 0xDFFF) return false;
+  final rune = 0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00);
+  return _isRegionalIndicator(rune);
 }
 
 bool _isKeycapBase(int r) => (r >= 0x30 && r <= 0x39) || r == 0x23 || r == 0x2A;

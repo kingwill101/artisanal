@@ -1955,9 +1955,6 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
       final previous = oldLine?.at(x);
       if (previous == null || _cellEqual(previous, current)) continue;
-      if (current.outputWidth > 1 && current.content.contains('\uFE0F')) {
-        return true;
-      }
       if (previous.outputWidth > current.outputWidth &&
           _styleIsVisibleOnBlank(previous.style)) {
         return true;
@@ -2001,24 +1998,6 @@ final class UvTerminalRenderer extends TerminalRenderer {
 
       _emitDiffCell(newbuf, current, x, y);
       final previousWidth = previous.outputWidth > 0 ? previous.outputWidth : 1;
-
-      if (currentWidth > 1 && current.content.contains('\uFE0F')) {
-        var trailing = x + 1;
-        final trailingEnd = (x + currentWidth).clamp(0, length);
-        while (trailing < trailingEnd) {
-          final trailingCell = newLine.at(trailing)!;
-          final trailingWidth = trailingCell.outputWidth > 0
-              ? trailingCell.outputWidth
-              : 1;
-          if (!trailingCell.diffOption.isSkip &&
-              !_cellEqual(oldLine?.at(trailing), trailingCell)) {
-            _emitDiffCell(newbuf, trailingCell, trailing, y);
-          }
-          trailing += trailingWidth;
-        }
-        x = trailingEnd;
-        continue;
-      }
 
       if (currentWidth > 1) {
         x += currentWidth;

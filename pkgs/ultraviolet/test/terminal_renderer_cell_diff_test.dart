@@ -134,6 +134,41 @@ void main() {
     );
   });
 
+  test('VS16 wide glyph is not overwritten via its trailing cell', () {
+    final sink = _TestSink();
+    final renderer = _renderer(sink);
+
+    final before = Buffer.fromCells([
+      [
+        Cell(content: 'a'),
+        Cell(content: 'b'),
+        Cell(content: 'c'),
+        Cell(content: 'd'),
+      ],
+    ]);
+    before.touchLine(0, 0, 4);
+    _render(renderer, before);
+    sink.reset();
+
+    // ❤️ is a width-2 cell plus its zero-width trailing cell. The diff
+    // path must not move back into the trailing cell and write a space
+    // over the glyph (terminals erase a wide glyph when its trailing
+    // cell is overwritten).
+    final after = Buffer.fromCells([
+      [
+        Cell(content: '\u2764\uFE0F', width: 2),
+        Cell.zeroCell(),
+        Cell(content: 'c'),
+        Cell(content: 'd'),
+      ],
+    ]);
+    after.touchLine(0, 0, 4);
+    _render(renderer, after);
+
+    expect(sink.value, contains('\u2764\uFE0F'));
+    expect(sink.value, isNot(contains('\u2764\uFE0F\b')));
+  });
+
   test('wide glyph inside a trailing range is not overwritten', () {
     final sink = _TestSink();
     final renderer = _renderer(sink);
