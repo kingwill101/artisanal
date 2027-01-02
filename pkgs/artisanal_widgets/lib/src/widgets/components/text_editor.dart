@@ -90,6 +90,7 @@ class TextEditor extends StatefulWidget {
     this.showDiagnosticBanner = true,
     this.headerTrailing,
     this.footer,
+    this.belowBody,
     this.onChanged,
     this.onGutterTap,
     this.onHoverPosition,
@@ -178,6 +179,13 @@ class TextEditor extends StatefulWidget {
 
   /// Optional footer widget shown below the help bar.
   final Widget? footer;
+
+  /// Optional widget rendered below the editor shell frame, as a sibling
+  /// of the framed editor rather than inside its chrome bands.
+  ///
+  /// Composite editors use this for areas such as a live preview that
+  /// belong visually under the editor without being part of its frame.
+  final Widget? belowBody;
 
   /// Called when the text changes.
   final TextChangedCallback? onChanged;
@@ -1397,7 +1405,7 @@ class _TextEditorState extends State<TextEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
-    return KeyboardListener(
+    final shell = KeyboardListener(
       onKey: _handleEditorKey,
       child: widget.showChrome
           ? Frame(
@@ -1408,6 +1416,12 @@ class _TextEditorState extends State<TextEditor> {
               child: content,
             )
           : content,
+    );
+    if (widget.belowBody == null) return shell;
+    return Column(
+      gap: 1,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [shell, widget.belowBody!],
     );
   }
 }

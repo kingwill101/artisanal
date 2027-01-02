@@ -441,8 +441,15 @@ class RangeSlider extends StatefulWidget {
   State createState() => _RangeSliderState();
 }
 
-class _RangeSliderState extends State<RangeSlider> {
+class _RangeSliderState extends State<RangeSlider> with AnimationMixin {
   late DualRangeBehavior _range;
+  late final AnimationController _anim;
+  double _displayStart = 0;
+  double _displayEnd = 0;
+  double _fromStart = 0;
+  double _fromEnd = 0;
+  double _toStart = 0;
+  double _toEnd = 0;
   bool _hovered = false;
   bool _focused = false;
   bool _dragging = false;
@@ -454,6 +461,33 @@ class _RangeSliderState extends State<RangeSlider> {
   void initState() {
     super.initState();
     _range = _createRange();
+    _snapDisplayToWidgetValues();
+    _anim = createAnimationController(
+      value: 1.0,
+      duration: const Duration(milliseconds: 100),
+    );
+    _anim.addListener(() {
+      if (!mounted) return;
+      final t = _anim.value.clamp(0.0, 1.0);
+      var nextStart = _fromStart + (_toStart - _fromStart) * t;
+      var nextEnd = _fromEnd + (_toEnd - _fromEnd) * t;
+      // Keep the lerped pair ordered even if float rounding crosses it.
+      if (nextStart > nextEnd) {
+        final mid = (nextStart + nextEnd) / 2;
+        nextStart = mid;
+        nextEnd = mid;
+      }
+      if (nextStart != _displayStart || nextEnd != _displayEnd) {
+        _displayStart = nextStart;
+        _displayEnd = nextEnd;
+        setState(() {});
+      }
+    });
+  }
+
+  void _snapDisplayToWidgetValues() {
+    _fromStart = _toStart = _displayStart = widget.values.start;
+    _fromEnd = _toEnd = _displayEnd = widget.values.end;
   }
 
   @override
@@ -472,10 +506,23 @@ class _RangeSliderState extends State<RangeSlider> {
       // Preserve the host-visible active thumb across range/config rebinds.
       _range.selectThumb(previousActive);
       previous.dispose();
+      _snapDisplayToWidgetValues();
+      _anim.stop();
     } else if (oldWidget.values != widget.values) {
       // Controlled host sync: widget.values owns the committed pair and the
       // behavior syncs silently without proposing.
       _range.setValues(widget.values.start, widget.values.end);
+      if (_dragging) {
+        _snapDisplayToWidgetValues();
+        _anim.stop();
+        return null;
+      }
+      _fromStart = _displayStart;
+      _fromEnd = _displayEnd;
+      _toStart = widget.values.start;
+      _toEnd = widget.values.end;
+      final cmd = _anim.forward(from: 0.0);
+      if (_anim.isAnimating) schedule(cmd);
     }
     return null;
   }
@@ -581,8 +628,8 @@ class _RangeSliderState extends State<RangeSlider> {
     final activeStart = _range.activeThumb == RangeThumb.start;
     // Controlled sync in initState/didUpdateWidget keeps the behavior's pair
     // normalized (snapped/clamped, crossed input midpoint-collapsed).
-    final startIndex = _range.indexForValue(_range.start, extent: width);
-    final endIndex = _range.indexForValue(_range.end, extent: width);
+    final startIndex = _range.indexForValue(_displayStart, extent: width);
+    final endIndex = _range.indexForValue(_displayEnd, extent: width);
 
     final activeStyle = copyStyle(Style())
       ..foreground(widget.activeColor ?? theme.primary);

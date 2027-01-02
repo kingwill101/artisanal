@@ -86,6 +86,43 @@ void main() {
       expect(tester.view, isNot(contains('chars')));
     });
 
+    test('belowBody renders below the editor shell frame', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 48);
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Container(
+            width: 72,
+            child: TextEditor(
+              title: 'Notes.md',
+              controller: TextAreaController(text: 'hello'),
+              focusController: focusController,
+              focusId: 'editor',
+              height: 6,
+              autofocus: true,
+              belowBody: Text('below-body-marker'),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.view, contains('hello'));
+      expect(tester.view, contains('below-body-marker'));
+
+      final lines = tester.viewLines.map(Layout.stripAnsi).toList();
+      final editorLine = lines.indexWhere((line) => line.contains('hello'));
+      // Rounded shell frame's bottom border row.
+      final shellBottomLine = lines.indexWhere((line) => line.contains('╰'));
+      final belowLine = lines.indexWhere(
+        (line) => line.contains('below-body-marker'),
+      );
+      expect(editorLine, greaterThanOrEqualTo(0));
+      expect(shellBottomLine, greaterThan(editorLine));
+      expect(belowLine, greaterThan(shellBottomLine));
+    });
+
     test('header stats update as the controller changes', () async {
       final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
       addTearDown(() => tester.dispose());
