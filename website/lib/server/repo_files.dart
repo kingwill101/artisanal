@@ -29,8 +29,3 @@ bool publishedDoc(String rel) =>
 Directory websiteDir() => resolveRepoFile('website/pubspec.yaml').parent;
 Directory repoRootDir() => websiteDir().parent;
 Directory repoDocsDir() => Directory(p.join(repoRootDir().path, 'docs'));
-int countRepoDocs() => repoDocsDir()
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => publishedDoc(p.relative(f.path, from: repoDocsDir().path).replaceAll('\\', '/')))
-    .length;

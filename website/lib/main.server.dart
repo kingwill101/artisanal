@@ -3,7 +3,6 @@ library;
 
 import 'package:jaspr/server.dart';
 import 'package:jaspr_content/components/callout.dart';
-import 'package:jaspr_content/components/sidebar.dart' show SidebarGroup, SidebarLink;
 
 import 'package:jaspr_docs_shell/docs_sidebar.dart';
 import 'package:jaspr_content/jaspr_content.dart';
@@ -40,11 +39,10 @@ void main() {
   final repoDocs = loadRepoDocs();
   final registry = ExamplesRegistry.load();
 
-  final sidebarGroups = buildSidebarGroups(repoDocs, registry);
   final navigation = SiteNavigation(docs: repoDocs, registry: registry);
   final docsLayout = SiteDocsLayout(
     headerComponent: const SiteHeader(showSidebarToggle: true),
-    sidebar: DocsSidebar(groups: sidebarGroups),
+    sidebar: DocsSidebar(groups: navigation.sidebarGroups),
     navigation: navigation.forUrl,
   );
 
@@ -77,7 +75,7 @@ void main() {
       Callout(),
       CustomComponent(
         pattern: 'HomePage',
-        builder: (_, _, _) => const HomePage(),
+        builder: (_, _, _) => HomePage(registry: registry, docCount: repoDocs.length),
       ),
       CustomComponent(
         pattern: 'ExamplesIndex',
@@ -173,76 +171,6 @@ void main() {
       ),
     ),
   );
-}
-
-/// Sidebar groups mirror the old IA categories, take item labels from each
-/// real doc's leading H1, and add the generated example gallery/categories.
-const _sidebarLabels = {
-  'guides/widgets': 'Build a widget app',
-  'concepts/widget_layout': 'Layout and constraints',
-  'behaviors/animation': 'Animation',
-  'behaviors/colorprofile': 'Color support',
-  'behaviors/inline_tui': 'Inline output',
-  'behaviors/replay': 'Record and replay',
-  'components/args': 'Commands and flags',
-  'components/console': 'Console',
-  'components/io_components': 'Console components',
-  'components/bubbles': 'Prompts and controls',
-  'components/style': 'Styling',
-  'components/layout': 'Text layout',
-  'components/markdown': 'Markdown',
-  'components/charting': 'Charts',
-  'components/terminal': 'Terminal I/O',
-  'components/terminal_graphics': 'Images',
-  'components/uv': 'Ultraviolet',
-};
-
-List<SidebarGroup> buildSidebarGroups(List<RepoDoc> docs, ExamplesRegistry registry) {
-  final byGroup = <String, List<RepoDoc>>{};
-  for (final doc in docs) {
-    byGroup.putIfAbsent(categoryLabelForDoc(doc), () => []).add(doc);
-  }
-  // '' is the ungrouped landing group (no heading), mirroring the tui
-  // docs' top-level Introduction link.
-  const order = [
-    '',
-    'Core Concepts',
-    'Behaviors',
-    'Prompts & CLI',
-    'Widgets',
-    'Text & styling',
-    'Terminal & rendering',
-    'Editors',
-    'Guides',
-    'API Reference',
-  ];
-  return [
-    for (final group in order)
-      if (byGroup[group] case final items?)
-        SidebarGroup(
-          title: group.isEmpty ? null : group,
-          links: [
-            for (final doc in items) SidebarLink(text: _sidebarLabels[doc.id] ?? doc.title, href: doc.url),
-            if (group == 'Widgets')
-              for (final section in const {
-                'input-widgets': 'Inputs',
-                'scroll-widgets': 'Scrolling',
-                'navigation-widgets': 'Navigation',
-                'keyboard-shortcuts-and-chords': 'Keyboard shortcuts',
-                'widget-testing': 'Testing widgets',
-              }.entries)
-                SidebarLink(text: section.value, href: '/docs/guides/widgets#${section.key}'),
-          ],
-        ),
-    SidebarGroup(
-      title: 'Examples',
-      links: [
-        const SidebarLink(text: 'Example gallery', href: '/docs/examples'),
-        for (final category in registry.categories)
-          SidebarLink(text: category.label, href: '/docs/examples#${category.id}'),
-      ],
-    ),
-  ];
 }
 
 /// Generates one page per examples.json entry (plus the gallery index),
