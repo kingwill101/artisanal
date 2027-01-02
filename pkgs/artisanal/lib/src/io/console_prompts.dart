@@ -27,7 +27,8 @@ import 'validators.dart';
 /// When [ConsolePromptHost.interactive] is true but the prompt cannot drive a
 /// cursor-based TUI (stdin is piped, stdout is redirected, or the terminal has
 /// no ANSI support), prompts switch to a plain-text line mode: the question
-/// and numbered options are written as plain lines and answers are read with
+/// and numbered options are written as plain lines to stderr (so stdout
+/// stays machine-readable) and answers are read with
 /// [ConsolePromptHost.readConsoleLine]. Detection reuses
 /// [supportsInteractivePrompts] (built on [supportsInteractiveConsole] and
 /// [ConsoleInputTerminalHost.inputIsTerminal] when the host exposes it)
@@ -87,7 +88,7 @@ final class ConsolePrompts {
     final plain = !_interactiveUi;
     final suffix = defaultValue ? '[Y/n]' : '[y/N]';
     if (plain) {
-      host.writeln('$question $suffix');
+      host.writelnErr('$question $suffix');
     } else {
       host.write('${_promptStyle().render(question)} $suffix ');
     }
@@ -118,7 +119,7 @@ final class ConsolePrompts {
       writePrompt: () {
         final suffix = defaultValue == null ? '' : ' [$defaultValue]';
         if (plain) {
-          host.writeln('$question$suffix:');
+          host.writelnErr('$question$suffix:');
         } else {
           host.write('${_promptStyle().render(question)}$suffix: ');
         }
@@ -153,7 +154,7 @@ final class ConsolePrompts {
     if (!_interactiveUi) {
       // Non-TTY input cannot suppress echo; read one plain line instead of
       // entering raw mode / waiting for single-character TUI events.
-      host.writeln(question);
+      host.writelnErr(question);
       final line = host.readSecretLine();
       if (line != null) return line;
       if (fallback != null) return fallback;
@@ -271,7 +272,7 @@ final class ConsolePrompts {
       final (value, ok) = _readLineValue<num>(
         plain: true,
         attempts: attempts,
-        writePrompt: () => host.writeln('$label$hintSuffix:'),
+        writePrompt: () => host.writelnErr('$label$hintSuffix:'),
         parse: (raw) {
           final input = raw.trim().isEmpty
               ? (defaultValue?.toString() ?? '')
@@ -341,7 +342,7 @@ final class ConsolePrompts {
       final (value, ok) = _readLineValue<T>(
         plain: true,
         attempts: _defaultAttempts,
-        writePrompt: () => host.writeln('$prompt:'),
+        writePrompt: () => host.writelnErr('$prompt:'),
         parse: (raw) => _parseSingleChoice(raw, choices, defaultIndex: initial),
       );
       return ok ? value : null;
@@ -380,7 +381,7 @@ final class ConsolePrompts {
         plain: true,
         attempts: _defaultAttempts,
         writePrompt: () =>
-            host.writeln('Select options (comma separated)$suffix:'),
+            host.writelnErr('Select options (comma separated)$suffix:'),
         parse: (raw) => _parseMultiChoice(raw, choices, defaults: defaultList),
       );
       if (!ok) return <T>[];
@@ -418,7 +419,7 @@ final class ConsolePrompts {
       final (value, ok) = _readLineValue<T>(
         plain: true,
         attempts: _defaultAttempts,
-        writePrompt: () => host.writeln('Select an option [0]:'),
+        writePrompt: () => host.writelnErr('Select an option [0]:'),
         parse: (raw) => _parseSingleChoice(raw, items, defaultIndex: 0),
       );
       return ok ? value : null;
@@ -452,7 +453,7 @@ final class ConsolePrompts {
       final (value, ok) = _readLineValue<List<T>>(
         plain: true,
         attempts: _defaultAttempts,
-        writePrompt: () => host.writeln('Select options (comma separated):'),
+        writePrompt: () => host.writelnErr('Select options (comma separated):'),
         parse: (raw) => _parseMultiChoice(raw, items),
       );
       if (!ok) return <T>[];
@@ -485,17 +486,17 @@ final class ConsolePrompts {
       return items.isNotEmpty ? items.first : null;
     }
     if (!_interactiveUi) {
-      host.writeln(question);
+      host.writelnErr(question);
       final header = columns.map((column) => column.title).join(' | ');
-      if (header.isNotEmpty) host.writeln(header);
+      if (header.isNotEmpty) host.writelnErr(header);
       for (var index = 0; index < items.length; index++) {
-        host.writeln('  [$index] ${rowBuilder(items[index]).join(' | ')}');
+        host.writelnErr('  [$index] ${rowBuilder(items[index]).join(' | ')}');
       }
       if (items.isEmpty) return null;
       final (value, ok) = _readLineValue<T>(
         plain: true,
         attempts: _defaultAttempts,
-        writePrompt: () => host.writeln('Select a row [0]:'),
+        writePrompt: () => host.writelnErr('Select a row [0]:'),
         parse: (raw) => _parseSingleChoice(raw, items, defaultIndex: 0),
       );
       return ok ? value : null;
@@ -533,18 +534,18 @@ final class ConsolePrompts {
   }) async {
     if (!host.interactive) return defaultValue;
     if (!_interactiveUi) {
-      host.writeln(question);
+      host.writelnErr(question);
       if (options.isNotEmpty) {
-        host.writeln('Options:');
+        host.writelnErr('Options:');
         for (final option in options) {
-          host.writeln('  - $option');
+          host.writelnErr('  - $option');
         }
       }
-      if (hint.isNotEmpty) host.writeln(hint);
+      if (hint.isNotEmpty) host.writelnErr(hint);
       final suffix = defaultValue == null || defaultValue.isEmpty
           ? ''
           : ' [$defaultValue]';
-      host.writeln('Value$suffix:');
+      host.writelnErr('Value$suffix:');
       final raw = host.readConsoleLine();
       if (raw == null) return null;
       if (raw.trim().isEmpty) return defaultValue ?? '';
@@ -592,7 +593,7 @@ final class ConsolePrompts {
 
   void _writeLinePrompt(String label, {required bool plain}) {
     if (plain) {
-      host.writeln('$label:');
+      host.writelnErr('$label:');
     } else {
       host.write('${_promptStyle().render(label)}: ');
     }
@@ -613,6 +614,13 @@ final class ConsolePrompts {
     required bool plain,
   }) {
     final title = plain ? question : _promptStyle().render(question);
+    if (plain) {
+      host.writelnErr(title);
+      for (var index = 0; index < choices.length; index++) {
+        host.writelnErr('  [$index] ${display(choices[index])}');
+      }
+      return;
+    }
     host.writeln(title);
     for (var index = 0; index < choices.length; index++) {
       host.writeln('  [$index] ${display(choices[index])}');

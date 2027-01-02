@@ -727,7 +727,7 @@ try {
       toc: [...document.querySelectorAll('aside.toc a')].map((a) => a.innerText.trim()),
       consoleLink: [...document.querySelectorAll('.content a')].some((a) => a.getAttribute('href') === '/docs/components/console'),
       landing: [...document.querySelectorAll('div.sidebar-group a')].filter(a => a.offsetHeight).map(a => a.textContent),
-      topics: document.querySelectorAll('#choose-a-starting-point + ul a').length,
+      topics: [...document.querySelectorAll('#choose-a-starting-point + ul a')].map(a => a.pathname),
       featured: document.querySelectorAll('.hero-demo-tab').length,
     };
   })()`);
@@ -743,7 +743,7 @@ try {
   assert(docs.toc.length > 0, 'docs TOC empty');
   assert(docs.consoleLink, 'relative .md link was not rewritten to /docs/components/console');
   assert(docs.landing.join('|') === 'Introduction|Installation|Quick Start', 'missing entry links ' + docs.landing);
-  assert(docs.topics === 6 && docs.featured === 6, 'missing introduction links or showcase');
+  assert(docs.topics.length === 7 && docs.topics.includes('/docs/widgets') && docs.featured === 6, 'missing introduction links or showcase');
   await waitFor(async () => (await evaluate(CANVAS_STATE('dashboard'))).nonBlack > 0, 'intro dashboard', 30000);
   await navigate('/docs/installation');
   assert(await evaluate("document.querySelector('.content').innerText.includes('dart pub add artisanal_widgets')"), 'widget installation missing');
@@ -1525,6 +1525,44 @@ try {
       fullChars: snippetEmbed.full.length,
     },
   });
+
+  await navigate('/docs/widgets');
+  const widgetLinks = await evaluate(`Array.from(document.querySelectorAll('.content a[href]'), a => a.pathname)`);
+  const lessons = {
+    concepts: ['components', 'input', 'keybindings', 'layout', 'rendering-model'],
+    guides: ['agents', 'customizing', 'design', 'games', 'graphics', 'long-lists', 'motion', 'performance', 'prompts'],
+    widgets: fs.readdirSync(path.join(repoRoot, 'docs/widgets'))
+      .filter(file => file.endsWith('.md') && file !== 'index.md')
+      .map(file => path.basename(file, '.md')),
+  };
+  for (const [section, pages] of Object.entries(lessons)) {
+    for (const page of pages) {
+      const route = `/docs/${section}/${page}`;
+      if (section === 'widgets') assert(widgetLinks.includes(route), `Widget directory missing ${route}`);
+      await navigate(route);
+      assert(await evaluate(`!document.querySelector('.content .example-source-note') &&
+        !document.querySelector('.content').innerText.includes('Unknown example entry:')`), `Broken embed on ${route}`);
+      const demos = await evaluate(`Array.from(document.querySelectorAll('.content [data-live-demo]'), el => el.dataset.liveDemo)`);
+      assert(demos.length && new Set(demos).size === demos.length, `Missing or duplicate demo on ${route}`);
+      if (section === 'widgets') {
+        assert(demos.some(id => id.startsWith('snippet_widgets_')), `No runnable widget snippet on ${route}`);
+      }
+      for (const id of demos) {
+        await evaluate(`document.getElementById('live-demo-${id}').scrollIntoView({block:'center', behavior:'instant'})`);
+        await waitFor(async () => {
+          const s = await evaluate(CANVAS_STATE(id));
+          return s.state === 'ready' && s.ready === 'true' && s.nonBlack > 0 && !s.overlay && !s.error;
+        }, `${route}: ${id} renders`);
+        if (['keys', 'tui_table', 'snippet_widgets_collections_collections_log'].includes(id)) {
+          await clickSelector(`#live-demo-${id} canvas`);
+          const before = await evaluate(CANVAS_STATE(id));
+          await pressKey('ArrowDown');
+          await waitFor(async () => (await evaluate(CANVAS_STATE(id))).hash !== before.hash, `${id} handles ArrowDown`);
+        }
+      }
+    }
+  }
+  summary.checks.push({name: 'Live demos render in concepts, guides and widget lessons', ok: true});
 
   // ---- Logs example: live + streaming ----
   await navigate('/docs/examples/tui/logs');

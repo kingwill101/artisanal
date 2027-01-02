@@ -50,6 +50,9 @@ Names use lowercase letters, digits and underscores, starting with a letter.
 Use `dart run terminal` for a program reading browser terminal events,
 `dart run model=CounterModel` for a zero-argument TEA constructor or factory,
 and `dart run widget=buildDemo` for a factory returning a WidgetApp.
+The browser constructs the model without calling `main()`. To share settings
+such as mouse tracking, define a top-level `List<ProgramOption> programOptions()`
+in the model example and pass `options: programOptions()` to `runProgram`.
 Use a separate line to embed an existing example by gallery slug or by its
 repository-relative file and public factory.
 

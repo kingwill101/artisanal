@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-dev.1 - 2027-01-02
+
+- Coordinated prerelease bump to the 1.0.0-dev.1 line alongside
+  `artisanal`, `ultraviolet`, and `artisanal_widgets` for the 1.0 WIP
+  release train. No API changes in this package.
+
 ## 0.1.0
 
 - Initial release: `SignalWidget`/`SignalBuilder` hook runtime with

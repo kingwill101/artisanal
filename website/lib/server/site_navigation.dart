@@ -47,14 +47,7 @@ class SiteNavigation {
         links: [
           for (final doc in items) SidebarLink(text: sidebarTitle(doc), href: doc.url),
           if (group == 'Widgets')
-            for (final section in const {
-              'input-widgets': 'Inputs',
-              'scroll-widgets': 'Scrolling',
-              'navigation-widgets': 'Navigation',
-              'keyboard-shortcuts-and-chords': 'Keyboard shortcuts',
-              'widget-testing': 'Testing widgets',
-            }.entries)
-              SidebarLink(text: section.value, href: '/docs/guides/widgets#${section.key}'),
+            const SidebarLink(text: 'Testing widgets', href: '/docs/guides/widgets#widget-testing'),
         ],
       ),
     SidebarGroup(

@@ -26,6 +26,7 @@ the help line offers a second action. Press **↓** or **j** to subtract.
 - [Commands and flags](components/args.md) Give a tool subcommands, options and help text.
 - [Interactive apps](guides/tui.md) Handle messages and redraw a screen from a model.
 - [Widgets](guides/widgets.md) Compose forms, scrolling lists and screens with shared state.
+- [Widget directory](widgets/index.md) Find a component by name and try it in a running app.
 - [Input and key bindings](behaviors/input.md) Map keys to actions and display the shortcuts that work now.
 - [Terminal graphics](components/uv.md) Draw a chart or render a cell buffer as selectable HTML.
 
