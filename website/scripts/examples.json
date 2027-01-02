@@ -3039,6 +3039,20 @@
       }
     },
     {
+      "slug": "motions",
+      "title": "Builtin Motions",
+      "tagline": "Every core Motion side by side: transitions, a spring, delayed, sequence, parallel, ping-pong, and a timeline pulse. Space replays all, 1-8 replay one lane, r toggles reduced motion.",
+      "category": "widgets",
+      "source": "pkgs/artisanal_widgets/example/motions/main.dart",
+      "order": 99,
+      "browser": {
+        "supported": true,
+        "kind": "widgets",
+        "entryId": "motions",
+        "entrySymbol": "MotionsDemo"
+      }
+    },
+    {
       "slug": "maze",
       "title": "Raycast maze",
       "tagline": "Walk with W and S, turn with A and D, and press M for the map.",

@@ -78,7 +78,7 @@ and compare the events that reach the child.
 
 <ExampleEmbed category="widgets" slug="block_focus" />
 
-## GestureDetector, MouseRegion and Zone
+## GestureDetector and MouseRegion
 
 Use `GestureDetector` for actions and `MouseRegion` for hover feedback.
 Here the keyboard and mouse invoke the same action. Click the counter or
@@ -127,8 +127,6 @@ Future<void> main() async {
 and the `onDragStart` / `onDragUpdate` / `onDragEnd` sequence. These use
 the tap, double-tap, long-press and drag recognizers under the hood.
 `MouseRegion` reports `onEnter` and `onExit` without requiring a click.
-Use `Zone(zoneId: 'preview', child: …)` to name a region for bounds
-tracking rather than attaching an action.
 
 Wrap a decorative layer in `IgnorePointer(ignoring: true, child: …)` so
 pointer hits pass through to controls underneath. This leaves keyboard

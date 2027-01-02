@@ -101,6 +101,47 @@ subsequent ticks advance the simulation by their elapsed time. Reduced motion
 snaps the simulation to its target and completes; duration-based playback
 methods replace the simulation.
 
+### Composed motions
+
+`Motion` is an interface, so the core motions compose. All of them live in
+`artisanal` and are re-exported by `package:artisanal_widgets/widgets.dart`;
+drive any of them with `AnimationController.animateWith`, or step them
+directly in tests with `update(Duration dt)`:
+
+- `DelayedMotion(inner, delay: …)` — waits `delay` before forwarding time to
+  the wrapped motion; leftover `dt` carries into the inner motion in the same
+  call. `to(target)` restarts the delay; `set(value)` clears it and snaps.
+  The remaining wait is exposed as `remainingDelay`.
+- `SequenceMotion(steps, repeat: false)` — runs the motions one after
+  another. `value`/`target` delegate to the current step, so read all step
+  values from `values`. `to(target)` rewinds to the first step and retargets
+  every step; `set(value)` snaps every step and rewinds. With `repeat: true`,
+  finishing the last step wraps to the first.
+- `ParallelMotion(children)` — advances every child together. `value` and
+  `target` delegate to the first child (an empty group reports `0.0`); read
+  every child from `values`. `to` and `set` broadcast to all children.
+- `PingPongMotion(inner, hold: …, rest: …, repeat: false)` — runs `inner`
+  from its current value to a target, holds, runs back to the origin, then
+  rests. `to(target)` captures the current value as the origin; `set(value)`
+  snaps the inner motion and ends the cycle.
+
+```dart
+final motion = PingPongMotion(
+  TransitionMotion(duration: const Duration(milliseconds: 400)),
+  hold: const Duration(milliseconds: 200),
+  rest: const Duration(milliseconds: 200),
+  repeat: true,
+)..to(1.0);
+final cmd = controller.animateWith(motion);
+```
+
+Every core motion is demonstrated side by side in the `motions` example
+(space replays all lanes, `1`-`8` replay one lane, `r` toggles reduced
+motion, `q` quits). Run it with
+`dart run pkgs/artisanal_widgets/example/motions/main.dart`.
+
+<ExampleEmbed category="widgets" slug="motions" />
+
 ### AnimationMixin
 
 Integrating animations into a `StatefulWidget` is simplified using `AnimationMixin`. It automatically handles:
@@ -228,6 +269,28 @@ This pattern is used by Flutter's built-in `AnimatedOpacity`, `AnimatedAlign`,
 and `AnimatedContainer`. Custom implicitly-animated widgets follow the same
 shape.
 
+The concrete `AnimatedOpacity` is built in — no subclassing needed. It takes
+a required `duration`, an optional `curve`, and an optional `motion` factory
+that replaces duration timing with a core `Motion` (for example a
+`SpringMotion`); the target `opacity` is clamped to `[0, 1]` when rendered.
+When animations are disabled it snaps straight to its target:
+
+```dart
+AnimatedOpacity(
+  opacity: _visible ? 1.0 : 0.0,
+  duration: const Duration(milliseconds: 300),
+  child: Text('Hello'),
+)
+
+// Spring-driven instead of duration/curve:
+AnimatedOpacity(
+  opacity: _visible ? 1.0 : 0.0,
+  duration: const Duration(milliseconds: 300), // ignored when motion is set
+  motion: () => SpringMotion(stiffness: 170, damping: 22),
+  child: Text('Hello'),
+)
+```
+
 ## Animation Timeline
 
 For complex, multi-step animations, the `AnimationTimeline` provides a declarative choreography system.
@@ -237,6 +300,23 @@ For complex, multi-step animations, the `AnimationTimeline` provides a declarati
 A timeline consists of a series of steps:
 - **`forward` / `reverse`**: Run a controller in the specified direction.
 - **`animateTo` / `animateBack`**: Move a controller to a specific value.
+- **`motion`**: Drive a controller from a core `Motion` simulation. The
+  factory builds the motion for forward playback and targets the controller's
+  upper bound; `reverseCreate` (defaulting to the forward factory) builds the
+  reverse-playback motion, targeted at the lower bound. This is the step to
+  reach for with composed motions such as `PingPongMotion`,
+  `SequenceMotion`, `ParallelMotion`, and `DelayedMotion`:
+
+  ```dart
+  AnimationTimelineStep.motion(
+    _pulse,
+    () => PingPongMotion(
+      TransitionMotion(duration: const Duration(milliseconds: 400)),
+      hold: const Duration(milliseconds: 200),
+    ),
+  )
+  ```
+
 - **`delay`**: Wait for a duration.
 - **`parallel`**: Start multiple steps simultaneously and wait for all to complete.
 - **`callback`**: Run arbitrary logic as a step.
@@ -245,7 +325,10 @@ A timeline consists of a series of steps:
 
 The timeline includes many high-level presets for common patterns:
 - **`staggered`**: Run multiple controllers with a fixed gap between starts.
-- **`pulse`**: Animate forward, hold, then reverse.
+- **`pulse`**: Animate forward, hold, then reverse. This is a single
+  `AnimationTimelineStep.motion` step wrapping a `PingPongMotion` (out leg,
+  hold, back leg, rest) around a linear `TransitionMotion` sized to the
+  controller's duration; pass `hold:`/`rest:`/`repeat:` to shape the cycle.
 - **`cascade`**: Run a pulse on a list of controllers in sequence.
 - **`wave`**: A traveling wave effect (forward sweep, then reverse sweep).
 - **`fan`**: Staggered entrance, synchronized exit.
@@ -266,6 +349,78 @@ _timeline = AnimationTimeline(
   alternate: true,
 );
 ```
+
+## Reduced motion: `disableAnimations`
+
+The whole widget framework shares one reduced-motion policy.
+`MediaQueryData.disableAnimations` carries it, `MediaQuery.disableAnimationsOf(context)`
+reads it, and `AnimationController`/`AnimationTimeline` states using
+`AnimationMixin` apply it automatically. The semantics are uniform:
+
+- **One-shots snap.** A transition (duration-based, spring, or implicit)
+  completes immediately at its target instead of animating.
+- **Repeats freeze.** A repeating animation stops on its current frame and
+  resumes from that value and direction when motion is restored. A repeat
+  started while motion is off stays on its initial frame.
+- **Functional timers are exempt.** The policy only gates the widget
+  animation layer. Timer and stream commands you schedule yourself
+  (`Cmd.every`, `EveryCmd`, `StreamCmd`) keep running — they are how the
+  ticks arrive, not decoration.
+
+Turn it on at whichever level fits:
+
+- **App-wide:** `WidgetApp(root, disableAnimations: true)`. `ArtisanalApp`
+  passes the same parameter through. The value is also a runtime setter —
+  `app.disableAnimations = true` rebuilds the media scope so live animations
+  pick up the new policy without restarting the app.
+- **Environment (native):** `runWidgetApp` reads `ARTISANAL_NO_ANIMATION`
+  (canonical) or `NO_ANIMATION` from the process environment and disables
+  animations when either is present. It only ever turns motion off; an app
+  that disabled animations explicitly keeps its setting.
+- **Browser:** on web, `runWidgetApp` also honors the browser's
+  `prefers-reduced-motion: reduce` media query.
+- **Subtree:** `MotionScope(enabled: false, child: …)` further restricts
+  motion below it. The policy composes one way only: a subtree can disable
+  motion its ancestors left on, but it can never re-enable motion an ancestor
+  (or the app) disabled.
+- **Tests:** `WidgetTester(disableAnimations: true)` makes mounted apps
+  settle on the first frame, which is the deterministic choice for
+  golden/view tests (`pumpWidget` can override it per mount).
+  `WidgetTester.pumpAndSettle` pumps until the rendered view stops changing
+  and throws a `StateError` on timeout — an indefinitely repeating animation
+  (spinner, pulse) never settles, so either disable animations in the tester
+  or drive the animation with finite steps.
+
+Widgets that own their own tick loops should follow the same contract:
+render a stable frame while disabled, and resume the loop when motion is
+restored.
+
+## Spinners, progress, and programmatic scrolling
+
+- **`SpinnerIndicator`** cycles frames (`frames`, defaulting to
+  `Spinners.line.frames`) one segment per `interval` (default 120 ms).
+  `active: false` pauses it; `color`, `textStyle`, and `startIndex` style it.
+  Under reduced motion it holds a stable frame instead of cycling.
+- **`CircularProgressIndicator`** is determinate when `value` is set: it
+  clamps to `[0, 1]` and picks one of the empty/fill25/fill50/fill75/filled
+  glyphs, tinted with `color` or the theme primary. With `value: null` it
+  renders an animated arc spinner (`Spinners.arc`, 90 ms `interval`,
+  `active` honored) via `SpinnerIndicator`.
+- **`StatusItem.animatedSpinner()`** drops a self-animating
+  `SpinnerIndicator` (`Spinners.miniDot` frames at 80 ms) into a status bar —
+  no host-driven frame index to feed it each frame, unlike
+  `StatusItem.spinner(frameIndex)`. It respects reduced-motion policies.
+- **`ScrollController.animateTo` is opt-in.** `WidgetScrollController`
+  declares a real `animateTo(target, duration:, curve:)` that schedules
+  per-frame ticks your host forwards to `handleAnimateTick`; it snaps
+  instantly (returning `null`) when animations are disabled, the duration is
+  not positive, or the offset is already at the target. The catch is static
+  typing: an instance method cannot be added to the `ScrollController`
+  interface without breaking other implementers, so the interface-level
+  `animateTo` is an extension whose fallback is an instant `jumpTo`. A
+  receiver statically typed as `ScrollController` therefore **snaps** even if
+  the object is a `WidgetScrollController`; keep the concrete
+  `WidgetScrollController` type to get the animation.
 
 ## Curves and Tweens
 

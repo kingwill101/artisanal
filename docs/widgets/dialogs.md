@@ -134,6 +134,12 @@ for a preview rather than committing changes as the cursor moves.
 
 ## Custom Dialog panels and stacked routes
 
+For the common shapes, `Dialog` also exposes one-line convenience statics
+that delegate to the widgets above: `Dialog.showAlert(context, title: …)`
+for `DialogAlert`, `Dialog.showConfirm(context, title: …)` for
+`DialogConfirm`, and `Dialog.showPrompt(context, title: …)` for
+`DialogPrompt`, with the same result conventions.
+
 `Dialog` draws a panel. `Dialog.show<T>` presents it as a `DialogRoute<T>`
 with a backdrop, trapped focus and a result. Supply `titleBuilder`,
 `contentBuilder` and `actionsBuilder` for the standard layout, or `child`

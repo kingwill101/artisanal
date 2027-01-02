@@ -32,12 +32,12 @@ Future<void> main() async {
 }
 ```
 
-## SingleChildScrollView, ScrollView and ScrollArea
+## SingleChildScrollView and ScrollArea
 
 Use `SingleChildScrollView` around a form or a `Column` of controls. The
 child stays mounted and gets unconstrained height, so put vertical `Expanded`
-**outside** the scroll view. `ScrollView` is the compatibility alternative;
-it also offers `autoCopySelectionOnMouseUp` for selectable content.
+**outside** the scroll view. It also offers `autoCopySelectionOnMouseUp`
+for selectable content.
 
 `ScrollArea` bundles `SingleChildScrollView`, optional `width`, `height` and
 `padding`, and a scrollbar. For a growing transcript, `stickToEnd: true`

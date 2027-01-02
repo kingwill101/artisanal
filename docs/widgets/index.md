@@ -11,8 +11,8 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
 
 ## Compose a screen
 
-- [Size and arrange children](layout.md) — `Row`, `Column`, `Flex`, `HBox`,
-  `VBox`, `Flexible`, `Expanded`, `Spacer`, `Wrap`, `Divider`, `VerticalDivider`,
+- [Size and arrange children](layout.md) — `Row`, `Column`, `Flex`,
+  `Flexible`, `Expanded`, `Spacer`, `Wrap`, `Divider`, `VerticalDivider`,
   `Align`, `Center`, `Padding`, `SizedBox`, `ShrinkWrap`, `ConstrainedBox`,
   `LimitedBox`, `OverflowBox`, `SizedOverflowBox`, `ClipRect`.
 - [Layer content](layout.md#stacks-and-visibility) — `Stack`, `Positioned`,
@@ -43,19 +43,18 @@ that has [artisanal_widgets installed](../installation.md#add-widgets).
   `SelectableTextAreaView`.
 - [Route keys and clicks](input.md#focusscope-focusable-and-keyboardlistener) —
   `FocusScope`, `Focusable`, `KeyboardListener`, `BlockFocus`, `GestureDetector`,
-  `MouseRegion`, `Zone`, `IgnorePointer`.
+  `MouseRegion`, `IgnorePointer`.
 - [Expose shortcuts](input.md#keyhint-helpview-and-whichkeypanel) — `KeyHint`,
   `HelpView`, `WhichKeyPanel`, `WhichKeySlot`, `ShortcutsSheet`,
   `KeymapHubScope`, `KeymapHubInherited`, `ShortcutSurfaceScope`,
   `CommandPalette`.
 - [Ask a question or float a panel](dialogs.md) — `Dialog`, `DialogAlert`,
-  `DialogConfirm`, `DialogPrompt`, `DialogSelect`, `Overlay`, `DialogStack`,
-  `Modal`, `FadeModalBarrier`.
+  `DialogConfirm`, `DialogPrompt`, `DialogSelect`, `Overlay`.
 
 ## Browse and navigate
 
 - [Scroll content](collections.md) — `Viewport`, `SingleChildScrollView`,
-  `ScrollView`, `ScrollArea`, `Scrollbar`, `ScrollBehaviorScope`, `ListView`,
+  `ScrollArea`, `Scrollbar`, `ScrollBehaviorScope`, `ListView`,
   `VirtualListView`.
 - [Browse records](collections.md#listtile-expansiontile-and-accordion) —
   `ListTile`, `ExpansionTile`, `Accordion`, `DataTable`, `Pagination`,
