@@ -1,27 +1,26 @@
 name: Publish
 
-# When a pull request is opened or updated the job will run the validation
-# steps (using firehose, this checks for correct pubspec versioning, changelog entries, etc.).
-# When you push a tag (for a package), firehose will attempt to publish that package.
+# Publishing is tag-driven: push a tag (or create a GitHub release) named
+# "<package>-v<version>", e.g. "ultraviolet-v1.0.0-dev.1", and that package
+# is published to pub.dev via OIDC automated publishing.
+#
+# This uses dart-lang/setup-dart's publish workflow, which replaces the
+# deprecated dart-lang/ecosystem firehose workflow. It only needs the
+# id-token permission (for OIDC token minting); it does not create GitHub
+# releases, so no contents: write permission is required.
+# See https://github.com/dart-lang/setup-dart/blob/main/.github/workflows/publish.yml
 on:
-  pull_request:
-    branches: [ artisanal, main, master ]
-    types: [ opened, synchronize, reopened, labeled, unlabeled ]
   push:
-    # For mono repos the tag must be prefixed with the package name,
-    # e.g. "routed-v1.0.0". Adjust the regular expression as needed.
     tags:
-      - 'v*.*.*'
       - '*-v*.*.*'
-  workflow_dispatch:
 
 jobs:
   publish:
-    # This job uses the common publish workflow provided by the ecosystem.
-    # See https://github.com/dart-lang/ecosystem/wiki/Publishing-automation
-    uses: dart-lang/ecosystem/.github/workflows/publish.yaml@main
-    with:
-      use-flutter: true
     permissions:
-      id-token: write
-      pull-requests: write
+      id-token: write # Required for OIDC token minting
+      contents: read
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      # Expands "<package>" from the "<package>-v<version>" tag.
+      working-directory: pkgs/{package}
+      use-flutter: true
