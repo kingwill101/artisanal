@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Plain (non-TTY) `Console` prompts now write their questions and options
+  to stderr instead of stdout, so piped or redirected stdout stays
+  machine-readable. Validation errors already went to stderr.
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - `Ansi` gained additive builders backed by Ultraviolet for OSC 4/10/11/12

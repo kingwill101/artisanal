@@ -138,8 +138,9 @@ corrupt whatever a pipe reads.
 
 Check `stdin.hasTerminal` (from `dart:io`) before choosing the interactive
 path. When stdin is not a terminal, `Console` prompts fall back to plain
-line mode — the question prints as a line, one answer line is read — so the
-same question works in a pipe:
+line mode — the question prints as a line to stderr, one answer line is
+read — so the same question works in a pipe and stdout carries only the
+answer:
 
 ```dart
 import 'dart:io';

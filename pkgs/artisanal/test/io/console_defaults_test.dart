@@ -9,7 +9,10 @@ import 'package:ultraviolet/terminal.dart' show TerminalScreenDriver;
 /// driver, so animated-task interleavings (prints during a spinner)
 /// surface exactly as they do on a terminal.
 final class _DriverPlaybackBackend extends ConsoleBackend {
-  final TerminalScreenDriver driver = TerminalScreenDriver(columns: 80, rows: 50);
+  final TerminalScreenDriver driver = TerminalScreenDriver(
+    columns: 80,
+    rows: 50,
+  );
   final StringBuffer raw = StringBuffer();
 
   @override
@@ -19,7 +22,9 @@ final class _DriverPlaybackBackend extends ConsoleBackend {
   bool get inputIsTerminal => true;
 
   void _ingest(String text) {
-    final normalized = text.contains('\n') ? text.replaceAll('\n', '\r\n') : text;
+    final normalized = text.contains('\n')
+        ? text.replaceAll('\n', '\r\n')
+        : text;
     driver.feed(utf8.encode(normalized));
   }
 
@@ -69,10 +74,14 @@ final class _SecretConsoleBackend extends ConsoleBackend {
   _SecretConsoleBackend();
 
   final List<String> lines = <String>[];
+  final List<String> errorLines = <String>[];
   bool readLineCalled = false;
 
   @override
   void writeLine(String line) => lines.add(line);
+
+  @override
+  void writeErrorLine(String line) => errorLines.add(line);
 
   @override
   String? readLine() {
@@ -330,7 +339,7 @@ void main() {
       renderer: StringRenderer(colorProfile: ColorProfile.ascii),
     );
     expect(await console.secret('Password:'), 'masked-secret');
-    expect(backend.lines, contains('Password:'));
+    expect(backend.errorLines, contains('Password:'));
     expect(backend.readLineCalled, isFalse);
     console.dispose();
   });
@@ -350,7 +359,11 @@ void main() {
     final raw = backend.raw.toString();
     // The program renderer rewinds to the frame line for every update.
     final redraws = '\x1b[1A\r'.allMatches(raw).length;
-    expect(redraws, greaterThan(1), reason: 'expected spinner redraws in: $raw');
+    expect(
+      redraws,
+      greaterThan(1),
+      reason: 'expected spinner redraws in: $raw',
+    );
     // After the pending-wrap redraws the terminal still shows a single task
     // row (final status), with no staircased spinner frames left behind.
     final nonEmpty = [
@@ -461,9 +474,7 @@ void main() {
               await console.task(
                 'Inner job',
                 run: () async {
-                  await Future<void>.delayed(
-                    const Duration(milliseconds: 120),
-                  );
+                  await Future<void>.delayed(const Duration(milliseconds: 120));
                   return TaskResult.success;
                 },
               );
@@ -476,11 +487,7 @@ void main() {
         },
       );
     }, terminalWidth: 80);
-    _expectIntactTaskLines(backend, [
-      'Outer job',
-      'Middle job',
-      'Inner job',
-    ]);
+    _expectIntactTaskLines(backend, ['Outer job', 'Middle job', 'Inner job']);
     final lines = _nonEmptyLines(backend);
     final outer = lines.indexWhere((l) => l.contains('Outer job'));
     final middle = lines.indexWhere((l) => l.contains('Middle job'));
@@ -491,9 +498,7 @@ void main() {
 
   test('progressIterate homes the done message at line start', () {
     final backend = _DriverPlaybackBackend();
-    InlineAnimation(
-      terminal: backend.createPromptTerminal(),
-    )
+    InlineAnimation(terminal: backend.createPromptTerminal())
         .progressIterate(
           [1, 2, 3],
           message: 'Downloading',

@@ -87,7 +87,8 @@ final class _OperationHost
   }
 
   @override
-  void writeln([String line = '']) => suspendInlineAnimation(() => output.writeln(line));
+  void writeln([String line = '']) =>
+      suspendInlineAnimation(() => output.writeln(line));
 
   @override
   void writelnErr([String line = '']) => errors.writeln(line);
@@ -183,7 +184,8 @@ final class _PromptHost implements ConsolePromptHost, ConsoleInputTerminalHost {
   }
 
   @override
-  void writeln([String line = '']) => suspendInlineAnimation(() => output.writeln(line));
+  void writeln([String line = '']) =>
+      suspendInlineAnimation(() => output.writeln(line));
 
   @override
   void writelnErr([String line = '']) => errors.writeln(line);
@@ -493,10 +495,10 @@ void main() {
       );
 
       expect(selected, 'one');
-      expect(host.output.toString(), contains('Pick one'));
-      expect(host.output.toString(), contains('[0] zero'));
-      expect(host.output.toString(), contains('[1] one'));
-      expect(host.output.toString(), isNot(contains('\x1b')));
+      expect(host.errors.toString(), contains('Pick one'));
+      expect(host.errors.toString(), contains('[0] zero'));
+      expect(host.errors.toString(), contains('[1] one'));
+      expect(host.errors.toString(), isNot(contains('\x1b')));
       expect(host.promptTerminal.operations, isEmpty);
     });
 
@@ -516,7 +518,7 @@ void main() {
       );
 
       expect(selected, 'one');
-      expect(host.output.toString(), contains('[0] zero'));
+      expect(host.errors.toString(), contains('[0] zero'));
       expect(host.promptTerminal.operations, isEmpty);
     });
 
@@ -530,7 +532,7 @@ void main() {
       );
 
       expect(value, 'good');
-      expect(host.output.toString(), contains('Value:'));
+      expect(host.errors.toString(), contains('Value:'));
       expect(host.errors.toString(), contains('Error: invalid'));
       expect(host.output.toString(), isNot(contains('\x1b')));
     });
@@ -577,8 +579,8 @@ void main() {
       expect(prompts.confirm('Continue?'), isFalse);
       expect(prompts.confirm('Continue?', defaultValue: true), isTrue);
       expect(prompts.confirm('Continue?', defaultValue: false), isFalse);
-      expect(host.output.toString(), contains('[Y/n]'));
-      expect(host.output.toString(), contains('[y/N]'));
+      expect(host.errors.toString(), contains('[Y/n]'));
+      expect(host.errors.toString(), contains('[y/N]'));
     });
 
     test(
@@ -586,8 +588,8 @@ void main() {
       () async {
         final host = _PromptHost(interactive: true, input: ['s3cr3t']);
         expect(await ConsolePrompts(host).secret('Password:'), 's3cr3t');
-        expect(host.output.toString(), contains('Password:'));
-        expect(host.output.toString(), isNot(contains('\x1b')));
+        expect(host.errors.toString(), contains('Password:'));
+        expect(host.errors.toString(), isNot(contains('\x1b')));
         expect(host.promptTerminal.operations, isEmpty);
 
         final fallbackHost = _PromptHost(interactive: true, input: const []);
@@ -626,8 +628,8 @@ void main() {
 
       expect(selected, 'one');
       expect(host.errors.toString(), contains('Invalid selection: 5'));
-      expect(host.output.toString(), contains('[0] zero'));
-      expect(host.output.toString(), contains('[1] one'));
+      expect(host.errors.toString(), contains('[0] zero'));
+      expect(host.errors.toString(), contains('[1] one'));
 
       final eofDefault = _PromptHost(interactive: true, input: const []);
       expect(
@@ -661,7 +663,7 @@ void main() {
       expect(value, 5);
       expect(host.errors.toString(), contains('Error: Must be a number.'));
       expect(host.errors.toString(), contains('Error: Must be at least 1.'));
-      expect(host.output.toString(), contains('Port:'));
+      expect(host.errors.toString(), contains('Port:'));
     });
 
     test('number bounds retries and handles EOF defaults', () async {
@@ -796,9 +798,9 @@ void main() {
 
       expect(selected, 'bob');
       expect(host.errors.toString(), contains('Invalid selection: 9'));
-      expect(host.output.toString(), contains('Name'));
-      expect(host.output.toString(), contains('[0] alice'));
-      expect(host.output.toString(), contains('[1] bob'));
+      expect(host.errors.toString(), contains('Name'));
+      expect(host.errors.toString(), contains('[0] alice'));
+      expect(host.errors.toString(), contains('[1] bob'));
 
       final eofHost = _PromptHost(interactive: true, input: const []);
       expect(
@@ -819,7 +821,7 @@ void main() {
             .suggest('Pick language', options: ['Dart', 'Ruby']),
         'custom',
       );
-      expect(typedHost.output.toString(), contains('  - Dart'));
+      expect(typedHost.errors.toString(), contains('  - Dart'));
 
       final defaultHost = _PromptHost(interactive: true, input: ['']);
       expect(

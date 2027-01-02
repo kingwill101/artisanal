@@ -507,13 +507,16 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
         : '';
     // Project listbox.
     final names = projects;
+    final leftByRow = <int, String>{};
     for (var i = 0; i < names.length && i + 2 < height; i++) {
       final selected = names[i] == project;
       final label =
           '${focused(ComponentsFocus.projects) && selected ? '›' : ' '} ${names[i]}';
+      final left = selected ? tint.render(_fitPlain(label, _leftWidth)) : label;
+      leftByRow[i + 2] = left;
       lines[i + 2] = row(
         i + 2,
-        selected ? tint.render(_fitPlain(label, _leftWidth)) : label,
+        left,
         i == 0 ? _filterRow(focused(ComponentsFocus.filter)) : '',
       );
     }
@@ -526,12 +529,16 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
           : '${'Branch'.padRight(math.max(1, _rightWidth - 13))}${'Status'.padRight(12)}';
       lines[4] = row(
         4,
-        '',
+        leftByRow[4] ?? '',
         ' ${_fitPlain(blue.render(header), _rightWidth - 1)}',
       );
     }
     if (shown.isEmpty && height > 5) {
-      lines[5] = row(5, '', muted.render(' No deployments match.'));
+      lines[5] = row(
+        5,
+        leftByRow[5] ?? '',
+        muted.render(' No deployments match.'),
+      );
     }
     for (var i = 0; i < shown.length && i + 5 < height; i++) {
       final one = shown[i];
@@ -544,7 +551,7 @@ final class ComponentsDemoModel implements Model, FrameTickModel {
       final segment = ' $cells';
       lines[i + 5] = row(
         i + 5,
-        '',
+        leftByRow[i + 5] ?? '',
         current ? tint.render(_fitPlain(segment, _rightWidth)) : segment,
       );
     }
