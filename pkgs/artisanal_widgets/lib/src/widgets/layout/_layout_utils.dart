@@ -2,25 +2,26 @@ import 'dart:math' as math;
 
 import 'package:artisanal/style.dart' hide Padding, Align;
 import 'package:artisanal/terminal.dart' show Ansi;
-import 'package:artisanal/runtime.dart' show View, TuiTrace, TraceTag;
+import 'package:artisanal/runtime.dart' show TuiTrace, TraceTag;
 import 'package:artisanal/uv.dart'
     show
         Canvas,
         Cell,
-        ClearAreaScreen,
-        OwnedCellScreen,
         Rectangle,
-        Screen,
         StyledString,
         UvStyle,
         UvColor,
-        UnderlineStyle,
         UvAnsi,
-        WidthMethod,
-        runeWidth,
-        mayContainTerminalGraphics;
+        canComposeStyledStringDirectly,
+        drawStyledString,
+        needsCanvasComposition;
+
+// Re-exported so scroll painting (a part of a library that imports this one)
+// can compose styled strings through the same UV entrypoint.
+export 'package:artisanal/uv.dart' show drawStyledString;
 
 import '../core/element.dart' show elementOf;
+import '../rendering/render_object.dart' show viewToString;
 import '../core/widget.dart';
 import '../theme/theme.dart' show hasDarkBackground;
 import 'container.dart';
@@ -111,12 +112,6 @@ VerticalAlign verticalFromAlignment(Alignment alignment) {
   if (alignment.y <= -0.5) return VerticalAlign.top;
   if (alignment.y >= 0.5) return VerticalAlign.bottom;
   return VerticalAlign.center;
-}
-
-String viewToString(Object v) {
-  if (v is String) return v;
-  if (v is View) return v.content;
-  return v.toString();
 }
 
 String renderWidget(Widget widget) {
@@ -233,26 +228,6 @@ String renderPlainContainerContent({
   return buffer.toString();
 }
 
-bool needsPlainContainerCanvasComposition(String content) {
-  if (mayContainTerminalGraphics(content)) return true;
-  return hasUnsupportedPlainContainerControls(content);
-}
-
-bool hasUnsupportedPlainContainerControls(String text) {
-  for (var i = 0; i < text.length; i++) {
-    final code = text.codeUnitAt(i);
-    if (code == 0x1B) {
-      if (i + 1 >= text.length) return true;
-      final next = text.codeUnitAt(i + 1);
-      if (next == 0x5B) continue; // CSI, including SGR.
-      return true;
-    }
-    if (code == 0x9B) continue; // C1 CSI.
-    if (code >= 0x80 && code <= 0x9F) return true;
-  }
-  return false;
-}
-
 bool _mayLeaveTerminalStateOpen(String line) {
   return line.contains(Ansi.csi) || line.contains('\x9b');
 }
@@ -299,77 +274,8 @@ void drawStyledContent(
     extra:
         'startX=$startX startY=$startY canvasW=${canvas.width()} canvasH=${canvas.height()}',
   );
-  final styled = StyledString(content);
-  final (styledWidth, styledHeight) = switch ((contentWidth, contentHeight)) {
-    (final int width, final int height) => (width, height),
-    _ => () {
-      final bounds = styled.bounds();
-      return (bounds.width, bounds.height);
-    }(),
-  };
-  final tempCanvas = Canvas(styledWidth, styledHeight);
-  try {
-    styled.draw(tempCanvas, tempCanvas.bounds());
-
-    for (var y = 0; y < styledHeight; y++) {
-      for (var x = 0; x < styledWidth; x++) {
-        final destX = startX + x;
-        final destY = startY + y;
-
-        if (destX < 0 || destY < 0) continue;
-        if (destX >= canvas.width() || destY >= canvas.height()) continue;
-
-        final srcCell = tempCanvas.cellAt(x, y);
-        if (srcCell == null || srcCell.isZero) continue;
-        final normalizedStyle = srcCell.style;
-        final isSingleWidthSpace = srcCell.content == ' ' && srcCell.width == 1;
-
-        // Skip layout/padding spaces that have no visible styling of their own so
-        // the destination background remains visible. This covers both plain empty
-        // cells and spaces that only carried a foreground/default-background style
-        // after ANSI round-tripping.
-        //
-        // We unconditionally skip empty cells and transparent spaces — regardless
-        // of whether the current container has a background color — so that
-        // Layout.place/pad trailing-space padding never overwrites background fill
-        // cells laid down by an inner widget. Without this, a no-bg intermediate
-        // container (e.g. Container(width: 58) with no color) would pass empty
-        // Layout.place spaces through to the parent canvas, overwriting the inner
-        // widget's bg=highlight fill cells.
-        final hasVisibleSpaceAttrs =
-            (normalizedStyle.attrs & 32) != 0; // 32 == Attr.reverse
-        final isTransparentSpace =
-            isSingleWidthSpace &&
-            normalizedStyle.fg == null &&
-            normalizedStyle.bg == null &&
-            normalizedStyle.underlineColor == null &&
-            normalizedStyle.underline == UnderlineStyle.none &&
-            !hasVisibleSpaceAttrs &&
-            srcCell.link.isZero;
-        if (srcCell.isEmpty || isTransparentSpace) {
-          continue;
-        }
-
-        final mergedStyle = normalizedStyle.bg == null && bgStyle.bg != null
-            ? normalizedStyle.copyWith(bg: bgStyle.bg)
-            : normalizedStyle;
-
-        canvas.setCellOwned(
-          destX,
-          destY,
-          Cell(
-            content: srcCell.content,
-            width: srcCell.width,
-            style: mergedStyle,
-            link: srcCell.link,
-          ),
-        );
-      }
-    }
-  } finally {
-    tempCanvas.dispose();
-  }
-  span.end(extra: 'bounds=${styledWidth}x$styledHeight');
+  drawStyledString(canvas, content, startX, startY, fallbackBg: bgStyle);
+  span.end();
 }
 
 /// Draws the common full-size container case without making a second grid.
@@ -383,169 +289,7 @@ void _drawFullSizeStyledContent(
   String content,
   UvStyle bgStyle,
 ) {
-  final screen = _ContainerContentScreen(canvas, bgStyle);
-  StyledString(content).draw(screen, canvas.bounds());
-}
-
-final class _ContainerContentScreen
-    implements Screen, OwnedCellScreen, ClearAreaScreen {
-  _ContainerContentScreen(this._target, this._bgStyle);
-
-  final Canvas _target;
-  final UvStyle _bgStyle;
-
-  @override
-  Rectangle bounds() => _target.bounds();
-
-  @override
-  Cell? cellAt(int x, int y) => _target.cellAt(x, y);
-
-  @override
-  WidthMethod widthMethod() => _target.widthMethod();
-
-  // The target was freshly filled by renderContainerContent. Clearing here
-  // would erase that background before the parser starts writing.
-  @override
-  void clearArea(Rectangle area) {}
-
-  @override
-  void setCell(int x, int y, Cell? cell) {
-    if (cell == null) return;
-    _write(x, y, cell.clone());
-  }
-
-  @override
-  void setCellOwned(int x, int y, Cell? cell) {
-    if (cell == null) return;
-    _write(x, y, cell);
-  }
-
-  void _write(int x, int y, Cell cell) {
-    final style = cell.style;
-    final isTransparentSpace =
-        cell.content == ' ' &&
-        cell.width == 1 &&
-        style.fg == null &&
-        style.bg == null &&
-        style.underlineColor == null &&
-        style.underline == UnderlineStyle.none &&
-        (style.attrs & 32) == 0 &&
-        cell.link.isZero;
-    if (cell.isEmpty || isTransparentSpace) {
-      cell.dispose();
-      return;
-    }
-
-    if (style.bg == null && _bgStyle.bg != null) {
-      cell.style = style.copyWith(bg: _bgStyle.bg);
-    }
-    _target.setCellOwned(x, y, cell);
-  }
-}
-
-bool _supportsFullSizeStyledFastPath(String content) {
-  if (mayContainTerminalGraphics(content)) return false;
-  for (var i = 0; i < content.length;) {
-    final code = content.codeUnitAt(i);
-    if (code == 0x0a || code == 0x09) {
-      i++;
-      continue;
-    }
-    if (code == 0x1b) {
-      if (i + 1 >= content.length) return false;
-      final next = content.codeUnitAt(i + 1);
-      if (next == 0x5b) {
-        final end = _findSequenceFinal(content, i + 2);
-        if (end < 0 ||
-            content.codeUnitAt(end) != 0x6d ||
-            !_isSafeSgrParams(content, i + 2, end)) {
-          return false;
-        }
-        i = end + 1;
-        continue;
-      }
-      if (next == 0x5d) {
-        final end = _findOscEnd(content, i + 2);
-        if (end < 0) return false;
-        final commandEnd = content.indexOf(';', i + 2);
-        final terminatorLength = end >= 2 && content.codeUnitAt(end - 2) == 0x1b
-            ? 2
-            : 1;
-        if (commandEnd < 0 ||
-            commandEnd >= end ||
-            content.substring(i + 2, commandEnd) != '8' ||
-            !_isSafeOsc8(content, commandEnd + 1, end - terminatorLength)) {
-          return false;
-        }
-        i = end;
-        continue;
-      }
-      return false;
-    }
-    if (code == 0x0d ||
-        code < 0x20 ||
-        code == 0x7f ||
-        (code >= 0x80 && code <= 0x9f)) {
-      return false;
-    }
-    // Combining marks and format controls are not append-only cells.  Keep
-    // these on the established temporary-canvas path.
-    var codePoint = code;
-    if (code >= 0xd800 && code <= 0xdbff) {
-      if (i + 1 >= content.length) return false;
-      final low = content.codeUnitAt(i + 1);
-      if (low < 0xdc00 || low > 0xdfff) return false;
-      codePoint = 0x10000 + ((code - 0xd800) << 10) + low - 0xdc00;
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      return false;
-    }
-    if (runeWidth(codePoint) == 0) return false;
-    i += codePoint > 0xffff ? 2 : 1;
-  }
-  return true;
-}
-
-bool _isSafeSgrParams(String text, int start, int end) {
-  for (var i = start; i < end; i++) {
-    final code = text.codeUnitAt(i);
-    if (!((code >= 0x30 && code <= 0x39) ||
-        code == 0x3b ||
-        code == 0x3a ||
-        code == 0x3f)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool _isSafeOsc8(String text, int start, int end) {
-  for (var i = start; i < end; i++) {
-    final code = text.codeUnitAt(i);
-    if (code < 0x20 || code == 0x7f || (code >= 0x80 && code <= 0x9f)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-int _findSequenceFinal(String text, int start) {
-  for (var i = start; i < text.length; i++) {
-    final code = text.codeUnitAt(i);
-    if (code >= 0x40 && code <= 0x7e) return i;
-  }
-  return -1;
-}
-
-int _findOscEnd(String text, int start) {
-  for (var i = start; i < text.length; i++) {
-    if (text.codeUnitAt(i) == 0x07) return i + 1;
-    if (text.codeUnitAt(i) == 0x1b &&
-        i + 1 < text.length &&
-        text.codeUnitAt(i + 1) == 0x5c) {
-      return i + 2;
-    }
-  }
-  return -1;
+  drawStyledString(canvas, content, 0, 0, fallbackBg: bgStyle);
 }
 
 String renderContainerContent({
@@ -669,7 +413,7 @@ String renderContainerContent({
   if (!hasVisualStyle &&
       offsetX >= 0 &&
       offsetY >= 0 &&
-      !needsPlainContainerCanvasComposition(contentStr)) {
+      !needsCanvasComposition(contentStr)) {
     final result = renderPlainContainerContent(
       content: contentStr,
       contentHeight: contentHeight,
@@ -746,7 +490,7 @@ String renderContainerContent({
           offsetY == 0 &&
           contentWidth == targetWidth &&
           contentHeight == targetHeight &&
-          _supportsFullSizeStyledFastPath(contentStr);
+          canComposeStyledStringDirectly(contentStr);
       if (canDrawDirectly) {
         _drawFullSizeStyledContent(canvas, contentStr, bgStyle);
       } else {

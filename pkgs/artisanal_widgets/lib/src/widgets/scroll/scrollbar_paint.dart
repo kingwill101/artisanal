@@ -407,28 +407,11 @@ void _drawStyledContent(
   int startY, {
   bool treatSpacesAsTransparent = false,
 }) {
-  final styled = StyledString(content);
-  final styledBounds = styled.bounds();
-  final tempCanvas = Canvas(styledBounds.width, styledBounds.height);
-  try {
-    styled.draw(tempCanvas, tempCanvas.bounds());
-
-    for (var y = 0; y < styledBounds.height; y++) {
-      for (var x = 0; x < styledBounds.width; x++) {
-        final destX = startX + x;
-        final destY = startY + y;
-
-        if (destX < 0 || destY < 0) continue;
-        if (destX >= canvas.width() || destY >= canvas.height()) continue;
-
-        final srcCell = tempCanvas.cellAt(x, y);
-        if (srcCell == null || srcCell.isZero) continue;
-        if (treatSpacesAsTransparent && srcCell.isEmpty) continue;
-
-        canvas.setCellOwned(destX, destY, srcCell.clone());
-      }
-    }
-  } finally {
-    tempCanvas.dispose();
-  }
+  drawStyledString(
+    canvas,
+    content,
+    startX,
+    startY,
+    skipTransparentSpaces: !treatSpacesAsTransparent,
+  );
 }

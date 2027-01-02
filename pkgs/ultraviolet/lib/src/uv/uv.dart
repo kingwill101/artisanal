@@ -1,4 +1,5 @@
 export 'ansi.dart';
+export 'ansi_compose.dart';
 export 'border.dart';
 export 'buffer.dart';
 export 'chart.dart';

@@ -24,6 +24,7 @@ import 'package:artisanal/runtime.dart'
         ViewportScrollPane;
 import 'package:artisanal/style.dart' hide Padding;
 
+import '../animation/curves.dart' show Curve, Curves;
 import '../core/element.dart'
     show
         elementOf,
@@ -34,6 +35,7 @@ import '../core/element.dart'
         RenderObjectElement;
 import '../core/framework.dart' show BuildContext, StatefulWidget, State;
 import '../layout/_layout_utils.dart';
+import '../media/media_query.dart' show MediaQuery;
 import '../layout/geometry.dart'
     show BoxConstraints, Size, HitTestResult, Offset;
 import '../rendering/render_object.dart';
@@ -46,7 +48,7 @@ import '../selection/selection_text_utils.dart';
 
 import 'package:artisanal/terminal.dart' as terminal_keys;
 import 'package:artisanal/uv.dart'
-    show Canvas, StyledString, UvAnsi, suppressOverflowingTerminalGraphics;
+    show Canvas, UvAnsi, suppressOverflowingTerminalGraphics;
 part 'scroll_controllers.dart';
 part 'single_child_scroll_view.dart';
 part 'list_view.dart';

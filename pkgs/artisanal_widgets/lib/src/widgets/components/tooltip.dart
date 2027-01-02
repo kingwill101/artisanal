@@ -196,11 +196,6 @@ class _TooltipState extends State<Tooltip> with AnimationMixin {
     return (x: pointer.x, y: pointer.y, width: 0, height: 0, usesPointer: true);
   }
 
-  String _viewToString(Object view) {
-    if (view is String) return view;
-    return view.toString();
-  }
-
   TooltipPosition _resolvedPosition({
     required TooltipPosition preferred,
     required int bubbleHeight,
@@ -281,7 +276,7 @@ class _TooltipState extends State<Tooltip> with AnimationMixin {
         }
         final bubble = _buildBubble(context);
         final viewport = MediaQuery.of(overlayContext).size;
-        final bubbleContent = _viewToString(bubble.view());
+        final bubbleContent = viewToString(bubble.view());
         final bubbleWidth = Layout.getWidth(bubbleContent);
         final bubbleHeight = Layout.getHeight(bubbleContent);
         final position = _resolvedPosition(

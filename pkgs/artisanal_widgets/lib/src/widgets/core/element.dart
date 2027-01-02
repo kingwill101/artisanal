@@ -21,7 +21,6 @@ import 'package:artisanal/runtime.dart'
         StreamCmd,
         TraceTag,
         TuiTrace,
-        View,
         KeyMsg;
 
 import 'framework.dart';
@@ -456,7 +455,7 @@ abstract class Element {
     if (_dirty) {
       _owner?.buildScopeFor(_rootOfTree(this), this);
     }
-    return _viewToString(widget.view());
+    return viewToString(widget.view());
   }
 
   /// Dispatches a message through interception, children, then self handlers.
@@ -1968,12 +1967,6 @@ class HitTestElementEntry {
 
   /// Local Y coordinate relative to the hit render object.
   final double localY;
-}
-
-String _viewToString(Object v) {
-  if (v is String) return v;
-  if (v is View) return v.content;
-  return v.toString();
 }
 
 Cmd? _coalesceCommands(List<Cmd> cmds) {

@@ -195,7 +195,7 @@ class RenderDelegateBox extends RenderBox {
       return;
     }
     super.layout(constraints);
-    final content = _viewToString(_paintDelegate());
+    final content = viewToString(_paintDelegate());
     _lastPaint = content;
     final width = Layout.getWidth(content).toDouble();
     final height = Layout.getHeight(content).toDouble();
@@ -208,11 +208,11 @@ class RenderDelegateBox extends RenderBox {
   String paint() {
     final cached = _lastPaint;
     if (cached != null) return cached;
-    return _viewToString(_paintDelegate());
+    return viewToString(_paintDelegate());
   }
 }
 
-String _viewToString(Object v) {
+String viewToString(Object v) {
   if (v is String) return v;
   if (v is View) return v.content;
   return v.toString();

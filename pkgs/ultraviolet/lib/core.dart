@@ -6,6 +6,11 @@
 /// {@category Ultraviolet}
 library;
 
+export 'src/uv/ansi_compose.dart'
+    show
+        canComposeStyledStringDirectly,
+        needsCanvasComposition,
+        drawStyledString;
 export 'src/uv/border.dart';
 export 'src/uv/buffer.dart' show Buffer, Line, LineData, ScreenBuffer;
 export 'src/uv/canvas.dart' show Canvas;
