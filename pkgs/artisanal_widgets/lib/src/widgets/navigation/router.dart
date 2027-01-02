@@ -149,10 +149,9 @@ final class _RouterState<T> extends State<Router<T>> {
     }
     // A delegate pre-configured before mount needs no provider.
     if (_delegate.currentConfiguration != null) _hasConfiguration = true;
-    // Subscribe here rather than only in didChangeDependencies: this
-    // framework does not call didChangeDependencies on mount (only
-    // when an inherited widget notifies), which would defer the
-    // initial route forever.
+    // Subscribe here rather than only in didChangeDependencies so the
+    // initial route is ready synchronously at mount; the identical
+    // check in _subscribeProvider makes the later call a no-op.
     _subscribeProvider(RouteInformationProvider.maybeOf(context));
   }
 

@@ -174,6 +174,29 @@ void main() {
         expect(updated.cursorLine(), 1);
         expect(updated.cursorColumn(), 5);
       });
+
+      test('multi-rune key message inserts every codepoint', () {
+        final textarea = TextAreaModel()..focus();
+
+        // Decomposed é (e + combining acute) arrives as one KeyMsg
+        // carrying both runes; only the first was inserted before.
+        final (next, _) = textarea.update(
+          const KeyMsg(Key(KeyType.runes, runes: [0x65, 0x301])),
+        );
+
+        expect(next.value, 'é');
+        expect(next.value.runes.toList(), [0x65, 0x301]);
+      });
+
+      test('multi-rune key message filters control runes', () {
+        final textarea = TextAreaModel()..focus();
+
+        final (next, _) = textarea.update(
+          const KeyMsg(Key(KeyType.runes, runes: [0x61, 0x01, 0x62, 0x7f])),
+        );
+
+        expect(next.value, 'ab');
+      });
     });
 
     group('Focus', () {

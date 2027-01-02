@@ -5227,14 +5227,18 @@ class TextAreaModel extends ViewComponent {
           }
 
           if (key.type == KeyType.runes && key.runes.isNotEmpty) {
-            final rune = key.runes.first;
-            if (rune == 0x0a) {
-              executeCommand(EditorCommandIds.insertLineBreak);
-            } else {
-              executeCommand(
-                EditorCommandIds.insertText,
-                argument: String.fromCharCode(rune),
-              );
+            // IME/dead-key/ZWJ sequences arrive as several runes in
+            // one message; insert them all, filtering control runes
+            // (mirrors TextInputModel's rune loop).
+            for (final rune in key.runes) {
+              if (rune == 0x0a) {
+                executeCommand(EditorCommandIds.insertLineBreak);
+              } else if (rune >= 0x20 && rune != 0x7F) {
+                executeCommand(
+                  EditorCommandIds.insertText,
+                  argument: String.fromCharCode(rune),
+                );
+              }
             }
             return (this, null);
           }

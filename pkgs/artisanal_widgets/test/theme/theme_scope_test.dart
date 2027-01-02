@@ -867,6 +867,43 @@ void main() {
       expect(scope1.updateShouldNotify(scope2), isFalse);
     });
 
+    test('ThemeScope.of fallback theme identity is stable', () async {
+      final sink = <Theme>[];
+      final tester = WidgetTester(screenWidth: 40, screenHeight: 5);
+      try {
+        // No ThemeScope ancestor: the adaptive fallback must return
+        // the same instance on every call so identity gates in
+        // consumers don't miss on every build.
+        await tester.pumpWidget(_ThemeIdentityReader(sink));
+        await tester.pumpWidget(_ThemeIdentityReader(sink));
+        expect(sink.length, greaterThanOrEqualTo(2));
+        expect(identical(sink[0], sink[1]), isTrue);
+      } finally {
+        await tester.dispose();
+      }
+    });
+
+    test(
+      'ThemeScope.of fallback identity is stable under light brightness',
+      () async {
+        final sink = <Theme>[];
+        final tester = WidgetTester(
+          screenWidth: 40,
+          screenHeight: 5,
+          initialHasDarkBackground: false,
+        );
+        try {
+          await tester.pumpWidget(_ThemeIdentityReader(sink));
+          await tester.pumpWidget(_ThemeIdentityReader(sink));
+          expect(sink.length, greaterThanOrEqualTo(2));
+          expect(sink[0].hasDarkBackground, isFalse);
+          expect(identical(sink[0], sink[1]), isTrue);
+        } finally {
+          await tester.dispose();
+        }
+      },
+    );
+
     test('ThemeScope wraps child correctly', () {
       final theme = Theme.dark();
       final child = Text('x');
@@ -991,6 +1028,19 @@ class _ThemeReaderWidget extends StatelessWidget {
     final theme = ThemeScope.of(context);
     // Use the theme's primary color to style text, proving theme access works
     return Text(label, style: Style().foreground(theme.primary));
+  }
+}
+
+/// Captures every [ThemeScope.of] result so identity can be asserted.
+class _ThemeIdentityReader extends StatelessWidget {
+  _ThemeIdentityReader(this.sink);
+
+  final List<Theme> sink;
+
+  @override
+  Widget build(BuildContext context) {
+    sink.add(ThemeScope.of(context));
+    return Text('identity-reader');
   }
 }
 

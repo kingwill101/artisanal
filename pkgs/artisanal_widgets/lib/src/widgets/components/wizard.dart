@@ -211,7 +211,12 @@ class Wizard extends StatefulWidget {
 }
 
 class _WizardState extends State<Wizard> with AnimationMixin {
-  static const _textFocusId = 'wizard-current-input';
+  // Per-step focus ids: sharing one id across step fields meant the
+  // outgoing field's dispose unregistered (and cleared focus on) the
+  // id the incoming field had just autofocused, killing typing on
+  // every text step after the first.
+  static String _textFocusIdFor(WizardFormStep step) =>
+      'wizard-input-${step.key}';
 
   late final AnimationController _fade;
 
@@ -269,11 +274,70 @@ class _WizardState extends State<Wizard> with AnimationMixin {
   @override
   Cmd? didUpdateWidget(covariant Wizard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.steps, widget.steps) ||
-        !identical(oldWidget.initialAnswers, widget.initialAnswers)) {
-      _initializeWizard();
+    final newFlattened = _flattenSteps(widget.steps);
+    if (_stepsEqual(_flattenedSteps, newFlattened)) {
+      // Hosts commonly rebuild with inline-literal step lists: a
+      // fresh-but-equal sequence must not reset progress (answers,
+      // current step, in-progress text). Adopt the new instances so
+      // fresh validate/default closures take effect, keep the rest.
+      _flattenedSteps = newFlattened;
+      return null;
     }
+    // The sequence really changed: keep answers for surviving step
+    // keys (fresh initialAnswers fill in underneath), drop answers
+    // for removed steps, and clamp the current index into range.
+    final survivingKeys = newFlattened.map((step) => step.key).toSet();
+    _answers = <String, dynamic>{
+      ...widget.initialAnswers,
+      for (final entry in _answers.entries)
+        if (survivingKeys.contains(entry.key)) entry.key: entry.value,
+    };
+    _flattenedSteps = newFlattened;
+    _currentStepIndex = _currentStepIndex.clamp(
+      0,
+      math.max(0, newFlattened.length - 1),
+    );
+    _seekToNextVisibleStep();
+    _configureCurrentStepState();
     return null;
+  }
+
+  /// Element-wise comparison of flattened step sequences by type,
+  /// key, prompt, and (for choice steps) options — the identity
+  /// fields hosts recreate inline on every rebuild.
+  bool _stepsEqual(List<WizardFormStep> a, List<WizardFormStep> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_stepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  bool _stepEqual(WizardFormStep a, WizardFormStep b) {
+    if (identical(a, b)) return true;
+    if (a is _WizardConditionalStep && b is _WizardConditionalStep) {
+      return _stepEqual(a.step, b.step);
+    }
+    if (a.runtimeType != b.runtimeType ||
+        a.key != b.key ||
+        a.prompt != b.prompt) {
+      return false;
+    }
+    if (a is _WizardSelectStep && b is _WizardSelectStep) {
+      return _stringListEqual(a.options, b.options);
+    }
+    if (a is _WizardMultiSelectStep && b is _WizardMultiSelectStep) {
+      return _stringListEqual(a.options, b.options);
+    }
+    return true;
+  }
+
+  bool _stringListEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   @override
@@ -774,7 +838,7 @@ class _WizardState extends State<Wizard> with AnimationMixin {
           controller: _textController,
           placeholder: current.placeholder ?? 'Enter a value',
           focusController: _focusController,
-          focusId: _textFocusId,
+          focusId: _textFocusIdFor(current),
           autofocus: true,
           onChanged: (_) {
             if (_validationError != null) {
@@ -793,7 +857,7 @@ class _WizardState extends State<Wizard> with AnimationMixin {
           controller: _textController,
           placeholder: current.placeholder ?? 'Enter a secret',
           focusController: _focusController,
-          focusId: _textFocusId,
+          focusId: _textFocusIdFor(current),
           autofocus: true,
           echoMode: .password,
           onChanged: (_) {

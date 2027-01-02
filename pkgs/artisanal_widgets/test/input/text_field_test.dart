@@ -311,6 +311,99 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
+  // Paste behavior
+  // ---------------------------------------------------------------------------
+  group('TextField paste', () {
+    test('focused paste inserts and fires onChanged; sibling unchanged', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final fc = FocusController();
+      final focused = TextEditingController();
+      final sibling = TextEditingController();
+      final values = <String>[];
+      await tester.pumpWidget(
+        Column(
+          children: [
+            TextField(
+              controller: focused,
+              focusController: fc,
+              focusId: 'f1',
+              prompt: '',
+              autofocus: true,
+              onChanged: (v) => values.add(v),
+            ),
+            TextField(
+              controller: sibling,
+              focusController: fc,
+              focusId: 'f2',
+              prompt: '',
+            ),
+          ],
+        ),
+      );
+
+      tester.pasteText('PASTE');
+
+      expect(focused.text, 'PASTE');
+      expect(values, contains('PASTE'));
+      expect(sibling.text, '');
+    });
+
+    test('PasteTextMsg inserts into the focused field only', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final fc = FocusController();
+      final focused = TextEditingController();
+      final sibling = TextEditingController();
+      await tester.pumpWidget(
+        Column(
+          children: [
+            TextField(
+              controller: focused,
+              focusController: fc,
+              focusId: 'f1',
+              prompt: '',
+              autofocus: true,
+            ),
+            TextField(
+              controller: sibling,
+              focusController: fc,
+              focusId: 'f2',
+              prompt: '',
+            ),
+          ],
+        ),
+      );
+
+      tester.sendMsg(const tui.PasteTextMsg('via-text'));
+
+      expect(focused.text, 'via-text');
+      expect(sibling.text, '');
+    });
+
+    test('disabled field does not accept paste', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextEditingController();
+      await tester.pumpWidget(
+        TextField(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          enabled: false,
+        ),
+      );
+
+      tester.pasteText('PASTE');
+
+      expect(ctrl.text, '');
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // Focus behavior
   // ---------------------------------------------------------------------------
   group('TextField focus', () {

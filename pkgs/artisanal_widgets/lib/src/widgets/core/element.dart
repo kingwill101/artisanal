@@ -52,6 +52,25 @@ void _bindElement(Widget widget, Element element) {
   _elementForWidget[widget] = element;
 }
 
+/// Throws when [keys] repeats a non-null key. Duplicate sibling keys
+/// corrupt reconciliation (the middle-section keyed map overwrites
+/// earlier entries, leaking the overwritten element without unmount),
+/// so this is a hard [StateError] in every mode, mirroring
+/// Navigator's page-key check.
+void _throwOnDuplicateKeys(Iterable<Key?> keys, String ownerDescription) {
+  Set<Key>? seen;
+  for (final key in keys) {
+    if (key == null) continue;
+    seen ??= <Key>{};
+    if (!seen.add(key)) {
+      throw StateError(
+        'Duplicate key $key in $ownerDescription. '
+        'Keys must be unique among siblings.',
+      );
+    }
+  }
+}
+
 bool _sameWidgetInstances(List<Widget> a, List<Widget> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
@@ -330,6 +349,17 @@ abstract class Element {
   /// - Walk the middle of the new list, looking up matches by key.
   /// - Unmount any remaining unmatched keyed old children.
   void updateChildren(List<Widget> newWidgets) {
+    // Guard before any mutation: a duplicate key in the incoming or
+    // mounted sibling list would silently leak elements (see
+    // _throwOnDuplicateKeys).
+    _throwOnDuplicateKeys(
+      newWidgets.map((widget) => widget.key),
+      'children of ${widget.runtimeType}',
+    );
+    _throwOnDuplicateKeys(
+      _children.map((element) => element.widget.key),
+      'children of ${widget.runtimeType}',
+    );
     if (_children.isEmpty && newWidgets.isEmpty) return;
 
     var structureChanged = false;

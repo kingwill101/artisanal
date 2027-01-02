@@ -518,6 +518,123 @@ void main() {
       expect(ctrl.text, 'hi\nyo');
     });
 
+    test('Tab moves focus out of a standalone TextArea', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+      addTearDown(() => tester.dispose());
+
+      final fc = FocusController();
+      final first = TextAreaController(text: 'one');
+      await tester.pumpLoose(
+        Column(
+          children: [
+            TextArea(
+              controller: first,
+              focusController: fc,
+              focusId: 'a1',
+              prompt: '',
+              autofocus: true,
+            ),
+            TextArea(focusController: fc, focusId: 'a2', prompt: ''),
+          ],
+        ),
+      );
+      expect(fc.focusedId, 'a1');
+
+      tester.sendSpecialKey(KeyType.tab);
+
+      expect(fc.focusedId, 'a2');
+      // Tab traversed instead of indenting the standalone area.
+      expect(first.text, 'one');
+    });
+
+    test('tabTraversesFocus false keeps Tab indenting', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+      addTearDown(() => tester.dispose());
+
+      final fc = FocusController();
+      final first = TextAreaController(text: 'one');
+      await tester.pumpLoose(
+        Column(
+          children: [
+            TextArea(
+              controller: first,
+              focusController: fc,
+              focusId: 'a1',
+              prompt: '',
+              autofocus: true,
+              tabTraversesFocus: false,
+            ),
+            TextArea(focusController: fc, focusId: 'a2', prompt: ''),
+          ],
+        ),
+      );
+
+      tester.sendSpecialKey(KeyType.tab);
+
+      expect(fc.focusedId, 'a1');
+      expect(first.text, contains('one'));
+      expect(first.text, isNot('one'));
+    });
+
+    test(
+      'focused paste inserts and fires onChanged; sibling unchanged',
+      () async {
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 16);
+        addTearDown(() => tester.dispose());
+
+        final fc = FocusController();
+        final focused = TextAreaController();
+        final sibling = TextAreaController();
+        final values = <String>[];
+        await tester.pumpLoose(
+          Column(
+            children: [
+              TextArea(
+                controller: focused,
+                focusController: fc,
+                focusId: 'a1',
+                prompt: '',
+                autofocus: true,
+                onChanged: (v) => values.add(v),
+              ),
+              TextArea(
+                controller: sibling,
+                focusController: fc,
+                focusId: 'a2',
+                prompt: '',
+              ),
+            ],
+          ),
+        );
+
+        tester.pasteText('PASTE');
+
+        expect(focused.text, 'PASTE');
+        expect(values, contains('PASTE'));
+        expect(sibling.text, '');
+      },
+    );
+
+    test('disabled area does not accept paste', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextAreaController();
+      await tester.pumpLoose(
+        TextArea(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          enabled: false,
+        ),
+      );
+
+      tester.pasteText('PASTE');
+      tester.sendMsg(const tui.PasteTextMsg('more'));
+
+      expect(ctrl.text, '');
+    });
+
     test('shows line numbers by default', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
       addTearDown(() => tester.dispose());

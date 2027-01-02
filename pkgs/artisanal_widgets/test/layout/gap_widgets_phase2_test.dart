@@ -7,6 +7,25 @@ import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
 
+/// The [Tint] currently in the tree, carrying the animated tint color and
+/// opacity the user would see.
+Tint _tintOf(WidgetTester tester) =>
+    tester.elementsWhere((e) => e.widget is Tint).single.widget as Tint;
+
+/// Pumps (letting real-time animation ticks fire) until [condition] holds
+/// for the in-tree [Tint], or gives up after about two seconds.
+Future<void> _pumpUntilTint(
+  WidgetTester tester,
+  bool Function(Tint tint) condition,
+) async {
+  for (var i = 0; i < 60; i++) {
+    tester.pump();
+    if (condition(_tintOf(tester))) return;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
+  tester.pump();
+}
+
 void main() {
   // ---------------------------------------------------------------------------
   // MarkdownText
@@ -589,6 +608,39 @@ void main() {
       );
       expect(t1.id, isNot(equals(t2.id)));
     });
+
+    test('rebuild with new end and duration animates to the new end', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        AnimatedTint(
+          begin: Colors.red,
+          end: Colors.blue,
+          duration: Duration(milliseconds: 2000),
+          child: Text('Tinted'),
+        ),
+      );
+      tester.pump();
+      expect(_tintOf(tester).opacity, lessThan(0.1));
+
+      // Rebuild with a new end and zero duration: the controller duration
+      // must sync and the animation must retarget to the new end, so the
+      // tint lands on green immediately instead of crawling to blue.
+      await tester.pumpWidget(
+        AnimatedTint(
+          begin: Colors.red,
+          end: Colors.green,
+          duration: Duration.zero,
+          child: Text('Tinted'),
+        ),
+      );
+      tester.pump();
+
+      final tint = _tintOf(tester);
+      expect(tint.opacity, 1.0);
+      expect(tint.color, Colors.green);
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -644,6 +696,32 @@ void main() {
         duration: Duration(milliseconds: 100),
       );
       expect(f1.id, isNot(equals(f2.id)));
+    });
+
+    test('flipping fadeIn animates to the new direction', () async {
+      final tester = WidgetTester();
+      addTearDown(() => tester.dispose());
+
+      await tester.pumpWidget(
+        FadeTint(
+          color: Colors.blue,
+          duration: Duration(milliseconds: 40),
+          child: Text('Fading'),
+        ),
+      );
+      await _pumpUntilTint(tester, (tint) => tint.opacity == 1.0);
+      expect(_tintOf(tester).opacity, 1.0);
+
+      await tester.pumpWidget(
+        FadeTint(
+          color: Colors.blue,
+          duration: Duration(milliseconds: 40),
+          fadeIn: false,
+          child: Text('Fading'),
+        ),
+      );
+      await _pumpUntilTint(tester, (tint) => tint.opacity == 0.0);
+      expect(_tintOf(tester).opacity, 0.0);
     });
   });
 

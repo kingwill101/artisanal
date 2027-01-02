@@ -131,6 +131,8 @@ class StatefulElement extends Element {
   void mount(Element? parent) {
     this.parent = parent;
     state.initState();
+    // Flutter order: initState -> didChangeDependencies -> first build.
+    state.didChangeDependencies();
     _owner?.queueMountInitCmd(widget.handleInit());
     _owner?.queueMountInitCmd(state.handleInit());
     markNeedsBuild();

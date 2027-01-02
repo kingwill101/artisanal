@@ -291,6 +291,144 @@ void main() {
       expect(tester.view, contains('saved'));
     });
 
+    test('disabled editor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Container(
+            width: 72,
+            child: TextEditor(
+              title: 'Disabled',
+              controller: controller,
+              focusController: focusController,
+              focusId: 'editor',
+              height: 6,
+              autofocus: true,
+              enabled: false,
+            ),
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendSpecialKey(terminal_keys.KeyType.tab);
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+
+      expect(controller.text, 'alpha\nbeta');
+      expect(tester.view, isNot(contains('Type to search')));
+    });
+
+    test('unfocused editor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: Column(
+            children: [
+              TextField(
+                focusController: focusController,
+                focusId: 'sibling',
+                prompt: '',
+                autofocus: true,
+              ),
+              TextEditor(
+                title: 'Unfocused',
+                controller: controller,
+                focusController: focusController,
+                focusId: 'editor',
+                height: 6,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+
+      expect(controller.text, 'alpha\nbeta');
+      expect(tester.view, isNot(contains('Type to search')));
+    });
+
+    test(
+      'focused enabled editor galaxy keys and search bar still work',
+      () async {
+        final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+        addTearDown(() => tester.dispose());
+
+        final controller = TextAreaController(text: 'alpha\nbeta');
+        await tester.pumpWidget(
+          FocusScope(
+            controller: focusController,
+            child: Container(
+              width: 72,
+              child: TextEditor(
+                title: 'Focused',
+                controller: controller,
+                focusController: focusController,
+                focusId: 'editor',
+                height: 6,
+                autofocus: true,
+              ),
+            ),
+          ),
+        );
+
+        controller.setCursor(0, 0);
+        tester.pump();
+        tester.sendMsg(
+          tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+        );
+        expect(controller.text, 'beta');
+
+        tester.sendMsg(tui.KeyMsg(tui.Key.char('f', ctrl: true)));
+        expect(tester.view, contains('Type to search'));
+
+        // Escape closes the utility bar while its field is focused.
+        tester.sendSpecialKey(terminal_keys.KeyType.escape);
+        expect(tester.view, isNot(contains('Type to search')));
+      },
+    );
+
+    test('disabled CodeEditor ignores galaxy keys', () async {
+      final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
+      addTearDown(() => tester.dispose());
+
+      final controller = TextAreaController(text: 'alpha\nbeta');
+      await tester.pumpWidget(
+        FocusScope(
+          controller: focusController,
+          child: CodeEditor(
+            title: 'Code',
+            controller: controller,
+            focusController: focusController,
+            focusId: 'editor',
+            height: 6,
+            autofocus: true,
+            enabled: false,
+          ),
+        ),
+      );
+
+      tester.sendMsg(
+        tui.KeyMsg(tui.Key.char('k', ctrl: true, shift: true)),
+      );
+      tester.sendSpecialKey(terminal_keys.KeyType.tab);
+
+      expect(controller.text, 'alpha\nbeta');
+    });
+
     test('tab inserts indentation spaces', () async {
       final tester = WidgetTester(screenWidth: 96, screenHeight: 24);
       addTearDown(() => tester.dispose());
@@ -1007,7 +1145,7 @@ void main() {
       );
 
       tester.sendMsg(const tui.KeyMsg(tui.Key(terminal_keys.KeyType.escape)));
-      expect(tester.view, isNot(contains('Find in document')));
+      expect(tester.view, isNot(contains('2/2 matches')));
       expect(controller.decorations, isEmpty);
     });
 

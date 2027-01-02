@@ -489,7 +489,11 @@ class _TextEditorState extends State<TextEditor> {
   FocusController get _focusController =>
       widget.focusController ??
       (_internalFocusController ??= FocusController());
-  String get _focusId => widget.focusId ?? '${widget.id}.editor';
+  // Captured once (mirrors TextFieldState): widget.id changes on
+  // every rebuild of an unkeyed instance, and deriving the fallback
+  // per build minted a fresh registration per rebuild, ghosting Tab.
+  late final String _fallbackFocusId = '${widget.id}.editor';
+  String get _focusId => widget.focusId ?? _fallbackFocusId;
   String get _searchFocusId => '$_focusId.search';
   String get _gotoFocusId => '$_focusId.goto';
   TextAreaControllerCoreBridge get _coreBridge =>
@@ -788,6 +792,14 @@ class _TextEditorState extends State<TextEditor> {
   }
 
   Cmd? _handleEditorKey(KeyMsg msg) {
+    // Galaxy keys arrive via KeyboardListener interception before
+    // the child textarea's own focus gate, so they must be gated
+    // here: a disabled or unfocused editor (including CodeEditor,
+    // which reaches this through its onKey) must not mutate.
+    if (!widget.enabled) return null;
+    if (!_focusController.isFocused(_focusId) && !_isUtilityFocused) {
+      return null;
+    }
     final key = msg.key;
     if (keyMatchesSingle(key, _searchBinding)) {
       _openSearch();
@@ -1491,6 +1503,9 @@ class _TextEditorState extends State<TextEditor> {
       styles: bodyStyles,
       cursor: widget.cursor,
       onChanged: widget.onChanged,
+      // The editor's KeyboardListener owns Tab (indent/outdent);
+      // standalone areas traverse focus instead.
+      tabTraversesFocus: false,
       onGutterTap: widget.onGutterTap,
       onHoverPosition: widget.onHoverPosition,
       onContextMenu: widget.onContextMenu,

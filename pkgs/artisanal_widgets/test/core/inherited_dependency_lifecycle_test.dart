@@ -1,6 +1,11 @@
 import 'package:artisanal_widgets/src/widgets/core/element.dart';
 import 'package:artisanal_widgets/src/widgets/core/framework.dart'
-    show BuildContext, InheritedWidget, StatelessWidget;
+    show
+        BuildContext,
+        InheritedWidget,
+        State,
+        StatefulWidget,
+        StatelessWidget;
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
 import 'package:test/test.dart';
@@ -41,6 +46,33 @@ class _CountingReader extends StatelessWidget {
   }
 }
 
+class _Lifecycle extends StatefulWidget {
+  static final List<String> events = <String>[];
+
+  @override
+  State<_Lifecycle> createState() => _LifecycleState();
+}
+
+class _LifecycleState extends State<_Lifecycle> {
+  @override
+  void initState() {
+    super.initState();
+    _Lifecycle.events.add('init');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _Lifecycle.events.add('deps');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _Lifecycle.events.add('build');
+    return Text('lifecycle');
+  }
+}
+
 class _Dependent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -52,6 +84,16 @@ class _Dependent extends StatelessWidget {
 }
 
 void main() {
+  test('didChangeDependencies runs on mount between initState and build', () {
+    _Lifecycle.events.clear();
+    final owner = BuildOwner();
+    final tree = ElementTree(_Lifecycle(), owner: owner);
+    tree.render();
+
+    expect(_Lifecycle.events, ['init', 'deps', 'build']);
+    tree.unmount();
+  });
+
   test('unmounted inherited dependents are not retained or redirtied', () {
     final owner = BuildOwner();
     final tree = ElementTree(

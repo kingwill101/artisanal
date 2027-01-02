@@ -5,7 +5,16 @@ library;
 // ignore_for_file: prefer_initializing_formals
 
 import 'package:artisanal/runtime.dart'
-    show Cmd, Msg, KeyMsg, MouseMsg, MouseAction, MouseButton, HitTestMouseMsg;
+    show
+        Cmd,
+        Msg,
+        KeyMsg,
+        MouseMsg,
+        MouseAction,
+        MouseButton,
+        HitTestMouseMsg,
+        PasteMsg,
+        PasteTextMsg;
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show KeyType;
 
@@ -23,7 +32,13 @@ import '../theme/theme_scope.dart' show ThemeScope;
 import '../core/widget.dart';
 
 import 'package:artisanal/text_editing.dart'
-    show TextAreaKeyMap, TextAreaModel, TextAreaStyles, CursorModel, CursorMode;
+    show
+        TextAreaKeyMap,
+        TextAreaModel,
+        TextAreaPasteMsg,
+        TextAreaStyles,
+        CursorModel,
+        CursorMode;
 
 import 'text_editing_controllers.dart';
 import 'text_editing_models.dart';
@@ -92,6 +107,7 @@ class TextArea extends StatefulWidget {
     this.focusId,
     this.autofocus = false,
     this.enabled = true,
+    this.tabTraversesFocus = true,
     this.mouseXOffset = 0,
     this.zoneId,
     super.key,
@@ -159,6 +175,15 @@ class TextArea extends StatefulWidget {
 
   /// Whether input is enabled.
   final bool enabled;
+
+  /// Whether Tab/Shift+Tab move focus to the next/previous focusable
+  /// widget instead of indenting (mirrors TextField's Tab traversal
+  /// fallback). Defaults to true so a standalone [TextArea] does not
+  /// trap Tab; composite editors that handle Tab themselves (such as
+  /// TextEditor's indent shortcut) pass false. Tabs that would accept
+  /// a completion or advance a snippet in the model still go to the
+  /// model first.
+  final bool tabTraversesFocus;
 
   /// Optional horizontal offset correction for mouse hit coordinates.
   final int mouseXOffset;
@@ -249,7 +274,13 @@ class TextAreaState extends State<TextArea> {
 
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
-      _resolveFocusController();
+      // state.widget already points at the new widget here, so the
+      // previous effective id must be passed explicitly; resolving
+      // with _focusId would unregister the NEW id and leak the old
+      // registration as a ghost Tab stop.
+      _resolveFocusController(
+        previousFocusId: oldWidget.focusId ?? _fallbackFocusId,
+      );
     }
     return null;
   }
@@ -276,9 +307,9 @@ class TextAreaState extends State<TextArea> {
     }
   }
 
-  void _resolveFocusController() {
+  void _resolveFocusController({String? previousFocusId}) {
     focusController?.removeListener(_handleFocusChange);
-    focusController?.unregister(_focusId);
+    focusController?.unregister(previousFocusId ?? _focusId);
     final fromScope = FocusScope.of(context);
     focusController =
         widget.focusController ??
@@ -429,6 +460,19 @@ class TextAreaState extends State<TextArea> {
       }
       return null;
     }
+    // Tab traversal must pre-empt the model, whose Tab indents lines.
+    // Completion acceptance and snippet stops keep Tab for the model.
+    if (widget.tabTraversesFocus &&
+        msg.key.type == KeyType.tab &&
+        !_model.completionVisible &&
+        !_model.hasActiveSnippet) {
+      if (msg.key.shift) {
+        focusController?.previous();
+      } else {
+        focusController?.next();
+      }
+      return Cmd.none();
+    }
     final before = _snapshot();
     final cmd = _applyUpdate(msg);
     if (cmd != null) return cmd;
@@ -436,6 +480,18 @@ class TextAreaState extends State<TextArea> {
       return Cmd.none();
     }
     return null;
+  }
+
+  Cmd? _handlePaste(Msg msg) {
+    // Same enabled+focused gate as _handleKey: previously paste fell
+    // through to _applyUpdate ungated, and TextAreaModel accepts
+    // paste regardless of focus, so unfocused/disabled areas (and
+    // every sibling) mutated on every paste.
+    if (!widget.enabled || !_isFocused) return null;
+    syncFocusFromController();
+    // Preserve any model command (chunk schedule, controlled-model
+    // proposal); consume with Cmd.none() when there is none.
+    return _applyUpdate(msg) ?? Cmd.none();
   }
 
   Cmd? _finalizeMouseSelectionOutsideHit() {
@@ -486,6 +542,9 @@ class TextAreaState extends State<TextArea> {
     }
     if (msg is KeyMsg) {
       return _handleKey(msg);
+    }
+    if (msg is PasteMsg || msg is PasteTextMsg || msg is TextAreaPasteMsg) {
+      return _handlePaste(msg);
     }
     if (msg is MouseMsg) {
       if (!widget.enabled) return null;

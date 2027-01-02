@@ -10,12 +10,18 @@ class ThemeScope extends InheritedWidget {
 
   final Theme theme;
 
+  // Minted once: Theme.adaptive() builds a new Theme per call, which
+  // defeated identical() caches in consumers on every build. The
+  // brightness variants are memoized on this instance by
+  // withHasDarkBackground, so both resolutions stay stable.
+  static final Theme _adaptiveFallback = Theme.adaptive();
+
   /// Returns the nearest theme from the context, or an adaptive theme.
   ///
   /// The ambient [MediaQuery] brightness, when present, overrides the
   /// theme's own [Theme.hasDarkBackground].
   static Theme of(BuildContext context) {
-    final resolved = maybeOf(context) ?? Theme.adaptive();
+    final resolved = maybeOf(context) ?? _adaptiveFallback;
     final dark = MediaQuery.maybeOf(context)?.hasDarkBackground;
     return dark == null ? resolved : resolved.withHasDarkBackground(dark);
   }

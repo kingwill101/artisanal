@@ -9,6 +9,8 @@ import 'package:artisanal/runtime.dart'
         MouseAction,
         MouseButton,
         HitTestMouseMsg,
+        PasteMsg,
+        PasteTextMsg,
         TuiTrace;
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show KeyType;
@@ -282,7 +284,13 @@ class TextFieldState extends State<TextField> {
 
     if (oldWidget.focusController != widget.focusController ||
         oldWidget.focusId != widget.focusId) {
-      _resolveFocusController();
+      // state.widget already points at the new widget here, so the
+      // previous effective id must be passed explicitly; resolving
+      // with _focusId would unregister the NEW id and leak the old
+      // registration as a ghost Tab stop.
+      _resolveFocusController(
+        previousFocusId: oldWidget.focusId ?? _fallbackFocusId,
+      );
     }
     return null;
   }
@@ -310,9 +318,9 @@ class TextFieldState extends State<TextField> {
     }
   }
 
-  void _resolveFocusController() {
+  void _resolveFocusController({String? previousFocusId}) {
     focusController?.removeListener(_handleFocusChange);
-    focusController?.unregister(_focusId);
+    focusController?.unregister(previousFocusId ?? _focusId);
     final fromScope = FocusScope.of(context);
     if (TuiTrace.enabled) {
       TuiTrace.log(
@@ -561,6 +569,22 @@ class TextFieldState extends State<TextField> {
     return null;
   }
 
+  Cmd? _handlePaste(Msg msg) {
+    // Same enabled+focused gate as _handleKey: previously paste fell
+    // through to _applyUpdate ungated, so unfocused/disabled fields
+    // could accept pasted text (and every sibling saw every paste).
+    if (!widget.enabled || !_isFocused) return null;
+    syncFocusFromController();
+    // TextInputModel recognizes PasteTextMsg (and its own bubbles
+    // PasteMsg type), but not the runtime PasteMsg produced by
+    // bracketed paste / WidgetTester.pasteText; translate so the
+    // paste is not silently dropped.
+    final effective = msg is PasteMsg ? PasteTextMsg(msg.content) : msg;
+    // Preserve any model command (chunk schedule, controlled-model
+    // proposal); consume with Cmd.none() when there is none.
+    return _applyUpdate(effective) ?? Cmd.none();
+  }
+
   Cmd? _finalizeMouseSelectionOutsideHit() {
     if (!_mouseSelectionActive) return null;
     _mouseSelectionActive = false;
@@ -626,6 +650,9 @@ class TextFieldState extends State<TextField> {
     }
     if (msg is KeyMsg) {
       return _handleKey(msg);
+    }
+    if (msg is PasteMsg || msg is PasteTextMsg) {
+      return _handlePaste(msg);
     }
     if (msg is MouseMsg) {
       if (!widget.enabled) return null;
