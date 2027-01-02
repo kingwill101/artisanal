@@ -2299,11 +2299,28 @@ class Program<M extends Model> with HotReloadMixin {
       final override =
           platform.environment['UV_EMOJI_WIDTH'] ??
           platform.environment['EMOJI_WIDTH'];
+      final shapingOverride = platform.environment['UV_EMOJI_CLUSTER_SHAPING'];
+      var probeShaping = true;
+      if (shapingOverride != null) {
+        final v = shapingOverride.trim().toLowerCase();
+        if (v == '0' || v == 'false' || v == 'no') {
+          uni_width.setEmojiClusterShaping(false);
+          probeShaping = false;
+        } else if (v == '1' || v == 'true' || v == 'yes') {
+          uni_width.setEmojiClusterShaping(true);
+          probeShaping = false;
+        }
+      } else if (platform.environment.containsKey('VTE_VERSION')) {
+        // VTE (GNOME Terminal and relatives) does not shape emoji
+        // clusters; codepoints advance independently.
+        uni_width.setEmojiClusterShaping(false);
+        probeShaping = false;
+      }
       if (override != null) {
         final v = int.tryParse(override.trim());
         if (v != null) uni_width.setEmojiPresentationWidth(v);
       } else {
-        probes.add(EmojiWidthProbe());
+        probes.add(EmojiWidthProbe(probeShaping: probeShaping));
       }
     }
 

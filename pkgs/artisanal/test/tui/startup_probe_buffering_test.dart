@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:artisanal/src/style/color.dart';
 import 'package:artisanal/src/tui/cmd.dart';
+import 'package:artisanal/src/tui/emoji_width_probe.dart';
 import 'package:artisanal/src/tui/msg.dart';
 import 'package:artisanal/src/tui/startup_probe.dart';
 import 'package:artisanal/src/tui/terminal.dart';
 import 'package:test/test.dart';
+import 'package:ultraviolet/input.dart' as uvev;
+import 'package:ultraviolet/unicode.dart' as uni;
 
 class _TestTerminal implements TuiTerminal {
   @override
@@ -391,4 +394,34 @@ void main() {
     await runAll.timeout(const Duration(seconds: 1));
     expect(laterStarts, 0);
   });
+
+  test(
+    'EmojiWidthProbe detects non-shaping terminal from ZWJ advance',
+    () async {
+      addTearDown(() {
+        uni.setEmojiClusterShaping(true);
+        uni.setEmojiPresentationWidth(2);
+      });
+      uni.setEmojiClusterShaping(true);
+      final probe = EmojiWidthProbe(timeout: const Duration(seconds: 5));
+      final ctx = StartupProbeContext(terminal: _TestTerminal());
+      final started = probe.start(ctx);
+      await Future<void>.delayed(Duration.zero);
+
+      UvEventMsg cpr(int x, int y) =>
+          UvEventMsg(uvev.CursorPositionEvent(x: x, y: y));
+
+      // Baseline, then 🍕 advances 2 (emoji width 2).
+      expect(probe.handleMsg(cpr(0, 23), ctx), isTrue);
+      expect(probe.handleMsg(cpr(2, 23), ctx), isTrue);
+      expect(uni.emojiPresentationWidth, 2);
+      // ZWJ baseline, then the family sequence advances 6 (VTE-style
+      // per-codepoint advance, no shaping).
+      expect(probe.handleMsg(cpr(0, 23), ctx), isTrue);
+      expect(probe.handleMsg(cpr(6, 23), ctx), isTrue);
+
+      await started.timeout(const Duration(seconds: 1));
+      expect(uni.emojiClusterShaping, isFalse);
+    },
+  );
 }

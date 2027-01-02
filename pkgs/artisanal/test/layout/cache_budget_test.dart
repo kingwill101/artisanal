@@ -2,6 +2,7 @@ import 'package:artisanal/artisanal.dart';
 import 'package:test/test.dart';
 
 import 'package:artisanal/src/layout/bounded_string_int_cache.dart';
+import 'package:ultraviolet/unicode.dart' as uni;
 
 void main() {
   test('layout sizing remains correct for oversized keys', () {
@@ -62,6 +63,21 @@ void main() {
     // Repeated identical instances return the memoized values.
     expect(Layout.visibleLength(probe), width);
     expect(Layout.getHeight(probe), height);
+  });
+
+  test('layout widths follow emoji cluster shaping changes', () {
+    addTearDown(() {
+      uni.setEmojiClusterShaping(true);
+      uni.setEmojiPresentationWidth(2);
+    });
+    final heart = '\u2764\uFE0F';
+    uni.setEmojiClusterShaping(true);
+    expect(Layout.visibleLength(heart), 2);
+    expect(Layout.getWidth(heart), 2);
+
+    uni.setEmojiClusterShaping(false);
+    expect(Layout.visibleLength(heart), 1);
+    expect(Layout.getWidth(heart), 1);
   });
 
   test('enforces the entry cap independently of the byte budget', () {

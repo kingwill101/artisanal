@@ -259,14 +259,17 @@ class Layout {
 
   static int _cachedEmojiWidth = uni.emojiPresentationWidth;
   static int _cachedAmbiguousWidth = uni.ambiguousWidth;
+  static bool _cachedEmojiClusterShaping = uni.emojiClusterShaping;
 
   static void _checkWidthConfig() {
     if (_cachedEmojiWidth == uni.emojiPresentationWidth &&
-        _cachedAmbiguousWidth == uni.ambiguousWidth) {
+        _cachedAmbiguousWidth == uni.ambiguousWidth &&
+        _cachedEmojiClusterShaping == uni.emojiClusterShaping) {
       return;
     }
     _cachedEmojiWidth = uni.emojiPresentationWidth;
     _cachedAmbiguousWidth = uni.ambiguousWidth;
+    _cachedEmojiClusterShaping = uni.emojiClusterShaping;
     _visibleLengthCache.clear();
     _getWidthCache.clear();
     _visibleLengthMemoKey = null;

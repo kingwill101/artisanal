@@ -16,8 +16,9 @@ import 'package:ultraviolet/input.dart' as uvev;
 final class EmojiWidthProbe implements StartupProbe {
   /// Creates an emoji width probe.
   EmojiWidthProbe({
-    this.timeout = const Duration(milliseconds: 180),
+    this.timeout = const Duration(milliseconds: 450),
     this.probeEmoji = '🍕',
+    this.probeShaping = true,
   });
 
   /// Maximum time to wait for terminal response.
@@ -25,6 +26,17 @@ final class EmojiWidthProbe implements StartupProbe {
 
   /// The emoji character used for width probing.
   final String probeEmoji;
+
+  /// Whether to also probe multi-codepoint cluster shaping.
+  ///
+  /// Set false when the caller already knows the answer (e.g. a
+  /// `VTE_VERSION` environment fast path, or an explicit override).
+  final bool probeShaping;
+
+  /// ZWJ sequence used to detect cluster shaping: shaping terminals
+  /// advance it by the emoji width (2); non-shaping terminals (VTE)
+  /// advance per component (6).
+  static const probeZwjEmoji = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
 
   final Completer<void> _done = Completer<void>();
   int? _startX;
@@ -108,6 +120,41 @@ final class EmojiWidthProbe implements StartupProbe {
         final delta = ev.x - sx;
         if (delta == 1 || delta == 2) {
           uni_width.setEmojiPresentationWidth(delta);
+        }
+      }
+      if (!probeShaping) {
+        _done.complete();
+        return true;
+      }
+      // Reposition and measure a ZWJ sequence for cluster shaping.
+      final (width: _, height: h) = term.size;
+      term.write(Ansi.cursorTo(h, 1));
+      term.write(Ansi.clearLine);
+      term.write(Ansi.requestExtendedCursorPosition);
+      unawaited(term.flush());
+      _stage = 2;
+      return true;
+    }
+
+    if (_stage == 2) {
+      _startX = ev.x;
+      _startY = ev.y;
+      _stage = 3;
+      term.write(probeZwjEmoji);
+      term.write(Ansi.requestExtendedCursorPosition);
+      unawaited(term.flush());
+      return true;
+    }
+
+    if (_stage == 3) {
+      final sx = _startX;
+      final sy = _startY;
+      if (sx != null && sy != null && ev.y == sy) {
+        final delta = ev.x - sx;
+        if (delta == uni_width.emojiPresentationWidth) {
+          uni_width.setEmojiClusterShaping(true);
+        } else if (delta > 2) {
+          uni_width.setEmojiClusterShaping(false);
         }
       }
       _done.complete();
