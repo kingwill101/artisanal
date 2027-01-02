@@ -16,6 +16,12 @@
   to stderr instead of stdout, so piped or redirected stdout stays
   machine-readable. Validation errors already went to stderr.
 
+- `Ansi.visibleLength`/`stripAnsi` (and `Layout`/`Style` width helpers built
+  on them) now treat BEL as a terminator for DCS/SOS/PM/APC spans, 7-bit and
+  8-bit, measuring them exactly like their ST-terminated forms; Kitty `c=`
+  and Sixel display widths are preserved under BEL termination. Unterminated
+  spans and bare BEL characters are unchanged.
+
 ## 1.0.0-dev.1 - 2027-01-02
 
 - `Ansi` gained additive builders backed by Ultraviolet for OSC 4/10/11/12

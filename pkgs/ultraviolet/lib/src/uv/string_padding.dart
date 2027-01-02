@@ -66,77 +66,8 @@ int _visibleWidth(String line) {
     }
   }
   if (ascii) return line.length;
-  return Ansi.visibleLength(_controlStringsAsSt(_withoutCsi(line)));
+  return Ansi.visibleLength(_withoutCsi(line));
 }
-
-// Ansi.ansiPattern matches DCS/SOS/PM/APC only when ST-terminated
-// (its OSC alternative already allows BEL), so a BEL-terminated span
-// measures as text. Rewrite that BEL to the ST form the pattern, and
-// its Kitty/Sixel display widths, already understands. ST-terminated
-// and unterminated spans pass through untouched, so an unterminated
-// control string stays text, like an unterminated CSI.
-String _controlStringsAsSt(String line) {
-  final out = StringBuffer();
-  var segmentStart = 0;
-  var i = 0;
-  var changed = false;
-  while (i < line.length) {
-    final cu = line.codeUnitAt(i);
-    final bool is8bit;
-    if (cu == 0x1B &&
-        i + 1 < line.length &&
-        _isControlStringByte(line.codeUnitAt(i + 1))) {
-      is8bit = false;
-      i += 2;
-    } else if (cu == 0x90 ||
-        cu == 0x98 ||
-        cu == 0x9D ||
-        cu == 0x9E ||
-        cu == 0x9F) {
-      is8bit = true;
-      i++;
-    } else {
-      i++;
-      continue;
-    }
-    var belAt = -1;
-    var termEnd = -1;
-    while (i < line.length) {
-      final p = line.codeUnitAt(i);
-      if (p == 0x07) {
-        belAt = i;
-        termEnd = i + 1;
-        break;
-      }
-      if (p == 0x9C) {
-        termEnd = i + 1;
-        break;
-      }
-      if (p == 0x1B &&
-          i + 1 < line.length &&
-          line.codeUnitAt(i + 1) == 0x5C) {
-        termEnd = i + 2;
-        break;
-      }
-      i++;
-    }
-    if (termEnd < 0) break;
-    if (belAt >= 0) {
-      out
-        ..write(line.substring(segmentStart, belAt))
-        ..write(is8bit ? '\x9c' : '\x1b\\');
-      segmentStart = termEnd;
-      changed = true;
-    }
-    i = termEnd;
-  }
-  if (!changed) return line;
-  out.write(line.substring(segmentStart));
-  return out.toString();
-}
-
-bool _isControlStringByte(int cu) =>
-    cu == 0x50 || cu == 0x58 || cu == 0x5D || cu == 0x5E || cu == 0x5F;
 
 String _withoutCsi(String line) {
   // Ansi.ansiPattern's CSI parameter class excludes private bytes

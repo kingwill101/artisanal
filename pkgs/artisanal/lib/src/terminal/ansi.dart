@@ -52,7 +52,7 @@ abstract final class Ansi {
   /// Supported:
   /// - CSI: `ESC [ ... <final>`
   /// - OSC: `ESC ] ... (BEL|ST)`
-  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... ST`
+  /// - DCS/APC/PM/SOS: `ESC P|_|^|X ... (BEL|ST)`
   /// - 2-byte ESC sequences (fallback)
   static int consumeEscapeSequence(String text, int index) {
     if (index < 0 || index >= text.length) return index;
@@ -88,11 +88,12 @@ abstract final class Ansi {
       return text.length;
     }
 
-    // DCS/APC/PM/SOS: ESC P / ESC _ / ESC ^ / ESC X ... ST
+    // DCS/APC/PM/SOS: ESC P / ESC _ / ESC ^ / ESC X ... (BEL or ST)
     if (next == 0x50 || next == 0x5f || next == 0x5e || next == 0x58) {
       var j = index + 2;
       while (j < text.length) {
         final cu = text.codeUnitAt(j);
+        if (cu == 0x07) return j + 1; // BEL
         if (cu == 0x1b &&
             j + 1 < text.length &&
             text.codeUnitAt(j + 1) == 0x5c) {
@@ -763,11 +764,11 @@ abstract final class Ansi {
     // 8-bit OSC: OSC ... (BEL | ST) (0x9D ... 0x9C)
     r'\x9d.*?(?:\x07|\x9c)'
     r'|'
-    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... ST
-    r'\x1b(?:P|X|\^|_).*?\x1b\\'
+    // 7-bit DCS/SOS/PM/APC: ESC (P|X|^|_) ... (BEL | ST)
+    r'\x1b(?:P|X|\^|_).*?(?:\x07|\x1b\\)'
     r'|'
-    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... ST (0x9C)
-    r'[\x90\x98\x9e\x9f].*?\x9c'
+    // 8-bit DCS/SOS/PM/APC: (0x90|0x98|0x9E|0x9F) ... (BEL | ST) (0x9C)
+    r'[\x90\x98\x9e\x9f].*?(?:\x07|\x9c)'
     r'|'
     // Character set selection (ESC ( or ESC ) ...)
     r'\x1b[()][AB012]'
@@ -917,8 +918,11 @@ abstract final class Ansi {
   }
 
   static int _consumeSevenBitControlString(String text, int start) {
-    for (var index = start; index + 1 < text.length; index++) {
-      if (text.codeUnitAt(index) == 0x1b &&
+    for (var index = start; index < text.length; index++) {
+      final cu = text.codeUnitAt(index);
+      if (cu == 0x07) return index + 1;
+      if (cu == 0x1b &&
+          index + 1 < text.length &&
           text.codeUnitAt(index + 1) == 0x5c) {
         return index + 2;
       }
@@ -928,7 +932,8 @@ abstract final class Ansi {
 
   static int _consumeEightBitControlString(String text, int start) {
     for (var index = start; index < text.length; index++) {
-      if (text.codeUnitAt(index) == 0x9c) return index + 1;
+      final cu = text.codeUnitAt(index);
+      if (cu == 0x07 || cu == 0x9c) return index + 1;
     }
     return start;
   }
@@ -997,7 +1002,13 @@ abstract final class Ansi {
     if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x1b\\')) {
       start = 3;
       end = sequence.length - 2;
+    } else if (sequence.startsWith('\x1b_G') && sequence.endsWith('\x07')) {
+      start = 3;
+      end = sequence.length - 1;
     } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x9c')) {
+      start = 2;
+      end = sequence.length - 1;
+    } else if (sequence.startsWith('\x9fG') && sequence.endsWith('\x07')) {
       start = 2;
       end = sequence.length - 1;
     } else {
@@ -1011,10 +1022,12 @@ abstract final class Ansi {
   }
 
   static int _sixelDisplayWidth(String sequence) {
-    if (sequence.startsWith('\x1bPq') && sequence.endsWith('\x1b\\')) {
+    if (sequence.startsWith('\x1bPq') &&
+        (sequence.endsWith('\x1b\\') || sequence.endsWith('\x07'))) {
       return 1;
     }
-    if (sequence.startsWith('\x90q') && sequence.endsWith('\x9c')) {
+    if (sequence.startsWith('\x90q') &&
+        (sequence.endsWith('\x9c') || sequence.endsWith('\x07'))) {
       return 1;
     }
     return 0;

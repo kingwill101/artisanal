@@ -711,9 +711,11 @@ bool _isEightBitControlStringIntroducer(int byte) {
 }
 
 int _findStringTerminator(String s, int start) {
-  for (var i = start; i < s.length - 1; i++) {
-    if (s.codeUnitAt(i) == 0x1B /* ESC */ &&
-        s.codeUnitAt(i + 1) == 0x5C /* '\\' */ ) {
+  for (var i = start; i < s.length; i++) {
+    if (s.codeUnitAt(i) == 0x07 /* BEL */) return i + 1;
+    if (i + 1 < s.length &&
+        s.codeUnitAt(i) == 0x1B /* ESC */ &&
+        s.codeUnitAt(i + 1) == 0x5C /* '\\' */) {
       return i + 2;
     }
   }
@@ -722,7 +724,7 @@ int _findStringTerminator(String s, int start) {
 
 int _findEightBitStringTerminator(String s, int start) {
   for (var i = start; i < s.length; i++) {
-    if (s.codeUnitAt(i) == 0x9C) return i + 1;
+    if (s.codeUnitAt(i) == 0x07 || s.codeUnitAt(i) == 0x9C) return i + 1;
   }
   return -1;
 }
