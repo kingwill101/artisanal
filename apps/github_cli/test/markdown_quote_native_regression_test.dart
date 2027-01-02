@@ -67,7 +67,9 @@ Outside prose has no quote rail.
       );
 
       tester.tap(tester.find.textLocation('Run configuration'));
-      tester.pump();
+      // Accordion/Expandable chevron and reveal animate over 120ms
+      // (framework commit e4d954f3); settle before asserting painted output.
+      await tester.pumpAndSettle(stableFrames: 20);
       final expanded = plain();
       expect(expanded, contains('▾ Run configuration'));
       expect(expanded, contains('ascii: [##########]'));
@@ -89,7 +91,7 @@ Outside prose has no quote rail.
       );
 
       tester.tap(tester.find.textLocation('Commits'));
-      tester.pump();
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(plain(), contains('▾ Commits'));
       expect(plain(), contains('commit abc123'));
       expect(

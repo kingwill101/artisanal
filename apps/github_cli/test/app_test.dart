@@ -520,7 +520,9 @@ void main() {
     tester.sendKey('4');
     expect(tester.view, contains('#12 Validate widgets'));
     expect(tester.view, contains('success'));
-    expect(tester.view, contains('Run info'));
+    // The focused tab label is underlined per word, so ANSI codes split
+    // 'Run info' in the raw view; assert on the plain text users see.
+    expect(Style.stripAnsi(tester.view), contains('Run info'));
   });
 
   test('initial load shows animated splash while gh is pending', () async {
@@ -2655,6 +2657,9 @@ python3 tools/test.py -n unittest-asserts-release-linux-x64 pkg/dartdev/test/nat
     expect(plainCollapsed, isNot(contains('Hidden release body')));
 
     tester.tap(tester.find.textLocation('Release notes'));
+    // Accordion/Expandable chevron and reveal animate over 120ms
+    // (framework commit e4d954f3); settle before asserting painted output.
+    await tester.pumpAndSettle(stableFrames: 20);
     final plainExpanded = Style.stripAnsi(tester.view);
 
     expect(plainExpanded, contains('▾ Release notes'));
@@ -2701,14 +2706,17 @@ Generated tests are ready.
       );
 
       tester.tap(tester.find.textLocation('Passed checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(Style.stripAnsi(tester.view), contains('All checks passed.'));
 
       tester.tap(tester.find.textLocation('Pre-merge checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(
         Style.stripAnsi(tester.view),
         isNot(contains('All checks passed.')),
       );
       tester.tap(tester.find.textLocation('Pre-merge checks'));
+      await tester.pumpAndSettle(stableFrames: 20);
       expect(Style.stripAnsi(tester.view), contains('All checks passed.'));
 
       // The second outer disclosure remains closed and its nested summary/body
