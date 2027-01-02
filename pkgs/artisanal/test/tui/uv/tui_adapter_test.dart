@@ -14,6 +14,41 @@ void main() {
       expect(k.type, term.KeyType.up);
     });
 
+    test('kitty repeat event maps to KeyMsg with isRepeat', () {
+      final p = UvTuiInputParser();
+      // ESC [ 97 ; 1 : 2 u = 'a' with kitty event type 2 (repeat).
+      final msgs = p.parseAll('\x1b[97;1:2u'.codeUnits);
+      expect(msgs, hasLength(1));
+      expect(msgs.single, isA<KeyMsg>());
+      final k = (msgs.single as KeyMsg).key;
+      expect(k.type, term.KeyType.runes);
+      expect(k.runes, [0x61]);
+      expect(k.isRepeat, isTrue);
+      expect(k.isRelease, isFalse);
+    });
+
+    test('kitty release event maps to KeyMsg with isRelease', () {
+      final p = UvTuiInputParser();
+      // ESC [ 97 ; 1 : 3 u = 'a' with kitty event type 3 (release).
+      final msgs = p.parseAll('\x1b[97;1:3u'.codeUnits);
+      expect(msgs, hasLength(1));
+      expect(msgs.single, isA<KeyMsg>());
+      final k = (msgs.single as KeyMsg).key;
+      expect(k.type, term.KeyType.runes);
+      expect(k.runes, [0x61]);
+      expect(k.isRelease, isTrue);
+      expect(k.isRepeat, isFalse);
+    });
+
+    test('plain kitty press has neither isRepeat nor isRelease', () {
+      final p = UvTuiInputParser();
+      final msgs = p.parseAll('\x1b[97u'.codeUnits);
+      expect(msgs.single, isA<KeyMsg>());
+      final k = (msgs.single as KeyMsg).key;
+      expect(k.isRepeat, isFalse);
+      expect(k.isRelease, isFalse);
+    });
+
     test('maps focus/blur to FocusMsg', () {
       final p = UvTuiInputParser();
       expect(p.parseAll('\x1b[I'.codeUnits), [const FocusMsg(true)]);
