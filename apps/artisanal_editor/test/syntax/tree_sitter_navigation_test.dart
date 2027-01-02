@@ -631,6 +631,83 @@ void main() {
       expect(changed.any((f) => f.startLine == 0 && f.endLine == 2), isTrue);
     });
 
+    test('parsed tree is reused across calls for the same text '
+        'instance and recomputed on change', () async {
+      final sharedText = 'void main() {\n  var x = 1 + 2;\n}\n';
+      final offset = sharedText.indexOf('1');
+
+      // First call parses and populates the single-entry cache.
+      final first = await navigator.navigate(
+        languageId: 'dart',
+        document: TextDocument(text: sharedText),
+        selectionStart: offset,
+        selectionEnd: offset,
+        operation: TreeSitterNav.expand,
+      );
+      expect(first, isNotNull);
+      expect(
+        sharedText.substring(first!.startOffset, first.endOffset),
+        '1',
+      );
+
+      // Fresh TextDocument wrappers around the same text instance
+      // reuse the cached parse: navigate results are unchanged,
+      // and computeFolds (its own memo still cold for this text)
+      // derives identical folds from the cached tree.
+      final second = await navigator.navigate(
+        languageId: 'dart',
+        document: TextDocument(text: sharedText),
+        selectionStart: offset,
+        selectionEnd: offset,
+        operation: TreeSitterNav.expand,
+      );
+      expect(second, isNotNull);
+      expect(
+        (second!.startOffset, second.endOffset, second.kind),
+        (first.startOffset, first.endOffset, first.kind),
+      );
+      final folds = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: sharedText),
+      );
+      expect(folds.map((f) => (f.startLine, f.endLine)).toList(), [(0, 2)]);
+
+      // Same length, different content and instance: no stale
+      // folds from the cached tree (single-line body folds none).
+      final singleLine = 'void main() { helper(); }\n';
+      final padded =
+          singleLine + ' ' * (sharedText.length - singleLine.length);
+      expect(padded.length, sharedText.length);
+      final stale = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: padded),
+      );
+      expect(stale, isEmpty);
+
+      // Changed text recomputes instead of serving the old tree.
+      final changedText = '$sharedText\nvoid extra() {\nmore();\n}\n';
+      final changed = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: changedText),
+      );
+      expect(changed.map((f) => (f.startLine, f.endLine)).toList(), [
+        (0, 2),
+        (4, 6),
+      ]);
+      final changedNav = await navigator.navigate(
+        languageId: 'dart',
+        document: TextDocument(text: changedText),
+        selectionStart: offset,
+        selectionEnd: offset,
+        operation: TreeSitterNav.expand,
+      );
+      expect(changedNav, isNotNull);
+      expect(
+        changedText.substring(changedNav!.startOffset, changedNav.endOffset),
+        '1',
+      );
+    });
+
     test('expand twice reaches the variable declaration', () async {
       var range = await nav(TreeSitterNav.expand, oneOffset, oneOffset);
       range = await nav(

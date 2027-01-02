@@ -722,6 +722,16 @@ final class TreeSitterNavigator {
   int _foldsMemoTextLength = -1;
   List<FoldRange>? _foldsMemoFolds;
 
+  // Single-entry parsed-tree cache, keyed like the folds memo.
+  // Only the node list is cached: coordinates are per-document
+  // (TextUtf8CoordinateIndex(document)) and rebuilt on a hit,
+  // which is cheap next to a full re-traversal. Only successful
+  // parses are stored; a null parse clears the entry.
+  String? _treeCacheLanguageId;
+  String? _treeCacheText;
+  int _treeCacheTextLength = -1;
+  List<_NodeInfo>? _treeCacheNodes;
+
   /// Returns a navigator, initializing the native bridge once.
   static Future<TreeSitterNavigator> initialize() async {
     if (!_initialized) {
@@ -1500,14 +1510,51 @@ final class TreeSitterNavigator {
     return _sortedFolds(byRange.values);
   }
 
+  void _clearTreeCache() {
+    _treeCacheLanguageId = null;
+    _treeCacheText = null;
+    _treeCacheTextLength = -1;
+    _treeCacheNodes = null;
+  }
+
   Future<_ParsedTree?> _parseTree(
     String languageId,
     TextDocument document,
   ) async {
-    if (languageId == 'text') return null;
+    if (languageId == 'text') {
+      _clearTreeCache();
+      return null;
+    }
+    final text = document.text;
+    // Snapshot the cache fields together so concurrent parses for
+    // other buffers can only thrash (miss), never pair one text
+    // with another's nodes.
+    final cachedLanguageId = _treeCacheLanguageId;
+    final cachedText = _treeCacheText;
+    final cachedTextLength = _treeCacheTextLength;
+    final cachedNodes = _treeCacheNodes;
+    // Identical instance is the fast path. Content equality is
+    // the fallback: a fresh TextDocument wrapper around a large
+    // (>8192 char) string materializes a new joined string on
+    // every call (measured: identical(wrapper.text, source) is
+    // false), so identity alone would never hit in the workspace
+    // flow. Equal content parses to identical nodes, and the
+    // length check rejects most misses before the compare.
+    if (cachedNodes != null &&
+        cachedLanguageId == languageId &&
+        cachedTextLength == text.length &&
+        (identical(cachedText, text) || cachedText == text)) {
+      return (
+        nodes: cachedNodes,
+        coordinates: TextUtf8CoordinateIndex(document),
+      );
+    }
     final parser = await language_pack.getParser(name: languageId);
-    final tree = await parser.parse(source: document.text);
-    if (tree == null) return null;
+    final tree = await parser.parse(source: text);
+    if (tree == null) {
+      _clearTreeCache();
+      return null;
+    }
 
     final coordinates = TextUtf8CoordinateIndex(document);
     final nodes = <_NodeInfo>[];
@@ -1520,15 +1567,28 @@ final class TreeSitterNavigator {
     ) async {
       final node = await cursor.node();
       final index = nodes.length;
+      // The node getters and fieldName are independent reads of
+      // the same node/cursor position (each is one FRB round-trip
+      // and none mutates cursor state), so fetch them together
+      // instead of five sequential awaits per node. Cursor
+      // movement below stays sequential. Mirrors the batched
+      // fetch in TreeSitterSyntaxHighlighter.highlight.
+      final fetched = await Future.wait<Object?>([
+        node.kind(),
+        node.startByte(),
+        node.endByte(),
+        node.isNamed(),
+        cursor.fieldName(),
+      ]);
       nodes.add((
         node: node,
-        kind: await node.kind(),
-        startByte: await node.startByte(),
-        endByte: await node.endByte(),
+        kind: fetched[0] as String,
+        startByte: fetched[1] as int,
+        endByte: fetched[2] as int,
         parentIndex: parentIndex,
         childIndex: childIndex,
-        isNamed: await node.isNamed(),
-        fieldName: await cursor.fieldName(),
+        isNamed: fetched[3] as bool,
+        fieldName: fetched[4] as String?,
       ));
       if (await cursor.gotoFirstChild()) {
         var childIdx = 0;
@@ -1540,7 +1600,14 @@ final class TreeSitterNavigator {
     }
 
     await visit(await tree.walk(), -1, 0);
-    if (nodes.isEmpty) return null;
+    if (nodes.isEmpty) {
+      _clearTreeCache();
+      return null;
+    }
+    _treeCacheLanguageId = languageId;
+    _treeCacheText = text;
+    _treeCacheTextLength = text.length;
+    _treeCacheNodes = nodes;
     return (nodes: nodes, coordinates: coordinates);
   }
 
