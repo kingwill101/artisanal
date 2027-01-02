@@ -40,6 +40,13 @@ import 'theme_data.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Theme containing semantic colors, text styles, and component themes.
+///
+/// Equality is identity: cache and share a `Theme` instance (e.g. a
+/// `static final`) instead of constructing one per build. The adaptive
+/// fallback used when no `ThemeScope` ancestor exists is memoized per
+/// brightness, and [withHasDarkBackground] memoizes per-instance
+/// variants, so `identical()` checks in dependents stay stable for
+/// those paths. New instances notify all `ThemeScope` dependents.
 class Theme {
   Theme({
     // Core semantic colors (required)

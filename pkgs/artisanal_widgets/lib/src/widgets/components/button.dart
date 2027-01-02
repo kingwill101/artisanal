@@ -16,6 +16,7 @@ import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 import 'package:artisanal/terminal.dart' as terminal_keys;
 
 import '../focus/focus.dart';
+import 'tooltip.dart' show Tooltip;
 
 /// Visual style variants for [Button].
 enum ButtonVariant { primary, secondary, outline, ghost, danger }
@@ -476,6 +477,7 @@ class IconButton extends StatelessWidget {
     this.autofocus = false,
     this.focusId,
     this.focusController,
+    this.tooltip,
     super.key,
   });
 
@@ -488,9 +490,14 @@ class IconButton extends StatelessWidget {
   final String? focusId;
   final FocusController? focusController;
 
+  /// Hover tooltip text, shown via [Tooltip] when non-null. Icon-only
+  /// buttons have no visible label, so this is their accessible name
+  /// for sighted hover users.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
-    return Button(
+    final button = Button(
       child: icon,
       onPressed: onPressed,
       variant: ButtonVariant.ghost,
@@ -501,6 +508,8 @@ class IconButton extends StatelessWidget {
       focusId: focusId,
       focusController: focusController,
     );
+    final tip = tooltip;
+    return tip == null ? button : Tooltip(message: tip, child: button);
   }
 }
 

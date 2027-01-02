@@ -3,6 +3,10 @@ import 'package:artisanal/artisanal.dart';
 import 'package:artisanal/tui.dart' as tui;
 import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
+import 'package:artisanal_widgets/src/widgets/core/element.dart'
+    show StatefulElement;
+import 'package:artisanal_widgets/src/widgets/input/text_field.dart'
+    show TextFieldState;
 import 'package:artisanal_widgets/testing.dart';
 
 void main() {
@@ -314,41 +318,44 @@ void main() {
   // Paste behavior
   // ---------------------------------------------------------------------------
   group('TextField paste', () {
-    test('focused paste inserts and fires onChanged; sibling unchanged', () async {
-      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
-      addTearDown(() => tester.dispose());
+    test(
+      'focused paste inserts and fires onChanged; sibling unchanged',
+      () async {
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+        addTearDown(() => tester.dispose());
 
-      final fc = FocusController();
-      final focused = TextEditingController();
-      final sibling = TextEditingController();
-      final values = <String>[];
-      await tester.pumpWidget(
-        Column(
-          children: [
-            TextField(
-              controller: focused,
-              focusController: fc,
-              focusId: 'f1',
-              prompt: '',
-              autofocus: true,
-              onChanged: (v) => values.add(v),
-            ),
-            TextField(
-              controller: sibling,
-              focusController: fc,
-              focusId: 'f2',
-              prompt: '',
-            ),
-          ],
-        ),
-      );
+        final fc = FocusController();
+        final focused = TextEditingController();
+        final sibling = TextEditingController();
+        final values = <String>[];
+        await tester.pumpWidget(
+          Column(
+            children: [
+              TextField(
+                controller: focused,
+                focusController: fc,
+                focusId: 'f1',
+                prompt: '',
+                autofocus: true,
+                onChanged: (v) => values.add(v),
+              ),
+              TextField(
+                controller: sibling,
+                focusController: fc,
+                focusId: 'f2',
+                prompt: '',
+              ),
+            ],
+          ),
+        );
 
-      tester.pasteText('PASTE');
+        tester.pasteText('PASTE');
 
-      expect(focused.text, 'PASTE');
-      expect(values, contains('PASTE'));
-      expect(sibling.text, '');
-    });
+        expect(focused.text, 'PASTE');
+        expect(values, contains('PASTE'));
+        expect(sibling.text, '');
+      },
+    );
 
     test('PasteTextMsg inserts into the focused field only', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
@@ -455,6 +462,65 @@ void main() {
       expect(values.last.length, 1200);
       expect(values.map((v) => v.length), [300, 600, 900, 1200]);
     });
+
+    test(
+      'controlled proposal echo applies after focus moves to a sibling',
+      () async {
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+        addTearDown(() => tester.dispose());
+
+        final ctrlA = TextEditingController(
+          model: TextInputModel(controlled: true, defaultValue: 'ab'),
+        );
+        final ctrlB = TextEditingController(
+          model: TextInputModel(controlled: true, defaultValue: 'zz'),
+        );
+        final focus = FocusController();
+        await tester.pumpWidget(
+          FocusScope(
+            controller: focus,
+            child: Column(
+              children: [
+                TextField(
+                  controller: ctrlA,
+                  prompt: '',
+                  focusId: 'a',
+                  autofocus: true,
+                ),
+                TextField(controller: ctrlB, prompt: '', focusId: 'b'),
+              ],
+            ),
+          ),
+        );
+
+        final elementA =
+            tester
+                    .elementsWhere(
+                      (e) =>
+                          e is StatefulElement &&
+                          e.state is TextFieldState &&
+                          (e.widget as TextField).controller == ctrlA,
+                    )
+                    .single
+                as StatefulElement;
+        final stateA = elementA.state as TextFieldState;
+
+        // Type into A: proposal is pending but the echo has not been
+        // dispatched yet (cmd returned, not executed).
+        stateA.handleUpdate(
+          const tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: [0x63])),
+        );
+        expect(ctrlA.text, 'ab');
+
+        // Focus moves to B before the echo arrives.
+        focus.requestFocus('b');
+        tester.pump();
+
+        stateA.handleUpdate(const tui.TextChangedMsg(text: 'abc', cursor: 3));
+        expect(ctrlA.text, 'abc');
+        expect(ctrlB.text, 'zz');
+      },
+    );
 
     test('uncontrolled chunked paste still inserts fully', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);

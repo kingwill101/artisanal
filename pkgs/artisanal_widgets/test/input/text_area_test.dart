@@ -6,6 +6,10 @@ import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
 
+import 'package:artisanal_widgets/src/widgets/core/element.dart'
+    show StatefulElement;
+import 'package:artisanal_widgets/src/widgets/input/text_area.dart'
+    show TextAreaState;
 import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
@@ -668,6 +672,62 @@ void main() {
       expect(values.last.length, 1200);
       expect(values.map((v) => v.length), [300, 600, 900, 1200]);
     });
+
+    test(
+      'controlled proposal echo applies after focus moves to a sibling',
+      () async {
+        final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+        addTearDown(() => tester.dispose());
+
+        final ctrlA = TextAreaController(
+          model: TextAreaModel(controlled: true, defaultValue: 'ab'),
+        );
+        final ctrlB = TextAreaController(
+          model: TextAreaModel(controlled: true, defaultValue: 'zz'),
+        );
+        final focus = FocusController();
+        await tester.pumpLoose(
+          FocusScope(
+            controller: focus,
+            child: Column(
+              children: [
+                TextArea(
+                  controller: ctrlA,
+                  prompt: '',
+                  focusId: 'a',
+                  autofocus: true,
+                ),
+                TextArea(controller: ctrlB, prompt: '', focusId: 'b'),
+              ],
+            ),
+          ),
+        );
+
+        final elementA =
+            tester
+                    .elementsWhere(
+                      (e) =>
+                          e is StatefulElement &&
+                          e.state is TextAreaState &&
+                          (e.widget as TextArea).controller == ctrlA,
+                    )
+                    .single
+                as StatefulElement;
+        final stateA = elementA.state as TextAreaState;
+
+        stateA.handleUpdate(
+          const tui.KeyMsg(tui.Key(tui.KeyType.runes, runes: [0x63])),
+        );
+        expect(ctrlA.text, 'ab');
+
+        focus.requestFocus('b');
+        tester.pump();
+
+        stateA.handleUpdate(const tui.TextChangedMsg(text: 'abc', cursor: 3));
+        expect(ctrlA.text, 'abc');
+        expect(ctrlB.text, 'zz');
+      },
+    );
 
     test('disabled area does not accept paste', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);

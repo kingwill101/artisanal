@@ -32,12 +32,7 @@ import '../theme/theme_scope.dart' show ThemeScope;
 import '../core/widget.dart';
 
 import 'package:artisanal/text_editing.dart'
-    show
-        TextAreaKeyMap,
-        TextAreaModel,
-        TextAreaStyles,
-        CursorModel,
-        CursorMode;
+    show TextAreaKeyMap, TextAreaModel, TextAreaStyles, CursorModel, CursorMode;
 
 import 'text_editing_controllers.dart';
 import 'text_editing_models.dart';
@@ -219,6 +214,7 @@ class TextAreaState extends State<TextArea> {
   bool _autofocusSent = false;
   Theme? _themeFromContext;
   bool _themeResolved = false;
+  int _pendingProposalEchoes = 0;
 
   void _captureTextIdentity() {
     final document = _controller.document;
@@ -424,6 +420,9 @@ class TextAreaState extends State<TextArea> {
   Cmd? _applyUpdate(Msg msg) {
     final before = _snapshot();
     final cmd = _controller.update(msg);
+    if (cmd != null && _model.controlled && _model.onChanged == null) {
+      _pendingProposalEchoes++;
+    }
     _ensureStaticCursor();
     Cmd? focusCmd;
     final shouldBeFocused = _isFocused;
@@ -496,10 +495,14 @@ class TextAreaState extends State<TextArea> {
   Cmd? _handleProposalEcho(TextChangedMsg msg) {
     // Controlled models compute a proposal without mutating and return it
     // as Cmd.message(TextChangedMsg); Program routes it back through
-    // WidgetApp dispatch. Only the focused controlled area that produced
-    // the proposal applies it (once), so widget onChanged fires exactly
-    // once per edit/chunk through the controller listener.
-    if (!widget.enabled || !_isFocused || !_model.controlled) return null;
+    // WidgetApp dispatch. The originating area applies it (once), so
+    // widget onChanged fires exactly once per edit/chunk through the
+    // controller listener. Origin is tracked by pending count rather
+    // than focus alone, so an echo still lands if focus moved first.
+    if (!widget.enabled || !_model.controlled) return null;
+    final isOriginator = _pendingProposalEchoes > 0;
+    if (!isOriginator && !_isFocused) return null;
+    if (isOriginator) _pendingProposalEchoes--;
     _controller.text = msg.text;
     final document = _model.document;
     int clamped(int offset) => offset.clamp(0, _model.length);

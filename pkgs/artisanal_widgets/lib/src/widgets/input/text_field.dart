@@ -227,6 +227,7 @@ class TextFieldState extends State<TextField> {
   TextInputModel get _model => _controller.model;
 
   String _lastValue = '';
+  int _pendingProposalEchoes = 0;
   FocusController? focusController;
   FocusController? _localController;
   // Widget configurations get new IDs on rebuild; focus belongs to this state.
@@ -485,6 +486,12 @@ class TextFieldState extends State<TextField> {
     final beforeSelEnd = _model.selectionEnd;
     final beforeSuggestionIndex = _model.currentSuggestionIndex;
     final cmd = _controller.update(msg);
+    if (cmd != null && _model.controlled && _model.onChanged == null) {
+      // Controlled edit without a model callback: the model proposes via
+      // Cmd.message(TextChangedMsg). Count it so the echo can be applied
+      // by originator even if focus moves before the echo is processed.
+      _pendingProposalEchoes++;
+    }
 
     _ensureStaticCursor();
     Cmd? focusCmd;
@@ -583,10 +590,15 @@ class TextFieldState extends State<TextField> {
   Cmd? _handleProposalEcho(TextChangedMsg msg) {
     // Controlled models compute a proposal without mutating and return it
     // as Cmd.message(TextChangedMsg); Program routes it back through
-    // WidgetApp dispatch. Only the focused controlled field that produced
-    // the proposal applies it (once), so widget onChanged fires exactly
-    // once per edit/chunk through the controller listener.
-    if (!widget.enabled || !_isFocused || !_model.controlled) return null;
+    // WidgetApp dispatch. The originating field applies it (once), so
+    // widget onChanged fires exactly once per edit/chunk through the
+    // controller listener. Origin is tracked by pending count rather
+    // than focus alone, so an echo still lands if focus moved to a
+    // sibling while the proposal was in flight.
+    if (!widget.enabled || !_model.controlled) return null;
+    final isOriginator = _pendingProposalEchoes > 0;
+    if (!isOriginator && !_isFocused) return null;
+    if (isOriginator) _pendingProposalEchoes--;
     _controller.value = TextEditingValue(
       text: msg.text,
       selection: TextSelection(
