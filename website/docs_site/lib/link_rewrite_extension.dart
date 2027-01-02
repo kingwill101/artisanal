@@ -3,10 +3,7 @@ import 'package:path/path.dart' as p;
 
 /// Rewrites relative `.md` links between docs pages to their clean routes.
 ///
-/// Docusaurus resolves markdown links like `../guides/tui.md` automatically.
-/// jaspr_content leaves them as written, so the spike normalizes them at build
-/// time using the source page path. Links to files outside `docs/` are left
-/// untouched.
+/// Links outside the manual are left untouched.
 class LinkRewriteExtension implements PageExtension {
   const LinkRewriteExtension();
 
@@ -48,9 +45,7 @@ class LinkRewriteExtension implements PageExtension {
     final rel = resolved.substring('docs/'.length);
 
     String route;
-    if (rel == 'docs_index.md') {
-      route = '/docs/docs_index';
-    } else if (rel == 'index.md') {
+    if (rel == 'index.md') {
       route = '/docs';
     } else if (rel.endsWith('/index.md')) {
       route = '/docs/${rel.substring(0, rel.length - '/index.md'.length)}';

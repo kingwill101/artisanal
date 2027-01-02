@@ -13,6 +13,7 @@ import 'link_rewrite_extension.dart';
 import 'navigation.dart';
 import 'pages.dart';
 import 'search_box.dart';
+import 'search_core.dart';
 import 'search_page.dart';
 import 'site_docs_layout.dart';
 
@@ -51,36 +52,64 @@ Component docsSite({
   );
   return ContentApp.custom(
     loaders: [
-      MemoryLoader(
-        pages: [
+      docsLoader(
+        pages,
+        extraPages: [
           MemoryPage(
             path: 'index.md',
             content:
                 '---\nlayout: docs\ntitle: ${jsonEncode(title)}\n---\n\n${links.map((l) => "- [${l.title}](${l.href})").join("\n")}',
           ),
-          for (final page in pages) page.toMemoryPage(),
           MemoryPage(path: 'search.md', content: '---\nlayout: docs\n---\n\n<SearchPage />'),
-          MemoryPage(
-            path: 'search-index.json',
-            keepSuffix: true,
-            content: jsonEncode({'version': 1, 'entries': indexPages(pages)}),
-          ),
         ],
       ),
     ],
-    configResolver: PageConfig.all(
-      enableFrontmatter: true,
-      parsers: [MarkdownParser()],
-      extensions: [HeadingAnchorsExtension(), TableOfContentsExtension(), const LinkRewriteExtension()],
-      components: [
-        CustomComponent(
-          pattern: 'SearchPage',
-          builder: (_, _, _) => SearchPage(title: 'Search $title'),
-        ),
-      ],
-      rawOutputPattern: RegExp(r'^search-index\.json$'),
-      layouts: [layout],
-      theme: theme ?? ContentTheme(),
-    ),
+    configResolver: docsConfig(searchTitle: 'Search $title', layouts: [layout], theme: theme),
   );
 }
+
+/// Serve the manual and a versioned search index alongside optional generated pages.
+/// Extra pages are searchable only when their metadata is supplied explicitly.
+MemoryLoader docsLoader(
+  List<RepoDoc> pages, {
+  Iterable<MemoryPage> extraPages = const [],
+  Iterable<SearchEntry> extraEntries = const [],
+}) => MemoryLoader(
+  pages: [
+    ...extraPages,
+    for (final page in pages) page.toMemoryPage(),
+    MemoryPage(
+      path: 'search-index.json',
+      keepSuffix: true,
+      content: jsonEncode({
+        'version': 1,
+        'entries': [...indexPages(pages), for (final entry in extraEntries) entry.toJson()],
+      }),
+    ),
+  ],
+);
+
+/// Common Markdown, search and link handling for sites with custom layouts.
+ConfigResolver docsConfig({
+  required String searchTitle,
+  required List<PageLayout> layouts,
+  ContentTheme? theme,
+  MarkdownParser? parser,
+  List<DataLoader> dataLoaders = const [],
+  List<CustomComponent> components = const [],
+  List<String> rawPaths = const [],
+}) => PageConfig.all(
+  dataLoaders: dataLoaders,
+  parsers: [parser ?? MarkdownParser()],
+  extensions: [HeadingAnchorsExtension(), TableOfContentsExtension(), const LinkRewriteExtension()],
+  components: [
+    ...components,
+    CustomComponent(
+      pattern: 'SearchPage',
+      builder: (_, _, _) => SearchPage(title: searchTitle),
+    ),
+  ],
+  rawOutputPattern: RegExp('^(?:' + ['search-index.json', ...rawPaths].map(RegExp.escape).join('|') + r')$'),
+  layouts: layouts,
+  theme: theme ?? ContentTheme(),
+);

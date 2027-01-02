@@ -4,6 +4,16 @@ For a standalone Markdown site, start with [the shared shell](docs_site/README.m
 This application adds the Artisanal gallery, terminal runtime and deployment rules.
 The [migration plan](reuse-plan.md) records the original design.
 
+## Where to make changes
+
+- Edit [the section map](lib/server/repo_docs.dart) to order pages or shorten
+  sidebar labels. New pages appear under API Reference until assigned.
+- Register Artisanal Markdown syntax and embeds in [site components](lib/server/site_components.dart).
+  Keep terminal dependencies here in the app so other manuals can use the shell alone.
+- The [gallery pages](lib/server/example_pages.dart) and their search entries
+  use the same registry. The [server entrypoint](lib/main.server.dart) combines
+  them with the manual, home page and deployment routes.
+
 ## Develop
 
 From this directory use Dart 3.13 or newer and the Jaspr CLI matching the

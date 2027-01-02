@@ -13,6 +13,11 @@ Use a leading H1 or a title in frontmatter. Relative Markdown links, a
 sidebar, previous and next links, /search and /search-index.json are included.
 
 Supply a Jaspr header, footer or ContentTheme for custom branding. For a
-custom ContentApp, use readPages, indexPages, DocsSidebar and SiteDocsLayout
-independently, as the Artisanal website does. Keep application-specific
-components and build steps in the consuming app.
+custom ContentApp, use the same two helpers as the Artisanal site.
+
+- `docsLoader(pages)` serves the manual and builds the search index. Add generated
+  routes with `extraPages` and supply their searchable metadata in `extraEntries`.
+- `docsConfig(searchTitle: ..., layouts: ...)` handles headings, relative links,
+  the table of contents and the `<SearchPage />` component. Provide your own
+  search page when composing the loaders yourself. Pass a Markdown parser
+  and components here if your project has custom fences or embeds.

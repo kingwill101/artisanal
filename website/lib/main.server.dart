@@ -2,33 +2,20 @@
 library;
 
 import 'package:jaspr/server.dart';
-import 'package:jaspr_content/components/callout.dart';
-
-import 'package:jaspr_docs_shell/docs_sidebar.dart';
 import 'package:jaspr_content/jaspr_content.dart';
+import 'package:jaspr_docs_shell/docs_sidebar.dart';
+import 'package:jaspr_docs_shell/docs_site.dart';
+import 'package:jaspr_docs_shell/site_docs_layout.dart';
 import 'package:jaspr_router/jaspr_router.dart';
-import 'package:markdown/markdown.dart' as md;
 
-import 'package:jaspr_docs_shell/code_highlight.dart';
-import 'components/example_embed.dart';
-import 'components/examples_index.dart';
-import 'components/home_page.dart';
-import 'components/hero_demo_browser.dart';
-import 'components/html_report.dart';
-import 'package:jaspr_docs_shell/link_rewrite_extension.dart';
-import 'components/not_found_page.dart';
-import 'components/run_snippet.dart';
-import 'package:jaspr_docs_shell/search_page.dart';
 import 'components/site_header.dart';
 import 'layouts/home_layout.dart';
-import 'package:jaspr_docs_shell/site_docs_layout.dart';
-import 'markdown/dart_fence_syntax.dart';
+import 'server/example_pages.dart';
 import 'server/examples_registry.dart';
-import 'server/live_demos.dart';
 import 'server/llms_txt.dart';
 import 'server/redirects.dart';
 import 'server/repo_docs.dart';
-import 'server/search_index.dart';
+import 'server/site_components.dart';
 import 'server/site_navigation.dart';
 import 'theme/site_theme.dart';
 import 'main.server.options.dart';
@@ -46,84 +33,12 @@ void main() {
     navigation: navigation.forUrl,
   );
 
-  // Every page shares one config; pages select their layout with frontmatter.
-  // Docs come from the real repository files (RepoDoc.toMemoryPage), examples
-  // come from the real examples.json registry (buildExamplePages), and raw
-  // text endpoints (llms.txt, search-index.json) use rawOutputPattern.
-  final configResolver = PageConfig.all(
-    enableFrontmatter: true,
+  final configResolver = docsConfig(
+    searchTitle: 'Search Artisanal docs',
     dataLoaders: [FilesystemDataLoader('content/_data')],
-    templateEngine: MustacheTemplateEngine(),
-    parsers: [
-      MarkdownParser(
-        documentBuilder: (page) => md.Document(
-          blockSyntaxes: [
-            DartFenceSyntax(docSlug: snippetDocSlugForPagePath(page.path)),
-            ...MarkdownParser.defaultBlockSyntaxes,
-          ],
-          extensionSet: md.ExtensionSet.gitHubWeb,
-        ),
-      ),
-    ],
-    rawOutputPattern: RegExp(r'^(?:llms\.txt|search-index\.json)$'),
-    extensions: [
-      HeadingAnchorsExtension(),
-      TableOfContentsExtension(),
-      LinkRewriteExtension(),
-    ],
-    components: [
-      Callout(),
-      CustomComponent(
-        pattern: 'HomePage',
-        builder: (_, _, _) => HomePage(registry: registry, docCount: repoDocs.length),
-      ),
-      CustomComponent(
-        pattern: 'ExamplesIndex',
-        builder: (_, _, _) => const ExamplesIndex(),
-      ),
-      CustomComponent(
-        pattern: 'LiveDemo',
-        builder: (_, attributes, _) => liveDemoFromAttributes(attributes),
-      ),
-      CustomComponent(
-        pattern: 'FeaturedApps',
-        builder: (_, _, _) => const HeroDemoBrowser(height: 460),
-      ),
-      CustomComponent(
-        pattern: 'HtmlReport',
-        builder: (_, _, _) => htmlReport(),
-      ),
-      CustomComponent(
-        pattern: 'RunSnippet',
-        builder: (_, attributes, _) => snippetFromAttributes(attributes),
-      ),
-      CustomComponent(
-        pattern: 'FullSnippet',
-        builder: (_, attributes, _) => fullSnippetFromAttributes(attributes),
-      ),
-      CustomComponent(
-        pattern: 'CodeBlock',
-        builder: (_, attributes, _) => CodeBlock(
-          source: decodeDartFenceSource(attr(attributes, 'data-source')),
-        ),
-      ),
-      CustomComponent(
-        pattern: 'ExampleEmbed',
-        builder: (_, attributes, _) => ExampleEmbed(
-          embedded: attr(attributes, 'embedded') == 'true',
-          slug: attr(attributes, 'slug') ?? '',
-          category: attr(attributes, 'category'),
-        ),
-      ),
-      CustomComponent(
-        pattern: 'SearchPage',
-        builder: (_, _, _) => const SearchPage(title: 'Search Artisanal docs'),
-      ),
-      CustomComponent(
-        pattern: 'NotFoundPage',
-        builder: (_, _, _) => const NotFoundPage(),
-      ),
-    ],
+    parser: artisanalMarkdown(),
+    rawPaths: ['llms.txt'],
+    components: siteComponents(registry, repoDocs.length),
     layouts: [docsLayout, const HomeLayout()],
     theme: buildContentTheme(),
   );
@@ -132,19 +47,15 @@ void main() {
     ContentApp.custom(
       loaders: [
         FilesystemLoader('content', filterExtensions: {'.md'}),
-        MemoryLoader(
-          pages: [
+        docsLoader(
+          repoDocs,
+          extraEntries: exampleSearchEntries(registry),
+          extraPages: [
             ...buildExamplePages(registry),
-            ...repoDocs.map((doc) => doc.toMemoryPage()),
             MemoryPage(
               path: 'llms.txt',
               keepSuffix: true,
               content: buildLlmsTxt(repoDocs, registry),
-            ),
-            MemoryPage(
-              path: 'search-index.json',
-              keepSuffix: true,
-              content: buildSearchIndexJson(repoDocs, registry),
             ),
           ],
         ),
@@ -172,41 +83,3 @@ void main() {
     ),
   );
 }
-
-/// Generates one page per examples.json entry (plus the gallery index),
-/// replacing the Docusaurus sync-examples.mjs markdown generation.
-List<MemoryPage> buildExamplePages(ExamplesRegistry registry) {
-  return [
-    MemoryPage(
-      path: 'docs/examples/index.md',
-      content: '''
----
-title: Examples
-description: Try terminal apps here, inspect the Dart source and run them locally.
-layout: docs
----
-
-<ExamplesIndex />
-''',
-    ),
-    for (final entry in registry.entries)
-      MemoryPage(
-        path: 'docs/examples/${entry.category}/${entry.slug}.md',
-        content: '''
----
-title: ${_yaml(entry.title)}
-description: ${_yaml(entry.tagline)}
-layout: docs
----
-
-<ExampleEmbed category="${_escapeAttribute(entry.category)}" slug="${_escapeAttribute(entry.slug)}" />
-''',
-      ),
-  ];
-}
-
-String _yaml(String value) =>
-    '"${value.replaceAll(r'\\', r'\\\\').replaceAll('"', r'\"').replaceAll('\n', ' ')}"';
-
-String _escapeAttribute(String value) =>
-    value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
