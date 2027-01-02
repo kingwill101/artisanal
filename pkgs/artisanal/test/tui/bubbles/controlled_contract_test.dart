@@ -290,6 +290,18 @@ void main() {
       expect((message as TextChangedMsg).text, 'ab');
       expect(message.cursor, 2);
     });
+
+    test('controlled paste emits TextChangedMsg proposal', () async {
+      final input = TextInputModel(defaultValue: 'ab', controlled: true)
+        ..focus();
+
+      final (_, cmd) = input.update(PasteMsg('XY'));
+      expect(input.value, 'ab', reason: 'host rejected proposal');
+      final message = await _exec(cmd);
+      expect(message, isA<TextChangedMsg>());
+      expect((message as TextChangedMsg).text, 'abXY');
+      expect(message.cursor, 4);
+    });
   });
 
   group('TextAreaModel controlled contract', () {
@@ -342,6 +354,16 @@ void main() {
       final message = await _exec(cmd);
       expect(message, isA<TextChangedMsg>());
       expect((message as TextChangedMsg).text, 'hi!');
+    });
+
+    test('controlled paste emits TextChangedMsg proposal', () async {
+      final area = TextAreaModel(defaultValue: 'hi', controlled: true)..focus();
+
+      final (_, cmd) = area.update(PasteMsg('XY'));
+      expect(area.value, 'hi', reason: 'host rejected proposal');
+      final message = await _exec(cmd);
+      expect(message, isA<TextChangedMsg>());
+      expect((message as TextChangedMsg).text, 'hiXY');
     });
   });
 

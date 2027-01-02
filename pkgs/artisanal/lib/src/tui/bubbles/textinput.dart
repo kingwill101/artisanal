@@ -21,6 +21,8 @@ import '../editor_core/editor_core.dart' as commands;
 import 'cursor.dart';
 import 'runeutil.dart';
 
+export '../msg.dart' show PasteMsg;
+
 import 'package:ultraviolet/unicode.dart' as uni;
 
 import 'text_layout.dart' as layout;
@@ -607,15 +609,6 @@ class TextInputKeyMap extends KeyMap {
 
   /// Move cursor to end of document (multi-line mode only).
   final KeyBinding documentEnd;
-}
-
-/// Message for paste events.
-class PasteMsg extends Msg {
-  /// Creates a paste message with the pasted content.
-  PasteMsg(this.content);
-
-  /// The pasted content.
-  final String content;
 }
 
 /// Message for paste errors.
@@ -2852,11 +2845,9 @@ class TextInputModel extends ViewComponent {
         if (_pasteController.hasPendingChunkedPaste) {
           cmds.add(_schedulePasteChunk());
         }
-      } else if (msg is PasteMsg || msg is PasteTextMsg) {
+      } else if (msg is PasteMsg) {
         _beginHistoryAction(_TextInputHistoryAction.paste, breakChain: true);
-        final content = msg is PasteMsg
-            ? msg.content
-            : (msg as PasteTextMsg).content;
+        final content = msg.content;
         final pastePlan = planTextPaste(
           content,
           collapseLargePaste: collapseLargePaste,
@@ -2865,9 +2856,8 @@ class TextInputModel extends ViewComponent {
           chunkThresholdRunes: _pasteChunkThresholdRunes,
         );
         if (TuiTrace.enabled) {
-          final kind = msg is PasteMsg ? 'PasteMsg' : 'PasteTextMsg';
           TuiTrace.log(
-            'paste.msg kind=$kind chars=${content.length} focused=$_focused',
+            'paste.msg kind=PasteMsg chars=${content.length} focused=$_focused',
             tag: TraceTag.input,
           );
         }

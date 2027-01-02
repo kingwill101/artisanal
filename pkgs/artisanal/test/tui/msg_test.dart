@@ -229,6 +229,14 @@ void main() {
       const msg = PasteMsg('hello');
       expect(msg.toString(), contains('5'));
     });
+
+    test('PasteTextMsg is an alias for PasteMsg', () {
+      const viaText = PasteTextMsg('hello');
+      const viaPaste = PasteMsg('hello');
+      expect(viaText, equals(viaPaste));
+      expect(viaText.hashCode, equals(viaPaste.hashCode));
+      expect(viaText, isA<PasteMsg>());
+    });
   });
 
   group('CustomMsg', () {

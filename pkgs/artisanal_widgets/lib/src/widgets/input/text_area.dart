@@ -14,7 +14,7 @@ import 'package:artisanal/runtime.dart'
         MouseButton,
         HitTestMouseMsg,
         PasteMsg,
-        PasteTextMsg;
+        TextChangedMsg;
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show KeyType;
 
@@ -35,7 +35,6 @@ import 'package:artisanal/text_editing.dart'
     show
         TextAreaKeyMap,
         TextAreaModel,
-        TextAreaPasteMsg,
         TextAreaStyles,
         CursorModel,
         CursorMode;
@@ -494,6 +493,35 @@ class TextAreaState extends State<TextArea> {
     return _applyUpdate(msg) ?? Cmd.none();
   }
 
+  Cmd? _handleProposalEcho(TextChangedMsg msg) {
+    // Controlled models compute a proposal without mutating and return it
+    // as Cmd.message(TextChangedMsg); Program routes it back through
+    // WidgetApp dispatch. Only the focused controlled area that produced
+    // the proposal applies it (once), so widget onChanged fires exactly
+    // once per edit/chunk through the controller listener.
+    if (!widget.enabled || !_isFocused || !_model.controlled) return null;
+    _controller.text = msg.text;
+    final document = _model.document;
+    int clamped(int offset) => offset.clamp(0, _model.length);
+    final base = msg.selectionBase;
+    final extent = msg.selectionExtent;
+    if (base != null && extent != null && base != extent) {
+      final b = document.positionForOffset(clamped(base));
+      final e = document.positionForOffset(clamped(extent));
+      _model.setSelection(
+        baseLine: b.line,
+        baseColumn: b.column,
+        extentLine: e.line,
+        extentColumn: e.column,
+      );
+    } else {
+      final p = document.positionForOffset(clamped(msg.cursor));
+      _model.setCursor(p.line, p.column);
+    }
+    setState(() {});
+    return Cmd.none();
+  }
+
   Cmd? _finalizeMouseSelectionOutsideHit() {
     if (!_mouseSelectionActive) return null;
     _mouseSelectionActive = false;
@@ -543,8 +571,11 @@ class TextAreaState extends State<TextArea> {
     if (msg is KeyMsg) {
       return _handleKey(msg);
     }
-    if (msg is PasteMsg || msg is PasteTextMsg || msg is TextAreaPasteMsg) {
+    if (msg is PasteMsg) {
       return _handlePaste(msg);
+    }
+    if (msg is TextChangedMsg) {
+      return _handleProposalEcho(msg);
     }
     if (msg is MouseMsg) {
       if (!widget.enabled) return null;

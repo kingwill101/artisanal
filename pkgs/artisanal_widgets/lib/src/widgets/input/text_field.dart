@@ -10,7 +10,7 @@ import 'package:artisanal/runtime.dart'
         MouseButton,
         HitTestMouseMsg,
         PasteMsg,
-        PasteTextMsg,
+        TextChangedMsg,
         TuiTrace;
 import 'package:artisanal/style.dart' show Layout;
 import 'package:artisanal/terminal.dart' show KeyType;
@@ -575,14 +575,26 @@ class TextFieldState extends State<TextField> {
     // could accept pasted text (and every sibling saw every paste).
     if (!widget.enabled || !_isFocused) return null;
     syncFocusFromController();
-    // TextInputModel recognizes PasteTextMsg (and its own bubbles
-    // PasteMsg type), but not the runtime PasteMsg produced by
-    // bracketed paste / WidgetTester.pasteText; translate so the
-    // paste is not silently dropped.
-    final effective = msg is PasteMsg ? PasteTextMsg(msg.content) : msg;
     // Preserve any model command (chunk schedule, controlled-model
     // proposal); consume with Cmd.none() when there is none.
-    return _applyUpdate(effective) ?? Cmd.none();
+    return _applyUpdate(msg) ?? Cmd.none();
+  }
+
+  Cmd? _handleProposalEcho(TextChangedMsg msg) {
+    // Controlled models compute a proposal without mutating and return it
+    // as Cmd.message(TextChangedMsg); Program routes it back through
+    // WidgetApp dispatch. Only the focused controlled field that produced
+    // the proposal applies it (once), so widget onChanged fires exactly
+    // once per edit/chunk through the controller listener.
+    if (!widget.enabled || !_isFocused || !_model.controlled) return null;
+    _controller.value = TextEditingValue(
+      text: msg.text,
+      selection: TextSelection(
+        baseOffset: msg.selectionBase ?? msg.cursor,
+        extentOffset: msg.selectionExtent ?? msg.cursor,
+      ),
+    );
+    return Cmd.none();
   }
 
   Cmd? _finalizeMouseSelectionOutsideHit() {
@@ -651,8 +663,11 @@ class TextFieldState extends State<TextField> {
     if (msg is KeyMsg) {
       return _handleKey(msg);
     }
-    if (msg is PasteMsg || msg is PasteTextMsg) {
+    if (msg is PasteMsg) {
       return _handlePaste(msg);
+    }
+    if (msg is TextChangedMsg) {
+      return _handleProposalEcho(msg);
     }
     if (msg is MouseMsg) {
       if (!widget.enabled) return null;

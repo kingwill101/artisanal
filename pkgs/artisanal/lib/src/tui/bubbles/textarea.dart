@@ -510,10 +510,9 @@ TextAreaStyles defaultTextAreaStyles() {
   );
 }
 
-class TextAreaPasteMsg extends Msg {
-  TextAreaPasteMsg(this.content);
-  final String content;
-}
+/// Alias for the runtime's canonical [PasteMsg]; retained for source
+/// compatibility with existing textarea paste callers.
+typedef TextAreaPasteMsg = PasteMsg;
 
 class TextAreaPasteErrorMsg extends Msg {
   TextAreaPasteErrorMsg(this.error);
@@ -4913,13 +4912,7 @@ class TextAreaModel extends ViewComponent {
   (TextAreaModel, Cmd?) _updateRaw(Msg msg) {
     return _runEditFrame(() {
       switch (msg) {
-        case TextAreaPasteMsg(:final content):
-          _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
-          return (this, _pasteContent(content));
         case PasteMsg(:final content):
-          _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
-          return (this, _pasteContent(content));
-        case PasteTextMsg(:final content):
           _beginHistoryAction(_TextAreaHistoryAction.paste, breakChain: true);
           return (this, _pasteContent(content));
         case _TextAreaPasteChunkMsg():

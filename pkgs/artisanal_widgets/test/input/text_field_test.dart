@@ -383,6 +383,94 @@ void main() {
       expect(sibling.text, '');
     });
 
+    test('controlled model typing proposal echoes into controller', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextEditingController(
+        model: TextInputModel(controlled: true, defaultValue: 'ab'),
+      );
+      final values = <String>[];
+      await tester.pumpWidget(
+        TextField(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          onChanged: (v) => values.add(v),
+        ),
+      );
+
+      tester.sendKey('c');
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text, 'abc');
+      expect(values, ['abc']);
+    });
+
+    test('controlled model paste proposal echoes into controller', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextEditingController(
+        model: TextInputModel(controlled: true, defaultValue: 'ab'),
+      );
+      final values = <String>[];
+      await tester.pumpWidget(
+        TextField(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          onChanged: (v) => values.add(v),
+        ),
+      );
+
+      tester.pasteText('XY');
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text, 'abXY');
+      expect(values, ['abXY']);
+    });
+
+    test('controlled model chunked paste echoes cumulatively', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextEditingController(
+        model: TextInputModel(controlled: true),
+      );
+      final values = <String>[];
+      await tester.pumpWidget(
+        TextField(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          onChanged: (v) => values.add(v),
+        ),
+      );
+
+      tester.pasteText('a' * 1200);
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text.length, 1200);
+      expect(values.last.length, 1200);
+      expect(values.map((v) => v.length), [300, 600, 900, 1200]);
+    });
+
+    test('uncontrolled chunked paste still inserts fully', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextEditingController();
+      await tester.pumpWidget(
+        TextField(controller: ctrl, prompt: '', autofocus: true),
+      );
+
+      tester.pasteText('a' * 1200);
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text.length, 1200);
+    });
+
     test('disabled field does not accept paste', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
       addTearDown(() => tester.dispose());

@@ -221,26 +221,9 @@ final class KeymapSequenceCancelledMsg extends Msg {
   final bool timedOut;
 }
 
-/// Message used by the runtime to deliver collapsed large rune bursts as a
-/// single text payload (paste-like behavior).
-class PasteTextMsg extends Msg {
-  /// Creates a text-paste message.
-  const PasteTextMsg(this.content);
-
-  /// Full pasted/inserted text payload.
-  final String content;
-
-  @override
-  String toString() => 'PasteTextMsg(${content.length} chars)';
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is PasteTextMsg && content == other.content);
-
-  @override
-  int get hashCode => content.hashCode;
-}
+/// Alias for [PasteMsg]: the runtime delivers collapsed large rune bursts
+/// as the same single text payload type as bracketed paste.
+typedef PasteTextMsg = PasteMsg;
 
 /// Message sent when the terminal window is resized.
 ///

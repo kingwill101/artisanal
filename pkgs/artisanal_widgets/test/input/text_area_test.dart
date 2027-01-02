@@ -5,6 +5,7 @@ import 'package:artisanal_widgets/widgets.dart';
 import 'package:test/test.dart';
 
 import '../testing/loose_layout_host.dart';
+
 import 'package:artisanal_widgets/testing.dart';
 
 extension on WidgetTester {
@@ -615,18 +616,66 @@ void main() {
       },
     );
 
+    test('controlled model typing and paste proposals echo', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextAreaController(
+        model: TextAreaModel(controlled: true, defaultValue: 'hi'),
+      );
+      final values = <String>[];
+      await tester.pumpLoose(
+        TextArea(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          onChanged: (v) => values.add(v),
+        ),
+      );
+
+      tester.sendKey('!');
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text, 'hi!');
+      expect(values, ['hi!']);
+
+      tester.pasteText('XY');
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text, 'hi!XY');
+      expect(values, ['hi!', 'hi!XY']);
+    });
+
+    test('controlled model chunked paste echoes cumulatively', () async {
+      final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
+      addTearDown(() => tester.dispose());
+
+      final ctrl = TextAreaController(model: TextAreaModel(controlled: true));
+      final values = <String>[];
+      await tester.pumpLoose(
+        TextArea(
+          controller: ctrl,
+          prompt: '',
+          autofocus: true,
+          onChanged: (v) => values.add(v),
+        ),
+      );
+
+      tester.pasteText('a' * 1200);
+      await tester.pumpAndSettle();
+
+      expect(ctrl.text.length, 1200);
+      expect(values.last.length, 1200);
+      expect(values.map((v) => v.length), [300, 600, 900, 1200]);
+    });
+
     test('disabled area does not accept paste', () async {
       final tester = WidgetTester(screenWidth: 60, screenHeight: 12);
       addTearDown(() => tester.dispose());
 
       final ctrl = TextAreaController();
       await tester.pumpLoose(
-        TextArea(
-          controller: ctrl,
-          prompt: '',
-          autofocus: true,
-          enabled: false,
-        ),
+        TextArea(controller: ctrl, prompt: '', autofocus: true, enabled: false),
       );
 
       tester.pasteText('PASTE');
