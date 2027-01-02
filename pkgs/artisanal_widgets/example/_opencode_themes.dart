@@ -1,3 +1,5 @@
+/// Example-local OpenCode themes (moved out of the widget library in
+/// the 1.0.0 cleanup; only the editor examples use these presets).
 /// Generated OpenCode themes for the artisanal widget system.
 ///
 /// These themes are auto-generated from the OpenCode TUI theme JSON files.
@@ -7,13 +9,20 @@
 /// ```dart
 /// import 'package:artisanal_widgets/widgets.dart';
 ///
-/// setTheme(OpenCodeThemes.dracula());
+/// ThemeScope(theme: OpenCodeThemes.dracula(), child: ...)
 /// ```
 library;
 
 import 'package:artisanal/style.dart';
 
-import 'theme.dart';
+import 'package:artisanal_widgets/widgets.dart'
+    show
+        AccentPanelThemeData,
+        CommandPaletteThemeData,
+        EditorThemeData,
+        ListRowThemeData,
+        StatusBarThemeData,
+        Theme;
 
 /// All 33 OpenCode themes, ported from the official JSON definitions.
 ///

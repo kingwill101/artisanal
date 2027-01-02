@@ -79,4 +79,3 @@ export 'package:listen/listen.dart'
 export 'tween.dart';
 export 'implicitly_animated.dart';
 export 'timeline.dart';
-export 'spinner_controller.dart';

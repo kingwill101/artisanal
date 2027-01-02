@@ -1,9 +1,14 @@
 import 'package:artisanal/style.dart' show Border, Color;
 import 'package:artisanal_widgets/src/widgets/components/frame.dart';
 import 'package:artisanal_widgets/src/widgets/core/widget.dart';
+
 import '../core/framework.dart';
+import '../core/key.dart' show Key;
+
 import 'package:artisanal_widgets/src/widgets/layout/_layout_core.dart';
+
 import '../theme/theme_scope.dart';
+
 import 'package:artisanal_widgets/src/widgets/components/component_style.dart';
 
 import '../theme/theme.dart';
@@ -22,6 +27,28 @@ class AlertBox extends StatelessWidget {
     this.actions = const [],
     super.key,
   });
+
+  /// Rounded, padded alert preset (absorbs the former `Toast` widget).
+  factory AlertBox.toast({
+    String? title,
+    String? message,
+    Widget? child,
+    AlertVariant variant = AlertVariant.info,
+    List<Widget> actions = const [],
+    EdgeInsets? padding,
+    EdgeInsets? margin,
+    Key? key,
+  }) => AlertBox(
+    title: title,
+    message: message,
+    child: child,
+    variant: variant,
+    actions: actions,
+    padding: padding ?? const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+    margin: margin,
+    border: Border.rounded,
+    key: key,
+  );
 
   final String? title;
   final String? message;

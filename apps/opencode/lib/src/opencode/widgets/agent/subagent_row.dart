@@ -1,17 +1,10 @@
 /// Subagent / nested task row (OpenCode session child chrome).
 library;
 
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal/style.dart'
     show Border, Circles, Color, Layout, StatusChars;
-
-import '../core/framework.dart' show BuildContext, State, StatefulWidget;
-import '../focus/focus.dart';
-import '../core/widget.dart';
-import '../layout/_layout_core.dart';
-import '../media/media_query.dart' show MediaQuery;
-import '../theme/theme_scope.dart' show ThemeScope;
-import 'frame.dart' show Frame;
 
 /// Lifecycle for a [SubagentRow].
 enum SubagentStatus { pending, running, completed, error }

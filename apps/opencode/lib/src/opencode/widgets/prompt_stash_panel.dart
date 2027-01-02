@@ -1,17 +1,9 @@
 /// UI list for [PromptStash] entries.
 library;
 
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/style.dart'
     show Border, Color, DotChars, Layout, Style;
-
-import '../composer/prompt_stash.dart';
-import '../core/framework.dart' show BuildContext, StatelessWidget;
-import '../core/widget.dart';
-import '../layout/_layout_core.dart';
-import '../media/media_query.dart' show MediaQuery;
-import '../theme/theme.dart' show Theme;
-import '../theme/theme_scope.dart' show ThemeScope;
-import 'frame.dart' show Frame;
 
 /// Scroll-friendly panel listing stashed drafts (newest first).
 class PromptStashPanel extends StatelessWidget {

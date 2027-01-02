@@ -1,34 +1,20 @@
-/// Bridges the TUI spinner infrastructure with the widget framework.
+/// App-local scanner spinner controller for the OpenCode footer.
 ///
-/// [SpinnerController] is a [ValueNotifier] that cycles through a
-/// [Spinner]'s frames on a timer and notifies listeners on each tick.
-///
-/// Use with [ValueListenableBuilder] or [ListenableBuilder] to render
-/// animated spinners in the widget tree.
+/// Deliberately not a framework API: the widget framework's spinner is
+/// [SpinnerIndicator]; apps that need a listenable frame string (e.g. to
+/// render it inside a `ValueListenableBuilder` in chrome that also checks
+/// `isRunning`) can keep this small timer-based notifier locally.
 library;
 
 import 'dart:async';
 
 import 'package:artisanal/runtime.dart' show Spinner;
-
 import 'package:listen/listen.dart' show ValueNotifier;
 
-/// A [ValueNotifier] that cycles through [Spinner.frames] on a periodic timer.
-///
-/// ```dart
-/// final controller = SpinnerController(Spinners.scanner());
-///
-/// // In build:
-/// ValueListenableBuilder<String>(
-///   valueListenable: controller,
-///   builder: (context, frame, _) => Text(frame),
-/// )
-/// ```
-class SpinnerController extends ValueNotifier<String> {
-  /// Creates a controller that animates [spinner].
-  ///
-  /// If [autoStart] is true (default), the animation starts immediately.
-  SpinnerController(this.spinner, {bool autoStart = true})
+/// Cycles through [spinner] frames on a periodic timer.
+class ScannerController extends ValueNotifier<String> {
+  /// Creates a controller that animates [spinner] (auto-starts by default).
+  ScannerController(this.spinner, {bool autoStart = true})
     : super(spinner.frames.first) {
     if (autoStart) _start();
   }

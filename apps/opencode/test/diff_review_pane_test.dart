@@ -1,4 +1,5 @@
 import 'package:artisanal_widgets/widgets.dart';
+import 'package:opencode/src/opencode/widgets/diff_review_pane.dart';
 import 'package:test/test.dart';
 import 'package:artisanal_widgets/testing.dart';
 

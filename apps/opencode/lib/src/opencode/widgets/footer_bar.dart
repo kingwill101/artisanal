@@ -8,6 +8,7 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 
 import 'state/build_mode.dart';
 import '../theme.dart';
+import 'scanner_controller.dart';
 
 class FooterBar extends w.StatelessWidget {
   FooterBar({
@@ -25,7 +26,7 @@ class FooterBar extends w.StatelessWidget {
   final int lspCount;
   final int mcpCount;
   final String statusHint;
-  final w.SpinnerController? scanner;
+  final ScannerController? scanner;
   final int? tokenCount;
   final BuildMode mode;
 

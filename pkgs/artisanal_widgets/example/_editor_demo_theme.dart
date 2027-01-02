@@ -1,10 +1,12 @@
 import 'package:artisanal_widgets/widgets.dart' as w;
 
+import '_opencode_themes.dart';
+
 final List<String> editorDemoThemePresetNames = <String>[
   'adaptive',
   'dark',
   'light',
-  ...w.OpenCodeThemes.names,
+  ...OpenCodeThemes.names,
 ];
 
 w.Theme resolveEditorDemoTheme(String preset) {
@@ -12,7 +14,7 @@ w.Theme resolveEditorDemoTheme(String preset) {
     'adaptive' => w.Theme.adaptive(),
     'dark' => w.Theme.dark(),
     'light' => w.Theme.light(),
-    _ => w.OpenCodeThemes.byName(preset),
+    _ => OpenCodeThemes.byName(preset),
   };
 }
 

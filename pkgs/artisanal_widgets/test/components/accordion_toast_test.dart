@@ -289,7 +289,7 @@ void main() {
         final tester = WidgetTester();
         addTearDown(() => tester.dispose());
 
-        await tester.pumpWidget(Toast(message: 'Hello Toast'));
+        await tester.pumpWidget(AlertBox.toast(message: 'Hello Toast'));
 
         expect(tester.view, isNotEmpty);
         expect(tester.locateText('Hello Toast'), isNotNull);
@@ -300,7 +300,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(title: 'Alert!', message: 'Something happened'),
+          AlertBox.toast(title: 'Alert!', message: 'Something happened'),
         );
 
         expect(tester.locateText('Alert!'), isNotNull);
@@ -311,7 +311,7 @@ void main() {
         final tester = WidgetTester();
         addTearDown(() => tester.dispose());
 
-        await tester.pumpWidget(Toast(message: 'Info msg'));
+        await tester.pumpWidget(AlertBox.toast(message: 'Info msg'));
 
         // AlertVariant.info produces marker 'i'
         expect(tester.locateText('i'), isNotNull);
@@ -324,7 +324,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(message: 'OK', variant: AlertVariant.success),
+          AlertBox.toast(message: 'OK', variant: AlertVariant.success),
         );
 
         expect(tester.locateText('+'), isNotNull);
@@ -335,7 +335,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(message: 'Warn', variant: AlertVariant.warning),
+          AlertBox.toast(message: 'Warn', variant: AlertVariant.warning),
         );
 
         expect(tester.locateText('!'), isNotNull);
@@ -346,7 +346,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(message: 'Err', variant: AlertVariant.error),
+          AlertBox.toast(message: 'Err', variant: AlertVariant.error),
         );
 
         expect(tester.locateText('x'), isNotNull);
@@ -357,7 +357,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(message: 'Neutral', variant: AlertVariant.neutral),
+          AlertBox.toast(message: 'Neutral', variant: AlertVariant.neutral),
         );
 
         expect(tester.locateText('*'), isNotNull);
@@ -370,7 +370,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(message: 'Fallback', child: Text('Custom Child')),
+          AlertBox.toast(message: 'Fallback', child: Text('Custom Child')),
         );
 
         // AlertBox uses child ?? Text(message ?? ''), so child wins
@@ -384,7 +384,7 @@ void main() {
         addTearDown(() => tester.dispose());
 
         await tester.pumpWidget(
-          Toast(
+          AlertBox.toast(
             message: 'Undoable',
             actions: [Button(label: 'Undo', onPressed: () => null)],
           ),
@@ -397,29 +397,29 @@ void main() {
 
     group('properties', () {
       test('default variant is info', () {
-        final t = Toast(message: 'msg');
+        final t = AlertBox.toast(message: 'msg');
         expect(t.variant, AlertVariant.info);
       });
 
       test('default actions is empty', () {
-        final t = Toast(message: 'msg');
+        final t = AlertBox.toast(message: 'msg');
         expect(t.actions, isEmpty);
       });
 
-      test('default padding is null (Toast uses h:2 v:1 internally)', () {
-        final t = Toast(message: 'msg');
-        expect(t.padding, isNull);
+      test('default padding is h:2 v:1 (toast preset)', () {
+        final t = AlertBox.toast(message: 'msg');
+        expect(t.padding, const EdgeInsets.symmetric(horizontal: 2, vertical: 1));
       });
 
       test('default margin is null', () {
-        final t = Toast(message: 'msg');
+        final t = AlertBox.toast(message: 'msg');
         expect(t.margin, isNull);
       });
 
       test('custom properties are stored', () {
         final pad = const EdgeInsets.all(3);
         final mar = const EdgeInsets.only(top: 1);
-        final t = Toast(
+        final t = AlertBox.toast(
           title: 'T',
           message: 'M',
           variant: AlertVariant.error,
@@ -435,12 +435,12 @@ void main() {
 
       test('respects key', () {
         final k = ValueKey('toast');
-        final t = Toast(message: 'msg', key: k);
+        final t = AlertBox.toast(message: 'msg', key: k);
         expect(t.key, same(k));
       });
 
       test('has unique id without key', () {
-        final t = Toast(message: 'msg');
+        final t = AlertBox.toast(message: 'msg');
         expect(t.id, isNotNull);
         expect(t.id, isNotEmpty);
       });
@@ -455,7 +455,7 @@ void main() {
           Column(
             children: [
               Text('Header'),
-              Toast(message: 'Notification'),
+              AlertBox.toast(message: 'Notification'),
               Text('Footer'),
             ],
           ),
@@ -473,7 +473,7 @@ void main() {
         await tester.pumpWidget(
           Container(
             width: 50,
-            child: Toast(title: 'Hey', message: 'Contained'),
+            child: AlertBox.toast(title: 'Hey', message: 'Contained'),
           ),
         );
 

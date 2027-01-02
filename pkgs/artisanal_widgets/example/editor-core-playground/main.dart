@@ -10,6 +10,7 @@ import 'package:artisanal/tui.dart' as runtime;
 import 'package:artisanal/style.dart' show Border, Color, Style;
 import 'package:artisanal/terminal.dart' as terminal;
 import 'package:artisanal_widgets/widgets.dart' as w;
+import '../_opencode_themes.dart';
 
 const String _playgroundSearchLayerKey = 'playground.search';
 const String _playgroundReviewLineLayerKey = 'playground.review';
@@ -21,7 +22,7 @@ final List<String> _playgroundThemePresetNames = <String>[
   'adaptive',
   'dark',
   'light',
-  ...w.OpenCodeThemes.names,
+  ...OpenCodeThemes.names,
 ];
 const List<b.TextPatternDiagnosticRule> _playgroundDiagnosticRules =
     <b.TextPatternDiagnosticRule>[
@@ -434,7 +435,7 @@ class _EditorCorePlaygroundScreenState
       'adaptive' => w.Theme.adaptive(),
       'dark' => w.Theme.dark(),
       'light' => w.Theme.light(),
-      _ => w.OpenCodeThemes.byName(_themePresetName),
+      _ => OpenCodeThemes.byName(_themePresetName),
     };
   }
 

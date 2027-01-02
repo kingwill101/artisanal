@@ -1,15 +1,9 @@
 /// Collapsible sidebar status section (OpenCode MCP/LSP/todo pattern).
 library;
 
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg;
 import 'package:artisanal/style.dart' show Color, DotChars, Layout, Triangles;
-
-import '../core/framework.dart';
-import '../focus/focus.dart' show Focusable, FocusController, FocusScope;
-import '../media/media_query.dart' show MediaQuery;
-import '../core/widget.dart';
-import '../layout/_layout_core.dart';
-import '../theme/theme_scope.dart' show ThemeScope;
 
 /// A titled, optionally collapsible block used in sidebars / status panels.
 class StatusSection extends StatefulWidget {

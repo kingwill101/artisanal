@@ -172,47 +172,4 @@ void main() {
     });
   });
 
-  group('StatusSection / SubagentRow', () {
-    test('StatusSection renders title and children', () async {
-      final tester = WidgetTester(screenWidth: 40, screenHeight: 12);
-      addTearDown(() => tester.dispose());
-      await tester.pumpWidget(
-        ThemeScope(
-          theme: Theme.dark(),
-          child: StatusSection(
-            title: 'MCP',
-            count: 2,
-            items: [
-              ConnectionBadge(
-                label: 'filesystem',
-                status: ConnectionStatus.connected,
-              ),
-            ],
-          ),
-        ),
-      );
-      expect(tester.find.text('MCP'), isTrue, reason: tester.view);
-      expect(tester.find.text('filesystem'), isTrue, reason: tester.view);
-    });
-
-    test('SubagentRow renders status', () async {
-      final tester = WidgetTester(screenWidth: 50, screenHeight: 10);
-      addTearDown(() => tester.dispose());
-      await tester.pumpWidget(
-        ThemeScope(
-          theme: Theme.dark(),
-          child: SubagentRow(
-            title: 'Explore layout',
-            agentLabel: 'Explore',
-            status: SubagentStatus.running,
-            index: 1,
-            total: 2,
-          ),
-        ),
-      );
-      expect(tester.find.text('Explore layout'), isTrue, reason: tester.view);
-      expect(tester.find.text('Explore'), isTrue, reason: tester.view);
-      expect(tester.find.text('1/2'), isTrue, reason: tester.view);
-    });
-  });
 }

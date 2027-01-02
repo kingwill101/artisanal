@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import '_component_foundation.dart';
+import 'spinner_indicator.dart';
 
 import 'package:artisanal/runtime.dart' show Cmd;
 
-import 'package:artisanal/runtime.dart';
 import 'package:artisanal/style.dart'
     show BlockShades, BrailleChars, Circles, Color, Layout, Style;
 
@@ -328,5 +328,51 @@ class _LinearProgressIndicatorState extends State<LinearProgressIndicator>
     }
 
     return Text(buffer.toString());
+  }
+}
+
+/// Flutter-style circular progress indicator.
+///
+/// When [value] is non-null, renders a determinate glyph.
+/// When [value] is null, renders an animated spinner.
+class CircularProgressIndicator extends StatelessWidget {
+  CircularProgressIndicator({
+    this.value,
+    this.color,
+    this.interval = const Duration(milliseconds: 90),
+    this.active = true,
+    super.key,
+  });
+
+  final double? value;
+  final Color? color;
+  final Duration interval;
+  final bool active;
+
+  static final _spinnerFrames = Spinners.arc.frames;
+  static const List<String> _determinateGlyphs = [
+    Circles.empty,
+    Circles.fill25,
+    Circles.fill50,
+    Circles.fill75,
+    Circles.filled,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (value == null) {
+      return SpinnerIndicator(
+        frames: _spinnerFrames,
+        interval: interval,
+        active: active,
+        color: color,
+      );
+    }
+
+    final theme = ThemeScope.of(context);
+    final clamped = value!.clamp(0.0, 1.0);
+    final index = (clamped * (_determinateGlyphs.length - 1)).round();
+    final style = copyStyle(Style())..foreground(color ?? theme.primary);
+    return Text(_determinateGlyphs[index], style: style);
   }
 }

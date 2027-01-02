@@ -7,15 +7,16 @@ import 'package:artisanal_widgets/widgets.dart' as w;
 import '../chords.dart';
 import '../theme.dart';
 import '../widgets/footer_bar.dart';
+import '../widgets/diff_review_pane.dart';
 
-/// Sample multi-file review using [w.DiffReviewPane].
+/// Sample multi-file review using [DiffReviewPane].
 class ReviewScreen extends w.StatelessWidget {
   ReviewScreen({this.workingDirectory = '~/code/artisanal', super.key});
 
   final String workingDirectory;
 
-  static final sampleFiles = <w.DiffReviewFile>[
-    w.DiffReviewFile(
+  static final sampleFiles = <DiffReviewFile>[
+    DiffReviewFile(
       path: 'lib/src/widgets/composer/frecency_store.dart',
       additions: 40,
       deletions: 0,
@@ -30,7 +31,7 @@ new file mode 100644
 +}
 ''',
     ),
-    w.DiffReviewFile(
+    DiffReviewFile(
       path: 'lib/src/widgets/components/status_section.dart',
       additions: 8,
       deletions: 3,
@@ -52,7 +53,7 @@ new file mode 100644
  }
 ''',
     ),
-    w.DiffReviewFile(
+    DiffReviewFile(
       path: 'README.md',
       additions: 2,
       deletions: 1,
@@ -94,7 +95,7 @@ new file mode 100644
                   '${style.DotChars.middle} esc back',
                   style: style.Style()..foreground(OC.textMuted),
                 ),
-                w.Expanded(child: w.DiffReviewPane(files: sampleFiles)),
+                w.Expanded(child: DiffReviewPane(files: sampleFiles)),
               ],
             ),
           ),

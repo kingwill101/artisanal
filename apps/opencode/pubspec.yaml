@@ -10,6 +10,7 @@ environment:
   sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
+  listen: ^1.0.1
   artisanal: ^1.0.0-dev.1
   artisanal_widgets: ^1.0.0-dev.1
 

@@ -763,28 +763,6 @@ void main() {
       },
     );
 
-    test('SubagentRow opens with the keyboard when focused', () async {
-      final tester = WidgetTester();
-      addTearDown(tester.dispose);
-      var opens = 0;
-      await tester.pumpWidget(
-        SubagentRow(title: 'Refactor auth middleware', onOpen: () => opens++),
-      );
-      final idle = tester.view;
-      await tester.pumpWidget(
-        SubagentRow(
-          title: 'Refactor auth middleware',
-          autofocus: true,
-          onOpen: () => opens++,
-        ),
-      );
-      expect(tester.view, isNot(idle), reason: 'focus should be visible');
-      tester.sendSpecialKey(KeyType.enter);
-      expect(opens, 1);
-      tester.sendSpecialKey(KeyType.space);
-      expect(opens, 2);
-    });
-
     test(
       'TextField refreshes completion when suggestion selection moves',
       () async {
@@ -1338,79 +1316,6 @@ void main() {
       expect(plain(tester.view), contains('Rename file'));
     });
 
-    test('StatusSection header toggles from the keyboard', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 10);
-      addTearDown(tester.dispose);
-      final focus = FocusController();
-      await tester.pumpWidget(_StatusSectionHost(focus: focus));
-      expect(plain(tester.view), contains('row one'));
-      focus.requestFocus('ss-header');
-      tester.pump();
-      tester.sendSpecialKey(KeyType.enter);
-      expect(plain(tester.view), isNot(contains('row one')));
-      tester.sendSpecialKey(KeyType.space);
-      expect(plain(tester.view), contains('row one'));
-      // Long titles ellipsize inside the row instead of painting past it.
-      for (final line in plain(tester.view).split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-      expect(plain(tester.view), contains('Connected servers an...'));
-    });
-
-    test('PermissionDock fits narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 18);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PermissionDock(
-          title: 'Run command in project directory',
-          detail: 'Allows executing shell commands',
-          selectedAction: PermissionAction.allow,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Run comm...'));
-      expect(
-        plainView,
-        contains('reject'),
-        reason: 'chips must wrap, not clip',
-      );
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-    });
-
-    test('ToolCard heading survives a long file path', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 12);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ToolCard(
-          toolName: 'bash',
-          title: 'Running the long deployment script now',
-          filePath: '/home/user/project/scripts/deploy-production.sh',
-          body: Text('some output line here'),
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Running the'));
-      expect(plainView, contains('/hom...'));
-    });
-
-    test('ToolCardInline ellipsizes at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 24, screenHeight: 6);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ToolCardInline(
-          toolName: 'read-file',
-          filePath: '/home/user/project/lib/some/deep/file.dart',
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('read-file'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(24), reason: line);
-      }
-    });
-
     test('deletable Chip deletes from the keyboard', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 8);
       addTearDown(tester.dispose);
@@ -1469,59 +1374,6 @@ void main() {
         ),
       );
       expect(plain(tester.view), contains('Open the comma…'));
-    });
-
-    test('SubagentRow ellipsizes title and detail', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 8);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        SubagentRow(
-          title: 'Refactoring the authentication middleware layer',
-          detail: 'Working on token refresh handling',
-          onOpen: () {},
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Refactoring the aut...'));
-      expect(plainView, contains('Working on token re...'));
-    });
-
-    test('ConnectionBadge ellipsizes label and status', () async {
-      final tester = WidgetTester(screenWidth: 20, screenHeight: 6);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        ConnectionBadge(
-          label: 'Production cluster primary',
-          status: ConnectionStatus.connected,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Produ...'));
-      expect(plainView, contains('Conne...'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(20), reason: line);
-      }
-    });
-
-    test('PromptStashPanel ellipsizes entries at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PromptStashPanel(
-          entries: [
-            PromptStashEntry(
-              input: 'a very long stashed prompt that keeps going',
-              timestamp: DateTime(2026, 1, 1),
-            ),
-          ],
-          selectedIndex: 0,
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('a very long sta...'));
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(24), reason: line);
-      }
     });
 
     test('CommandPalette description ellipsizes, shortcut stays', () async {
@@ -1682,29 +1534,6 @@ void main() {
       }
     });
 
-    test('DiffReviewPane paths ellipsize at narrow widths', () async {
-      final tester = WidgetTester(screenWidth: 40, screenHeight: 14);
-      addTearDown(tester.dispose);
-      String diffFor(String name) =>
-          'diff --git a/$name b/$name\n--- a/$name\n+++ b/$name\n@@ -1,1 +1,1 @@\n+added $name\n';
-      await tester.pumpWidget(
-        DiffReviewPane(
-          files: [
-            DiffReviewFile(
-              path: 'lib/features/authentication/session/token_refresh_service.dart',
-              diff: diffFor('token_refresh_service.dart'),
-              additions: 120,
-              deletions: 45,
-            ),
-          ],
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('lib/features/...'));
-      expect(plainView, contains('token_refresh_servic...'));
-      expect(plainView, contains('+120'));
-    });
-
     test('Drawer dismisses with Escape', () async {
       final tester = WidgetTester(screenWidth: 40, screenHeight: 10);
       addTearDown(tester.dispose);
@@ -1778,33 +1607,6 @@ void main() {
       expect(plain(tester.view), contains('SideContent'));
     });
 
-    test('PromptFooterBar drops unfittable hints', () async {
-      final tester = WidgetTester(screenWidth: 28, screenHeight: 8);
-      addTearDown(tester.dispose);
-      await tester.pumpWidget(
-        PromptFooterBar(
-          actions: [
-            Button(label: 'Send', size: ButtonSize.small),
-            Button(label: 'Attach', size: ButtonSize.small),
-          ],
-          hints: [
-            (key: 'ctrl+s', description: 'save'),
-            (key: 'ctrl+c', description: 'cancel'),
-          ],
-        ),
-      );
-      final plainView = plain(tester.view);
-      expect(plainView, contains('Send'));
-      expect(
-        plainView,
-        isNot(contains('ct ')),
-        reason: 'no clipped key labels',
-      );
-      for (final line in plainView.split('\n')) {
-        expect(line.length, lessThanOrEqualTo(28), reason: line);
-      }
-    });
-
     test('DebugConsole ellipsizes long log lines', () async {
       final tester = WidgetTester(screenWidth: 24, screenHeight: 10);
       addTearDown(tester.dispose);
@@ -1830,18 +1632,6 @@ void main() {
       expect(plain, contains('TreeViewNode.value must be provided'));
     });
   });
-  test('PromptFooterBar renders a short hint that exactly fits', () async {
-    final tester = WidgetTester(screenWidth: 5, screenHeight: 3);
-    addTearDown(tester.dispose);
-    await tester.pumpWidget(
-      PromptFooterBar(
-        padding: EdgeInsets.zero,
-        hints: [(key: 'Q', description: 'yes')],
-      ),
-    );
-    expect(plain(tester.view), contains('Q yes'));
-  });
-
   test('Tab stays in the focused sibling controller', () async {
     final tester = WidgetTester(screenWidth: 30, screenHeight: 8);
     addTearDown(tester.dispose);
@@ -1914,30 +1704,6 @@ void main() {
     expect(view, contains('[Y]'));
     expect(view, isNot(contains('A very long pan')));
   });
-  test('PromptFooterBar keeps early hints whole at moderate widths', () async {
-    final tester = WidgetTester(screenWidth: 60, screenHeight: 6);
-    addTearDown(tester.dispose);
-    await tester.pumpWidget(
-      PromptFooterBar(
-        hints: [
-          (key: '↑↓/j/k', description: 'move'),
-          (key: 'pg/ctrl+d/u', description: 'page'),
-          (key: 'n', description: 'more'),
-          (key: 'enter', description: 'focus/run'),
-          (key: 'p', description: 'palette'),
-          (key: 'q', description: 'quit'),
-        ],
-      ),
-    );
-    final view = plain(tester.view);
-    expect(view, contains('enter focus/run'));
-    expect(
-      view,
-      isNot(contains('palette')),
-      reason: 'later hints drop whole instead of fragmenting',
-    );
-  });
-
   test('LayoutBuilder children render inside Row and Column', () async {
     final tester = WidgetTester(screenWidth: 40, screenHeight: 6);
     addTearDown(tester.dispose);
@@ -2076,35 +1842,6 @@ class _ToggleTextFieldHost extends StatelessWidget {
             TextField(focusController: focus, focusId: 'fc', width: 12),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StatusSectionHost extends StatefulWidget {
-  _StatusSectionHost({required this.focus});
-
-  final FocusController focus;
-
-  @override
-  State createState() => _StatusSectionHostState();
-}
-
-class _StatusSectionHostState extends State<_StatusSectionHost> {
-  bool _expanded = true;
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusScope(
-      controller: widget.focus,
-      child: StatusSection(
-        title: 'Connected servers and tools',
-        count: 12,
-        expanded: _expanded,
-        focusController: widget.focus,
-        focusId: 'ss-header',
-        onToggle: () => setState(() => _expanded = !_expanded),
-        items: [Text('row one')],
       ),
     );
   }

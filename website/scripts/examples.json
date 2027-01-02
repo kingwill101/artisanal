@@ -536,20 +536,6 @@
       }
     },
     {
-      "slug": "decision_card",
-      "title": "DecisionCard Showcase",
-      "tagline": "Demonstrates the DecisionCard widget with all 4 progressive-disclosure levels: traffic-light badge, plain-English explanation, evidence terms, and full quant...",
-      "category": "widgets",
-      "source": "pkgs/artisanal_widgets/example/decision_card/main.dart",
-      "order": 34,
-      "browser": {
-        "supported": true,
-        "kind": "widgets",
-        "entryId": "decision_card",
-        "entrySymbol": "DecisionCardShowcase"
-      }
-    },
-    {
       "slug": "decorated_box",
       "title": "DecoratedBox Widget",
       "tagline": "Demonstrates using DecoratedBox to apply Decoration and BoxDecoration to child widgets, including borders, backgrounds, and foreground positioning.",

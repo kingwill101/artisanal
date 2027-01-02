@@ -4,20 +4,10 @@
 /// On narrow widths the file list stacks above the patch.
 library;
 
+import 'package:artisanal_widgets/widgets.dart';
 import 'package:artisanal/style.dart'
     show Border, Color, DotChars, Layout, Style;
 import 'package:artisanal/runtime.dart' show Cmd, KeyMsg, Msg, KeyType;
-import 'package:artisanal/git_diff.dart' show DiffViewMode;
-
-import '../core/framework.dart'
-    show BuildContext, State, StatefulWidget, StatelessWidget;
-import '../core/widget.dart';
-import '../layout/_layout_core.dart';
-import '../media/media_query.dart' show MediaQuery;
-import '../scroll/scroll_widgets.dart' show SingleChildScrollView;
-import '../theme/theme_scope.dart' show ThemeScope;
-import 'frame.dart' show Frame;
-import 'git_diff.dart' show GitDiffViewer;
 
 /// One changed file in a [DiffReviewPane].
 final class DiffReviewFile {
