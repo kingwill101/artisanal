@@ -591,6 +591,46 @@ void main() {
       expect(folds.any((f) => f.startLine == 3), isFalse);
     });
 
+    test('computeFolds memoizes on the text string instance', () async {
+      final memoText = 'void main() {\nhelper();\n}\nvoid after() {}\n';
+      final first = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: memoText),
+      );
+      expect(first, isNotEmpty);
+      // Fresh TextDocument, same text instance: cached, not reparsed.
+      final second = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: memoText),
+      );
+      expect(identical(second, first), isTrue);
+      expect(second.map((f) => (f.startLine, f.endLine)).toList(), [
+        for (final f in first) (f.startLine, f.endLine),
+      ]);
+
+      // Equal content in a different string instance misses the memo.
+      final copy = String.fromCharCodes(memoText.codeUnits);
+      final copied = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(text: copy),
+      );
+      expect(identical(copied, first), isFalse);
+      expect(copied.map((f) => (f.startLine, f.endLine)).toList(), [
+        for (final f in first) (f.startLine, f.endLine),
+      ]);
+
+      // Changed text recomputes.
+      final changed = await navigator.computeFolds(
+        languageId: 'dart',
+        document: TextDocument(
+          text: '$memoText\nvoid extra() {\nmore();\n}\n',
+        ),
+      );
+      expect(identical(changed, first), isFalse);
+      expect(changed.any((f) => f.startLine == 5 && f.endLine == 7), isTrue);
+      expect(changed.any((f) => f.startLine == 0 && f.endLine == 2), isTrue);
+    });
+
     test('expand twice reaches the variable declaration', () async {
       var range = await nav(TreeSitterNav.expand, oneOffset, oneOffset);
       range = await nav(
